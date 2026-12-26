@@ -18,7 +18,7 @@ export interface ExportChoice { screen: string; format: DesignExportFormat; scal
 const FORMAT_NAMES: Record<DesignExportFormat, string> = { png: "PNG", jpeg: "JPEG", webp: "WebP", svg: "SVG", pdf: "PDF", html: "HTML" };
 const FORMATS = DESIGN_EXPORT_FORMATS.map((value) => ({ value, label: FORMAT_NAMES[value] }));
 const SCALES = DESIGN_EXPORT_SCALES.map((scale) => ({ value: String(scale), label: `${scale}×` }));
-const DIMS = "transition-opacity duration-150 ease-out motion-reduce:transition-none";
+export const FADES = "transition-opacity duration-150 ease-out motion-reduce:transition-none";
 
 export const exportingWords = ({ done, of }: { done: number; of: number }) => (of > 1 ? t("design.export.progress", { done, of }) : t("design.export.working"));
 
@@ -64,10 +64,10 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
       className={cn("absolute end-0 top-full mt-1.5 w-[308px] max-w-[calc(100vw-24px)] origin-top-right outline-none rtl:origin-top-left", MENU_SHEET, motion.className)}
       {...motion.exitProps}
     >
-      <div inert={isWorking} className={cn("flex flex-col gap-0.5", DIMS, isWorking && "opacity-50")}>
+      <div inert={isWorking} className={cn("flex flex-col gap-0.5", FADES, isWorking && "opacity-50")}>
         <SelectRow title={t("design.export.screens")} value={screen} options={options} onChange={(next) => onChoice({ ...choice, screen: next })} />
         <SelectRow title={t("design.export.format")} value={choice.format} options={FORMATS} onChange={(format) => onChoice({ ...choice, format })} />
-        <div inert={!hasSize} className={cn(rowCls, DIMS, !hasSize && "opacity-40")}>
+        <div inert={!hasSize} className={cn(rowCls, FADES, !hasSize && "opacity-40")}>
           <RowText title={t("design.export.size")} />
           <Segmented aria-label={t("design.export.size")} value={String(choice.scale)} options={SCALES} onChange={(scale) => onChoice({ ...choice, scale: Number(scale) as DesignExportScale })} />
         </div>

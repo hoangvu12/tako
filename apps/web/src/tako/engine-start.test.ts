@@ -7,7 +7,6 @@ import { holdTako, stillTakoMarkup, takoSourceId } from "./engine";
 import { loadMove, type MoveName } from "./moves";
 
 vi.stubGlobal("requestAnimationFrame", () => 0);
-vi.stubGlobal("cancelAnimationFrame", () => {});
 
 describe("a tako as it starts", () => {
   it.each<MarkState>(["sleeping", "working", "failed", "blocked"])("first draws a %s bot with its state's face", (state) => {

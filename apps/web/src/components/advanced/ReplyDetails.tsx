@@ -5,7 +5,6 @@ import { formatCost } from "@/lib/usage-trace";
 import { hasFiniteCost } from "@/lib/usage";
 import "./advanced.css";
 
-/** Under a reply, as Settings > Advanced asks: the model that wrote it, what its turn used, and how long it took. */
 export function ReplyDetails({ digest, model, usage, timing, modelLabel }: {
   digest: TurnDigest;
   model: boolean;

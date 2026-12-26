@@ -6,7 +6,6 @@ import { useStore, type Bot } from "@/state/store";
 import { Icon } from "../Icon";
 import { BackupChooser, modelKey, type Backup } from "./BackupAis";
 
-/** Drawn as the pane's ghost select (SelectPill), so it sits in a row beside the others. */
 const PILL = cn(
   "group inline-flex h-6 min-w-0 max-w-[160px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
   "transition-[color,background-color] duration-100 ease-[ease] hover:bg-ink/6 aria-expanded:bg-ink/6",
@@ -32,7 +31,6 @@ function PillFace({ text }: { text: string }) {
   );
 }
 
-/** The AI a conversation or a routine runs on when it does not follow its bot's: `value` absent follows the bot. */
 export function MainAiPill({ bot, value, onChange, disabled, className }: {
   bot: Bot;
   value: Backup | undefined;
@@ -62,11 +60,8 @@ export function MainAiPill({ bot, value, onChange, disabled, className }: {
   );
 }
 
-/** One conversation's or routine's backup: its bot's (`value` absent), No backup (empty), or one AI of its own. A list
- * set elsewhere keeps its later entries when the first one changes. */
 export function BackupPill({ bot, main, value, onChange, disabled, className }: {
   bot: Bot;
-  /** The AI it backs up, when not the bot's own. */
   main?: Backup;
   value: Backup[] | undefined;
   onChange: (next: Backup[] | undefined) => void;

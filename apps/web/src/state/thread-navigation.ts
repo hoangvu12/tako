@@ -55,7 +55,6 @@ function helperThatAsks(bot: Pick<NotificationThreadOwner, "id" | "tasks">): str
   return asking.sort((a, b) => threadStamp(b) - threadStamp(a))[0]?.threadId ?? null;
 }
 
-/** The conversation the bot is busy in right now, such as a job another bot handed it; the one it opens to when that one is busy. */
 export function workingThread(bot: Pick<NotificationThreadOwner, "threadId" | "mainThreadId" | "tasks">): string | null {
   return newestOf(bot, (task) => task.archivedAt === undefined && (task.busy === true || task.activity === "working"));
 }
@@ -74,7 +73,6 @@ export function openBotRow(
   return marked;
 }
 
-/** With threads hidden the switch alone selects the bot, so the thread left behind keeps its unread mark. */
 export function openBotThread(
   dispatch: (action: Action) => void,
   bot: Pick<NotificationThreadOwner, "id" | "threadId">,
@@ -94,7 +92,6 @@ interface ThreadOpeningState {
   bots: Array<NotificationThreadOwner & { name: string }>;
 }
 
-/** The one way a click on a bot's message reaches its thread, wherever the thread is and whoever started it. A thread that is gone says so on its bot, never silently on some other chat. */
 export function openThread(
   dispatch: (action: Action) => void,
   target: ThreadTarget,

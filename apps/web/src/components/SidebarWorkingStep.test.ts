@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 const live = vi.hoisted(() => ({ value: { ended: false, status: null } as Record<string, unknown> }));
 vi.mock("@/state/turn-status", () => ({ useTurnLive: () => live.value }));
 
-import { SIDEBAR_WORD_MAX, SidebarWorkingStep, SidebarWorkingWord, sidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
+import { SIDEBAR_WORD_MAX, SidebarWorkingStep, sidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { WORD_POOLS, funWords, poolWords, type PoolName } from "@/lib/friendly-activity";
 
 const bot = { threadId: "trip", tasks: [{ threadId: "trip", title: "Trip", createdAt: 1, busy: true }] };
@@ -24,15 +24,6 @@ describe("the bot's own status label", () => {
 });
 
 describe("a working row's one short word", () => {
-  it("is just a plain word in the sidebar, never the dots, and the phone list's has the mascot at work before it", () => {
-    live.value = { ended: false, status: { activity: "web", itemId: "s1" } };
-    const working = { ...bot, id: "b", color: "green" as const };
-    const markup = renderToStaticMarkup(createElement(SidebarWorkingWord, { bot: working }));
-    expect(markup).not.toContain("data-tako-mark");
-    expect(markup).toContain(">Searching</span>");
-    expect(markup).not.toMatch(/status-pulse|…/);
-    expect(renderToStaticMarkup(createElement(SidebarWorkingWord, { bot: working, mascot: 20 }))).toContain("data-tako-mark");
-  });
 
   it("never truncates: every word it can say fits the narrowest sidebar, and it is never a fun word", () => {
     const fun = new Set(funWords());

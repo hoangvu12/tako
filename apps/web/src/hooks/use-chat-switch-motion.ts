@@ -3,8 +3,6 @@ import { cssCurve, desktopMotion } from "@/lib/desktop-motion";
 import { motionReduced } from "@/lib/ghost-exit";
 import { pacedMs } from "@/lib/motion-speed";
 
-/** Another chat opened in the same view: at a desktop pick that has one, its transcript comes in on that motion. It moves
- * with `translate`, so the transforms the transcript's own flow sets stay its own. */
 export function useChatSwitchMotion(ref: RefObject<HTMLElement | null>, chat: string): void {
   const shown = useRef(chat);
   useLayoutEffect(() => {

@@ -6,8 +6,7 @@ import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
 import { openPlaceSetup } from "@/lib/place-setup";
 import {
-  choosePlacesHere, dismissKey, dismissedPlaces, dismissPlace, elsewhereCovered, elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts,
-  parseElsewhereView, setMacEmpty, type ElsewherePlace, type ElsewhereView,
+  elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts, parseElsewhereView, setMacEmpty, type ElsewherePlace, type ElsewhereView,
 } from "@/lib/bots-elsewhere";
 import { useStore } from "@/state/store";
 import { useAmbientAway } from "@/ambient/away";
@@ -38,18 +37,17 @@ export function BotsElsewhere() {
   const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.elsewhere;
   const rail = usePlaces();
   const [view, setView] = useState<ElsewhereView | null>(null);
-  const [counts, setCounts] = useState<Record<string, number> | null>(bridge?.counts ? null : {});
-  const [dismissed, setDismissed] = useState(dismissedPlaces);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const covered = elsewhereCovered({ settings: state.appSettingsOpen });
+  const covered = state.appSettingsOpen;
   const [stayed, setStayed] = useState(false);
   const empty = state.hydrated === true && state.connected && emptyHere(state.bots);
 
   const load = useCallback(() => {
     if (!bridge) return;
     void bridge.state().then((raw) => setView(parseElsewhereView(raw)), () => setView(null));
-    void bridge.counts?.().then((raw) => setCounts(parseBotCounts(raw)), () => setCounts({}));
+    void bridge.counts().then((raw) => setCounts(parseBotCounts(raw)), () => setCounts({}));
   }, [bridge]);
   useEffect(() => {
     if (!empty) return;
@@ -58,7 +56,7 @@ export function BotsElsewhere() {
     return () => window.removeEventListener("focus", load);
   }, [empty, load]);
 
-  const screen = stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined });
+  const screen = stayed ? null : elsewhereScreen({ view, empty, counts });
   const from = macEmptyFrom({ view, empty, screen, counts });
   useEffect(() => { setMacEmpty(from); }, [from]);
   useEffect(() => () => setMacEmpty(null), []);
@@ -66,10 +64,7 @@ export function BotsElsewhere() {
   if (!screen || covered) return null;
 
   const stay = () => {
-    dismissPlace(dismissKey(screen));
-    setDismissed(dismissedPlaces());
-    choosePlacesHere();
-    void bridge?.stay?.().catch(() => {});
+    void bridge?.stay().catch(() => {});
     setStayed(true);
   };
   const open = (id: string) => {

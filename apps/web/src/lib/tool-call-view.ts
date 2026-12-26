@@ -10,7 +10,7 @@ type Tool = NonNullable<Message["tool"]>;
 
 export type CallKind = "command" | "read" | "edit" | "write" | "delete" | "search" | "list" | "web" | "fetch" | "browser" | "screen" | "plan" | "agent" | "think" | "memory" | "tool";
 export type CallState = "running" | "done" | "failed" | "stopped" | "unknown";
-export type BrowserAction = "navigate" | "click" | "type" | "press" | "screenshot" | "read" | "wait" | "tab" | "script" | "other";
+export type BrowserAction = "navigate" | "click" | "type" | "press" | "screenshot" | "read" | "wait" | "script" | "other";
 
 export interface WebSource { url: string; title?: string; host: string }
 
@@ -19,26 +19,18 @@ export interface DiffLine { type: "add" | "del" | "ctx" | "fold"; text: string; 
 export interface CallView {
   kind: CallKind;
   state: CallState;
-  /** The row's verb, in the tense its state calls for. */
   verb: string;
-  /** What the call worked on, as short as it can say it: a file name, a pattern, a command's purpose, a page. */
   target?: string;
-  /** The target is code (a command line, a pattern): it shows in the mono face. */
   code?: boolean;
   added?: number;
   removed?: number;
   ms?: number;
-  /** The whole command line, for the terminal block. */
   command?: string;
   path?: string;
   diff?: DiffLine[];
-  /** The diff's line numbers are the file's own: a whole new file. An edit's snippet has no place in its file to count from. */
   numbered?: boolean;
-  /** One entry per result: a matching file, a listed entry, a search hit. */
   results?: string[];
-  /** The pages a web search found or a fetch opened, in order. */
   sources?: WebSource[];
-  /** The tool's own name, as the engine called it. */
   name?: string;
   input?: string;
   output?: string;
@@ -97,7 +89,6 @@ function browserAction(bare: string): BrowserAction {
   if (/screenshot/.test(action)) return "screenshot";
   if (/^(snapshot|read|get_text|extract|scroll)/.test(action)) return "read";
   if (action.startsWith("wait")) return "wait";
-  if (action.startsWith("tab_")) return "tab";
   if (/^(eval|run_script|evaluate)/.test(action)) return "script";
   return "other";
 }
@@ -163,7 +154,6 @@ const BROWSER_VERBS: Record<BrowserAction, [LocaleKey, LocaleKey]> = {
   screenshot: ["advanced.verb.screenshot.running", "advanced.verb.screenshot.done"],
   read: ["advanced.verb.readPage.running", "advanced.verb.readPage.done"],
   wait: ["advanced.verb.wait.running", "advanced.verb.wait.done"],
-  tab: ["advanced.verb.browser.running", "advanced.verb.browser.done"],
   script: ["advanced.verb.script.running", "advanced.verb.script.done"],
   other: ["advanced.verb.browser.running", "advanced.verb.browser.done"],
 };
@@ -183,7 +173,6 @@ export function noticeLine(tool: Tool): string | null {
   return /\s/.test(name) && !RUN_TOOL.test(name) ? name : null;
 }
 
-/** One tool call, as advanced mode draws it: a verb, what it worked on and what came of it. */
 export function callView(tool: Tool, live = false): CallView {
   const bare = bareToolName(RUN_TOOL.exec(tool.name)?.[1] ?? tool.name);
   const { fields, text } = parsed(tool.input);
@@ -263,7 +252,6 @@ export function callView(tool: Tool, live = false): CallView {
   }
 }
 
-/** A purpose reads on after the verb: "Run the tests" under "Ran" is "Ran the tests", "List packages" is "Ran list packages". */
 function commandPurpose(purpose: string | undefined): string | undefined {
   const rest = purpose?.trim().replace(/^run(?:ning|s)?\s+/i, "");
   if (!rest) return purpose;
@@ -279,8 +267,6 @@ function pathTail(url: string): string {
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"'()[\]]+[^\s<>"'()[\].,;:!?]/g;
 
-/** The pages a search's output lists (each address with the line before it as its title, when that line is words) or
- * the one a fetch opened. Public web pages only, each once, at most 12. */
 export function webSources(text: string | undefined): WebSource[] | undefined {
   if (!text) return undefined;
   const sources: WebSource[] = [];
@@ -305,11 +291,10 @@ export function webSources(text: string | undefined): WebSource[] | undefined {
 
 const RESULT_HEADER = /^(?:found \d+ (?:files?|matches|results?)|no (?:files|matches) found|\d+ (?:matches|results?))\.?$/i;
 
-/** A search's or a listing's output, one entry a line, its "Found 3 files" header left out. */
 export function resultLines(output: string | undefined): string[] | undefined {
   if (!output) return undefined;
   const lines = output.split("\n").map((line) => line.trimEnd()).filter((line) => line.trim() && !RESULT_HEADER.test(line.trim()));
-  return lines.length ? lines : [];
+  return lines;
 }
 
 function patchFiles(patch: string): string[] {
@@ -391,7 +376,6 @@ function patchDiff(patch: string): DiffLine[] {
 
 const MAX_LCS = 400;
 
-/** The lines two texts share kept as context, the rest as removed then added; beyond 400 lines a side, all of one then the other. */
 export function lineDiff(before: string, after: string): DiffLine[] {
   const a = before ? before.split("\n") : [], b = after ? after.split("\n") : [];
   if (a.length > MAX_LCS || b.length > MAX_LCS) {
@@ -422,7 +406,6 @@ export function diffStats(lines: readonly DiffLine[]): { added: number; removed:
 
 const CONTEXT = 3;
 
-/** Unchanged stretches longer than the context around a change fold into one "N unchanged lines" row. */
 export function foldDiff(lines: readonly DiffLine[]): DiffLine[] {
   const keep = lines.map(() => false);
   lines.forEach((line, index) => {
@@ -449,8 +432,6 @@ export type StepGroup =
   | { kind: "explore"; id: string; items: Array<{ message: Message; view: CallView }> }
   | { kind: "note"; message: Message; text: string };
 
-/** A turn's calls in order, each run of two or more reads, searches and fetches folded into one "Explored" group unless
- * `explore` is off. */
 export function groupCalls(messages: readonly Message[], live: ReadonlySet<string>, { explore = true }: { explore?: boolean } = {}): StepGroup[] {
   const groups: StepGroup[] = [];
   let run: Array<{ message: Message; view: CallView }> = [];
@@ -477,7 +458,6 @@ export function groupCalls(messages: readonly Message[], live: ReadonlySet<strin
 const plural = (key: "files" | "searches" | "folders" | "webSearches" | "pages" | "steps" | "failed", count: number) =>
   t(count === 1 ? `advanced.count.${key}.one` as LocaleKey : `advanced.count.${key}` as LocaleKey, { count });
 
-/** What an "Explored" group read and searched: "4 files, 2 searches". */
 export function exploreParts(views: readonly CallView[]): string {
   const files = new Set<string>();
   let reads = 0, searches = 0, folders = 0, web = 0, pages = 0;
@@ -518,7 +498,6 @@ export function tallyCalls(messages: readonly Message[], live: ReadonlySet<strin
 export const stepCount = (count: number) => plural("steps", count);
 export const failedCount = (count: number) => plural("failed", count);
 
-/** Milliseconds as a step's duration: "840ms", "4.2s", "1m 05s". */
 export function formatDuration(ms: number | undefined): string | undefined {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;
   if (ms < 1_000) return `${Math.round(ms)}ms`;
@@ -527,7 +506,6 @@ export function formatDuration(ms: number | undefined): string | undefined {
   return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
-/** Tokens as the context line says them: "840", "84K", "1.2M". */
 export function formatTokens(count: number): string {
   if (count < 1_000) return String(Math.round(count));
   if (count < 1_000_000) return `${Math.round(count / 1_000)}K`;

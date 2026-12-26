@@ -13,8 +13,6 @@ import { SettingsSection } from "./sheets/SettingsRow";
 
 const ROW = "mobile-row flex min-h-[52px] w-full items-center gap-3 rounded-[inherit] px-4 py-2 text-left text-ink";
 
-/** The bot's model as a phone settings row: Model on the left, the model on the right, and the picker pushed over the
- * bot's sheet. Under it, Thinking, when the model takes a thinking level. */
 export function PhoneModelRow({ bot }: { bot: Bot }) {
   return (
     <>
@@ -38,8 +36,6 @@ export function PhoneModelRow({ bot }: { bot: Bot }) {
   );
 }
 
-/** The level the bot's model thinks at, saved the way the desktop picker saves it: on this conversation, and as the bot's
- * own when the person may change the bot. */
 export function PhoneThinkingRow({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const [open, setOpen] = useState(false);

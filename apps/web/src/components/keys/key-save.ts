@@ -2,17 +2,11 @@
 import { api, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
-import { keyEntry, type KeyId, type KeyTarget, type TestableProvider } from "./key-catalog";
+import type { KeyTarget, TestableProvider } from "./key-catalog";
 import type { KeyCheckAnswer } from "./key-check-view";
 
 export function saveKey(target: KeyTarget, value: string, firstKey: boolean, request = api): Promise<ConfigStatus> {
   return putConfig(target.patch(value, firstKey), request);
-}
-
-export function saveCredential(id: KeyId, value: string, firstKey: boolean): Promise<ConfigStatus> {
-  const target = keyEntry(id).target;
-  if (!target) return Promise.reject(new Error(`${id} has no key of its own`));
-  return saveKey(target, value, firstKey);
 }
 
 export function looksLikeKey(value: string): boolean {
@@ -25,7 +19,6 @@ export function cleanKey(text: string): string {
   return (quoted ? quoted[2]! : trimmed).trim();
 }
 
-/** "treg is working ✓" with the team's balance, or the exact problem the server's check named. */
 export function tregVerdict(result: { ok?: unknown; balanceUsd?: unknown; message?: unknown }): string {
   if (result.ok !== true) return typeof result.message === "string" && result.message ? result.message : t("keys.testUnexpected", { status: "?" });
   const balance = typeof result.balanceUsd === "number" ? ` ${t("keys.treg.balance", { balance: `$${result.balanceUsd.toFixed(2)}` })}` : "";

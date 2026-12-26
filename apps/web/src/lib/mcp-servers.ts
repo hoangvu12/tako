@@ -9,9 +9,7 @@ import type { OwnMcpServerRow } from "../../../../packages/shared/own-mcp-server
 export interface McpServerSummary {
   name: string;
   enabled: boolean;
-  /** The bot whose own server this is. */
   bot?: string;
-  /** The bots it is off for, because it doesn't start for them. */
   offFor?: string[];
 }
 

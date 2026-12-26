@@ -19,7 +19,6 @@ function Fixture() {
   const [delayReads, setDelayReads] = useState(false);
   const toggleDelay = () => { slowReads = !slowReads; setDelayReads(slowReads); };
   useEffect(() => {
-    // Delay reads after taking their snapshot to reproduce stale responses.
     const realFetch = window.fetch;
     const delayedFetch: typeof window.fetch = async (input, init) => {
       const response = await realFetch.call(window, input, init);
@@ -39,8 +38,7 @@ function Fixture() {
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey && event.code === "KeyD") {
         event.preventDefault();
-        slowReads = !slowReads;
-        setDelayReads(slowReads);
+        toggleDelay();
         return;
       }
       if (!event.altKey || !/^[1-9]$/.test(event.key)) return;

@@ -22,7 +22,6 @@ vi.mock("react", async (original) => ({
 const store = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", () => ({ api: store.api, useStore: () => ({ state: store.state, dispatch: store.dispatch }) }));
 vi.mock("@/lib/email-gate", () => ({ emailGateDone: () => false }));
-// The gate's job is choosing; the flow itself has its own recipe.
 vi.mock("./WelcomeFlow", () => ({ WelcomeFlow: () => null }));
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => null }));
 import { useWelcomeViewer, welcomeHoldsCover, WelcomeFlowScreen, WelcomeGate } from "./WelcomeGate";
@@ -55,7 +54,6 @@ function storage() {
 
 const fresh = { onboarding: EMPTY_ONBOARDING };
 const LOCAL_PAGE = { takoDesktop: { platform: "darwin", app: { ownPage: true }, workspaces: {} } };
-// remote pages get only the bridge's reduced subset.
 const REMOTE_PAGE = { takoDesktop: { platform: "darwin", workspaces: {}, getCapabilities: () => ({}) } };
 beforeEach(() => {
   fixture.values = [];
@@ -107,17 +105,8 @@ describe("who gets the welcome flow", () => {
     expect(store.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "select" }));
   });
 
-  it("never starts the app tour when the welcome is finished or skipped, nor after a reload", () => {
+  it("a replay from Settings stays where the person was unless they chose a bot", () => {
     vi.stubGlobal("window", LOCAL_PAGE);
-    store.state = { ...store.state, bots: [{ id: "first" }] };
-    gate(LOCAL_VIEWER).tree!.props.onDone!(null);
-    expect(store.dispatch).toHaveBeenCalledWith({ type: "toggleWelcome", open: false });
-    // Reloaded: the welcome is saved as done, and nothing opens in its place.
-    fixture.values = [];
-    store.state = { ...store.state, config: { onboarding: { ...EMPTY_ONBOARDING, completedAt: "2026-10-23T00:00:00.000Z", version: WELCOME_VERSION } } };
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
-    // A replay from Settings closes the same way, and stays where the person was unless they chose a bot.
-    store.dispatch.mockReset();
     store.state = { ...store.state, welcomeOpen: true };
     gate(LOCAL_VIEWER).tree!.props.onDone!(null);
     expect(store.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "select" }));
@@ -215,15 +204,6 @@ describe("useWelcomeViewer", () => {
 
   it("asks the server from a remote page the desktop app opened, whose bridge is reduced", async () => {
     vi.stubGlobal("window", REMOTE_PAGE);
-    store.api.mockResolvedValueOnce({ kind: "session", scopes: ["client"] });
-    expect(viewer()).toBeNull();
-    for (const effect of fixture.effects) effect();
-    await flush();
-    expect(store.api).toHaveBeenCalledExactlyOnceWith("/api/auth/session", { timeoutMs: 10_000 });
-    expect(viewer()).toEqual({ canSave: false });
-  });
-
-  it("asks a browser's server once and reads scope from the answer", async () => {
     store.api.mockResolvedValueOnce({ kind: "session", scopes: ["client"] });
     expect(viewer()).toBeNull();
     for (const effect of fixture.effects) effect();

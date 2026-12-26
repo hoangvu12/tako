@@ -27,7 +27,8 @@ import { GmailPassword, TokenCard } from "./TokenCard";
 import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
-import { AppsRail, EmptyList, formatCount, Group, ScrollThumb, SearchField } from "./window-parts";
+import { AppsRail, EmptyList, formatCount, Group, SearchField } from "./window-parts";
+import { ScrollThumb } from "../ScrollThumb";
 import { WindowedRows } from "./WindowedRows";
 import "./connect-apps.css";
 
@@ -86,7 +87,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const scrim = useDialogExit<HTMLDivElement>(".ca-dialog");
   const layout = useRef<FrozenRowOrder | null>(null);
   const scrollOf = useRef(new WeakMap<ConnectAppsPage, number>());
-  // back from Templates' arrow: the same window going back a page, so the dim stays and the page slides in from the left
   const [returning] = useState(takeConnectAppsReturn);
   const [slidesOnArrival, setSlidesOnArrival] = useState(returning);
 
@@ -338,7 +338,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   <div className="ca-content">{page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
                   {!hostedShown && <div hidden>{hostedCards}</div>}
                 </div>
-                <ScrollThumb scroller={scroller} page={pageKey} />
+                <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
               </div>
             </div>
             {toast && (

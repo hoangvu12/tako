@@ -6,7 +6,6 @@ import { formatCost } from "@/lib/usage-trace";
 import { buttonCls, fieldCls } from "../bot-panel/rows";
 import { friendlyError } from "@/lib/plain-error";
 
-/** A weekly cap in dollars for one bot or routine: shown, set, changed or removed in place. */
 export function SpendCap({ kind, id, capUsd, onSaved }: {
   kind: "bot" | "routine";
   id: string;

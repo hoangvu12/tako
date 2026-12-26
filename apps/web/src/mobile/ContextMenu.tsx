@@ -10,21 +10,14 @@ export interface ContextAction {
   key: string;
   label: string;
   icon?: ReactNode;
-  danger?: boolean;
   disabled?: boolean;
   onSelect: () => void;
 }
 
-/** A touch handed to the system's context menu instead of the page's own hold. `opened` runs when the system menu
- * shows, so the tap that ends the hold does not also open the item under it. */
-export interface NativePress { press(el: HTMLElement, opened: () => void): void; cancel(): void }
-
 /** Telegram iOS opens a held thing's menu here: 120ms still, then a 200ms shrink, then the menu. */
 export const HOLD_MS = holdPress.stillMs + holdPress.shrinkMs;
-const MOVE_CANCEL = 8;
+export const MOVE_CANCEL = 8;
 
-/** The sink under a held finger: in toward the press scale over the whole hold, so the hand feels the menu coming; a
- * finger that lets go early springs it back. `null` hands the element over to the menu's lift with no release. */
 export function holdSink(el: HTMLElement): (on: boolean | null) => void {
   let anim: Animation | null = null;
   return (on) => {
@@ -33,14 +26,12 @@ export function holdSink(el: HTMLElement): (on: boolean | null) => void {
     anim?.cancel();
     anim = null;
     if (on) {
-      // still for a moment (a tap or a scroll never moves it), then it shrinks by 15pt of its width until the menu takes over
       const width = Math.max(holdPress.inset * 2, el.getBoundingClientRect().width);
       const shrunk = (width - holdPress.inset) / width;
       const still = holdPress.stillMs / HOLD_MS;
       anim = el.animate([
         { scale: "1", offset: 0 },
         { scale: "1", offset: still, easing: "cubic-bezier(.22,1,.36,1)" },
-        { scale: String(shrunk), offset: Math.min(1, still + holdPress.shrinkMs / HOLD_MS) },
         { scale: String(shrunk) },
       ], { duration: HOLD_MS, fill: "forwards" });
     } else if (on === false && now !== 1) {
@@ -50,15 +41,9 @@ export function holdSink(el: HTMLElement): (on: boolean | null) => void {
   };
 }
 
-/** Press and hold: the element sinks over the hold so the hand feels it coming, then a medium tap and the menu.
- * A right click or the context-menu key opens it at once (web preview, keyboards). The click that follows a hold is
- * swallowed so the row does not also open. */
-export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: DOMRect) => void, enabled = true, native?: NativePress) {
+export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: DOMRect) => void, enabled = true) {
   const latest = useRef(onOpen);
   latest.current = onOpen;
-  // with the system's context menu a touch only arms it; a right click and the menu key still open the page's own
-  const system = useRef(native);
-  system.current = native;
   useEffect(() => {
     const el = ref.current;
     if (!el || !enabled) return;
@@ -77,18 +62,16 @@ export function useLongPress(ref: RefObject<HTMLElement | null>, onOpen: (rect: 
       latest.current(el.getBoundingClientRect());
     };
     const onTouchStart = (event: TouchEvent) => {
-      const press = system.current;
-      if (event.touches.length !== 1) { cancel(); press?.cancel(); return; }
+      if (event.touches.length !== 1) { cancel(); return; }
       fired = false;
       start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-      if (press) { press.press(el, () => { fired = true; window.clearTimeout(timer); timer = 0; }); return; }
       sink(true);
       timer = window.setTimeout(fire, HOLD_MS);
     };
     const onTouchMove = (event: TouchEvent) => {
-      if (!start || (!timer && !system.current)) return;
+      if (!start || !timer) return;
       const touch = event.touches[0];
-      if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > MOVE_CANCEL) { cancel(); system.current?.cancel(); }
+      if (Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > MOVE_CANCEL) cancel();
     };
     const onTouchEnd = (event: TouchEvent) => {
       if (fired && event.cancelable) event.preventDefault();
@@ -148,11 +131,8 @@ export interface ContextReaction {
   selected?: boolean;
 }
 
-type Layout = { top: number; left: number; height: number; menuTop: number; menuLeft: number; barTop: number; barLeft: number; barW: number; above: boolean; end: boolean };
+type Layout = { top: number; left: number; height: number; menuTop: number; menuLeft: number; barTop: number; barLeft: number; barW: number; above: boolean };
 
-/** Where the held item, its reactions and its actions sit: the item where it was, the reactions over it and the actions
- * under it (or over it near the bottom). If they would run off screen the three move together, and an item taller than
- * the room left is shown cut to fit, top first. */
 export function placeContextMenu(anchor: { top: number; left: number; width: number; height: number }, rows: number, view: { width: number; height: number }, options: { reactions?: number; end?: boolean } = {}): Layout {
   const menuH = rows * ROW_H + 12;
   const barW = options.reactions ? options.reactions * 44 + 12 : 0;
@@ -164,7 +144,6 @@ export function placeContextMenu(anchor: { top: number; left: number; width: num
   let top = anchor.top;
   let above = false;
   if (top + height + GAP + menuH > floor) {
-    // the actions fit above only with no reactions bar competing for that side
     if (!bar && top - GAP - menuH > ceiling) above = true;
     else top = floor - menuH - GAP - height;
   }
@@ -173,13 +152,10 @@ export function placeContextMenu(anchor: { top: number; left: number; width: num
   const clampX = (x: number, w: number) => Math.min(Math.max(MARGIN, x), view.width - w - MARGIN);
   const menuLeft = clampX(end ? anchor.left + anchor.width - MENU_W : anchor.left + (anchor.width > MENU_W * 1.4 ? 16 : 0), MENU_W);
   const barLeft = clampX(end ? anchor.left + anchor.width - barW : anchor.left, barW);
-  return { top, left: anchor.left, height, menuTop: above ? top - GAP - menuH : top + height + GAP, menuLeft, barTop: top - bar, barLeft, barW, above, end };
+  return { top, left: anchor.left, height, menuTop: above ? top - GAP - menuH : top + height + GAP, menuLeft, barTop: top - bar, barLeft, barW, above };
 }
 
-/** iOS's context menu, in the phone's feel: the page dims and blurs, the held item lifts out of it on a soft spring,
- * the reactions open from its top corner and the actions from its bottom one, their items arriving one after another
- * through a small blur. Letting go settles the item back into its place before the page shows it again. */
-export function ContextMenu({ open, anchor, preview, actions, label, onClose, reactions, onReact, end = false, source, previewClassName, radius = 18 }: {
+export function ContextMenu({ open, anchor, preview, actions, label, onClose, reactions, onReact, end = false, source, radius = 18 }: {
   open: boolean;
   anchor: DOMRect | null;
   preview: ReactNode;
@@ -188,12 +164,8 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
   onClose: () => void;
   reactions?: ContextReaction[];
   onReact?: (key: string) => void;
-  /** the item hugs the right edge (a sent message): menus open from that side */
   end?: boolean;
-  /** the item on the page, hidden while its lifted copy is shown */
   source?: HTMLElement | null;
-  previewClassName?: string;
-  /** the held item's corner radius, so its shadow and backing follow its shape */
   radius?: string | number;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -249,7 +221,7 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
           <motion.div
             aria-hidden
             className="pointer-events-none absolute"
-            style={{ left: layout.left, top: anchor.top, width: anchor.width, height: layout.height, transformOrigin: layout.end ? "right center" : "left center" }}
+            style={{ left: layout.left, top: anchor.top, width: anchor.width, height: layout.height, transformOrigin: end ? "right center" : "left center" }}
             initial={{ scale: reduced ? 1 : Math.max(0, anchor.width - holdPress.inset) / Math.max(holdPress.inset * 2, anchor.width), y: 0 }}
             animate={{ scale: reduced ? 1 : layout.height > 240 ? 1.01 : feel.lift.scale, y: layout.top - anchor.top }}
             exit={{ scale: 1, y: 0, transition: reduced ? { duration: 0 } : feel.soft }}
@@ -261,14 +233,14 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: feel.exit.fade } }}
               transition={{ duration: feel.enter.fade }}
             />
-            <div className={cn("relative size-full overflow-hidden bg-app", previewClassName)} style={{ borderRadius: radius }}>{preview}</div>
+            <div className="relative size-full overflow-hidden bg-app" style={{ borderRadius: radius }}>{preview}</div>
           </motion.div>
           {reactions && reactions.length > 0 && (
             <motion.div
               role="toolbar"
               aria-label={label}
               className="absolute flex h-[52px] items-center gap-0 rounded-full bg-menu px-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]"
-              style={{ left: layout.barLeft, top: layout.barTop, width: layout.barW, transformOrigin: layout.end ? "right bottom" : "left bottom" }}
+              style={{ left: layout.barLeft, top: layout.barTop, width: layout.barW, transformOrigin: end ? "right bottom" : "left bottom" }}
               initial={{ opacity: 0, scale: reduced ? 1 : 0.6, y: reduced ? 0 : 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: reduced ? 1 : feel.exit.scale, transition: fadeOut }}
@@ -295,8 +267,8 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
             ref={menuRef}
             role="menu"
             aria-label={label}
-            className="mobile-glass absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]"
-            style={{ left: layout.menuLeft, top: layout.menuTop, width: MENU_W, transformOrigin: `${layout.end ? "right" : "left"} ${layout.above ? "bottom" : "top"}` }}
+            className="absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]"
+            style={{ left: layout.menuLeft, top: layout.menuTop, width: MENU_W, transformOrigin: `${end ? "right" : "left"} ${layout.above ? "bottom" : "top"}` }}
             initial={{ opacity: 0, scale: reduced ? 1 : 0.9, y: reduced ? 0 : layout.above ? 6 : -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reduced ? 1 : feel.exit.scale, transition: fadeOut }}
@@ -311,10 +283,7 @@ export function ContextMenu({ open, anchor, preview, actions, label, onClose, re
                   variants={item}
                   disabled={action.disabled}
                   onClick={() => { haptic("pick"); onClose(); action.onSelect(); }}
-                  className={cn(
-                    "mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] disabled:opacity-40",
-                    action.danger ? "text-danger" : "text-ink",
-                  )}
+                  className="mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] text-ink disabled:opacity-40"
                 >
                   <span className="min-w-0 flex-1 truncate">{action.label}</span>
                   {action.icon && <span aria-hidden className="shrink-0 opacity-80">{action.icon}</span>}

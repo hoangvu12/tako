@@ -15,8 +15,8 @@ export function anySignal(signals: Iterable<AbortSignal>): AbortSignal {
   return controller.signal;
 }
 
-export function installAbortSignalAny(target: typeof AbortSignal | undefined = globalThis.AbortSignal): void {
-  if (target && typeof target.any !== "function") Object.defineProperty(target, "any", { value: anySignal, writable: true, configurable: true });
+export function installAbortSignalAny(): void {
+  if (typeof AbortSignal.any !== "function") Object.defineProperty(AbortSignal, "any", { value: anySignal, writable: true, configurable: true });
 }
 
 installAbortSignalAny();

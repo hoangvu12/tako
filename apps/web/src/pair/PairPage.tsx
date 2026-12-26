@@ -30,7 +30,7 @@ export function inIphoneTab(nav: { userAgent: string; standalone?: boolean } | u
   return Boolean(nav && /iPhone|iPad|iPod/.test(nav.userAgent) && nav.standalone === false);
 }
 
-export const IPHONE_HOME_SCREEN_HINT = `On iPhone, the ${productName()} app from the App Store is the easy way. To use this page from your Home Screen instead, add it first (Share, then Add to Home Screen), open it from there and enter the code. The Home Screen copy keeps its own sign-in, so a code used in this tab won't carry over.`;
+export const IPHONE_HOME_SCREEN_HINT = "To use this page from your Home Screen, add it first (Share, then Add to Home Screen), open it from there and enter the code. The Home Screen copy keeps its own sign-in, so a code used in this tab won't carry over.";
 
 export function pairTitle(environment: EnvironmentDescriptor | null): string {
   return `Connect to ${environment?.label ?? `this ${productName()}`}`;
@@ -62,7 +62,6 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
       setError(result.error);
     });
     return () => { active = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

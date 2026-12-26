@@ -8,30 +8,8 @@ export interface OutboundCall {
 
 const SUMMARY_GROUPS = 3;
 
-/** Per call, `App · Label` then its JSON arguments; JSON.stringify never writes a raw newline. */
-export function parseOutboundCalls(subtitle: string): OutboundCall[] {
-  const calls: OutboundCall[] = [];
-  for (const block of subtitle.split("\n\n")) {
-    const heading = (block.split("\n")[0] ?? "").trim();
-    if (!heading) return [];
-    const at = heading.indexOf(" · ");
-    if (at < 0) {
-      calls.push({ app: null, label: heading });
-      continue;
-    }
-    const app = heading.slice(0, at).trim();
-    const label = heading.slice(at + " · ".length).trim();
-    if (!app || !label) return [];
-    calls.push({ app, label });
-  }
-  return calls;
-}
-
-export function outboundCalls(card: Pick<OptionCardData, "outboundRequest" | "subtitle">): OutboundCall[] {
-  if (!card.outboundRequest) return [];
-  const calls = card.outboundRequest.calls;
-  if (calls && calls.length > 0) return calls;
-  return parseOutboundCalls(card.subtitle);
+export function outboundCalls(card: Pick<OptionCardData, "outboundRequest">): OutboundCall[] {
+  return card.outboundRequest?.calls ?? [];
 }
 
 export function outboundApp(calls: OutboundCall[]): string | null {
@@ -66,7 +44,7 @@ export interface OutboundSummary {
 
 const callsAnyAddress = (tool: string) => tool.endsWith("/custom_api_call");
 
-export function outboundSummary(card: Pick<OptionCardData, "outboundRequest" | "subtitle">): OutboundSummary | undefined {
+export function outboundSummary(card: Pick<OptionCardData, "outboundRequest">): OutboundSummary | undefined {
   if (!card.outboundRequest) return undefined;
   const calls = outboundCalls(card);
   const app = outboundApp(calls);

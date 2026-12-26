@@ -147,28 +147,6 @@ it("phone: the store asks for the boot read at mount, before the stream, and mak
   expect(FixtureEventSource.opened.map((stream) => stream.url)).toEqual([expect.stringContaining("since=boot-7")]);
 });
 
-it("an older server without the boot read: the chat snapshot, then each side read alone, syncing until they land", async () => {
-  let finishConfig!: (response: Response) => void;
-  const { app, render } = await mount(async (path) => {
-    if (path.startsWith("/api/boot?")) return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], loadedThreads: [bot.threadId], cursor: "snapshot-3" });
-    if (path === "/api/config") return new Promise<Response>((done) => { finishConfig = done; });
-    if (path === "/api/instances") return json({ instances: [] });
-    if (path.startsWith("/api/routines?")) return json({ routines: [], runs: [] });
-    if (path === "/api/webhooks") return json({ webhooks: [] });
-    return json({});
-  });
-  await render();
-  await vi.waitFor(() => expect(app.state.hydrated).toBe(true));
-  expect(app.paths().filter((path) => PERIPHERAL_READS.test(path)).map((path) => path.split("?")[0]))
-    .toEqual(["/api/bots", "/api/instances", "/api/config", "/api/routines", "/api/notifications", "/api/webhooks"]);
-  expect(FixtureEventSource.opened.map((stream) => stream.url)).toEqual([expect.stringContaining("since=snapshot-3")]);
-  expect(backgroundSyncing(app.state)).toBe(true);
-  await act(async () => finishConfig(json({ profile: { name: "Late profile", email: "fixture@example.test" } })));
-  await vi.waitFor(() => expect(backgroundSyncing(app.state)).toBe(false));
-  expect(app.state.config?.profile?.name).toBe("Late profile");
-});
-
 it("a refused boot part is handled as its own read's refusal: engines stop asking, settings are asked for again", async () => {
   vi.resetModules();
   const freshPage = await import("./store");

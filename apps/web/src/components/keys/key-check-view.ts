@@ -1,6 +1,5 @@
 import { t } from "@/lib/i18n";
 
-/** The server's plain answer for a pasted key. */
 export type KeyCheckOutcome = "works" | "busy" | "wrong_key" | "no_credit" | "wrong_model" | "unreachable";
 
 export interface KeyCheckAnswer { ok?: unknown; reason?: unknown; result?: unknown; model?: unknown; suggestedModel?: unknown }
@@ -10,25 +9,14 @@ export interface KeyCheckView {
   tone: "ok" | "warn" | "bad";
   title: string;
   line: string;
-  /** wrong key or wrong model: nothing is saved */
   blocks: boolean;
-  /** no credit or not checked: saved only after Save anyway */
   confirm: boolean;
-  /** the address was refused before the key went anywhere */
   address: boolean;
   suggestedModel?: string;
 }
 
-const OUTCOMES = new Set<string>(["works", "busy", "wrong_key", "no_credit", "wrong_model", "unreachable"]);
-
-function outcomeOf(answer: KeyCheckAnswer): KeyCheckOutcome {
-  if (typeof answer.result === "string" && OUTCOMES.has(answer.result)) return answer.result as KeyCheckOutcome;
-  if (answer.ok === true) return "works";
-  return answer.reason === "rejected" ? "wrong_key" : "unreachable";
-}
-
 export function keyCheckView(answer: KeyCheckAnswer, provider: string): KeyCheckView {
-  const outcome = outcomeOf(answer);
+  const outcome = answer.result as KeyCheckOutcome;
   const address = answer.reason === "address";
   const model = typeof answer.model === "string" ? answer.model : "";
   const suggestedModel = outcome === "wrong_model" && typeof answer.suggestedModel === "string" ? answer.suggestedModel : undefined;

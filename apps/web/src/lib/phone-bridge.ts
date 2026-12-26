@@ -8,11 +8,9 @@ export interface PhoneImage {
   src: string;
   name: string;
   messageId?: string;
-  /** the picture's own address on the web, when it has one */
   openUrl?: string;
 }
 
-/** What the phone shows full screen in place of the desktop's dialogs. */
 export type PhoneView =
   | { kind: "code"; code: string; lang: string }
   | { kind: "images"; images: PhoneImage[]; index: number; onShow?: (id: string) => void }
@@ -20,20 +18,12 @@ export type PhoneView =
   | { kind: "table"; columns: TableColumn[]; rows: TableCell[][]; name: string; direction?: "rtl" | "ltr" }
   | { kind: "page"; title: string; body: ReactNode; actions?: ReactNode };
 
-/** The phone shell's answers to what a shared chat component asks of the device. Registered by the phone app only, so
- * on the desktop and the web every caller keeps its own behaviour. */
 export interface PhoneBridge {
   haptic(kind: PhoneHaptic): void;
-  /** a web page in the in-app browser sheet */
   openLink(url: string): void;
-  /** the system share sheet; absent where the device has none */
   share?(data: { title?: string; text?: string; url?: string }): Promise<void>;
-  /** the system share sheet with a file, which offers Save Image and Save to Files; absent where the web view can't */
   shareFile?(file: File): Promise<void>;
-  /** opens `view` full screen; `onClose` runs once it is gone. Called again with the same `onClose` while that view is
-   * open, it updates the open view in place. */
   view(view: PhoneView, onClose?: () => void): void;
-  /** takes away the view opened with this `onClose`, if it is still shown; `onClose` does not run */
   dismiss?(onClose: () => void): void;
 }
 

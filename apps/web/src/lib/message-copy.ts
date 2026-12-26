@@ -49,7 +49,6 @@ function plainText(node: Node): string {
   return BLOCKS.has(tag) ? `\n\n${text}\n\n` : text;
 }
 
-/** The markup a mail or document editor keeps: the app's classes go, and task boxes become the marks they show. */
 function cleanHtml(rendered: Element): string {
   const marks = [...rendered.querySelectorAll("input")].map(taskMark);
   const copy = rendered.cloneNode(true) as Element;
@@ -58,7 +57,6 @@ function cleanHtml(rendered: Element): string {
   return copy.innerHTML;
 }
 
-/** A message's words twice: rendered HTML, and plain text with no markdown symbols left in it. */
 export function messageClipboard(markdown: string): { html: string; text: string } {
   const host = document.createElement("div");
   const root = createRoot(host);

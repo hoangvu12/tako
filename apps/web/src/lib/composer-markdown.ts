@@ -1,4 +1,3 @@
-/** One replacement in the message box: `text.slice(from, to)` becomes `insert`, and the caret lands on `caret`. */
 export interface TextEdit {
   from: number;
   to: number;
@@ -15,7 +14,6 @@ const FENCE = /^ *```/;
 
 interface Marker {
   indent: string;
-  /** The marker with its space, after the indent. */
   mark: string;
   quote: boolean;
   next: string;
@@ -53,7 +51,6 @@ function outdented(start: number, marker: Marker, caret: number): TextEdit | nul
   return { from: start, to: start + cut, insert: "", caret: Math.max(start, caret - cut) };
 }
 
-/** What a key does on a list or quote line of the message box, or null to let the key do what it always does. */
 export function markdownKeyEdit(text: string, selectionStart: number, selectionEnd: number, key: MarkdownKey): TextEdit | null {
   if (selectionStart !== selectionEnd) return null;
   const caret = selectionStart;
@@ -89,7 +86,6 @@ export function markdownKeyEdit(text: string, selectionStart: number, selectionE
   }
 }
 
-/** The key's meaning here, given whether its Enter would send the message instead. */
 export function markdownKeyOf(event: Pick<KeyboardEvent, "key" | "shiftKey" | "altKey" | "ctrlKey" | "metaKey">, enterSends: boolean): MarkdownKey | null {
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
   if (event.key === "Enter") return enterSends ? null : "newline";

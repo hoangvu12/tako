@@ -1,5 +1,3 @@
-// The searchable voice list for Fish Audio and ElevenLabs. The list floats in a portal so the settings panel's scroll
-// area never clips it, and the focus stays in the search box while the arrow keys walk the rows.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Loader2, Search } from "../icons";
@@ -8,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
+import { isRtl } from "./SidebarPopoverMenu";
 import { useCloseWhenOff } from "./OfflineDevice";
 
 export interface PickerVoice {
@@ -22,7 +21,6 @@ const GAP = 4;
 const MIN_WIDTH = 240;
 const MAX_HEIGHT = 380;
 const MIN_HEIGHT = 160;
-/** Below the field is where a list is expected: it opens there whenever this much of it fits. */
 const ROOM_BELOW = 260;
 const SKELETON_ROWS = 4;
 
@@ -37,8 +35,6 @@ export interface VoiceListPlace {
   bottom?: number;
 }
 
-/** Below the field when a good part of the list fits there or there is more room below, else above it; never off
- * screen. */
 export function voiceListPlace(anchor: Box, viewport: Size, rtl = false): VoiceListPlace {
   const width = Math.min(Math.max(anchor.width, MIN_WIDTH), viewport.width - EDGE * 2);
   const left = Math.max(EDGE, Math.min(rtl ? anchor.right - width : anchor.left, viewport.width - width - EDGE));
@@ -51,7 +47,6 @@ export function voiceListPlace(anchor: Box, viewport: Size, rtl = false): VoiceL
     : { left, width, maxHeight, bottom: viewport.height - anchor.top + GAP };
 }
 
-/** Your own voices first, then the ElevenLabs library ones that picking adds to the account. */
 export function voiceRows(voices: PickerVoice[], defaultLabel: string, searching: boolean) {
   const mine = voices.filter((voice) => !voice.publicOwnerId);
   const library = voices.filter((voice) => voice.publicOwnerId);
@@ -59,15 +54,10 @@ export function voiceRows(voices: PickerVoice[], defaultLabel: string, searching
   const grouped = library.length > 0;
   return {
     rows: [...(searching ? [] : [{ id: "", label: defaultLabel }]), ...mine, ...library],
-    /** Where the "Your voices" heading goes, or -1 when the list has one kind of voice. */
     mineStart: grouped && mine.length > 0 ? mineStart : -1,
-    /** Where the library heading goes, or -1 when there are no library voices. */
     libraryStart: grouped ? mineStart + mine.length : -1,
   };
 }
-
-const isRtl = (element: Element | null) =>
-  typeof getComputedStyle === "function" && element ? getComputedStyle(element).direction === "rtl" : false;
 
 export function VoicePicker({
   value,
@@ -82,14 +72,12 @@ export function VoicePicker({
 }: {
   value: string;
   voices: PickerVoice[];
-  /** True while the list is loading or the search box holds text the list does not reflect yet. */
   loading: boolean;
   query: string;
   onQuery: (query: string) => void;
   onPick: (voice: PickerVoice) => void;
   defaultLabel: string;
   ariaLabel: string;
-  /** A library voice being added to the account: the field shows it and holds still until the add settles. */
   pending?: PickerVoice;
 }) {
   const [open, setOpen] = useState(false);
@@ -109,8 +97,6 @@ export function VoicePicker({
   const selected = listed ?? (lastSelected.current?.id === value ? lastSelected.current : undefined);
   const searching = query.trim() !== "";
   const { rows, mineStart, libraryStart } = voiceRows(voices, defaultLabel, searching);
-  // The highlight follows a voice, not a slot: with none chosen by the keys or the pointer it rests on the top match
-  // while searching, else on the current voice.
   const held = activeId === null ? -1 : rows.findIndex((voice) => voice.id === activeId);
   const active = held >= 0 ? held : searching ? 0 : Math.max(0, rows.findIndex((voice) => voice.id === value));
   const skeleton = loading && voices.length === 0;
@@ -176,13 +162,11 @@ export function VoicePicker({
       event.preventDefault();
       pick(rows[active]);
     } else if (event.key === "Escape") {
-      // The picker owns this Escape, not the panel or dialog around it.
       event.preventDefault();
       event.stopPropagation();
       if (query) onQuery("");
       else close(true);
     } else if (event.key === "Tab") {
-      // The list lives at the end of the page, so Tab would leave the dialog: hand focus back to the field instead.
       event.preventDefault();
       close(true);
     }
@@ -299,7 +283,6 @@ export function VoicePicker({
         role="listbox"
         aria-label={ariaLabel}
         aria-busy={loading || undefined}
-        // Keep the focus in the search box when a row is clicked.
         onMouseDown={(event) => event.preventDefault()}
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 transition-opacity",
@@ -345,7 +328,7 @@ export function VoicePicker({
           <ChevronDown size={10} aria-hidden className={cn("shrink-0 text-ink/[0.66] transition-transform", open && "rotate-180")} />
         )}
       </button>
-      {sheet && typeof document !== "undefined" ? createPortal(sheet, document.body) : null}
+      {sheet ? createPortal(sheet, document.body) : null}
     </div>
   );
 }

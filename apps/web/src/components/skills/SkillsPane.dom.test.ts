@@ -81,14 +81,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function until<Found>(find: () => Found | null | undefined | false): Promise<Found> {
-  for (let tries = 0; tries < 200; tries++) {
-    const found = find();
-    if (found) return found;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  return expect.fail(`never showed; on screen: ${document.body.textContent}`);
-}
+const until = <Found>(find: () => Found | null | undefined | false): Promise<Found> =>
+  vi.waitFor(() => find() || expect.fail(`never showed; on screen: ${document.body.textContent}`), { timeout: 2000, interval: 10 });
 const readOut = (element: Element) => {
   const read = element.cloneNode(true) as Element;
   for (const hidden of read.querySelectorAll('[aria-hidden="true"]')) hidden.remove();

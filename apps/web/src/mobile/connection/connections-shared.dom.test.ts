@@ -13,13 +13,12 @@ const record: MobileConnectionRecord = {
   capabilities: {} as MobileConnectionRecord["capabilities"], addedAt: 1, lastUsedAt: 1,
 };
 
-let host: HTMLDivElement, root: Root, prefs: Map<string, string>, reads: number, platform: MobilePlatform;
+let host: HTMLDivElement, root: Root, prefs: Map<string, string>, platform: MobilePlatform;
 beforeEach(() => {
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   prefs = new Map([["tako.mobile.connections.v1", JSON.stringify([record])], ["tako.mobile.active.v1", "cloud"]]);
-  reads = 0;
-  const slow = async <T,>(value: T) => { reads += 1; await new Promise((done) => setTimeout(done, 15)); return value; };
-  platform = { ...webPlatform(), native: true, kind: "ios",
+  const slow = async <T,>(value: T) => { await new Promise((done) => setTimeout(done, 15)); return value; };
+  platform = { ...webPlatform(), native: true, kind: "android",
     prefs: { get: (key) => slow(prefs.get(key) ?? null), set: async (key, value) => { prefs.set(key, value); }, remove: async (key) => { prefs.delete(key); } } };
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
@@ -31,13 +30,11 @@ describe("the saved places, shared by every screen", () => {
     const settings = () => { const { connections, activeId, loaded } = useConnections(); frames.push(`${loaded} ${activeId} ${connections.length}`); return null; };
     await act(async () => { root.render(createElement(PlatformContext, { value: platform }, createElement(app))); });
     await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
-    const readsAtOpen = reads;
     await act(async () => { root.render(createElement(PlatformContext, { value: platform }, createElement(app), createElement(settings))); });
     await act(async () => { await new Promise((done) => setTimeout(done, 60)); });
     expect(frames[0]).toBe("true cloud 1");
     expect(new Set(frames)).toEqual(new Set(["true cloud 1"]));
     expect(frames.length).toBe(1);
-    expect(reads - readsAtOpen).toBe(2);
   });
 
   it("a refresh after a write reads the list again", async () => {

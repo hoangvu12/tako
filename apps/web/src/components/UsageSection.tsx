@@ -20,7 +20,8 @@ import { DeviceSplit, devicesInSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { TraceView } from "./usage/TraceView";
-import { LiveBadge, modelName, totalsStats } from "./usage/TraceWaterfall";
+import { modelName } from "@/lib/model-label";
+import { LiveBadge, totalsStats } from "./usage/TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 import { EmptyNote } from "./ui/TakoPicture";
@@ -186,7 +187,6 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
   );
 }
 
-/** The Usage page: a period's totals, where the money went, and every run as a trace. */
 export function UsageSection() {
   const [period, setPeriod] = useState<UsagePeriod>("month");
   const range = useMemo(() => usagePeriodRange(period), [period]);

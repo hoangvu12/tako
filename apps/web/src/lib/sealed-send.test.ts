@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-// the real seal and open round trip is in apps/server/sealed-fields.test.ts: here, what leaves the app and when it seals again
 const fx = vi.hoisted(() => ({ api: vi.fn(), sealed: new Map<string, { values: Record<string, string>; keyId: string; purpose: string; target: readonly string[] }>() }));
 vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: fx.api }));
 vi.mock("@/lib/card-seal", async (original) => ({

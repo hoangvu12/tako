@@ -3,7 +3,6 @@ import { isToolStep } from "@/lib/activity-runs";
 import { traceRootId } from "../../../../packages/shared/usage-trace";
 import type { TurnDigest } from "../../../../packages/shared/digest";
 
-/** The newest ask has tool steps after it: advanced mode is drawing its running turn line. */
 export function stepsSinceAsk(messages: readonly Message[]): boolean {
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i]!.role === "user") return false;
@@ -22,7 +21,6 @@ export function turnExtras(messages: readonly Message[]): { traces: Map<string, 
       replies.set(message.turnId, message.id);
     }
   }
-  // a turn's digest lands after its reply
   for (const [turnId, replyId] of replies) { const digest = digests.get(turnId); if (digest) details.set(replyId, digest); }
   return { traces, details };
 }
