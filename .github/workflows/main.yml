@@ -25,6 +25,10 @@ jobs:
         run: |
           green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" -q '.workflow_runs[0].head_sha // empty')
           introduced=$(gh api "repos/$GITHUB_REPOSITORY/commits?path=.github/workflows/main.yml&sha=$GITHUB_SHA&per_page=100" -q '.[-1].sha')
+          if [ -n "$green" ]; then
+            on_this_line=$(gh api "repos/$GITHUB_REPOSITORY/compare/$green...$GITHUB_SHA" -q .status 2>/dev/null || true)
+            case "$on_this_line" in ahead|identical) ;; *) green="$GITHUB_SHA^1" ;; esac
+          fi
           echo "base=${green:-$introduced^1}" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   checks:
