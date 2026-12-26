@@ -8,10 +8,6 @@ export const TAKO_LOOK_IDS = [
 ] as const;
 export type TakoLookId = (typeof TAKO_LOOK_IDS)[number];
 
-/** Looks every released version reads. Saved New bot defaults name only these: an older version refuses a whole
- * settings file whose defaults name a look it does not know. */
-export const RELEASED_TAKO_LOOK_IDS: readonly TakoLookId[] = ["plain", "halo", "shades", "headphones"];
-
 /** The pickers' headings in order, each with its looks in order. Every look is in exactly one. */
 export const TAKO_LOOK_GROUPS = [
   { kind: "basics", looks: ["plain", "halo"] },

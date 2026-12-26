@@ -337,7 +337,7 @@ export const ACTION_LABELS = {
   "app-token.remove": [["connectApps.title", "tokenApps.disconnect"]],
   "email.connect": ["email.addAnother"],
   "email.disconnect": ["email.disconnect"],
-  "messenger.connect-token": [["chatApps.title", "placeSetup.connect"]],
+  "messenger.connect-token": [["chatApps.title", "placeSetup.connect"], ["botPanel.section.channels", "placeSetup.connect"]],
   "messenger.allow": [["chatApps.title", "chatApps.letIn"]],
   "messenger.remove-access": [["chatApps.title", "chatApps.remove"]],
   "messenger.disconnect": [["chatApps.title", "chatApps.disconnect"]],

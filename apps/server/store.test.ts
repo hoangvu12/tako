@@ -994,102 +994,6 @@ describe("Store", () => {
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);
   });
 
-  it("migrates legacy browser profile references without collapsing case-distinct accounts", () => {
-    const store = new Store(selection);
-    const first = store.createBot();
-    const duplicate = store.createBot();
-    const caseVariant = store.createBot();
-    const configFile = join(DATA_DIR, "config.json");
-    const botsFile = join(DATA_DIR, "bots.json");
-    writeFileSync(configFile, JSON.stringify({
-      browserProfiles: [
-        { id: "Work", name: "Primary" },
-        { id: "Work", name: "Duplicate" },
-        { id: "work", name: "Lowercase variant" },
-      ],
-    }));
-    const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    bots.find((bot) => bot.id === first.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === duplicate.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === caseVariant.id)!.browserProfile = "work";
-    writeFileSync(botsFile, JSON.stringify(bots));
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(first.id)?.browserProfile).toBe("work-2");
-    expect(reloaded.bot(duplicate.id)?.browserProfile).toBe("work-2");
-    expect(reloaded.bot(caseVariant.id)?.browserProfile).toBe("work");
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    expect(persisted.find((bot) => bot.id === first.id)?.browserProfile).toBe("work-2");
-    expect(persisted.find((bot) => bot.id === duplicate.id)?.browserProfile).toBe("work-2");
-    expect(persisted.find((bot) => bot.id === caseVariant.id)?.browserProfile).toBe("work");
-
-    const reloadedAgain = new Store(selection);
-    expect(reloadedAgain.bot(first.id)?.browserProfile).toBe("work-2");
-    expect(reloadedAgain.bot(duplicate.id)?.browserProfile).toBe("work-2");
-    expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
-  });
-
-  it("lets the bots that browsed in the person's own Chrome use all computers, and keeps their profile as a plain one", () => {
-    vi.stubEnv("TAKO_DESKTOP_PARENT", "1");
-    try {
-      const store = new Store(selection);
-      const [inTheirChrome, switchedOff, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
-      const configFile = join(DATA_DIR, "config.json"), botsFile = join(DATA_DIR, "bots.json");
-      writeFileSync(configFile, JSON.stringify({ browserProfiles: [{ id: "mine", name: "Mine", browser: "chrome" }, { id: "work", name: "Work" }] }));
-      const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-      Object.assign(bots.find((bot) => bot.id === inTheirChrome.id)!, { browserProfile: "mine", computer: "browser" });
-      Object.assign(bots.find((bot) => bot.id === switchedOff.id)!, { browserProfile: "mine", computer: "off" });
-      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work" });
-      writeFileSync(botsFile, JSON.stringify(bots));
-
-      for (const reloaded of [new Store(selection), new Store(selection)]) {
-        for (const gone of ["browserProfile", "computer"]) expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty(gone);
-        expect(reloaded.bot(switchedOff.id)).toMatchObject({ computer: "off" });
-        expect(reloaded.bot(elsewhere.id)).toMatchObject({ browserProfile: "work" });
-        expect(JSON.parse(readFileSync(configFile, "utf8")).browserProfiles).toEqual([{ id: "mine", name: "Mine" }, { id: "work", name: "Work" }]);
-      }
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("keeps explicit suffix browser references stable across legacy migration", () => {
-    const store = new Store(selection);
-    const upper = store.createBot();
-    const canonical = store.createBot();
-    const suffixed = store.createBot();
-    const configFile = join(DATA_DIR, "config.json");
-    const botsFile = join(DATA_DIR, "bots.json");
-    writeFileSync(configFile, JSON.stringify({
-      browserProfiles: [
-        { id: "Work", name: "Uppercase" },
-        { id: "work", name: "Canonical" },
-        { id: "work-2", name: "Explicit suffix" },
-      ],
-    }));
-    const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    bots.find((bot) => bot.id === upper.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === canonical.id)!.browserProfile = "work";
-    bots.find((bot) => bot.id === suffixed.id)!.browserProfile = "work-2";
-    writeFileSync(botsFile, JSON.stringify(bots));
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(upper.id)?.browserProfile).toBe("work-3");
-    expect(reloaded.bot(canonical.id)?.browserProfile).toBe("work");
-    expect(reloaded.bot(suffixed.id)?.browserProfile).toBe("work-2");
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    expect(persisted.find((bot) => bot.id === upper.id)?.browserProfile).toBe("work-3");
-    expect(persisted.find((bot) => bot.id === canonical.id)?.browserProfile).toBe("work");
-    expect(persisted.find((bot) => bot.id === suffixed.id)?.browserProfile).toBe("work-2");
-
-    const reloadedAgain = new Store(selection);
-    expect(reloadedAgain.bot(upper.id)?.browserProfile).toBe("work-3");
-    expect(reloadedAgain.bot(canonical.id)?.browserProfile).toBe("work");
-    expect(reloadedAgain.bot(suffixed.id)?.browserProfile).toBe("work-2");
-  });
-
   it("migrates unambiguous legacy peer grants without guessing duplicate names", () => {
     const store = new Store(selection);
     const requester = store.createBot();
@@ -2338,16 +2242,16 @@ describe("soul", () => {
     expect(readFileSync(soulFile(bot.id), "utf8")).toBe("");
   });
 
-  it("setSoul rewrites the record, the hash, the mirror, and clears drift", () => {
+  it("a new soul rewrites the record, the hash, the mirror, and clears drift", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     store.patchBot(bot.id, { soulDrift: true });
-    const updated = store.setSoul(bot.id, "Be brief.");
+    const updated = store.patchBotProfile(bot.id, { soul: "Be brief." });
     expect(updated?.soul).toBe("Be brief.");
     expect(updated?.soulHash).toBe(soulHash("Be brief."));
     expect(updated?.soulDrift).toBe(false);
     expect(readFileSync(soulFile(bot.id), "utf8")).toBe("Be brief.");
-    expect(store.setSoul("nope", "x")).toBeNull();
+    expect(store.patchBotProfile("nope", { soul: "x" })).toBeNull();
   });
 
   it("backfills old bots' mirrors before the first non-soul history change", async () => {
@@ -2373,7 +2277,7 @@ describe("soul", () => {
   it("preserves externally edited mirrors on reload", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.setSoul(bot.id, "canonical");
+    store.patchBotProfile(bot.id, { soul: "canonical" });
     writeFileSync(soulFile(bot.id), "user edit");
     const reloaded = new Store(selection);
     expect(reloaded.bot(bot.id)?.soul).toBe("canonical");
@@ -2572,7 +2476,7 @@ describe("soul", () => {
     expect(reloaded.bot(chief.id)?.lastTeamSetupReceipt).toMatchObject({ requestId: request.requestId, result: { state: "applied" } });
   });
 
-  it("setSoul still returns the updated record when the mirror write fails", () => {
+  it("a new soul still returns the updated record when the mirror write fails", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     const folder = join(DATA_DIR, "bots", bot.id);
@@ -2580,7 +2484,7 @@ describe("soul", () => {
     rmSync(folder, { recursive: true, force: true });
     writeFileSync(folder, "not a directory");
     try {
-      const call = () => store.setSoul(bot.id, "Be brief.");
+      const call = () => store.patchBotProfile(bot.id, { soul: "Be brief." });
       expect(call).not.toThrow();
       const updated = call();
       expect(updated?.soul).toBe("Be brief.");

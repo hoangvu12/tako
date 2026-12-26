@@ -2837,6 +2837,7 @@
   "botPanel.section.settings": "Ajustes",
   "botPanel.section.conversation": "Esta conversación",
   "botPanel.section.voiceChat": "Chat de voz",
+  "botPanel.section.channels": "Canales",
   "botPanel.workUntilDone.hint": "{name} sigue con tu próximo mensaje hasta terminarlo",
   "botPanel.instructionsHint": "Dile a {name} cómo trabajar para ti",
   "botPanel.instructions.tooLong": "Demasiado largo para guardarlo. {count} / {limit}",

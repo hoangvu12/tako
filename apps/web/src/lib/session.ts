@@ -15,7 +15,7 @@ export type SessionState =
   | { kind: "unauthenticated"; error: string }
   | { kind: "unreachable"; error: string };
 
-type SessionProfile = { name?: string; email?: string; avatarUrl?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
+type SessionProfile = { name?: string; email?: string; avatarUrl?: string };
 
 export function profileForSession(profile: SessionProfile | undefined, sessionState: SessionState | null): SessionProfile | undefined {
   if (sessionState?.kind === "loopback") return profile;

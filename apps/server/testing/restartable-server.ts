@@ -31,6 +31,7 @@ export async function launchRestartableServer(options: {
   scripted?: boolean; dataDirRoot?: string;
   /** The providers in config.json instead of the fake engine at its CLI path. */
   instances?: Record<string, unknown>;
+  config?: Record<string, unknown>;
   /** A folder searched for CLIs ahead of the fixture's own PATH, where a test puts a CLI for the app to find by itself. */
   pathFirst?: string;
   env?: NodeJS.ProcessEnv;
@@ -41,7 +42,7 @@ export async function launchRestartableServer(options: {
   mkdirSync(join(dataDir, "tmp"), { recursive: true });
   const planPath = join(dataDir, "room-plan.json");
   if (options.scripted) writeFileSync(planPath, "{}");
-  writeFileSync(join(dataDir, "config.json"), JSON.stringify({ language: "en", instances: options.instances ?? { claude: {
+  writeFileSync(join(dataDir, "config.json"), JSON.stringify({ language: "en", ...options.config, instances: options.instances ?? { claude: {
     driver: "claudeAgent", displayName: "Verification fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") },
     ...(options.scripted ? { environment: { FAKE_CLAUDE_ROOM_PLAN: planPath } } : {}),
   } } }, null, 2));

@@ -3261,6 +3261,7 @@
   "botPanel.section.settings": "Settings",
   "botPanel.section.conversation": "This conversation",
   "botPanel.section.voiceChat": "Voice chat",
+  "botPanel.section.channels": "Channels",
   "botPanel.workUntilDone.hint": "{name} keeps going on your next message until it's done",
   "botPanel.instructionsHint": "Tell {name} how to work for you",
   "botPanel.instructions.tooLong": "Too long to save. {count} / {limit}",
