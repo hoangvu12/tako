@@ -1,12 +1,11 @@
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
-import type { Json } from "./agents-client.ts";
+import { postTool, type Json } from "./agents-client.ts";
 
 export const MESSENGER_TOOL = "chat_app_bots";
 export const MESSENGER_TOOL_PATH = "/api/internal/messengers";
 
-export async function callMessengerTool(_name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const { ok, body } = await context.client.apiResponse(MESSENGER_TOOL_PATH, { method: "POST", body: JSON.stringify(args) });
-  return ok ? { text: String(body.text ?? "Done.") } : { text: String(body.error ?? "That didn't work. Try again shortly."), isError: true };
+export function callMessengerTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
+  return postTool(context.client, MESSENGER_TOOL_PATH, args, "That didn't work. Try again shortly.", "Done.");
 }
 
 export const MESSENGER_TOOL_DEFINITION = {

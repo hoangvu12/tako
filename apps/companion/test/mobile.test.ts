@@ -144,7 +144,7 @@ describe("mobile HTTP forwarding", () => {
     const app = await fixture((_req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(paired));
-    }, { mobile: { ...createMobileSessions({ file: null }), remember: () => { throw new Error("ENOSPC"); } } });
+    }, { mobile: { ...createMobileSessions({ file: stateFile() }), remember: () => { throw new Error("ENOSPC"); } } });
     const response = await fetch(`${app.url}/api/mobile/redeem`, { method: "POST", body: "{}" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(paired);

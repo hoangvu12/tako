@@ -102,7 +102,6 @@ export interface LeftoverFolder {
 export interface LeftoverScan {
   folders: LeftoverFolder[];
   bytes: number;
-  /** False when counting ran out of time: `bytes` is then a lower bound. */
   complete: boolean;
 }
 
@@ -124,10 +123,6 @@ async function entryKind(path: string): Promise<"directory" | "gone" | "other"> 
   } catch (error) {
     return (error as NodeJS.ErrnoException)?.code === "ENOENT" ? "gone" : "other";
   }
-}
-
-async function realDirectory(path: string): Promise<boolean> {
-  return (await entryKind(path)) === "directory";
 }
 
 async function listDirectory(path: string): Promise<Dirent[]> {
@@ -255,7 +250,6 @@ async function claimAndRemove(directory: string, countBytes: boolean): Promise<n
 
 const sweeps = new Map<string, Promise<number>>();
 
-/** Touches nothing outside dataDir/tmp/agy/<instance>. */
 export function sweepAntigravityTemp(instanceId: string, options: AntigravityTempOptions = {}): Promise<number> {
   const dataDir = options.dataDir ?? DATA_DIR;
   const key = antigravityTempDir(dataDir, instanceId);
@@ -284,7 +278,6 @@ export function scheduleAntigravityTempSweep(instanceId: string, options: Antigr
 export interface LeftoverOptions extends AntigravityTempOptions {
   systemTemp?: string;
   platform?: NodeJS.Platform;
-  now?: number;
   budgetMs?: number;
 }
 
@@ -297,8 +290,8 @@ async function leftoverCandidates(options: LeftoverOptions): Promise<Array<{ pat
   if ((options.platform ?? process.platform) === "win32") {
     // TEMP itself may legitimately be a junction; what is inside it may not.
     const systemTemp = await realpath(resolve(options.systemTemp ?? tmpdir())).catch(() => null);
-    if (systemTemp && await realDirectory(systemTemp)) {
-      for (const path of await systemLeftovers(systemTemp, isAlive, options.now ?? Date.now())) {
+    if (systemTemp && (await entryKind(systemTemp)) === "directory") {
+      for (const path of await systemLeftovers(systemTemp, isAlive, Date.now())) {
         candidates.push({ path, where: "system" });
       }
     }
