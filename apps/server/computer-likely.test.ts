@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { computerLikely, lastTurnUsedComputer, rememberComputerTurn, takeComputerLikely, type ComputerLikelyInput } from "./computer-likely.ts";
 
-const input: ComputerLikelyInput = { place: "auto", ownComputer: true, enabled: true, personMessage: "hello", history: [] };
+const input: ComputerLikelyInput = { enabled: true, personMessage: "hello", history: [] };
 const row = (id: string, turnId: string, tool?: string) => ({ id, turnId, role: "bot" as const, kind: "activity" as const, ...(tool ? { tool: { name: tool } } : {}) });
 
 describe("computer likely", () => {
@@ -13,16 +13,14 @@ describe("computer likely", () => {
     expect(computerLikely({ ...input, personMessage })).toBe(false);
   });
 
-  it("does not expect it for other places, shared computers or disabled lifecycle", () => {
-    for (const override of [{ place: "local" as const }, { place: "off" as const }, { ownComputer: false }, { enabled: false }]) {
-      expect(computerLikely({ ...input, ...override, personMessage: "take a screenshot" })).toBe(false);
-    }
+  it("does not expect it when the computer may not start by itself", () => {
+    expect(computerLikely({ ...input, enabled: false, personMessage: "take a screenshot" })).toBe(false);
   });
 
   it("uses only the previous turn, including computer shell tools and persisted history", () => {
     const history = [row("1", "old", "mcp__computer__click"), row("2", "last", "computer_computer_exec"), row("3", "last")];
     expect(lastTurnUsedComputer(history)).toBe(true);
-    expect(computerLikely({ ...input, place: "cloud", history })).toBe(true);
+    expect(computerLikely({ ...input, history })).toBe(true);
     expect(lastTurnUsedComputer([...history, row("4", "new", "mcp__browser__navigate")])).toBe(false);
     expect(lastTurnUsedComputer([...history, row("4", "new", "Read")])).toBe(false);
     expect(lastTurnUsedComputer([...history, { id: "now", role: "user", kind: "text" }], "now")).toBe(true);

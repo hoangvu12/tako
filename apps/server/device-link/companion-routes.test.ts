@@ -33,7 +33,6 @@ describe("what the app may do", () => {
     ["GET", "/api/instances"],
     ["POST", "/api/instances/claude/claude-update"],
     ["POST", "/api/instances/claude.work/claude-update"],
-    ["GET", "/api/team-map"],
     ["GET", "/api/companion/endpoints"],
     ["GET", "/api/bots"],
     ["POST", "/api/bots"],

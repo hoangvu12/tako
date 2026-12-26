@@ -21,11 +21,6 @@ export function oldestThread(tasks: readonly MainThreadCandidate[]): string | un
   )?.threadId;
 }
 
-export function wasOldestThread(tasks: readonly MainThreadCandidate[], threadId: string): boolean {
-  const saved = tasks.find((task) => task.threadId === threadId && !apartThread(task));
-  return saved !== undefined && !tasks.some((task) => !apartThread(task) && task.archivedAt === undefined && task.createdAt < saved.createdAt);
-}
-
 export function staysLastAsked<T extends Pick<MainThreadCandidate, "askedAt">>(tasks: readonly T[], task: T): boolean {
   return tasks.every((other) => other === task || (other.askedAt ?? -1) < (task.askedAt ?? -1));
 }

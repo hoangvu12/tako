@@ -275,9 +275,8 @@ export function postList(posts: readonly XPost[], options: { limit: number; sinc
   };
 }
 
-export function withReplies(post: XPost, replies: readonly XPost[] | undefined, more = false): XPostWithReplies {
-  if (!replies) return { post };
-  return { post, replies: [...replies], moreReplies: more };
+export function withReplies(post: XPost, replies: readonly XPost[]): XPostWithReplies {
+  return { post, replies: [...replies], moreReplies: true };
 }
 
 /** What treg's own refusal says, from its JSON `detail` (a sentence, or `{error, message}`) or `message`. */

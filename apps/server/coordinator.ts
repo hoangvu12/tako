@@ -2,11 +2,9 @@ import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
-import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
 import type { Assignment, AwayState, Change, EnvelopeNames, Helper, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
 
-export type { LegacyThreadResolver };
 
 export type HandoffStatus = "source" | "queued" | "running" | "waiting" | "resume" | "completed" | "failed" | "cancelled";
 
@@ -220,7 +218,6 @@ export interface CoordinatorOptions {
   now?: () => number;
   runtimeLimits?: Partial<Limits>;
   log?: (line: string) => void;
-  legacyThreads?: LegacyThreadResolver;
   /** After every write to the assignment store, so a host that ticks only when work is due can tick again. */
   wrote?: () => void;
 }

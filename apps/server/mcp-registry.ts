@@ -137,7 +137,7 @@ function urlError(value: string): string | null {
   return null;
 }
 
-export function isComposioUrl(url: string): boolean {
+function isComposioUrl(url: string): boolean {
   return URL.canParse(url) && new URL(url).hostname === "connect.composio.dev";
 }
 

@@ -26,7 +26,7 @@ export const OUTBOUND_HOLD_MS = 9 * 60_000;
 export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "outbound" | "emailReview" | "avatarUrl" | "notifications">;
 
 export interface OutboundHoldDeps {
-  store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "patchMessage" | "setActivity" | "setTaskActivity" | "taskByThread">;
+  store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "patchMessage" | "setTaskActivity" | "taskByThread">;
   dataDir: string;
   outboundRequests: OutboundRequestService;
   outboundCounts: OutboundCounts;

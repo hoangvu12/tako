@@ -171,11 +171,10 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           return json(res, 400, { error: error instanceof Error ? error.message : "Backup could not be imported" });
         }
       }
-      // Read as a FILE: it cannot claim a publisher, its skills and routines arrive off; only the org library imports with trust "org".
       let packageDocument: PackageDocument | null = null;
       let manifest: ReturnType<typeof parseTeamManifest> | null = null;
       try {
-        if (isBotPackage(body)) packageDocument = parsePackageDocument(body, { trust: "file" });
+        if (isBotPackage(body)) packageDocument = parsePackageDocument(body);
         else manifest = parseTeamManifest(body);
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Invalid bot package" });
@@ -188,7 +187,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       let imported: PackageImportResult;
       try {
         const result = packageDocument
-          ? importPackageDocument(packageDocument, { ...options, trust: "file" }, deps)
+          ? importPackageDocument(packageDocument, options, deps)
           : importTeamManifest(manifest!, options, deps);
         if (result.alreadyAdded) return json(res, 200, result);
         imported = result;

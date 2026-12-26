@@ -17,15 +17,6 @@ const KEEP_EARLIER_MS = 30 * 24 * 60 * 60_000;
 
 export const hash = z.string().regex(/^[a-f0-9]{64}$/);
 
-export const packageStampSchema = z.object({
-  installId: z.string().regex(/^[a-f0-9]{32}$/),
-  key: z.string().min(1).max(64),
-  release: z.string().min(1).max(40),
-  r: hash,
-  w: hash,
-  via: z.literal("preset").optional(),
-});
-
 export const originSchema = z.object({
   device: z.string(),
   app: z.enum(["claudeCode", "codex", "gemini", "windsurf", "openhands", "pi", "folder"]),
@@ -55,7 +46,6 @@ export const appSkillSchema = z.object({
   foundBy: z.string().optional(),
   origins: z.array(originSchema).default([]),
   appliedStageId: z.string().optional(),
-  package: packageStampSchema.optional(),
 });
 export type AppSkill = z.infer<typeof appSkillSchema>;
 
@@ -206,7 +196,7 @@ export function placeSkill(skills: AppSkill[], skill: AppSkill, nameSuffix: stri
   return { skill: added, added: true };
 }
 
-export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "appliedStageId" | "package">> {
+export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "appliedStageId">> {
   text: SkillText;
   trusted?: boolean;
   source: string;

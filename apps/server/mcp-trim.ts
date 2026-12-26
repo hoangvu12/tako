@@ -13,7 +13,6 @@ export interface TrimOutcome {
 export interface TrimInput {
   text: string;
   budget?: number;
-  toolName?: string;
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US");

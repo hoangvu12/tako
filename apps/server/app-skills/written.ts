@@ -10,8 +10,7 @@ import { DATA_DIR } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
 import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, hash, putBackAppSkill, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
-import { sha256Hex } from "../package-parts.ts";
-import type { SkillText } from "./files.ts";
+import { sha256Hex, type SkillText } from "./files.ts";
 
 export const MAX_STAGED_SKILLS = 20;
 export const STAGED_GIST_MAX = 240;

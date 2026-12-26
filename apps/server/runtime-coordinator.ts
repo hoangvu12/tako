@@ -6,7 +6,6 @@ import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import { composeChange, composeEnded, composeHelperResults, composeHelperToTell, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
-import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import { checkOutput } from "./runtime/output-check.ts";
 import { NOT_ASKED_FOR_OUTPUT, OUTPUT_CORRECTIONS, OWED_OUTPUT_NOTE } from "./runtime/output.ts";
 import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
@@ -112,9 +111,6 @@ export class RuntimeCoordinator implements Coordinator {
   private readonly host: CoordinatorHost;
   private readonly store: RuntimeStore;
   private readonly runtime: Runtime;
-  private readonly legacyFile: string | undefined;
-  private readonly legacyDir: string | undefined;
-  private readonly legacyThreads: LegacyThreadResolver | undefined;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
   private readonly stops: Array<{ at: number; request: string; bots: Set<string> }> = [];
@@ -123,9 +119,6 @@ export class RuntimeCoordinator implements Coordinator {
 
   constructor(options: CoordinatorOptions) {
     this.host = options.host;
-    this.legacyDir = options.dataDir === ":memory:" ? undefined : options.dataDir;
-    this.legacyFile = this.legacyDir === undefined ? undefined : join(this.legacyDir, "room-handoffs.json");
-    this.legacyThreads = options.legacyThreads;
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((line) => console.error("coordinator:", line));
     const store = openRuntimeStore(options.dataDir === ":memory:" ? ":memory:" : join(options.dataDir, "runtime.db"));
@@ -141,23 +134,6 @@ export class RuntimeCoordinator implements Coordinator {
   private ready(): void {
     if (this.opened) return;
     this.opened = true;
-    if (this.legacyFile) {
-      try {
-        const imported = importLegacyHandoffs(this.store, this.legacyFile, this.now());
-        if (imported) this.log(`imported ${imported} room-handoff rows from ${this.legacyFile}`);
-      } catch (error) {
-        this.log(`room-handoffs.json not imported: ${String(error)}`);
-      }
-    }
-    if (this.legacyDir) {
-      try {
-        const imported = importLegacyDelegations(this.store, this.legacyDir, this.now(),
-          { log: this.log, ...(this.legacyThreads ? { threads: this.legacyThreads } : {}) });
-        if (imported) this.log(`imported ${imported} delegation-ledger rows from ${this.legacyDir}`);
-      } catch (error) {
-        this.log(`delegations.json not imported: ${String(error)}`);
-      }
-    }
     this.runtime.open();
   }
 

@@ -217,7 +217,7 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
 }
 
 const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
-  "Tako waits it out, reloads once and tries the person's own connection before anyone is asked, and tells you what to do next.";
+  "Tako waits it out and reloads once before anyone is asked, and tells you what to do next.";
 
 type CheckStatus = "cleared" | "checking" | "needs one click" | "needs you" | "blocked";
 
