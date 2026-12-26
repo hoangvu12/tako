@@ -14,8 +14,8 @@ export const wordsSchema = z.array(z.string().trim().min(1).max(LONGEST_WORD_TO_
 
 /** `voice` in config.json: which service holds calls and which one dictation, and what both share. */
 export const voiceConfigSchema = z.object({
-  callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(),
-  dictationService: z.enum(DICTATION_SERVICE_IDS).optional(),
+  callService: z.enum([...VOICE_SERVICE_IDS, "local"]).nullable().optional(),
+  dictationService: z.enum(DICTATION_SERVICE_IDS).nullable().optional(),
   /** The language the person speaks. */
   language: z.enum(VOICE_LANGUAGE_CODES).optional(),
   readTypedReplies: z.boolean().optional(),

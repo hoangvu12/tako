@@ -4,11 +4,12 @@ import { isBuiltInVoice, DEFAULT_VOICE } from "./engine.ts";
 import { ModelStore, RUNTIME_FILES, TOTAL_BYTES } from "./models.ts";
 import { createVoiceProcess, type VoiceProcess } from "./voice-process.ts";
 
-export function localVoiceRoutes({ models = new ModelStore(), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), runtimeAvailable = RUNTIME_FILES.length > 0 }: {
+export function localVoiceRoutes({ models = new ModelStore(), engine = createVoiceProcess({ modelDir: models.dir, log: (line) => console.warn(line) }), runtimeAvailable = RUNTIME_FILES.length > 0, stopUsing }: {
   models?: ModelStore;
   engine?: VoiceProcess;
   runtimeAvailable?: boolean;
-} = {}): RouteHandler {
+  stopUsing(): Promise<void>;
+}): RouteHandler {
   return createLocalVoiceRoutes({
     available: async () => runtimeAvailable && engine.neverCrashedOnThisVersion(),
     downloadBytes: TOTAL_BYTES,
@@ -19,11 +20,13 @@ export function localVoiceRoutes({ models = new ModelStore(), engine = createVoi
     },
     cancelAndDeleteDownloaded: async () => {
       if (models.status().phase === "ready") return;
+      await stopUsing();
       await engine.stop();
       await models.stopDownload();
       models.remove();
     },
     remove: async () => {
+      await stopUsing();
       await engine.stop();
       models.remove();
     },

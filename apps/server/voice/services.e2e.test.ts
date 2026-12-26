@@ -1,6 +1,6 @@
 // POSIX-gated: the fake engine is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts";
 import { VOICE_SERVICE_IDS, type ModelChoices, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
+import { MODEL_FILES } from "../local-voice/models.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { CONSENT_SETTLE_MS } from "./controller.ts";
@@ -67,7 +68,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home,
-        ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_DICTATION_API: dictation.url, TAKO_VOICE_TRACE: trace,
+        ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_DICTATION_API: dictation.url, TAKO_VOICE_TRACE: trace, TAKO_VOICE_MODELS_DIR: join(home, "voice"),
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       },
     });
@@ -90,6 +91,62 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const { bot } = (await request("POST", "/api/bots", {})).body;
     expect(await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 409, body: { trouble: "nothing-set-up" } });
     expect(elevenLabs.account.agents.size).toBe(0);
+  });
+
+  describe("the voice on this computer", () => {
+    afterAll(async () => {
+      await request("DELETE", "/api/voice/local");
+      await request("PATCH", "/api/voice/settings", { callService: "elevenlabs", language: "auto" });
+    });
+
+    const useIt = async (more: object = {}) => (await request("PATCH", "/api/voice/settings", { callService: "local", dictationService: "local", ...more })).body.voice;
+    const inUse = async () => (await request("GET", "/api/config")).body.voice;
+    const putFilesOfTheRightSize = (files: typeof MODEL_FILES) => {
+      for (const { path, bytes } of files.flatMap<{ path: string; bytes: number }>((file) => file.keepFromArchive ?? [file])) {
+        const file = join(home, "voice", path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, "");
+        truncateSync(file, bytes);
+      }
+    };
+    const dictationAnswers = () => new Promise((resolve, reject) => {
+      const page = new WebSocket(`${base.replace("http", "ws")}/api/voice/dictation`, { origin: base });
+      page.once("error", reject).once("message", (data) => {
+        resolve(JSON.parse(String(data)));
+        page.close();
+      });
+    });
+
+    it("holds calls in English or whatever is spoken, and names any other language it is asked for", async () => {
+      putFilesOfTheRightSize(MODEL_FILES);
+      const { bot } = (await request("POST", "/api/bots", {})).body;
+      const start = () => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" });
+      await useIt({ language: "es-MX" });
+      expect(await start()).toMatchObject({ status: 502, body: { trouble: "service", language: "es-MX" } });
+      await request("PATCH", `/api/bots/${bot.id}`, { voiceLanguage: "en" });
+      expect(await start()).toEqual({ status: 200, body: { next: "turns" } });
+      await request("PATCH", `/api/bots/${bot.id}`, { voiceLanguage: "auto" });
+      await useIt({ language: "auto" });
+      expect(await start()).toEqual({ status: 200, body: { next: "turns" } });
+    });
+
+    it.each([["removed", "DELETE", "/api/voice/local", MODEL_FILES], ["cancelled half-way", "POST", "/api/voice/local/cancel", MODEL_FILES.slice(-1)]] as const)("is no longer in use once %s", async (_how, method, path, files) => {
+      putFilesOfTheRightSize(files);
+      expect(await useIt()).toMatchObject({ callService: "local", dictationService: "local" });
+      expect((await request(method, path)).body).toMatchObject({ model: { phase: "missing" } });
+      expect(await inUse()).toMatchObject({ callService: null, dictationService: null });
+    });
+
+    it("says nothing is set up when picked for dictation before it is downloaded", async () => {
+      await useIt();
+      expect(await dictationAnswers()).toEqual({ type: "failed", why: "nothing-set-up" });
+    });
+
+    it.each([["de", { type: "failed", why: "english-only" }], ["es-MX", { type: "failed", why: "english-only" }], ["en", { type: "open" }], ["auto", { type: "open" }]])("answers a dictation in %s with %j", async (language, answer) => {
+      putFilesOfTheRightSize(MODEL_FILES);
+      await useIt({ language });
+      expect(await dictationAnswers()).toEqual(answer);
+    });
   });
 
   it("lists the account's agents, says what a picked one lacks, and lets go of what it made", async () => {
