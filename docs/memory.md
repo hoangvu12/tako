@@ -313,10 +313,12 @@ by the bot during a turn, and by the person in the panel.
 
 ## What to tell me about
 
-The memory of the place's Tako (its main Chief where there is no Tako) also holds `memory/proactive.md`, "What to tell me about": lines
+The memory of the main bot also holds `memory/proactive.md`, "What to tell me about": lines
 under Tell me about and Never tell me about, and one Quiet hours line (`21:30 to 08:00`). A routine that
 finishes in quiet hours sends no notification, and every routine run reads the file's lines. Bots write it with `tell_me_about` (rule tell, never or quiet) from the person's own words; Stop
 sending me these on a routine's message pauses that routine and adds its name under Never (`POST /api/proactive/stop`).
+The page "What to tell me about", opened from the Check-in page, shows the three parts and adds, removes and clears them
+(`POST` and `DELETE /api/check-in/tell-me`), on the home device whichever device asks.
 
 ## Moving in from the older file format
 

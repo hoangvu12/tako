@@ -1,5 +1,5 @@
 import { ownerOrAdmin } from "../request-auth.ts";
-import type { ProactiveRule } from "../host/proactive-prefs.ts";
+import type { ProactiveRule } from "../../../packages/shared/check-in.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface ProactiveStopDeps {

@@ -1,6 +1,6 @@
+import type { ProactiveRule } from "../../../packages/shared/check-in.ts";
 import type { WriteTrust } from "../memory-trust.ts";
 import type { CommitResult } from "./commitments.ts";
-import type { ProactiveRule } from "./proactive-prefs.ts";
 
 export const PROACTIVE_TEXT_MAX = 300;
 

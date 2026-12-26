@@ -41,6 +41,7 @@ afterAll(async () => { await linked?.close(); }, 60_000);
 it.each([
   { list: "usage", change: () => api(laptop, "PUT", "usage/caps", { kind: "bot", id: bot.id, usd: 5 }) },
   { list: "contacts", change: () => api(laptop, "POST", "vault/contacts", { name: "Ada", relation: "", emails: ["ada@example.com"], phones: [], addresses: [] }) },
+  { list: "check-in", change: () => api(laptop, "POST", "check-in/tell-me", { rule: "tell", text: "Flight changes" }) },
   { list: "computer-permissions", change: async () => api(laptop, "PUT", `computer-use/${laptop.id}/bots/${bot.id}`, { may: "always" }, await signInAsPerson(laptop.url)) },
 ])("tells the pages of both devices when $list changed on one", async ({ list, change }) => {
   const views = await Promise.all([home, laptop].map((server) => openSse(`${server.url}/api/events`)));

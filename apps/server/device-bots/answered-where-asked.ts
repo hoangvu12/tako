@@ -209,7 +209,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "asks Home itself",
     routes: [
       "GET /api/instant-events", "PUT /api/instant-events",
-      "GET /api/check-in", "PATCH /api/check-in",
+      "GET /api/check-in", "PATCH /api/check-in", "POST /api/check-in/tell-me", "DELETE /api/check-in/tell-me",
     ],
   },
   {

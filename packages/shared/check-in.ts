@@ -62,9 +62,34 @@ export interface CheckInLook {
   refused: Array<{ app: string; action: string }>;
 }
 
+export type ProactiveRule = "tell" | "never" | "quiet";
+/** Local times of day, "21:30". */
+export interface QuietHours {
+  from: string;
+  to: string;
+}
+/** What the person said about messages they did not ask for, in their own words. */
+export interface ProactivePrefs {
+  tell: string[];
+  never: string[];
+  /** null: they set none, so NIGHT counts. */
+  quiet: QuietHours | null;
+}
+export const NIGHT: QuietHours = { from: "23:00", to: "07:00" };
+export const PROACTIVE_LINE_CHARS = 200;
+
+/** The body of `POST /api/check-in/tell-me`. For quiet, `text` is two times, "21:30 to 08:00". */
+export interface TellMeLine {
+  rule: ProactiveRule;
+  text: string;
+}
+/** The body of `DELETE /api/check-in/tell-me`. */
+export type TellMeRemoval = { rule: "tell" | "never"; text: string } | { rule: "quiet" };
+
 /** `GET /api/check-in`. */
 export interface CheckInView {
   status: CheckInStatus;
+  tellMe: ProactivePrefs;
   /** Newest first, at most MAX_KEPT_LOOKS. */
   looks: CheckInLook[];
   /** The known costs of the last 7 days, added up. */

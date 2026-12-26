@@ -1,12 +1,13 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+import type { ProactivePrefs } from "../../../packages/shared/check-in.ts";
 import { foldForMatch } from "../memory-entries.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { removeMemoryFile } from "../message-db.ts";
 import { readMemoryTopic, workspaceDir, writeMemoryTopic } from "../workspace.ts";
 import { COMMITMENTS_TOPIC, parseCommitments, renderCommitments, type Commitment } from "./commitments.ts";
-import { parsePrefs, PROACTIVE_TOPIC, renderPrefs, withRule, type ProactivePrefs } from "./proactive-prefs.ts";
+import { parsePrefs, PROACTIVE_TOPIC, renderPrefs, withRule } from "./proactive-prefs.ts";
 
 function withoutDoubles(list: readonly Commitment[]): Commitment[] {
   const seen = new Set<string>();

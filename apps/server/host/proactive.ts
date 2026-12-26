@@ -9,6 +9,7 @@ import type { RoutineManager, RoutineRun } from "../routines.ts";
 import type { Store } from "../store.ts";
 import { proactiveOwner } from "./proactive-owner.ts";
 import { createRoutineChecks } from "./routine-checks.ts";
+import { listChanged } from "../list-changes.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { readMemoryTopic, writeMemoryTopic } from "../workspace.ts";
 import { createProactivePrefs, PROACTIVE_TOPIC } from "./proactive-prefs.ts";
@@ -48,6 +49,7 @@ export function createProactive(deps: ProactiveDeps) {
     write: (botId, before, after, actor) => {
       writeMemoryTopic(botId, PROACTIVE_TOPIC, after);
       recordMemoryChange(botId, { path: `memory/${PROACTIVE_TOPIC}`, actor, via: "proactive", before, after });
+      listChanged("check-in");
     },
   });
   const commitments = createCommitments({

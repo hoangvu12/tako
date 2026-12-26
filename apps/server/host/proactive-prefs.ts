@@ -1,17 +1,9 @@
-// What the person wants to hear about without asking, kept as one memory topic of the proactive bot
-// (memory/proactive.md, "What to tell me about" under What it remembers), in their words, so they can read and edit it:
-//   ## Tell me about        - lines the bot looks out for
-//   ## Never tell me about  - lines it leaves out of anything it sends unasked
-//   ## Quiet hours          - one "21:30 to 08:00" line: nothing unasked in between
+import { NIGHT, PROACTIVE_LINE_CHARS, type ProactivePrefs, type ProactiveRule, type QuietHours, type TellMeRemoval } from "../../../packages/shared/check-in.ts";
 import { validZone } from "./check-plan.ts";
 
 export const PROACTIVE_TOPIC = "proactive.md";
-export type ProactiveRule = "tell" | "never" | "quiet";
-export interface QuietHours { from: string; to: string }
-export interface ProactivePrefs { tell: string[]; never: string[]; quiet: QuietHours | null }
 
 const MAX_LINES = 30;
-const LINE_CHARS = 200;
 const HEADER = [
   "---",
   "title: What to tell me about",
@@ -22,7 +14,7 @@ const HEADER = [
 ];
 const QUIET = /\b([01]?\d|2[0-3])(?::([0-5]\d))?\s*(?:to|until|till|-|–)\s*([01]?\d|2[0-3])(?::([0-5]\d))?\b/i;
 
-const clean = (text: string) => text.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").replace(/^[-*\s]+/, "").trim().slice(0, LINE_CHARS);
+const clean = (text: string) => text.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").replace(/^[-*\s]+/, "").trim().slice(0, PROACTIVE_LINE_CHARS);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const pad = (hour: string, minute: string | undefined) => `${hour.padStart(2, "0")}:${minute ?? "00"}`;
 
@@ -79,6 +71,11 @@ export function withRule(prefs: ProactivePrefs, rule: ProactiveRule, text: strin
   return { ...prefs, [other]: prefs[other].filter((one) => !same(one, line)), [rule]: [...kept, line].slice(-MAX_LINES) };
 }
 
+export function withoutRule(prefs: ProactivePrefs, gone: TellMeRemoval): ProactivePrefs {
+  if (gone.rule === "quiet") return { ...prefs, quiet: null };
+  return { ...prefs, [gone.rule]: prefs[gone.rule].filter((line) => !same(line, clean(gone.text))) };
+}
+
 const minutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 export function localMinute(at: number, timeZone: string | undefined): number {
@@ -131,14 +128,18 @@ export function createProactivePrefs(deps: ProactivePrefsDeps) {
       deps.write(owner.id, before, after, actor);
       return "saved";
     },
+    remove(gone: TellMeRemoval): ProactivePrefs | null {
+      const owner = deps.owner();
+      if (!owner) return null;
+      const before = deps.read(owner.id), prefs = parsePrefs(before), next = withoutRule(prefs, gone), after = renderPrefs(next);
+      if (after !== renderPrefs(prefs)) deps.write(owner.id, before, after, "person");
+      return next;
+    },
     block: (): string => prefsBlock(get()),
   };
 }
 
 export type ProactivePrefsStore = ReturnType<typeof createProactivePrefs>;
-
-/** The night a routine's reports stay silent in when the person set no quiet hours of their own. */
-export const NIGHT: QuietHours = { from: "23:00", to: "07:00" };
 
 /** A routine's plain report waits in its chat, unread, while the person's quiet hours last (the night when they set
  * none); a question, a failure or an approval still notifies at once. */

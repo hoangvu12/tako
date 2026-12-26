@@ -1,6 +1,6 @@
-import { LOOK_HOURS, type LooksPerDay } from "../../../packages/shared/check-in.ts";
+import { LOOK_HOURS, type LooksPerDay, NIGHT, type QuietHours } from "../../../packages/shared/check-in.ts";
 import { localDate } from "../host/check-plan.ts";
-import { isQuiet, localMinute, NIGHT, type QuietHours } from "../host/proactive-prefs.ts";
+import { isQuiet, localMinute } from "../host/proactive-prefs.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
 
 const MINUTE = 60_000;

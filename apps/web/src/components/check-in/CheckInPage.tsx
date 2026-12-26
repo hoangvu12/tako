@@ -3,13 +3,13 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { LOOKS_PER_DAY, MAX_CHECK_IN_MESSAGES_A_DAY, type LooksPerDay } from "../../../../../packages/shared/check-in";
 import { AlertTriangle, ChevronRight } from "../../icons";
-import { openBotSettingsPage } from "../bot-panel/panel-link";
 import { BotSwitch, rowCls, Segmented } from "../bot-panel/rows";
 import { primaryPillCls, Row, Surface } from "../routines/RoutineRows";
 import { Heading } from "./Heading";
 import { lookHours } from "./look-lines";
 import { RecentLooks } from "./RecentLooks";
 import { BotsStack, ConnectedAppsStack } from "./Stacks";
+import { tellMeSummary } from "./tell-me-summary";
 import { useCheckIn, useCheckInChange } from "./use-check-in";
 
 export function CheckInPage({ bot }: { bot: Bot }) {
@@ -53,10 +53,10 @@ export function CheckInPage({ bot }: { bot: Bot }) {
             />
           </div>
         </Row>
-        <button type="button" data-check-in-action="what-to-tell" onClick={() => openBotSettingsPage(dispatch, bot.id, "memory")}
+        <button type="button" data-check-in-action="what-to-tell" onClick={() => dispatch({ type: "openTab", tab: { kind: "tellMe" } })}
           className={cn(rowCls, "w-full cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
           <span className="shrink-0 text-[13px] font-medium leading-[18px] text-ink">{t("checkIn.tell")}</span>
-          <span className="min-w-0 flex-1 truncate text-end text-[13px] leading-[18px] text-ink-secondary">{t("checkIn.tell.value")}</span>
+          <span className="min-w-0 flex-1 text-pretty text-end text-[13px] leading-[18px] text-ink-secondary">{view && tellMeSummary(view.tellMe)}</span>
           <ChevronRight size={14} aria-hidden="true" className="shrink-0 -translate-y-px text-ink-tertiary rtl:-scale-x-100" />
         </button>
         <Row name="messages" label={t("checkIn.messages")} hint={t("checkIn.messages.hint")}>{t("checkIn.messages.atMost", { count: MAX_CHECK_IN_MESSAGES_A_DAY })}</Row>

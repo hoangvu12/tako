@@ -22,6 +22,9 @@ it("is read and switched on the home device, whichever device asks, and says so 
   expect((await ask(home, "GET", "/api/check-in")).body.status).toEqual({ enabled: true, looksPerDay: 1 });
   await ask(home, "PATCH", "/api/check-in", { looksPerDay: 3 });
   expect((await ask(laptop, "GET", "/api/check-in")).body.status).toEqual({ enabled: true, looksPerDay: 3 });
+  const mine = { tell: ["Flight changes"], never: [], quiet: null };
+  expect(await ask(laptop, "POST", "/api/check-in/tell-me", { rule: "tell", text: "Flight changes" })).toEqual({ status: 200, body: mine });
+  expect((await ask(home, "GET", "/api/check-in")).body.tellMe).toEqual(mine);
   await home.stop();
   await expect.poll(() => ask(laptop, "GET", "/api/check-in"), { timeout: 60_000 }).toEqual({ status: 503, body: { error: "Your home device is offline, and the check-in runs there." } });
 }, 120_000);

@@ -46,6 +46,34 @@ describe("What to tell me about", () => {
   });
 });
 
+describe("taking something out of What to tell me about", () => {
+  function kept(text: string | null, owner = true) {
+    const file = { text };
+    const store = createProactivePrefs({ owner: () => (owner ? { id: "tako" } : null), read: () => file.text, write: (_id, _before, after) => { file.text = after; } });
+    return { store, file };
+  }
+  const SAID = "## Tell me about\n- Emails from Dana\n- Flight changes\n## Never tell me about\n- Crypto\n## Quiet hours\n- 21:30 to 08:00\n";
+
+  it("removes that line only, whatever its capitals, and leaves the file as it was for a line it doesn't have", () => {
+    const { store, file } = kept(SAID);
+    store.remove({ rule: "never", text: "Flight changes" });
+    expect(file.text).toBe(SAID);
+    const left = { tell: ["Flight changes"], never: ["Crypto"], quiet: { from: "21:30", to: "08:00" } };
+    expect(store.remove({ rule: "tell", text: "emails from dana" })).toEqual(left);
+    expect(store.get()).toEqual(left);
+  });
+
+  it("clears the quiet hours and keeps the lines", () => {
+    const { store } = kept(SAID);
+    store.remove({ rule: "quiet" });
+    expect(store.get()).toEqual({ tell: ["Emails from Dana", "Flight changes"], never: ["Crypto"], quiet: null });
+  });
+
+  it("says so when no bot keeps the file", () => {
+    expect(kept(SAID, false).store.remove({ rule: "quiet" })).toBeNull();
+  });
+});
+
 describe("routine news in quiet hours", () => {
   const quiet = { from: "22:00", to: "07:00" };
   it("holds a plain report while quiet hours last, never a question or anything outside them", () => {

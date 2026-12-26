@@ -471,6 +471,7 @@ import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts";
 import { createCheckIn } from "./check-in/check-in.ts";
 import { createNews, lastWrittenOneOnOne, mailboxesOf } from "./check-in/news.ts";
 import { createCheckInRoutes } from "./routes/check-in.ts";
+import { createTellMeRoutes } from "./routes/tell-me.ts";
 import { createInternalCheckInRoutes } from "./routes/internal-check-in.ts";
 import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts";
 import { localDate } from "./host/check-plan.ts";
@@ -9241,7 +9242,7 @@ ROUTES.push(createUsageRoutes({
     return bot ? { botId: bot.id, botName: bot.name, model: bot.modelSelection.model, driverKind: registry.get(bot.modelSelection.instanceId)?.driverKind ?? "" } : null;
   },
 }), createSpendRoutes({ spend, allowance: routineHost.allowance, botName: (id) => store.bot(id)?.name, mayChangeCaps: ownerOrAdmin, routine: (id) => routines?.routineById(id) }));
-ROUTES.push(createCheckInRoutes({ checkIn, runOnHome: homeVaults.runOnHome, mayChange: ownerOrAdmin }));
+ROUTES.push(createCheckInRoutes({ checkIn, prefs: proactive.prefs, runOnHome: homeVaults.runOnHome, mayChange: ownerOrAdmin }), createTellMeRoutes({ prefs: proactive.prefs, runOnHome: homeVaults.runOnHome, mayChange: ownerOrAdmin }));
 ROUTES.push(createThreadModelRoutes({
   bot: (id) => store.bot(id),
   busy: (botId, threadId) => threadBusy(botId, threadId),

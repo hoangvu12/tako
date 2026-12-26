@@ -2,11 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import {
   CHECK_IN_PAUSE_AFTER_MS, MAX_CHECK_IN_MESSAGES_A_DAY, MAX_KEPT_LOOKS, weekCost,
-  type CheckInChange, type CheckInLook, type CheckInMessageArgs, type CheckInOutcome, type CheckInRead, type CheckInStatus, type CheckInView, type JobOfferInput,
+  type CheckInChange, type CheckInLook, type CheckInMessageArgs, type CheckInOutcome, type CheckInRead, type CheckInStatus, type CheckInView, type JobOfferInput, type QuietHours,
 } from "../../../packages/shared/check-in.ts";
 import { startDueTimer, type DueTimer } from "../due-timer.ts";
 import { localDate } from "../host/check-plan.ts";
-import type { QuietHours } from "../host/proactive-prefs.ts";
 import { serverLine } from "../server-lines.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { afterQuiet, nextLookAt } from "./clock.ts";
@@ -172,7 +171,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   return {
     status,
-    view: (): CheckInView => ({ status: status(), looks: state.looks, weekUsd: weekCost(state.looks, now()) }),
+    view: (): Omit<CheckInView, "tellMe"> => ({ status: status(), looks: state.looks, weekUsd: weekCost(state.looks, now()) }),
 
     change({ enabled, looksPerDay }: CheckInChange): CheckInStatus {
       const at = now();

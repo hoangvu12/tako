@@ -32,6 +32,7 @@ export const API_ANSWERS = answers(
     GET /api/bots/([\w-]+)/skills
     PATCH /api/bots/([\w-]+)/skills/([a-z0-9-]+)
     POST /api/bots/([\w-]+)/skill-template`)],
+  [tool("tell_me_about"), ["POST /api/check-in/tell-me"]],
   [tool("read_skill"), [String.raw`GET /api/bots/([\w-]+)/skills/([a-z0-9-]+)`]],
   [tool("export_design"), each(String.raw`
     DELETE /api/bots/([\w-]+)/designs/(\w+)/exports(?:/([\w-]+)(/file)?)?

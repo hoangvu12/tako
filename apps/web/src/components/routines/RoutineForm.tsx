@@ -26,7 +26,7 @@ const shownTime = (time: string) => {
   return new Date(2026, 0, 1, h ?? 0, m ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 };
 
-export function TimeField({ value, onChange }: { value: string; onChange: (time: string | null) => void }) {
+export function TimeField({ value, onChange, label = t("routines.inline.time") }: { value: string; onChange: (time: string | null) => void; label?: string }) {
   const [text, setText] = useState(() => shownTime(value));
   const [bad, setBad] = useState(false);
   if (phoneApp()) {
@@ -34,7 +34,7 @@ export function TimeField({ value, onChange }: { value: string; onChange: (time:
       <input
         type="time"
         data-routine-time=""
-        aria-label={t("routines.inline.time")}
+        aria-label={label}
         value={value}
         onChange={(event) => { if (event.target.value) onChange(event.target.value); }}
         className={cn(fieldCls, "w-auto flex-none")}
@@ -52,7 +52,7 @@ export function TimeField({ value, onChange }: { value: string; onChange: (time:
     <input
       type="text"
       data-routine-time=""
-      aria-label={t("routines.inline.time")}
+      aria-label={label}
       aria-invalid={bad || undefined}
       value={text}
       onChange={(event) => {

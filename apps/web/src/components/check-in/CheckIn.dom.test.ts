@@ -7,8 +7,9 @@ import { noteConnectedAccounts } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { emptyRightSide, frontTab } from "@/state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
-import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView } from "../../../../../packages/shared/check-in";
+import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView, ProactivePrefs } from "../../../../../packages/shared/check-in";
 import { CheckInTab } from "../right-side/CheckInTab";
+import { TellMeTab } from "../right-side/TellMeTab";
 import { CheckInRow } from "./CheckInRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +24,7 @@ const planner = bot("planner", "Planner");
 const OFF: CheckInStatus = { enabled: false, looksPerDay: 3 };
 const ON: CheckInStatus = { enabled: true, looksPerDay: 3 };
 const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: now - HOUR, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
-const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
+const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, tellMe: { tell: [], never: [], quiet: null }, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
 const inDays = (days: number) => {
   const day = new Date(now + days * 24 * HOUR);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
@@ -34,6 +35,7 @@ let state: AppState;
 let kept: CheckInView;
 let refusal: string | null;
 let writes: Array<[string, unknown]>;
+let answer: ProactivePrefs;
 
 function App({ start }: { start: AppState }) {
   const [current, dispatch] = useReducer(reducer, start);
@@ -41,7 +43,7 @@ function App({ start }: { start: AppState }) {
   const tab = frontTab(current.rightSide!, current.selectedId);
   const shown = current.bots.find((one) => one.id === current.selectedId)!;
   const value = { state: current, dispatch: (action: Action) => dispatch(action), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  return createElement(BotEditorStore, { value, children: tab?.kind === "checkIn" ? createElement(CheckInTab) : createElement(CheckInRow, { bot: shown }) });
+  return createElement(BotEditorStore, { value, children: tab?.kind === "checkIn" ? createElement(CheckInTab) : tab?.kind === "tellMe" ? createElement(TellMeTab) : createElement(CheckInRow, { bot: shown }) });
 }
 
 beforeEach(() => {
@@ -53,6 +55,12 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
     const ask = `${init?.method ?? "GET"} ${String(path)}`;
     if (ask === "GET /api/check-in") return new Response(JSON.stringify(kept));
+    if (ask.endsWith(" /api/check-in/tell-me")) {
+      writes.push([ask, JSON.parse(String(init!.body))]);
+      if (refusal) return new Response(JSON.stringify({ error: refusal }), { status: 409 });
+      kept = { ...kept, tellMe: answer };
+      return new Response(JSON.stringify(answer));
+    }
     if (ask !== "PATCH /api/check-in") return new Response("{}");
     const change = JSON.parse(String(init!.body)) as Partial<CheckInStatus>;
     writes.push([ask, change]);
@@ -224,10 +232,90 @@ describe("the check-in's page", () => {
     expect(document.querySelector("[role=img][aria-label='gmail, slack']")).not.toBeNull();
   });
 
-  it("opens what the main bot remembers in Settings, with the check-in still in front beside the chat", async () => {
+  it.each<[ProactivePrefs, string]>([
+    [{ tell: [], never: [], quiet: null }, "Nothing set"],
+    [{ tell: ["Flight changes"], never: ["Crypto", "Sports"], quiet: null }, "3 saved"],
+    [{ tell: [], never: [], quiet: { from: "21:30", to: "08:00" } }, "Quiet 9:30 PM to 8 AM"],
+    [{ tell: ["Flight changes"], never: [], quiet: { from: "21:30", to: "08:00" } }, "1 saved, quiet 9:30 PM to 8 AM"],
+  ])("says on the row what is set: %j", async (tellMe, says) => {
+    kept = { ...view(ON), tellMe };
+    await openPage();
+    expect(said(named("What to tell me about"))).toBe(`What to tell me about${says}`);
+  });
+});
+
+describe("What to tell me about", () => {
+  const field = (name: string) => {
+    const one = [...document.querySelectorAll("input")].find((each) => (each.getAttribute("aria-label") ?? document.getElementById(each.getAttribute("aria-labelledby")!)?.textContent) === name);
+    if (!one) throw new Error(`No field is called "${name}"`);
+    return one;
+  };
+  const type = async (name: string, value: string) => {
+    const one = field(name);
+    await act(async () => {
+      one.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(one, value);
+      one.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return one;
+  };
+  const part = (name: string) => [...document.querySelectorAll("section")].find((one) => one.querySelector("h3")?.textContent === name)!.textContent!;
+  const openTellMe = async (tellMe: ProactivePrefs) => {
+    answer = tellMe;
+    kept = { ...view(ON), tellMe };
     await openPage();
     await press("What to tell me about");
-    expect(state).toMatchObject({ appSettingsOpen: true, appSettingsSection: "bots" });
-    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("checkIn");
+  };
+  const NOTHING: ProactivePrefs = { tell: [], never: [], quiet: null };
+
+  it("opens beside the chat from the check-in, saying what is empty and that messages wait overnight", async () => {
+    await openTellMe(NOTHING);
+    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("tellMe");
+    expect(state.appSettingsOpen).toBe(false);
+    expect(part("Tell me about")).toContain("Nothing here yet.");
+    expect(part("Never tell me about")).toContain("Nothing here yet.");
+    expect(part("Quiet hours")).toContain("None set, so messages wait overnight");
+    expect([field("From").value, field("To").value]).toEqual(["11:00 PM", "7:00 AM"]);
+    expect((named("Clear") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("adds a typed line and empties the field, or keeps the words and says why when it can't be saved", async () => {
+    await openTellMe(NOTHING);
+    refusal = "The main bot's memory is off, so this can't be saved.";
+    const typed = await type("Never tell me about", " Crypto prices ");
+    const send = async () => { await act(async () => typed.form!.requestSubmit()); await settle(); };
+    await send();
+    expect(alerts()).toEqual([refusal]);
+    expect(typed.value).toBe(" Crypto prices ");
+    refusal = null;
+    answer = { ...NOTHING, never: ["Crypto prices"] };
+    await send();
+    expect(writes.at(-1)).toEqual(["POST /api/check-in/tell-me", { rule: "never", text: "Crypto prices" }]);
+    expect(part("Never tell me about")).toContain("Crypto prices");
+    expect(typed.value).toBe("");
+    expect(alerts()).toEqual([]);
+  });
+
+  it("removes the line whose button is pressed", async () => {
+    await openTellMe({ ...NOTHING, tell: ["Flight changes", "Emails from Dana"] });
+    answer = { ...NOTHING, tell: ["Emails from Dana"] };
+    await press("Remove Flight changes");
+    expect(writes).toEqual([["DELETE /api/check-in/tell-me", { rule: "tell", text: "Flight changes" }]]);
+    expect(part("Tell me about")).not.toContain("Flight changes");
+    expect(part("Tell me about")).toContain("Emails from Dana");
+  });
+
+  it("saves quiet hours when a time is changed, and clears them", async () => {
+    await openTellMe(NOTHING);
+    answer = { ...NOTHING, quiet: { from: "21:30", to: "07:00" } };
+    const from = await type("From", "9:30pm");
+    await act(async () => from.blur());
+    await settle();
+    expect(writes).toEqual([["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 07:00" }]]);
+    expect(field("From").value).toBe("9:30 PM");
+    answer = NOTHING;
+    await press("Clear");
+    expect(writes.at(-1)).toEqual(["DELETE /api/check-in/tell-me", { rule: "quiet" }]);
+    expect(field("From").value).toBe("11:00 PM");
   });
 });

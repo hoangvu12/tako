@@ -54,6 +54,7 @@ async function write(bot: { id: string; threadId: string }, text: string): Promi
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text }, 202);
   await expect.poll(replies, { timeout: 30_000 }).toBeGreaterThan(before);
 }
+const NOTHING_SAID = { tell: [], never: [], quiet: null };
 const inALook = (calls: Array<Record<string, unknown>>) => writeFileSync(callsFile, JSON.stringify(calls.map((call) => ({ ...call, for: "your check-in" }))));
 const tell = (text: string, about: string, more = {}) => ({ name: "check_in_message", server: "agents", input: { text, about, ...more } });
 const app = (id: string, action: string, input: Record<string, unknown>) => ({ name: "run_app_action", server: "apps", input: { app: id, action, input } });
@@ -84,7 +85,7 @@ it("does nothing until it is switched on", async () => {
   await api("PATCH", "/api/check-in", { looksPerDay: 1 });
   await restart();
   await new Promise((resolve) => setTimeout(resolve, 2_000));
-  expect(await view()).toEqual({ status: { enabled: false, looksPerDay: 1 }, looks: [], weekUsd: 0 });
+  expect(await view()).toEqual({ status: { enabled: false, looksPerDay: 1 }, tellMe: NOTHING_SAID, looks: [], weekUsd: 0 });
   expect(existsSync(dump)).toBe(false);
   expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay: 3 })).toEqual({ enabled: true, looksPerDay: 3 });
   expect((await api("GET", "/api/config")).checkIn).toEqual({ enabled: true, looksPerDay: 3 });
@@ -170,6 +171,41 @@ it("writes a second time only after an answer, which pressing Start on an offere
   expect((await nextLook()).outcome).toEqual({ kind: "skipped", why: "limit" });
   expect((await said()).filter((text) => text === "Second.")).toHaveLength(1);
 }, 120_000);
+
+it("shows what the person told the bot in chat, and takes changes only it can keep", async () => {
+  writeFileSync(callsFile, JSON.stringify([
+    { name: "tell_me_about", server: "agents", input: { rule: "never", text: "crypto prices" }, for: "No crypto" },
+    { name: "tell_me_about", server: "agents", input: { rule: "quiet", text: "21:30 to 08:00" }, for: "No crypto" },
+  ]));
+  await write(main, "No crypto please, and nothing between 21:30 and 8.");
+  expect((await view()).tellMe).toEqual({ tell: [], never: ["crypto prices"], quiet: { from: "21:30", to: "08:00" } });
+  expect(await api("POST", "/api/check-in/tell-me", { rule: "tell", text: "Crypto prices" })).toEqual({ tell: ["Crypto prices"], never: [], quiet: { from: "21:30", to: "08:00" } });
+  await api("POST", "/api/check-in/tell-me", { rule: "quiet", text: "08:00 to 08:00" }, 400);
+  await api("DELETE", "/api/check-in/tell-me", { rule: "tell" }, 400);
+  await api("PATCH", `/api/bots/${main.id}`, { memoryEnabled: false });
+  await api("POST", "/api/check-in/tell-me", { rule: "tell", text: "Flight changes" }, 409);
+  await api("DELETE", "/api/check-in/tell-me", { rule: "quiet" }, 409);
+  await api("PATCH", `/api/bots/${main.id}`, { memoryEnabled: true });
+  await api("DELETE", "/api/check-in/tell-me", { rule: "tell", text: "Crypto prices" });
+  expect(await api("DELETE", "/api/check-in/tell-me", { rule: "quiet" })).toEqual(NOTHING_SAID);
+}, 60_000);
+
+it("holds a look's message back while the person's quiet hours last, and sends it once they are cleared", async () => {
+  inALook([tell("Held back.", "Held back"), { name: "Read", input: {}, hold: "idle" }]);
+  await write(planner, "Move the room to Monday.");
+  await restart((state) => { state.sent = []; });
+  await expect.poll(() => saved().running?.message?.about, { timeout: 20_000 }).toBe("Held back");
+  await api("POST", "/api/check-in/tell-me", { rule: "quiet", text: "09:00 to 12:30" });
+  writeFileSync(release, "");
+  const lookThread = saved().running.threadId;
+  await expect.poll(async () => (await messages(lookThread)).some((message) => message.turnTerminal), { timeout: 20_000 }).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 4_500));
+  expect(await said()).not.toContain("Held back.");
+  await api("DELETE", "/api/check-in/tell-me", { rule: "quiet" });
+  await expect.poll(said, { timeout: 10_000 }).toContain("Held back.");
+  await expect.poll(async () => (await view()).looks[0]!.outcome, { timeout: 10_000 }).toMatchObject({ kind: "told", about: "Held back" });
+  rmSync(release);
+}, 90_000);
 
 it("stops a look at once when it is switched off, and starts no other", async () => {
   inALook([tell("Too late.", "Too late"), { name: "Read", input: {}, hold: "idle" }]);
