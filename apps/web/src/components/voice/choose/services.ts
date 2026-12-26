@@ -1,13 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
-  VOICE_COMPANIES, type DictationServiceId, type ElevenLabsAgent, type ElevenLabsAgentRefusal, type ElevenLabsAgentState, type KeyVerdict, type SpeedChoice, type Voice,
-  type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
+  VOICE_COMPANIES, type DictationServiceId, type ElevenLabsAgent, type ElevenLabsAgentRefusal, type ElevenLabsAgentState, type KeyVerdict, type ModelUse, type SpeedChoice, type Voice,
+  type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
 } from "../../../../../../packages/shared/voice-services";
 import { t } from "@/lib/i18n";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import { api, ApiError } from "@/state/api";
 import type { ConfigStatus } from "@/state/config-status";
+import { useStore } from "@/state/store";
 
 export type ServiceId = VoiceServiceId | DictationServiceId;
 export type KeyedServiceId = Exclude<ServiceId, "local">;
@@ -76,9 +77,24 @@ const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string,
   "own-server": (key) => ({ voice: { ownServerKey: key } }),
 };
 
+const modelLists = new Map<string, Remote<VoiceModels>>();
+
+function modelList(id: VoiceServiceId, use: ModelUse): Remote<VoiceModels> {
+  const at = `${id}/${use}`;
+  const list = modelLists.get(at) ?? remote(() => api<VoiceModels>(`/api/voice/services/${id}/models/${use}`));
+  modelLists.set(at, list);
+  return list;
+}
+
+export const useModels = (id: VoiceServiceId, use: ModelUse): VoiceModels | null => useRemote(modelList(id, use));
+export const readModelsAgain = (id: VoiceServiceId, use: ModelUse): Promise<void> => modelList(id, use).refresh().catch(() => undefined);
+
+const readEveryModelListAgain = (id: string): Promise<void[]> =>
+  Promise.all([...modelLists].filter(([at]) => at.startsWith(`${id}/`)).map(([, list]) => list.refresh().catch(() => undefined)));
+
 async function putServiceKey(id: KeyedServiceId, key: string): Promise<ConfigStatus> {
   const config = await putConfig(KEY_PATCH[id](key));
-  await refreshVoiceServices();
+  await Promise.all([refreshVoiceServices(), readEveryModelListAgain(id)]);
   if (id === "elevenlabs") await Promise.all([agentForCalls.refresh(), ownAgents.refresh()].map((asked) => asked.catch(() => undefined)));
   return config;
 }
@@ -97,10 +113,31 @@ export function checkServiceKey(id: VoiceServiceId, key: string): Promise<KeyVer
     api<KeyVerdict>(`/api/voice/services/${id}/check`, { method: "POST", body: JSON.stringify(sealed ? { sealed } : {}) }));
 }
 
-export type VoiceSettingsPatch = Partial<Pick<VoiceSettings, "callService" | "dictationService" | "language" | "readTypedReplies" | "idleMinutes">>;
+export type VoiceSettingsPatch = Partial<Pick<VoiceSettings, "callService" | "dictationService" | "language" | "readTypedReplies" | "idleMinutes" | "pause" | "words">>
+  & { models?: Partial<Record<VoiceServiceId, Partial<Record<ModelUse, string | null>>>> };
 
 export const saveVoiceSettings = (patch: VoiceSettingsPatch): Promise<VoiceSettings> =>
   api<{ voice: VoiceSettings }>("/api/voice/settings", { method: "PATCH", body: JSON.stringify(patch) }).then((answer) => answer.voice);
+
+export function useVoiceSettings(): { voice: VoiceSettings | undefined; save(patch: VoiceSettingsPatch): Promise<void> } {
+  const { state, dispatch } = useStore();
+  const config = state.config;
+  return {
+    voice: config?.voice,
+    save: async (patch) => {
+      const voice = await saveVoiceSettings(patch);
+      if (config) dispatch({ type: "configStatus", config: { ...config, voice } });
+      if (patch.models) await refreshVoiceServices();
+    },
+  };
+}
+
+export function showModelPicked(id: VoiceServiceId, use: ModelUse, model: string | null): void {
+  const list = modelList(id, use), shown = list.get();
+  if (!shown || "setInAgent" in shown) return;
+  const { models, recommended, trouble } = shown;
+  list.set({ models, recommended, picked: model, inUse: model ?? recommended, ...(trouble ? { trouble } : {}) });
+}
 
 export type VoiceList = { voices: readonly Voice[] } | { trouble: "key" | "network" | "service" | "nothing-set-up" };
 
@@ -161,6 +198,7 @@ export const useOwnAgents = (wanted: boolean): OwnAgents | null => useRemote(own
 async function changeAgent(method: "PUT" | "DELETE", path: string, choice?: AgentChoice): Promise<ElevenLabsAgentState> {
   const state = await api<ElevenLabsAgentState>(path, { method, ...(choice ? { body: JSON.stringify(choice) } : {}) });
   agentForCalls.set(state);
+  await Promise.all([refreshVoiceServices(), readEveryModelListAgain("elevenlabs")]);
   return state;
 }
 
