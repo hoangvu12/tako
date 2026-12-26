@@ -131,8 +131,7 @@ export const API_ANSWERS = answers(
     GET /api/connector-sync
     GET /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
     POST /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    POST /api/computer/egress/agent`)],
+    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?`)],
   [no("the last step of an app's sign-in, in the browser page it opened"), each(String.raw`
     GET /api/app-tokens/callback
     GET /api/connectors/sign-in-page/([\w-]{43})

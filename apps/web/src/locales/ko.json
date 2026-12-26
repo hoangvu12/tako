@@ -3714,7 +3714,6 @@
   "seal.untrusted": "이 서버가 이 앱이 연결한 서버임을 증명하지 못해 아무것도 보내지 않았습니다. 다시 설치했다면 다시 연결하세요.",
   "linkDirect.title": "빠른 직접 연결",
   "linkDirect.off": "모든 연결이 릴레이를 거쳐요. 켜면 SSH 포트로 서버에 바로 연결하고, 릴레이는 대비용으로 남아요.",
-  "routeTraffic.notice": "컴퓨터가 오프라인이라 봇 컴퓨터가 당분간 서버 네트워크를 써요. 온라인이 되면 다시 돌아와요.",
   "settings.mobile.title": "모바일 앱",
   "settings.mobile.hint": "집에서도 밖에서도 휴대폰으로 봇을 사용하세요.",
   "settings.mobile.pair": "휴대폰 페어링",

@@ -71,7 +71,6 @@ export const SAVED_NAMES = {
   "tako.mobile.route.<id>": { own: "the address that last reached a place" },
   "tako.mobile.notificationAvatars": { own: "which bot pictures the phone's notifications have" },
 
-  "tako-egress-fallback-seen": { own: "a note already shown" },
   "tako-mac-empty-seen": { own: "a note already shown" },
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },

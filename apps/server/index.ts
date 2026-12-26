@@ -353,7 +353,7 @@ import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits
 import { screenFrameHash, screenSurfaceForTool, screenTouchingTool, settledFrameIsNews } from "./screen-frame-gate.ts";
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain, routineChainHost } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_PARTS, READ_AND_DRAFT_REFUSAL, READ_AND_DRAFT_TOOLS } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts";
-import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createComputerEgress } from "./computer-egress.ts"; import { createComputerEgressRoutes } from "./routes/computer-egress.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
+import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
 import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerReach, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { createAgentCard } from "./chat-widgets.ts";
@@ -2369,7 +2369,6 @@ async function previewSystemPrompt(bot: BotRecord) {
     { id: "shell", label: "Long-running commands", text: privateWorkspace ? LONG_COMMANDS_PROMPT : "" },
     { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId)) + (computerPromptKind === "vps" && !previewBrowser && agentsMounted ? vaultSays.logins : "") },
     { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
-    { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
     { id: "plan", label: "Surface", text: previewPlan.computer === undefined ? agentsMounted && caps?.computerMcp ? computersToPick(bot, previewBrowser ? "browser" : null) : "" : surfacePrompt({
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
       browser: previewPlan.computer !== undefined && previewBrowser,
@@ -7149,7 +7148,6 @@ async function beginTurn(
         { id: "sandbox", label: "Sandbox", text: worksInWorkspace && instance.driverKind === "codex" && liveApprovalMode(bot, threadId, commsDepth > 0) !== "full" ? SANDBOX_ESCALATION_PROMPT : "" },
         { id: "computer", label: "Computer", text: computerPrompt(computerKind, deviceInUse(bot.id, threadId)) + (computerKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
         { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
-        { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
         { id: "plan", label: "Surface", text: (picksComputers ? computersToPick(bot, startsAt) : "") + (startsOnNone ? vpsUnavailableNote
           : screenRules(mountedComputer, plan.note + (bot.computer === "off" && integrations.agents && ownerControl(bot.id, threadId) === null ? offNote(bot.id, worksInWorkspace) : "") + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
         { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botWithLimitsHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
@@ -8164,11 +8162,6 @@ ROUTES.push(createRoutineEventRoutes({ routine: (id) => routines?.listRoutines()
 ROUTES.push(createLimitResetRoutes({ clock: limitClock, routines: routines!, requests: routineRequests, engineName, continuing: (threadId) => void limitHold.cancel(threadId), threadEngine: (botId, threadId) => turnSelection(botId, threadId)?.instanceId,
   threadTitle: (botId, threadId) => store.bot(botId) && !store.bot(botId)!.hidden ? store.taskByThread(botId, threadId)?.title ?? null : null,
   }));
-// a Tako cloud home routes only the sites that block it through the person's connection, never all of its traffic
-const computerEgress = createComputerEgress({ enabled: () => cfg.vps?.routeThroughComputer !== false, blockedSitesEnabled: () => cfg.vps?.routeBlockedSites !== false, log: (line) => console.warn(line),
-  docker: () => (isThisServerVps(vpsSshAlias(cfg)) ? (args, timeoutMs) => vps.defaultRunner(args, { timeoutMs }) : null) });
-ROUTES.push(createComputerEgressRoutes({ egress: computerEgress, setEnabled: (enabled) => { saveConfig({ vps: { routeThroughComputer: enabled } }); Object.assign(cfg, loadConfig()); },
-  setBlockedSites: (enabled) => { saveConfig({ vps: { routeBlockedSites: enabled } }); Object.assign(cfg, loadConfig()); } }));
 const mobileLink = createMobileLink({ dataDir: DATA_DIR, sessions, workspace: () => ({ name: deviceLink.name, environmentId: ENVIRONMENT_ID, kind: DESKTOP_MANAGED ? "mac" : "server" }), publicOrigin: () => (publicUrl()?.startsWith("https://") ? publicUrl() : null), companion: desktopPort && DESKTOP_MANAGED ? () => companionEndpoints.request() : undefined, isRead: (id) => recentNotificationLog(200).some((entry) => entry.id === id && entry.read), unreadCount: () => recentNotificationLog(200).filter((entry) => !entry.read).length, pushLog: phonePushLog }); ROUTES.push(async (ctx) => ((await mobileLink.route(ctx)) ? undefined : PASS))
 let webhookIngress: WebhookIngress | null = null;
 let webhookIngressError: string | null = null;
@@ -8712,7 +8705,6 @@ const { requestSignIn } = createSignInRequests({ store, connectorThread, signInP
     return runSiteBlockLadder({
       read: () => readHumanCheckPage(at, checkPageDeps),
       reload: () => reloadHumanCheckPage(at, checkPageDeps),
-      ...(ref.place === "cloud" ? { homeRoute: () => computerEgress.routeSite(ref.site) } : {}),
     }, { quick });
   } });
 

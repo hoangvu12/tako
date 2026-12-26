@@ -3356,7 +3356,6 @@
   "seal.untrusted": "Este servidor não conseguiu provar que é o que este app vinculou, então nada foi enviado. Se você o reinstalou, vincule-o de novo.",
   "linkDirect.title": "Conexão direta rápida",
   "linkDirect.off": "Tudo passa pelo relay. Ative para chegar ao seu servidor direto pela porta SSH, com o relay como reserva.",
-  "routeTraffic.notice": "Seu computador está offline, então os computadores dos bots usam a rede do servidor por enquanto. Eles voltam quando ele estiver online.",
   "settings.mobile.title": "Aplicativo móvel",
   "settings.mobile.hint": "Use seus bots pelo celular, em casa ou fora.",
   "settings.mobile.pair": "Parear celular",

@@ -5858,7 +5858,6 @@
   "linkDirect.title": "Fast direct connection",
   "linkDirect.direct": "Connected directly to your server. Falls back to the relay when that is blocked.",
   "linkDirect.off": "Everything goes through the relay. Turn on to reach your server straight over its SSH port, with the relay as fallback.",
-  "routeTraffic.notice": "Your computer is offline, so your bot computers use the server's network for now. They switch back once it's online.",
   "settings.mobile.title": "Mobile app",
   "settings.mobile.hint": "Use your bots from your phone, at home or away.",
   "settings.mobile.pair": "Pair phone",

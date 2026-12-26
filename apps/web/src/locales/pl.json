@@ -3429,7 +3429,6 @@
   "seal.untrusted": "Ten serwer nie udowodnił, że jest tym, który ta aplikacja połączyła, więc nic nie zostało wysłane. Jeśli zainstalowałeś go ponownie, połącz go jeszcze raz.",
   "linkDirect.title": "Szybkie połączenie bezpośrednie",
   "linkDirect.off": "Wszystko idzie przez przekaźnik. Włącz, aby łączyć się z serwerem bezpośrednio przez jego port SSH, z przekaźnikiem w zapasie.",
-  "routeTraffic.notice": "Twój komputer jest offline, więc komputery botów na razie korzystają z sieci serwera. Wrócą, gdy będzie online.",
   "settings.mobile.title": "Aplikacja mobilna",
   "settings.mobile.hint": "Korzystaj ze swoich botów na telefonie, w domu i poza nim.",
   "settings.mobile.pair": "Sparuj telefon",

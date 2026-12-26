@@ -2913,7 +2913,6 @@
   "seal.untrusted": "Máy chủ này không chứng minh được nó là máy chủ mà ứng dụng này đã liên kết, nên không có gì được gửi. Nếu bạn đã cài lại, hãy liên kết lại.",
   "linkDirect.title": "Kết nối trực tiếp nhanh",
   "linkDirect.off": "Mọi thứ đi qua relay. Bật để kết nối thẳng tới máy chủ qua cổng SSH, relay làm dự phòng.",
-  "routeTraffic.notice": "Máy tính của bạn đang ngoại tuyến nên máy tính của bot tạm dùng mạng của máy chủ. Chúng sẽ quay lại khi máy trực tuyến.",
   "settings.mobile.title": "Ứng dụng di động",
   "settings.mobile.hint": "Dùng bot của bạn trên điện thoại, ở nhà hay khi ra ngoài.",
   "settings.mobile.pair": "Ghép đôi điện thoại",

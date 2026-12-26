@@ -3319,7 +3319,6 @@
   "about.copied": "Copiato",
   "linkDirect.title": "Connessione diretta veloce",
   "linkDirect.off": "Tutto passa dal relay. Attivala per raggiungere il tuo server direttamente tramite la sua porta SSH, con il relay come riserva.",
-  "routeTraffic.notice": "Il tuo computer è offline, quindi per ora i computer dei bot usano la rete del server. Torneranno indietro appena sarà online.",
   "settings.mobile.title": "App mobile",
   "settings.mobile.hint": "Usa i tuoi bot dal telefono, a casa o fuori.",
   "settings.mobile.pair": "Associa telefono",

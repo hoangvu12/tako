@@ -5018,7 +5018,6 @@
   "linkDirect.title": "Conexión directa rápida",
   "linkDirect.direct": "Conectado directamente a tu servidor. Usa el relé cuando eso esté bloqueado.",
   "linkDirect.off": "Todo pasa por el relé. Actívalo para llegar a tu servidor directamente por su puerto SSH, con el relé como respaldo.",
-  "routeTraffic.notice": "Tu computadora está sin conexión, así que tus computadoras de bots usan la red del servidor por ahora. Volverán cuando esté en línea.",
   "settings.mobile.title": "Aplicación móvil",
   "settings.mobile.hint": "Usa tus bots desde el teléfono, en casa o fuera.",
   "settings.mobile.pair": "Vincular teléfono",
