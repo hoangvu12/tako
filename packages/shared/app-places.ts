@@ -122,6 +122,7 @@ const PHONE_STEPS = {
 const SETTINGS = "settings.title";
 const PHONE_SETTINGS = "mobile.home.you";
 const BOT_TAB = "botPanel.tab.advanced";
+const CHANNELS = ["botPanel.tab.details", "botPanel.section.channels"] as const;
 const CONNECT_APPS = "connectApps.title";
 
 type PanePlace = Exclude<(typeof SETTINGS_PANES)[number]["id"], "bots">;
@@ -131,7 +132,7 @@ export type PlaceId = PanePlace | (typeof ADVANCED_PAGES)[number]["id"] | PagePl
 
 type SpotLabel = (typeof SETTINGS_SPOTS)[SpotPlace]["steps"][number];
 export type PlaceLabel =
-  | typeof SETTINGS | typeof PHONE_SETTINGS | typeof BOT_TAB | typeof CONNECT_APPS
+  | typeof SETTINGS | typeof PHONE_SETTINGS | typeof BOT_TAB | (typeof CHANNELS)[number] | typeof CONNECT_APPS
   | (typeof SETTINGS_PANES)[number]["labelKey"] | (typeof ADVANCED_PAGES)[number]["labelKey"]
   | (typeof PAGE_OPENED_BY_SECTION)[keyof typeof PAGE_OPENED_BY_SECTION]["title"] | (typeof BOT_SETTINGS_LABELS)[BotSettingsRow]
   | SpotLabel | (typeof PHONE_STEPS)[keyof typeof PHONE_STEPS][number];
@@ -172,7 +173,7 @@ export const APP_PLACES: readonly AppPlace[] = [
   ...ADVANCED_PAGES.map((page) => settingsPlace(page.id, page.sections[0])),
   ...keys(PAGE_OPENED_BY_SECTION).flatMap((section) => (section === "desktopWorkspaces" ? [] : [settingsPlace(section, section)])),
   ...keys(SETTINGS_SPOTS).map((id) => settingsPlace(id, SETTINGS_SPOTS[id].section, SETTINGS_SPOTS[id].steps)),
-  ...keys(BOT_SETTINGS_LABELS).map((row): AppPlace => ({ id: `bot-${row}`, target: { kind: "bot", row }, icon: "robot", path: [BOT_TAB, BOT_SETTINGS_LABELS[row]], steps: [] })),
+  ...keys(BOT_SETTINGS_LABELS).map((row): AppPlace => ({ id: `bot-${row}`, target: { kind: "bot", row }, icon: "robot", path: row === "chatApps" ? CHANNELS : [BOT_TAB, BOT_SETTINGS_LABELS[row]], steps: [] })),
   { id: "connect-apps", target: { kind: "apps" }, icon: "plug", path: [CONNECT_APPS], steps: [], phonePath: [PHONE_SETTINGS, ...PHONE_STEPS["connect-apps"]] },
 ];
 

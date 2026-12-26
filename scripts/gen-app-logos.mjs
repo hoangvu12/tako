@@ -16,7 +16,7 @@ const MARKS = {
   figma: "figma", github: "github", gmail: "gmail", "google-calendar": "googlecalendar", "google-docs": "googledocs",
   "google-drive": "googledrive", "google-slides": "googleslides", hubspot: "hubspot", "hugging-face": "huggingface",
   intercom: "intercom", linear: "linear", notion: "notion", posthog: "posthog", postman: "postman", semrush: "semrush",
-  sentry: "sentry", "shopify-merchant": "shopify", stripe: "stripe", supabase: "supabase", vercel: "vercel", x: "x",
+  sentry: "sentry", "shopify-merchant": "shopify", stripe: "stripe", supabase: "supabase", telegram: "telegram", vercel: "vercel", x: "x",
 };
 
 const BARE_MARKS = { deepgram: "deepgram", elevenlabs: "elevenlabs" };
