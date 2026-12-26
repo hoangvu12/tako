@@ -1,5 +1,6 @@
 // POSIX-gated: the fakes are shebang scripts.
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -74,7 +75,6 @@ posixOnly("a call through a voice service", () => {
       for (const { id, from } of heard) socket.send(JSON.stringify({ type: "heard", turn: id, ms: Math.max(0, Date.now() - from) }));
     };
     const socket = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${callId}/sound${session ? `?access_token=${session}` : ""}`, { origin });
-    await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     socket.on("message", (data, binary) => {
       if (binary) {
         const { length } = data as Buffer;
@@ -91,6 +91,7 @@ posixOnly("a call through a voice service", () => {
         playsUntil = 0;
       }
     });
+    await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     const of = <T extends CallFrame["type"]>(type: T) => frames.filter((frame): frame is Extract<CallFrame, { type: T }> => frame.type === type);
     const hearsToTheEnd = async (part: string) => {
       await expect.poll(() => of("words").some(({ who, text, final }) => who === "bot" && final && text.includes(part)), { timeout: 20_000 }).toBe(true);
@@ -397,7 +398,10 @@ posixOnly("a call through a voice service", () => {
 
   it("tells the page its line is alive as soon as it joins", async () => {
     const { page, hangUp } = await startCall(await createBot());
-    await expect.poll(() => page.of("alive").length, { timeout: 2_000 }).toBeGreaterThan(0);
+    const answered = once(page.socket, "pong");
+    page.socket.ping();
+    await answered;
+    expect(page.of("alive")).toContainEqual({ type: "alive" });
     await hangUp();
   }, 30_000);
 
