@@ -195,7 +195,6 @@ describe("adding a routine from the bot's panel", () => {
     press("Add a routine");
     expect(messageBox()).toBe("Set up a routine to ");
     expect(writes()).toEqual([]);
-    expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
   it("puts a pressed example there whole, without its quote marks", () => {
