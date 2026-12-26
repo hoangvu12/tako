@@ -140,11 +140,12 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));
   }, 60_000);
 
+  const saveKeys = async () => expect((await request("PUT", "/api/config", { tts: { deepgramKey: key, geminiKey: key }, openai: { key }, xai: { key } })).status).toBe(200);
   const modelsAt = async (path: string) => (await request("GET", `/api/voice/services/${path}`)).body as VoiceModels;
   const settle = async (patch: { models?: { [Service in keyof ModelChoices]: object }; words?: string[]; pause?: string; callService?: VoiceServiceId }) => (await request("PATCH", "/api/voice/settings", patch)).body.voice;
 
   it("lists each service's models with the recommended one first, live or its own, and says what it will use", async () => {
-    await request("PUT", "/api/config", { tts: { key, deepgramKey: key, geminiKey: key }, openai: { key }, xai: { key } });
+    await saveKeys();
     await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
     const recommended = Object.fromEntries(await Promise.all(["deepgram/models/answering", "deepgram/models/hearing", "gemini/models/answering", "elevenlabs/models/answering", "elevenlabs/models/voice", "elevenlabs/models/hearing", "openai/models/answering", "openai/models/hearing", "xai/models/answering"].map(async (path) => {
       const list = await modelsAt(path);
@@ -169,6 +170,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
   });
 
   it("keeps a pick beside the others, says when its service dropped it, and goes back to the recommended one when asked", async () => {
+    await saveKeys();
     expect((await settle({ models: { deepgram: { hearing: "nova-2-general" }, elevenlabs: { voice: "eleven_v3_conversational" } } })).models).toEqual({ deepgram: { hearing: "nova-2-general" }, elevenlabs: { voice: "eleven_v3_conversational" } });
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ picked: "nova-2-general", inUse: "nova-2-general" });
     expect(await modelsAt("deepgram/models/hearing")).not.toHaveProperty("dropped");
@@ -186,6 +188,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
   });
 
   it("says that the models belong to an ElevenLabs agent of the person's own, and where the shared settings act", async () => {
+    await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
     const statusOf = async (id: string) => ((await request("GET", "/api/voice/services")).body.services as VoiceServiceStatus[]).find((one) => one.id === id)!;
     expect(await statusOf("elevenlabs")).toMatchObject({ models: ["answering", "voice", "hearing"], acts: { pause: true, wordsInCalls: true, wordsInDictation: true } });
     expect(await statusOf("xai")).toMatchObject({ models: ["answering"], acts: { pause: false, wordsInCalls: true, wordsInDictation: false } });
@@ -199,11 +202,12 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
   });
 
   it("holds the next call with the picked model, the pause and the words, and names a model the service refuses", async () => {
+    await saveKeys();
     const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } }, start = () => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" });
     expect(await settle({ callService: "gemini", pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } })).toMatchObject({ pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } });
     const opening = standIns.gemini.nextCall(), { body: { call: { callId } } } = await start();
     const [{ setup }] = (await opening).received as [{ setup: Record<string, any> }];
-    expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", ["Nguyễn"], 500]);
+    expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", ["Nguyễn"], 500]);
     await request("POST", "/api/voice/call/end", { callId });
     standIns.gemini.listedButRefused.add("gemini-4-live");
     expect(await start()).toMatchObject({ status: 502, body: { trouble: "service", service: "gemini", refusedModel: { service: "gemini", use: "answering", id: "gemini-4-live", name: "Gemini 4 Live" } } });

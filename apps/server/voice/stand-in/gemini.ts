@@ -104,6 +104,8 @@ export class GeminiStandInCall extends StandInCall {
   }
 }
 
+const WRONG_KEY = "API key not valid. Please pass a valid API key.";
+
 export const startGeminiStandIn = (script: readonly ScriptedTurn[] = [], listedButRefused = new Set<string>()): Promise<StandIn<GeminiStandInCall>> => serveCalls({
   listedButRefused,
   keyIn: (request, url) => url.searchParams.get("key") ?? (request.headers["x-goog-api-key"] as string | undefined),
@@ -118,8 +120,9 @@ export const startGeminiStandIn = (script: readonly ScriptedTurn[] = [], listedB
     }
     answer(response, MODELS.flat().some(([id]) => url.pathname === `/v1beta/models/${id}`) ? 200 : 404);
   },
+  wrongKey: [400, { error: { code: 400, message: WRONG_KEY, status: "INVALID_ARGUMENT" } }],
   opens: (url) => url.pathname === "/live",
-  refuseAfterOpening: (ws, status) => status === 401 ? ws.close(1008, "API key not valid. Please pass a valid API key.") : ws.close(1011, "You exceeded your current quota."),
+  refuseAfterOpening: (ws, status) => status === 401 ? ws.close(1008, WRONG_KEY) : ws.close(1011, "You exceeded your current quota."),
   call: (ws) => new GeminiStandInCall(ws, script, listedButRefused),
   env: ({ http, ws }) => ({ TAKO_GEMINI_LIVE_URL: `${ws}/live`, TAKO_GEMINI_API: `${http}/v1beta` }),
 });

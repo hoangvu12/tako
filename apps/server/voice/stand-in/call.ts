@@ -228,9 +228,10 @@ export async function bodyOf(request: IncomingMessage): Promise<Message> {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) as Message : {};
 }
 
-export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, opens, refuseAfterOpening, call: callOn, env, listedButRefused = new Set() }: {
+export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, wrongKey = [401], opens, refuseAfterOpening, call: callOn, env, listedButRefused = new Set() }: {
   keyIn(request: IncomingMessage, url: URL): string | undefined;
   http?(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> | void;
+  wrongKey?: [status: number, body?: unknown];
   opens(url: URL): boolean;
   refuseAfterOpening?(ws: WebSocket, status: number): void;
   call(ws: WebSocket, url: URL): Call;
@@ -242,6 +243,7 @@ export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, o
   const statusFor = (key: string | undefined) => key === STAND_IN_KEYS.good ? refusal ?? 200 : key === STAND_IN_KEYS.empty ? 402 : 401;
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), status = statusFor(keyIn(request, url));
+    if (status === 401) return answer(response, ...wrongKey);
     if (status !== 200 || !ask) return answer(response, status === 200 ? 404 : status);
     void Promise.resolve(ask(request, response, url)).catch(() => answer(response, 500));
   });
