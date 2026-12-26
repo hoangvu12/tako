@@ -19,6 +19,7 @@ describe("the Linux install folder", () => {
     for (const file of ["../build/linux-after-install.sh", "../build/linux-after-remove.sh"]) {
       const text = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(text, file).toContain("/opt/tako");
+      expect(text, file).not.toMatch(/\/opt\/Tako/);
     }
   });
 });
