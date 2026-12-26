@@ -53,11 +53,8 @@ export interface ConfigStatus {
   newBots?: { effort?: EffortLevel };
   /** The model new bots start on, when one was chosen. The provider it names can't be removed while it is. */
   defaultModelSelection?: ModelSelection;
-  /** A task on this Cloud is waiting for memory right now. */
-  waitingForRoom?: boolean;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };
   /** `providerKeys`: names of the keys saved for OpenCode's other
    * providers, never the keys. */
   opencodeGo?: SavedKey & { providerKeys?: string[] };
@@ -145,7 +142,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     mcp: frame.mcp,
     threads: frame.threads,
     automaticRecovery: frame.automaticRecovery,
-    localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
     voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
@@ -157,7 +153,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
     references: frame.references,
-    waitingForRoom: frame.waitingForRoom,
     defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };

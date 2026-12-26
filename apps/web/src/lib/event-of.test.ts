@@ -72,7 +72,6 @@ describe("the line a message is drawn as", () => {
       ["Waiting for the browser", "ring", "quiet"],
       ["Waited 1 min for the browser", "", "quiet"],
       ["Stopped waiting for the browser", "", "quiet"],
-      ["Waiting for room on this cloud", "ring", "quiet"],
       ["Switched to Codex until …", "", "quiet"],
       ["Switched to Claude Opus 5.6", "", "quiet"],
       ["Codex answered instead", "", "quiet"],

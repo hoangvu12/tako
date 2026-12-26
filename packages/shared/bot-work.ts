@@ -55,7 +55,6 @@ export interface WireCommand {
 
 export type WireEvent =
   | { kind: "wait"; for: "computer" | "browser"; state: "waiting" | "done" | "stopped"; ms?: number; why?: string }
-  | { kind: "wait"; for: "cloud"; state: "waiting"; why?: string }
   | { kind: "ai"; state: "switched" | "answered-instead" | "still-limited" | "cannot-continue" | "retrying" | "reconnected"; name?: string; until?: number; pickModel?: true; why?: string }
   | { kind: "batch"; done: number; total: number; until?: number; why?: string }
   | { kind: "app"; state: "added" | "updated" | "removed"; name: string; why?: string }

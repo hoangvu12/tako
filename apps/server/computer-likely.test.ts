@@ -14,7 +14,7 @@ describe("computer likely", () => {
   });
 
   it("does not expect it for other places, shared computers or disabled lifecycle", () => {
-    for (const override of [{ place: "local" as const }, { place: "vm" as const }, { place: "off" as const }, { ownComputer: false }, { enabled: false }]) {
+    for (const override of [{ place: "local" as const }, { place: "off" as const }, { ownComputer: false }, { enabled: false }]) {
       expect(computerLikely({ ...input, ...override, personMessage: "take a screenshot" })).toBe(false);
     }
   });

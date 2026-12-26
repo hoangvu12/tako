@@ -41,7 +41,6 @@ export function placeFacts(input: {
   instances: InstanceInfo[];
   local?: PlaceFacts["local"];
   computer?: PlaceFacts["computer"];
-  teamComputer?: string;
 }): PlaceFacts {
   const { bot, config, seat } = input;
   const instance = input.instances.find((candidate) => candidate.instanceId === bot.modelSelection.instanceId);
@@ -58,7 +57,6 @@ export function placeFacts(input: {
     mode: seat.mode,
     ...(input.local ? { local: input.local } : {}),
     ...(input.computer ? { computer: input.computer } : {}),
-    ...(input.teamComputer ? { teamComputer: input.teamComputer } : {}),
   };
 }
 
@@ -72,7 +70,7 @@ export function placeRowViewFor(row: PlaceRow, seat: PlaceSeat): PlaceView {
 
 export function placeBlocked(view: PlaceView): boolean {
   return view.state === "cc-cannot" || view.state === "cc-on-my-cloud" || view.state === "browser-off" || view.state === "browser-cannot"
-    || view.state === "vm-cannot" || view.state === "local-unavailable";
+    || view.state === "local-unavailable";
 }
 
 export function usePlaceSeat(platform: DesktopCapabilities["host"]["platform"]): PlaceSeat {
@@ -94,9 +92,6 @@ export function openPlaceAction(
     case "sign-in": appSettings("engines"); return true;
     case "manage-computers": appSettings("computer"); return true;
     case "add-vps": appSettings("computer"); return true;
-    case "open-vm-settings":
-      appSettings("computer");
-      return true;
     case "clear-pin":
       if (!target.threadId) return false;
       dispatch({ type: "updateTask", botId: target.botId, threadId: target.threadId, patch: { surface: null } });

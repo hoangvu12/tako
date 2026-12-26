@@ -25,7 +25,6 @@ import { useSignInTakeover } from "./SignInTakeover";
 /** Grok's titlebar names where the step happens. */
 const SOURCE = {
   browser: "signIn.source.browser",
-  vm: "botPanel.tab.computer",
   cloud: "botPanel.tab.computer",
   local: "signIn.source.local",
   host: "botPanel.tab.computer",
@@ -33,7 +32,6 @@ const SOURCE = {
 
 const WHERE = {
   browser: "signIn.where.browser",
-  vm: "signIn.where.vm",
   cloud: "signIn.where.cloud",
   local: "signIn.where.local",
   host: "signIn.where.host",
@@ -161,7 +159,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const where = WHERE[card.place === "local" && !here ? "host" : card.place];
   const open = () => {
     if (card.place === "local") setExplained(true);
-    else if (card.place === "cloud" || card.place === "vm") void control.open();
+    else if (card.place === "cloud") void control.open();
     else dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place });
   };
   const canSave = card.place === "browser" || card.place === "local";

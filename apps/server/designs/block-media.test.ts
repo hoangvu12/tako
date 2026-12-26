@@ -62,7 +62,7 @@ function writerWith(deps: Partial<BlockMediaDeps> = { web: { allow: () => true }
   return createDesignWriter({ store, cards, files, media: createBlockMedia({ files, imageLook, ...deps }), broadcast: () => undefined });
 }
 
-const CALL = { botId: "ada", threadId: "t1", active: () => true, readFile: (path: string) => readChatFile(path, { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null }) };
+const CALL = { botId: "ada", threadId: "t1", active: () => true, readFile: (path: string) => readChatFile(path, { folders: async () => [folder], openAttachment: async () => null }) };
 
 const draw = (code: string, designId?: string, writer = writerWith()): Promise<DrawResult> =>
   writer.draw({ ...CALL, designId, name: designId ? undefined : "Shop", code });

@@ -43,7 +43,7 @@ let threadCalls = 0;
 let threadsList: unknown = { threads: [] };
 let threadResponse: unknown = { threadId: "thread-new", title: "QA: PR #1", botId: "bot-asker", botName: "Asker", self: true, state: "running", limit: 3 };
 let computerRequests: { method: string; url: string; body: unknown }[] = [];
-let computerResponse: unknown = { current: "local", available: ["local", "vm"] };
+let computerResponse: unknown = { current: "local", available: ["local", "cloud"] };
 let computerStatus = 200;
 let lastCreateBody: any = null;
 let lastCredentialBody: any = null;
@@ -121,7 +121,7 @@ afterEach(() => {
   teamRequestResponse = DEFAULT_TEAM_RESPONSE;
   skillStageResponse = DEFAULT_SKILL_RESPONSE;
   computerRequests = [];
-  computerResponse = { current: "local", available: ["local", "vm"] };
+  computerResponse = { current: "local", available: ["local", "cloud"] };
   computerStatus = 200;
 });
 
@@ -674,8 +674,8 @@ describe("agents-proxy MCP surface", () => {
     expect(tool.annotations?.readOnlyHint).not.toBe(true);
   });
 
-  it.each(["auto", "cloud", "vm", "browser"])("select_computer posts the requested %s target without inventing success", async (surface) => {
-    computerResponse = { state: "pending", surface: surface === "auto" ? "vm" : surface, instruction: "End this turn; the original request will resume." };
+  it.each(["auto", "cloud", "browser"])("select_computer posts the requested %s target without inventing success", async (surface) => {
+    computerResponse = { state: "pending", surface: surface === "auto" ? "cloud" : surface, instruction: "End this turn; the original request will resume." };
     const response = await callTool("select_computer", { surface });
     expect(response.result.isError).toBeFalsy();
     expect(JSON.parse(response.result.content[0].text)).toEqual(computerResponse);
@@ -683,10 +683,10 @@ describe("agents-proxy MCP surface", () => {
     expect(lastAuth).toBe(`Bearer ${TOKEN}`);
   });
 
-  it.each(["other", "off", "local", " VM ", 42, null, {}, ["vm"]].map((surface) => ({ surface })))("select_computer rejects invalid target $surface before contacting the server", async ({ surface }) => {
+  it.each(["other", "off", "local", "vm", " CLOUD ", 42, null, {}, ["cloud"]].map((surface) => ({ surface })))("select_computer rejects invalid target $surface before contacting the server", async ({ surface }) => {
     const response = await callTool("select_computer", { surface });
     expect(response.result.isError).toBe(true);
-    expect(response.result.content[0].text).toContain("Choose auto, cloud, vm or browser");
+    expect(response.result.content[0].text).toContain("Choose auto, cloud or browser");
     expect(computerRequests).toEqual([]);
   });
 
@@ -826,10 +826,10 @@ describe("agents-proxy MCP surface", () => {
     expect(oom.result.content[0].text).toContain("npm warn deprecated");
 
     execStatus = 409;
-    execResponse = { error: "You have no Local VM desktop in this turn, so there is nowhere to run a command." };
+    execResponse = { error: "You have no VPS desktop in this turn, so there is nowhere to run a command." };
     const none = await callTool("vm_exec", { command: "ls" });
     expect(none.result.isError).toBe(true);
-    expect(none.result.content[0].text).toContain("no Local VM desktop");
+    expect(none.result.content[0].text).toContain("no VPS desktop");
     execStatus = 200;
     execResponse = { exitCode: 0, stdout: "PDF_OK\n", stderr: "", timedOut: false };
   });

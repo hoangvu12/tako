@@ -50,10 +50,10 @@ checks wait for received RFB events, with bounded waits. Set
 other renderer recipes; otherwise they stay beside the printed server log.
 
 The script pairs the browser through the real HTTP API, follows the same
-status and WebSocket routes as a remote admin, and verifies:
+join and WebSocket routes as a remote admin, and verifies:
 
 - The built noVNC page displays the synthetic desktop's pixels.
-- Paired status returns a viewer link on the app origin, without a password.
+- Paired join returns a viewer link on the app origin, without a password.
 - The Keyboard panel sends text, newline, Unicode keysyms and Ctrl–Alt–Del.
 - Clipboard text arrives from the desktop; editing or clearing the field syncs
   automatically without a Send button or device clipboard permissions.
@@ -79,15 +79,14 @@ status and WebSocket routes as a remote admin, and verifies:
 - Logout closes the already-open WebSocket.
 - noVNC notices and their source pointer are served from the built UI.
 
-The focused server tests exercise shared, per-bot and pool target selection,
-HTTP and upgrade authentication, client-scope and foreign-origin refusal,
+The focused server tests exercise target selection, HTTP and upgrade authentication, client-scope and foreign-origin refusal,
 VPS connection retention/release, session revocation/expiry, shutdown and revocation during inspection,
 established-connection shutdown, disconnect during inspection, target deletion,
 upstream rejection/timeouts, and stripping workspace credentials from the
 upstream request:
 
 ```sh
-pnpm exec vp test run apps/server/routes/desktop-viewer.test.ts apps/server/container-computer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
+pnpm exec vp test run apps/server/routes/desktop-viewer.test.ts apps/server/request-auth.test.ts apps/server/vps-computer.test.ts
 pnpm exec vp test run scripts/testing/verification-docs.test.ts
 ```
 
