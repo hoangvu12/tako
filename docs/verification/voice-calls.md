@@ -20,8 +20,7 @@ Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have 
 - `POST /api/voice/local/prepare` downloads and warms; `POST /api/voice/local/cancel`
   stops the download, also when none is running, and leaves a finished voice alone;
   `DELETE /api/voice/local` removes the voice (409 while it downloads). Both empty the
-  voice's folders of every file, known or not, except the runtime's own files while the
-  hearing model from Settings > Voice uses them.
+  voice's folders of every file, known or not.
 - `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe` takes
   a WAV of one spoken turn.
 - A line said on a call carries `voiceCall: { callId }`; the route turns it into
@@ -38,8 +37,7 @@ Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have 
   same line.
 - A reply that lands while the person is still talking waits for them to
   finish; it is never started and then cut off as a barge-in.
-- A call hears with Parakeet TDT 0.6B v3 when it is on this computer (picked in
-  Settings > Voice), else Moonshine base. Heard names are mended against the
+- A call hears with Moonshine base. Heard names are mended against the
   person's bots, their name and common products (`apps/web/src/lib/voice-input/vocabulary.ts`).
 - Without the voice on this computer a call does not start and downloads nothing: the
   call bar says nothing is set up.
@@ -109,5 +107,5 @@ microphone, fake engine, 5 alternating runs per side (first run is warm-up and
 left out). Clip "I want to workshop an idea." 1.1 s pause, then a 20-word
 question: before, the opener went alone at 0.85 to 1.2 s and the rest became a
 second turn in every run; after, one turn in every run. A plain statement went
-at 1.2 s with Moonshine (no full stop heard) and at 0.85 s with Parakeet.
+at 1.2 s (no full stop heard).
 Questions unchanged (sent about 0.68 s after the person stopped).

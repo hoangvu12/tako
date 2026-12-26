@@ -108,5 +108,5 @@ biasing strings. Deepgram's key terms are billed extra and are not sent.
 Record (2026-12-06): 16 `say` clips with bot, person and product names, scored
 for word error, names and sentence boundaries. Mac SpeechAnalyzer 7.9% WER and
 10/25 names before, 6.4% and 14/25 after the mend; Moonshine 8.2% and 14/25 to
-6.4% and 18/25; Parakeet 4.9% and 17/25 to 3.7% and 20/25. No correct word was
+6.4% and 18/25. No correct word was
 changed. Synthetic voices only; a real microphone was not used.

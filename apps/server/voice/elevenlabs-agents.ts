@@ -3,9 +3,10 @@ import type { VoiceConfig } from "./config.ts";
 import { DELEGATE, END_CALL } from "./job-tools.ts";
 import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 
-const AGENT_NAME = "Tako";
+export const AGENT_NAME = "Tako";
+/** elevenlabs.io/docs/eleven-agents/customization/voice/speed-control, read 2026-12-26: v3, v4 and v4 Turbo take no speed. */
 const TAKES_SPEED = /^eleven_flash_/;
-export const MODEL_WITH_SPEED = "eleven_flash_v2_5";
+const LLM_STRONG_AT_TOOLS = "glm-52";
 const ANSWER_MS = 10_000;
 const LONGEST_CALL_S = 7_200;
 const PAGE_SIZE = 100;
@@ -32,14 +33,14 @@ const troubleOf = (status: number, body: string): Trouble =>
 interface AgentAnswer {
   name?: string;
   conversation_config?: {
-    agent?: { language?: string; prompt?: { tool_ids?: string[] } };
+    agent?: { language?: string; prompt?: { llm?: string; tool_ids?: string[] } };
     language_presets?: Record<string, object>;
     tts?: { model_id?: string; agent_output_audio_format?: string };
     asr?: { user_input_audio_format?: string };
   };
   platform_settings?: {
     auth?: { enable_auth?: boolean };
-    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean; model_id?: boolean } } };
+    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean } } };
   };
 }
 
@@ -47,9 +48,9 @@ export interface AgentFacts {
   name: string;
   needs: ElevenLabsAgentNeed[];
   setsSpeed: boolean;
-  setsModel: boolean;
   setsLanguage: boolean;
   callLanguages: readonly string[];
+  thinksWith: string | undefined;
 }
 
 type Saved = Pick<VoiceConfig, "elevenLabsUses" | "elevenLabsTako" | "elevenLabsOwn">;
@@ -64,7 +65,7 @@ export interface ElevenLabsAgentsDeps {
 export interface AgentInUse { whose: "tako" | "own"; id: string; setsSpeed: boolean }
 
 export function agentInUse({ elevenLabsUses, elevenLabsTako, elevenLabsOwn }: Saved): AgentInUse | null {
-  if (elevenLabsUses === "tako" && elevenLabsTako) return { whose: "tako", id: elevenLabsTako.agentId, setsSpeed: true };
+  if (elevenLabsUses === "tako" && elevenLabsTako) return { whose: "tako", id: elevenLabsTako.agentId, setsSpeed: false };
   if (elevenLabsUses === "own" && elevenLabsOwn) return { whose: "own", id: elevenLabsOwn.agentId, setsSpeed: elevenLabsOwn.setsSpeed };
   return null;
 }
@@ -108,9 +109,9 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     name,
     needs: needs.filter((need) => need !== false),
     setsSpeed: allows?.tts?.speed === true && TAKES_SPEED.test(config?.tts?.model_id ?? ""),
-    setsModel: allows?.tts?.model_id === true,
     setsLanguage,
     callLanguages: [config?.agent?.language ?? "en", ...(setsLanguage ? Object.keys(config?.language_presets ?? {}) : [])],
+    thinksWith: config?.agent?.prompt?.llm,
   };
 }
 
@@ -131,6 +132,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
       language: "en",
       prompt: {
         prompt: "You take calls for the Tako app, which brings the instructions of each call with it.",
+        llm: LLM_STRONG_AT_TOOLS,
         tool_ids: toolIds,
         built_in_tools: { language_detection: { type: "system", name: "language_detection", description: "", params: { system_tool_type: "language_detection" } } },
       },
@@ -145,7 +147,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
   },
   platform_settings: {
     auth: { enable_auth: true },
-    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true, speed: true, model_id: true } } },
+    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true } } },
     privacy: { record_voice: false, retention_days: 1 },
   },
 });
@@ -196,7 +198,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
-  const isUpToDate = ({ callLanguages, setsModel }: AgentFacts): boolean => setsModel && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+  const isUpToDate = ({ callLanguages, thinksWith }: AgentFacts): boolean => thinksWith === LLM_STRONG_AT_TOOLS && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
   const takoIsFine = async (agentId: string): Promise<boolean> => {
     try {
       const found = await facts(agentId);
@@ -208,17 +210,29 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
+  const stillThere = async (agentId: string): Promise<boolean> => {
+    try {
+      await facts(agentId);
+      return true;
+    } catch (error) {
+      return refusalIn(error).reason !== "gone";
+    }
+  };
+
   const state = async (): Promise<ElevenLabsAgentState> => {
-    const now = saved(), used = agentInUse(now), takoAgent = Boolean(now.elevenLabsTako);
-    if (!used) return { agent: null, takoAgent };
+    const now = saved(), used = agentInUse(now), made = now.elevenLabsTako;
+    const takoUnused = async () => Boolean(made) && await stillThere(made!.agentId);
+    if (!used) return { agent: null, takoAgent: await takoUnused() };
     const { whose, id } = used;
     const known = whose === "tako" ? AGENT_NAME : now.elevenLabsOwn!.name;
+    let found: AgentFacts;
     try {
-      const found = await facts(id);
-      return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, ...(whose === "tako" && !isUpToDate(found) ? { outdated: true } : {}), takoAgent };
+      found = await facts(id);
     } catch (error) {
-      return { agent: { whose, id, name: known }, check: refusalIn(error), takoAgent };
+      const check = refusalIn(error);
+      return { agent: { whose, id, name: known }, check, takoAgent: whose === "tako" ? check.reason !== "gone" : await takoUnused() };
     }
+    return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, ...(whose === "tako" && !isUpToDate(found) ? { outdated: true } : {}), takoAgent: whose === "tako" || await takoUnused() };
   };
 
   return {

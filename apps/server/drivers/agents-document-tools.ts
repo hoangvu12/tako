@@ -1,4 +1,3 @@
-// The agents catalog's document tools and the internal route behind them (apps/server/routes/bot-documents.ts).
 import { DOCUMENT_TITLE_MAX } from "../../../packages/shared/documents.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";

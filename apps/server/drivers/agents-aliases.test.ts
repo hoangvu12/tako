@@ -93,16 +93,13 @@ describe("the agents tools' aliases", () => {
 });
 
 describe("the agents action tools", () => {
-  // How far a remembered "always allow" for a tool reaches: an engine may remember one by the tool's name alone.
   const READ = 0, CHANGE = 1, DELETE = 2;
-  /** Each member as a tool of its own: its most far-reaching call. */
   const MEMBER_REACH: Record<string, number> = {
     list_triggers: READ, create_trigger: CHANGE, manage_trigger: DELETE,
     session_search: READ, session_read: READ,
     show_widget: CHANGE, update_widget: CHANGE, show_html: CHANGE, update_html: CHANGE,
     x_search: READ, x_user_posts: READ, x_post: READ, x_profile: READ,
   };
-  /** Every call each action tool makes, by its action or by the id that picks it. */
   const CALLS_OF: Record<string, Record<string, number>> = {
     trigger_info: { list: READ, usage: READ },
     trigger: { create: CHANGE, update: CHANGE, pause: CHANGE, resume: CHANGE, run_now: CHANGE, note: CHANGE, fail: CHANGE, again: CHANGE },

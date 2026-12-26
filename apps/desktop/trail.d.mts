@@ -25,7 +25,7 @@ export function hashName(value: string, salt?: string): string;
 export function scrubForExport(event: unknown, options?: { home?: string; salt?: string }): TrailEvent | null;
 export function newTrailId(bytes?: number): string;
 export function validTrailId(value: unknown): value is string;
-export function createTrailWriter(options: { dir: string; prefix?: string; capBytes?: number; days?: number; now?: () => number; flushMs?: number }): TrailWriter & { prune(): Promise<void>; file: string };
+export function createTrailWriter(options: { dir: string; prefix?: string; capBytes?: number; now?: () => number; flushMs?: number }): TrailWriter & { prune(): Promise<void>; file: string };
 export function configureTrail(options: { src: string; writer: TrailWriter; context?: () => TrailFields | null }): TrailWriter;
 export function trail(ev: string, fields?: TrailFields): void;
 export function trailError(code: string, error: unknown, fields?: TrailFields): void;

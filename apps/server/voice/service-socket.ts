@@ -32,9 +32,11 @@ export interface Opening<Line> {
   log(line: string): void;
   line: { onOpen(ws: WebSocket): Line } | { greet?(ws: WebSocket): void; onMessage(data: RawData, binary: boolean, ws: WebSocket): (() => Line) | undefined };
   refusedBy?(status: number | undefined): Refusal;
-  /** Security: `reason` is the service's own text and never goes into a log. */
   closedBy?(code: number, reason: string): Refusal;
 }
+
+/** Security: the service writes this text and could repeat the key or a signed address in it. */
+const withoutSecrets = (reason: string): string => reason.replace(/\S{16,}/g, "[…]");
 
 export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: statusMeans = refusedBy, closedBy = () => "service" }: Opening<Line>): Promise<Line> {
   return new Promise<Line>((resolve, reject) => {
@@ -44,8 +46,8 @@ export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: s
       signal.removeEventListener("abort", cancel);
       ws.removeAllListeners();
     };
-    const refuse = (why: Refusal, detail: string) => {
-      log(`refused ${why} ${detail}`);
+    const refuse = (why: Refusal, detail: string, reason = "") => {
+      log(`refused ${why} ${detail} ${withoutSecrets(reason)}`.trimEnd());
       settle();
       ws.on("error", () => {});
       ws.terminate();
@@ -56,7 +58,7 @@ export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: s
     signal.addEventListener("abort", cancel, { once: true });
     ws.once("unexpected-response", (_request, response) => refuse(statusMeans(response.statusCode), `HTTP ${response.statusCode}`));
     ws.once("error", () => refuse("network", "connection failed"));
-    ws.once("close", (code, reason) => refuse(closedBy(code, String(reason)), `closed ${code}`));
+    ws.once("close", (code, reason) => refuse(closedBy(code, String(reason)), `closed ${code}`, String(reason)));
     const begin = (start: () => Line) => {
       settle();
       resolve(start());

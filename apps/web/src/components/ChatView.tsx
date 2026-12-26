@@ -501,7 +501,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
       <div
         ref={scrollRef}
         // grok insets its transcript and composer 16px from the pane's edges
-        className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]"
+        className={cn("glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]", !phone && "[scrollbar-gutter:stable]")}
         // the composer sits on plain canvas, so a row scrolled into view stops clear of it
         style={{ scrollPaddingBottom: composerDock.pad }}
         {...scrollHandlers}
