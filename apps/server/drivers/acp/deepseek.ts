@@ -1,6 +1,3 @@
-// DeepSeek Harness support, DeepSeek's `dsh` (github.com/deepseek-ai/deepseek-harness)
-// over ACP stdio (`dsh --profile acp`). The generic protocol runtime lives in
-// acp/core.ts; this file is only the per-harness quirks. Verified against
 // @deepseek-ai/dsh 0.2.1-rc.2 on 2026-10-22:
 //
 //   - initialize answers protocolVersion 1, authMethods [] (no sign-in step:
@@ -13,16 +10,11 @@
 //     grouped per provider) and `reasoning_effort` (category "thought_level":
 //     off | low | high | max). Both are set with session/set_config_option,
 //     which answers with the full configOptions so the core can confirm the
-//     change. That is exactly the OpenCode-shaped path (selectModel +
-//     modelVariants), so model and effort need no driver code of their own.
 //   - Warm boot to initialize is 1.6 s; the first boot after an install
 //     creates $DSH_HOME/profiles/acp (a cold `npx` boot took ~120 s because
 //     it downloaded the dependency tree, so the catalog is only probed on an
 //     explicit Refresh, never at app startup).
 //
-// Picker ids are `<provider>/<model>` so bot settings, badges and config.json
-// stay readable; resolveTurnModel turns them into dsh's wire pair just before
-// the core selects the model.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,9 +24,10 @@ import { parse as parseYaml } from "yaml";
 import type { ModelCatalog } from "../../contracts.ts";
 import { harnessHome } from "../../env-path.ts";
 import { resolveCli } from "../../procs.ts";
+import { acpModelOption } from "./config-options.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 
-export const DEEPSEEK_MODELS: ModelCatalog = {
+const DEEPSEEK_MODELS: ModelCatalog = {
   default: "deepseek-official/deepseek-v4-flash",
   options: [
     { id: "deepseek-official/deepseek-v4-flash", label: "DeepSeek-V4-Flash" },
@@ -43,15 +36,12 @@ export const DEEPSEEK_MODELS: ModelCatalog = {
   ],
 };
 
-/** `provider/model` → dsh's `["provider","model"]`. An id with no provider
- * is handed to dsh as-is so its own error names the problem. */
 export function deepseekWireValue(pickerId: string): string {
   const slash = pickerId.indexOf("/");
   if (slash <= 0 || slash === pickerId.length - 1) return pickerId;
   return JSON.stringify([pickerId.slice(0, slash), pickerId.slice(slash + 1)]);
 }
 
-/** Inverse of deepseekWireValue; null for anything but a two-string pair. */
 export function deepseekPickerId(wireValue: string): string | null {
   let parsed: unknown;
   try {
@@ -89,7 +79,6 @@ function storedCredentialPresent(path: string): boolean {
 
 const DOTENV_LINE = /^[ \t]*(?:export[ \t]+)?DEEPSEEK_API_KEY[ \t]*=(.*)$/;
 
-/** One dotenv assignment with a non-empty value, quotes and a trailing comment stripped. */
 function dotenvValuePresent(path: string): boolean {
   let text: string;
   try {
@@ -118,76 +107,32 @@ export function hasDeepSeekKey(env: Record<string, string | undefined>): boolean
   return storedCredentialPresent(join(home, ".credentials.yaml")) || dotenvValuePresent(join(home, ".env"));
 }
 
-/** Every `value` string under a select option, descending into groups. */
-function offeredWireValues(sessionConfig: unknown, configId: string): { values: string[]; current: string | null } {
-  const options = (sessionConfig as { configOptions?: unknown[] } | undefined)?.configOptions;
-  const option = (Array.isArray(options) ? options : []).find(
-    (entry: any) => entry?.id === configId,
-  ) as { currentValue?: unknown; options?: unknown } | undefined;
-  const values: string[] = [];
-  const collect = (entries: unknown) => {
-    if (!Array.isArray(entries)) return;
-    for (const entry of entries) {
-      if (typeof entry?.value === "string") values.push(entry.value);
-      else if (Array.isArray(entry?.options)) collect(entry.options);
-    }
-  };
-  collect(option?.options);
-  return { values, current: typeof option?.currentValue === "string" ? option.currentValue : null };
-}
-
 /** The `model` config option of a session/new answer, as a picker catalog.
  * Groups carry dsh's provider display name, kept as the option's provider
  * badge so a gateway's copy of a model stays distinguishable. */
 export function parseDeepSeekCatalog(sessionResult: unknown): ModelCatalog {
-  const options = (sessionResult as { configOptions?: unknown[] } | undefined)?.configOptions;
-  const option = (Array.isArray(options) ? options : []).find((entry: any) => entry?.id === "model") as
-    { currentValue?: unknown; options?: unknown } | undefined;
-  const out: ModelCatalog["options"] = [];
-  const collect = (entries: unknown, provider: string | undefined) => {
-    if (!Array.isArray(entries)) return;
-    for (const entry of entries) {
-      if (Array.isArray(entry?.options)) {
-        const name = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim()
-          : typeof entry.group === "string" ? entry.group : provider;
-        collect(entry.options, name);
-        continue;
-      }
-      if (typeof entry?.value !== "string") continue;
-      const id = deepseekPickerId(entry.value);
-      if (!id || out.some((row) => row.id === id)) continue;
-      const label = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : id;
-      out.push({ id, label, ...(provider ? { provider } : {}) });
-    }
-  };
-  collect(option?.options, undefined);
-  if (!out.length) throw new Error("dsh advertised no models");
-  const current = typeof option?.currentValue === "string" ? deepseekPickerId(option.currentValue) : null;
+  const model = acpModelOption(sessionResult);
+  const options = (model?.options ?? []).flatMap(({ id: wire, label, ...rest }) => {
+    const id = deepseekPickerId(wire);
+    return id ? [{ ...rest, id, label: label === wire ? id : label }] : [];
+  });
+  if (!options.length) throw new Error("dsh advertised no models");
+  const current = deepseekPickerId(model?.currentValue ?? "");
   return {
-    default: current && out.some((row) => row.id === current) ? current : out[0]!.id,
-    options: out,
+    default: current && options.some((row) => row.id === current) ? current : options[0]!.id,
+    options,
   };
 }
 
-export const DEEPSEEK_MODELS_TIMEOUT_ENV = "TAKO_DEEPSEEK_MODELS_TIMEOUT_MS";
 /** A warm `dsh --profile acp` answers session/new in ~2 s; the first boot
  * after an install also creates the profile, so leave real headroom. */
-export const DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS = 60_000;
+const CATALOG_TIMEOUT_MS = 60_000;
 
-function catalogTimeoutMs(env: Record<string, string | undefined>): number {
-  const raw = env[DEEPSEEK_MODELS_TIMEOUT_ENV];
-  if (raw === undefined) return DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed > 0 && parsed <= 2_147_483_647 ? parsed : DEEPSEEK_MODELS_DEFAULT_TIMEOUT_MS;
-}
-
-/** Ask the installed dsh what it offers: initialize, session/new in `cwd`,
- * read the catalog, session/close. Rejects on any failure so the core keeps
- * the last usable catalog; never resolves to an empty or guessed list. */
 export function fetchDeepSeekCatalog(
   cli: string,
   env: Record<string, string | undefined>,
   cwd: string,
+  timeoutMs = CATALOG_TIMEOUT_MS,
 ): Promise<ModelCatalog> {
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof spawn>;
@@ -219,7 +164,7 @@ export function fetchDeepSeekCatalog(
       if ("catalog" in outcome) resolve(outcome.catalog);
       else reject(outcome.error);
     };
-    timer = setTimeout(() => finish({ error: new Error(`dsh timed out after ${catalogTimeoutMs(env)} ms without answering session/new`) }), catalogTimeoutMs(env));
+    timer = setTimeout(() => finish({ error: new Error(`dsh timed out after ${timeoutMs} ms without answering session/new`) }), timeoutMs);
     child.once("error", (error) => finish({ error }));
     // A child that already exited makes stdin emit EPIPE, and an unhandled stream 'error' crashes the server.
     child.stdin?.on("error", (error) => finish({ error }));
@@ -262,7 +207,6 @@ export function fetchDeepSeekCatalog(
           try {
             catalog = parseDeepSeekCatalog(msg.result);
           } catch (error) {
-            // Best effort: the close is sent, but an unusable answer does not wait on it.
             if (sessionId) send("session/close", { sessionId });
             return finish({ error: error instanceof Error ? error : new Error(String(error)) });
           }
@@ -323,15 +267,12 @@ export const deepseekSupport: AcpSupport = {
 
   resolveTurnModel: (model) => (model ? deepseekWireValue(model) : model),
   fallbackModel: (sessionConfig, catalogDefault) => {
-    const { values, current } = offeredWireValues(sessionConfig, "model");
+    const model = acpModelOption(sessionConfig);
+    const offers = (value: string | undefined) => model?.options.some(({ id }) => id === value);
     const wanted = catalogDefault ? deepseekWireValue(catalogDefault) : "";
-    if (wanted && values.includes(wanted)) return wanted;
-    if (current && values.includes(current)) return current;
-    return null;
+    if (offers(wanted)) return wanted;
+    return offers(model?.currentValue) ? model!.currentValue! : null;
   },
-
-  // House convention for ACP harnesses: the persona rides in the prompt text.
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const DeepSeekAgentDriver = createAcpDriver(deepseekSupport);

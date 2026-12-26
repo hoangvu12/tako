@@ -13,7 +13,6 @@ const notFound = (place: string, zone: string) => new CardRefusal(`place: "${pla
 function web(answers: { place?: unknown; forecast?: unknown; sun?: Record<string, unknown> } = recorded) {
   const asked: { address: string; client: string | undefined }[] = [];
   const help: FillHelp = {
-    signal: new AbortController().signal,
     async get(url, { headers }) {
       asked.push({ address: decodeURIComponent(url.href), client: headers["user-agent"] });
       const answer = url.hostname === "photon.komoot.io" ? answers.place

@@ -1,10 +1,8 @@
-// Which kind of address a browser connection would reach: the one list My Cloud's egress gate and a lent computer's
-// own check both use.
 //
 // The address ranges, the NAT64 and 6to4 unwrapping and this machine's own addresses are adapted from
 // pingdotgg/t3code@00cdceb1 apps/server/src/htmlRender/publicProxy.ts, MIT License, Copyright (c) 2026
 // T3 Tools Inc. (full text in third_party/t3-code/LICENSE); modified: an address gets a class instead of
-// local-or-public, cloud metadata addresses are a class of their own, and a machine's own networks are a list too.
+// local-or-public, and cloud metadata addresses are a class of their own.
 import { BlockList, isIP } from "node:net";
 import { networkInterfaces } from "node:os";
 
@@ -72,22 +70,6 @@ export function ownAddresses(interfaces = networkInterfaces()) {
     if (entry) own.addAddress(entry.address.split("%", 1)[0], entry.family === "IPv6" ? "ipv6" : "ipv4");
   }
   return own;
-}
-
-/** Shorter prefixes are a VPN's catch-all route, not a network of devices beside this one. */
-const NARROWEST_LOCAL = { ipv4: 8, ipv6: 16 };
-
-/** The networks this machine's interfaces sit on: a public IPv6 prefix at home reaches the other devices there. */
-export function ownSubnets(interfaces = networkInterfaces()) {
-  const list = new BlockList();
-  for (const entry of Object.values(interfaces).flat()) {
-    const [network, bits] = String(entry?.cidr ?? "").split("/");
-    const type = entry?.family === "IPv6" ? "ipv6" : "ipv4";
-    const prefix = Number(bits);
-    if (!network || !isIP(network.split("%", 1)[0]) || !Number.isInteger(prefix) || prefix < NARROWEST_LOCAL[type]) continue;
-    list.addSubnet(network.split("%", 1)[0], prefix, type);
-  }
-  return list;
 }
 
 export function addressClass(raw, own = ownAddresses()) {

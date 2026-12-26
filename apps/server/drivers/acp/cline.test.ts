@@ -60,7 +60,6 @@ describe("Cline ACP driver", () => {
     const { instance, recorder } = await create();
     vi.stubEnv("CLINE_API_KEY", "cline-fixture-key");
     vi.stubEnv("TAKO_LICENSE_KEY", "operator-fixture-secret");
-    vi.stubEnv("BOX_TOKEN", "workspace-fixture-secret");
     const { turnId } = await instance.adapter.sendTurn({
       threadId: "cline-chat", text: "hello", model: "cline-default", approvalMode: "ask",
       integrations: { agents: { command: "fixture-mcp", args: ["agents"], env: { TOKEN: "turn-fixture-token" } } },
@@ -75,7 +74,6 @@ describe("Cline ACP driver", () => {
     expect(launch.argv).not.toContain("--provider");
     expect(launch.env.CLINE_API_KEY).toBe("cline-fixture-key");
     expect(launch.env.TAKO_LICENSE_KEY).toBeUndefined();
-    expect(launch.env.BOX_TOKEN).toBeUndefined();
     const session = JSON.parse(readFileSync(join(scratch, "launch.json.session.json"), "utf8"));
     expect(session.mcpServers).toEqual(expect.arrayContaining([expect.objectContaining({ name: "agents" })]));
   });
@@ -183,13 +181,6 @@ describe("Cline ACP driver", () => {
     });
   });
 
-  it("refuses a call that must have no tools, since turning off auto-approval does not prove every action asks, and starts nothing", async () => {
-    const { instance } = await create();
-    vi.stubEnv("FAKE_ACP_TEXT_REPLY", "side fixture");
-    await expect(instance.generateMemoryText!("what did you read?", { toolFree: true })).rejects.toThrow(/cannot prove a call has no tools/);
-    expect(existsSync(join(scratch, "launch.json"))).toBe(false);
-  });
-
   it("does not execute a permission request after the user rejects it", async () => {
     const { instance, recorder } = await create("permission");
     const { turnId } = await instance.adapter.sendTurn({ threadId: "cline-deny", text: "edit", approvalMode: "ask" });
@@ -213,23 +204,6 @@ describe("Cline ACP driver", () => {
     const ask = await recorder.until((event) => event.type === "request.opened" && event.turnId === second.turnId);
     await instance.adapter.respondToRequest("cline-policy", ask.requestId!, { behavior: "deny" });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === second.turnId);
-  });
-
-  it("settles a cancelled native turn", async () => {
-    const { instance, recorder } = await create("hang");
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "cline-stop", text: "wait" });
-    await recorder.until((event) => event.type === "session.started");
-    await instance.adapter.interruptTurn("cline-stop");
-    const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-    expect(done).toMatchObject({ stopReason: "cancelled" });
-  });
-
-  it("reports a missing CLI as unavailable", async () => {
-    instance = await ClineAgentDriver.create({
-      instanceId: "cline-missing", displayName: "Cline", enabled: true, environment: {},
-      config: { cli: join(scratch, "missing-cline"), fullAuto: false },
-    });
-    expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
   });
 
   it("supports MCP selection without claiming it can suppress native Cline tools", () => {

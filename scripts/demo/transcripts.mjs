@@ -74,7 +74,6 @@ export function buildThread(botKey, thread, { now, attachmentsDir, botId = "", t
   const lastRead = firstUnread ? messages[messages.indexOf(firstUnread) - 1] : null;
   return {
     messages, files,
-    createdAt: messages[0].at - 60e3,
     updatedAt: messages.at(-1).at,
     leafId: messages.at(-1).id,
     lastReadMessageId: lastRead?.id ?? null,

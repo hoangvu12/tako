@@ -166,7 +166,7 @@ Two runs drive real clients:
 | Builds | **fixed** | bug 1. `xcodebuild -sdk iphonesimulator -configuration Debug` succeeds |
 | Crashes | **unverified** | nothing was launched on iOS |
 | Placeholder art and text | **fixed** | bug 6 |
-| Links work | **needs owner** | https://dusk.bot/privacy, /terms and /docs must be live and final |
+| Links work | **needs owner** | TODO: publish a privacy policy and terms; https://dusk.bot/docs must be live and final |
 | Reviewer can use it without a Mac | **needs owner** | the built-in demo workspace was removed. App Review needs a live review workspace (a long-lived typed code in the notes) or a review account with a Tako cloud. Steps are in docs/store/ios-listing.md |
 | Demo account | **needs owner** | give a review account and a way to get its code, or a review workspace kept running for the whole review |
 
@@ -350,7 +350,7 @@ Taps cannot be sent with `simctl`; walk the flows by deep link and by building w
    local network prompt, the keyboard in chat, Larger Text, haptics, a push opening its chat, a universal link.
 4. **Apple developer setup** (owner only): the app id `io.github.hoangvu12.tako.mobile` with Push Notifications and Associated Domains,
    an APNs key for the workspace, the App Store Connect record, signing.
-5. **Legal pages final**: the privacy policy and terms are drafts with placeholders.
+5. **Legal pages**: TODO: write and publish a privacy policy and terms; the old drafts are deleted.
 6. **The delete-account page** should not show plan links (dashboard branch), and Sign in with Apple must be configured
    before Google or X are switched on.
 7. **Screenshots** retaken in the simulator.

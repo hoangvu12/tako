@@ -106,7 +106,6 @@ const serialize = (work) => {
   return next;
 };
 
-/** Resolves with the panel's state; a failed start is a message, never a thrown error. */
 export function startCompanion(options) {
   return serialize(() => start(options));
 }
@@ -192,16 +191,10 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
     try {
       const state = await control("GET", "/state");
       // A hand-started or leftover sidecar answers the port the same way: match the pid.
-      if (state?.pid !== undefined && child.pid !== undefined && state.pid !== child.pid) {
-        try {
-          child.kill();
-        } catch {
-        }
+      if (state?.pid !== child.pid) {
+        child.kill();
         lastError = `Port ${ports.control} is already serving another companion: stop it and try again`;
         return companionState();
-      }
-      if (!Number.isSafeInteger(child.pid) || child.pid <= 0) {
-        throw new Error("child pid unavailable");
       }
       proc = child;
       return companionState();
@@ -209,35 +202,22 @@ async function start({ resourcesPath, harnessPort, mutationToken, secretPublicKe
       await new Promise((r) => setTimeout(r, 150));
     }
   }
-  try {
-    child.kill();
-  } catch {
-  }
+  child.kill();
   lastError = "The companion did not come up in time";
   return companionState();
 }
 
-/** stopCompanion's body, run inside the transition queue. */
 async function stop() {
   const child = proc;
   proc = null;
   lastError = null;
   if (!child) return companionState();
   expectedStops.add(child);
-  try {
-    child.kill();
-  } catch {
-  }
+  child.kill();
   // kill() only asks: wait, bounded, for the exit so the next start does not race the port.
   await new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    child.once("exit", finish);
-    setTimeout(finish, 5_000).unref?.();
+    child.once("exit", resolve);
+    setTimeout(resolve, 5_000).unref?.();
   });
   return companionState();
 }
@@ -272,23 +252,19 @@ export async function companionState() {
   }
 }
 
-export async function companionRefreshTailscale() {
-  if (!proc) return companionState();
+async function changed(method, urlPath, failure, options) {
   try {
-    // The sidecar's Tailscale CLI hunt is bounded to 5 s; allow more here.
-    const state = await control("POST", "/tailscale/refresh", undefined, { timeoutMs: 6_000 });
-    return {
-      enabled: true,
-      keepAwake: companionKeepAwakeAtRest(),
-      ...state,
-    };
+    const state = await control(method, urlPath, undefined, options);
+    return { enabled: true, keepAwake: companionKeepAwakeAtRest(), ...state };
   } catch {
     const state = await companionState();
-    return {
-      ...state,
-      error: state.error ?? "Tailscale could not be checked.",
-    };
+    return { ...state, error: state.error ?? failure };
   }
+}
+
+export async function companionRefreshTailscale() {
+  if (!proc) return companionState();
+  return changed("POST", "/tailscale/refresh", "Tailscale could not be checked.", { timeoutMs: 6_000 });
 }
 
 /** A conditional close cannot erase a newer code created after the renderer began cancelling. */
@@ -302,20 +278,7 @@ export async function companionPairing(open, expectedToken) {
   const path = conditionalClose
     ? `/pairing?expectedToken=${encodeURIComponent(token)}`
     : "/pairing";
-  try {
-    const state = await control(open ? "POST" : "DELETE", path);
-    return {
-      enabled: true,
-      keepAwake: companionKeepAwakeAtRest(),
-      ...state,
-    };
-  } catch {
-    const state = await companionState();
-    return {
-      ...state,
-      error: state.error ?? "Phone pairing could not be updated.",
-    };
-  }
+  return changed(open ? "POST" : "DELETE", path, "Phone pairing could not be updated.");
 }
 
 export async function companionRevoke(deviceId) {

@@ -1,6 +1,3 @@
-// What an engine's exit means, in plain words, and the last lines it wrote to stderr with anything secret-shaped masked.
-// The one description of an ACP engine's exit: a turn's (host.ts, core.ts) and Antigravity's setup (antigravity-acp.ts).
-// Lines are masked as they arrive and only the last few are kept, so no raw sign-in code or key is held.
 import { mask, redactSecretsInText } from "../../../../packages/shared/redact.ts";
 
 const SIGNAL_WORDS: Partial<Record<NodeJS.Signals, string>> = {
@@ -63,22 +60,17 @@ export function maskDiagnosticLine(line: string): string {
   return trimmed.length > LINE_CHARS ? `${trimmed.slice(0, LINE_CHARS)}…` : trimmed;
 }
 
-/** The last few non-empty stderr lines, masked as each completes. A line longer than `partialChars` is dropped unread to its
+const KEEP_LINES = 3;
+const PARTIAL_CHARS = 64 * 1024;
+
+/** The last few non-empty stderr lines, masked as each completes. A line longer than `PARTIAL_CHARS` is dropped unread to its
  * end, and a private key's lines from BEGIN to END are never kept. */
 export class StderrTail {
   #partial = "";
   #lines: string[] = [];
   #droppingLine = false;
   #inKey = false;
-  readonly #keep: number;
-  readonly #partialChars: number;
 
-  constructor(keep = 3, partialChars = 64 * 1024) {
-    this.#keep = keep;
-    this.#partialChars = partialChars;
-  }
-
-  /** Raw output; whole lines are kept masked. Only a chunk's last few lines can stay, so only they are masked. */
   write(chunk: string): void {
     let text = chunk;
     if (this.#droppingLine) {
@@ -89,13 +81,12 @@ export class StderrTail {
     }
     const parts = (this.#partial + text).split("\n");
     const rest = parts.pop() ?? "";
-    this.#droppingLine = rest.length > this.#partialChars;
+    this.#droppingLine = rest.length > PARTIAL_CHARS;
     this.#partial = this.#droppingLine ? "" : rest;
     const shown = parts.map((part) => this.#outsideKey(part)).filter((line): line is string => Boolean(line?.trim()));
-    for (const line of shown.slice(-this.#keep)) this.#remember(line);
+    for (const line of shown.slice(-KEEP_LINES)) this.#remember(line);
   }
 
-  /** One whole line, already split by the caller. */
   note(line: string): void {
     const shown = this.#outsideKey(line);
     if (shown) this.#remember(shown);
@@ -115,10 +106,9 @@ export class StderrTail {
     const masked = maskDiagnosticLine(line.replace(/\r$/u, ""));
     if (!masked) return;
     this.#lines.push(masked);
-    if (this.#lines.length > this.#keep) this.#lines.shift();
+    if (this.#lines.length > KEEP_LINES) this.#lines.shift();
   }
 
-  /** The unfinished last line counts once the process has closed. */
   flush(): void {
     const rest = this.#partial;
     this.#partial = "";
@@ -137,7 +127,6 @@ export class StderrTail {
   }
 }
 
-/** What follows "<engine> exited <code>": the meaning and the last output, or nothing when neither is known. */
 export function exitDetail(code: number | null, signal: NodeJS.Signals | null, tail: string): string {
   const words = exitInWords(code, signal);
   if (words && tail) return `: ${words}. Last output: ${tail}`;
@@ -145,7 +134,6 @@ export function exitDetail(code: number | null, signal: NodeJS.Signals | null, t
   return tail ? `: ${tail}` : "";
 }
 
-/** Keeps an engine's last stderr lines from now on; the returned function words an exit before it answered. */
 export function earlyExitReport(engine: string, stderr: NodeJS.ReadableStream): (code: number | null, signal: NodeJS.Signals | null) => string {
   const tail = new StderrTail();
   stderr.setEncoding("utf8");

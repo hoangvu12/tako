@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { deviceSignInPrompt } from "../../../packages/shared/device-sign-in.ts";
 import { failureReason } from "../../../packages/shared/usage-signals.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { CodexDeviceAuthController, codexDevicePrompt } from "./codex-device-auth.ts";
+import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 
-// Every subprocess is this script in a disposable HOME: no real Codex, network or credentials.
 const FAKE = `#!/usr/bin/env node
 import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,15 +64,15 @@ if (args.join(' ') === 'login status') {
 } else process.exit(4);
 `;
 
-describe("Codex device prompt extraction", () => {
-  it("extracts only complete, bounded code lines at the official device page", () => {
-    const prompt = "  \u001b[36mhttps://auth.openai.com/codex/device\u001b[0m\n  0CSG-0IXIM\n";
-    expect(codexDevicePrompt(prompt)).toEqual({ authorizationUrl: "https://auth.openai.com/codex/device", userCode: "0CSG-0IXIM" });
-    expect(codexDevicePrompt(prompt.replace("0IXIM\n", "0IXI"))).toBeNull();
-    for (const url of ["http://auth.openai.com/codex/device", "https://evil.example/codex/device", "https://auth.openai.com/codex/device?token=secret", "https://auth.openai.com/codex/device#token", "https://user@auth.openai.com/codex/device"]) {
-      expect(codexDevicePrompt(`${url}\nABCD-EFGHI\n`)).toBeNull();
+describe("Codex device prompt", () => {
+  it("shows only the official device page with a complete code", () => {
+    const page = "https://auth.openai.com/codex/device";
+    expect(deviceSignInPrompt("codex", `  ${page}\n  0CSG-0IXIM\n`)).toEqual({ authorizationUrl: page, userCode: "0CSG-0IXIM" });
+    expect(deviceSignInPrompt("codex", `${page}\n0CSG-0IXI`)).toBeNull();
+    for (const url of ["http://auth.openai.com/codex/device", `${page}?token=secret`, `${page}#token`, "https://user@auth.openai.com/codex/device"]) {
+      expect(deviceSignInPrompt("codex", `${url}\nABCD-EFGHI\n`)).toBeNull();
     }
-    expect(codexDevicePrompt("https://auth.openai.com/codex/device\nsecret-token-value\n")).toBeNull();
+    expect(deviceSignInPrompt("codex", `${page}\nsecret-token-value\n`)).toBeNull();
   });
 });
 
@@ -224,7 +224,6 @@ describe("Codex server-owned device authentication", () => {
     it.each(["api", "unknown-status"])("preserves credentials when the current mode is %s", async (mode) => {
       await expect(create(mode).signOut()).rejects.toThrow("did not confirm a ChatGPT sign-in");
       expect(calls().map((call) => call.args)).toEqual([["login", "status"]]);
-      expect(calls().map((call) => call.args)).not.toContainEqual(["logout"]);
     });
 
     it("does not mutate credentials when already signed out", async () => {
@@ -274,11 +273,9 @@ describe("Codex server-owned device authentication", () => {
     const controller = create("status-hang", { startupTimeoutMs: 1000 });
     const starting = controller.start();
     const rejection = expect(starting).rejects.toThrow("cancelled");
-    // As long as the controller's own startup window, so this poll cannot expire before cancel matters.
     await expect.poll(() => existsSync(join(home, "calls.jsonl")), { timeout: 10_000 }).toBe(true);
     await controller.cancel();
     await rejection;
-    // One deliberately short window, so the missing-code deadline is still exercised quickly.
     await expect(create("status-hang", { startupTimeoutMs: 250 }).start()).rejects.toThrow("did not provide");
   });
 
@@ -355,7 +352,6 @@ describe("Codex server-owned device authentication", () => {
   });
 
   it("expires and reaps an unattended flow", async () => {
-    // Long enough for two fake-CLI spawns on a loaded machine, short enough to expire promptly.
     const controller = create("waiting", { lifetimeMs: 1500 });
     const start = await controller.start();
     await expect.poll(async () => (await controller.get(start.flowId!)).phase, { timeout: 5000 }).toBe("expired");

@@ -1,4 +1,3 @@
-// The main window's size and place across launches: window-state.json under userData (window-state.cjs reads it).
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -6,7 +5,6 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { parseWindowState } = require("./window-state.cjs");
 
-/** `file()`: where it is kept; `log`: main's log line. */
 export function createWindowStateFile({ file, log = () => {} }) {
   function read() {
     try {
@@ -28,7 +26,6 @@ export function createWindowStateFile({ file, log = () => {} }) {
       log(`window state save failed: ${error?.message ?? error}`);
     }
   }
-  /** Saves the window a quarter second after it moves or resizes, and as it closes; tells its page when it is maximized. */
   function install(win) {
     let timer = null;
     const flush = () => {

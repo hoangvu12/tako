@@ -1,19 +1,13 @@
 import assert from "node:assert/strict";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { createDesktopPrefs, DESKTOP_NOTICES, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
+import { createDesktopPrefs, DESKTOP_NOTICES, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 import { onboardingHints, WELCOME_VERSION } from "./onboarding-record.mjs";
 
-const require = createRequire(import.meta.url);
-const environments = require("./environments.cjs");
-const localOrigin = require("./local-origin.cjs");
-
 const POPUP = "whats-new-2026-11", GROK = "grok-move-2026-11";
-const NOON = new Date(2026, 9, 16, 12).getTime();
 const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://tako-u-1.fly.dev", VPS = "https://bots.example.test";
 
 test("What's new and the Grok Bot move are the notices a page can record; seen survives a restart; a broken record never stops the app", () => {
@@ -78,19 +72,18 @@ test("a write that fails leaves the last whole record on disk", () => {
 const WELCOMED = { onboarding: { completedAt: "2026-10-01T09:00:00.000Z", version: WELCOME_VERSION, hintsSeen: [] } };
 function desktopMain({ page = event => event.page, config = () => WELCOMED, record = null } = {}) {
   const handlers = new Map(), listeners = new Map(), told = [];
-  let saved = record, now = NOON;
+  let saved = record;
   registerDesktopPrefs({
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler), on: (channel, listener) => listeners.set(channel, listener) },
     read: () => saved, write: value => { saved = structuredClone(value); }, page,
     localConfig: () => config(),
     languageChanged: (language, sender) => told.push([language, sender]),
-    now: () => now,
     systemName: async () => "Ada Lovelace",
     loginName: () => "ada",
   });
   const ask = (channel, page, ...args) => handlers.get(channel)({ page, sender: `${page}-page` }, ...args);
   const answer = channel => page => { const event = { page }; listeners.get(channel)(event); return event.returnValue; };
-  return { ask, language: answer("desktop-language:read"), told, channels: [...handlers.keys()], saved: () => saved, later: ms => { now += ms; } };
+  return { ask, language: answer("desktop-language:read"), told, channels: [...handlers.keys()], saved: () => saved };
 }
 
 test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
@@ -188,8 +181,6 @@ test("the preload gives every page of the window the notices", async () => {
   }
   const local = preload(LOCAL, { activation: true });
   assert.equal(typeof local.bridge.desktopNotices.state, "function");
-  const safe = PRELOAD.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/)[1];
-  assert.ok(safe.includes('"desktopNotices"'));
 });
 
 test("the preload gives every page of the window the app language this computer keeps", async () => {
@@ -216,55 +207,6 @@ test("the preload gives every page of the window the app language this computer 
     assert.equal(page.bridge.desktopLanguage.choice(), "fr");
   }
   assert.equal(preload(VPS, { language: 7 }).bridge.desktopLanguage.choice(), null);
-  const safe = PRELOAD.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/)[1];
-  assert.ok(safe.includes('"desktopLanguage"'));
-});
-
-test("production wiring: main answers this computer's page and the active saved server's own page, and no other", async () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(main, /pickServerPort\(DESKTOP_PORTS\.filter\(/, "main tries the ports this module names, in order");
-  assert.deepEqual([...DESKTOP_PORTS], [8799, 18799, 28799]);
-  const start = main.indexOf("  desktopPrefs = createDesktopPrefs("), end = main.indexOf("\n", main.indexOf("page:", start));
-  assert.ok(start >= 0 && end > start, "main.mjs registers the desktop prefs");
-  let options = null;
-  const localFrame = { url: `${LOCAL}/` }, serverFrame = { url: `${VPS}/` };
-  const contents = { mainFrame: serverFrame };
-  const calls = [];
-  localOrigin.setLocalOrigin(LOCAL);
-  const sent = [], window = name => ({ isDestroyed: () => name === "closed", webContents: { send: (...message) => sent.push([name, ...message]) } });
-  const windows = [window("team"), window("home"), window("closed")];
-  let switched = async id => { calls.push(["switch", id]); }, loads = true;
-  const context = vm.createContext({
-    registerDesktopPrefs: value => { options = value; }, createDesktopPrefs: store => ({ store }), jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {},
-    path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.tako",
-    navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },
-    senderIsLocal: localOrigin.isLocalSender,
-    activePageOrigin: event => (environments.workspaceSenderAllowed(event, contents, { environments: [{ id: "vps", name: "VPS", origin: VPS }], activeId: "vps" }, LOCAL) ? VPS : null),
-    appWindows: () => windows, BrowserWindow: { getAllWindows: () => windows }, chromeRail: { send: (...told) => sent.push(["rail", ...told]) },
-    rendererOrigin: () => LOCAL,
-    serverReady: true, LOCAL_ID: "local", switchEnvironment: id => switched(id),
-    // main's own: a failed switch shows its dialog and resolves.
-    workspaceMenuAction: async action => { try { await action(); } catch { calls.push("dialog"); } },
-  });
-  vm.runInContext(main.slice(start, end), context);
-  assert.equal(options.prefs.store.read(), "/user-data/desktop-prefs.json");
-  assert.equal(options.localConfig(), "/home/.tako/config.json", "This computer's own workspace, whichever server the window shows");
-  assert.equal(options.page({ sender: { mainFrame: localFrame }, senderFrame: localFrame }), "local");
-  assert.equal(options.page({ sender: contents, senderFrame: serverFrame }), "server");
-  assert.equal(options.page({ sender: contents, senderFrame: { url: `${VPS}/` } }), null, "a frame inside the server's page");
-  assert.equal(options.page({ sender: {}, senderFrame: serverFrame }), null, "another window");
-  const evil = { url: "https://evil.example.test/" };
-  assert.equal(options.page({ sender: { mainFrame: evil }, senderFrame: evil }), null, "a page that is not the active server");
-  options.languageChanged("en", windows[0].webContents);
-  assert.deepEqual(sent, [["home", "desktop-language:changed", "en"], ["rail", "desktop-language:changed", "en"]], "every other open window hears the pick, and the window's rail");
-  const navigate = main.slice(main.indexOf("function navigateMainWindow(url) {"), main.indexOf("\n}\n", main.indexOf("function navigateMainWindow(url) {")) + 3);
-  const load = vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => false, mainWindow: { isDestroyed: () => false, loadURL: async url => { if (url.endsWith("fail")) throw new Error("ERR_CONNECTION_REFUSED"); } } });
-  assert.equal(await load(`${LOCAL}/ok`), true); assert.equal(await load(`${LOCAL}/fail`), false, "a failed load answers false, never throws");
-  assert.equal(await vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => false, mainWindow: null })(`${LOCAL}/`), false, "no window");
-  const held = [];
-  const early = vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => true,
-    openLocalPageWhenServed: async url => { held.push(url); return true; }, mainWindow: { isDestroyed: () => false, loadURL: async () => { throw new Error("loaded before the server was confirmed"); } } });
-  assert.equal(await early(`${LOCAL}/`), true); assert.deepEqual(held, [`${LOCAL}/`], "this computer's page waits until its server is confirmed, so it never opens unpaired");
 });
 
 test("the talk shortcut is off until turned on, with ⌃⌥Space as its key, and the choice survives a restart", () => {

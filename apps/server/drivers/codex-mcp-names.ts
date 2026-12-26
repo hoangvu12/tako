@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { McpServerSpec, SendTurnInput } from "../contracts.ts";
 import { parseToml } from "../toml-lite.ts";
 
@@ -21,13 +22,10 @@ export function mcpServerNamesInToml(toml: string): Set<string> {
   return names;
 }
 
-/** config.toml's servers: every name it declares, and each one's table where the file can be read. */
 export interface CodexConfigMcp {
   names: Set<string>;
   tables: Record<string, unknown>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function codexConfigMcp(env: Record<string, string | undefined>): CodexConfigMcp {
   const codexHome = env.CODEX_HOME || join(env.HOME || env.USERPROFILE || homedir(), ".codex");
@@ -41,10 +39,6 @@ export function codexConfigMcp(env: Record<string, string | undefined>): CodexCo
     if (isRecord(servers)) tables = servers;
   } catch {}
   return { names: mcpServerNamesInToml(text), tables };
-}
-
-export function codexConfigMcpServerNames(env: Record<string, string | undefined>): Set<string> {
-  return codexConfigMcp(env).names;
 }
 
 const texts = (value: unknown): Record<string, string> =>

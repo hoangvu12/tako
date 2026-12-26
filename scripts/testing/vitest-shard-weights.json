@@ -2,7 +2,6 @@
   "darwin": {
     "apps/companion/test/mdns.test.ts": 5,
     "apps/companion/test/proxy.test.ts": 6,
-    "scripts/testing/add-ready-made-bot-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,
     "scripts/testing/browser-identity.e2e.test.ts": 1,
@@ -608,7 +607,6 @@
     "scripts/testing/advanced-mode-live.e2e.test.ts": 1,
     "scripts/testing/advanced-mode-ui.e2e.test.ts": 1,
     "scripts/testing/agent-browser-dm-composer.e2e.test.ts": 1,
-    "scripts/testing/add-ready-made-bot-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,
     "scripts/testing/browser-failure-kinds.e2e.test.ts": 1,
@@ -662,7 +660,6 @@
   "win32": {
     "apps/companion/test/mdns.test.ts": 5,
     "apps/companion/test/proxy.test.ts": 7,
-    "scripts/testing/add-ready-made-bot-ui.e2e.test.ts": 1,
     "scripts/testing/bot-tools-ui.e2e.test.ts": 1,
     "scripts/testing/browser-evidence.e2e.test.ts": 1,
     "scripts/testing/browser-identity.e2e.test.ts": 1,

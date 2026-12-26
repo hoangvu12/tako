@@ -1,6 +1,3 @@
-// Reads the 8-bit, non-interlaced PNGs our fixtures keep: truecolour with or
-// without alpha. Enough to paint a captured desktop into a synthetic
-// framebuffer without pulling in an image library.
 import { deflateSync, inflateSync } from "node:zlib";
 
 export interface DecodedPng {
@@ -78,12 +75,6 @@ export function encodePng(width: number, height: number, pixel: (x: number, y: n
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
-}
-
-/** A part of a picture, each of its pixels drawn `zoom` times as wide and tall, so its edges can be seen pixel by pixel. */
-export function zoomedCrop(file: Buffer, crop: { x: number; y: number; width: number; height: number }, zoom: number): Buffer {
-  const picture = decodePng(file);
-  return encodePng(crop.width * zoom, crop.height * zoom, (x, y) => picture.pixel(crop.x + Math.floor(x / zoom), crop.y + Math.floor(y / zoom)));
 }
 
 const COLOUR_SLACK = 32;

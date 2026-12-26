@@ -4,6 +4,7 @@ import { Info, Maximize2, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { textWidth } from "../frame/measure";
 import { BOX_SURFACE, TILE_SURFACE } from "../frame/Shell";
 import { cameraFitting, grouped, leastZoom, MOST_ZOOM, onScreen, overlaps, type Camera, type Insets, type LatLon, type Point, type Rect, type Size } from "./geo";
 import type { Ground } from "./ground";
@@ -33,14 +34,7 @@ const ZOOM_TOP = 52;
 const PILL = cn("pointer-events-auto flex h-8 items-center rounded-full text-[14px] font-medium leading-5 text-ink", BOX_SURFACE);
 const PRESSABLE = "cursor-pointer outline-none transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-let pen: CanvasRenderingContext2D | null | undefined;
-
-function widthOf(text: string): number {
-  pen ??= document.createElement("canvas").getContext("2d");
-  if (!pen) return text.length * 7;
-  pen.font = `${LABEL.font} ${getComputedStyle(document.body).fontFamily}`;
-  return pen.measureText(text).width;
-}
+const widthOf = (text: string): number => textWidth(text, LABEL.font) ?? text.length * 7;
 
 function useWindowSize(on: boolean): Size | undefined {
   const [size, setSize] = useState<Size>();

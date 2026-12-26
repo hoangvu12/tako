@@ -15,5 +15,3 @@ export interface RailPlace {
 /** ＋'s choices here: pasting a server's pairing link, typing its address on this computer's Settings. */
 export interface RailAddChoices { link: boolean; address: boolean }
 export interface RailState { places: RailPlace[]; add: RailAddChoices }
-export declare const RAIL_MIN_PLACES: number;
-export declare function railPlaces(input: { saved: { environments: any[]; activeId: string } }): RailPlace[];

@@ -1,4 +1,3 @@
-// A real Files component and message-scoped downloads, in a throwaway home.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -45,9 +44,6 @@ try {
     extraRoutes: [{ path: "/__computer-files-fixture", handler: async (_req, res) => {
       const current = await api("GET", "/api/bots");
       const shown = current.bots.find((item: { id: string }) => item.id === bot.id);
-      // The sealed launcher deliberately has no Git on PATH. Supply only
-      // the renderer's digest rows; every download still needs the real
-      // persisted reply and is checked by the unmodified server endpoint.
       const digest = { id: "fixture-digest", role: "bot", kind: "digest", at: Date.now(),
         parentId: shown.activeLeafId ?? shown.messages.at(-1)?.id,
         digest: { files: { added: Object.keys(files), changed: [], deleted: [] } } };

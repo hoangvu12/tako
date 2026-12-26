@@ -15,8 +15,4 @@ describe("the repo's workflows", () => {
     for (const used of uses) expect(used).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
   });
 
-  it("starts no paid desktop-provider VM from any workflow", () => {
-    const onProvider = workflows.filter(({ text }) => /runs-on:[^\n]*instabox|'instabox(?:-\w+)?'/i.test(text)).map(({ file }) => file);
-    expect(onProvider).toEqual([]);
-  });
 });

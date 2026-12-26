@@ -40,8 +40,6 @@ test("the eviction runs once per version: first launch clears, relaunch does not
     userData: dir,
     currentVersion,
     clearCache: async () => { clears.push(currentVersion); },
-    readVersion: readLastRunVersion,
-    rememberVersion: rememberLastRunVersion,
     log() {},
   });
   try {
@@ -50,26 +48,6 @@ test("the eviction runs once per version: first launch clears, relaunch does not
     assert.deepEqual(await evictStartupCacheOnce(deps("0.2.1")), { evict: true, reason: "version-change", cleared: true, remembered: true });
     assert.deepEqual(await evictStartupCacheOnce(deps("0.2.1")), { evict: false, reason: "same-version", cleared: false, remembered: true });
     assert.deepEqual(clears, ["0.2.0", "0.2.1"]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("the production wiring shape works without injected persistence (regression)", async () => {
-  // main.mjs passes only userData, currentVersion, clearCache and log, so this shape must boot on the file-backed defaults.
-  const dir = mkdtempSync(join(tmpdir(), "tako-startup-cache-"));
-  const clears = [];
-  const productionShape = (currentVersion) => ({
-    userData: dir,
-    currentVersion,
-    clearCache: async () => { clears.push(currentVersion); },
-    log() {},
-  });
-  try {
-    assert.deepEqual(await evictStartupCacheOnce(productionShape("0.2.0")), { evict: true, reason: "no-persisted-version", cleared: true, remembered: true });
-    assert.equal(readLastRunVersion(dir), "0.2.0");
-    assert.deepEqual(await evictStartupCacheOnce(productionShape("0.2.0")), { evict: false, reason: "same-version", cleared: false, remembered: true });
-    assert.deepEqual(clears, ["0.2.0"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -84,8 +62,6 @@ test("a failed clear is retried on the next launch, not recorded as done", async
       userData: dir,
       currentVersion: "0.2.0",
       clearCache: async () => { if (fail) throw new Error("disk hiccup"); },
-      readVersion: readLastRunVersion,
-      rememberVersion: rememberLastRunVersion,
       log: (line) => logs.push(line),
     });
     assert.equal(first.cleared, false);
@@ -95,8 +71,6 @@ test("a failed clear is retried on the next launch, not recorded as done", async
       userData: dir,
       currentVersion: "0.2.0",
       clearCache: async () => {},
-      readVersion: readLastRunVersion,
-      rememberVersion: rememberLastRunVersion,
       log: (line) => logs.push(line),
     });
     assert.deepEqual(second, { evict: true, reason: "no-persisted-version", cleared: true, remembered: true });

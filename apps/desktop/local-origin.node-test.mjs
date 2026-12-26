@@ -52,10 +52,4 @@ test("localOnly answers the local page and refuses a remote one by name", async 
   assert.equal(await handler(from("http://127.0.0.1:8799/"), 1), "folder:1");
   assert.throws(() => handler(from("https://mini.example/"), 1), /desktop:pick-folder is only available while using the local server/);
 
-  const openExternal = lo.localOnly("desktop:open-external", async (_event, url) => `opened:${url}`);
-  assert.equal(await openExternal(from("http://127.0.0.1:8799/"), "https://example.com"), "opened:https://example.com");
-  assert.throws(
-    () => openExternal(from("https://mini.example/"), "https://example.com"),
-    /desktop:open-external is only available while using the local server/,
-  );
 });

@@ -1,6 +1,3 @@
-// Counts a stress eval run: pass rate, every flag by conversations hit and by persona and shape, latency percentiles,
-// and the failing keys per flag, so the report can pick examples.
-//   node --experimental-strip-types scripts/stress-eval/summary.ts <out>/results.jsonl
 import { readFileSync } from "node:fs";
 
 const rows = readFileSync(process.argv[2]!, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));

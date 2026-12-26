@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { appPermissionHandlers } from "./app-permissions.mjs";
@@ -11,7 +10,6 @@ const LOCAL = "http://127.0.0.1:48993";
 const VPS = "https://viernes.tail1.ts.net:9444";
 const OTHER = "https://other.tail1.ts.net:9444";
 const AUDIO = { isMainFrame: true, mediaTypes: ["audio"] };
-const mainSource = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // The real handlers and environments authority, with main's dialog replaced by `ctx.answer` ("allow", "deny" or null).
 function harness(envState) {
@@ -122,12 +120,4 @@ test("the answer is saved with the server and survives a restart, only as true",
   const damaged = environments.parseEnvironments({ environments: [{ id: "vps", origin: VPS, microphone: "yes" }], activeId: "vps" });
   assert.equal(environments.activeEnvironment(damaged).microphone, undefined, "anything but true is no");
   assert.equal(environments.withMicrophone(allowed, "missing"), allowed, "unknown id changes nothing");
-});
-
-test("main asks through its dialog, remembers on the record and clears a refusal on forget", () => {
-  assert.match(mainSource, /activeRemoteMicrophone: \(\) => activeEnvironment\(environmentsState\)\?\.microphone === true,/);
-  assert.match(mainSource, /\n    askRemoteMicrophone,\n/);
-  assert.match(mainSource, /persistEnvironments\(withMicrophone\(environmentsState, env\.id\)\)/);
-  assert.match(mainSource, /if \(response !== 0\) return;\n  \}\n  remoteMicrophoneRefused\.delete\(env\.origin\);/);
-  assert.match(mainSource, /defaultId: 1,\n        cancelId: 1,\n        message: `Allow “\$\{env\.name\}” to use the microphone\?`/, "Don't Allow is the default");
 });

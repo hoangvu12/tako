@@ -163,7 +163,7 @@ static class Desktop {
       if (!string.IsNullOrWhiteSpace(described)) known.Name = described.Trim();
     } catch (FileNotFoundException) { }
     IntPtr[] icons = new IntPtr[1];
-    if (file.Length > 0 && PrivateExtractIcons(file, 0, IconSize, IconSize, icons, new uint[1], 1, 0) == 1 && icons[0] != IntPtr.Zero) {
+    if (PrivateExtractIcons(file, 0, IconSize, IconSize, icons, new uint[1], 1, 0) == 1 && icons[0] != IntPtr.Zero) {
       using (Icon icon = Icon.FromHandle(icons[0]))
       using (Bitmap picture = icon.ToBitmap())
       using (MemoryStream bytes = new MemoryStream()) {

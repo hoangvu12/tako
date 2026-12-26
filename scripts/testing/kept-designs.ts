@@ -8,7 +8,7 @@ const LONGER_SIDE = 640;
 const SCREENS_IN_PICTURE = [["today", "trip", "packing"], ["trip"], ["packing", "today"], ["today"]];
 
 export interface KeptDesigns {
-  keep(design: { number: number; name: string; updatedAt: number; withoutPicture?: boolean }): DesignSummary;
+  keep(design: { number: number; name: string; updatedAt: number }): DesignSummary;
   clear(): void;
 }
 
@@ -20,11 +20,10 @@ export async function keptDesigns(dataDir: string, botId: string): Promise<KeptD
   const pictures = [];
   for (const screens of SCREENS_IN_PICTURE) pictures.push(await pictureOf(sample, { screens, maxSide: LONGER_SIDE }));
   return {
-    keep({ number, name, updatedAt, withoutPicture }) {
+    keep({ number, name, updatedAt }) {
       const id = designId(number);
       const design = { ...sample, id, name, updatedAt, createdAt: updatedAt };
-      const kept = store.save(botId, Buffer.from(JSON.stringify(design)), { id, name, revision: design.revision, updatedAt, screens: design.screens.length });
-      if (withoutPicture) return kept;
+      store.save(botId, Buffer.from(JSON.stringify(design)), { id, name, revision: design.revision, updatedAt, screens: design.screens.length });
       const { bytes, w, h } = pictures[number % pictures.length]!;
       const file = `${id}-${design.revision}.png`;
       store.savePicture(botId, file, bytes);

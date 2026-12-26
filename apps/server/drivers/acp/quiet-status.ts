@@ -312,9 +312,7 @@ export function sampleLinuxProc(root: number, since?: number, proc: ProcReader =
 /** A missing tool or a refused query reads as null (unknown), never as idle. With `since`, only the processes the tree
  * started from then on count, without the root: what one tool call is running, not the engine or its tool servers. */
 export function sampleProcessTree(pid: number, since?: number): Promise<ProcessSample> {
-  if (process.platform === "linux") {
-    try { return Promise.resolve(sampleLinuxProc(pid, since)); } catch { return Promise.resolve({ cpuMs: null, connections: null }); }
-  }
+  if (process.platform === "linux") return Promise.resolve(sampleLinuxProc(pid, since));
   return (process.platform === "win32" ? sampleWindows(pid, since) : samplePosix(pid, since))
     .catch(() => ({ cpuMs: null, connections: null }));
 }
@@ -338,16 +336,12 @@ export const usageLimitWait = (status: number | null | undefined, waitMs: number
 export const DEFAULT_NO_SIGNS_STOP_MS = 5 * 60_000;
 export const noSignsStopMs = (): number => knob("TAKO_ACP_NO_SIGNS_STOP_MS", DEFAULT_NO_SIGNS_STOP_MS);
 
-/** Whether this quiet state is an engine waiting out a usage or rate limit. */
 export function waitingOutLimit(signal: LogSignal | null): boolean {
   if (!signal) return false;
   if (signal.kind === "provider-error") return LIMIT_WORDS.test(signal.message);
   return signal.kind === "retry" && usageLimitWait(signal.status, signal.delayMs);
 }
 
-/** A quiet turn after it is classified: no sign of life reads as "between requests" until `stuckAfterMs`, and the turn
- * ends, with the error its prompt fails with, when the engine is waiting out a usage limit `limitQuietMs()` after the
- * request that failed on it, or has shown no sign of life for `noSignsStopMs()`. */
 export function quietVerdict(input: {
   next: QuietState; logged: { signal: LogSignal; at: number } | null; noSignsSince: number | null; now: number; quietMs: number; name: string; stuckAfterMs: number;
 }): { next: QuietState; noSignsSince: number | null; stop: Error | null } {

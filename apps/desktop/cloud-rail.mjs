@@ -41,8 +41,6 @@ export function installCloudRail({ ipcMain, guard, trusted, places, open, add, t
     if (!place) throw new Error("That place isn't here any more.");
     return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
   });
-  // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
-  // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {
     if (!CHOICES.includes(choice)) throw new Error("That isn't something to add here.");
     const pasted = choice === "link" ? plain(link).trim().slice(0, 4096) : "";

@@ -16,7 +16,7 @@ async function appBesideItsServer(t, busy) {
   t.after(() => server.close());
   return quietSignals({
     powerMonitor: { getSystemIdleTime: () => 11 * 60, getSystemIdleState: () => "idle", on() {} },
-    window: () => null, lastInput: () => 0, busy: () => null,
+    window: () => null, lastInput: () => 0, focused: () => false, busy: () => null,
     local: (path, init) => fetch(`http://127.0.0.1:${server.address().port}${path}`, init),
   });
 }

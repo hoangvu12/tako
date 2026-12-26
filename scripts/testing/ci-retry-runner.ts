@@ -1,7 +1,3 @@
-// vitest's own runner plus CI-only retries for the known flaky tests in
-// ci-retry-list.json; a test that needed a retry is logged to
-// TAKO_VITEST_RETRY_LOG for the job summary. Retries are bounded per file: once
-// a listed test fails every attempt, the file's later listed tests get none.
 import { appendFileSync } from "node:fs";
 import type { RunnerTask, RunnerTestCase } from "vite-plus/test";
 import { TestRunner as VitestTestRunner } from "vite-plus/test";
@@ -28,7 +24,6 @@ function safeRetryList() {
 }
 
 export default class CiRetryRunner extends VitestTestRunner {
-  /** Files where a listed test failed every attempt: no more retries there. */
   private readonly exhausted = new Set<string>();
 
   override onBeforeRunTask(test: RunnerTestCase) {

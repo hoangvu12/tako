@@ -1,6 +1,3 @@
-// the update zip's download: resumes its .part with an HTTP Range request, tries the next source after a failure, waits
-// a little longer after each that got nothing, and gives up on a connection that sends nothing for STALL_MS (a mac that slept leaves a
-// socket that never errors on its own). the file only takes its real name once its sha256 matches.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, renameSync, rmSync, statSync } from "node:fs";
 import { Readable, Transform } from "node:stream";
@@ -9,12 +6,9 @@ import { pipeline } from "node:stream/promises";
 export const STALL_MS = 60_000;
 export const HEADERS_MS = 30_000;
 export const BACKOFF_MS = Object.freeze([2_000, 5_000, 15_000, 30_000, 60_000]);
-/** tries in a row that add nothing to the .part before the download gives up; a try that adds bytes does not count,
- * up to this many times as many tries in all */
 export const ATTEMPTS = 6;
 const PROGRESS_TRIES_PER_ATTEMPT = 8;
 
-/** an update failure with the stage it happened at and a short code (a word, never a path or a url) */
 export class UpdateError extends Error {
   constructor(stage, code, message = code) {
     super(message);
@@ -50,7 +44,7 @@ function word(text) {
   return slug || "unknown";
 }
 
-const sizeOf = (file) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+export const sizeOf = (file) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;
 
 export async function hashOf(file) {
   const hash = createHash("sha256");
@@ -58,10 +52,6 @@ export async function hashOf(file) {
   return hash.digest("hex");
 }
 
-/**
- * one try at `url` from where `part` ends. `onBytes(have, total)` hears every chunk; `setKick(fn)` gets a way to end
- * this try at once (the mac woke). resolves when the source has sent everything.
- */
 async function attempt({ url, part, fetchImpl, stallMs, headersMs, onBytes, setKick }) {
   const have = sizeOf(part);
   const control = new AbortController();
@@ -106,14 +96,10 @@ async function attempt({ url, part, fetchImpl, stallMs, headersMs, onBytes, setK
   }
 }
 
-const fatal = (error) => error instanceof UpdateError ? false : DISK.has(error?.code) || ACCESS.has(error?.code);
+export const fatal = (error) => error instanceof UpdateError ? false : DISK.has(error?.code) || ACCESS.has(error?.code);
 
-/**
- * `file` with the bytes whose sha256 is `sha256`, from `sources` (urls of the same file, tried in turn). keeps what an
- * earlier try left in `${file}.part`. `onProgress(fraction | null)`, `onRetry(error, attempt)` before each wait.
- */
 export async function resumableDownload({ sources, file, sha256, fetchImpl = fetch, attempts = ATTEMPTS, stallMs = STALL_MS, headersMs = HEADERS_MS, backoffMs = BACKOFF_MS,
-  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, onSource = () => {}, setKick = () => {} }) {
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), onProgress = () => {}, onRetry = () => {}, setKick = () => {} }) {
   if (sizeOf(file) > 0) {
     try { if (await hashOf(file) === sha256) return file; } catch { /* read again below */ }
     rmSync(file, { force: true });
@@ -123,7 +109,6 @@ export async function resumableDownload({ sources, file, sha256, fetchImpl = fet
   for (let tried = 0; tried < attempts * PROGRESS_TRIES_PER_ATTEMPT; tried += 1) {
     const url = sources[source % sources.length];
     const before = sizeOf(part);
-    onSource(url);
     try {
       await attempt({ url, part, fetchImpl, stallMs, headersMs, setKick, onBytes: (got, total) => onProgress(total ? Math.min(got / total, 1) : null) });
       if (await hashOf(part) === sha256) { renameSync(part, file); return file; }

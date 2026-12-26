@@ -1,7 +1,3 @@
-// Dragging bots in the real sidebar, against a disposable fake-engine server, with real pointer input from a headless
-// Chrome: a click still opens the chat, a few pixels of movement lift the row, the others slide to make room, a drop
-// saves the order, Escape puts everything back, and a row can go into a department. TAKO_SIDEBAR_DRAG_STRIP=<png> also
-// writes a strip of frames from the drag.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,9 +27,7 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     const names = Object.fromEntries(Object.entries(ids).map(([name, id]) => [id, name]));
     await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [ids.Dodo, ids.Echo] });
     await api("PUT", "/api/bots/order", { botIds: [...NAMES.map((name) => ids[name]!), ...all.filter((bot) => !names[bot.id]).map((bot) => bot.id)] });
-    /** our bots in the server's order, each with its department */
     const saved = async () => (await wire()).filter((bot) => names[bot.id]).map((bot) => `${names[bot.id]}${bot.section ? `@${bot.section}` : ""}`);
-    /** the server keeps each list's order; where a moved bot sits among the other lists' bots does not show */
     const savedLists = async () => { const all = await saved(); return [all.filter((name) => !name.includes("@")), all.filter((name) => name.endsWith("@Work"))]; };
     expect(await saved()).toEqual(["Atlas", "Bea", "Cleo", "Dodo@Work", "Echo@Work"]);
 
@@ -41,7 +35,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     page = await openHeadlessChrome(profile);
     const { send, evaluate, until } = page;
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
-    // dragging is the person's own order; by recent activity the lists order themselves
     await send("Page.navigate", { url: `${ui.previewUrl}?skin=daylight` });
     await until(`document.querySelector('[data-sidebar-bot-row="${ids.Echo}"]')`);
     await evaluate(`localStorage.setItem("tako.sidebarBotOrder", "custom"); window.dispatchEvent(new Event("tako-sidebar-bot-order"))`);
@@ -60,8 +53,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
       const box = await evaluate(`(() => { const box = document.querySelector('aside[data-sidebar]').getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: Math.min(box.height, 520) }; })()`) as { x: number; y: number; width: number; height: number };
       frames.push(await page!.capture(box));
     };
-    /** pointer down on `from`, lifted by a 6px nudge toward `to` (so the row's centre stays 6px behind the pointer), then
-     * along to `to` in steps; the caller lets go */
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) => {
       await mouse("mousePressed", from.x, from.y);
       await mouse("mouseMoved", from.x, from.y + Math.sign(to.y - from.y) * 6);
@@ -73,7 +64,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
       await delay(260);
     };
 
-    // a plain click opens the chat and lifts nothing
     await frame();
     const bea = await centre("Bea");
     await mouse("mousePressed", bea.x, bea.y);
@@ -83,7 +73,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     await until(`document.querySelector('[data-sidebar-bot-row="${ids.Bea}"]').getAttribute('aria-current') === 'page'`, 10_000);
     expect(await saved()).toEqual(["Atlas", "Bea", "Cleo", "Dodo@Work", "Echo@Work"]);
 
-    // Atlas, dragged under Cleo: it lifts, Bea and Cleo slide up, the line shows, and the drop saves the order
     const atlas = await centre("Atlas"), cleo = await centre("Cleo");
     await mouse("mousePressed", atlas.x, atlas.y);
     await mouse("mouseMoved", atlas.x, atlas.y + 6);
@@ -104,7 +93,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     await expect.poll(savedLists, { timeout: 5_000 }).toEqual([["Bea", "Cleo", "Atlas"], ["Dodo@Work", "Echo@Work"]]);
     expect(await evaluate(`document.querySelector('[data-sidebar-bot-row="${ids.Bea}"]').getAttribute('aria-current')`), "the drop opened no chat").toBe("page");
 
-    // Escape mid-drag puts everything back and saves nothing
     const dodo = await centre("Dodo");
     await drag(await centre("Cleo"), dodo);
     expect(await moved()).toBeGreaterThan(0);
@@ -118,7 +106,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     expect(await shownNames()).toEqual(["Dodo", "Echo", "Bea", "Cleo", "Atlas"]);
     expect(await savedLists()).toEqual([["Bea", "Cleo", "Atlas"], ["Dodo@Work", "Echo@Work"]]);
 
-    // Cleo, dragged up between Dodo and Echo, joins Work there
     const echo = await centre("Echo");
     await drag(await centre("Cleo"), { x: echo.x, y: echo.y - 14 });
     await frame();
@@ -128,7 +115,6 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     await expect.poll(shownNames, { timeout: 5_000 }).toEqual(["Dodo", "Cleo", "Echo", "Bea", "Atlas"]);
     await expect.poll(savedLists, { timeout: 5_000 }).toEqual([["Bea", "Atlas"], ["Dodo@Work", "Cleo@Work", "Echo@Work"]]);
 
-    // Alt+Down from the keyboard moves the focused row one place
     await evaluate(`document.querySelector('[data-sidebar-bot-row="${ids.Bea}"]').focus()`);
     await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40, modifiers: 1 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40, modifiers: 1 });

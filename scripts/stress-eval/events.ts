@@ -1,5 +1,3 @@
-// The app's live event stream (/api/events, SSE), read the way the renderer reads it: every frame is timestamped on
-// arrival so a conversation can tell when its first words showed and which tools ran.
 export interface Frame { at: number; kind: string; threadId?: string; data: any }
 
 export function listen(base: string, onFrame: (frame: Frame) => void): { close(): void } {

@@ -134,9 +134,8 @@ async function untilTrue(session: Session, js: string, what: string, steadyCheck
 
 const drawn = (session: Session, entry: CaptureView["entry"]) => untilTrue(session, READY[entry], "the app did not finish loading", 6, 60_000);
 
-/** Two fixtures stamp what they show with the minute it happened. Starting clear of a minute's end keeps a pair's stamps equal. */
-async function clearOfMinuteEnd(now: () => number = Date.now): Promise<void> {
-  const left = 60_000 - (now() % 60_000);
+async function clearOfMinuteEnd(): Promise<void> {
+  const left = 60_000 - (Date.now() % 60_000);
   if (left < 25_000) await pause(left + 500);
 }
 

@@ -11,7 +11,6 @@ const simpleIcons = join(modules, "simple-icons");
 const lobeIcons = join(modules, "@lobehub/icons-static-svg");
 const out = join(dirname(fileURLToPath(import.meta.url)), "../apps/web/src/assets/app-logos");
 
-/** id -> simple-icons slug */
 const MARKS = {
   "1password": "1password", atlassian: "atlassian", brevo: "brevo", cloudflare: "cloudflare", datadog: "datadog",
   figma: "figma", github: "github", gmail: "gmail", "google-calendar": "googlecalendar", "google-docs": "googledocs",

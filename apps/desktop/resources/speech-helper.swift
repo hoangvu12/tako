@@ -44,33 +44,27 @@ func fail(_ message: String) -> Never {
   exit(1)
 }
 
-let endpointMs: Int = {
+func argument(_ name: String) -> String? {
   let args = CommandLine.arguments
-  guard
-    let index = args.firstIndex(of: "--endpoint-ms"),
-    index + 1 < args.count,
-    let value = Int(args[index + 1])
-  else { return 0 }
-  return min(5_000, max(250, value))
-}()
+  guard let index = args.firstIndex(of: name), index + 1 < args.count else { return nil }
+  return args[index + 1]
+}
+
+let endpointMs = argument("--endpoint-ms").flatMap { Int($0) }.map { min(5_000, max(250, $0)) } ?? 0
 
 let vocabulary: [String] = {
-  let args = CommandLine.arguments
-  guard let index = args.firstIndex(of: "--vocabulary-file"), index + 1 < args.count,
-    let text = try? String(contentsOfFile: args[index + 1], encoding: .utf8)
+  guard let path = argument("--vocabulary-file"), let text = try? String(contentsOfFile: path, encoding: .utf8)
   else { return [] }
   return Array(text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(100))
 }()
 
-let localeArg: String? = {
-  let args = CommandLine.arguments
-  guard let index = args.firstIndex(of: "--locale"), index + 1 < args.count else { return nil }
-  let value = args[index + 1]
-  return value.isEmpty ? nil : value
-}()
+let localeArg = argument("--locale").flatMap { $0.isEmpty ? nil : $0 }
 
-/// Loudness for the composer's waveform: rms lifted by a square root so a soft
-/// voice still moves it. Matches levelOf in apps/web/src/lib/voice-input/bridge.ts.
+let localeCandidates: [Locale] =
+  (localeArg.map { [Locale(identifier: $0)] } ?? [])
+  + Locale.preferredLanguages.map { Locale(identifier: $0) }
+  + [Locale.current, Locale(identifier: "en-US")]
+
 var lastLevelAt = DispatchTime(uptimeNanoseconds: 0)
 func emitLevel(_ buffer: AVAudioPCMBuffer) {
   guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
@@ -84,17 +78,8 @@ func emitLevel(_ buffer: AVAudioPCMBuffer) {
   emit(["level": (Double(level) * 1000).rounded() / 1000])
 }
 
-let stopFile: String? = {
-  let args = CommandLine.arguments
-  guard let index = args.firstIndex(of: "--stop-file"), index + 1 < args.count else { return nil }
-  return args[index + 1]
-}()
-
-let finishFile: String? = {
-  let args = CommandLine.arguments
-  guard let index = args.firstIndex(of: "--finish-file"), index + 1 < args.count else { return nil }
-  return args[index + 1]
-}()
+let stopFile = argument("--stop-file")
+let finishFile = argument("--finish-file")
 
 func releaseModifiers(_ list: String) -> CGEventFlags? {
   var flags = CGEventFlags()
@@ -146,9 +131,6 @@ if let stopFile {
   timer.resume()
 }
 
-// Push-to-talk release must finalize recognition rather than cancel it. The
-// handler is installed once the audio engine exists; the timer keeps polling
-// if an unusually fast key release beats authorization/setup.
 var finishHandler: (() -> Void)?
 var finishTimer: DispatchSourceTimer?
 if finishFile != nil || finishOnRelease != nil {
@@ -214,15 +196,8 @@ final class SilenceEndpointer {
 func runRecognizer() {
 SFSpeechRecognizer.requestAuthorization { status in
   guard status == .authorized else { fail("speech-not-authorized") }
-  // Recognize in the user's language: a hardcoded en-US recognizer
-  // transcribes everyone else into nonsense. First preference that has an
-  // available recognizer wins, with en-US as the last resort.
-  let candidates =
-    (localeArg.map { [Locale(identifier: $0)] } ?? [])
-    + Locale.preferredLanguages.map { Locale(identifier: $0) }
-    + [Locale.current, Locale(identifier: "en-US")]
   guard
-    let recognizer = candidates.lazy.compactMap({ SFSpeechRecognizer(locale: $0) })
+    let recognizer = localeCandidates.lazy.compactMap({ SFSpeechRecognizer(locale: $0) })
       .first(where: { $0.isAvailable })
   else { fail("recognizer-unavailable") }
 
@@ -296,18 +271,8 @@ SFSpeechRecognizer.requestAuthorization { status in
 
 }
 
-let filePath: String? = {
-  let args = CommandLine.arguments
-  guard let index = args.firstIndex(of: "--file"), index + 1 < args.count else { return nil }
-  return args[index + 1]
-}()
+let filePath = argument("--file")
 
-let localeCandidates: [Locale] =
-  (localeArg.map { [Locale(identifier: $0)] } ?? [])
-  + Locale.preferredLanguages.map { Locale(identifier: $0) }
-  + [Locale.current, Locale(identifier: "en-US")]
-
-/// Finalized pieces plus the words still being revised, as one line.
 final class Heard {
   private let lock = NSLock()
   private var settled: [String] = []

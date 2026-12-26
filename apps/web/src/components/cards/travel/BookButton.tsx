@@ -2,8 +2,6 @@ import { ExternalLink } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 
-export const BOOK_ROW = 58;
-
 export function BookButton({ label, url, className }: { label: string; url: string; className?: string }) {
   return (
     <button type="button" onClick={() => void openExternalLink(url)}

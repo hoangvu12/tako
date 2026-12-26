@@ -46,7 +46,7 @@ const RUNS = Number(opts.runs);
 const RTT_MS = Number(opts.rtt);
 const only = new Set(opts.only!.split(",").map((part) => part.trim()));
 const QUIET_MS = 800;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "grok-move-2026-11": "1" };
 const OPEN_CHAT_KEY = "tako.mobile.openChat";
 
 const log = (line: string) => process.stderr.write(`bench-start: ${line}\n`);
@@ -165,8 +165,6 @@ async function settle(fixture: Fixture, botId: string) {
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".webmanifest"]);
 
-/** Serves `dist` and forwards everything else to the fixture, holding each request RTT/2 before the fixture sees it and
- * its answer's head RTT/2 before the browser does: one added round trip per request, no bandwidth limit. */
 async function delayProxy(dist: string, fixtureUrl: string, rttMs: number, delayStatic: boolean): Promise<{ url: string; close(): Promise<void> }> {
   const target = new URL(fixtureUrl);
   const gzipped = new Map<string, Buffer>();

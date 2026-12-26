@@ -1,5 +1,5 @@
 import { CardRefusal, type CardBase, type CardShape, type Source, type Sourced } from "./card.ts";
-import { needed, readFields, readHttps, readList, readNumber, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { isGiven, needed, readFields, readHttps, readList, readNumber, readSource, readText, readTime, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 
 export type XVerified = "blue" | "business" | "government";
 
@@ -73,14 +73,7 @@ export interface XReadByBot {
 export type XAsked = { sentAt: number; read?: XReadByBot } & ({ post: string } | { profile: string });
 
 export const MAX_X_PHOTOS = 4;
-const DATE_AND_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/u;
-
-function readWhen(value: unknown, at: string): number | undefined {
-  if (value === undefined || value === null) return undefined;
-  const time = typeof value === "string" && DATE_AND_TIME.test(value) ? Date.parse(value) : NaN;
-  if (Number.isNaN(time)) throw new CardRefusal(`${at}: must be a full date and time with its zone, like "2026-12-25T19:40:00Z".`);
-  return time;
-}
+const readWhen = (value: unknown, at: string): number | undefined => (isGiven(value) ? readTime(value, at) : undefined);
 
 function readLines(value: unknown, at: string, max: number): string | undefined {
   if (value === undefined || value === null) return undefined;

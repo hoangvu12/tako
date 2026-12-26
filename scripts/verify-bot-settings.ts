@@ -1,4 +1,3 @@
-// Real settings and store against a disposable fake-engine server.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
@@ -30,7 +29,6 @@ try {
   ui = await mountPreview(fixture, {
     entry: "/apps/web/src/testing/bot-settings.tsx", route: "/__bot-settings.html", title: "Isolated Bot Settings",
     extraRoutes: [{
-      // An outside edit of a bot's standing instructions, inside the fixture home only.
       path: /^\/__fixture\/drift\/([\w-]+)$/, method: "POST",
       handler(_req, res, match) {
         const botId = match![1]!;

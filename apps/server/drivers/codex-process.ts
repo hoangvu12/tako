@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { splitCliString } from "../env-path.ts";
 
 /** Unlimited unless TAKO_CODEX_LAUNCH_SLOTS caps how many Codex app-servers may be starting at once. */
-export function codexLaunchLimit(): number {
+function codexLaunchLimit(): number {
   const configured = Number(process.env.TAKO_CODEX_LAUNCH_SLOTS);
   return Number.isInteger(configured) && configured > 0 ? configured : Number.POSITIVE_INFINITY;
 }
@@ -22,10 +22,6 @@ export function tryCodexLaunchSlot(): (() => void) | null {
     starting--;
     while (waiting.length && !waiting.shift()!());
   };
-}
-
-export function codexLaunchesStarting(): number {
-  return starting;
 }
 
 /** Resolves null when `signal` aborts first. */
@@ -70,10 +66,8 @@ export function codexRpcTimeoutMs(method: string): number {
   return STARTUP_METHODS.has(method) ? 180_000 : 60_000;
 }
 
-/** How long a relaunch waits for a process whose stop could not be confirmed to exit by itself. */
 export const RELAUNCH_EXIT_WAIT_MS = 30_000;
 
-/** Retries a failed stop every few seconds while the turn still owns it, for about a minute; true once it stopped. */
 export async function keepStopping(stop: () => Promise<boolean>, owned: () => boolean): Promise<boolean> {
   const everyMs = Math.max(1, Number(process.env.FAKE_CODEX_STOP_RETRY_MS) || 5_000);
   for (let attempt = 0; attempt < 12 && owned(); attempt++) {

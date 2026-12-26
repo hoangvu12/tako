@@ -8,7 +8,6 @@ export interface WeatherLayout extends CardLayout {
 }
 
 const WIDEST = 560;
-const WHOLE_ROOM_UNDER = 480;
 const TIGHT_UNDER = 304;
 const TOP = 106;
 const HOURS = 112;
@@ -25,7 +24,7 @@ export const graphShown = (card: WeatherCard): boolean => card.rain === true && 
 export const daysHeight = (rows: number, withMore: boolean): number => DAYS.around + rows * DAYS.row + (rows - 1) * DAYS.gap + (withMore ? DAYS.more : 0);
 
 export const size: CardSize<"weather", WeatherLayout> = (card, room) => {
-  const width = Math.min(WIDEST, room < WHOLE_ROOM_UNDER ? room : ordinaryWidth(room));
+  const width = Math.min(WIDEST, ordinaryWidth(room));
   const tight = width < TIGHT_UNDER;
   const rows = Math.min(card.daysShown, card.days.length);
   return { width, sidePadding: tight ? 12 : 20, tight, height: TOP + (graphShown(card) ? GRAPH.block : 0) + HOURS + daysHeight(rows, card.days.length > rows) + FOOT };

@@ -115,7 +115,6 @@ test("on a real Windows without Hello: the app falls back to its own confirm", {
   const presence = createUserPresence({
     platform: "win32",
     windowsHello: (input) => runWindowsHello({ ...input, timeoutMs: 90_000 }),
-    helloOutcome,
     confirm: async (reason) => { asked.push(reason); return true; },
   });
   assert.equal(await presence("show a code that links a phone"), true);

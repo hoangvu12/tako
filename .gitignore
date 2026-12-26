@@ -36,7 +36,6 @@ release
 *.key
 id_rsa
 id_ed25519
-.tako-scratch
 /qa-assets/
 
 # junk output from a script run with an unset output dir

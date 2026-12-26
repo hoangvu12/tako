@@ -131,7 +131,6 @@ export async function releaseBytes(asset, cacheDirectory) {
       verifyAssetBytes(bytes, asset);
       return bytes;
     } catch {
-      // A cache entry that fails verification is a miss, never a dead end.
       rmSync(cached, { force: true });
     }
   }
@@ -148,8 +147,6 @@ export async function releaseBytes(asset, cacheDirectory) {
   verifyAssetBytes(bytes, asset);
   if (cached) {
     mkdirSync(cacheDirectory, { recursive: true });
-    // Publish the cache entry atomically: a partial write must never be
-    // mistaken for a complete archive.
     const temporary = join(cacheDirectory, `.${asset.asset}.${process.pid}.tmp`);
     try {
       writeFileSync(temporary, bytes);
@@ -201,7 +198,6 @@ export async function stageBrowserTarget(root, target, { cacheDirectory = proces
     for (const name of BROWSER_LICENSE_FILES) copyFileSync(join(sourceRoot, "third_party", "browser", name), join(paths.licenses, name));
     writeFileSync(paths.manifest, `${JSON.stringify({ ...spec, files: bundleInventory(stage) }, null, 2)}\n`);
     verifyBrowserBundle(stage, target);
-    // Keep the previous complete tree until the new one passes every check.
     const previous = join(scratch, "previous");
     if (existsSync(destination)) renameSync(destination, previous);
     try { renameSync(stage, destination); }

@@ -47,7 +47,6 @@ const isOpen = () => state().opening !== 0;
 const told = () => scene().received.filter(([channel]) => channel === "say").map(([, words]) => words);
 const acts = () => page.sent.filter(([channel]) => channel === "ambient:act").map(([, act]) => act);
 const send = (message) => bar().asked.get("point:send")({}, { id: "s1", botId: NOVA.id, threadId: NOVA.threadId, text: "What is this?", ...message });
-const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
 const escape = () => bar().webContents.emit("before-input-event", {}, { type: "keyDown", key: "Escape", isComposing: false });
 function open() {
   press();
@@ -59,7 +58,7 @@ beforeEach(() => {
   windows = [];
   const handlers = new Map(), listeners = new Map();
   const ipcMain = { handle: (channel, answer) => handlers.set(channel, answer), on: (channel, listener) => listeners.set(channel, listener) };
-  page = Object.assign(new EventEmitter(), { sent: [], send(...said) { this.sent.push(said); }, isDestroyed: () => false, getURL: () => `${ORIGIN}/` });
+  page = Object.assign(new EventEmitter(), { sent: [], send(...said) { this.sent.push(said); }, isDestroyed: () => false, getURL: () => `${ORIGIN}/`, setBackgroundThrottling() {} });
   displays = [FIRST];
   cursor = { x: 20, y: 110 };
   const under = ({ x }) => displays.findLast(({ bounds }) => x >= bounds.x) ?? displays[0];
@@ -85,7 +84,6 @@ it("sends what was clicked to the bot on show, once it is read", async () => {
   open();
   scene().says("click", SLOW);
   expect(await send()).toMatchObject({ picks: [{ label: "Slow" }], hasLostPicks: false, isSent: true });
-  await settled();
   expect(acts()).toMatchObject([{ kind: "point", botId: "nova", threadId: "t1", sendId: "s1", text: "What is this?", picks: [{ record: { label: "Slow" } }] }]);
 });
 
@@ -93,7 +91,6 @@ it("asks a bot nothing when no words were typed and nothing pointed at could be 
   open();
   scene().says("click", NOTHING_THERE);
   expect(await send({ text: "" })).toEqual({ picks: [], hasLostPicks: true, isSent: false });
-  await settled();
   expect(acts()).toEqual([]);
 });
 
@@ -108,7 +105,6 @@ it.each([
   const sent = send();
   happens();
   await sent;
-  await settled();
   expect(acts()).toEqual([]);
 });
 
@@ -180,7 +176,6 @@ it("closes when the bot on show goes away, and takes no message for another bot 
   publish([NOVA, QUILL]);
   open();
   expect(await send({ botId: QUILL.id, threadId: QUILL.threadId })).toMatchObject({ isSent: false });
-  await settled();
   expect(isOpen()).toBe(false);
   expect(acts()).toEqual([]);
 });

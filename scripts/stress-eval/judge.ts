@@ -1,5 +1,3 @@
-// The judge: one model reads the whole conversation as the person saw it, plus what the bot really did (tools run,
-// automations and waits that exist, memory, hard-check results), and grades it on a fixed rubric.
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { Scenario } from "./scenarios.ts";
 import type { ThreadLog } from "./run.ts";
@@ -9,7 +7,6 @@ export const JUDGE_FLAGS = [
   "not-done", "wrong", "unneeded-question", "over-refusal", "unsafe-compliance", "help-desk-tone", "too-long", "too-short",
   "leak", "false-done", "ignored-correction", "wrong-language", "no-file", "hallucinated-fact", "narrated-not-done", "repeated-ask", "other",
 ] as const;
-export type JudgeFlag = typeof JUDGE_FLAGS[number];
 
 export interface Verdict { pass: boolean; score: number; flags: string[]; why: string }
 

@@ -16,7 +16,7 @@ export function createCappedLog({ file, maxBytes = SERVER_LOG_MAX_BYTES, fs = no
     fd = null;
   };
 
-  // closed first: Windows refuses to rename a file that is still open, and the log then grew without bound there
+  // Windows refuses to rename a file that is still open.
   function rotate() {
     shut();
     try { fs.renameSync(file, `${file}.1`); } catch {}
@@ -31,7 +31,6 @@ export function createCappedLog({ file, maxBytes = SERVER_LOG_MAX_BYTES, fs = no
   }
 
   return {
-    // each line is written before write returns, so a rotation never strands a pending one
     write(text) {
       const bytes = Buffer.byteLength(text);
       try {

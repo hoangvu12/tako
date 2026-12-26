@@ -1,7 +1,8 @@
 import { activeLocale, t } from "@/lib/i18n";
 import type { EventListing, EventsCard } from "../../../../../../packages/shared/cards/events";
 import { moneyText } from "../../../../../../packages/shared/cards/read";
-import { siteOf } from "../frame/SiteLine";
+import { siteOf } from "../../../../../../packages/shared/cards/card";
+import { textWidth } from "../frame/measure";
 import type { CardLayout, CardSize } from "../view";
 
 export interface EventsLayout extends CardLayout {
@@ -37,15 +38,6 @@ export const sellerOf = ({ price, url }: EventListing): string => price?.source.
 const everySellerSaidOnce = (events: EventListing[]): boolean =>
   events.length > 1 && events.every((listing) => !listing.price && sellerOf(listing) === sellerOf(events[0]!));
 
-let pen: CanvasRenderingContext2D | null | undefined;
-
-function widthOf(text: string): number {
-  pen ??= document.createElement("canvas").getContext("2d");
-  if (!pen) return 0;
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`;
-  return pen.measureText(text).width;
-}
-
 export const size: CardSize<"events", EventsLayout> = ({ events }: EventsCard, room) => {
   const lineShown = events.some(lineText);
   if (events.every(({ category }) => category === "film")) {
@@ -55,7 +47,7 @@ export const size: CardSize<"events", EventsLayout> = ({ events }: EventsCard, r
   }
   const tile = Math.min(LISTING.tile, room);
   const picture = Math.round(tile * LISTING.picturePerWidth);
-  const titleLines = events.some(({ name }) => widthOf(name) > tile - TEXT_SIDES) ? 2 : 1;
+  const titleLines = events.some(({ name }) => (textWidth(name) ?? 0) > tile - TEXT_SIDES) ? 2 : 1;
   const sellerShown = !everySellerSaidOnce(events);
   const height = picture + LISTING.hairline + LISTING.around + titleLines * LINE + (lineShown ? LINE_ABOVE + LINE : 0) + (sellerShown ? LISTING.seller : 0);
   return { form: "listings", tile, picture, titleLines, lineShown, sellerShown, width: room, height };

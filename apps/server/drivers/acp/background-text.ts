@@ -5,7 +5,7 @@ import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authentic
 import { acpRpcError } from "./rpc-error.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
-export const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
+const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
 export const BACKGROUND_TEXT_MAX_CHARS = 200_000;
 const MAX_STDOUT_BYTES = 4_000_000;
 
@@ -18,15 +18,13 @@ export interface AcpOneShotInput {
   env: Record<string, string | undefined>;
   cwd: string;
   prompt: string;
-  /** The model usage is booked to when the session names none. */
   defaultModel: string;
   pickAuthMethod: (methods: Array<{ id?: string }>) => string | null;
   auth: AuthenticateRetryPolicy;
   clientCapabilitiesMeta?: Record<string, unknown>;
   sanitizePromptText?: (text: string, availableCommands: readonly string[], cwd?: string) => string;
-  configure?: (ctx: { request: (method: string, params: unknown, timeoutMs?: number) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
+  configure?: (ctx: { request: (method: string, params: unknown) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
   options?: TextGenerationOptions;
-  timeoutMs?: number;
 }
 
 const REFUSAL = "Tako background text allows no tools, files, terminals or approvals.";
@@ -74,7 +72,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       else resolve(cleaned);
     };
     const abort = () => finish(new Error(`${name} background call aborted`));
-    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`)), input.timeoutMs ?? input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`)), input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
     timer.unref?.();
 
     const send = (message: unknown) => {
@@ -129,7 +127,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
 
     child.stdout.setEncoding("utf8");
     child.stderr.resume();
-    child.on("error", (error) => finish(error instanceof Error ? error : new Error(String(error))));
+    child.on("error", finish);
     child.on("close", (code) => finish(new Error(`${name} background process exited ${code ?? "on a signal"}`)));
     child.stdout.on("data", (chunk: string) => {
       if (settled) return;

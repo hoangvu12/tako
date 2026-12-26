@@ -16,7 +16,6 @@ const ORIGIN = "http://127.0.0.1:11434";
 
 afterEach(() => forgetServedModels());
 
-/** A server speaking the routes this reads, recording what it was asked to create. */
 function ollama(options: { show?: unknown; size?: number; running?: unknown[]; createStatus?: number; gone?: string[] } = {}) {
   const created: Array<{ model: string; from: string; parameters: { num_ctx: number }; stream: boolean }> = [];
   const asked: string[] = [];

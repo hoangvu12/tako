@@ -3,17 +3,8 @@
 // The surfaces still move under the pointer and for a moment after a change (apps/web/src/ambient/shared.tsx).
 
 export const IDLE_AFTER_S = 60;
-/** How often idleness is checked, only while this app is frontmost (anywhere else the surfaces are already still). */
 export const CHECK_MS = 5_000;
 
-/**
- * @param {{ app: { on(event: string, fn: () => void): void, removeListener(event: string, fn: () => void): void },
- *   powerMonitor: { on(event: string, fn: () => void): void, removeListener(event: string, fn: () => void): void,
- *     getSystemIdleState(seconds: number): string },
- *   focused: () => boolean, onChange: (still: boolean) => void,
- *   setTimer?: typeof setInterval, clearTimer?: typeof clearInterval, defer?: (fn: () => void) => void }} deps
- * `focused`: whether one of this app's windows has focus.
- */
 export function watchStill({ app, powerMonitor, focused, onChange, setTimer = setInterval, clearTimer = clearInterval, defer = setImmediate }) {
   let frontmost = focused(), locked = false, asleep = false, idle = false, still = null, check = null;
 
@@ -45,7 +36,6 @@ export function watchStill({ app, powerMonitor, focused, onChange, setTimer = se
   settle();
 
   return {
-    still: () => still === true,
     stop() {
       for (const event of appEvents) app.removeListener(event, refocus);
       for (const [event, fn] of Object.entries(power)) powerMonitor.removeListener(event, fn);

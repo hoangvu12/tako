@@ -1,11 +1,10 @@
 import { CircleCheck, Info, Plane } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { siteIconUrl } from "@/lib/site-icon";
-import { useState } from "react";
 import type { Airport, FlightOffer, Segment } from "../../../../../../packages/shared/cards/flights";
 import { minutesBetween } from "../../../../../../packages/shared/cards/travel";
-import { siteOf } from "../frame/SiteLine";
+import { siteOf } from "../../../../../../packages/shared/cards/card";
+import { SiteIcon } from "../frame/SiteIcon";
 import { clockTime, weekDay } from "../travel/when";
 
 export function durationText(minutes: number): string {
@@ -19,13 +18,9 @@ export const stopsText = (stops: number): string => stops === 0 ? t("cards.fligh
 
 
 export function AirlineMark({ offer, size, className }: { offer: FlightOffer; size: 32 | 40; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  const icon = offer.airlineUrl ? siteIconUrl(siteOf(offer.airlineUrl)) : null;
   return (
     <span style={{ width: size, height: size }} className={cn("flex shrink-0 items-center justify-center overflow-hidden bg-ink/[0.08] shadow-[0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_8%,transparent)]", size === 40 ? "rounded-[6px]" : "rounded-[8px]", className)}>
-      {icon && !failed
-        ? <img src={icon} alt="" decoding="async" draggable={false} onError={() => setFailed(true)} className="size-full bg-white object-cover" />
-        : <Plane size={size / 2} aria-hidden="true" className="text-ink-tertiary" />}
+      <SiteIcon site={offer.airlineUrl && siteOf(offer.airlineUrl)} size={size} missing={Plane} missingSize={size / 2} className="bg-white object-cover shadow-none" />
     </span>
   );
 }

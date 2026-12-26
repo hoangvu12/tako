@@ -28,18 +28,16 @@ function policyDoc(policy) {
   return JSON.stringify({ body, signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` });
 }
 
-for (const repo of ["tako", "takodachi"]) {
-  test(`a newer release is told once, and clicking opens the download page of hoangvu12/${repo}`, async () => {
-    const releaseUrl = `https://github.com/hoangvu12/${repo}/releases`;
-    const { notice, notes, opened } = setup({ current: "0.1.141", install: "desktop", available: true, latest: "0.1.150", releaseUrl });
-    assert.equal(await notice.check(), "0.1.150");
-    assert.equal(await notice.check(), null);
-    assert.equal(notes.length, 1);
-    assert.equal(notes[0].title, "Tako 0.1.150 is available");
-    notes[0].click();
-    assert.deepEqual(opened, [releaseUrl]);
-  });
-}
+test("a newer release is told once, and clicking opens its download page", async () => {
+  const releaseUrl = "https://github.com/hoangvu12/tako/releases";
+  const { notice, notes, opened } = setup({ current: "0.1.141", install: "desktop", available: true, latest: "0.1.150", releaseUrl });
+  assert.equal(await notice.check(), "0.1.150");
+  assert.equal(await notice.check(), null);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].title, "Tako 0.1.150 is available");
+  notes[0].click();
+  assert.deepEqual(opened, [releaseUrl]);
+});
 
 test("nothing is told for an up-to-date app, another install kind or a link off the fork's releases", async () => {
   for (const answer of [
