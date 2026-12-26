@@ -1,10 +1,10 @@
 // Native Codex + production adapter, disposable homes, loopback model only: a mounted MCP server
 // that takes seconds to start must already be callable from the turn's first exec call.
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { messageItem, startFakeResponses } from "./testing/fake-responses.mjs";
 
 const startupDelayMs = Number(process.env.PROBE_MCP_DELAY_MS) || 3000;
 const root = mkdtempSync(join(tmpdir(), "tako-native-mcp-startup-"));
@@ -32,38 +32,16 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 });
 `);
 
-const captures = [];
 const execOutputs = [];
 // Like gpt-6.1-terra in Codex's code mode: list the tools exec can call, then answer.
 const LIST_TOOLS = "text(JSON.stringify(ALL_TOOLS.map((tool) => tool.name)));";
-const server = createServer(async (req, res) => {
-  if (req.method !== "POST") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ models: [] }));
-    return;
-  }
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
-  captures.push(raw);
-  const last = JSON.parse(raw).input?.at(-1);
-  const n = captures.length;
-  let item;
-  if (last?.type === "custom_tool_call_output") {
-    execOutputs.push(JSON.stringify(last.output));
-    item = { id: `msg_${n}`, type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Fixture reply.", annotations: [] }] };
-  } else {
-    item = { id: `ctc_${n}`, type: "custom_tool_call", status: "completed", call_id: `call_${n}`, name: "exec", input: LIST_TOOLS };
-  }
-  res.writeHead(200, { "content-type": "text/event-stream" });
-  for (const event of [
-    { type: "response.created", response: { id: `resp_${n}`, status: "in_progress", output: [] } },
-    { type: "response.output_item.added", output_index: 0, item: item.type === "message" ? { ...item, content: [] } : item },
-    { type: "response.output_item.done", output_index: 0, item },
-    { type: "response.completed", response: { id: `resp_${n}`, status: "completed", output: [item] } },
-  ]) res.write(`data: ${JSON.stringify(event)}\n\n`);
-  res.end();
+const responses = await startFakeResponses((body, n) => {
+  const last = body.input?.at(-1);
+  if (last?.type !== "custom_tool_call_output") return { id: `ctc_${n}`, type: "custom_tool_call", status: "completed", call_id: `call_${n}`, name: "exec", input: LIST_TOOLS };
+  execOutputs.push(JSON.stringify(last.output));
+  return messageItem("Fixture reply.", n);
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const { captures } = responses;
 const results = [];
 let instance;
 try {
@@ -76,7 +54,7 @@ approval_policy="on-request"
 sandbox_mode="workspace-write"
 [model_providers.fixture]
 name="Fixture"
-base_url="http://127.0.0.1:${server.address().port}/v1"
+base_url="${responses.url}"
 wire_api="responses"
 requires_openai_auth=false
 `);
@@ -107,7 +85,7 @@ requires_openai_auth=false
     console.log(JSON.stringify(result));
   }
   writeFileSync(join(root, "results.json"), JSON.stringify({ startupDelayMs, results, requests: captures.length, execOutputs }, null, 2));
-  writeFileSync(join(root, "requests.json"), JSON.stringify(captures.map((raw) => JSON.parse(raw)), null, 2));
+  writeFileSync(join(root, "requests.json"), JSON.stringify(captures.map(({ body }) => body), null, 2));
   for (const result of results) {
     assert.equal(result.serverStatus, "ready");
     assert.equal(result.turnStartAfterServerReady, true, `the ${result.kind} turn started before the MCP server was ready`);
@@ -116,6 +94,5 @@ requires_openai_auth=false
   console.log(`Evidence: ${root}`);
 } finally {
   await instance?.dispose();
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
+  await responses.close();
 }

@@ -1,9 +1,9 @@
 // Native Codex + production adapter, disposable homes, loopback model only.
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { messageItem, startFakeResponses } from "./testing/fake-responses.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "tako-native-sandbox-"));
 process.env.TAKO_DATA_DIR = join(root, "tako");
@@ -12,28 +12,8 @@ console.log(`Evidence: ${root}`);
 const { CodexDriver } = await import("../apps/server/drivers/codex.ts");
 const { recordEvents } = await import("../apps/server/testing/events.ts");
 const { flushNativeLogs } = await import("../apps/server/drivers/native.ts");
-const captures = [];
-const server = createServer(async (req, res) => {
-  if (req.method !== "POST") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ models: [] }));
-    return;
-  }
-  let raw = "";
-  for await (const chunk of req) raw += chunk;
-  captures.push(JSON.parse(raw));
-  const item = { id: `msg_${captures.length}`, type: "message", role: "assistant", status: "completed",
-    content: [{ type: "output_text", text: "Fixture reply.", annotations: [] }] };
-  res.writeHead(200, { "content-type": "text/event-stream" });
-  for (const event of [
-    { type: "response.created", response: { id: `resp_${captures.length}`, status: "in_progress", output: [] } },
-    { type: "response.output_item.added", output_index: 0, item: { ...item, content: [] } },
-    { type: "response.output_item.done", output_index: 0, item },
-    { type: "response.completed", response: { id: `resp_${captures.length}`, status: "completed", output: [item] } },
-  ]) res.write(`data: ${JSON.stringify(event)}\n\n`);
-  res.end();
-});
-await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const responses = await startFakeResponses((_body, n) => messageItem("Fixture reply.", n));
+const { captures } = responses;
 const results = [];
 let instance;
 try {
@@ -55,7 +35,7 @@ exclude_tmpdir_env_var=true
 exclude_slash_tmp=true
 [model_providers.fixture]
 name="Fixture"
-base_url="http://127.0.0.1:${server.address().port}/v1"
+base_url="${responses.url}"
 wire_api="responses"
 requires_openai_auth=false
 `);
@@ -95,6 +75,5 @@ requires_openai_auth=false
   console.log(`Evidence: ${root}`);
 } finally {
   await instance?.dispose();
-  server.closeAllConnections();
-  await new Promise(resolve => server.close(resolve));
+  await responses.close();
 }
