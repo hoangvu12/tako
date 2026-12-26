@@ -1,20 +1,19 @@
 import { CallRefused, type ListedModel, type ModelShelf } from "./contract.ts";
-import { everyPage, type SeenRefusing } from "./models.ts";
+import { everyPage, type SeenFailing } from "./models.ts";
 
 const STANDARD = { group: "Standard", usdPerMinute: 0.075 };
 const ADVANCED = { group: "Advanced", usdPerMinute: 0.163 };
 
 /** deepgram.com/pricing, read 2026-12-26. Its list of models gives no prices. */
 const STANDARD_MODELS = new Set([
-  "claude-haiku-5-5", "claude-haiku-4-5", "gpt-6-luna", "gpt-5.6-luna", "gpt-5.4-mini",
+  "claude-haiku-5-5", "claude-haiku-4-5", "gpt-6-luna", "gpt-5.4-mini",
   "gpt-5.4-nano", "gpt-4.1-mini", "gpt-4o-mini", "gemini-3.8-flash", "gemini-3.6-flash",
   "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash-lite",
   "nvidia/nemotron-3.5-lightning-30b-a3b", "openai/gpt-oss-20b",
 ]);
 const ADVANCED_MODELS = new Set([
-  "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6", "gpt-6.1-terra", "gpt-5.6-terra",
-  "gpt-5.5", "gpt-5.4", "gpt-5.2", "gpt-5.1", "gpt-4.1",
-  "gpt-4o", "gemini-3.1-pro-preview",
+  "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6", "gpt-5.5",
+  "gpt-5.2", "gpt-4.1", "gpt-4o", "gemini-3.1-pro-preview",
 ]);
 const priceOf = (id: string) => STANDARD_MODELS.has(id) ? { price: STANDARD } : ADVANCED_MODELS.has(id) ? { price: ADVANCED } : {};
 
@@ -27,7 +26,14 @@ export const companyOf = (model: string): string | undefined => COMPANIES.find((
 const REASONS_UNLESS_TOLD = /^gpt-(5\.[5-9]|[6-9])/;
 export const reasoningFor = (model: string): { reasoning_mode?: "none" } => REASONS_UNLESS_TOLD.test(model) ? { reasoning_mode: "none" } : {};
 
-const REFUSE_CALLS: SeenRefusing = {};
+const NO_FUNCTION_ASKED = { seen: "2026-12-26", what: "asked for no function within 20 s, and gave no error" };
+const FAIL_CALLS: SeenFailing = {
+  "gpt-5.1": NO_FUNCTION_ASKED,
+  "gpt-5.4": NO_FUNCTION_ASKED,
+  "gpt-5.6-luna": NO_FUNCTION_ASKED,
+  "gpt-5.6-terra": NO_FUNCTION_ASKED,
+  "gpt-6.1-terra": { seen: "2026-12-26", what: 'asked for no function within 20 s, and gave no error; its page at OpenAI says "Tool calling requires the Responses API."' },
+};
 
 export const DEEPGRAM_ANSWERS_WITH = { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", price: STANDARD };
 
@@ -37,7 +43,7 @@ export const deepgramAnswering = (agentUrl: string): ModelShelf => ({
     const listUrl = agentUrl.replace(/^ws/, "http").replace(/converse$/, "settings/think/models");
     const [answer] = await everyPage<{ models?: Array<{ id: string; name: string; provider: string }> }>(listUrl, { authorization: `Token ${key}` }, signal, () => undefined);
     if (!answer?.models) throw new CallRefused("service", "no list in the answer");
-    return answer.models.filter(({ id, provider }) => companyOf(id) === provider && !Object.hasOwn(REFUSE_CALLS, id)).map(({ id, name }) => ({ id, name, ...priceOf(id) }));
+    return answer.models.filter(({ id, provider }) => companyOf(id) === provider && !Object.hasOwn(FAIL_CALLS, id)).map(({ id, name }) => ({ id, name, ...priceOf(id) }));
   },
 });
 

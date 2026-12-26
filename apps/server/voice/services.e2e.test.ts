@@ -159,7 +159,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       "elevenlabs/models/answering": "glm-52", "elevenlabs/models/voice": "eleven_v4_turbo", "elevenlabs/models/hearing": "scribe_v2_realtime",
       "openai/models/answering": "gpt-live-1.2", "openai/models/hearing": "gpt-live-transcribe", "xai/models/answering": "grok-voice-latest",
     });
-    expect(await modelsAt("gemini/models/answering")).toMatchObject({ models: [{ id: "gemini-live-1", name: "Gemini Live 1" }, { id: "gemini-4-live", name: "Gemini 4 Live" }, { id: "gemini-3.8-live", name: "Gemini 3.8 Live" }] });
+    expect(await modelsAt("gemini/models/answering")).toMatchObject({ models: [{ id: "gemini-live-1", name: "Gemini Live 1" }, { id: "gemini-4-live", name: "Gemini 4 Live" }, { id: "gemini-9-live-new", name: "Gemini 9 Live New" }] });
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-3-medical", name: "Nova-3 Medical" }, { id: "nova-2-general", name: "Nova-2 General" }] });
     expect(await modelsAt("deepgram/models/answering")).toMatchObject({ models: [
       { id: "claude-haiku-5-5", price: { group: "Standard", usdPerMinute: 0.075 } }, { id: "gpt-6-luna", name: "GPT-6 Luna", price: { group: "Standard", usdPerMinute: 0.075 } },

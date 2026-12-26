@@ -4,10 +4,10 @@ import { GEMINI_LANGUAGES } from "../languages.ts";
 import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const CALL = ["generateContent", "bidiGenerateContent"];
-/** Two pages of its list: what a call can be held with, and what it cannot (as an account's list had them on 2026-12-26). */
+/** Two pages of its list: what a call can be held with, and what it cannot (as an account's list had them on 2026-12-26, and one it may get). */
 const MODELS = [
   [["gemini-4-live", "Gemini 4 Live", CALL], ["gemini-3.8-flash", "Gemini 3.8 Flash", ["generateContent"]], ["gemini-live-duplex-1", "Gemini Live Duplex 1", CALL], ["gemini-live-1", "Gemini Live 1", CALL]],
-  [["gemini-3.8-live", "Gemini 3.8 Live", CALL], ["gemini-4-live-translate", "Gemini 4 Live Translate", CALL], ["gemini-3.1-flash-live-preview", "Gemini 3.1 Flash Live Preview", CALL]],
+  [["gemini-3.8-live", "Gemini 3.8 Live", CALL], ["gemini-robotics-er-2-streaming-preview", "Gemini Robotics-ER 2 Streaming Preview", CALL], ["gemini-9-live-new", "Gemini 9 Live New", CALL], ["gemini-4-live-translate", "Gemini 4 Live Translate", CALL], ["gemini-3.1-flash-live-preview", "Gemini 3.1 Flash Live Preview", CALL]],
 ] as const;
 const TAKE_WORDS = ["models/gemini-live-1", "models/gemini-4-live"];
 

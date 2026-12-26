@@ -12,6 +12,7 @@ const ANSWERING_MODELS = [
   { provider: "anthropic", id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
   { provider: "open_ai", id: "gpt-6-luna", name: "GPT-6 Luna" },
   { provider: "open_ai", id: "gpt-5.5", name: "GPT-5.5" },
+  { provider: "open_ai", id: "gpt-5.4", name: "GPT-5.4" },
   { provider: "open_ai", id: "gpt-9-new", name: "GPT-9 New" },
   { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b", name: "Nemotron 3.5 Lightning" },
 ];
