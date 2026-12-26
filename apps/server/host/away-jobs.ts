@@ -17,7 +17,6 @@ import { jobTitle, type JobLines, type JobNeeds } from "./job-lines.ts";
 
 const POLL_MS = 1_000;
 const TIMEOUT_MS = 5_000;
-const OLDER_APP = "No such device link route.";
 
 const change = z.object({ id: z.string().min(1), text: z.string().min(1), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional() });
 const needs = z.object({ state: z.enum(["needs-answer", "needs-ok"]), at: z.object({ botId: z.string(), threadId: z.string(), messageId: z.string() }) });
@@ -101,7 +100,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (error.status >= 500) return;
       if (job.stopNotTold) return coordinator.stopTold(job.id);
-      await coordinator.mirror(job.id, failed(job, error.message === OLDER_APP ? `${link.devices().find((one) => one.id === device)?.name ?? "That device"} runs an older version of Tako: update it there.` : error.message));
+      await coordinator.mirror(job.id, failed(job, error.message));
     }
     lines.sync(coordinator.node(job.id)!);
   }

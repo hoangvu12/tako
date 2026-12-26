@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { TakoAvatar } from "../Avatar";
 import { usePrefersReducedMotion } from "../mascot-clock";
 
-export function TourTako({ look }: { look: "laptop" | "book" }) {
+export function TourTako({ look }: { look: "laptop" | "book" | "mic" }) {
   return <TakoAvatar color="plum" size={84} look={look} state="working" />;
 }
 

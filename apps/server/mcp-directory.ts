@@ -1,3 +1,4 @@
+import { isRecord } from "../../packages/shared/json.ts";
 type Json = Record<string, unknown>;
 
 export interface CatalogTool {
@@ -27,10 +28,6 @@ const AREAS_CHARS = 2_000;
 const ABOUT_CHARS = 400;
 export const INSTRUCTIONS_CHARS = 2_000;
 const QUERY_CHARS = 1_000;
-
-function isRecord(value: unknown): value is Json {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
 
 export function isDirectoryTool(name: unknown): boolean {
   return typeof name === "string" && DIRECTORY_TOOLS.has(name);
@@ -418,7 +415,6 @@ export interface DirectoryContext {
 }
 
 export interface DirectoryOptions {
-  ranker?: ToolRanker;
   withheld?: Iterable<string>;
   check?: (tool: CatalogTool, args: Json) => readonly string[] | undefined;
 }
@@ -426,20 +422,14 @@ export interface DirectoryOptions {
 export class ToolDirectory {
   readonly tools: readonly CatalogTool[];
   private readonly index = new Map<string, CatalogTool>();
-  private readonly ranker: ToolRanker;
   private readonly withheld: ReadonlySet<string>;
   private readonly check: DirectoryOptions["check"];
 
   constructor(tools: readonly CatalogTool[], options: DirectoryOptions = {}) {
     for (const tool of tools) if (!this.index.has(tool.name)) this.index.set(tool.name, tool);
     this.tools = [...this.index.values()];
-    this.ranker = options.ranker ?? bm25Ranker;
     this.withheld = new Set([...(options.withheld ?? [])].filter((name) => !this.index.has(name)));
     this.check = options.check;
-  }
-
-  has(name: string): boolean {
-    return this.index.has(name);
   }
 
   listed(context: DirectoryContext): Json[] {
@@ -496,7 +486,7 @@ export class ToolDirectory {
       return guidance(`${SEARCH_TOOL} needs { "query": "a few words", "limit"?: a number from 1 to ${SEARCH_LIMIT_MAX} }. Say what you want to do, for example "list payments".`);
     }
     const limit = Math.min(SEARCH_LIMIT_MAX, Math.max(1, Math.floor((rawLimit as number | undefined) ?? SEARCH_LIMIT_DEFAULT)));
-    const found = await this.ranker(query, this.tools, limit);
+    const found = await bm25Ranker(query, this.tools, limit);
     const matches = found.slice(0, limit).filter((tool) => this.index.get(tool.name) === tool).map((tool) => {
       const annotations = isRecord(tool.annotations) ? tool.annotations : {};
       return {

@@ -190,5 +190,3 @@ export function createTurnSends(deps: TurnSendsDeps) {
     },
   };
 }
-
-export type TurnSends = ReturnType<typeof createTurnSends>;

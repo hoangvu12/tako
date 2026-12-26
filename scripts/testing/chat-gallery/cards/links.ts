@@ -52,6 +52,7 @@ export const links: LinksCard[] = [
     { ...TRAVELER, note: "Where to stay and eat, and what to do, in one guide." },
     { ...LISBOA_CARD, note: "The official tourist pass. Worth it if you ride transit and visit a few museums." },
   ),
+  card(TRAIN, TIDE, KITCHENS, MAPS),
   card(TRAIN, KEEPER, { url: NETS.url, unread: true }, { ...TIMETABLE, picture: KITCHENS.picture, amount: 12 }, HARBOUR),
   card(TRAIN, TIDE, KITCHENS, MAPS, KEEPER, NETS, TIMETABLE),
   card(HARBOUR, PARCELS, { ...TIMETABLE, picture: TIDE.picture, amount: 1299 }, KEEPER, { url: NETS.url, unread: true }, { ...KITCHENS, amount: 18.5 }, EARTH_TREKKERS, TRAVELER, LISBOA_CARD),

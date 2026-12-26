@@ -8,10 +8,11 @@ export type FunnelStep = BeatId;
 export interface FunnelFacts {
   aiFound?: boolean;
   skillsFound?: boolean;
+  voiceMissing?: boolean;
 }
 
 export function funnelSteps(facts: FunnelFacts): FunnelStep[] {
-  const shown: Record<FunnelStep, boolean> = { welcome: true, ai: !facts.aiFound, skills: facts.skillsFound === true };
+  const shown: Record<FunnelStep, boolean> = { welcome: true, ai: !facts.aiFound, voice: facts.voiceMissing === true, skills: facts.skillsFound === true };
   return FUNNEL_STEPS.filter((step) => shown[step]);
 }
 

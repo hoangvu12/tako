@@ -4,6 +4,7 @@ import { Info, Maximize2, Minus, Plus, Shrink, X, type GlyphIcon } from "@/icons
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { textWidth } from "../frame/measure";
 import { BOX_SURFACE, TILE_SURFACE } from "../frame/Shell";
 import { cameraFitting, GROUP_WITHIN, grouped, leastZoom, MOST_ZOOM, onScreen, overlaps, type Camera, type Insets, type LatLon, type Point, type Rect, type Size } from "./geo";
 import type { Ground } from "./ground";
@@ -36,14 +37,7 @@ const PRESSABLE = cn("cursor-pointer transition-colors duration-[120ms] hover:bg
 const TOUCH_SIZED = "touch:after:absolute touch:after:-inset-1.5";
 const TOUCH_SIZED_PIN = "touch:after:absolute touch:after:-inset-[9px]";
 
-let pen: CanvasRenderingContext2D | null | undefined;
-
-function widthOf(text: string): number {
-  pen ??= document.createElement("canvas").getContext("2d");
-  if (!pen) return text.length * 7;
-  pen.font = `${LABEL.font} ${getComputedStyle(document.body).fontFamily}`;
-  return pen.measureText(text).width;
-}
+const widthOf = (text: string): number => textWidth(text, LABEL.font) ?? text.length * 7;
 
 function useWindowSize(on: boolean): Size | undefined {
   const [size, setSize] = useState<Size>();

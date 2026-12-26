@@ -14,7 +14,6 @@ export interface BotFilesDeps {
   scratchRoot: string;
   bots(): ReadonlyArray<{ id: string; name: string }>;
   chatOwning(botId: string, chatId: string): { title: string; lastUsedAt: number; folderInUse: boolean } | null;
-  listingWaitMs?: number;
   now?: () => number;
 }
 
@@ -83,7 +82,7 @@ export function createBotFiles(deps: BotFilesDeps) {
   const ownRoot = join(deps.dataDir, "workspaces");
   const knownBytes = (bot: BotFiles) => total(bot.chats.map((chat) => ({ bytes: chat.contents?.bytes ?? 0 }))) + (bot.ownFolder?.bytes ?? 0);
 
-  async function report(waitMs = deps.listingWaitMs ?? LISTING_WAIT_MS): Promise<BotFilesReport> {
+  async function report(waitMs = LISTING_WAIT_MS): Promise<BotFilesReport> {
     const names = new Map(deps.bots().map((bot) => [bot.id, bot.name]));
     const botIds = [...new Set([...names.keys(), ...await idFolders(chatsRoot)])].filter((id) => ID.test(id));
     const found = await Promise.all(botIds.map(async (botId) => ({

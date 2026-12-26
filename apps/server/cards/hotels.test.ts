@@ -1,5 +1,8 @@
 import { expect, it } from "vite-plus/test";
-import { hotelsMaker } from "./hotels.ts";
+import { hotels } from "../../../packages/shared/cards/hotels.ts";
+import { cardGivenByBot } from "./maker.ts";
+
+const hotelsMaker = cardGivenByBot(hotels);
 
 const SOURCE = { name: "stay.example", url: "https://stay.example/lisbon", read_at: "2026-12-25T19:40:00Z" };
 const source = { name: "stay.example", url: "https://stay.example/lisbon", readAt: Date.UTC(2026, 11, 25, 19, 40) };

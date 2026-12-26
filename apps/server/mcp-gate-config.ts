@@ -94,7 +94,6 @@ function callTimeoutEnv(source: NodeJS.ProcessEnv | Record<string, string | unde
 
 export interface StdioServerOptions {
   nodeEnv?: Record<string, string>;
-  execPath?: string;
   sourceEnv?: NodeJS.ProcessEnv | Record<string, string | undefined>;
   directory?: { name: string; toolScope?: ToolScope };
   configEnvName?: string;
@@ -124,7 +123,7 @@ export function mcpStdioServer(server: unknown, options: StdioServerOptions = {}
     ...(options.apps ? { [REMOTE_MCP_APPS_ENV]: JSON.stringify(options.apps) } : {}),
   };
   return {
-    command: options.execPath ?? process.execPath,
+    command: process.execPath,
     args: [SPAWNED_PROXIES.mcpRemote, ...(options.configEnvName ? ["--config-env", options.configEnvName] : [])],
     env: {
       ...options.nodeEnv,
@@ -145,7 +144,6 @@ export function gateServer(input: {
   budget: number;
   toolScope?: ToolScope;
   nodeEnv?: Record<string, string>;
-  execPath?: string;
   configEnvName?: string;
   directory?: boolean;
   sourceEnv?: NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -165,7 +163,6 @@ export function gateServer(input: {
   const directory = input.directory === true && remote;
   const proxyOptions = {
     nodeEnv: input.nodeEnv,
-    execPath: input.execPath,
     sourceEnv: input.sourceEnv,
     ...(directory ? { directory: { name, ...(scoped ? { toolScope: parsed.scope } : {}) } } : {}),
     ...(apps && remote ? { apps } : {}),
@@ -196,7 +193,7 @@ export function gateServer(input: {
     throw new Error("Invalid private MCP gate configuration.");
   }
   return {
-    command: input.execPath ?? process.execPath,
+    command: process.execPath,
     args: [SPAWNED_PROXIES.mcpGate, ...(input.configEnvName ? ["--config-env", input.configEnvName] : [])],
     env: {
       ...input.nodeEnv,

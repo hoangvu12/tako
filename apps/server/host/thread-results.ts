@@ -23,23 +23,21 @@ export const openedOnItself = (bot: BotRecord, task: TaskRecord) => task.openedB
 
 const QUIET_BEFORE_LOST_MS = 5_000;
 
-const db = () => conversationsDb();
-
 const lastRecorded = (threadId: string) =>
-  (db().prepare("SELECT message_id FROM thread_results WHERE thread_id = ? ORDER BY at DESC, rowid DESC LIMIT 1").get(threadId) as { message_id: string } | undefined)?.message_id;
+  (conversationsDb().prepare("SELECT message_id FROM thread_results WHERE thread_id = ? ORDER BY at DESC, rowid DESC LIMIT 1").get(threadId) as { message_id: string } | undefined)?.message_id;
 
 function record(botId: string, threadId: string, parentThreadId: string, outcome: ThreadOutcome, origin?: WorkOrigin): boolean {
-  const added = db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+  const added = conversationsDb().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(threadId, outcome.messageId, botId, parentThreadId, outcome.ok ? 1 : 0, outcome.result, origin ? JSON.stringify(origin) : null, Date.now());
   return added.changes > 0;
 }
 
 const markOwed = (botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin) =>
-  void db().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at, delivered_at) VALUES (?, ?, ?, ?, 1, '', ?, ?, ?)")
+  void conversationsDb().prepare("INSERT OR IGNORE INTO thread_results (thread_id, message_id, bot_id, parent_thread, ok, result, origin, at, delivered_at) VALUES (?, ?, ?, ?, 1, '', ?, ?, ?)")
     .run(threadId, NOTHING_DELIVERED, botId, parentThreadId, JSON.stringify(origin), Date.now(), Date.now());
 
 const markDelivered = (threadId: string, messageId: string) =>
-  void db().prepare("UPDATE thread_results SET delivered_at = ? WHERE thread_id = ? AND message_id = ? AND delivered_at IS NULL").run(Date.now(), threadId, messageId);
+  void conversationsDb().prepare("UPDATE thread_results SET delivered_at = ? WHERE thread_id = ? AND message_id = ? AND delivered_at IS NULL").run(Date.now(), threadId, messageId);
 
 export function createThreadResults(deps: ThreadResultsDeps) {
   const { store } = deps;
@@ -114,7 +112,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   }
 
   function replayUndelivered(): void {
-    const rows = db().prepare("SELECT thread_id, message_id, bot_id, parent_thread, ok, result, origin FROM thread_results WHERE delivered_at IS NULL ORDER BY at").all() as Array<{ thread_id: string; message_id: string; bot_id: string; parent_thread: string; ok: number; result: string; origin: string | null }>;
+    const rows = conversationsDb().prepare("SELECT thread_id, message_id, bot_id, parent_thread, ok, result, origin FROM thread_results WHERE delivered_at IS NULL ORDER BY at").all() as Array<{ thread_id: string; message_id: string; bot_id: string; parent_thread: string; ok: number; result: string; origin: string | null }>;
     for (const row of rows) {
       const bot = store.bot(row.bot_id);
       const task = bot && store.taskByThread(row.bot_id, row.thread_id);

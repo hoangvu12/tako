@@ -7,7 +7,8 @@ import type { Place, PlacesCard } from "../../../../../../packages/shared/cards/
 import type { TakoColor } from "../../../../../../packages/shared/wire";
 import { Fact, Facts } from "../frame/Facts";
 import { Photo } from "../frame/Photo";
-import { Score, reviewsText } from "../frame/Score";
+import { reviewsText } from "../frame/rating";
+import { Score } from "../frame/Score";
 import { CardRoot, TILE_SURFACE } from "../frame/Shell";
 import { SourceLine } from "../frame/SourceLine";
 import { Strip } from "../frame/Strip";

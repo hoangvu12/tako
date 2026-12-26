@@ -85,7 +85,6 @@ function textOf(value: unknown, depth = 0): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (Array.isArray(value)) return value.map((item) => textOf(item, depth + 1)).filter(Boolean).join("\n");
-  if (typeof value !== "object") return "";
   const fields = value as Record<string, unknown>;
   const exit = fields.exitCode ?? fields.exit_code;
   const said = TEXT_KEYS.map((key) => textOf(fields[key], depth + 1)).find((text) => text.trim()) ?? "";

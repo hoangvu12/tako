@@ -1,8 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { Hotel, HotelsCard } from "../../../../../../packages/shared/cards/hotels";
 import { ordinaryWidth, PAIR_GAP } from "../frame/layout";
-import { BOOK_ROW } from "../travel/BookButton";
-import { ITEM_ROW, itemRowPhoto } from "../travel/ItemRow";
+import { BOOK_ROW, ITEM_ROW, itemRowPhoto } from "../travel/rows";
 import { shortMoney } from "../travel/money";
 import { arePricesOld, REFRESH_ROOM } from "../travel/prices";
 import type { CardLayout, CardSize } from "../view";

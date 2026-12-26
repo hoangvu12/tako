@@ -4,6 +4,8 @@ import type { HandoffView } from "../coordinator.ts";
 import { PEER_MESSAGE_MAX } from "../peer-brief.ts";
 import { peerName } from "../peer-roster.ts";
 import { AUTHORITY } from "../provenance-label.ts";
+import { ended } from "./bot-jobs.ts";
+import { clip } from "./text-clip.ts";
 import { composeRestart } from "../runtime/envelope.ts";
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { BotRecord, Message } from "../store.ts";
@@ -19,7 +21,6 @@ const STATUS_WORDS: Record<HandoffView["status"], string> = {
   resume: "wrapping up", completed: "completed", failed: "failed", cancelled: "cancelled",
 };
 const statusWord = (node: HandoffView) => node.question ? "waiting on a question" : STATUS_WORDS[node.status];
-const SETTLED = new Set<HandoffView["status"]>(["completed", "failed", "cancelled"]);
 
 export type AssignmentView = "messages" | "activity";
 export type ControlResult = { status: number; text?: string; error?: string };
@@ -37,11 +38,9 @@ export interface AssignmentControlDeps {
 type Asker = { sender: BotRecord; threadId: string };
 
 export function delegatedBy(node: HandoffView, asker: { botId: string }, nodeOf: (id: string) => HandoffView | undefined): "requester" | "above" | undefined {
-  const seen = new Set<string>();
   let up = node.parentId ? nodeOf(node.parentId) : undefined;
-  for (let depth = 0; up && !seen.has(up.id); depth++) {
+  for (let depth = 0; up; depth++) {
     if (up.botId === asker.botId) return depth === 0 ? "requester" : "above";
-    seen.add(up.id);
     up = up.parentId ? nodeOf(up.parentId) : undefined;
   }
   return undefined;
@@ -49,20 +48,19 @@ export function delegatedBy(node: HandoffView, asker: { botId: string }, nodeOf:
 
 function rowLine(row: Message, position: number, view: AssignmentView, helper: string): string | null {
   const said = row.text?.trim() ?? "";
-  const clipped = (text: string) => text.length <= ITEM_MAX_CHARS ? text : `${text.slice(0, ITEM_MAX_CHARS - 1)}…`;
   if (row.kind === "text" && said) {
     const who = row.role === "user" ? row.peerAsk ? `@${peerName(row.peerAsk.name)}` : "person" : `@${peerName(row.from?.name ?? helper)}`;
-    return `[${position}] ${who}: ${clipped(said)}`;
+    return `[${position}] ${who}: ${clip(said, ITEM_MAX_CHARS)}`;
   }
   if (view === "messages") return null;
   if (row.kind === "activity" && row.tool) {
     const output = row.tool.output?.trim();
-    return `[${position}] step: ${row.tool.name}${row.tool.ok === false ? " (failed)" : ""}${output ? `\n${clipped(output)}` : ""}`;
+    return `[${position}] step: ${row.tool.name}${row.tool.ok === false ? " (failed)" : ""}${output ? `\n${clip(output, ITEM_MAX_CHARS)}` : ""}`;
   }
   if (row.card) {
     const asked = [row.card.title, row.card.subtitle].filter(Boolean).join(": ");
     const outcome = row.card.answeredText !== undefined ? `answered: ${row.card.answeredText}` : row.card.answered ? String(row.card.answered) : "waiting";
-    return `[${position}] card: ${clipped(asked)} (${outcome})`;
+    return `[${position}] card: ${clip(asked, ITEM_MAX_CHARS)} (${outcome})`;
   }
   return null;
 }
@@ -138,9 +136,8 @@ export function createAssignmentControl(deps: AssignmentControlDeps) {
     if (!("node" in found)) return found;
     const { node, by, helper } = found;
     const who = `@${peerName(helper)}`;
-    if (SETTLED.has(node.status)) return { status: 200, text: `${node.id} (${who}) already ${node.status}: it keeps its result, and there is nothing to stop.` };
-    const given = input.reason?.trim() || undefined;
-    deps.cancel(node.id, given ?? `Cancelled by @${peerName(asker.sender.name)}`, { kind: "bot", botId: asker.sender.id, name: asker.sender.name }, by === "requester");
+    if (ended(node)) return { status: 200, text: `${node.id} (${who}) already ${node.status}: it keeps its result, and there is nothing to stop.` };
+    deps.cancel(node.id, input.reason ?? `Cancelled by @${peerName(asker.sender.name)}`, { kind: "bot", botId: asker.sender.id, name: asker.sender.name }, by === "requester");
     const parent = node.parentId ? deps.node(node.parentId) : undefined;
     const after = by === "requester" ? "Nothing comes back from it." : `@${peerName(deps.name(parent?.botId ?? "") ?? "its requester")}, which handed it out, hears it was stopped.`;
     return { status: 200, text: `Cancelled ${node.id} (${who}): its running and queued turns, the subagents it opened and its own hand-offs are stopped. ${after}` };

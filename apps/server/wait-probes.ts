@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { resolveTarget } from "./browser/egress/gate.ts";
-import { addressClass, ownAddresses } from "./browser/egress/policy.ts";
+import { addressClass, ownAddresses } from "../desktop/egress-addresses.mjs";
 
 export interface FileStamp {
   size: number;
@@ -97,12 +97,11 @@ const NAMED_ENTITIES: Record<string, string> = {
   lt: "<",
   gt: ">",
   quot: '"',
-  "#39": "'",
   nbsp: " ",
 };
 
 function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+|#39);/gi, (whole, body: string) => {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, body: string) => {
     const named = NAMED_ENTITIES[body.toLowerCase()];
     if (named !== undefined) return named;
     if (body[0] !== "#") return whole;

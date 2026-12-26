@@ -1,7 +1,6 @@
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 
 export type GoalLeadTurn = {
-  token: symbol;
   turnId?: string;
   assistantItems: string[];
   /** A timed-out provider may still emit: keep swallowing until its real completion arrives. */
@@ -49,7 +48,7 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
         return undefined;
       }
       const pending = candidates.findLast((turn) => !turn.turnId && !turn.discard);
-      if (pending && !pending.turnId) {
+      if (pending) {
         pending.turnId = event.turnId;
         return pending;
       }
@@ -60,7 +59,7 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
   }
 
   function begin(threadId: string): GoalLeadTurn {
-    const turn: GoalLeadTurn = { token: Symbol("goal-coordinator-turn"), assistantItems: [], discard: false };
+    const turn: GoalLeadTurn = { assistantItems: [], discard: false };
     add(threadId, turn);
     return turn;
   }

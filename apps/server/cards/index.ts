@@ -1,11 +1,11 @@
 import { CARD_KINDS, isCardKind, type CardKind } from "../../../packages/shared/cards/card.ts";
 import type { CardOf, ChatCard } from "../../../packages/shared/cards/index.ts";
-import { carsMaker } from "./cars.ts";
-import { eventsMaker } from "./events.ts";
-import { flightsMaker } from "./flights.ts";
-import { hotelsMaker } from "./hotels.ts";
+import { cars } from "../../../packages/shared/cards/cars.ts";
+import { events } from "../../../packages/shared/cards/events.ts";
+import { flights } from "../../../packages/shared/cards/flights.ts";
+import { hotels } from "../../../packages/shared/cards/hotels.ts";
 import { linksMaker } from "./links.ts";
-import type { CardMaker, MadeCard } from "./maker.ts";
+import { cardGivenByBot, type CardMaker, type MadeCard } from "./maker.ts";
 import { placesMaker } from "./places.ts";
 import { shoppingMaker } from "./shopping.ts";
 import { weatherMaker } from "./weather.ts";
@@ -16,11 +16,11 @@ const MAKERS: { [Kind in CardKind]: CardMaker<CardOf<Kind>> } = {
   x: xMaker,
   shopping: shoppingMaker,
   places: placesMaker,
-  hotels: hotelsMaker,
-  flights: flightsMaker,
-  cars: carsMaker,
+  hotels: cardGivenByBot(hotels),
+  flights: cardGivenByBot(flights),
+  cars: cardGivenByBot(cars),
   weather: weatherMaker,
-  events: eventsMaker,
+  events: cardGivenByBot(events),
 };
 
 export async function makeCard({ kind, fields, ...beside }: Record<string, unknown>): Promise<MadeCard<ChatCard>> {

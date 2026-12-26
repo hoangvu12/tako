@@ -12,9 +12,10 @@ const DRAG_STARTS_AFTER = 4;
 
 type Side = "left" | "right";
 
-export function Strip({ label, scrollStep, arrows = "flush", arrowCentreY, fade = { clear: 12, solid: 52 }, children }: {
+export function Strip({ label, scrollStep, gap = 12, arrows = "flush", arrowCentreY, fade = { clear: 12, solid: 52 }, children }: {
   label: string;
-  scrollStep: number | "mostOfStrip";
+  scrollStep: number;
+  gap?: number;
   arrows?: keyof typeof ARROWS;
   arrowCentreY: number;
   fade?: { clear: number; solid: number };
@@ -50,29 +51,28 @@ export function Strip({ label, scrollStep, arrows = "flush", arrowCentreY, fade 
   const arrow = (side: Side) => {
     const back = (side === "left") !== more.rtl;
     const Icon = side === "left" ? ChevronLeft : ChevronRight;
-    const step = scrollStep === "mostOfStrip" ? track.current!.clientWidth * 0.8 : scrollStep;
     const release = (button: HTMLButtonElement) => { if (!button.matches(":hover, :focus-visible")) setHeld(undefined); };
     return (more[side] || held === side) && (
       <button type="button" aria-label={t(back ? "cards.strip.back" : "cards.strip.more")} aria-disabled={!more[side]}
-        onClick={() => track.current!.scrollBy({ left: side === "left" ? -step : step })}
+        onClick={() => track.current!.scrollBy({ left: side === "left" ? -scrollStep : scrollStep })}
         onPointerEnter={() => setHeld(side)} onFocus={() => setHeld(side)}
         onPointerLeave={(event) => release(event.currentTarget)} onBlur={(event) => release(event.currentTarget)}
         style={{ width: size, height: size, top: arrowCentreY - size / 2, [side]: inset }}
-        className={cn("absolute flex cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] aria-disabled:cursor-default",
-          more[side] ? "touch:opacity-100 group-focus-within/strip:opacity-100 group-hover/strip:opacity-100" : "touch:opacity-40 group-focus-within/strip:opacity-40 group-hover/strip:opacity-40", BOX_SURFACE)}>
+        className={cn("absolute flex touch:hidden cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] aria-disabled:cursor-default",
+          more[side] ? "group-focus-within/strip:opacity-100 group-hover/strip:opacity-100" : "group-focus-within/strip:opacity-40 group-hover/strip:opacity-40", BOX_SURFACE)}>
         <Icon size={icon} aria-hidden="true" />
       </button>
     );
   };
   return (
     <div className="group/strip relative flow-root">
-      <ul ref={track} role="list" aria-label={label} onScroll={read} style={{ maskImage: mask }}
+      <ul ref={track} role="list" aria-label={label} onScroll={read} style={{ maskImage: mask, gap }}
         onPointerDown={(event) => { drag.current = { x: event.clientX, down: event.pointerType === "mouse" && event.button === 0, moved: false }; }}
         onPointerMove={dragTo}
         onPointerUp={() => { drag.current.down = false; }}
         onPointerCancel={() => { drag.current.down = false; }}
         onClickCapture={(event) => { if (drag.current.moved) event.stopPropagation(); }}
-        className="-mx-3 -mb-3 -mt-2 flex gap-3 overflow-x-auto scroll-smooth px-3 pb-3 pt-2 [scrollbar-width:none] motion-reduce:scroll-auto">
+        className="-mx-3 -mb-3 -mt-2 flex overflow-x-auto scroll-smooth px-3 pb-3 pt-2 [scrollbar-width:none] motion-reduce:scroll-auto">
         {children}
       </ul>
       {arrow("left")}{arrow("right")}

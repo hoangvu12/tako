@@ -58,8 +58,7 @@ export function parseLoginFields(body: Record<string, unknown>, options: { passw
   const password = body.password;
   if (username !== undefined && typeof username !== "string") return { ok: false, error: "username must be text" };
   if (password !== undefined && typeof password !== "string") return { ok: false, error: LOGIN_ERRORS.password };
-  if (options.passwordRequired && !password) return { ok: false, error: LOGIN_ERRORS.password };
-  if (password !== undefined && !password) return { ok: false, error: LOGIN_ERRORS.password };
+  if (password === undefined ? options.passwordRequired : !password) return { ok: false, error: LOGIN_ERRORS.password };
   if ((username?.length ?? 0) > LOGIN_FIELD_MAX || (password?.length ?? 0) > LOGIN_FIELD_MAX) return { ok: false, error: LOGIN_ERRORS.long };
   return { ok: true, value: { ...(username === undefined ? {} : { username: username.trim() }), ...(password === undefined ? {} : { password }) } };
 }
@@ -74,7 +73,7 @@ function parseBots(value: unknown, exists: (id: string) => boolean, saved: Login
   return { ok: true, value: [...new Set(value as string[])] };
 }
 
-function isJson(req: { headers: Record<string, string | string[] | undefined> }): boolean {
+export function isJson(req: { headers: Record<string, string | string[] | undefined> }): boolean {
   return String(req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase() === "application/json";
 }
 
@@ -96,7 +95,7 @@ export function createLoginRoutes(deps: LoginRouteDeps, sealer: CardSealer): Rou
       const opened = await unseal(await readBody(req, 16_384), auth, "onepassword.connect", [], ["token"]);
       if (!opened.ok) return json(res, opened.status, opened.body);
       const body = opened.body;
-      const token = body && typeof body === "object" && typeof body.token === "string" ? body.token.trim() : "";
+      const token = typeof body.token === "string" ? body.token.trim() : "";
       if (!token || token.length > 8192 || /\s/u.test(token)) return json(res, 400, { error: LOGIN_ERRORS.token });
       if (!token.startsWith("ops_")) return json(res, 400, { error: LOGIN_ERRORS.notServiceAccount });
       try { return json(res, 200, { onePassword: await deps.onePassword.connect(token) }); }

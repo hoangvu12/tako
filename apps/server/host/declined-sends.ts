@@ -1,7 +1,7 @@
 import { declinedSendRefusal, type SendRow } from "../../../packages/shared/declined-sends.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import { EMAIL_INTERNAL_MCP_PATH } from "../email/host.ts";
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 export function internalSend(path: string, body: unknown): { tool: string; args: unknown } | null {
   if (!isRecord(body)) return null;

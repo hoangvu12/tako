@@ -1,4 +1,4 @@
-type Card = { requestId?: string; answered?: string; answeredText?: string; dismissed?: boolean; autoApplied?: boolean; answeredBy?: { kind: string; person?: string } };
+export type Card = { requestId?: string; answered?: string; answeredText?: string; dismissed?: boolean; autoApplied?: boolean; answeredBy?: { kind: string; person?: string } };
 
 /** The harness's own settlements (dismissed, unavailable, a bot's change applied on its own, or a question a bot decided)
  * carry nobody's words. */

@@ -1,3 +1,5 @@
+import { isNarrow } from "../frame/layout";
+import { textWidth } from "../frame/measure";
 import type { CardLayout, CardSize } from "../view";
 
 export interface LinksLayout extends CardLayout {
@@ -5,21 +7,16 @@ export interface LinksLayout extends CardLayout {
   noteLines: number;
 }
 
-export const ONE = { widest: 354, narrowest: 220, height: 72 };
-export const TILE = { width: 240, picture: 126, gap: 10, plain: 187, aroundNote: 199, noteLine: 20, noteWidth: 212, fewestNoteLines: 2, mostNoteLines: 3, most: 5 };
+export const ONE = { widest: 354, height: 72 };
+export const TILE = { width: 240, gap: 10, plain: 187, aroundNote: 199, noteLine: 20, noteWidth: 212, fewestNoteLines: 2, mostNoteLines: 3, most: 3 };
 export const ROWS = { width: 520, row: 64, gap: 8, more: 38, folded: 4 };
 const BESIDE_STRIP = 82;
 
-let pen: CanvasRenderingContext2D | null | undefined;
-
 function linesOf(note: string): number {
-  pen ??= document.createElement("canvas").getContext("2d");
-  if (!pen) return 1;
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`;
-  const space = pen.measureText(" ").width;
+  const space = textWidth(" ") ?? 0;
   let lines = 1, used = 0;
   for (const word of note.split(" ")) {
-    const width = pen.measureText(word).width;
+    const width = textWidth(word) ?? 0;
     if (used > 0 && used + space + width > TILE.noteWidth) { lines += 1; used = width; }
     else used += (used > 0 ? space : 0) + width;
   }
@@ -28,7 +25,7 @@ function linesOf(note: string): number {
 
 export const size: CardSize<"links", LinksLayout> = ({ links }, room) => {
   if (links.length === 1) {
-    return { form: "one", noteLines: 0, width: Math.max(0, Math.min(ONE.widest, room, Math.max(room / 2, Math.min(ONE.narrowest, room - BESIDE_STRIP)))), height: ONE.height };
+    return { form: "one", noteLines: 0, width: Math.min(ONE.widest, isNarrow(room) ? room : room / 2), height: ONE.height };
   }
   if (links.length <= TILE.most) {
     const notes = links.flatMap(({ note }) => (note ? [linesOf(note)] : []));
@@ -36,9 +33,10 @@ export const size: CardSize<"links", LinksLayout> = ({ links }, room) => {
     const all = links.length * TILE.width + (links.length - 1) * TILE.gap;
     return {
       form: "tiles", noteLines,
-      width: Math.min(all, Math.max(room - BESIDE_STRIP, Math.min(room, TILE.width))),
+      width: Math.min(all, isNarrow(room) ? room : room - BESIDE_STRIP),
       height: noteLines ? TILE.aroundNote + noteLines * TILE.noteLine : TILE.plain,
     };
   }
-  return { form: "rows", noteLines: 0, width: Math.min(ROWS.width, room), height: ROWS.folded * (ROWS.row + ROWS.gap) + ROWS.more };
+  const shown = Math.min(links.length, ROWS.folded);
+  return { form: "rows", noteLines: 0, width: Math.min(ROWS.width, room), height: shown * ROWS.row + (shown - 1) * ROWS.gap + (links.length > shown ? ROWS.gap + ROWS.more : 0) };
 };

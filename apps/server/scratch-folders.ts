@@ -54,11 +54,10 @@ export function withScratchFolders(instance: ProviderInstance, root: string = sc
 
 export interface ScratchSweep {
   root?: string;
-  now?: number;
   conversationExists(botId: string, threadId: string): boolean;
 }
 
-export function sweepScratchFolders({ root = scratchRoot(), now = Date.now(), conversationExists }: ScratchSweep): string[] {
+export function sweepScratchFolders({ root = scratchRoot(), conversationExists }: ScratchSweep): string[] {
   const removed: string[] = [];
   if (!ownRoot(root)) return removed;
   const folders = (dir: string) => {
@@ -69,7 +68,7 @@ export function sweepScratchFolders({ root = scratchRoot(), now = Date.now(), co
     for (const threadId of folders(botDir)) {
       const dir = join(botDir, threadId);
       try {
-        if (conversationExists(botId, threadId) && now - lstatSync(dir).mtimeMs < SCRATCH_IDLE_MS) continue;
+        if (conversationExists(botId, threadId) && Date.now() - lstatSync(dir).mtimeMs < SCRATCH_IDLE_MS) continue;
         rmSync(dir, { recursive: true, force: true });
         removed.push(dir);
       } catch {}

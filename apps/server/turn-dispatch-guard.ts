@@ -113,7 +113,7 @@ export class PendingTurnCancellations {
   readonly #ttlMs: number;
 
   constructor(ttlMs = 30_000) {
-    this.#ttlMs = Math.max(1, Math.floor(ttlMs));
+    this.#ttlMs = ttlMs;
   }
 
   mark(threadId: string, ownerId: string): void {
@@ -147,11 +147,6 @@ export class PendingTurnCancellations {
         const waiters = this.#clearWaitersByThread.get(threadId) ?? new Set<() => void>();
         waiters.add(resolve);
         this.#clearWaitersByThread.set(threadId, waiters);
-        if (!this.has(threadId)) {
-          waiters.delete(resolve);
-          if (waiters.size === 0) this.#clearWaitersByThread.delete(threadId);
-          resolve();
-        }
       });
     }
   }

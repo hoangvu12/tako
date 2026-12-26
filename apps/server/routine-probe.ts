@@ -15,11 +15,11 @@ export const PROBES_FILE = "routine-probes.json";
 const KEY_PREFIX = "prb-";
 const EXCERPT = 6_000;
 const FEED_ITEMS = 30;
-const PENDING_MS = 3 * 60 * 60_000;
+export const PENDING_MS = 3 * 60 * 60_000;
 const LAST_KEPT = 2_000;
 export const STUCK_AFTER = 3;
 const RETRY_FIRST_MS = 15 * 60_000;
-const RETRY_MAX_MS = 4 * 60 * 60_000;
+export const RETRY_MAX_MS = 4 * 60 * 60_000;
 export const SCRIPT_RETRY_MS = 15_000;
 const PASSING = new Set(["network", "timeout", "provider_down", "rate_limit"]);
 const passingScriptError = (error: string) => !error.startsWith("The script ran longer than") && PASSING.has(failureOf(error).reason);
@@ -39,8 +39,6 @@ interface Kept {
   value: string;
   seen?: string[];
   price?: string;
-  at: number;
-  failing?: true;
   fails?: number;
   retryAt?: number;
   trouble?: string;
@@ -153,7 +151,7 @@ export interface RoutineProbesDeps {
 export function createRoutineProbes(deps: RoutineProbesDeps) {
   const file = join(deps.dataDir, PROBES_FILE);
   const now = deps.now ?? Date.now;
-  const fetchPage = deps.fetch ?? ((url: string) => fetchPublicPage(url));
+  const fetchPage = deps.fetch ?? fetchPublicPage;
   let state: Record<string, Kept> = {};
   try {
     const value = JSON.parse(readFileSync(file, "utf8")) as unknown;
@@ -231,7 +229,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const reading = { at: now(), value: sha(output), last: output };
       const unanswered = Object.keys(before?.pending ?? {});
       state[routine.id] = !unanswered.length ? { url, kind, ...reading } : {
-        ...(before!.url === url && before!.value ? before! : { url, kind, value: sha(""), at: now() }),
+        ...(before!.url === url && before!.value ? before! : { url, kind, value: sha("") }),
         pending: Object.fromEntries(unanswered.map((key) => [key, reading])),
       };
       save();
@@ -251,15 +249,15 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const reading = await read(routine, probe, context.dryRun === true);
       if (probe.kind === "script" && probe.post) {
         const post = "error" in reading ? { error: reading.error } : "asleep" in reading ? "" : scriptPost(reading.text!);
-        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
-        if (!post) { kept.at = now(); keep(); return {}; }
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
+        if (!post) { keep(); return {}; }
         const key = `${KEY_PREFIX}${randomUUID()}`;
         kept.pending = { [key]: { at: now(), value: "" } };
         keep();
         return { run: { key, prompt: routine.prompt, post } };
       }
       if ("error" in reading && probe.kind === "apps") {
-        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
         const key = `${KEY_PREFIX}${randomUUID()}`;
         kept.pending = { [key]: { at: now(), value: kept.value } };
         keep();
@@ -267,31 +265,30 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       }
       if ("error" in reading) {
         const sentence = `Couldn't check ${where(probe)}: ${reading.error}`;
-        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
         const fails = (kept.fails ?? 0) + 1;
-        Object.assign(kept, { fails, failing: true as const, trouble: sentence }, fails >= STUCK_AFTER ? { retryAt: now() + Math.min(RETRY_FIRST_MS * 2 ** (fails - STUCK_AFTER), RETRY_MAX_MS) } : {});
+        Object.assign(kept, { fails, trouble: sentence }, fails >= STUCK_AFTER ? { retryAt: now() + Math.min(RETRY_FIRST_MS * 2 ** (fails - STUCK_AFTER), RETRY_MAX_MS) } : {});
         keep();
         if (fails === STUCK_AFTER && !context.dryRun) deps.failed?.(routine, sentence, fails);
         return { trouble: sentence };
       }
-      if (kept) for (const field of ["failing", "fails", "retryAt", "trouble"] as const) delete kept[field];
+      if (kept) for (const field of ["fails", "retryAt", "trouble"] as const) delete kept[field];
       if ("asleep" in reading) {
-        if (kept) { kept.at = now(); keep(); }
+        if (kept) keep();
         return {};
       }
       const last = probe.kind === "apps" ? reading.text : probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
       const seen = reading.items?.map((item) => item.id);
       if ((!kept || !kept.value) && !reading.wake) {
-        entries[routine.id] = { url: from, kind: probe.kind, value: reading.value, at: now(), ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
+        entries[routine.id] = { url: from, kind: probe.kind, value: reading.value, ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
         keep();
         return {};
       }
-      kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+      kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "" };
       const fresh = reading.items?.filter((item) => !kept!.seen?.includes(item.id)) ?? [];
       const nothing = probe.kind === "apps" && reading.text === "";
       const changed = !nothing && (reading.wake || (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value));
       if (!changed) {
-        kept.at = now();
         if (nothing) Object.assign(kept, { value: reading.value, last: "" });
         if (seen) kept.seen = seen;
         keep();

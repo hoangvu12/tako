@@ -1,13 +1,6 @@
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 
-export interface RoutineRequestReceipt {
-  requestId: string;
-  messageId: string;
-  botId: string;
-  threadId: string;
-  action: RoutineRequestOperation["action"];
-  fingerprintVersion: 1;
-  fingerprint: string;
+export interface RoutineRequestReceipt extends RoutineRequestCommit {
   resultId: string;
   appliedAt: number;
 }

@@ -16,8 +16,8 @@ export interface SelfTestChecks {
 const within = <T>(work: Promise<T>, ms: number, fallback: T) =>
   Promise.race([work.catch(() => fallback), new Promise<T>(resolve => { const t = setTimeout(() => resolve(fallback), ms); t.unref?.(); })]);
 
-export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult | null, options: { now?: () => number; timeoutMs?: number } = {}): Promise<SelfTestResult> {
-  const timeoutMs = options.timeoutMs ?? 45_000, now = options.now ?? Date.now;
+export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult | null, options: { now?: () => number } = {}): Promise<SelfTestResult> {
+  const timeoutMs = 45_000, now = options.now ?? Date.now;
   const [health, browser, connectors] = await Promise.all([
     within(Promise.resolve().then(() => checks.health()), timeoutMs, false),
     checks.browser ? within(checks.browser(), timeoutMs, false as boolean | null) : Promise.resolve(null),
@@ -37,7 +37,7 @@ function regressedSince(before: SelfTestResult | null, name: string, result: Che
 
 export const SELFTEST_MARK = "tako-selftest-page";
 
-export function browserPageCheck(binary: () => Promise<string | null>, options: { args?: string[]; timeoutMs?: number } = {}): () => Promise<boolean | null> {
+export function browserPageCheck(binary: () => Promise<string | null>, options: { args?: string[] } = {}): () => Promise<boolean | null> {
   return async () => {
     const path = await binary().catch(() => null);
     if (!path) return null;
@@ -46,7 +46,7 @@ export function browserPageCheck(binary: () => Promise<string | null>, options: 
       const page = `data:text/html,<title>ok</title><p>${SELFTEST_MARK}</p>`;
       return await new Promise<boolean>(resolve => {
         const child = spawn(path, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${profile}`, ...(options.args ?? []), "--dump-dom", page],
-          { stdio: ["ignore", "pipe", "ignore"], timeout: options.timeoutMs ?? 30_000 });
+          { stdio: ["ignore", "pipe", "ignore"], timeout: 30_000 });
         let out = "";
         child.stdout.on("data", (chunk: Buffer) => { out = (out + chunk.toString("utf8")).slice(-65_536); });
         child.once("error", () => resolve(false));

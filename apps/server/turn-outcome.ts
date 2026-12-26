@@ -6,6 +6,7 @@ import { buildTurnDigest, digestTools } from "./digest.ts";
 import { unwrappedCommand } from "./drivers/codex-commands.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
 import { turnActed } from "./drivers/provider-failover.ts";
+import { oneLine } from "./host/text-clip.ts";
 import type { TurnEvidence } from "./runtime/types.ts";
 import type { Message } from "./store.ts";
 
@@ -76,7 +77,7 @@ export function stoppedTurnOutcome(input: {
   turnId?: string;
   said?: string;
 }): string {
-  const parts = [sentence(clip(input.reason, REASON_CHARS))];
+  const parts = [sentence(oneLine(input.reason, REASON_CHARS))];
   if (input.turnId) {
     const digest = buildTurnDigest({
       turnId: input.turnId, botId: "", threadId: "", at: 0, durationMs: 0,
@@ -157,16 +158,11 @@ export function turnEvidence(rows: readonly Message[]): TurnEvidence {
   const errors = tools.filter((row) => row.tool!.ok === false).map((row) => {
     const tool = row.tool!;
     const output = tool.itemId && typeof tool.output === "string" ? tool.output.split("\n").find((line) => line.trim()) : undefined;
-    return clip(output ? `${tool.name}: ${output}` : tool.name, ERROR_CHARS);
+    return oneLine(output ? `${tool.name}: ${output}` : tool.name, ERROR_CHARS);
   }).slice(-ERRORS_KEPT);
   const okToolCalls = tools.filter((row) => row.tool!.ok !== false && row.tool!.itemId !== undefined).length;
   const outward = outwardActions(rows);
   return { toolCalls: tools.filter((row) => row.tool!.itemId !== undefined).length, okToolCalls, errors, ...(outward.length ? { outward } : {}) };
-}
-
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
 function sentence(text: string): string {
@@ -183,11 +179,11 @@ export function cutTurnProgress(rows: readonly Message[]): string[] {
     const tool = row.tool!;
     const detail = [tool.summary, tool.input].find((text): text is string => typeof text === "string" && text.trim() !== "");
     const state = tool.ok === false ? "failed" : tool.ok === true ? "done" : "cut off, may not have finished";
-    return `${tool.label ?? tool.name}${detail ? ` (${clip(detail, STEP_DETAIL_CHARS)})` : ""}: ${state}`;
+    return `${tool.label ?? tool.name}${detail ? ` (${oneLine(detail, STEP_DETAIL_CHARS)})` : ""}: ${state}`;
   });
   const shown = steps.slice(-PROGRESS_STEPS);
   const lines = steps.length > shown.length ? [`${steps.length - shown.length} earlier steps`, ...shown] : shown;
   const said = rows.findLast((row) => row.role === "bot" && row.kind === "text" && typeof row.text === "string" && row.text.trim() !== "");
-  if (said?.text) lines.push(`its last words: "${clip(said.text, LAST_WORDS_CHARS)}"`);
+  if (said?.text) lines.push(`its last words: "${oneLine(said.text, LAST_WORDS_CHARS)}"`);
   return lines;
 }

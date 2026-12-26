@@ -5,7 +5,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import type { Rating } from "../../../../../../packages/shared/cards/card";
 import type { Place } from "../../../../../../packages/shared/cards/places";
 import { openStateAt, type OpenState } from "../../../../../../packages/shared/cards/places-hours";
-import { scoreText } from "../frame/Score";
+import { scoreText } from "../frame/rating";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;

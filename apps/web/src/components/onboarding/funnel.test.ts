@@ -30,6 +30,14 @@ describe("the funnel's steps", () => {
     expect(funnelSteps({ aiFound: true, skillsFound: true })).toEqual(["welcome", "skills"]);
     expect(funnelSteps({ skillsFound: false })).toEqual(["welcome", "ai"]);
   });
+
+  it("asks about a voice after the AI and before the skills, on a computer with no voice yet", () => {
+    const steps = funnelSteps({ voiceMissing: true, skillsFound: true });
+    expect(steps).toEqual(["welcome", "ai", "voice", "skills"]);
+    expect(nextStep(steps, "ai")).toBe("voice");
+    expect(previousStep(steps, "skills")).toBe("voice");
+    expect(funnelSteps({ aiFound: true, voiceMissing: true })).toEqual(["welcome", "voice"]);
+  });
 });
 
 describe("the AI grid", () => {
