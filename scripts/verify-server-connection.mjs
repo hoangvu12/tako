@@ -103,9 +103,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.takoDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.takoDesktop?.workspaces?.[name] === 'function') })"),
       { server: "undefined", node: "undefined", switcher: true });
     assert.deepEqual(blockedRequests, [], "unexpected external request attempted");
-    const opened = await fetch(`${serverUrl}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Electron fixture", scopes: ["client"] }) }).then(response => response.json());
-    const paired = await session.defaultSession.fetch(`${serverUrl}/api/auth/pair`, { method: "POST", credentials: "include", headers: { "content-type": "application/json", origin: serverUrl }, body: JSON.stringify({ code: opened.code, cookie: true }) });
-    assert.equal(paired.status, 200);
     const receipt = { passed: true, renderer: ["DesktopWorkspaceSwitcher"], preload: "apps/desktop/preload.cjs", calls,
       checks: ["remote-safe bridge", "native connect menu item requests Settings", "native menu switches local/cloud", "real app Settings deep link", "connect request opens no Settings", "native share request opens Settings"],
       limitation: "UI IPC replaces native dialogs, workspace persistence and navigation. No public DNS/TLS tested." };

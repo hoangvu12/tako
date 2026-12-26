@@ -8,7 +8,6 @@ import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR, FILE_MAX_BYTES, saveNamedAttachment } from "./attachments.ts";
 import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation } from "./cloud-chat-merge.ts";
 import { threadHeads, threadRowNumbers, threadRowsFrom } from "./message-db.ts";
-import { ownerStamp, unstamped, type CloudOwner } from "./cloud-owner-lines.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
 import type { BotRecord, Message, Store, TaskPatch, TaskRecord } from "./store.ts";
@@ -157,16 +156,11 @@ const sentSchema = z.object({
 export interface CloudSendChatsDeps {
   store: ChatStore & Pick<Store, "patchMessage" | "taskByThread" | "patchTask"> & { bots: BotRecord[] };
   dataDir: string;
-  owner?(auth: RequestAuth): CloudOwner | null;
-  /** Lines of a conversation it held became its owner's: whatever remembers who wrote in it looks again. */
-  stamped?(threadId: string): void;
+  owner?(auth: RequestAuth): boolean;
   /** A model this server runs, and an approval level it lets a conversation on that model have. */
   instanceExists?(id: string): boolean;
   approvalSupported?(selection: ModelSelection, mode: ApprovalMode): boolean;
   bot?: string;
-  /** This Cloud's owner's person key, as their lines here carry it: a bot moving into a team tells the team whose lines
-   * become the mover's. */
-  ownerKey?: string;
 }
 
 const botOf = (store: Pick<ChatStore, "bots">, threadId: string) =>
@@ -204,27 +198,6 @@ export function inOrder(path: readonly string[], after: string | null, ids: read
   return { holds: true, at: last };
 }
 
-const idsSchema = z.object({
-  v: z.literal(1),
-  conversations: z.array(z.object({ threadId: z.string().regex(/^[\w-]{1,200}$/u), ids: z.array(z.string().max(200)).max(VERIFY_IDS) })).max(200),
-}).refine((body) => body.conversations.reduce((sum, entry) => sum + entry.ids.length, 0) <= 2 * VERIFY_IDS);
-
-export function stampHeld(store: CloudSendChatsDeps["store"], conversations: ReadonlyArray<{ threadId: string; ids: readonly string[] }>, owner: CloudOwner): { stamped: number; threads: string[] } {
-  let stamped = 0;
-  const threads = new Set<string>();
-  for (const { threadId, ids } of conversations) {
-    if (!botOf(store, threadId)) continue;
-    const named = new Set(ids);
-    for (const row of store.messagesFor(threadId)) {
-      const stamp = named.has(row.id) ? ownerStamp(row, owner) : null;
-      if (!stamp || !store.patchMessage(threadId, row.id, stamp)) continue;
-      stamped++;
-      threads.add(threadId);
-    }
-  }
-  return { stamped, threads: [...threads] };
-}
-
 const verifySchema = z.object({
   v: z.literal(1),
   conversations: z.array(z.object({
@@ -238,10 +211,8 @@ export function verifyChats(store: ChatStore, conversations: z.infer<typeof veri
   return conversations.map(({ threadId, ids, path }) => {
     const rows = store.messagesFor(threadId);
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const bot = Boolean(botOf(store, threadId));
     const visible = path ? activePath(rows, store.activeLeaf(threadId)).map((row) => row.id) : [];
     return { threadId, missing: (ids ?? []).filter((id) => !byId.has(id)),
-      unstamped: bot ? (ids ?? []).filter((id) => { const row = byId.get(id); return row !== undefined && unstamped(row); }).length : 0,
       ...(path ? { path: { ...inOrder(visible, path.after, path.ids), ...(path.last ? { leaf: visible.at(-1) ?? null, length: visible.length } : {}) } } : {}) };
   });
 }
@@ -252,7 +223,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
   const { store } = deps;
   if (path === PREFIX && method === "GET") {
     const heads = deps.bot ? chatHeads(store.bots.filter((bot) => bot.id === deps.bot)) : chatHeads(store.bots);
-    json(res, 200, { v: 1, dataDir: deps.dataDir, ...(deps.bot && deps.ownerKey ? { owner: deps.ownerKey } : {}), conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),
+    json(res, 200, { v: 1, dataDir: deps.dataDir, conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),
       ...(url.searchParams.get("attachments") === "1" ? { attachments: await attachmentSizes(store, deps.dataDir, heads) } : {}) });
     return true;
   }
@@ -274,16 +245,6 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
     const parsed = verifySchema.safeParse(await readBody(req, 2 * 1024 * 1024));
     if (!parsed.success) { json(res, 400, { error: `send { v: 1, conversations: [{ threadId, ids, path }] }, at most ${VERIFY_IDS} ids of each` }); return true; }
     json(res, 200, { v: 1, conversations: verifyChats(store, parsed.data.conversations) });
-    return true;
-  }
-  if (path === `${PREFIX}/owner` && method === "POST") {
-    const owner = deps.owner?.(auth) ?? null;
-    if (!owner) { json(res, 403, { error: "Only the other computer's owner can say which of its lines are theirs." }); return true; }
-    const parsed = idsSchema.safeParse(await readBody(req, 2 * 1024 * 1024));
-    if (!parsed.success) { json(res, 400, { error: `send { v: 1, conversations: [{ threadId, ids }] }, at most ${VERIFY_IDS} ids of each` }); return true; }
-    const { stamped, threads } = stampHeld(store, parsed.data.conversations, owner);
-    for (const threadId of threads) deps.stamped?.(threadId);
-    json(res, 200, { v: 1, stamped });
     return true;
   }
   if (path === `${PREFIX}/rows` && method === "GET") {
@@ -340,7 +301,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
       for (const task of bot.tasks ?? []) if (task.busy) busy.add(task.threadId);
     }
     const result = addSentChats(store, deps.dataDir, parsed.data.dataDir, parsed.data.conversations as unknown as SentConversation[],
-      { busy: (threadId) => busy.has(threadId), owner: deps.owner?.(auth) ?? null });
+      { busy: (threadId) => busy.has(threadId) });
     json(res, 200, result);
     return true;
   }

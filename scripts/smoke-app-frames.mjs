@@ -84,7 +84,6 @@ const PROBE = `<!DOCTYPE html>
   const img = document.getElementById("img");
   out.imageLoaded = img.complete && img.naturalWidth > 0;
   parent.postMessage({ probe: out }, "*");
-  // Last, the frame navigates itself, by a link and by location.
   setTimeout(() => { document.getElementById("self").click(); }, 200);
   setTimeout(() => { location.href = "SINK/location"; }, 600);
 })();

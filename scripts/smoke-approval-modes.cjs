@@ -7,7 +7,6 @@ const { randomUUID, createHash } = require("node:crypto");
 const { mkdtempSync, mkdirSync, copyFileSync, chmodSync, writeFileSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, resolve } = require("node:path");
-const { createServer } = require("node:net");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createTrustedApprovalModeCoordinator } = require("../apps/desktop/approval-trusted-mode.cjs");
@@ -17,15 +16,6 @@ const home = mkdtempSync(join(tmpdir(), "tako-approval-smoke-"));
 app.setPath("userData", join(home, "electron"));
 let child;
 let logs = "";
-
-async function freePort() {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const port = server.address().port;
-  await new Promise((done) => server.close(done));
-  return port;
-}
 
 async function until(check) {
   const deadline = Date.now() + 30_000;
@@ -38,6 +28,7 @@ async function until(check) {
 }
 
 app.whenReady().then(async () => {
+  const { freePort } = await import("../apps/desktop/server-port.mjs");
   const port = await freePort();
   let webhookPort = await freePort();
   while (webhookPort === port) webhookPort = await freePort();

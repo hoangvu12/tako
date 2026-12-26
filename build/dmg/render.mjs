@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { parse } from "yaml";
 import { C, opaquePng72, renderPixels, scene } from "../art/pixel-scene.mjs";
 
 // dmg-builder (electron-builder 26.15.3) sets the Finder window frame to the background's size, title bar included,
@@ -9,10 +10,9 @@ const W = 600;
 const VISIBLE = 360;
 const BLEED = 32;
 const H = VISIBLE + BLEED;
-// icon centres and size must match dmg.contents and dmg.iconSize in build/electron-builder.yml
-const APP = { x: 160, y: 168 };
-const APPLICATIONS = { x: 440, y: 168 };
-const ICON = 112;
+const { dmg } = parse(readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8"));
+const [APP, APPLICATIONS] = dmg.contents;
+const ICON = dmg.iconSize;
 
 /** a standard install window: a flat light neutral, the two icons, one pixel arrow between them, nothing else */
 export function plain() {

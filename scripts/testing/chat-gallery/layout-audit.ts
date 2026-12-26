@@ -307,9 +307,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     }
   }
 
-  // 8. text contrast against what is painted behind it
   const behind = (element: Element) => {
-    let fill = { r: 255, g: 255, b: 255, a: 0 };
     const layers: Array<{ r: number; g: number; b: number; a: number }> = [];
     for (let node: Element | null = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
@@ -318,7 +316,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       if (color && color.a > 0) { layers.push(color); if (color.a >= 1) break; }
     }
     if (!layers.length) return null;
-    fill = { ...layers.pop()!, a: 1 };
+    let fill = { ...layers.pop()!, a: 1 };
     for (const layer of layers.reverse()) fill = { r: layer.r * layer.a + fill.r * (1 - layer.a), g: layer.g * layer.a + fill.g * (1 - layer.a), b: layer.b * layer.a + fill.b * (1 - layer.a), a: 1 };
     return fill;
   };
