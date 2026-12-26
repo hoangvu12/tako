@@ -2544,6 +2544,25 @@ describe("harness HTTP API", () => {
     }
   });
 
+  it("offers every effort level Claude takes, and a bot keeps the one picked", async () => {
+    const levels = ["low", "medium", "high", "xhigh", "max"];
+    const instances = (await api("GET", "/api/instances")).body.instances;
+    const claude = instances.find((instance: { instanceId: string }) => instance.instanceId === "claude");
+    expect(claude.capabilities.effortLevels).toEqual(levels);
+    const selection = { instanceId: claude.instanceId, model: claude.models.default };
+    const { bot } = (await api("POST", "/api/bots", { modelSelection: selection })).body;
+    try {
+      for (const effort of levels) {
+        const picked = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { ...selection, effort } });
+        expect(picked.status, effort).toBe(200);
+        const { bots } = (await api("GET", "/api/bots")).body;
+        expect(bots.find((one: { id: string }) => one.id === bot.id).modelSelection).toEqual({ ...selection, effort });
+      }
+    } finally {
+      await api("DELETE", `/api/bots/${bot.id}`);
+    }
+  });
+
   it("updates a paired bot's model, persists it, broadcasts it, and clears effort", async () => {
     const instances = (await api("GET", "/api/instances")).body.instances;
     const claude = instances.find((instance: { instanceId: string }) => instance.instanceId === "claude");
