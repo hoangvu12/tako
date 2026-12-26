@@ -3988,7 +3988,7 @@ const proactive = createProactive({ store, registry,
   reads: createConnectedReads({ accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), mayRead: (...asked) => appsHost.mayRead(...asked), read: (asked) => appsHost.runRead(asked) }),
   dataDir: DATA_DIR, routines: () => routines, timeZone: personZone.zone, decide: (row) => appendDecision(DATA_DIR, row), stale: shouldIgnoreProviderEvent, release: (threadId) => watchdog.setWaitingOnHuman(threadId, false) }); quietNow = (kind) => routineNewsHeld(kind, proactive.prefs.get().quiet, localMinute(Date.now(), personZone.zone()));
 const checkIn = createCheckIn({
-  file: join(DATA_DIR, "check-in.json"), store, looks: proactive.looks, owner: () => proactiveOwner(store), mainThread: botMainThread,
+  file: join(DATA_DIR, "check-in.json"), store, looks: proactive.looks, owner: () => (homeElsewhere(home?.home() ?? null, deviceLink.id) ? null : proactiveOwner(store)), mainThread: botMainThread,
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId),
   timeZone: personZone.zone, quiet: () => proactive.prefs.get().quiet, language: threadLanguage,
   promptBlocks: () => [proactive.prefs.block(), proactive.commitments.block()].filter(Boolean),
@@ -9224,7 +9224,7 @@ ROUTES.push(createUsageRoutes({
     return bot ? { botId: bot.id, botName: bot.name, model: bot.modelSelection.model, driverKind: registry.get(bot.modelSelection.instanceId)?.driverKind ?? "" } : null;
   },
 }), createSpendRoutes({ spend, allowance: routineHost.allowance, botName: (id) => store.bot(id)?.name, mayChangeCaps: ownerOrAdmin, routine: (id) => routines?.routineById(id) }));
-ROUTES.push(createCheckInRoutes({ checkIn, mayChange: ownerOrAdmin }));
+ROUTES.push(createCheckInRoutes({ checkIn, runOnHome: homeVaults.runOnHome, mayChange: ownerOrAdmin }));
 ROUTES.push(createThreadModelRoutes({
   bot: (id) => store.bot(id),
   busy: (botId, threadId) => threadBusy(botId, threadId),
