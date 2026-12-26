@@ -72,7 +72,6 @@
   "apps/server/routes/bot-messages-apps.test.ts": {"markup": 2},
   "apps/server/routes/bot-messages.test.ts": {"spy": 1},
   "apps/server/routes/bot-patch.test.ts": {"fake": 1},
-  "apps/server/routes/computer-usage.test.ts": {"fake": 1},
   "apps/server/routes/computers.test.ts": {"fake": 1},
   "apps/server/routes/instances.test.ts": {"spy": 1},
   "apps/server/routes/internal-mcp.test.ts": {"spy": 1},

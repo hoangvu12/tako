@@ -3,20 +3,6 @@ import { captureOutsideHumanControl, type PrivateScreenFrame } from "./private-s
 export type ScreenCapture = () => Promise<{ png: string; format: string }>;
 type Surface = "browser" | "computer";
 
-const TURN_FRAME_LIMIT = 64;
-const turnFrames = new Map<string, { frame: PrivateScreenFrame; at: number }>();
-
-export function rememberTurnFrame(resource: string | undefined, frame: PrivateScreenFrame, at = Date.now()): void {
-  if (!resource) return;
-  turnFrames.delete(resource);
-  turnFrames.set(resource, { frame, at });
-  if (turnFrames.size > TURN_FRAME_LIMIT) turnFrames.delete(turnFrames.keys().next().value!);
-}
-
-export function latestTurnFrame(resource: string): { frame: PrivateScreenFrame; at: number } | undefined {
-  return turnFrames.get(resource);
-}
-
 export function createScreenFrameSource(input: {
   captures: { computer?: ScreenCapture; browser?: ScreenCapture };
   control: () => { held: boolean; revision: number };

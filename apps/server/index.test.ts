@@ -4541,29 +4541,6 @@ describe("harness HTTP API", () => {
     expect(missing.status).toBe(404);
   });
 
-  it("answers the daily snapshot's computer counts from the real VPS inventory", async () => {
-    let botId = "";
-    try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "" } })).status).toBe(200);
-      const none = await fetch(`${BASE}/api/computers/usage`);
-      expect(none.status).toBe(200);
-      expect(none.headers.get("cache-control")).toBe("private, no-store");
-      expect(await none.json()).toEqual({ cloudComputers: 0 });
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
-      const before = (await api("GET", "/api/computers/usage")).body.cloudComputers;
-      const bot = (await api("POST", "/api/bots")).body.bot;
-      botId = bot.id;
-      expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {})).body.ready).toBe(true);
-      const counted = await fetch(`${BASE}/api/computers/usage`);
-      expect(counted.status).toBe(200);
-      expect(counted.headers.get("cache-control")).toBe("private, no-store");
-      expect(await counted.json()).toEqual({ cloudComputers: before + 1 });
-    } finally {
-      if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } });
-    }
-  });
-
   it("saves config keys write-only and reports booleans", async () => {
     expect((await api("PUT", "/api/config", { opencodeGo: { apiKey: "" } })).status).toBe(200);
     expect((await api("GET", "/api/config")).body.opencodeGo).toMatchObject({ configured: false });

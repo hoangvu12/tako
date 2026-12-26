@@ -26,8 +26,6 @@ export const COMPUTERS: readonly Action[] = [
   action("computer-host.list", "GET /api/computers", "See the added computers", {}, { risk: "everyday" }),
   action("egress", "GET /api/computer/egress", "See whether traffic goes through this computer", {}, { risk: "everyday" }),
   action("egress.set", "PUT /api/computer/egress", "Route bots' traffic through this computer", { enabled: z.boolean().optional(), blockedSitesEnabled: z.boolean().optional() }, { risk: "approval" }),
-  action("computer.frames", "GET /api/computers/frames", "See computers with live thumbnails", { have: z.string().optional() }, { risk: "everyday" }),
-  action("computer.usage", "GET /api/computers/usage", "Count cloud computers", {}, { risk: "everyday" }),
   action("config.set-browser-feature", "PATCH /api/config", "Turn the built-in browser on or off for everyone", { features: z.strictObject({ browser: z.boolean() }) }, { risk: "approval", asksOnlyWhen: (input) => (input.features as { browser?: boolean } | undefined)?.browser === true }),
   action("config.set-browser-egress", "PATCH /api/config", "Let bots' browsers open sites on this server and the local network", { browserEngine: z.strictObject({ egress: z.strictObject({ localNetwork: z.boolean() }) }) }, { risk: "approval" }),
   action("browser-engine.install", "POST /api/browser-engine/install", "Install the browser engine", {}, { risk: "borderline" }),

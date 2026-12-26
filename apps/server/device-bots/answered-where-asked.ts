@@ -128,7 +128,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "the list is shared by its own module, frames and use are this device's",
     routes: [
-      "GET /api/computers", "POST /api/computers", "DELETE /api/computers/([a-f0-9]{12})", "GET /api/computers/frames", "GET /api/computers/usage",
+      "GET /api/computers", "POST /api/computers", "DELETE /api/computers/([a-f0-9]{12})",
     ],
   },
   {

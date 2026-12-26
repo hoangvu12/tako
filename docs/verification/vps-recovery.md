@@ -41,7 +41,7 @@ desktop is healthy. They require no real VPS, Docker daemon, provider key, or li
 ## Shared desktops and VPS-only routines
 
 ```sh
-pnpm exec vp test run apps/server/shared-computer.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/shared-computer-fixture.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts apps/server/routes/computers.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
 ```
 
