@@ -82,7 +82,8 @@ export interface WorkspaceRestoreResult {
   leftBehind?: WorkspaceLeftBehind;
   clientState?: WorkspaceBackupClientState;
 }
-export type LastWorkspaceRestore = WorkspaceRestoreResult & { restored: true; id: string };
+/** `pathsRewritten`: the source data folder was rewritten in text too, by the restore or by repairMovedWorkspacePaths. */
+export type LastWorkspaceRestore = WorkspaceRestoreResult & { restored: true; id: string; pathsRewritten?: true };
 
 function excluded(name: string): boolean {
   return EXCLUDED.has(name) || isSafetyCopy(name) || excludedWorkspaceAuthPath(name) || name.startsWith(`${SERVER_LEASE_NAME}.`) || name.startsWith("box-create-requests.lock.") || /^perm-[A-Za-z0-9_-]+\.sock$/.test(name);
@@ -150,6 +151,9 @@ function writeJson(path: string, value: unknown): void {
   const text = JSON.stringify(value);
   if (Buffer.byteLength(text) > MAX_METADATA_BYTES) throw new Error("Workspace backup metadata exceeds the size limit.");
   writeFileAtomic(path, text, { mode: 0o600 });
+}
+function privateMetadata(manifest: Manifest): WorkspaceBackupPrivateMetadata {
+  return { summary: manifest.summary, clientState: manifest.clientState };
 }
 function assertLocalAuthOutsideSnapshot(dataDir: string): void {
   const configPath = join(dataDir, "config.json");
@@ -292,6 +296,7 @@ export async function createWorkspaceBackup(dataDir: string, options: CreateWork
 }
 
 export async function createWorkspaceBackupSnapshot(dataDir: string, options: CreateWorkspaceBackupOptions, jobId?: string): Promise<CreatedWorkspaceBackup> {
+  if (Object.hasOwn(options, "credentials")) throw new Error("Workspace backups do not transfer credentials.");
   assertLocalAuthOutsideSnapshot(dataDir);
   flushDeferredSaves();
   const salt = randomBytes(16);
@@ -326,7 +331,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       for (const name of readdirSync(directory).sort()) {
         if (!prefix && excluded(name)) continue;
         const path = prefix ? `${prefix}/${name}` : name;
-        if (omittedFromWorkspaceBackup(path)) continue;
+        if (excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path)) continue;
         // Reject noncanonical spellings: a case-sensitive host must not export auth paths active on Windows/Mac.
         if (forbiddenArchivePath(path)) throw new Error("A workspace filename conflicts with a protected authentication or runtime path.");
         if (!validRelative(path)) throw new Error(`Cannot back up a name that cannot be restored on every supported platform, such as one with ":" or "\\", a trailing dot or space, or a Windows device name like CON or AUX; rename it first: ${path}`);
@@ -451,6 +456,7 @@ function validateManifest(value: unknown): Manifest {
     value.sourceDataDir === posix.parse(value.sourceDataDir).root || value.sourceDataDir === win32.parse(value.sourceDataDir).root ||
     value.sourceDataDir.replaceAll("\\", "/").split("/").some((part) => part === "." || part === "..") ||
     Object.keys(value).some((key) => !["summary", "sourceDataDir", "clientState", "entries"].includes(key)) ||
+    !record(value.clientState) || !Object.values(value.clientState).every((item) => typeof item === "string") ||
     !Array.isArray(value.entries) || value.entries.length > MAX_WORKSPACE_BACKUP_FILES) throw new Error("Invalid or unsupported workspace backup metadata.");
   if (!validClientState(value.clientState)) throw new Error("Invalid or oversized workspace client preferences.");
   if (!validSummaryStats(value.summary)) throw new Error("Invalid workspace backup summary.");
@@ -613,7 +619,7 @@ export function readStagedWorkspaceBackup(dataDir: string, id: string): Workspac
   const ready = privateJson(join(directory, "ready.json"));
   if (!record(ready) || ready.id !== id) throw new Error("This workspace backup is not ready to restore.");
   const manifest = validateManifest(privateJson(join(directory, "staged", "manifest.json")));
-  return { id, summary: manifest.summary, clientState: manifest.clientState };
+  return { id, ...privateMetadata(manifest) };
 }
 
 /** A staged backup's own data folder, and the folder it was made from. */
@@ -871,7 +877,7 @@ function finishRestore(dataDir: string, id: string, consumePending = true): Last
     } catch {}
   }
   const leftBehind = join(jobPath(dataDir, id), "left-behind.json");
-  const result: LastWorkspaceRestore = { restored: true, id, safetyCopyPath: join(root, `safety-${id}`), summary, clientState,
+  const result: LastWorkspaceRestore = { restored: true, id, safetyCopyPath: join(root, `safety-${id}`), summary, clientState, pathsRewritten: true,
     ...(existsSync(leftBehind) ? { leftBehind: privateJson(leftBehind) as WorkspaceLeftBehind } : {}) };
   writeJson(join(root, "last-restore.json"), result);
   if (consumePending) rmSync(join(root, "pending-restore.json"), { force: true });
@@ -883,7 +889,7 @@ function isDamagedReceiptError(error: unknown): boolean {
 }
 function isCompleteRestoreReceipt(last: LastWorkspaceRestore | null, id: string, root: string): last is LastWorkspaceRestore {
   return last !== null && last.id === id && last.safetyCopyPath === join(root, `safety-${id}`)
-    && validBackupSummary(last.summary) && validClientState(last.clientState);
+    && last.pathsRewritten === true && validBackupSummary(last.summary) && validClientState(last.clientState);
 }
 
 /** Call after the data-directory lease, before anything reads app state; the old tree stays under .backups/safety-ID. */

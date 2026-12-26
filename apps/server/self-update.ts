@@ -3,7 +3,7 @@ import {
   type StagedNpm, type UpdateProbes,
 } from "./cli-update.ts";
 import { automaticOff, readSelfUpdate, SERVE_PARENT_ENV, updateSelfUpdate } from "./self-update-state.ts";
-import type { InstallKind } from "../../packages/shared/server-update.ts";
+import type { InstallKind } from "./update-check.ts";
 import { newerVersion } from "./update-check.ts";
 
 export const FIRST_LOOK_MS = 3 * 60_000;
@@ -21,6 +21,9 @@ export interface SelfUpdaterDeps {
   restart(): void;
   log(line: string): void;
   probes?: UpdateProbes;
+  now?: () => number;
+  random?: () => number;
+  setTimer?: (run: () => void, ms: number) => void;
 }
 
 export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
@@ -36,6 +39,8 @@ export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serve
 
 export function createSelfUpdater(deps: SelfUpdaterDeps) {
   const probes = deps.probes ?? defaultUpdateProbes(deps.current, deps.serverRoot, deps.dataDir);
+  const random = deps.random ?? Math.random;
+  const setTimer = deps.setTimer ?? ((run, ms) => { setTimeout(run, ms).unref(); });
   let staged: StagedNpm | null = null;
   let lastBlocked: string | null | undefined;
   let restarting = false;
@@ -74,7 +79,7 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
     const unlock = takeUpdateLock(staged.where);
     if (!unlock) { hold(); return IDLE_RETRY_MS; }
     try {
-      updateSelfUpdate(deps.dataDir, (state) => { state.pending = { from: deps.current, to: staged!.version, at: Date.now() }; });
+      updateSelfUpdate(deps.dataDir, (state) => { state.pending = { from: deps.current, to: staged!.version, at: (deps.now ?? Date.now)() }; });
       swapNpm(staged);
     } catch (error) {
       updateSelfUpdate(deps.dataDir, (state) => { state.pending = null; });
@@ -91,18 +96,20 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
   }
 
   function loop(delay: number) {
-    setTimeout(() => {
+    setTimer(() => {
       tick().then(
-        (next) => loop(next + (next >= LOOK_EVERY_MS ? Math.floor(Math.random() * 10 * 60_000) : 0)),
+        (next) => loop(next + (next >= LOOK_EVERY_MS ? Math.floor(random() * 10 * 60_000) : 0)),
         (error: unknown) => { staged = null; say(`the update did not install: ${cause(error)}`); loop(LOOK_EVERY_MS); },
       );
-    }, delay).unref();
+    }, delay);
   }
 
   return {
     tick,
     start() {
-      loop(FIRST_LOOK_MS + Math.floor(Math.random() * 2 * 60_000));
+      // a test feed may also ask for an early first look, never the real one
+      const early = deps.env.TAKO_RELEASE_FEED ? Number(deps.env.TAKO_AUTO_UPDATE_FIRST_LOOK_MS) : NaN;
+      loop(Number.isFinite(early) && early >= 0 ? early : FIRST_LOOK_MS + Math.floor(random() * 2 * 60_000));
     },
     settle(selfTestOk: boolean): "kept" | "rolled_back" | null {
       const pending = readSelfUpdate(deps.dataDir).pending;
@@ -128,11 +135,12 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
     },
   };
 }
+export type SelfUpdater = ReturnType<typeof createSelfUpdater>;
 
-export function rollBackUnsettled(dataDir: string, serverRoot: string, platform: NodeJS.Platform, log: (line: string) => void): boolean {
+export function rollBackUnsettled(dataDir: string, serverRoot: string, platform: NodeJS.Platform, installed: (packageDir: string) => string | null, log: (line: string) => void): boolean {
   const pending = readSelfUpdate(dataDir).pending;
   const where = npmInstallOf(serverRoot, platform);
-  if (!pending || !where || installedVersion(where.packageDir) !== pending.to) return false;
+  if (!pending || !where || installed(where.packageDir) !== pending.to) return false;
   let back = false;
   try { back = rollbackNpm(where); } catch (error) { log(`update: going back to ${pending.from} failed: ${error instanceof Error ? error.message : String(error)}`); }
   updateSelfUpdate(dataDir, (state) => { state.pending = null; state.refused.push(pending.to); });
@@ -141,5 +149,5 @@ export function rollBackUnsettled(dataDir: string, serverRoot: string, platform:
 }
 
 export async function rollBackForServe(dataDir: string, serverRoot: string): Promise<boolean> {
-  return rollBackUnsettled(dataDir, serverRoot, process.platform, (line) => console.log(line));
+  return rollBackUnsettled(dataDir, serverRoot, process.platform, installedVersion, (line) => console.log(line));
 }

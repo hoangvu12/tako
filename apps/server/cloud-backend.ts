@@ -1,5 +1,6 @@
 import { isThisServerVps } from "./vps-local.ts";
 
+export const CLOUD_BACKEND_CHANGE_ERROR = "stop the active turn before changing the cloud backend";
 export const VPS_ALIAS_RESOURCES_ERROR =
   "remove this installation's VPS computers before changing or clearing the SSH config alias";
 
@@ -11,6 +12,14 @@ export const VPS_BOT_ALIAS_LIFECYCLE_ERROR = "wait for VPS computer actions to f
 export function vpsLeftBehindNotice(done: "Moved" | "Deleted", alias: string, containerName: string): string {
   return `${done}. ${alias} could not be reached, so this bot's computer there, if it is still there, was left as it is. ` +
     `When ${alias} is back, remove it with: ${isThisServerVps(alias) ? "" : `ssh ${alias} `}docker rm -f ${containerName}`;
+}
+
+export function cloudBackendChangeError(botBusy: boolean, activeVpsThread: boolean): string | null {
+  return botBusy || activeVpsThread ? CLOUD_BACKEND_CHANGE_ERROR : null;
+}
+
+export function vpsBotAliasChangeError(botBusy: boolean, activeVpsThread: boolean): string | null {
+  return botBusy || activeVpsThread ? VPS_BOT_ALIAS_CHANGE_ERROR : null;
 }
 
 export function vpsAliasResourceChangeError(instanceCount: number): string | null {

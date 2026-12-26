@@ -1,13 +1,13 @@
 // A provider's limits on one tool's parameters schema. Fitting keeps the schema the model reads under them; the server
 // still validates every call against its own full schema.
-import { isRecord } from "../../packages/shared/json.ts";
-
 type Json = Record<string, unknown>;
 
 export type ToolSchemaProfileId = "moonshot" | "antigravity";
 
 export interface ToolCompaction {
   maxDescriptionChars: number;
+  stripAnnotations?: boolean;
+  stripSchemaDescriptions?: boolean;
 }
 
 export interface ToolDirectoryLimits {
@@ -48,7 +48,7 @@ const PROFILES: Record<ToolSchemaProfileId, ToolSchemaProfile> = {
     provider: "Antigravity",
     re2Patterns: true,
     alwaysLoadMeta: "antigravity/alwaysLoad",
-    compact: { maxDescriptionChars: 120 },
+    compact: { maxDescriptionChars: 120, stripAnnotations: true, stripSchemaDescriptions: true },
     directoryLimits: { maxTools: 8, maxChars: 12_000 },
   },
 };
@@ -80,6 +80,10 @@ export function toolSchemaProfileFor(target: { engine?: string; url?: string; mo
   return undefined;
 }
 
+function isObject(value: unknown): value is Json {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 /** The length Go's encoding/json gives: compact, with `<`, `>` and `&` written as six-byte escapes, as are U+2028/U+2029. */
 export function schemaBytes(value: unknown): number {
   const text = JSON.stringify(value) ?? "";
@@ -95,9 +99,9 @@ const ALTERNATIVES = ["not", "if", "then", "else"] as const;
 
 /** Every subschema with its depth: a property, item or definition is one deeper than its parent. */
 function walk(node: unknown, depth: number, visit: (node: Json, depth: number) => void): void {
-  if (!isRecord(node)) return;
+  if (!isObject(node)) return;
   visit(node, depth);
-  for (const slot of MAP_SLOTS) if (isRecord(node[slot])) for (const child of Object.values(node[slot])) walk(child, depth + 1, visit);
+  for (const slot of MAP_SLOTS) if (isObject(node[slot])) for (const child of Object.values(node[slot])) walk(child, depth + 1, visit);
   for (const slot of NESTED_SLOTS) walk(node[slot], depth + 1, visit);
   for (const slot of NESTED_LISTS) if (Array.isArray(node[slot])) for (const item of node[slot]) walk(item, depth + 1, visit);
   for (const slot of ALTERNATIVE_LISTS) if (Array.isArray(node[slot])) for (const item of node[slot]) walk(item, depth, visit);
@@ -117,7 +121,7 @@ function pointer(root: Json, ref: string): unknown {
   for (const raw of ref.slice(2).split("/")) {
     const part = raw.replaceAll("~1", "/").replaceAll("~0", "~");
     if (Array.isArray(current) && /^(?:0|[1-9]\d*)$/.test(part)) current = current[Number(part)];
-    else if (isRecord(current) && Object.hasOwn(current, part)) current = current[part];
+    else if (isObject(current) && Object.hasOwn(current, part)) current = current[part];
     else return undefined;
   }
   return current;
@@ -137,14 +141,14 @@ function inlineRefs(schema: Json): Json | undefined {
   const resolve = (node: unknown, stack: Set<string>): unknown => {
     if (++nodes > INLINE_NODE_BUDGET) throw new RangeError("inline budget");
     if (Array.isArray(node)) return node.map((item) => resolve(item, stack));
-    if (!isRecord(node)) return node;
+    if (!isObject(node)) return node;
     const ref = node.$ref;
     const target = typeof ref === "string" && !stack.has(ref) ? pointer(schema, ref) : undefined;
     if (typeof ref === "string" && target !== undefined) {
       stack.add(ref);
       const resolved = resolve(target, stack);
       stack.delete(ref);
-      if (!isRecord(resolved)) return resolved;
+      if (!isObject(resolved)) return resolved;
       const merged: Json = { ...resolved };
       for (const [key, value] of Object.entries(node)) if (key !== "$ref") merged[key] = resolve(value, stack);
       return merged;
@@ -340,6 +344,26 @@ export function isRe2Compatible(pattern: string): boolean {
   return parenDepth === 0;
 }
 
+function hasNonRe2Pattern(schema: Json): boolean {
+  let found = false;
+  walk(schema, 0, (node) => {
+    if (found) return;
+    if (typeof node.pattern === "string" && !isRe2Compatible(node.pattern)) {
+      found = true;
+      return;
+    }
+    if (isObject(node.patternProperties)) {
+      for (const key of Object.keys(node.patternProperties)) {
+        if (!isRe2Compatible(key)) {
+          found = true;
+          return;
+        }
+      }
+    }
+  });
+  return found;
+}
+
 function stripNonRe2Patterns(schema: Json): number {
   let dropped = 0;
   walk(schema, 0, (node) => {
@@ -347,7 +371,7 @@ function stripNonRe2Patterns(schema: Json): number {
       delete node.pattern;
       dropped += 1;
     }
-    if (isRecord(node.patternProperties)) {
+    if (isObject(node.patternProperties)) {
       let removedHere = 0;
       for (const key of Object.keys(node.patternProperties)) {
         if (!isRe2Compatible(key)) {
@@ -366,7 +390,7 @@ function stripNonRe2Patterns(schema: Json): number {
 }
 
 function fits(schema: Json, profile: ToolSchemaProfile): boolean {
-  if (profile.re2Patterns && stripNonRe2Patterns(structuredClone(schema)) > 0) return false;
+  if (profile.re2Patterns && hasNonRe2Pattern(schema)) return false;
   if (profile.maxSchemaBytes !== undefined && schemaBytes(schema) > profile.maxSchemaBytes) return false;
   if (profile.maxDepth !== undefined && schemaDepth(schema) > profile.maxDepth) return false;
   return true;
@@ -381,21 +405,31 @@ function stripAnnotations(schema: Json): void {
   });
 }
 
+function shortened(text: unknown, chars: number): string | undefined {
+  if (typeof text !== "string" || !text.trim() || chars <= 0) return undefined;
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= chars ? flat : `${flat.slice(0, chars - 1).replace(/\s+\S*$/, "")}…`;
+}
+
 function shortenDescriptions(schema: Json, fromDepth: number, chars: number): void {
   walk(schema, 0, (node, depth) => {
     if (depth < fromDepth) return;
-    const description = compactToolDescription(node.description, chars);
+    const description = shortened(node.description, chars);
     if (description) node.description = description;
     else delete node.description;
   });
 }
 
-function needsSchemaCompaction(schema: Json): boolean {
+function needsSchemaCompaction(schema: Json, compact: ToolCompaction): boolean {
   let found = false;
   walk(schema, 0, (node) => {
     if (found) return;
     for (const key of Object.keys(node)) {
-      if (ANNOTATIONS.has(key) || key.startsWith("x-") || (key === "description" && typeof node[key] === "string")) {
+      if (compact.stripAnnotations && (ANNOTATIONS.has(key) || key.startsWith("x-"))) {
+        found = true;
+        return;
+      }
+      if (compact.stripSchemaDescriptions && key === "description" && typeof node[key] === "string") {
         found = true;
         return;
       }
@@ -404,11 +438,11 @@ function needsSchemaCompaction(schema: Json): boolean {
   return found;
 }
 
-export function compactToolSchema(schema: Json): Json {
-  if (!needsSchemaCompaction(schema)) return schema;
+export function compactToolSchema(schema: Json, compact: ToolCompaction): Json {
+  if (!needsSchemaCompaction(schema, compact)) return schema;
   const working = structuredClone(schema);
-  stripAnnotations(working);
-  shortenDescriptions(working, 0, 0);
+  if (compact.stripAnnotations) stripAnnotations(working);
+  if (compact.stripSchemaDescriptions) shortenDescriptions(working, 0, 0);
   return working;
 }
 
@@ -439,12 +473,12 @@ function typesOf(node: Json, root: Json, hops = 0): string[] {
   if (typeof node.type === "string") return [node.type];
   if (Array.isArray(node.type)) return node.type.filter((type): type is string => typeof type === "string");
   const target = typeof node.$ref === "string" ? pointer(root, node.$ref) : undefined;
-  if (isRecord(target)) return typesOf(target, root, hops + 1);
-  const branches = ALTERNATIVE_LISTS.flatMap((slot) => Array.isArray(node[slot]) ? node[slot].filter(isRecord) : []);
+  if (isObject(target)) return typesOf(target, root, hops + 1);
+  const branches = ALTERNATIVE_LISTS.flatMap((slot) => Array.isArray(node[slot]) ? node[slot].filter(isObject) : []);
   if (branches.length) return [...new Set(branches.flatMap((branch) => typesOf(branch, root, hops + 1)))];
   if (Array.isArray(node.enum) && node.enum.length) return [...new Set(node.enum.map(valueType))];
   if ("const" in node) return [valueType(node.const)];
-  if (isRecord(node.properties) || "additionalProperties" in node || Array.isArray(node.required)) return ["object"];
+  if (isObject(node.properties) || "additionalProperties" in node || Array.isArray(node.required)) return ["object"];
   if ("items" in node || "prefixItems" in node) return ["array"];
   return [];
 }
@@ -469,23 +503,23 @@ function collapseAt(schema: Json, depth: number): void {
     if (at !== depth - 1) return;
     for (const slot of MAP_SLOTS) {
       const map = node[slot];
-      if (isRecord(map)) for (const [key, child] of Object.entries(map)) if (isRecord(child)) map[key] = placeholder(child, schema);
+      if (isObject(map)) for (const [key, child] of Object.entries(map)) if (isObject(child)) map[key] = placeholder(child, schema);
     }
-    for (const slot of NESTED_SLOTS) if (isRecord(node[slot])) node[slot] = placeholder(node[slot], schema);
+    for (const slot of NESTED_SLOTS) if (isObject(node[slot])) node[slot] = placeholder(node[slot], schema);
     for (const slot of NESTED_LISTS) {
       const list = node[slot];
-      if (Array.isArray(list)) list.forEach((item, index) => { if (isRecord(item)) list[index] = placeholder(item, schema); });
+      if (Array.isArray(list)) list.forEach((item, index) => { if (isObject(item)) list[index] = placeholder(item, schema); });
     }
   });
   dropUnusedDefinitions(schema);
 }
 
 function topLevelOnly(schema: Json, descriptionChars: number): Json {
-  const declared = isRecord(schema.properties) ? schema.properties : {};
+  const declared = isObject(schema.properties) ? schema.properties : {};
   const properties: Json = {};
   for (const [key, child] of Object.entries(declared)) {
-    const flat = isRecord(child) ? placeholder(child, schema) : { type: JSON_TYPES };
-    const description = isRecord(child) ? compactToolDescription(child.description, descriptionChars) : undefined;
+    const flat = isObject(child) ? placeholder(child, schema) : { type: JSON_TYPES };
+    const description = isObject(child) ? shortened(child.description, descriptionChars) : undefined;
     properties[key] = description ? { ...flat, description } : flat;
   }
   const required = Array.isArray(schema.required) ? schema.required.filter((key) => typeof key === "string" && Object.hasOwn(properties, key)) : [];

@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { NATIVE_CLIENT_ENVS } from "../../packages/shared/native-connectors.ts";
 
-export function nativeClientsFrom(text: string, env: NodeJS.ProcessEnv): Record<string, string> {
-  const wanted = new Set(NATIVE_CLIENT_ENVS.filter((name) => !env[name]?.trim()));
+export function nativeClientsFrom(text: string, env: NodeJS.ProcessEnv, names: readonly string[] = NATIVE_CLIENT_ENVS): Record<string, string> {
+  const wanted = new Set(names.filter((name) => !env[name]?.trim()));
   const found: Record<string, string> = {};
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);

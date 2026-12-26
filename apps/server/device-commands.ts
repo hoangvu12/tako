@@ -17,6 +17,8 @@ const MASK = "••••••";
 const SEALED_FOR_MS = 120_000;
 const CLOCK_SKEW_MS = 10 * 60_000;
 
+export const OLDER_DEVICE = "That device runs an older Tako that can't take saved secrets, so nothing was run. Update Tako there, then try again.";
+
 const sealedSecrets = z.object({ from: z.string(), to: z.string(), sealed: z.string() });
 const sealedPayload = z.object({
   device: z.string(), commandId: z.string(), command: z.string(), issuedAt: z.number(),
@@ -38,9 +40,20 @@ const digest = (command: string): string => createHash("sha256").update(command)
 
 export async function runOnDevice(link: Pick<DeviceLink, "call">, deviceId: string, input: { command: string; timeoutSeconds: number }, secrets: CommandSecrets | null, timeoutMs: number): Promise<Ran> {
   if (!secrets) return link.call(deviceId, runCommandRoute, input, { timeoutMs });
-  const { key } = await link.call(deviceId, commandKeyRoute, {}, { timeoutMs: 10_000 });
+  let key: string;
+  try {
+    ({ key } = await link.call(deviceId, commandKeyRoute, {}, { timeoutMs: 10_000 }));
+  } catch (error) {
+    if (error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(426, OLDER_DEVICE);
+    throw error;
+  }
   const payload: z.input<typeof sealedPayload> = { device: deviceId, commandId: randomUUID(), command: digest(input.command), issuedAt: Date.now(), secrets };
   return link.call(deviceId, runCommandRoute, { ...input, secrets: { from: senderSealer.publicKey, to: key, sealed: senderSealer.seal(payload, key) } }, { timeoutMs });
+}
+
+function terminalShell(command: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv, loginShell: string | null): { file: string; args: string[] } {
+  if (platform === "win32") return shellInvocation(command, platform, env);
+  return { file: loginShell || "/bin/sh", args: ["-lc", command] };
 }
 
 function commandDirFirst(command: string, shell: string, commandDir: string): string {
@@ -84,17 +97,16 @@ export function serveDeviceCommands(link: Pick<DeviceLink, "handle" | "id">, pla
     const token = secrets ? randomBytes(32).toString("hex") : null;
     let env = commandEnvironment(process.env);
     let line = command;
-    const shell = userInfo().shell || "/bin/sh";
     let expiry: NodeJS.Timeout | undefined;
     if (secrets && token) {
       held.set(token, secrets);
       expiry = setTimeout(() => held.delete(token), timeoutSeconds * 1000);
       const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
       env = { ...env, [pathKey]: [place.commandDir, env[pathKey]].filter(Boolean).join(delimiter), TAKO_PLACEHOLDER_URL: place.url, TAKO_PLACEHOLDER_TOKEN: token };
-      if (process.platform !== "win32") line = commandDirFirst(command, shell, place.commandDir);
+      if (process.platform !== "win32") line = commandDirFirst(command, userInfo().shell || "/bin/sh", place.commandDir);
     }
     try {
-      const { file, args } = process.platform === "win32" ? shellInvocation(line, process.platform, env) : { file: shell, args: ["-lc", line] };
+      const { file, args } = terminalShell(line, process.platform, env, userInfo().shell);
       const result = await runProcess(file, args, { cwd: homedir(), env, timeoutMs: timeoutSeconds * 1000 });
       const mask = [...Object.values(secrets ?? {}).flatMap((secret) => secret.mask), ...(token ? [token] : [])];
       return { exitCode: result.code, stdout: masked(result.stdout, mask), stderr: masked(result.stderr, mask), timedOut: result.timedOut };

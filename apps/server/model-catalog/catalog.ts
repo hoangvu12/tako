@@ -31,7 +31,6 @@ import { writeFileAtomic } from "../atomic.ts";
 import { dataFileText } from "../packed-file.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
 import {
-  CONTROL,
   MODEL_CATALOG_SCHEMA,
   catalogStats,
   packCatalog,
@@ -62,6 +61,7 @@ export type CatalogRefreshResult = "disabled" | "fresh" | "updated" | "not-modif
 export interface ModelCatalogOptions {
   dataDir: string;
   env?: NodeJS.ProcessEnv;
+  fetchDisabled?: boolean;
   fetch?: typeof fetch;
   now?: () => number;
   readSnapshot?: () => string | undefined;
@@ -82,6 +82,8 @@ export function openCodeCatalogCachePath(env: NodeJS.ProcessEnv = process.env): 
 
 const readBundledSnapshot = (): string => dataFileText(join(SERVER_ROOT, "model-catalog", SNAPSHOT_FILE));
 
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f]/u;
 // An ETag is echoed back in a request header: keep only a plain, short one.
 const safeEtag = (value: unknown): string | undefined =>
   typeof value === "string" && value.length <= 256 && !CONTROL.test(value) ? value : undefined;
@@ -120,7 +122,7 @@ export class ModelCatalogStore {
   }
 
   get fetchDisabled(): boolean {
-    return (this.options.env ?? process.env)[CATALOG_DISABLE_ENV] === "1";
+    return Boolean(this.options.fetchDisabled) || (this.options.env ?? process.env)[CATALOG_DISABLE_ENV] === "1";
   }
 
   get(): ModelCatalog {

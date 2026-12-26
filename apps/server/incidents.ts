@@ -2,9 +2,15 @@ import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 export type IncidentKind = "failed" | "stalled" | "could-not-start" | "routine-failed";
 
+export interface IncidentBot {
+  id: string;
+  name: string;
+}
+
 export interface Incident {
   kind: IncidentKind;
-  bot: { name: string };
+  bot: IncidentBot;
+  threadId: string;
   title?: string | null;
   detail: string;
 }
@@ -29,19 +35,20 @@ export interface IncidentCount {
 
 export class IncidentLedger {
   private readonly at = new Map<string, number[]>();
-  private readonly options: { now?: () => number };
+  private readonly options: { now?: () => number; windowMs?: number; hardLimit?: number };
 
-  constructor(options: { now?: () => number } = {}) {
+  constructor(options: { now?: () => number; windowMs?: number; hardLimit?: number } = {}) {
     this.options = options;
   }
 
   note(threadId: string): IncidentCount {
     const now = this.options.now?.() ?? Date.now();
-    const recent = (this.at.get(threadId) ?? []).filter((time) => now - time < INCIDENT_WINDOW_MS);
+    const windowMs = this.options.windowMs ?? INCIDENT_WINDOW_MS;
+    const recent = (this.at.get(threadId) ?? []).filter((time) => now - time < windowMs);
     recent.push(now);
     this.at.set(threadId, recent);
     const count = recent.length;
-    return { count, muted: count > INCIDENT_HARD_LIMIT };
+    return { count, muted: count > (this.options.hardLimit ?? INCIDENT_HARD_LIMIT) };
   }
 
   lastAt(threadId: string): number | undefined {
@@ -64,7 +71,7 @@ const CHIP: Record<IncidentKind, readonly [plain: ServerLineKey, why: ServerLine
 export function incidentChip(incident: Incident, language?: string): string {
   const where = incident.title ? serverLine(language, "server.incidents.where.thread", { title: fold(incident.title, 60) })
     : serverLine(language, "server.incidents.where.main");
-  const [plain, why] = CHIP[incident.kind];
+  const [plain, why] = CHIP[incident.kind] ?? CHIP.failed;
   return incident.detail ? serverLine(language, why, { bot: incident.bot.name, where, detail: fold(incident.detail, 240) })
     : serverLine(language, plain, { bot: incident.bot.name, where });
 }

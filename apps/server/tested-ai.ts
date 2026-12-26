@@ -26,6 +26,7 @@ export interface TestedAiDeps {
   file?: string;
   /** Whether tests start on their own (backgroundAiChecks); a check asked for always runs. */
   background?: boolean;
+  timeoutMs?: number;
   now?(): number;
   after?(ms: number, run: () => void): { cancel(): void };
 }
@@ -102,6 +103,7 @@ export function createTestedAi(deps: TestedAiDeps) {
   let lastSelection: ModelSelection | null = null;
   let lastInstances: readonly SelectableInstance[] = [];
   let followOwed = false;
+  let unsubscribe: (() => void) | null = null;
 
   const fixed = () => deps.saved().some((selection) => !empty(selection));
   const warn = (what: string, error: unknown) => console.warn(`[engines] ${what}: ${error instanceof Error ? error.message : String(error)}`);
@@ -183,8 +185,9 @@ export function createTestedAi(deps: TestedAiDeps) {
     const leave = resultOf(from)?.state === "failed" || signedOut(from) || from.enabled === false;
     if (!leave && rankAis([from, to])[0] !== to) return;
     const tasks = store.tasks(bot.id);
+    const stillAnswers = !leave;
     const personWrote = tasks.some((task) => store.messagesFor(task.threadId).some((message) => message.role === "user"));
-    if (tasks.some((task) => task.modelSelection !== undefined) || (!leave && personWrote)) return clearFollower();
+    if (tasks.some((task) => task.modelSelection !== undefined) || (stillAnswers && personWrote)) return clearFollower();
     if (tasks.some((task) => deps.threadBusy(bot.id, task.threadId))) return;
     saved.follower = { botId: bot.id, selection: structuredClone(deps.forBot(target)) };
     save();
@@ -199,7 +202,7 @@ export function createTestedAi(deps: TestedAiDeps) {
     const key = keyOf(subject);
     const current = running.get(subject.instanceId);
     if (current?.key === key) return current.run;
-    const run = checkEngine(engine);
+    const run = checkEngine(engine, deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs });
     const entry = { key, run };
     running.set(subject.instanceId, entry);
     pending++;
@@ -246,8 +249,9 @@ export function createTestedAi(deps: TestedAiDeps) {
 
   /** The person writing to the first bot, or choosing its model or a conversation's, ends its following for good. */
   const listen = () => {
+    if (unsubscribe) return;
     const store = deps.store();
-    store.onChange((change) => {
+    unsubscribe = store.onChange((change) => {
       const follower = saved.follower;
       if (!follower) return;
       if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId === follower.botId) return clearFollower();

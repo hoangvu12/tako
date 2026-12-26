@@ -9,7 +9,7 @@ import { MCP_CLIENT_ID, MCP_CLIENT_METADATA_FIRST, MCP_CLIENT_METADATA_PORT } fr
 import type { McpServerSpec } from "./contracts.ts";
 import { discoverMcpAuth, type McpAuthMetadata } from "./mcp-oauth-discovery.ts";
 import { McpOAuthStore, type McpOAuthRecord, type McpOAuthTokens } from "./mcp-oauth-store.ts";
-import { isRemoteMcpServer, type McpOAuthClientConfig } from "./mcp-registry.ts";
+import type { McpOAuthClientConfig } from "./mcp-registry.ts";
 
 export type McpSignInPhase = "waiting" | "succeeded" | "failed" | "cancelled" | "expired";
 
@@ -49,6 +49,7 @@ const LEND_MIN_MS = 15 * 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const DISCOVERY_TTL_MS = 10 * 60_000;
 export const MCP_OAUTH_CALLBACK_PATH = "/mcp-oauth/callback";
+const CALLBACK_PATH = MCP_OAUTH_CALLBACK_PATH;
 const DISCARDED = "discarded";
 
 interface Flow {
@@ -93,7 +94,7 @@ function preferredPort(url: string): number {
 }
 
 export function mcpOAuthRedirectUri(url: string): string {
-  return `http://127.0.0.1:${preferredPort(url)}${MCP_OAUTH_CALLBACK_PATH}`;
+  return `http://127.0.0.1:${preferredPort(url)}${CALLBACK_PATH}`;
 }
 
 function httpsOrigin(value: string | null | undefined): string | null {
@@ -184,6 +185,7 @@ function tokensFrom(body: Record<string, unknown>, previous?: McpOAuthTokens): M
     access: body.access_token,
     ...(refresh ? { refresh } : {}),
     ...(typeof body.expires_in === "number" && body.expires_in > 0 ? { expiresAt: Date.now() + body.expires_in * 1000 } : {}),
+    ...(typeof body.scope === "string" ? { scope: body.scope } : {}),
   };
 }
 
@@ -342,7 +344,7 @@ export class McpOAuthManager {
       if (!flow.server && expected.host === host?.trim().toLowerCase() && sameSecret(state, flow.state)) match = flow;
     }
     if (!match) return { status: 400, text: "Invalid sign-in callback. Return to Tako and try again." };
-    return this.answer(match, new URL(`${new URL(match.redirectUri).origin}${MCP_OAUTH_CALLBACK_PATH}${search.startsWith("?") ? search : ""}`));
+    return this.answer(match, new URL(`${new URL(match.redirectUri).origin}${CALLBACK_PATH}${search.startsWith("?") ? search : ""}`));
   }
 
   async signOut(name: string, url: string): Promise<void> {
@@ -400,14 +402,14 @@ export class McpOAuthManager {
     return { role: "holder", access, ...(expiresAt ? { expiresAt } : {}) };
   }
 
-  /** The holder's access token for another place to use, refreshed first when less than `LEND_MIN_MS` is left. Null when this
+  /** The holder's access token for another place to use, refreshed first when less than `minMs` is left. Null when this
    * place does not hold this sign-in itself. */
-  async lend(name: string, url: string): Promise<{ access: string; expiresAt?: number } | null> {
+  async lend(name: string, url: string, minMs = LEND_MIN_MS): Promise<{ access: string; expiresAt?: number } | null> {
     const record = this.store.get(name, url);
     if (!record || record.lent || record.state !== "signed-in" || !record.tokens) return null;
     const { tokens } = record;
     let access: string | null = tokens.access;
-    if (tokens.expiresAt && tokens.expiresAt < Date.now() + LEND_MIN_MS && tokens.refresh) {
+    if (tokens.expiresAt && tokens.expiresAt < Date.now() + minMs && tokens.refresh) {
       let pending = this.refreshing.get(name);
       if (!pending) {
         pending = this.refresh(name, { ...record, tokens: { ...tokens, expiresAt: 0 } }).finally(() => this.refreshing.delete(name));
@@ -425,9 +427,9 @@ export class McpOAuthManager {
     const current = this.store.get(name, url);
     if (current && current.state === "signed-in" && current.tokens && !current.lent) return "kept";
     this.cancel(name);
-    const revocationEndpoint = current?.revocationEndpoint;
+    const meta = current ? { issuer: current.issuer, revocationEndpoint: current.revocationEndpoint } : {};
     this.store.put(name, {
-      url, state: "signed-in", ...(revocationEndpoint !== undefined ? { revocationEndpoint } : {}),
+      url, state: "signed-in", ...Object.fromEntries(Object.entries(meta).filter(([, value]) => value !== undefined)),
       tokens: { access: lent.access, ...(lent.expiresAt ? { expiresAt: lent.expiresAt } : {}) },
       lent: { from: lent.from, grantAt: lent.grantAt },
     });
@@ -531,6 +533,12 @@ export class McpOAuthManager {
     return entry.meta;
   }
 
+  /** Reads where `url` signs in ahead of the press, so the sign-in page opens sooner. Never throws. */
+  warm(url: string): void {
+    if (this.disposed) return;
+    this.discover(url).catch(() => {});
+  }
+
   private async begin(name: string, url: string, starting: StartingFlow, wwwAuthenticate?: string | null): Promise<McpSignInStatus> {
     const previous = this.flows.get(name);
     if (previous) this.finish(previous, "cancelled", "Sign-in cancelled.");
@@ -539,7 +547,7 @@ export class McpOAuthManager {
     const registered = this.clients(name, url);
 
     if (!registered && starting.browser.remote && starting.browser.origin && meta.registrationEndpoint && !MCP_CLIENT_METADATA_FIRST.has(url)) {
-      const redirectUri = `${starting.browser.origin}${MCP_OAUTH_CALLBACK_PATH}`;
+      const redirectUri = `${starting.browser.origin}${CALLBACK_PATH}`;
       let clientId: string | null = null;
       try {
         clientId = await this.register(meta, redirectUri);
@@ -568,7 +576,7 @@ export class McpOAuthManager {
       try {
         const address = server.address();
         if (!address || typeof address === "string") throw new Error("The sign-in listener could not start.");
-        const redirectUri = `http://127.0.0.1:${address.port}${MCP_OAUTH_CALLBACK_PATH}`;
+        const redirectUri = `http://127.0.0.1:${address.port}${CALLBACK_PATH}`;
         let client: ClientAuth;
         if (registered) client = { id: registered.clientId, ...(registered.clientSecret ? { secret: registered.clientSecret } : {}), method: tokenAuthMethod(meta, registered.clientSecret) };
         else if (useDocument) client = { id: MCP_CLIENT_ID, method: "none" };
@@ -687,10 +695,12 @@ export class McpOAuthManager {
 
   private async complete(flow: Flow, params: URLSearchParams): Promise<string | null> {
     if (params.has("error")) return "Sign-in was not approved.";
+    const code = params.get("code");
+    if (!code || code.length > 4096) return "The sign-in did not return a code. Start again.";
     try {
       const answer = await postForm(flow.meta.tokenEndpoint, {
         grant_type: "authorization_code",
-        code: params.get("code")!,
+        code,
         redirect_uri: flow.redirectUri,
         code_verifier: flow.verifier,
         resource: flow.meta.resource,
@@ -708,8 +718,10 @@ export class McpOAuthManager {
       this.store.put(flow.name, {
         url: flow.url,
         state: "signed-in",
+        issuer: flow.meta.issuer,
         clientId: flow.client.id,
         ...(flow.client.method !== "none" ? { tokenAuth: flow.client.method } : {}),
+        redirectUri: flow.redirectUri,
         tokenEndpoint: flow.meta.tokenEndpoint,
         ...(flow.meta.revocationEndpoint ? { revocationEndpoint: flow.meta.revocationEndpoint } : {}),
         tokens,
@@ -736,22 +748,23 @@ export class McpOAuthManager {
   }
 }
 
+const isUrlServer = (server: McpServerSpec): server is Extract<McpServerSpec, { url: string }> => "url" in server;
 
 export function withoutPendingSignIn(
   servers: Record<string, McpServerSpec>,
-  manager: Pick<McpOAuthManager, "authState">,
+  manager: McpOAuthManager,
 ): Record<string, McpServerSpec> {
   return Object.fromEntries(Object.entries(servers).filter(([name, server]) =>
-    !isRemoteMcpServer(server) || manager.authState(name, server.url) !== "needs-sign-in"));
+    !isUrlServer(server) || manager.authState(name, server.url) !== "needs-sign-in"));
 }
 
 export async function withMcpSignIn(
   servers: Record<string, McpServerSpec>,
-  manager: Pick<McpOAuthManager, "authState" | "accessToken">,
+  manager: McpOAuthManager,
 ): Promise<Record<string, McpServerSpec>> {
   const entries = await Promise.all(Object.entries(withoutPendingSignIn(servers, manager)).map(
     async ([name, server]): Promise<[string, McpServerSpec] | null> => {
-      if (!isRemoteMcpServer(server) || manager.authState(name, server.url) !== "signed-in") return [name, server];
+      if (!isUrlServer(server) || manager.authState(name, server.url) !== "signed-in") return [name, server];
       const token = await manager.accessToken(name, server.url);
       if (!token) return null;
       const headers = Object.fromEntries(Object.entries(server.headers).filter(([key]) => key.toLowerCase() !== "authorization"));

@@ -43,11 +43,11 @@ export function sharedPortWarning(port: number, host: string): string {
 
 /** A warning when this server runs inside WSL and a Windows program also listens on its port; null otherwise. */
 export async function wslPortShareWarning(port: number, options: {
-  env?: NodeJS.ProcessEnv; read?: ReadText;
+  env?: NodeJS.ProcessEnv; read?: ReadText; probe?: (host: string, port: number) => Promise<boolean>;
 } = {}): Promise<string | null> {
   if (!insideWsl(options.env, options.read)) return null;
   const host = windowsHostAddress(options.read);
   if (!host) return null;
-  const open = await answers(host, port, 1_500);
+  const open = await (options.probe ?? ((h, p) => answers(h, p, 1_500)))(host, port);
   return open ? sharedPortWarning(port, host) : null;
 }

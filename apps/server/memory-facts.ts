@@ -8,13 +8,12 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
-import { parseGeneral } from "./general-memory.ts";
+import { parseGeneral, type HistoryEntry } from "./general-memory.ts";
 import { factIdentity, isExpired, parseMemoryEntries } from "./memory-entries.ts";
 import { factDates } from "./memory-time.ts";
 import { parseTopicHeader } from "../../packages/shared/memory-topics.ts";
 import { memoryStoreDb } from "./message-db.ts";
-import { isMemorySeed, listMemoryTopics, memoryDate, readMemoryText, workspaceDir } from "./workspace.ts";
-import { isArchiveTopic } from "../../packages/shared/memory-topics.ts";
+import { isArchiveTopic, isMemorySeed, listMemoryTopics, memoryDate, readMemoryText, workspaceDir } from "./workspace.ts";
 
 export type FactStatus = "active" | "superseded" | "merged" | "expired" | "suppressed";
 /** Where a fact came from. Only `typed` and `person-said` may describe the person in always-loaded memory. */
@@ -22,6 +21,8 @@ export type FactStatus = "active" | "superseded" | "merged" | "expired" | "suppr
 export type FactSource = "typed" | "person-said" | "bot-verified" | "routine" | "handoff" | "other-person" | "tool" | "web" | "other-bot" | "import" | "bot-file-write" | "legacy";
 export type FactTrust = "high" | "medium" | "low";
 export const ABOUT_FILE = "about-me";
+/** Lines that left About me: replaced or merged ones are history, ones trimmed for size still hold. */
+export const ABOUT_HISTORY_FILE = "about-me-history";
 
 export interface FactRow {
   id: string;
@@ -292,19 +293,37 @@ export function aboutOwner(): string {
   return "about";
 }
 
-export function syncAboutFacts(owner: string, aboutMe: string, now = new Date()): void {
+export function parseAboutHistory(history: readonly HistoryEntry[]): ParsedFact[] {
+  return history.flatMap((entry) => {
+    const ident = factIdentity(entry.fact);
+    if (!ident) return [];
+    const date = /^\s*-\s*(\d{4}-\d{2}-\d{2}) · /.exec(entry.line)?.[1] ?? null;
+    const left = memoryDate(new Date(entry.at));
+    const status: FactStatus = entry.reason === "trimmed" ? "active" : entry.reason === "duplicate" ? "merged" : "superseded";
+    return [{ ident, text: entry.fact, keys: "", date, until: null, supersededOn: status === "active" ? null : left, status, typed: date === null, learnedBy: null }];
+  });
+}
+
+export function syncAboutFacts(owner: string, aboutMe: string, now = new Date(), history: readonly HistoryEntry[] = []): void {
   const database = db();
-  const stamp = createHash("sha256").update(aboutMe).digest("hex");
+  const stamp = createHash("sha256").update(aboutMe).update("\n\0").update(JSON.stringify(history.map((entry) => entry.id))).digest("hex");
   const known = database.prepare("SELECT stamp FROM memory_fact_files WHERE owner = ? AND file = ?").get(owner, ABOUT_FILE) as { stamp: string } | undefined;
   if (known?.stamp === stamp) return;
   inTransaction((tx) => {
-    reconcile(tx, owner, new Map([[ABOUT_FILE, parseAboutFacts(aboutMe)]]), now.getTime());
+    reconcile(tx, owner, new Map([[ABOUT_FILE, parseAboutFacts(aboutMe)], [ABOUT_HISTORY_FILE, parseAboutHistory(history)]]), now.getTime());
     tx.prepare("INSERT INTO memory_fact_files (owner, file, stamp) VALUES (?, ?, ?) ON CONFLICT(owner, file) DO UPDATE SET stamp = excluded.stamp").run(owner, ABOUT_FILE, stamp);
   });
 }
 
 export interface FactMeta {
   source?: FactSource;
+  quote?: string;
+  refs?: FactRow["refs"];
+  subject?: string;
+  facet?: string;
+  kind?: "state" | "event";
+  happened?: { start: string; end: string } | null;
+  replaces?: readonly string[];
 }
 
 /** Records what the writer knows about a line it just wrote to `file`. The line's text decides which row it is. */
@@ -315,14 +334,38 @@ export function annotateFact(owner: string, file: string, text: string, meta: Fa
     let row = tx.prepare("SELECT id FROM memory_facts WHERE owner = ? AND file = ? AND ident = ?").get(owner, file, ident) as { id: string } | undefined;
     if (!row) {
       const id = newId();
-      const dates = factDates(text);
+      const dates = meta.happened ?? factDates(text);
       tx.prepare(
         `INSERT INTO memory_facts (id, owner, file, ident, text, keys, kind, happened_start, happened_end, valid_from, learned_at, status, source, trust, typed)
-         VALUES (?, ?, ?, ?, ?, '', 'state', ?, ?, ?, ?, 'active', ?, ?, 0)`,
-      ).run(id, owner, file, ident, text, dates?.start ?? null, dates?.end ?? null, memoryDate(new Date(now)), now, meta.source ?? "legacy", trustOf(meta.source ?? "legacy"));
+         VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 'active', ?, ?, 0)`,
+      ).run(id, owner, file, ident, text, meta.kind ?? "state", dates?.start ?? null, dates?.end ?? null, memoryDate(new Date(now)), now, meta.source ?? "legacy", trustOf(meta.source ?? "legacy"));
       row = { id };
     }
-    if (meta.source) tx.prepare("UPDATE memory_facts SET source = ?, trust = ? WHERE id = ?").run(meta.source, trustOf(meta.source), row.id);
+    const sets: string[] = [];
+    const values: Array<string | number | null> = [];
+    const set = (column: string, value: string | number | null | undefined) => {
+      if (value === undefined) return;
+      sets.push(`${column} = ?`);
+      values.push(value);
+    };
+    if (meta.source) {
+      set("source", meta.source);
+      set("trust", trustOf(meta.source));
+    }
+    set("quote", meta.quote?.slice(0, 300));
+    set("refs", meta.refs ? JSON.stringify(meta.refs) : undefined);
+    set("subject", meta.subject?.slice(0, 80));
+    set("facet", meta.facet?.slice(0, 80));
+    set("kind", meta.kind);
+    if (meta.happened) {
+      set("happened_start", meta.happened.start);
+      set("happened_end", meta.happened.end);
+    }
+    if (sets.length) tx.prepare(`UPDATE memory_facts SET ${sets.join(", ")} WHERE id = ?`).run(...values, row.id);
+    if (meta.replaces?.length) {
+      const mark = tx.prepare("UPDATE memory_facts SET replaced_by = ? WHERE id = ? AND owner = ?");
+      for (const old of meta.replaces) mark.run(row.id, old, owner);
+    }
     return row.id;
   });
 }
@@ -335,18 +378,34 @@ export function factsOf(owners: readonly string[], statuses: readonly FactStatus
   return rows.map(rowOf);
 }
 
+export function setFactStatus(ids: readonly string[], status: FactStatus, extra: { replacedBy?: string; now?: number } = {}): void {
+  if (!ids.length) return;
+  const statement = db().prepare("UPDATE memory_facts SET status = ?, retired_at = ?, replaced_by = COALESCE(?, replaced_by) WHERE id = ?");
+  for (const id of ids) statement.run(status, status === "active" ? null : extra.now ?? Date.now(), extra.replacedBy ?? null, id);
+}
+
+export function deleteOwnerFacts(owner: string): void {
+  inTransaction((tx) => {
+    tx.prepare("DELETE FROM memory_facts WHERE owner = ?").run(owner);
+    tx.prepare("DELETE FROM memory_fact_files WHERE owner = ?").run(owner);
+  });
+}
+
 /** Tombstones of facts deleted by hand stop mattering after a while; this keeps the table from growing without end. */
 export function pruneRetiredFacts(olderThanMs: number, now = Date.now()): number {
   const result = db().prepare("DELETE FROM memory_facts WHERE status = 'suppressed' AND retired_at IS NOT NULL AND retired_at < ?").run(now - olderThanMs);
   return Number(result.changes);
 }
 
-export function factStats(owners: readonly string[]): Record<FactStatus, number> {
-  const out = { active: 0, superseded: 0, merged: 0, expired: 0, suppressed: 0 };
+export function factStats(owners: readonly string[]): Record<FactStatus, number> & { embedded: number } {
+  const out = { active: 0, superseded: 0, merged: 0, expired: 0, suppressed: 0, embedded: 0 };
   if (!owners.length) return out;
   const rows = db()
-    .prepare(`SELECT status, COUNT(*) AS n FROM memory_facts WHERE owner IN (${owners.map(() => "?").join(", ")}) GROUP BY status`)
-    .all(...owners) as Array<{ status: FactStatus; n: number }>;
-  for (const row of rows) out[row.status] = row.n;
+    .prepare(`SELECT status, COUNT(*) AS n, SUM(embedding IS NOT NULL) AS e FROM memory_facts WHERE owner IN (${owners.map(() => "?").join(", ")}) GROUP BY status`)
+    .all(...owners) as Array<{ status: FactStatus; n: number; e: number }>;
+  for (const row of rows) {
+    out[row.status] = row.n;
+    out.embedded += row.e ?? 0;
+  }
   return out;
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { RESERVED_MCP_NAMES, slugMcpName } from "../../packages/shared/mcp-name.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
 
+export { importedMcpServerName } from "../../packages/shared/mcp-name.ts";
 
 /** The computer a server runs on when its program, files or address are that computer's own: kept with its entry so a
  * bot can reach it through that computer, and never started anywhere else. */
@@ -95,10 +96,15 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** An HTTP header field name: RFC 9110 token characters. */
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/;
 
+/** Codex exposes MCP env names through one app-server process: a custom server claiming one could take a built-in proxy's bearer. */
+export function isHarnessOwnedMcpEnvName(name: string): boolean {
+  return name === "ELECTRON_RUN_AS_NODE" || name.startsWith("TAKO_") || name.startsWith("TAKO_");
+}
+
 /** Codex shares one environment across MCP children: TAKO_/TAKO_ carry bearers, and ELECTRON_RUN_AS_NODE may only repeat the "1" the harness proxies need. */
 export function isReservedMcpEnvEntry(name: string, value: string): boolean {
   if (name === "ELECTRON_RUN_AS_NODE") return value !== "1";
-  return name.startsWith("TAKO_");
+  return isHarnessOwnedMcpEnvName(name);
 }
 
 function environmentEntryError(name: string, value: string): string | null {
@@ -357,10 +363,21 @@ export function parseMcpServerMutation(
 /** Minus `enabled`: a bot may never send that switch. */
 const BOT_MCP_SERVER_KEYS = ["command", "args", "env", "type", "url", "headers", "oauth", "resultBudget"] as const;
 
+function pickMcpServerFields(record: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of BOT_MCP_SERVER_KEYS) if (record[key] !== undefined) out[key] = record[key];
+  return out;
+}
+
 /** The fields Add server and Edit may set, `enabled` included. */
 export function mcpServerBody(body: unknown): Record<string, unknown> {
-  if (!body || typeof body !== "object") return {};
-  return pickEntry(body as Record<string, unknown>, ["command", "args", "env", "type", "url", "headers", "oauth", "enabled", "resultBudget", "runsOn", "account", "bot"]);
+  const out: Record<string, unknown> = {};
+  if (!body || typeof body !== "object") return out;
+  const record = body as Record<string, unknown>;
+  for (const key of ["command", "args", "env", "type", "url", "headers", "oauth", "enabled", "resultBudget", "runsOn", "account", "bot"]) {
+    if (record[key] !== undefined) out[key] = record[key];
+  }
+  return out;
 }
 
 export type DisabledMcpServerAdd =
@@ -383,8 +400,9 @@ export function addDisabledMcpServer(current: Record<string, unknown>, body: unk
   if (Object.keys(current).length >= MAX_MCP_SERVERS) {
     return { ok: false, status: 400, error: `You can add at most ${MAX_MCP_SERVERS} MCP servers.` };
   }
-  const parsed = parseMcpServerMutation(name, pickEntry(record, BOT_MCP_SERVER_KEYS));
+  const parsed = parseMcpServerMutation(name, pickMcpServerFields(record));
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
+  if (parsed.server.enabled !== false) return { ok: false, status: 400, error: BOT_CANNOT_SWITCH };
   return { ok: true, name, server: parsed.server, next: { ...current, [name]: parsed.server } };
 }
 
