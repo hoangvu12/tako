@@ -137,6 +137,18 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       });
     };
 
+  /** Whatever the lookup throws reads as no helper: a helper never fails a job or the turn waiting on one. */
+  function usableHelper(): { instance: SideJobInstance; call: TextCall; model?: string } | null {
+    try {
+      return findHelper();
+    } catch (error) {
+      // A JSON error can quote the text it failed on.
+      const why = error instanceof SyntaxError ? "invalid JSON" : error instanceof Error ? error.message : "unknown";
+      say(`the helper could not be looked up (${why}), so bots whose engine has no one-off text call keep their fallback`);
+      return null;
+    }
+  }
+
   function findHelper(): { instance: SideJobInstance; call: TextCall; model?: string } | null {
     const helper = deps.helper();
     if (!helper) {
@@ -176,7 +188,7 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
         }
         return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own) })) };
       }
-      const helper = helperModelAllowed(bot) ? findHelper() : null;
+      const helper = helperModelAllowed(bot) ? usableHelper() : null;
       if (helper) return { via: "helper", generateText: booked(job, bot, helper.instance, helper.call, { kind: "helper", botId: bot.id, job }, () => (helper.model ? { model: helper.model } : {})) };
       const compactionOnOwnEngine = job === "compaction" ? own.generateMemoryText?.bind(own) : undefined;
       if (compactionOnOwnEngine) return { via: "engine", generateText: booked(job, bot, own, compactionOnOwnEngine, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own) })) };

@@ -2,7 +2,7 @@ import type { WireBot } from "../../../packages/shared/wire.ts";
 import { freshLook } from "../bot-look.ts";
 import { takeImportName } from "../../../packages/shared/import-name.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
-import type { BotProfilePatch } from "../bot-profile.ts";
+import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
@@ -113,12 +113,21 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (body.requireAvailableModel === true && body.modelSelection === undefined) {
         return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
       }
-      const profile = Object.fromEntries(
-        (["name", "title", "description", "look", "takoBody"] as const)
-          .filter((key) => settings[key] !== undefined)
-          .map((key) => [key, settings[key]]),
-      ) as BotProfilePatch;
-      const section = settings.section || undefined;
+      const profileInput = Object.fromEntries(
+        ["name", "title", "description", "look", "takoBody"]
+          .filter((key) => body[key] !== undefined)
+          .map((key) => [key, body[key]]),
+      );
+      const profile = parseBotProfilePatch(profileInput, true);
+      if (!profile.ok) return json(res, 400, { error: profile.error });
+      let section: string | undefined;
+      if (body.section !== undefined && body.section !== null) {
+        if (typeof body.section !== "string") return json(res, 400, { error: "section must be a string" });
+        section = body.section.trim() || undefined;
+        if (section && section.length > 60) {
+          return json(res, 400, { error: "section must be at most 60 characters" });
+        }
+      }
       let selection: ModelSelection;
       if (body.modelSelection === undefined) {
         selection = await defaultSelection();
@@ -131,9 +140,9 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         return json(res, 409, { error: `this workspace is limited to ${MAX_WORKSPACE_BOTS} bots` });
       }
       if (kept.id && "error" in keptBotIds(kept, store)) return json(res, 409, { error: "a bot with this id already exists here" });
-      const fresh = kept.id || settings.color || settings.mascotBody || profile.look || profile.takoBody ? undefined : freshLook(store.bots);
-      const name = typeof profile.name === "string" && !kept.id ? takeImportName(profile.name, new Set(store.bots.map((other) => other.name.toLowerCase())), 80) : profile.name;
-      const bot = store.createBot({ ...profile, ...(name === undefined ? {} : { name }), soul: settings.soul, section, modelSelection: selection,
+      const fresh = kept.id || settings.color || settings.mascotBody || profile.patch.look || profile.patch.takoBody ? undefined : freshLook(store.bots);
+      const name = typeof profile.patch.name === "string" && !kept.id ? takeImportName(profile.patch.name, new Set(store.bots.map((other) => other.name.toLowerCase())), 80) : profile.patch.name;
+      const bot = store.createBot({ ...profile.patch, ...(name === undefined ? {} : { name }), soul: settings.soul, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? fresh?.color, mascotBody: settings.mascotBody ?? fresh?.mascotBody,
         ...(fresh ? { look: fresh.look, takoBody: fresh.takoBody } : {}) },
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});

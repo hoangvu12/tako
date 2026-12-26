@@ -12,6 +12,7 @@ export interface SteerStore {
   bot(id: string): BotRecord | null;
   projectBotForTask?(botId: string, threadId: string): BotRecord | null;
   appendMessage(threadId: string, message: Omit<Message, "id" | "at">): Message;
+  patchMessage(threadId: string, messageId: string, patch: Partial<Message>): Message | null;
   messagesFor?(threadId: string): Message[];
 }
 
@@ -114,12 +115,16 @@ export function onSteeredQueueChange(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
+export interface QueuedSteer {
+  id: string;
+}
+
 export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
   options: { prompt?: string; replyToId?: string; sendId?: string; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: LineVia; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
-): { id: string } {
+): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
   if (entry.botId !== botId) throw new Error("queued task belongs to another bot");

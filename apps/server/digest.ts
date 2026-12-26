@@ -7,6 +7,7 @@ import type { Message } from "./store.ts";
 import type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../../packages/shared/digest.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { toolIdentity } from "../../packages/shared/tool-name.ts";
+export type { DigestFiles, DigestTool, HookCoverage, TurnDigest } from "../../packages/shared/digest.ts";
 
 /** Evidence is observed, never inferred from a provider's brand. */
 export function coverageForDriver(_driverKind: string | undefined, fullResults = false, observedTools = false): HookCoverage {
@@ -18,11 +19,11 @@ export function toolEvidence(activities: readonly Message[], turnId: string): bo
   return rows.length > 0 && rows.every((m) => m.tool?.fullResult === true);
 }
 
-const MAX_TOOLS = 8;
-const MAX_FILES = 20;
-const MAX_MEMORY = 20;
-const REPLY_CHARS = 200;
-const RENDER_BYTES = 1_500;
+export const MAX_TOOLS = 8;
+export const MAX_FILES = 20;
+export const MAX_MEMORY = 20;
+export const REPLY_CHARS = 200;
+export const RENDER_BYTES = 1_500;
 
 export interface DigestInput {
   turnId: string;
@@ -111,8 +112,10 @@ export function renderDigest(d: TurnDigest): string {
   if (d.tools.length) {
     // Every entry ends at "×N" or "(N failed)": the phones split the tools part on exactly that.
     parts.push(`tools: ${digestTools(d)}${d.hookCoverage === "preview" ? " (from tool previews)" : ""}`);
-  } else {
+  } else if (d.hookCoverage === "none") {
     parts.push("no tool activity observed in this turn");
+  } else {
+    parts.push("no tool calls");
   }
   if (d.files) {
     const files: string[] = [];

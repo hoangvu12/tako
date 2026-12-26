@@ -17,8 +17,10 @@ export interface WaitForExitOptions {
  * Linux with EACCES/ENOTEMPTY. A SIGKILL after `graceMs` is not an exit either. */
 export function waitForExit(
   child: ChildProcess | undefined,
-  { signal, graceMs = 5_000 }: WaitForExitOptions = {},
+  options: WaitForExitOptions | number = {},
 ): Promise<void> {
+  const { signal, graceMs = 5_000 } = typeof options === "number" ? { graceMs: options } : options;
+
   return new Promise<void>((resolve) => {
     // A process killed by a signal reports it in signalCode and leaves exitCode null.
     if (!child || child.exitCode !== null || child.signalCode !== null) return resolve();
@@ -30,7 +32,11 @@ export function waitForExit(
     };
     child.on("close", done);
 
-    if (signal) child.kill(signal);
+    if (signal) {
+      try {
+        child.kill(signal);
+      } catch {}
+    }
 
     // Both timers stay referenced: this promise is awaited, and a teardown that lets its process exit while the
     // escalation is still pending leaves the child running (a fixture server outlived its test that way).

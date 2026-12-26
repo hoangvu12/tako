@@ -19,7 +19,7 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await removeTempDir(home);
 });
 
-function engineHome() {
+function engineHome(config: Record<string, unknown> = {}) {
   const home = mkdtempSync(join(tmpdir(), "tako-browser-shutdown-"));
   homes.push(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
@@ -38,6 +38,7 @@ function engineHome() {
   writeFileSync(join(home, "config.json"), JSON.stringify({
     features: { browser: true },
     instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI } } },
+    ...config,
   }));
   let started = 0;
   const run = (session: string) => {
@@ -74,17 +75,19 @@ async function startServer(home: string, engine: string) {
   return { child, api };
 }
 
-async function browserTurnThenQuit() {
-  const fixture = engineHome();
+async function browserTurnThenQuit(config: Record<string, unknown> = {}, browserProfile?: string,
+  beforeQuit?: (api: Awaited<ReturnType<typeof startServer>>["api"], fixture: ReturnType<typeof engineHome>) => Promise<void>) {
+  const fixture = engineHome(config);
   const { child, api } = await startServer(fixture.home, fixture.engine);
   const bot = (await api("POST", "/api/bots", { name: "Shutdown probe" })).body.bot;
   expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: true, ...(browserProfile ? { browserProfile } : {}) })).status).toBe(200);
   expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Check the website." })).status).toBe(202);
   await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots
     .find((item: { id: string }) => item.id === bot.id)?.busy, { timeout: 20_000 }).toBe(false);
-  const session = `bot-${bot.id}`;
+  const session = browserProfile ?? `bot-${bot.id}`;
   const turnCommands = fixture.commands();
   fixture.run(session);
+  await beforeQuit?.(api, fixture);
   appendFileSync(fixture.log, "--- shutdown\n");
   await waitForExit(child, { signal: "SIGTERM" });
   return { session, turnCommands, commands: readFileSync(fixture.log, "utf8").split("--- shutdown\n")[1].trim().split("\n"),

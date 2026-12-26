@@ -2,8 +2,8 @@ import type { RuntimeEvent, SideExchange, SteerAside, SteerOutcome } from "../co
 import { redactSecretsInText } from "../redact.ts";
 import { sideTranscript, type SavedResults, type TranscriptRow } from "./side-transcript.ts";
 
-const QUICK_REPLY_MAX_CHARS = 4_000;
-const ASIDE_TIMEOUT_MS = 45_000;
+export const QUICK_REPLY_MAX_CHARS = 4_000;
+export const ASIDE_TIMEOUT_MS = 45_000;
 const KEPT_ASIDES = 40;
 const CONVERSATION_MAX_CHARS = 300_000;
 
@@ -190,7 +190,9 @@ export function createQuickReplies<R extends QuickReplyRequest>(deps: QuickRepli
       });
     },
 
-    read: cancel,
+    read(messageId: string): void {
+      cancel(messageId);
+    },
 
     routing(threadId: string): string[] {
       return [...delivering].flatMap(([messageId, deliveringIn]) => (deliveringIn === threadId ? [messageId] : []));

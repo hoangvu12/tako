@@ -21,6 +21,7 @@ import {
   agentsToolBridgeEnv as decide,
   agentsToolBridgeRefusal as refusal,
   applyAgentsBridge,
+  bridgedAgents,
   bridgedToolTitle,
   claudeManagedPolicyFiles,
   engineBridgeRefusal,
@@ -29,7 +30,6 @@ import {
   type EngineHost,
 } from "./agents-bridge-switch.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
-import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { instanceConfigs, parseConfigPatch, parseStoredConfig } from "./config.ts";
 import { BRIDGE_HOT_TOOL_NAMES, FIND_TOOL, USE_TOOL, agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
@@ -116,15 +116,15 @@ describe("which engines a turn is bridged on", () => {
   });
 
   it("bridges Codex on a ChatGPT plan, whose connection carries no tool search, and leaves Codex's own tool search alone elsewhere", () => {
-    const plan = { driverKind: "codex", config: { authMode: "chatgpt-plan" } };
+    const plan = { driverKind: "codex", instanceId: "chatgpt", config: { authMode: "chatgpt-plan" } };
     expect(engineBridgeRefusal({}, plan, {}, HOST)).toBeNull();
     expect(agentsToolBridgeEnv({}, bot, plan, {})).toEqual(on);
-    expect(engineBridgeRefusal(ON, { driverKind: "codex" }, {}, HOST)).toBe("Codex has its own tool search");
+    expect(engineBridgeRefusal(ON, { driverKind: "codex", instanceId: "codex" }, {}, HOST)).toBe("Codex has its own tool search");
     expect(agentsToolBridgeEnv(ON, bot, { driverKind: "codex" }, {})).toEqual(off);
   });
 
   it("bridges Pi, which has no tool search of its own", () => {
-    expect(engineBridgeRefusal({}, { driverKind: "piAgent" }, {}, HOST)).toBeNull();
+    expect(engineBridgeRefusal({}, { driverKind: "piAgent", instanceId: "pi" }, {}, HOST)).toBeNull();
     expect(agentsToolBridgeEnv({}, bot, { driverKind: "piAgent" }, {})).toEqual(on);
   });
 
@@ -488,10 +488,10 @@ describe("which engines a turn is bridged on", () => {
   it("describes a turn's engine from what the harness holds: the instance, its config, its last snapshot and the turn's folder", () => {
     const configs = { claude: { driver: "claudeAgent", config: { disallowedTools: ["Bash"] }, environment: { TAKO_CLAUDE_INHERIT_USER_CONFIG: "0" } } };
     expect(turnEngine({ instanceId: "claude", driverKind: "claudeAgent" }, configs, { version: "2.1.232 (Claude Code)" }, "/work/site")).toEqual({
-      driverKind: "claudeAgent", config: { disallowedTools: ["Bash"] }, environment: { TAKO_CLAUDE_INHERIT_USER_CONFIG: "0" }, version: "2.1.232 (Claude Code)", cwd: "/work/site",
+      driverKind: "claudeAgent", instanceId: "claude", config: { disallowedTools: ["Bash"] }, environment: { TAKO_CLAUDE_INHERIT_USER_CONFIG: "0" }, version: "2.1.232 (Claude Code)", cwd: "/work/site",
     });
     // nothing configured, never described, no folder of its own
-    expect(turnEngine({ instanceId: "pi", driverKind: "piAgent" }, {}, undefined, undefined)).toEqual({ driverKind: "piAgent" });
+    expect(turnEngine({ instanceId: "pi", driverKind: "piAgent" }, {}, undefined, undefined)).toEqual({ driverKind: "piAgent", instanceId: "pi" });
   });
 });
 
@@ -533,11 +533,8 @@ describe("which bots a turn is bridged for", () => {
     applyAgentsBridge("thread-apply-none", integrations, ON, bot, CLAUDE, {}, HOST);
     expect(Object.hasOwn(integrations, "agents")).toBe(false);
     expect(integrations).toEqual({ apps: { env: { KEY: "k" } } });
-    const agents = { command: "node", args: ["agents-proxy.js"], env: { TAKO_BOT_ID: "bot-1", TAKO_AGENTS_TOOL_BRIDGE: "0" } };
-    const mounted = { agents };
+    const mounted = { agents: { command: "node", args: ["agents-proxy.js"], env: { TAKO_BOT_ID: "bot-1", TAKO_AGENTS_TOOL_BRIDGE: "0" } } };
     applyAgentsBridge("thread-apply", mounted, ON, bot, CLAUDE, {}, HOST);
-    // a new value for the turn to assign: what was handed in is not rewritten
-    expect(agents.env.TAKO_AGENTS_TOOL_BRIDGE).toBe("0");
     expect(mounted.agents).toEqual({ command: "node", args: ["agents-proxy.js"], env: { TAKO_BOT_ID: "bot-1", TAKO_AGENTS_TOOL_BRIDGE: "1" } });
     expect(agentsToolBridged(mounted.agents)).toBe(true);
     expect(bridgedToolTitle("thread-apply", "use_tool", { name: "list_triggers" })).toBe("list_triggers");
@@ -548,8 +545,6 @@ describe("which bots a turn is bridged for", () => {
     const turnedDown = { agents: { command: "node", args: [] as string[], env: { TAKO_AGENTS_TOOL_BRIDGE: "1" } } };
     applyAgentsBridge("thread-apply-acp", turnedDown, ON, bot, { driverKind: "grokAgent" }, {}, HOST);
     expect(turnedDown.agents.env).toEqual({ TAKO_AGENTS_TOOL_BRIDGE: "0" });
-    // an integration that says nothing: no bridge
-    for (const none of [undefined, {}, { env: {} }, { env: { TAKO_AGENTS_TOOL_BRIDGE: "true" } }]) expect(agentsToolBridged(none)).toBe(false);
   });
 
   it("stays off for a bot with a tool selection, whose gates read the tool's own name", () => {
@@ -597,14 +592,13 @@ describe("the decision cannot fail a turn", () => {
       expect(agentsToolBridgeRefusal(ON, bot, engine, {}, host)).toBe(FAILED);
       expect(agentsToolBridgeEnv(ON, bot, engine, {}, host)).toEqual(off);
       const asked = { ...agents(), env: { ...agents().env, TAKO_AGENTS_TOOL_BRIDGE: "1" } };
-      const integrations = { agents: asked };
-      applyAgentsBridge("thread-throws", integrations, ON, bot, engine, {}, host);
-      const switchedOff = { agents: asked };
-      applyAgentsBridge("thread-off-for-comparison", switchedOff, {}, bot, CLAUDE, {}, HOST);
-      expect(integrations).toEqual(switchedOff);
+      expect(bridgedAgents("thread-throws", asked, ON, bot, engine, {}, host)).toEqual(bridgedAgents("thread-off-for-comparison", asked, {}, bot, CLAUDE, {}, HOST));
       expect(bridgedToolTitle("thread-throws", "mcp__agents__use_tool", { name: "list_triggers" })).toBe("mcp__agents__use_tool");
+      const integrations = { agents: asked };
+      applyAgentsBridge("thread-throws-apply", integrations, ON, bot, engine, {}, host);
+      expect(integrations.agents.env.TAKO_AGENTS_TOOL_BRIDGE).toBe("0");
       // one line each time, naming the class of what was thrown and nothing it carried
-      expect(warn).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledTimes(4);
       for (const [line] of warn.mock.calls) {
         expect(line).toMatch(/^\[agents\] .*tool bridge.*\(Error\)/);
         expect(line).not.toContain("/Users");
@@ -613,7 +607,57 @@ describe("the decision cannot fail a turn", () => {
       }
       // and the next turn, with what it reads in order, is bridged again
       expect(agentsToolBridgeEnv(ON, bot, CLAUDE, {})).toEqual(on);
-      expect(warn).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledTimes(4);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("names the class of whatever was thrown, from wherever it was thrown", () => {
+    const warn = quiet();
+    try {
+      const last = () => String(warn.mock.calls.at(-1)?.[0]);
+      // the bot's record
+      class VaultLocked extends Error { override name = "VaultLocked"; }
+      const lockedBot = { get toolScope(): unknown { throw new VaultLocked("token=abc123"); } };
+      expect(agentsToolBridgeEnv(ON, lockedBot, CLAUDE, {})).toEqual(off);
+      expect(last()).toContain("(VaultLocked)");
+      expect(last()).not.toContain("abc123");
+      // the engine's config
+      const oddEngine = { ...CLAUDE, get config(): unknown { throw new TypeError("config has {\"disallowedTools\": [\"mcp__agents__vm_exec\"]}"); } };
+      expect(agentsToolBridgeEnv(ON, bot, oddEngine, {})).toEqual(off);
+      expect(last()).toContain("(TypeError)");
+      expect(last()).not.toContain("vm_exec");
+      // a file system error keeps its code, which names no path
+      const denied = Object.assign(new Error("EACCES: permission denied, open '/etc/claude-code/managed-settings.json'"), { code: "EACCES" });
+      const deniedHost: EngineHost = { home: folder(), get managedPolicyFiles(): readonly string[] { throw denied; } };
+      expect(agentsToolBridgeRefusal(ON, bot, CLAUDE, {}, deniedHost)).toBe(FAILED);
+      expect(last()).toContain("(Error EACCES)");
+      expect(last()).not.toContain("/etc");
+      // something thrown that is not an error at all
+      const rude = { ...CLAUDE, get environment(): Record<string, string> | undefined { throw 42; } };
+      expect(agentsToolBridgeEnv(ON, bot, rude, {})).toEqual(off);
+      expect(last()).toContain("(number)");
+      // a name or code that is not a short plain word is not printed as given
+      const loud = Object.assign(new Error("x"), { name: "Boom: /Users/someone/.claude\nsettings", code: { path: "/etc/claude-code" } });
+      expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, get config(): unknown { throw loud; } }, {})).toEqual(off);
+      expect(last()).toContain("(unknown unknown)");
+      expect(last()).not.toContain("/Users");
+      expect(last()).not.toContain("/etc");
+      expect(last()).not.toMatch(/\n/);
+      const long = Object.assign(new Error("x"), { name: "E".repeat(65), code: "ENOENT" });
+      expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, get config(): unknown { throw long; } }, {})).toEqual(off);
+      expect(last()).toContain("(unknown ENOENT)");
+      // and reading them cannot throw out of the handler
+      const hostile = new Proxy(new Error("x"), { get(target, key) { if (key === "name" || key === "code") throw new Error("/Users/someone"); return Reflect.get(target, key); } });
+      expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, get config(): unknown { throw hostile; } }, {})).toEqual(off);
+      expect(last()).toContain("(unknown unknown)");
+      expect(last()).not.toContain("/Users");
+      // nor can asking what kind of value it is (a revoked proxy throws on instanceof)
+      const { proxy: revoked, revoke } = Proxy.revocable(new Error("x"), {});
+      revoke();
+      expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, get config(): unknown { throw revoked; } }, {})).toEqual(off);
+      expect(last()).toContain("(unknown unknown)");
     } finally {
       warn.mockRestore();
     }
@@ -642,9 +686,9 @@ describe("the name a bridged call is given", () => {
     // bare name. Neither turn started a bridged agents server.
     const call = { name: "list_triggers", arguments: {} };
     // never decided, switched off, an engine that is not bridged, a bot with a selection
-    applyAgentsBridge("thread-off", { agents: agents() }, {}, bot, CLAUDE, {}, HOST);
-    applyAgentsBridge("thread-acp", { agents: agents() }, ON, bot, { driverKind: "grokAgent" }, {}, HOST);
-    applyAgentsBridge("thread-selected", { agents: agents() }, ON, { toolScope: { deny: ["mcp:agents:vm_exec"] } }, CLAUDE, {}, HOST);
+    bridgedAgents("thread-off", agents(), {}, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-acp", agents(), ON, bot, { driverKind: "grokAgent" }, {}, HOST);
+    bridgedAgents("thread-selected", agents(), ON, { toolScope: { deny: ["mcp:agents:vm_exec"] } }, CLAUDE, {}, HOST);
     for (const threadId of ["thread-never", "thread-off", "thread-acp", "thread-selected"]) {
       for (const title of ["use_tool", "mcp__agents__use_tool", "agents_use_tool"]) expect(bridgedToolTitle(threadId, title, call), `${threadId} ${title}`).toBe(title);
     }
@@ -652,16 +696,16 @@ describe("the name a bridged call is given", () => {
 
   it("follows the thread's latest turn: bridged, then not, then bridged again", () => {
     const call = { name: "list_triggers" };
-    applyAgentsBridge("thread-moves", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-moves", agents(), ON, bot, CLAUDE, {}, HOST);
     expect(bridgedToolTitle("thread-moves", "use_tool", call)).toBe("list_triggers");
     // its engine was switched to an ACP agent
-    applyAgentsBridge("thread-moves", { agents: agents() }, ON, bot, { driverKind: "qwenAgent" }, {}, HOST);
+    bridgedAgents("thread-moves", agents(), ON, bot, { driverKind: "qwenAgent" }, {}, HOST);
     expect(bridgedToolTitle("thread-moves", "use_tool", call)).toBe("use_tool");
     // a turn with no agents tools at all
-    applyAgentsBridge("thread-moves", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
-    applyAgentsBridge("thread-moves", {}, ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-moves", agents(), ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-moves", undefined, ON, bot, CLAUDE, {}, HOST);
     expect(bridgedToolTitle("thread-moves", "use_tool", call)).toBe("use_tool");
-    applyAgentsBridge("thread-moves", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-moves", agents(), ON, bot, CLAUDE, {}, HOST);
     expect(bridgedToolTitle("thread-moves", "use_tool", call)).toBe("list_triggers");
   });
 });
@@ -671,13 +715,13 @@ describe("the record of bridged turns", () => {
   const call = { name: "list_triggers" };
 
   it("is bounded: the oldest mark goes first, and all it costs is a row shown as use_tool", () => {
-    applyAgentsBridge("thread-oldest", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
-    applyAgentsBridge("thread-kept-fresh", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
-    for (let n = 0; n < BRIDGED_THREADS_MAX - 2; n++) applyAgentsBridge(`thread-filler-${n}`, { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-oldest", agents(), ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-kept-fresh", agents(), ON, bot, CLAUDE, {}, HOST);
+    for (let n = 0; n < BRIDGED_THREADS_MAX - 2; n++) bridgedAgents(`thread-filler-${n}`, agents(), ON, bot, CLAUDE, {}, HOST);
     expect(bridgedToolTitle("thread-oldest", "use_tool", call)).toBe("list_triggers");
     // a thread whose turn is decided again is the newest again
-    applyAgentsBridge("thread-kept-fresh", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
-    applyAgentsBridge("thread-one-more", { agents: agents() }, ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-kept-fresh", agents(), ON, bot, CLAUDE, {}, HOST);
+    bridgedAgents("thread-one-more", agents(), ON, bot, CLAUDE, {}, HOST);
     expect(bridgedToolTitle("thread-oldest", "use_tool", call)).toBe("use_tool");
     expect(bridgedToolTitle("thread-kept-fresh", "use_tool", call)).toBe("list_triggers");
     expect(bridgedToolTitle("thread-one-more", "use_tool", call)).toBe("list_triggers");

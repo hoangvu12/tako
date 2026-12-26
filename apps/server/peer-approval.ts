@@ -5,6 +5,8 @@ import { peerAllowKey, type PeerAction } from "./peer-approval-key.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
+export { peerAllowKey } from "./peer-approval-key.ts";
+
 /** "Ask before contacting other bots" is the person's explicit ask, so it holds at every approval level, Full access
  * included, the way Sending on your behalf: Ask every time does. */
 export function peerReviewRequired(bot: Pick<BotRecord, "approvePeerComms">): boolean {
@@ -32,12 +34,14 @@ export interface ApprovalBus {
   store: Store;
   broadcast: (payload: Record<string, unknown>) => void;
   notify?: (notification: Notification | null) => void;
+  autoApply?: (botId: string, threadId: string) => boolean;
 }
 
 interface Pending {
   resolve: (result: PeerApprovalOutcome) => void;
   fromBotId: string;
   toBotId: string;
+  message: string;
   threadId: string;
   messageId: string;
   bus: ApprovalBus;
@@ -60,6 +64,10 @@ function settleCard(pending: Pending, behavior: string, source: "user" | "system
 
 const pendingComms = new Map<string, Pending>();
 
+function allowKeyAllowed(from: BotRecord, allowKey: string): boolean {
+  return from.alwaysAllow?.includes(allowKey) ?? false;
+}
+
 export interface PeerApprovalTarget {
   id: string;
   name: string;
@@ -81,7 +89,7 @@ function pushApprovalCard(
   files: readonly string[],
 ): Message {
   const subtitle = [message.length > 200 ? `${message.slice(0, 200)}…` : message, ...(files.length ? [files.join(", ")] : [])].join(" · ");
-  return bus.store.appendMessage(sourceThreadId, {
+  const note = bus.store.appendMessage(sourceThreadId, {
     role: "bot",
     kind: "options",
     card: {
@@ -93,6 +101,7 @@ function pushApprovalCard(
       allowKey: peerAllowKey(action, target.id),
     },
   });
+  return note;
 }
 
 function announceCard(bus: ApprovalBus, from: BotRecord, card: Message, sourceThreadId: string): void {
@@ -114,7 +123,7 @@ export function requestPeerApproval(
   sourceThreadId = from.threadId,
   files: readonly string[] = [],
 ): Promise<PeerApprovalOutcome> {
-  if (from.alwaysAllow?.includes(peerAllowKey(action, target.id))) {
+  if (bus.autoApply?.(from.id, sourceThreadId) || allowKeyAllowed(from, peerAllowKey(action, target.id))) {
     return Promise.resolve("allow");
   }
   return new Promise((resolve) => {
@@ -126,6 +135,7 @@ export function requestPeerApproval(
       resolve,
       fromBotId: from.id,
       toBotId: target.id,
+      message,
       threadId: sourceThreadId,
       messageId: card.id,
       bus,
@@ -147,21 +157,22 @@ export function resolvePeerComms(
   return true;
 }
 
-function cancelPending(matches: (pending: Pending) => boolean): void {
-  for (const [requestId, pending] of pendingComms) {
-    if (!matches(pending)) continue;
+export function cancelPeerApprovalsFor(botId: string): void {
+  for (const [requestId, pending] of Array.from(pendingComms)) {
+    if (pending.fromBotId !== botId && pending.toBotId !== botId) continue;
     pendingComms.delete(requestId);
-    settleCard(pending, "deny", "system");
+      settleCard(pending, "deny", "system");
     pending.resolve("cancelled");
   }
 }
 
-export function cancelPeerApprovalsFor(botId: string): void {
-  cancelPending((pending) => pending.fromBotId === botId || pending.toBotId === botId);
-}
-
 export function cancelPeerApprovalsForThread(threadId: string): void {
-  cancelPending((pending) => pending.threadId === threadId);
+  for (const [requestId, pending] of pendingComms) {
+    if (pending.threadId !== threadId) continue;
+    pendingComms.delete(requestId);
+      settleCard(pending, "deny", "system");
+    pending.resolve("cancelled");
+  }
 }
 
 function peerCardThreads(bus: ApprovalBus): Set<string> {
@@ -180,6 +191,7 @@ export function dismissStalePeerCards(bus: ApprovalBus): number {
     if (!threads.has(threadId)) continue;
     const card = bus.store.messagesFor(threadId).find((message) => message.id === messageId)?.card;
     if (!card?.requestId || card.answered || card.dismissed) continue;
+    if (pendingComms.has(card.requestId)) continue;
     const patched = bus.store.patchMessage(threadId, messageId, {
       card: { ...card, answered: "deny", dismissed: true },
     });
