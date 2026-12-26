@@ -3,7 +3,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
-export function keptSessions(name: string, folder = join(homedir(), ".agent-desktop", "sessions")) {
+const programHome = ({ AGENT_DESKTOP_HOME, HOME }: NodeJS.ProcessEnv) => AGENT_DESKTOP_HOME ?? join(HOME ?? homedir(), ".agent-desktop");
+
+export function keptSessions(name: string, folder = join(programHome(process.env), "sessions")) {
   const manifest = z.object({ name: z.literal(name) });
   const isOurs = (id: string) => {
     try { return manifest.safeParse(JSON.parse(readFileSync(join(folder, id, "session.json"), "utf8"))).success; } catch { return false; }
