@@ -118,7 +118,7 @@ function drawRing(ink, { radius, opacity, strokes }, scale, color) {
   ink.resetTransform();
 }
 
-const partsOf = (color) => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+export const partsOf = (color) => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
 
 export function openBotMouse(host, afterEachFrame) {
   const motion = botMouseMotion();

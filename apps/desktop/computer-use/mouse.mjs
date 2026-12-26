@@ -67,7 +67,7 @@ export async function openMouse({ color, signal }) {
       putRightAboveItsWindow();
       win.webContents.send("point", { to: onPage(spot), from: onPage(middleOf(spot.bounds)), phase, name, color });
     },
-    windowMoved({ window, isMinimized, corner }) {
+    windowChanged({ window, isMinimized, corner }) {
       if (actsIn?.window !== window) return;
       if (isMinimized) {
         clearTimeout(leaving);
@@ -76,6 +76,7 @@ export async function openMouse({ color, signal }) {
       const { bounds, x, y } = actsIn;
       actsIn = { ...actsIn, x: x + corner.x - bounds.x, y: y + corner.y - bounds.y, bounds: { ...bounds, ...corner } };
       goToItsDisplay();
+      putRightAboveItsWindow();
       win.webContents.send("carry", onPage(actsIn));
     },
   };

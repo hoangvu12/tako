@@ -45,7 +45,7 @@ function createComputerUse({ prefs, server, log }) {
       file: STOP_GUARD,
       appPid: process.pid,
       programs: [AGENT_DESKTOP],
-      onWindow(news) { for (const opening of mice.values()) opening.then((mouse) => mouse.windowMoved(news), () => {}); },
+      onWindow(news) { for (const opening of mice.values()) opening.then((mouse) => mouse.windowChanged(news), () => {}); },
       onOver(news) {
         const why = NEWS_OF_GUARD[news] ?? news;
         const chats = [...working.keys()];

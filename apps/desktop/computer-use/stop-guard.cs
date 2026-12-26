@@ -372,11 +372,17 @@ static class StopGuard {
 
   static readonly Dictionary<IntPtr, Point> Followed = new Dictionary<IntPtr, Point>();
   static void FollowWindows() {
-    for (; ; Thread.Sleep(FrameMs)) lock (Followed) foreach (IntPtr window in Followed.Keys.ToArray()) {
-      Rectangle bounds = BoundsOf(window);
-      if (bounds.IsEmpty || bounds.Location == Followed[window]) continue;
-      Followed[window] = bounds.Location;
-      Say("window " + (IsIconic(window) ? window.ToString() : string.Join(",", window, bounds.X, bounds.Y)));
+    IntPtr front = IntPtr.Zero;
+    for (; ; Thread.Sleep(FrameMs)) {
+      IntPtr wasInFront = front;
+      front = GetForegroundWindow();
+      lock (Followed) foreach (IntPtr window in Followed.Keys.ToArray()) {
+        Rectangle bounds = BoundsOf(window);
+        bool cameToFront = window == front && window != wasInFront;
+        if (bounds.IsEmpty || bounds.Location == Followed[window] && !cameToFront) continue;
+        Followed[window] = bounds.Location;
+        Say("window " + (IsIconic(window) ? window.ToString() : string.Join(",", window, bounds.X, bounds.Y)));
+      }
     }
   }
 
