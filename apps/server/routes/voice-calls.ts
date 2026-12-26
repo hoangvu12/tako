@@ -3,25 +3,28 @@ import { z } from "zod";
 
 import type { CallStartRefusal, CallTurn } from "../../../packages/shared/voice-call.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
-import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, type KeyVerdict, type Voice, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
+import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, MODEL_USES, type ElevenLabsAgent, type KeyVerdict, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
 import type { CardSealer } from "../card-seal.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
-import type { VoiceConfig } from "../voice/config.ts";
-import { CallRefused, type CallService } from "../voice/contract.ts";
+import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
+import type { CallService } from "../voice/contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, type CallController } from "../voice/controller.ts";
+import type { DictationService } from "../voice/dictation/contract.ts";
+import { modelsOn, shelfOf, troubleIn, type Shelves } from "../voice/models.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 const SERVICE_ANSWER_MS = 10_000;
 const MAX_OFFER_BYTES = 64 * 1024;
 
-export interface VoiceCallRouteDeps {
+export interface VoiceCallRouteDeps extends Shelves {
   calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked">;
   resolveTarget(botId: string, threadId: string | undefined): { botId: string; botName: string; threadId: string } | null;
   services: readonly CallService[];
+  dictation: readonly DictationService[];
   serviceStatus(admin: boolean): VoiceServiceStatus[];
-  key(id: VoiceServiceId): string;
-  saveSettings(patch: VoiceConfig): Promise<VoiceSettings>;
+  ownAgent(id: VoiceServiceId): ElevenLabsAgent | null;
+  saveSettings(patch: VoiceSettingsPatch): Promise<VoiceSettings>;
   words(place: { threadId: string; callId: string }): CallTurn[];
   /** Security: a bot's shell reaches this server too, and what was said on a call is for people only. */
   byPerson(auth: RequestAuth, req: IncomingMessage): boolean;
@@ -44,11 +47,16 @@ const settingsBody = z.object({
   language: z.enum(VOICE_LANGUAGE_CODES),
   readTypedReplies: z.boolean(),
   idleMinutes: z.number().int().min(1).max(60),
+  models: modelPickChangesSchema,
+  pause: pauseSchema,
+  words: wordsSchema,
 }).partial().strict();
+export type VoiceSettingsPatch = z.output<typeof settingsBody>;
 const checkBody = z.object({ key: z.string().trim().min(1).max(4_096).optional() }).strict();
 
 const DEVICE_ID = /^[\w-]{1,128}$/;
 const VOICES = /^\/api\/voice\/services\/([\w-]+)\/voices$/;
+const MODELS = /^\/api\/voice\/services\/([\w-]+)\/models\/(\w+)$/;
 const CHECK = /^\/api\/voice\/services\/([\w-]+)\/check$/;
 const WORDS = /^\/api\/voice\/call\/([\w-]{1,120})\/words$/;
 
@@ -66,10 +74,7 @@ async function bodyOf(req: IncomingMessage, readBody: RouteContext["readBody"]):
 
 async function voicesOf(service: CallService, key: string): Promise<{ voices: readonly Voice[] } | { trouble: "key" | "network" | "service" }> {
   try { return { voices: await service.voices(key, AbortSignal.timeout(SERVICE_ANSWER_MS)) }; }
-  catch (error) {
-    const why = error instanceof CallRefused ? error.why : "network";
-    return { trouble: why === "refused" ? "key" : why === "network" ? "network" : "service" };
-  }
+  catch (error) { return { trouble: troubleIn(error) }; }
 }
 
 export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
@@ -87,8 +92,8 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       } catch (error) {
         if (error instanceof CallBusyError) return json(res, 409, { error: error.message, trouble: "busy", activeCall: error.call });
         if (error instanceof CallTroubleError) {
-          const { message, trouble, service, language } = error;
-          const refusal: CallStartRefusal = { error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}) };
+          const { message, trouble, service, language, refusedModel } = error;
+          const refusal: CallStartRefusal = { error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}) };
           return json(res, trouble === "nothing-set-up" ? 409 : 502, refusal);
         }
         if (error instanceof CallSignedOutError) return json(res, 401, { error: error.message });
@@ -136,6 +141,17 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       if (!service) return json(res, 404, { error: "There is no such call service." });
       const key = deps.key(service.id);
       return key ? json(res, 200, await voicesOf(service, key)) : json(res, 409, { error: "No key is saved for this service.", trouble: "nothing-set-up" });
+    }
+    const [, modelsFor, useNamed] = method === "GET" ? MODELS.exec(path) ?? [] : [];
+    if (modelsFor) {
+      const service = serviceNamed(modelsFor), use = MODEL_USES.find((one) => one === useNamed);
+      const shelf = use && shelfOf(deps, modelsFor, use);
+      if (!service || !use || !shelf) return json(res, 404, { error: "There are no such models to pick from." });
+      const setInAgent = use === "hearing" ? null : deps.ownAgent(service.id);
+      if (setInAgent) return json(res, 200, { setInAgent } satisfies VoiceModels);
+      const key = deps.key(service.id);
+      if (!key) return json(res, 409, { error: "No key is saved for this service.", trouble: "nothing-set-up" });
+      return json(res, 200, await modelsOn(shelf, deps.picks(service.id)[use], key, AbortSignal.timeout(SERVICE_ANSWER_MS)));
     }
     const checked = method === "POST" ? CHECK.exec(path)?.[1] : undefined;
     if (checked) {

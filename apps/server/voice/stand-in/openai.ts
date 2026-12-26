@@ -81,10 +81,12 @@ export class OpenAiStandInCall extends StandInCall {
 
 export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall> & { fake: FakeOpenAiLive }> {
   const calls: OpenAiStandInCall[] = [], waiting: Array<(call: OpenAiStandInCall) => void> = [];
+  const listedButRefused = new Set<string>();
   let refusal: number | null = null;
   const callOf = (session: FakeLiveSession) => calls.find((call) => call.session === session);
   const fake = await startFakeOpenAiLive({
     models: ["gpt-live-1.2", "gpt-6.3"],
+    holdsCallsWith: (model) => /^gpt-live-1(\.[12])?$/.test(model) && !listedButRefused.has(model),
     refusalStatusFor: (key) => key === STAND_IN_KEYS.good ? refusal : key === STAND_IN_KEYS.empty ? 402 : 401,
     onAttach: (session) => {
       const call = new OpenAiStandInCall(session, fake);
@@ -95,7 +97,7 @@ export async function startOpenAiStandIn(): Promise<StandIn<OpenAiStandInCall> &
     onDetach: (session) => callOf(session)?.ended(),
   });
   return {
-    fake,
+    fake, listedButRefused,
     env: { TAKO_OPENAI_LIVE_URL: fake.url },
     calls,
     answerGoodKeyWith: (status) => { refusal = status; },

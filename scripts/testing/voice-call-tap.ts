@@ -1,7 +1,11 @@
+import type { CallStartRefusal } from "../../packages/shared/voice-call.ts";
+import type { RefusedModel } from "../../packages/shared/voice-services.ts";
+
 export type CallMark = { at: number } & (
   | { what: "microphone-open" }
+  | { what: "not-started"; refusal: CallStartRefusal }
   | { what: "person"; loud: boolean }
-  | { what: "frame"; type: string; turn?: string; who?: string; text?: string; final?: boolean; speaking?: boolean; trouble?: string }
+  | { what: "frame"; type: string; turn?: string; who?: string; text?: string; final?: boolean; speaking?: boolean; trouble?: string; refusedModel?: RefusedModel }
   | { what: "heard"; turn: string; ms: number }
   | { what: "voice"; until: number }
 );
@@ -29,6 +33,13 @@ function tap(): void {
     return stream;
   };
 
+  const fetchAsBefore = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const response = await fetchAsBefore(input, init);
+    if (response.url.endsWith("/api/voice/call/start") && !response.ok) marks.push({ at: now(), what: "not-started", refusal: await response.clone().json() });
+    return response;
+  };
+
   const LOUD = 0.02, QUIET_FRAMES = 16, AUDIBLE = 0.001, BLOCK = 240;
   let loud = false, quietFrames = 0;
   const hearMicrophone = (pcm: Int16Array) => {
@@ -52,9 +63,9 @@ function tap(): void {
       };
       this.addEventListener("message", ({ data }) => {
         if (typeof data !== "string") return receiveVoice(new Int16Array(data));
-        const { type, turn, who, text, final, speaking, trouble } = JSON.parse(data);
+        const { type, turn, who, text, final, speaking, trouble, refusedModel } = JSON.parse(data);
         if (type === "voice") voice = voiceSound[turn] = { samples: 0, audibleSamples: [] };
-        marks.push({ at: now(), what: "frame", type, turn, who, text, final, speaking, trouble });
+        marks.push({ at: now(), what: "frame", type, turn, who, text, final, speaking, trouble, refusedModel });
       });
     }
     send(data: string | ArrayBuffer) {

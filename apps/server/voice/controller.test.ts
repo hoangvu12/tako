@@ -5,7 +5,7 @@ import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
-import { CallRefused, LanguageRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
   CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
@@ -48,12 +48,12 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const queue = new Set<string>();
   const settings = { readTypedReplies: true, idleMinutes: 5 };
   const kept: Array<{ who: string; text: string }> = [];
-  const choice: VoiceChoice = { voice: "sol", speed: 1, language: "en" };
+  const choice: VoiceChoice = { voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [] };
   let activity: CallActivity = "idle";
   let messages = 0;
   const service: CallService = {
     id: "deepgram", sound: "relay", saysResults: "own-words", outputRate: 24_000,
-    languages: () => ["en"], speeds: () => ({ kind: "range", min: 0.5, max: 1.5, step: 0.05 }),
+    models: {}, acts: () => ({ pause: true, words: true }), languages: () => ["en"], speeds: () => ({ kind: "range", min: 0.5, max: 1.5, step: 0.05 }),
     voices: async () => [], checkKey: async () => ({ ok: true }),
     open: async (given, tell) => { const line = new ScriptedLine(given, tell); lines.push(line); return line; },
     ...kind,
@@ -92,11 +92,11 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     patch: (m: Partial<Message> & { id: string }) => emit({ type: "message.patch", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     setActivity: async (next: CallActivity) => { activity = next; emit({ type: "bot", botId: "bot1" }); await settle(); },
     start: (input: Partial<Parameters<CallController["start"]>[0]> = {}) => controller.start({ auth: owner, ...BOT, client: "desktop", ...input }),
-    join: (auth = owner) => {
+    join: (auth = owner, callId = controller.current()!.callId) => {
       const frames: CallFrame[] = [];
       let sound = 0, closed = false;
       const page = { tell: (frame: CallFrame) => { frames.push(frame); }, sound: (pcm: Uint8Array) => { sound += pcm.length; }, close: () => { closed = true; } };
-      const joined = controller.soundOf(controller.current()!.callId, auth)?.(page);
+      const joined = controller.soundOf(callId, auth)?.(page);
       return { frames, call: joined!, joined: Boolean(joined), sound: () => sound, closed: () => closed };
     },
     hear: (text: string) => line().tell({ type: "person-words", turnId: `person-${++turns}`, text, final: true }),
@@ -125,7 +125,7 @@ describe("a call's start and end", () => {
   it("opens the service with its key, the bot's voice and the chat so far, and keeps the key to itself", async () => {
     const t = setup();
     const answer = await t.start({ client: "ios" });
-    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
+    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
     expect(answer).toMatchObject({ call: { botId: "bot1", threadId: "t1", client: "ios", service: "deepgram", status: "live" }, sound: { kind: "relay", outputRate: 24_000 } });
     expect(t.states.map((state) => state?.status)).toEqual(["connecting", "live"]);
     t.controller.shutdown();
@@ -199,6 +199,29 @@ describe("a call's start and end", () => {
   it("names the chosen language when that is why the service took no call", async () => {
     const t = setup({}, { open: async () => { throw new LanguageRefused("ca"); } });
     await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", language: "ca" });
+  });
+
+  it("names the picked model when the service refuses it, at the start and just after", async () => {
+    const refusedModel = { service: "deepgram", use: "answering", id: "gpt-5.5", name: "GPT-5.5" } as const;
+    const atStart = setup({}, { open: async () => { throw new ModelRefused("deepgram", "answering", { id: "gpt-5.5", name: "GPT-5.5" }); } });
+    await expect(atStart.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", refusedModel });
+    expect(atStart.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
+    const after = await onCall();
+    after.line().tell({ type: "closed", why: "service", refusedModel });
+    expect(after.page.frames.at(-1)).toEqual({ type: "ended", trouble: "service", refusedModel });
+    expect(after.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
+  });
+
+  it("tells a page that joins after the service ended the call why it ended, and no one else", async () => {
+    const refusedModel = { service: "elevenlabs", use: "voice", id: "eleven_v3_conversational", name: "Eleven v3 Conversational" } as const;
+    const t = setup();
+    await t.start();
+    const { callId } = t.controller.current()!;
+    t.line().tell({ type: "closed", why: "service", refusedModel });
+    expect(t.join(session("someone-else"), callId).joined).toBe(false);
+    const late = t.join(owner, callId);
+    expect(late.frames).toEqual([{ type: "ended", trouble: "service", refusedModel }]);
+    expect(late.closed()).toBe(true);
   });
 
   it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(
@@ -307,6 +330,44 @@ describe("a call's start and end", () => {
     await vi.advanceTimersByTimeAsync(20_000);
     t.controller.end(callId);
     expect(t.recordCall.mock.calls[0]![0].record.seconds).toBe(30);
+  });
+
+  it("goes on with a held call on the settings as they are then", async () => {
+    const t = await onCall({ language: (_thread, choice) => choice });
+    t.choice.language = "vi";
+    await t.setActivity("working");
+    expect(t.controller.current()?.changesNextCall).toBe(true);
+    t.page.call.pause();
+    const changed = { voice: "luna", speed: 1.2, picks: { answering: "gpt-5.5" }, pause: "patient", words: ["Nguyễn"] } as const;
+    Object.assign(t.choice, changed);
+    await t.start();
+    expect(t.line().given).toMatchObject({ ...changed, language: "vi" });
+    expect(t.controller.current()?.changesNextCall).toBeUndefined();
+  });
+
+  it("ends a held call whose picked model is refused when it goes on, and names the model", async () => {
+    const refusedModel = { service: "deepgram", use: "answering", id: "gpt-5.5", name: "GPT-5.5" } as const;
+    const lines: ScriptedLine[] = [];
+    const t = await onCall({}, { open: async (given, tell) => {
+      if (lines.length) throw new ModelRefused("deepgram", "answering", { id: "gpt-5.5", name: "GPT-5.5" });
+      lines.push(new ScriptedLine(given, tell));
+      return lines[0]!;
+    } });
+    t.page.call.pause();
+    await expect(t.start()).rejects.toMatchObject({ trouble: "service", refusedModel });
+    expect(t.states.at(-1)).toMatchObject({ status: "ended", refusedModel });
+    expect(t.controller.current()).toBeNull();
+  });
+
+  it("tells the returning page of a held call which model was refused just after the call went on", async () => {
+    const refusedModel = { service: "elevenlabs", use: "voice", id: "eleven_v3_conversational", name: "Eleven v3 Conversational" } as const;
+    const t = await onCall();
+    const { callId } = t.controller.current()!;
+    t.page.call.pause();
+    await t.start();
+    t.line().tell({ type: "closed", why: "service", refusedModel });
+    expect(t.join(owner, callId).frames).toEqual([{ type: "ended", trouble: "service", refusedModel }]);
+    expect(t.controller.current()).toBeNull();
   });
 
   it("asks a paused call's page for a new offer before it resumes where the page sends sound to the service itself", async () => {
