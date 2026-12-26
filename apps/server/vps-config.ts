@@ -29,32 +29,25 @@ export function vpsLifecyclePolicy(vps: Pick<VpsConfig, "lifecycle"> = {}): VpsL
   return policy;
 }
 
-export interface VpsConfig {
-  /** A validated SSH config alias; unset uses the linked server's local daemon when available. */
-  sshAlias?: string;
-  /** Personal workspaces share one desktop by default; per-bot mode retains separate existing computers. */
-  mode?: "shared" | "per-bot";
-  /** Permit initializing or waking the selected computer when a bot needs it; default true. */
-  autoStart?: boolean;
-  /** Separate bot displays and Chromium profiles inside the shared computer; default true. Files still share a home, and every screen runs as the same desktop user, so screens are separate sign-ins, not private from each other. */
-  independentScreens?: boolean;
-  /** Maximum active bot displays, from 1 to 20; default 20. Screens are allocated on demand. */
-  maxScreens?: number;
-  /** Idle minutes before closing browsers, screens and the owned computer container; zero disables a stage. */
-  lifecycle?: Partial<VpsLifecyclePolicy>;
-}
-
 export const vpsConfigSchema = z.object({
+  /** A validated SSH config alias; unset uses the linked server's local daemon when available. */
   sshAlias: z.string().refine((value) => value === "" || isValidSshAlias(value), { message: "must be a simple SSH config alias" }).optional(),
+  /** Personal workspaces share one desktop by default; per-bot mode retains separate existing computers. */
   mode: z.enum(["shared", "per-bot"]).optional(),
+  /** Permit initializing or waking the selected computer when a bot needs it; default true. */
   autoStart: z.boolean().optional(),
+  /** Separate bot displays and Chromium profiles inside the shared computer; default true. Files still share a home, and every screen runs as the same desktop user, so screens are separate sign-ins, not private from each other. */
   independentScreens: z.boolean().optional(),
+  /** Maximum active bot displays, from 1 to 20; default 20. Screens are allocated on demand. */
   maxScreens: z.number().int().min(1).max(20).optional(),
+  /** Idle minutes before closing browsers, screens and the owned computer container; zero disables a stage. */
   lifecycle: vpsLifecycleSchema.optional(),
 }).superRefine((value, context) => {
   const enabled = (["browserIdleMinutes", "screenIdleMinutes", "computerIdleMinutes"] as const).map(key => value.lifecycle?.[key]).filter((minutes): minutes is number => minutes !== undefined && minutes > 0);
   if (enabled.some((minutes, index) => index > 0 && minutes < enabled[index - 1]!)) context.addIssue({ code: "custom", path: ["lifecycle"], message: "enabled lifecycle stages must be ordered from browser to screen to computer" });
 });
+
+export type VpsConfig = z.infer<typeof vpsConfigSchema>;
 
 export function normalizeVpsConfig(raw: unknown): VpsConfig {
   if (raw === undefined || raw === null) return {};

@@ -3695,6 +3695,7 @@
   "appSkills.review": "İncele",
   "appSkills.reviewNamed": "{name} becerisini incele",
   "appSkills.reviewed": "İncelendi",
+  "botPanel.section.channels": "Kanallar",
   "chatApps.title": "Sohbet uygulamaları",
   "chatApps.about": "{name} ile Telegram veya Discord'dan yazışın. Buradakiyle aynı sohbettir.",
   "chatApps.notConnected": "Bağlı değil",

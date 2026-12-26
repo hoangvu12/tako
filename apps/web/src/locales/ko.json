@@ -4478,6 +4478,7 @@
   "appSkills.review": "검토",
   "appSkills.reviewNamed": "{name} 검토",
   "appSkills.reviewed": "검토됨",
+  "botPanel.section.channels": "채널",
   "chatApps.title": "채팅 앱",
   "chatApps.about": "Telegram이나 Discord에서 {name}에게 말을 걸어 보세요. 여기와 같은 채팅입니다.",
   "chatApps.notConnected": "연결 안 됨",

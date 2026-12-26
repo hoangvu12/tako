@@ -2417,6 +2417,7 @@
   "appSkills.review": "Vérifier",
   "appSkills.reviewNamed": "Vérifier {name}",
   "appSkills.reviewed": "Vérifiée",
+  "botPanel.section.channels": "Canaux",
   "chatApps.title": "Applis de chat",
   "chatApps.about": "Écrivez à {name} depuis Telegram ou Discord. C'est la même discussion qu'ici.",
   "chatApps.notConnected": "Non connecté",

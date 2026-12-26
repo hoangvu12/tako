@@ -2643,6 +2643,7 @@
   "appSkills.review": "Перевірити",
   "appSkills.reviewNamed": "Перевірити {name}",
   "appSkills.reviewed": "Перевірено",
+  "botPanel.section.channels": "Канали",
   "chatApps.title": "Чат-застосунки",
   "chatApps.about": "Пишіть {name} з Telegram або Discord. Це той самий чат, що й тут.",
   "chatApps.notConnected": "Не підключено",
