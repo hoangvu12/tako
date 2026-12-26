@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { cancelFollowUp, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, plainWhen, type Automation } from "@/lib/automations";
 import { cn } from "@/lib/cn";
+import { composerField } from "@/lib/composer-focus";
+import { startComposerDraft } from "@/lib/drafts";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
@@ -10,10 +12,11 @@ import { phoneApp } from "@/lib/store-app";
 import { isPassedOnceRoutine, type RoutinesAnswer } from "@/lib/routines";
 import { FollowUpPage } from "@/mobile/FollowUpPage";
 import { RoutinePage } from "@/mobile/RoutinePage";
-import { api, useStore, type Bot } from "@/state/store";
+import { api, useStore, type Action, type Bot } from "@/state/store";
+import { MessageSquare, Plus } from "../../icons";
 import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
 import { useAutomationActions } from "../automations/actions";
-import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
+import { BotSwitch, buttonCls, Card, NavRow, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhileOffline } from "../OfflineDevice";
 
@@ -25,10 +28,24 @@ function whenLine(automation: Automation): string {
   return automation.schedule ? plainWhen(automation.schedule) : t("automations.newBox.whenApp");
 }
 
+const EXAMPLES = ["botPanel.routines.example.inbox", "botPanel.routines.example.email", "botPanel.routines.example.reminder"] as const;
+
+function startInChat(bot: Bot, text: string, dispatch: (action: Action) => void) {
+  startComposerDraft(`bot:${bot.id}:${bot.threadId}`, text);
+  if (phoneApp()) dispatch({ type: "toggleSettings", open: false });
+  requestAnimationFrame(() => {
+    const field = composerField();
+    if (!field) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  });
+}
+
 export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }) {
   const { state, dispatch } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const [openWaitId, setOpenWaitId] = useState<string | null>(null);
+  const examplesId = useId();
   const automations = useMemo(() => automationsFrom({
     routines: state.routines.filter((routine) => routine.botId === bot.id && !isPassedOnceRoutine(routine, state.routineRuns, Date.now())).sort((a, b) => a.createdAt - b.createdAt),
     webhooks: state.webhooks.filter((webhook) => webhook.botId === bot.id),
@@ -58,6 +75,10 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
     </>
   );
 
+  const heading = label ? t("botPanel.ui.botSettingsSimpleRoutines") : undefined;
+  const addRow = (hint?: string) => (
+    <NavRow data-panel-row="add-routine" icon={Plus} drill={false} title={t("botPanel.routines.add")} hint={hint} onClick={() => startInChat(bot, `${t("botPanel.routines.start")} `, dispatch)} />
+  );
   const loadFailed = state.routinesLoadState === "error" || (followUpsFailed && !bot.deviceOffline);
   if (automations.length === 0 && followUps.length === 0) {
     return (
@@ -65,7 +86,17 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
         {loadFailed
           ? <RoutinesLoadFailed readFollowUps={readFollowUps} />
           : state.routinesLoadState === "ready"
-            ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
+            ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : (
+              <div data-panel-empty="routines" className="flex flex-col gap-2">
+                <Card label={heading} anchor="routines">{addRow(t("botPanel.routines.addHint"))}</Card>
+                <div role="group" aria-labelledby={examplesId} className="flex flex-col px-[4.5px]">
+                  <p id={examplesId} className="m-0 px-[var(--row-x,8px)] pb-1 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary">{t("botPanel.routines.examples")}</p>
+                  {EXAMPLES.map((key) => (
+                    <NavRow key={key} data-panel-row="routine-example" icon={MessageSquare} drill={false} title={<span className="text-ink-secondary">{t("botPanel.routines.quoted", { text: t(key) })}</span>} onClick={() => startInChat(bot, t(key), dispatch)} />
+                  ))}
+                </div>
+              </div>
+            )
             : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
         {page}
       </>
@@ -73,7 +104,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
   }
   return (
     <>
-      <Card label={label ? t("botPanel.ui.botSettingsSimpleRoutines") : undefined} anchor="routines">
+      <Card label={heading} anchor="routines">
         {loadFailed && <RoutinesLoadFailed readFollowUps={readFollowUps} />}
         {automations.map((automation) => (
           <AutomationRow
@@ -84,6 +115,7 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
           />
         ))}
         {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onOpen={() => openFollowUp(item)} />)}
+        {!bot.deviceOffline && addRow()}
         <MissingDevicesLine devices={missing} />
       </Card>
       {page}

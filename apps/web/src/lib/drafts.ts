@@ -385,6 +385,11 @@ export function leadComposerDraft(id: string, text: string): void {
   if (!getDraft(savedHereIfAllowed(), id).startsWith(text)) prependComposerDraft(id, text);
 }
 
+/** Starts an empty draft with `text`; a draft that already holds words is left as it is. */
+export function startComposerDraft(id: string, text: string): void {
+  if (!getDraft(savedHereIfAllowed(), id).trim()) prependComposerDraft(id, text);
+}
+
 export function appendDraftAttachments(id: string, additions: Attachment[]): void {
   if (additions.length === 0) return;
   markDraftEdited(id);
