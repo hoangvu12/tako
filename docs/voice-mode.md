@@ -5,7 +5,7 @@ voice talks, the bot works.
 
 | Kind | Needs | Hears and speaks through |
 | --- | --- | --- |
-| Voice service call | A key for the service | The service (Deepgram today), both at once |
+| Voice service call | A key for the service | The service (Deepgram, Google Gemini, ElevenLabs, OpenAI or Grok), both at once |
 | Built-in voice call | Nothing | Models on the home computer ([verification/voice-calls.md](verification/voice-calls.md)) |
 | Take turns | A speaking voice | The computer's dictation, then the read-aloud voice |
 
@@ -21,8 +21,9 @@ apps/web/src/lib/call/                 apps/server/voice/
   press.ts   the one way to call         controller.ts  one call at a time
   link.ts    what the screen reads       registry.ts    the services
   relay.ts   microphone up, voice down   contract.ts    what a service is
-  player.ts  plays, and counts           deepgram.ts    one adapter        WebSocket
-             what was heard
+  player.ts  plays, and counts           deepgram.ts, gemini.ts,           WebSocket
+             what was heard              elevenlabs.ts, openai.ts, xai.ts
+                                         stand-in/      each one's pretend service
   direct.ts  sound straight to the service, over WebRTC
   turns.ts   the voice on the home computer, turn by turn
 ```
@@ -33,8 +34,9 @@ apps/web/src/lib/call/                 apps/server/voice/
   (`packages/shared/voice-call.ts`). A service whose sound goes directly to the page
   gets the page's connection offer through the same start route. The page then tells
   who is talking from the loudness of both sides, and takes the words from the
-  service's data channel. A lost direct connection cannot be joined again: Try again
-  starts a new call.
+  service's data channel. It holds the call's socket open as well, which is how the
+  server knows it is there: any call ends 60 seconds after its page is gone. A lost
+  direct connection cannot be joined again: Try again starts a new call.
 - **The voice on the home computer** (`callService: "local"`) holds no call on the
   server: start answers "turns", and the page hears a turn, sends it to the chat and
   reads the answer out. It knows English only.
@@ -44,7 +46,21 @@ apps/web/src/lib/call/                 apps/server/voice/
 - **One contract.** `apps/server/voice/contract.ts` says what a service can do.
   Nothing outside an adapter knows its messages. To add a service, write its
   adapter, list it in `registry.ts`, and add its name and key to
-  `packages/shared/voice-services.ts` and `settings.ts`.
+  `packages/shared/voice-services.ts` and `settings.ts`. Then write its stand-in and
+  add both to the list in `services.test.ts`: every service passes the same cases.
+- **ElevenLabs holds calls only through an agent** in the person's account, and a
+  saved key makes none. Either Tako makes a private one, keeps its ids and can remove
+  exactly that one again, or the person picks one of their own, which is only ever
+  read: it must be private, let a call set its voice and instructions, and have a
+  client tool named `delegate` that waits for an answer. The routes are in
+  `apps/server/routes/elevenlabs-agent.ts`.
+- **The chosen language** goes to each service as that service writes it.
+  `apps/server/voice/languages.ts` holds every service's published list; a language
+  that is not on it is left for the service to detect. A call in a language the
+  service has no voice for (Deepgram: Arabic and Thai), or the picked
+  ElevenLabs agent is not set up for, is refused before anything is opened, and the
+  start route names that `language` (`CallStartRefusal`). Grok and OpenAI name
+  no language their voices cannot speak, and refuse none.
 - **Handing over a job.** When the person asks for something the bot must do, the
   service calls `delegate`. The words go into the chat as the person's own, marked
   `via: "call"`, and the voice goes on talking. The bot's answer is told at a pause,
@@ -65,9 +81,23 @@ apps/web/src/lib/call/                 apps/server/voice/
   key refused, no connection, microphone refused or missing, allowance used up, the
   service failed, another call is running.
 
+## Dictation
+
+The page opens `GET /api/voice/dictation` and sends its microphone (16-bit mono PCM at
+16 kHz) from that moment. The home server asks the picked service and answers with the
+whole take so far, its fixed and its faint part (`packages/shared/voice-dictation.ts`).
+`{"type":"finish"}` stops and brings the last words, closing the socket cancels, and a
+take ends by itself after five minutes. The services are in
+`apps/server/voice/dictation/registry.ts`: Deepgram, ElevenLabs, OpenAI and AssemblyAI
+give words while the person speaks; Groq, Sarvam, Soniox, an own speech server and the
+models on the home computer give them after each pause.
+
+## Settings and limits
+
 Settings are `voice: { callService, dictationService, language }` in `config.json`.
 A bot keeps one voice per service (`voices`), so going to another service and back
-keeps each choice. Before anyone picks a service, the first one with a key is used.
+keeps each choice. Before anyone picks a service, the first one with a key (and, for
+ElevenLabs, an agent) is used.
 
 Limits: the microphone needs a secure page, so a linked desktop at a plain `http://`
 address has none. The phone app's page can open the voice sockets (a call's sound and
