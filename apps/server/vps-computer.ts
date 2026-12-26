@@ -130,7 +130,6 @@ export interface VpsComputerStatus {
   container_id: string | null;
   container_started_at?: string;
   image_id: string | null;
-  keepsFiles: boolean;
   outdated?: boolean;
   updating?: boolean;
 }
@@ -232,7 +231,6 @@ function emptyStatus(botId: string, alias: string | null): VpsComputerStatus {
     problem: isThisServerVps(alias) ? "Docker is not running on this server"
       : alias ? "Docker over SSH is not reachable" : "Configure a VPS SSH alias in Settings → Computer",
     image_ref: BOT_DESKTOP_IMAGE,
-    keepsFiles: true,
     container_name: vpsContainerName(botId),
     container_id: null,
     image_id: null,
@@ -267,7 +265,6 @@ function viewerPassword(env: string[] | undefined): string | null {
 function statusProblem(status: VpsComputerStatus): string | null {
   if (!status.daemonUp) return "Docker over SSH could not reach the VPS; check the SSH alias and Docker on the VPS";
   if (status.outdated) return "This computer is on an older version and updates itself before its next use";
-  if (status.managed && !status.keepsFiles) return "This computer was made with an older image that Tako no longer runs, so a new one is needed. Its files stay in the old one until it is replaced";
   if (!status.image) return `Prepare the Tako desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
   if (status.container === "missing") return "No Tako container exists for this bot on the VPS";
   if (!status.imageMatches) return "The VPS container uses an incompatible or untrusted Tako image";
@@ -348,7 +345,6 @@ async function computeVpsComputerStatus(
     }>;
     const detail = inspected[0];
     const labels = detail?.Config?.Labels;
-    status.keepsFiles = Boolean(labels?.[BOT_DESKTOP_LABEL]);
     const containerId = detail?.Id ?? detail?.id;
     status.container_id = containerId && CONTAINER_ID.test(containerId) ? containerId : null;
     status.container = detail?.State?.Running ? "running" : "stopped";

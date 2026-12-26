@@ -510,9 +510,9 @@ describe("bot desktop on the VPS path", () => {
   it("makes the computer from the shared image and reports it ready", async () => {
     const fake = daemon();
     const before = await vpsComputerStatus(CONFIG, BOT, fake.runner);
-    expect(before).toMatchObject({ keepsFiles: true, image: false, container: "missing", image_ref: BOT_DESKTOP_IMAGE });
+    expect(before).toMatchObject({ image: false, container: "missing", image_ref: BOT_DESKTOP_IMAGE });
     const status = await vpsComputerAction("provision", CONFIG, BOT, fake.runner);
-    expect(status).toMatchObject({ keepsFiles: true, ready: true, network: "private", mounts: "none", security: "hardened", problem: null });
+    expect(status).toMatchObject({ ready: true, network: "private", mounts: "none", security: "hardened", problem: null });
     expect(fake.calls.some((args) => args[0] === "build")).toBe(false);
     expect(fake.calls.find((args) => args[0] === "run" && args[1] === "-d")).toEqual(expect.arrayContaining(["--read-only", "--network", BOT_DESKTOP_NETWORK]));
   });
