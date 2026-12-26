@@ -28,7 +28,7 @@ const FISH_MODELS = [
 ] as const;
 type FishModel = (typeof FISH_MODELS)[number]["value"];
 type ProviderChoice = NonNullable<NonNullable<ConfigStatus["tts"]>["provider"]>;
-const PROVIDERS: ReadonlyArray<{ value: Exclude<ProviderChoice, "system">; label: () => string }> = [
+export const READ_ALOUD_SERVICES: ReadonlyArray<{ value: Exclude<ProviderChoice, "system">; label: () => string }> = [
   { value: "elevenlabs", label: () => t("voice.elevenlabs.label") },
   { value: "fish", label: () => t("voice.fish.label") },
   { value: "xai", label: () => t("voice.grok.label") },
@@ -238,7 +238,7 @@ export function VoiceSettings({
   const selectedDescription = voices.find((voice) => voice.id === selectedVoice)?.description;
   const providerOptions = [
     ...(systemVoicesAvailable ? [{ value: "system", label: t("voice.macBuiltIn") }] : []),
-    ...PROVIDERS.map((option) => ({ value: option.value, label: option.label() })),
+    ...READ_ALOUD_SERVICES.map((option) => ({ value: option.value, label: option.label() })),
   ];
   const voiceHint = selectedDescription && !searchable ? selectedDescription : t("voice.description");
   const saveLabel = (busy: boolean) => <SteadyLabel words={[t("common.save")]}>{busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}</SteadyLabel>;

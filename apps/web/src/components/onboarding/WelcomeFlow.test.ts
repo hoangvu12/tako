@@ -238,6 +238,44 @@ describe("connecting an AI", () => {
   });
 });
 
+describe("choosing a voice", () => {
+  const noVoiceYet = () => {
+    f.state = { ...f.state, config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" }, voice: { callService: null, dictationService: null, language: "auto" } } };
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation((path: string, init?: object) => (
+      path === "/api/voice/services" ? Promise.resolve({ services: [{ id: "deepgram", calls: true, dictation: true, configured: false }] })
+        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" })
+          : base(path, init)));
+  };
+  const voiceSaves = () => f.api.mock.calls.filter(([path]) => path === "/api/voice/settings");
+
+  it("comes after the AI on a computer with no voice, and skipping it saves nothing", async () => {
+    noVoiceYet();
+    await show();
+    await press("Get started");
+    await goesOn();
+    expect(step()).toBe("voice");
+    expect(button("Continue"), "nothing is ready to go on with").toBeUndefined();
+    await press("Skip for now");
+    await act(async () => {});
+    expect(f.onDone, "the chat comes after it").toHaveBeenCalledOnce();
+    expect(voiceSaves()).toEqual([]);
+  });
+
+  it("uses the voice on this computer for calls and dictation once its download is under way", async () => {
+    noVoiceYet();
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation((path: string, init?: object) => (
+      path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "downloading", received: 1, total: 2 }, size: 2, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" }) : base(path, init)));
+    await show();
+    await press("Get started");
+    await goesOn();
+    await press("On this computer");
+    await press("Continue");
+    expect(voiceSaves().map(([, init]) => JSON.parse(init.body))).toEqual([{ callService: "local", dictationService: "local" }]);
+  });
+});
+
 describe("bringing skills", () => {
   const skill = (name: string, more: Partial<ImportableSkill> = {}): ImportableSkill => ({ id: `id-${name}`, name, description: `Does ${name}`, app: "claudeCode", ...more });
   const lots = () => [...Array.from({ length: 14 }, (_, at) => skill(`claude-${at + 1}`, at < 6 ? { uses: at + 1 } : {})), skill("sql-check", { app: "codex" }), skill("release-notes", { app: "codex" })];

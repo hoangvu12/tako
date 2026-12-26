@@ -19,6 +19,7 @@ import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
 import { WorkingDots } from "@/components/WorkingIndicator";
+import { SubPageContext, type SubPage } from "@/components/ListRows";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
@@ -129,7 +130,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "updates" ? <UpdatesPage onClose={pop} />
     : shownPage === "advanced" ? <AdvancedPage onClose={pop} />
     : shownPage === "whatsNew" ? <WhatsNewPage onClose={pop} />
-    : shownPage === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
+    : shownPage === "voice" ? <VoicePage onClose={pop} />
     : null;
   const skills = <PhoneSettingsPage open={page === "skills"} pageId="skills" onClose={pop}><SkillsSheet /></PhoneSettingsPage>;
   const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.key}` : null;
@@ -320,6 +321,19 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         {t("mobile.settings.version", { version: platform.appVersion })}
       </p>
     </div>
+  );
+}
+
+function VoicePage({ onClose }: { onClose: () => void }) {
+  const [pages, setPages] = useState<SubPage[]>([]);
+  const back = () => setPages(pages.slice(0, -1));
+  const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string) => setPages([...pages.filter((page) => page.id !== id), { id, title }]) };
+  return (
+    <Sheet open onClose={pages.length ? back : onClose} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
+      <div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
+        <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
+      </div>
+    </Sheet>
   );
 }
 

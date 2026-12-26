@@ -77,7 +77,7 @@ export function hintSeenPatch(
 }
 
 
-export const BEAT_ORDER = ["welcome", "ai", "skills"] as const;
+export const BEAT_ORDER = ["welcome", "ai", "voice", "skills"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
 /** Screens earlier first runs had, which a saved run may still be on: each comes after the hello, so it resumes on the AI. */
