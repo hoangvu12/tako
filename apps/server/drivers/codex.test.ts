@@ -593,7 +593,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "ask", guestConfined: true });
     await recorder.until((e) => e.type === "turn.completed");
     const failed = recorder.events.find((e) => e.type === "turn.completed") as { state?: string; errorMessage?: string } | undefined;
-    const seen = JSON.parse(readFileSync(dump, "utf8")) as { calls: Array<{ method: string }> };
+    const seen = (existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] }) as { calls: Array<{ method: string }> };
     expect(seen.calls.some((call) => call.method === "turn/start")).toBe(false);
     expect(JSON.stringify(recorder.events)).toContain("could not turn its shell off");
     expect(failed).toMatchObject({ ok: false });

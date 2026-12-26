@@ -5,10 +5,11 @@ import type { ServerResponse } from "node:http";
 import { parsePurchaseSummary } from "../../../packages/shared/purchase.ts";
 import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { computerPurchases } from "../computer-purchase.ts";
-import { CONFIRM_PURCHASE_PATH } from "../drivers/agents-purchase-tools.ts";
 import { purchaseGate } from "../purchase-gate.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "./table.ts";
+
+export const CONFIRM_PURCHASE_PATH = "/api/internal/purchase/confirm";
 
 export interface PurchaseRouteDeps {
   hold: Pick<OutboundHold, "confirmPurchase">;

@@ -43,6 +43,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     TAKO_BOT_ID: bot.id,
     TAKO_THREAD_ID: conversation.threadId,
     TAKO_COMMS_TOKEN: bearer(turn),
+    TAKO_TURN_DEPTH: String(turn.depth),
     TAKO_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
     TAKO_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
     TAKO_READS_OTHER_CHATS: flag(bot.readsOtherChats !== false),

@@ -1,6 +1,7 @@
 import type { RuntimeEvent } from "../contracts.ts";
-import { CUT_OFF_NOTE, MAX_CUT_CONTINUES } from "../drivers/openai-chat-final.ts";
+import { CUT_OFF_NOTE } from "../drivers/openai-chat-final.ts";
 
+export const MAX_CUT_CONTINUES = 2;
 const START_DELAY_MS = 400;
 const CUT_OFF = /^(?:max_tokens|length|max_output_tokens)$/;
 
