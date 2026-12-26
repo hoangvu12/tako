@@ -951,7 +951,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       const messages: OpenAIChatMessage[] = [{ role: "system", content: instructions }, { role: "user", content: question }];
       const { text, toolCalls, finishReason } = await complete(messages, model, false, signal, undefined, [], onUsage, "low");
       if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a permission check");
-      if (finishReason !== "stop") throw new ChatProtocolError(`provider did not finish the permission check's answer (${finishReason ?? "no finish reason"})`);
+      const unfinished = text.trim() ? unfinishedReply(text, finishReason) : null;
+      if (unfinished) throw unfinished;
       return text;
     },
     dispose: async () => {

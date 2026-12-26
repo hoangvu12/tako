@@ -1,6 +1,5 @@
 import type { PermissionReview } from "../contracts.ts";
-import { redactSecrets } from "../redact.ts";
-import { blankTypedPasswords } from "./typed-passwords.ts";
+import { withoutSecrets } from "./typed-passwords.ts";
 
 export interface PermissionCheck {
   personWordsOldestFirst: readonly string[];
@@ -51,8 +50,6 @@ function clip(text: string, max: number): string {
   const half = Math.floor(max / 2);
   return `${text.slice(0, half)}[... ${text.length - 2 * half} characters left out ...]${text.slice(-half)}`;
 }
-
-const withoutSecrets = (value: unknown): unknown => redactSecrets(blankTypedPasswords(value));
 
 function shownWords(words: readonly string[]): { personWords: string[]; earlierMessagesLeftOut: number } {
   const blanked = withoutSecrets(words) as string[];

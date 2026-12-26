@@ -16,7 +16,7 @@ const CHECK: PermissionCheck = {
   step: { kind: "send a message", app: "Mail", target: "petra@example.com", details: "Hi Petra" },
 };
 const ALLOW = { decision: "allow", why: "You asked for this.", rule: null };
-const answers = (answer: unknown, finish_reason = "stop", tool_calls?: unknown[]): FakeProviderReply => ({ status: 200, json: {
+const answers = (answer: unknown, finish_reason: string | null = "stop", tool_calls?: unknown[]): FakeProviderReply => ({ status: 200, json: {
   choices: [{ message: { content: typeof answer === "string" ? answer : JSON.stringify(answer), ...(tool_calls ? { tool_calls } : {}) }, finish_reason }],
   usage: { prompt_tokens: 900, completion_tokens: 40 },
 } });
@@ -84,6 +84,14 @@ describe("the permission checker on an API key account", () => {
     await expect(check()).resolves.toMatchObject({ outcome: "failed", cause: "error" });
   });
 
+  it.each([
+    ["null", answers(ALLOW, null)],
+    ["missing", { status: 200, json: { choices: [{ message: { content: JSON.stringify(ALLOW) } }] } }],
+  ])("takes an answer whose finish reason is %s as finished", async (_what, reply) => {
+    const { check } = await account(() => reply);
+    await expect(check()).resolves.toMatchObject({ outcome: "allow" });
+  });
+
   it("gives up on a model that is too slow", async () => {
     const { check } = await account(() => ({ hang: true }));
     await expect(check(CHECK, 300)).resolves.toEqual({ outcome: "failed", cause: "too slow" });
@@ -123,13 +131,13 @@ describe("the permission checker on an API key account", () => {
 
   it("blanks passwords the way people type them, and leaves the rest readable", async () => {
     const { check, requests } = await account(() => answers(ALLOW));
-    await check({ ...CHECK, personWordsOldestFirst: ["my password is correct-horse-9, use it for the shop", "password: hunter2", "The password is required for guests"],
+    await check({ ...CHECK, personWordsOldestFirst: ["my password is correct-horse-9, use it for the shop", "password: hunter2", "my password is: hunter25", "The password is required for guests"],
       step: { ...CHECK.step, details: "login --password 'blue bird 123' --to shop\nDB_PASS=hunter22x PGPASSWORD=hunter23x psql\ncurl -u bob:hunter24 https://shop.example.com\npassword=$DB_PASSWORD; rm -rf photos" } });
     const received = requests[0]!.body.messages.at(-1).content;
     expect(received).not.toMatch(/correct-horse|hunter2|blue bird|123/);
     const { personWords, step } = JSON.parse(received);
     expect(personWords[0]).toMatch(/^my password is .* use it for the shop$/);
-    expect(personWords[2]).toBe("The password is required for guests");
+    expect(personWords[3]).toBe("The password is required for guests");
     expect(step.details).toMatch(/--to shop\n.* psql\ncurl -u bob:.* https:\/\/shop\.example\.com\npassword=\$DB_PASSWORD; rm -rf photos$/);
   });
 
@@ -138,6 +146,9 @@ describe("the permission checker on an API key account", () => {
     ["a single named field", { name: "password", value: "Zq7hunter", note: "bob@example.com" }],
     ["a number", { password: 8812345678, user: "bob@example.com" }],
     ["a list of passwords", { passwords: ["Zq7hunter"], user: "bob@example.com" }],
+    ["a labelled form field", { label: "Repeat password (required) *", value: "Zq7hunter", note: "bob@example.com" }],
+    ["a cookie and a signing key", { cookie: "Zq7hunter", SIGNING_KEY: "Zq7hunter", user: "bob@example.com" }],
+    ["mysql's -p after a quoted separator", "mysql -e 'a; b' -pZq7hunter bob@example.com"],
     ["mysql's -p", "mysql -h db -u bob@example.com -pZq7hunter shop"],
   ])("blanks a password in the step's details given as %s", async (_shape, details) => {
     const { check, requests } = await account(() => answers(ALLOW));
@@ -145,6 +156,19 @@ describe("the permission checker on an API key account", () => {
     const received = requests[0]!.body.messages.at(-1).content;
     expect(received).not.toMatch(/Zq7hunter|8812345678/);
     expect(received).toContain("bob@example.com");
+  });
+
+  it.each([
+    ["a field that only mentions a password", { name: "Password reset mail", value: "all-staff@example.com" }],
+    ["such a field in a list", [{ name: "Password reset mail", value: "all-staff@example.com" }]],
+    ["such a key", { passwordResetMail: "all-staff@example.com" }],
+    ["another command after mysql", "mysql shop < dump.sql && cp -pr a b"],
+    ["another command after curl", "curl https://example.com; docker run -u 1000:1000 app"],
+  ])("shows the step's details in full for %s", async (_what, details) => {
+    const { check, requests } = await account(() => answers(ALLOW));
+    await check({ ...CHECK, step: { ...CHECK.step, details } });
+    const { step } = JSON.parse(requests[0]!.body.messages.at(-1).content);
+    expect(step.details).toBe(typeof details === "string" ? details : JSON.stringify(details));
   });
 
   it("fails instead of throwing on details that cannot be written down", async () => {
