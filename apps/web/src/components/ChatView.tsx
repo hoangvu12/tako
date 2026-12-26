@@ -466,7 +466,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : HEAD_COLUMNS)}>
         <FrameReadout />
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
-          <CallInName bot={bot}>
+          <CallInName bot={bot} bubbleStyle={bubbleStyle}>
             <ChatHeadPill
               bot={bot}
               avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
@@ -632,7 +632,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && <CallOnMessageBox bot={bot} />}
+      {!besideTheChat && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (

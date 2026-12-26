@@ -91,7 +91,7 @@ export function CallShape({ seat, nameShape, foldingAway, className, style, shap
 
 function held(box: HTMLElement, el: HTMLElement, natural: Shape | null): void {
   el.style.position = natural ? "absolute" : "";
-  el.style.inset = natural ? "0 auto auto 0" : "";
+  el.style.inset = "";
   el.style.overflow = natural ? "hidden" : "";
   box.style.minWidth = "";
   box.style.minHeight = "";
@@ -99,6 +99,8 @@ function held(box: HTMLElement, el: HTMLElement, natural: Shape | null): void {
   const emptied = box.getBoundingClientRect();
   if (emptied.width < natural.width) box.style.minWidth = `${natural.width}px`;
   if (emptied.height < natural.height) box.style.minHeight = `${natural.height}px`;
+  const propped = box.getBoundingClientRect();
+  el.style.inset = `${natural.top - propped.top}px auto auto ${natural.left - propped.left}px`;
 }
 
 const IN_ITS_SEAT = { width: "100%", height: "100%", transform: "none" };

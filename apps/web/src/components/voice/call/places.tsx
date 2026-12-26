@@ -17,13 +17,13 @@ import { CallShape, ONTO_MESSAGE_BOX, shapeOf, type CallSeat, type Shape } from 
 import { useCallClock, useCallPlace, useShownCall } from "./shown-call";
 import "./call.css";
 
-function CallHere({ bot, call, ...placed }: { bot: Bot; call: CallView; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
-  return call.trouble ? <TroubleNotice bot={bot} call={call} trouble={call.trouble} {...placed} /> : <CallBar bot={bot} call={call} {...placed} />;
+function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallView; bubbleStyle?: CSSProperties; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
+  return call.trouble ? <TroubleNotice bot={bot} call={call} trouble={call.trouble} {...placed} /> : <CallBar bot={bot} call={call} bubbleStyle={bubbleStyle} {...placed} />;
 }
 
 const IN_NAME = "absolute left-1/2 top-1/2 z-10 w-max -translate-x-1/2 -translate-y-1/2";
 
-export function CallInName({ bot, children }: { bot: Bot; children: ReactNode }) {
+export function CallInName({ bot, bubbleStyle, children }: { bot: Bot; bubbleStyle?: CSSProperties; children: ReactNode }) {
   const { state } = useStore();
   const name = useRef<HTMLDivElement>(null);
   const shown = useShownCall();
@@ -41,7 +41,7 @@ export function CallInName({ bot, children }: { bot: Bot; children: ReactNode })
     ? state.bots.find((other) => other.id === shown.call.botId)?.name
     : undefined;
   const inName = !liveCallEnabled() ? null
-    : shown && place === "name" ? <CallHere bot={bot} call={shown.call} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
+    : shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
     : from !== undefined ? <SwitchNotice bot={bot} from={from} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
     : !shown && remote ? <OtherDeviceNotice bot={bot} remote={remote} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
     : null;
@@ -72,7 +72,7 @@ function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boo
   return span;
 }
 
-export function CallOnMessageBox({ bot }: { bot: Bot }) {
+export function CallOnMessageBox({ bot, bubbleStyle }: { bot: Bot; bubbleStyle?: CSSProperties }) {
   const slot = useRef<HTMLDivElement>(null);
   const shown = useShownCall();
   const place = useCallPlace(bot, shown?.call);
@@ -88,10 +88,10 @@ export function CallOnMessageBox({ bot }: { bot: Bot }) {
   return (
     <>
       <div ref={slot} data-call-dock-slot="" data-open={docked && !docked.foldingAway ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
-        {docked && <CallHere bot={bot} call={docked.call} seat="dock" foldingAway={docked.foldingAway} className="absolute top-0" style={span ?? { left: 20, right: 20 }} />}
+        {docked && <CallHere bot={bot} call={docked.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={docked.foldingAway} className="absolute top-0 z-10 h-[52px]" style={span ?? { left: 20, right: 20 }} />}
       </div>
       {shown && place === "over-picture" && createPortal(
-        <CallHere bot={bot} call={shown.call} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
+        <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
         document.body,
       )}
     </>

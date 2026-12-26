@@ -175,6 +175,25 @@ describe("a running call", () => {
     expect(named("Hang up")).toBeDefined();
   });
 
+  it("opens what was said inside the bar on the message box, keeps it open beside the call's settings and through a press elsewhere, and closes it by its own button", () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(ada, { sideOpen: true });
+    flushSync(() => call.show({ phase: "bot", startedAt: Date.now() - 65_000, turns: SAID }));
+    const words = () => host.querySelector("[role=group][aria-label='What was said']")!;
+    expect(words().closest("[role=region]")).toBe(named("Hang up")!.closest("[role=region]"));
+    expect(words().hasAttribute("inert")).toBe(true);
+    press("What was said");
+    expect(words().hasAttribute("inert")).toBe(false);
+    expect(words().textContent).toBe("What is on today?Two meetings.");
+    press("Call settings");
+    flushSync(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    expect(words().hasAttribute("inert")).toBe(false);
+    expect(named("What was said")?.getAttribute("aria-expanded")).toBe("true");
+    expect(named("Call settings")?.getAttribute("aria-expanded")).toBe("false");
+    press("What was said");
+    expect(words().hasAttribute("inert")).toBe(true);
+  });
+
   it("is a way back with the call's time in another bot's chat", () => {
     const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
     chat(bea);
