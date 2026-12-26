@@ -39,7 +39,10 @@ export const SETTING_ANSWERS = answers(
     setting.voice.dictationService
     setting.voice.idleMinutes
     setting.voice.language
-    setting.voice.readTypedReplies`)],
+    setting.voice.models
+    setting.voice.pause
+    setting.voice.readTypedReplies
+    setting.voice.words`)],
   [person({ place: "voice" }, "which agent in their ElevenLabs account takes calls"), ["setting.voice.elevenLabsOwn", "setting.voice.elevenLabsTako", "setting.voice.elevenLabsUses"]],
   [no("a list with Actions of its own"), ["setting.instances", "setting.mcpServers"]],
   [no("changed at an address of its own, /api/settings/custom-domain"), ["setting.customDomain"]],

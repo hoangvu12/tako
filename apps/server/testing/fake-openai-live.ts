@@ -131,6 +131,7 @@ export interface FakeOpenAiLiveOptions {
   port?: number;
   closeOnRequest?: boolean;
   models?: readonly string[];
+  holdsCallsWith?(model: string): boolean;
   refusalStatusFor?(key: string): number | null;
   onAttach?(session: FakeLiveSession): void;
   onCommand?(session: FakeLiveSession, command: Record<string, unknown>): void;
@@ -178,6 +179,12 @@ export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): 
       }
       let body: Record<string, unknown> = {};
       try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>; } catch {}
+      const model = String((body.session as { model?: unknown } | undefined)?.model);
+      if (options.holdsCallsWith?.(model) === false) {
+        // The code is the documented one (developers.openai.com/api/docs/guides/live-conversations, read 2026-12-26).
+        res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: { code: "invalid_model", message: `The model '${model}' cannot be used here.` } }));
+        return;
+      }
       const session: FakeLiveSession = { id: `sess_fake_${++counter}`, key: bearer(req), body, commands: [], attached: false, closed: false };
       sessions.push(session);
       wake();
