@@ -16,10 +16,10 @@ export function SpokenProgressRow() {
   // an older server keeps no such setting, and its calls speak the human lines
   if (stored === undefined) return null;
   const save = async (value: string) => {
-    setPending(spokenProgressOf(value));
+    setPending(value);
     setError("");
     try {
-      const config: ConfigStatus = await api("/api/config", { method: "PATCH", body: JSON.stringify({ spokenProgress: spokenProgressOf(value) }) });
+      const config: ConfigStatus = await api("/api/config", { method: "PATCH", body: JSON.stringify({ spokenProgress: value }) });
       dispatch({ type: "configStatus", config });
     } catch (cause) {
       setPending(null);

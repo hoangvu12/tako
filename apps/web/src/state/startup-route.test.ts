@@ -31,7 +31,6 @@ afterEach(() => {
 it("phone: a boot read in flight on the last route is sent again at once when the session check moves to another route", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   const sent: string[] = [];
-  // the home Wi-Fi address is dead on mobile data; the relay answers
   vi.stubGlobal("EventSource", class {});
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);

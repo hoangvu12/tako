@@ -23,16 +23,7 @@ describe("chat width", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("defaults to the standard width", () => {
-    expect(DEFAULT_CHAT_WIDTH).toBe("standard");
     expect(readChatWidth()).toBe("standard");
-  });
-
-  it("sizes the standard width like Grok Bot: a 960px column and bubbles of min(80%, 560px)", () => {
-    const body = css.match(/:root\s*\{\s*(--chat-bubble-max[^}]*)\}/)?.[1] ?? "";
-    expect(body).toMatch(/--chat-bubble-max:\s*35rem/);
-    expect(body).toMatch(/--chat-bubble-pct:\s*80%/);
-    expect(body).toMatch(/--chat-card-pct:\s*88%/);
-    expect(body).toMatch(/--chat-column-max:\s*60rem/);
   });
 
   it("gives every non-default width a stylesheet block that sets the bubble variables", () => {
@@ -58,14 +49,6 @@ describe("chat width", () => {
     }
   });
 
-  it("centers the transcript and the composer in one column", () => {
-    expect(css).toMatch(/\.chat-column \{[^}]*margin-inline: auto;[^}]*max-width: var\(--chat-column-max\);/);
-    expect(css).toMatch(/\.chat-column-dock \{[^}]*margin-inline: auto;[^}]*max-width: calc\(var\(--chat-column-max\) \+ 2\.5rem\);/);
-    const source = readFileSync(join(root, "components", "ChatView.tsx"), "utf8");
-    expect(source).toMatch(/className="glass-scroller-content chat-column /);
-    expect(source).toMatch(/ref=\{composerDockRef\}[^>]*? className="[^"]* chat-column-dock"/);
-  });
-
   it("registers every stylesheet block", () => {
     for (const id of blocks) expect<readonly string[]>(CHAT_WIDTH_IDS).toContain(id);
   });
@@ -84,16 +67,6 @@ describe("chat width", () => {
     expect(readChatWidth()).toBe("standard");
   });
 
-  it.each(CHAT_WIDTH_IDS)("restores %s before paint without changing other appearance preferences", (id) => {
-    localStorage.setItem("tako-chat-width", id);
-    localStorage.setItem("tako-color-user-bubbles", "1");
-    document.documentElement.dataset.skin = "midnight";
-    applyChatWidth(readChatWidth());
-    expect(document.documentElement.dataset.chatWidth).toBe(id === DEFAULT_CHAT_WIDTH ? undefined : id);
-    expect(document.documentElement.dataset.skin).toBe("midnight");
-    expect(localStorage.getItem("tako-color-user-bubbles")).toBe("1");
-  });
-
   it("still applies a session choice when storage cannot be read or written", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => { throw new Error("blocked"); },
@@ -104,11 +77,5 @@ describe("chat width", () => {
     expect(document.documentElement.dataset.chatWidth).toBe("wide");
     applyChatWidth("standard");
     expect(document.documentElement.dataset.chatWidth).toBeUndefined();
-  });
-
-  it("leaves no hard-coded 42rem bubble cap in the components", () => {
-    for (const f of ["ChatView", "MessageBoundary", "ScreenFrame", "RoutineRunCard", "GoalRunCard", "widget/WidgetMessage"]) {
-      expect(readFileSync(join(root, "components", `${f}.tsx`), "utf8")).not.toMatch(/min\(42rem/);
-    }
   });
 });

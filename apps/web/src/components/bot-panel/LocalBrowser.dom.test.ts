@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const f = vi.hoisted(() => ({
   open: false,
-  closed: null as null | { at: number; tabs: Array<{ title: string; url: string; image: string | null }> },
   sent: [] as unknown[],
   dispatched: [] as unknown[],
   closes: [] as Array<[string, string | undefined]>,
@@ -35,7 +34,7 @@ vi.mock("@/state/store", () => ({
 vi.mock("../Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("@/lib/local-browser", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/local-browser")>(),
-  useLocalBrowser: () => ({ open: f.open, closed: f.closed, known: true }),
+  useLocalBrowser: () => ({ open: f.open, known: true }),
   closeLocalBrowser: async (botId: string, threadId: string | undefined) => { f.closes.push([botId, threadId]); return true; },
 }));
 vi.mock("../browser/StreamSurface", async () => {
@@ -58,7 +57,7 @@ vi.mock("../browser/StreamSurface", async () => {
           stop: () => {},
           transport: { send, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => { f.takes++; return { waited: false }; }, release: async () => {} },
         });
-        props.onControl?.({ canOperate: true, controller: "unclaimed", generation: 1, dialog: null });
+        props.onControl?.({ controller: "unclaimed", dialog: null });
         props.onConnectedChange(true);
       }, []);
       f.surface = { onMessage: props.onMessage, onFirstFrame: props.onFirstFrame, onControl: props.onControl, quietNotice: props.quietNotice };
@@ -80,7 +79,7 @@ const TABS = [
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  f.open = true; f.closed = null; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
+  f.open = true; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
   delete document.documentElement.dataset.mobileApp;
   host = document.createElement("div");
   document.body.append(host);
@@ -124,7 +123,6 @@ describe("the compact browser in the Computer tab", () => {
 
     await click('[data-local-browser-tab="b"]');
     expect(f.sent.at(-1)).toEqual({ type: "tabSelect", tabId: "b" });
-    // chosen at once, before the browser answers
     expect(q('[data-local-browser-tab="b"]')!.getAttribute("aria-selected")).toBe("true");
 
     await click('[data-local-browser-tab-close="c"]');
@@ -161,7 +159,6 @@ describe("the compact browser in the Computer tab", () => {
   });
 
   it("never navigates the bot's own browser, revealed, shown again or between tabs", async () => {
-    // the bot's browser revealed as its turn starts: a blank tab is the one it is about to load
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "", url: "about:blank", active: true }] });
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "X", url: "https://x.com/home", active: true }] });
@@ -271,15 +268,6 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser=live]")).toBeNull();
     expect(q("[data-local-browser-action=start]")!.textContent).toBe("Start browser");
     expect(q("[data-local-browser-tab]"), "no tabs once it is closed").toBeNull();
-  });
-
-  it("shows only the pill while closed, never the tabs it closed with, however recent", async () => {
-    f.open = false;
-    f.closed = { at: Date.now() - 60_000, tabs: [{ title: "Lisbon to Sintra", url: "https://www.cp.pt/en/tickets", image: "/screen.jpg" }] };
-    await render();
-    expect(q("[data-local-browser=closed]")!.textContent).toBe("Start browser");
-    for (const gone of ["[data-local-browser-closed-tab]", "[data-local-browser-recent]", "[data-local-browser-tab]", "[data-local-browser=last-screen]"]) expect(q(gone), gone).toBeNull();
-    expect(host.textContent).not.toContain("Lisbon to Sintra");
   });
 
   it("starts the browser from the pill", async () => {

@@ -1,7 +1,6 @@
 import { TYPING_PHASE } from "./friendly-activity";
 import { STEP_PHASE_MARK } from "./live-step-words";
 
-/** How the chat's working mascot carries itself for what the bot is doing now. */
 export const WORKING_MOODS = ["thinking", "writing", "replying", "searching", "browsing", "running", "reading", "waiting", "error", "done"] as const;
 export type WorkingMood = (typeof WORKING_MOODS)[number];
 
@@ -27,8 +26,6 @@ const BY_POOL: Record<string, WorkingMood> = {
   team: "waiting",
 };
 
-/** The mood for the working line's `phase` (a friendly pool, a notice, the typing phase). Waiting on the person or on
- * teammates, a step that just failed and the turn's end win over the step itself. */
 export function workingMood({ phase, waiting = false, failed = false, done = false }: {
   phase?: string | null;
   waiting?: boolean;
@@ -57,8 +54,6 @@ const WORD_GROUP: Record<WorkingMood, string> = {
   done: "done",
 };
 
-/** The coarse step a working line's words stand for (thinking, looking things up, working on it, writing): steps in
- * one group never change the words. The bot's own labels, notices and a step's specific words each stand alone. */
 export function wordGroup(phase: string): string {
   return phase.startsWith("friendly:") && !phase.includes(STEP_PHASE_MARK) ? WORD_GROUP[workingMood({ phase })] : phase;
 }

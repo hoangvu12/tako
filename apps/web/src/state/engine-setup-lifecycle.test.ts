@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Real store + setup components; every request is synthetic and stays in-process.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";

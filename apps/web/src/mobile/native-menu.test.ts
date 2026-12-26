@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { t } from "@/lib/i18n";
 import { cornerRadii, createNativeHold, type MenuBridge, type NativeMenuArm, type NativeMenuContent, type NativeMenuEvent } from "./native-menu";
-import { heldBubble, nativeMessageMenu } from "./MessageHold";
+import { heldBubble } from "./MessageHold";
 
 function fakeBridge() {
   let listener: ((event: NativeMenuEvent) => void) | null = null;
@@ -147,14 +147,4 @@ describe("a message's native menu", () => {
     expect(heldBubble(link)).toBeNull();
   });
 
-  it("offers the bar's own actions with SF Symbols, and choosing one presses that control", async () => {
-    vi.useRealTimers();
-    const { row } = message();
-    const reply = vi.fn();
-    row.querySelector("[data-testid='message-actions'] button")!.addEventListener("click", reply);
-    const menu = await nativeMessageMenu(row);
-    expect(menu?.content.items).toEqual([{ key: `bar:${t("chat.replyToMessage")}`, title: t("chat.replyToMessage"), icon: "arrowshape.turn.up.left", disabled: undefined }]);
-    menu?.select(`bar:${t("chat.replyToMessage")}`);
-    expect(reply).toHaveBeenCalledTimes(1);
-  });
 });

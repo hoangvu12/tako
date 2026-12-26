@@ -12,7 +12,6 @@ import { GOLD, LOGO_MARK, logoTako, logoTile, svg } from "../../../build/logo.mj
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
 const LIGHT = "#fcfcfc";
-const DARK = "#121212";
 
 function chunk(type, data) {
   const head = Buffer.alloc(4);
@@ -23,8 +22,8 @@ function chunk(type, data) {
   return Buffer.concat([head, named, crc]);
 }
 
-/** App Store Connect refuses an icon with an alpha channel, and resvg always writes one: every image here covers its
- * whole canvas, so it is written as plain 8-bit RGB. */
+/** Google Play refuses a feature graphic with an alpha channel, and resvg always writes one: an image that covers its
+ * whole canvas is written as plain 8-bit RGB. */
 function png(svg, size, rounded = false) {
   const image = new Resvg(svg, { fitTo: { mode: "width", value: size }, font: { fontFiles: FONT_FILES, loadSystemFonts: false } }).render();
   // android's own launcher shapes are cut out of their square, so those keep their transparency
@@ -53,30 +52,6 @@ function write(path, bytes) {
   writeFileSync(path, bytes);
   console.log(path.slice(root.length));
 }
-
-/** ios masks the icon itself and refuses transparency, so the logo runs to every edge */
-const iosIcon = svg(1024, 1024, logoTile());
-
-/** the launch image is a square the storyboard fills the screen with, so the logo sits small in the middle of the app's
- * own first-paint colour and survives the crop on every screen shape */
-const splash = (ground) => svg(2732, 2732, `<rect width="2732" height="2732" fill="${ground}"/>${logoTile({ size: 320, x: 1206, y: 1206, radius: 72 })}`);
-
-const ios = join(root, "apps/mobile/ios/App/App/Assets.xcassets");
-write(join(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), png(iosIcon, 1024));
-/** xcode's asset catalog wants the dark icon on a transparent background, which the system fills in, and the tinted icon
- * as a greyscale image, which the system colours */
-const GREY = `<filter id="grey" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.266 0.894 0.09 0 0 0.266 0.894 0.09 0 0 0.266 0.894 0.09 0 0 0 0 0 1 0"/></filter>`;
-write(join(ios, "AppIcon.appiconset/AppIcon-dark.png"), png(svg(1024, 1024, logoTako()), 1024, true));
-write(join(ios, "AppIcon.appiconset/AppIcon-tinted.png"), png(svg(1024, 1024, `${GREY}<g filter="url(#grey)">${logoTako()}</g>`), 1024, true));
-write(join(ios, "Splash.imageset/splash-light.png"), png(splash(LIGHT), 2732));
-write(join(ios, "Splash.imageset/splash-dark.png"), png(splash(DARK), 2732));
-writeFileSync(join(ios, "Splash.imageset/Contents.json"), `${JSON.stringify({
-  images: [
-    { idiom: "universal", filename: "splash-light.png", scale: "1x" },
-    { idiom: "universal", filename: "splash-dark.png", scale: "1x", appearances: [{ appearance: "luminosity", value: "dark" }] },
-  ],
-  info: { version: 1, author: "xcode" },
-}, null, 2)}\n`);
 
 const android = join(root, "apps/mobile/android/app/src/main/res");
 const legacy = svg(1024, 1024, logoTile({ radius: 180 }));
@@ -139,6 +114,6 @@ write(join(android, "drawable/ic_launcher_monochrome.xml"), monochromeLauncher);
 
 /** google play rounds the listing icon's corners itself */
 const play = join(root, "docs/store/play");
-write(join(play, "icon-512.png"), png(iosIcon, 512));
+write(join(play, "icon-512.png"), png(svg(1024, 1024, logoTile()), 512));
 write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${GOLD}"/>${logoTako({ size: 520, x: 530, y: 30 })}`
   + `<text x="110" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="#000">Tako</text>`), 1024));

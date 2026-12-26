@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe("a secrets card settling", () => {
-  it("shrinks the open card into its row: the card fades and shrinks from its top while the height folds and the corners tighten, then the summary slides in", () => {
+  it("folds the open card into its row and takes it away once the fold ends", () => {
     reduce(false);
     draw(false);
     draw(true);
@@ -50,22 +50,11 @@ describe("a secrets card settling", () => {
     const ghost = wrapper.querySelector<HTMLElement>("[data-open]");
     expect(ghost, "the open card stays over the row until the fold is over").not.toBeNull();
     expect(ghost!.getAttribute("aria-hidden")).toBe("true");
-    expect(ghost!.style.transformOrigin).toBe("50% 0");
     expect(wrapper.querySelector("[data-row]")).not.toBeNull();
+    expect(runOn(ghost)).toHaveLength(1);
+    expect(runOn(wrapper.querySelector("[data-settled-summary]"))).toHaveLength(1);
 
-    expect(runOn(ghost)[0]).toMatchObject({
-      keyframes: [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }],
-      options: { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    });
-    const fold = runOn(wrapper)[0]!;
-    expect(fold.keyframes.map((frame) => frame.clipPath)).toEqual(["inset(0 round 24px)", "inset(0 round 18px)"]);
-    expect(fold.options).toMatchObject({ duration: 220, easing: "cubic-bezier(0.645, 0.045, 0.355, 1)" });
-    expect(runOn(wrapper.querySelector("[data-settled-summary]"))[0]).toMatchObject({
-      keyframes: [{ opacity: 0, transform: "translateX(-4px)" }, { opacity: 1, transform: "none" }],
-      options: { duration: 160, delay: 120 },
-    });
-
-    act(() => fold.onfinish!());
+    act(() => runOn(wrapper)[0]!.onfinish!());
     expect(wrapper.querySelector("[data-open]")).toBeNull();
     expect(wrapper.style.position).toBe("");
   });

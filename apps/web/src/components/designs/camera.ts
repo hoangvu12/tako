@@ -1,6 +1,6 @@
 import { EASE } from "@/lib/motion-presets";
 import { bezierAt } from "@/lib/motion-speed";
-import { between } from "./canvas-view";
+import { around, between, type Size } from "./canvas-view";
 import type { PlayedPart } from "./playback";
 import type { DesignBox, DesignView } from "./renderer";
 
@@ -14,8 +14,6 @@ const STILL_ALONG_MS = 8000;
 const WORTH_MOVING = 1.6;
 const MARGIN = 16;
 
-export interface StageSize { width: number; height: number }
-
 export interface Camera {
   box: DesignBox;
   from: DesignBox;
@@ -26,25 +24,19 @@ export interface Scene {
   parts: readonly Pick<PlayedPart, "worker" | "screen" | "at">[];
   boxes: ReadonlyMap<string, DesignBox>;
   isOver: boolean;
-  stage: StageSize;
-}
-
-export function around(boxes: Iterable<DesignBox>): DesignBox {
-  const all = [...boxes];
-  const x = Math.min(...all.map((box) => box.x)), y = Math.min(...all.map((box) => box.y));
-  return { x, y, w: Math.max(...all.map((box) => box.x + box.w)) - x, h: Math.max(...all.map((box) => box.y + box.h)) - y };
+  stage: Size;
 }
 
 const isSame = (a: DesignBox, b: DesignBox) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 
-const zoomOn = (box: DesignBox, { width, height }: StageSize) => Math.min((width - 2 * MARGIN) / box.w, (height - 2 * MARGIN) / box.h);
+const zoomOn = (box: DesignBox, { width, height }: Size) => Math.min((width - 2 * MARGIN) / box.w, (height - 2 * MARGIN) / box.h);
 
-export function viewOf(box: DesignBox, stage: StageSize): DesignView {
+export function viewOf(box: DesignBox, stage: Size): DesignView {
   const zoom = zoomOn(box, stage);
   return { x: box.x + box.w / 2 - stage.width / 2 / zoom, y: box.y + box.h / 2 - stage.height / 2 / zoom, zoom };
 }
 
-function isInView(box: DesignBox, view: DesignView, { width, height }: StageSize): boolean {
+function isInView(box: DesignBox, view: DesignView, { width, height }: Size): boolean {
   return box.x >= view.x && box.y >= view.y && box.x + box.w <= view.x + width / view.zoom && box.y + box.h <= view.y + height / view.zoom;
 }
 
@@ -69,7 +61,7 @@ export function follow(camera: Camera, { parts, boxes, isOver, stage }: Scene, n
   return isInView(want, viewOf(camera.box, stage), stage) && isCloseEnough ? camera : goTo(want);
 }
 
-export function viewAt(camera: Camera, stage: StageSize, now: number): DesignView {
+export function viewAt(camera: Camera, stage: Size, now: number): DesignView {
   const to = viewOf(camera.box, stage);
   return isGliding(camera, now) ? between(viewOf(camera.from, stage), to, bezierAt(EASE.drawer, (now - camera.movedAt) / MOVE_MS)) : to;
 }

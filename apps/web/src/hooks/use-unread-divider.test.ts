@@ -36,7 +36,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 

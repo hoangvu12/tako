@@ -32,7 +32,6 @@ describe("resolveThreadRefs", () => {
   });
 
   it("prefers the longest known title after the #, so a spaced title beats its own prefix", () => {
-    // "QA" is listed before "QA PR 245" on purpose: only longest-first ordering gets this right
     const list = [scout("short", "QA"), scout("qa", "QA PR 245")];
     expect(linked("Opened #QA PR 245 for you", list)).toEqual(["#QA PR 245->qa"]);
     expect(linked("Just #QA here", list)).toEqual(["#QA->short"]);

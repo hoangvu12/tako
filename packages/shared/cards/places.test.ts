@@ -67,6 +67,13 @@ describe("opening times", () => {
     expect(stateOf("24/7")).toEqual({ open: true });
   });
 
+  it("stays open through midnight where the next day starts open, until a day the place names as shut", () => {
+    expect(stateOf("24/7; Dec 25 off", Date.UTC(2026, 11, 23, 12))).toEqual({ open: true, nextChange: { inDays: 2, minuteOfDay: 0 } });
+    expect(stateOf("24/7; Dec 25 off", Date.UTC(2026, 11, 25, 12))).toEqual({ open: false, nextChange: { inDays: 1, minuteOfDay: 0 } });
+    expect(stateOf("24/7; Dec 25 off", Date.UTC(2026, 5, 1, 12))).toEqual({ open: true });
+    expect(stateOf("Mo-Fr 00:00-24:00; Sa 00:00-14:00", Date.UTC(2026, 11, 24, 12))).toEqual({ open: true, nextChange: { inDays: 2, minuteOfDay: 840 } });
+  });
+
   it("gives nothing for wording it cannot read, and skips rules for public holidays", () => {
     expect(readOpeningHours("Apr-Sep 10:00-19:00")).toBeUndefined();
     expect(readOpeningHours("sunrise-sunset")).toBeUndefined();

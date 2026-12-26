@@ -12,7 +12,6 @@ import { Sheet } from "../Sheet";
 import { haptic } from "../haptics";
 import type { SheetPageProps } from "./registry";
 
-const COLORS = PICKER_COLORS;
 const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!;
 
 function moveRadio(event: KeyboardEvent<HTMLDivElement>) {
@@ -31,13 +30,13 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
   const { state, dispatch } = useStore();
   const [name, setName] = useState("");
   const [look, setLook] = useState<TakoLookId>(() => pick(TAKO_LOOK_IDS));
-  const [color, setColor] = useState<TakoColor>(() => pick(COLORS));
+  const [color, setColor] = useState<TakoColor>(() => pick(PICKER_COLORS));
   const [body, setBody] = useState<TakoBodyId>(() => pick(TAKO_BODY_IDS));
   const [device, setDevice] = useState<string>();
   const [error, setError] = useState(false);
   const nameId = useId();
   const pending = state.botCreationPending === true;
-  useEffect(() => { if (open) { setName(""); setDevice(undefined); setError(false); setLook(pick(TAKO_LOOK_IDS)); setColor(pick(COLORS)); setBody(pick(TAKO_BODY_IDS)); } }, [open]);
+  useEffect(() => { if (open) { setName(""); setDevice(undefined); setError(false); setLook(pick(TAKO_LOOK_IDS)); setColor(pick(PICKER_COLORS)); setBody(pick(TAKO_BODY_IDS)); } }, [open]);
   const create = () => {
     if (!name.trim() || pending) return;
     setError(false);
@@ -63,7 +62,7 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
         <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.colour")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
         <div role="radiogroup" aria-label={t("mobile.create.colour")} onKeyDown={moveRadio} className="grid grid-cols-5 justify-items-center">
-          {COLORS.map((value) => (
+          {PICKER_COLORS.map((value) => (
             <button key={value} type="button" role="radio" aria-label={t(`mobile.create.colour.${value}`)} aria-checked={value === color} tabIndex={value === color ? 0 : -1} onClick={() => { if (value !== color) { setColor(value); haptic("pick"); } }} className="mobile-press flex size-11 items-center justify-center rounded-full">
               <span className={cn("size-[30px] rounded-full", value === color && "ring-2 ring-ink ring-offset-[3px] ring-offset-(--color-menu)")} style={{ background: colorSwatch(value) }} />
             </button>

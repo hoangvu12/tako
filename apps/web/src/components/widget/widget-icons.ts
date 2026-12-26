@@ -1,8 +1,8 @@
 import {
   ArrowRight, Atom, Award, Bell, Book, BookOpen, Bot, Box, Briefcase, Bug, Calendar, ChartColumn, ChartNoAxesCombined, Check,
   ChevronLeft, ChevronRight, Circle, CircleCheck, CircleCheckBig, CircleHelp, CircleUserRound, Clock, Compass, Contact, Dot,
-  Download, Ellipsis, EllipsisVertical, ExternalLink, FileIcon, FileText, FlaskConical, Folder, GitPullRequest, Globe, History,
-  IdCard, ImageIcon, Images, Info, KeyRound, Layers, LifeBuoy, Lightbulb, LinkIcon, LockIcon, Mail, MapIcon, MapPin, Monitor,
+  Download, Ellipsis, EllipsisVertical, ExternalLink, File, FileText, FlaskConical, Folder, GitPullRequest, Globe, History,
+  IdCard, Image, Images, Info, KeyRound, Layers, LifeBuoy, Lightbulb, Link, Lock, Mail, MapIcon, MapPin, Monitor,
   Notebook, NotebookPen, PartyPopper, Pencil, PencilLine, Phone, Play, Plus, RefreshCw, Search, SlidersHorizontal, Smartphone,
   Sparkle, Sparkles, SquareCode, SquareMenu, SquarePen, Star, TriangleAlert, Upload, User, X, Zap, type GlyphIcon,
 } from "../../icons";
@@ -49,7 +49,7 @@ export const WIDGET_ICONS: Readonly<Record<string, GlyphIcon>> = {
   name: IdCard,
   notebook: Notebook,
   "notebook-pencil": NotebookPen,
-  "page-blank": FileIcon,
+  "page-blank": File,
   phone: Phone,
   play: Play,
   plus: Plus,
@@ -62,7 +62,7 @@ export const WIDGET_ICONS: Readonly<Record<string, GlyphIcon>> = {
   sparkle: Sparkle,
   "sparkle-double": Sparkles,
   "square-code": SquareCode,
-  "square-image": ImageIcon,
+  "square-image": Image,
   "square-text": SquareMenu,
   suitcase: Briefcase,
   "settings-slider": SlidersHorizontal,
@@ -75,9 +75,9 @@ export const WIDGET_ICONS: Readonly<Record<string, GlyphIcon>> = {
   upload: Upload,
   download: Download,
   clock: Clock,
-  lock: LockIcon,
-  link: LinkIcon,
-  file: FileIcon,
+  lock: Lock,
+  link: Link,
+  file: File,
   folder: Folder,
   bell: Bell,
   warning: TriangleAlert,
@@ -89,12 +89,10 @@ export function widgetIcon(name: unknown): GlyphIcon {
   return typeof name === "string" && Object.hasOwn(WIDGET_ICONS, name) ? WIDGET_ICONS[name]! : Dot;
 }
 
-/** the filled star is the star drawn solid. */
 export function widgetIconFilled(name: unknown): boolean {
   return name === "star-filled";
 }
 
-/** the widget's dot is the 7px status dot, not the glyph. */
 export function isWidgetDot(name: unknown): boolean {
   return widgetIcon(name) === Dot;
 }

@@ -23,7 +23,7 @@ vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: () => createEle
 
 vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { ChatView } = await import("./ChatView");
-const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
+const { forgetTurnStatuses, noteTurnEvent } = await import("@/state/turn-status");
 const { resetLandedReplies } = await import("@/hooks/use-landed-reply");
 afterAll(() => vi.unstubAllGlobals());
 
@@ -123,11 +123,11 @@ describe("a call's record at the end of a chat that is still working", () => {
 
   it("shows no working line for a reply that settled just before the call ended, once the turn has ended", () => {
     const settled = [spoken, message("b1", "All tests pass.", { role: "bot", requestMessageId: "m1" }), record];
-    resetTurnLive();
+    forgetTurnStatuses();
     expect(drawWorking(settled), "the turn has not ended yet: the reply may be words mid-turn").toContain("data-turn-status");
     noteTurnEvent({ eventId: "end", provider: "claudeAgent", threadId: "t1", createdAt: "2026-10-23T12:00:00.000Z", turnId: "u1", type: "turn.completed", ok: true });
     const markup = drawWorking(settled);
-    resetTurnLive();
+    forgetTurnStatuses();
     expect(markup).toContain("All tests pass.");
     expect(markup).not.toContain("data-turn-status");
   });

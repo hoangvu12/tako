@@ -31,8 +31,7 @@ import {
   type Asker,
 } from "./AskCard";
 import { ExpandableText } from "./ExpandableText";
-import { GROK_BOT_FILLS } from "./chat-bubble";
-import { botButtonTone } from "@/lib/bot-button";
+import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import type { TakoColor } from "@/lib/mascot";
 
 interface Draft {
@@ -266,7 +265,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
 }
 
 export function AnsweredQuestion({ question, answer, letter, color, own }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean }) {
-  const fill = color ? GROK_BOT_FILLS[color]?.button ?? botButtonTone(color).fill : undefined;
+  const fill = color ? GROK_BOT_FILLS[color].button : undefined;
   return (
     <div role="group" aria-label={t("question.aria.card")} data-ask-card="answered" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
       <div className="min-w-0 break-words text-[15px] font-semibold leading-[22px] text-ink/[0.56]"><bdi dir="auto">{question}</bdi></div>

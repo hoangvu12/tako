@@ -250,6 +250,6 @@ export function userBubbleStyle(color: TakoColor, { flat = false }: { flat?: boo
 
 /** Grok's per-colour fills, as css values that follow the color-scheme. Here rather than in chat-bubble, so the home
  * page's composer can read them without pulling the chat (and the store) into its bundle. */
-export const GROK_BOT_FILLS: Partial<Record<TakoColor, GrokFill>> = Object.fromEntries(
+export const GROK_BOT_FILLS = Object.fromEntries(
   TAKO_COLOR_NAMES.map((color) => [color, grokFills(color)]),
-);
+) as Record<TakoColor, GrokFill>;

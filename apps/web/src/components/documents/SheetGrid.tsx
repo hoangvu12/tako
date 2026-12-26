@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isTableNumber } from "@/lib/table-data";
 
-/** Rows drawn at once; a longer sheet says how many are left and is still saved whole. */
 export const SHEET_ROWS_SHOWN = 1000;
 
 const columnName = (index: number): string => {
@@ -15,22 +14,20 @@ const columnName = (index: number): string => {
 
 const cellCls = "h-8 min-w-[96px] max-w-[280px] px-2.5 text-[13px] leading-8 shadow-[inset_-0.5px_-0.5px_0_color-mix(in_srgb,var(--color-ink)_9%,transparent)]";
 
-/** A sheet as a grid: the first row is the header. Editing, every cell is a field; Enter moves down a row, as in a
- * spreadsheet, and the grid gains a row or a column from its own buttons. */
 export function SheetGrid({ grid, editing, title, onChange }: {
   grid: string[][];
   editing: boolean;
   title: string;
-  onChange?: (next: string[][]) => void;
+  onChange: (next: string[][]) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const shown = grid.slice(0, SHEET_ROWS_SHOWN + 1);
   const width = grid[0]?.length ?? 0;
   const set = (row: number, column: number, value: string) => {
-    onChange?.(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
+    onChange(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
   };
-  const addRow = () => onChange?.([...grid, Array.from({ length: width }, () => "")]);
-  const addColumn = () => onChange?.(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
+  const addRow = () => onChange([...grid, Array.from({ length: width }, () => "")]);
+  const addColumn = () => onChange(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
   const move = (event: KeyboardEvent<HTMLInputElement>, row: number, column: number) => {
     if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return; }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;

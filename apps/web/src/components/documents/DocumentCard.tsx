@@ -12,7 +12,6 @@ import { MentionCardButton } from "../MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
 import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
 
-/** The card's peek at the file: the top of the page, fading out where the card ends. Spans only, inside the button. */
 function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "markdown" && card.lines?.length) {
     return (
@@ -83,7 +82,7 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
 
 export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {
   const { dispatch, state } = useStore();
-  const refsOffered = Boolean(state?.config?.references);
+  const refsOffered = Boolean(state.config?.references);
   const mentionable = Boolean(threadId) && refsOffered;
   const card = message.document;
   if (!card) return null;

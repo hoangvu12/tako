@@ -2,7 +2,7 @@
 import { t } from "@/lib/i18n";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import type { Message } from "@/state/store";
-import { isCancelledTranscriptRow } from "../../../../packages/shared/client-cancel";
+import { isCancelledTranscriptRow, isClientCancellation } from "../../../../packages/shared/client-cancel";
 
 export interface TranscriptSnapshot {
   busy: boolean;
@@ -44,14 +44,14 @@ export function nextAnnouncement(
   if (!snapshot.busy && next.sawBusy) {
     next.sawBusy = false;
     const reply = snapshot.reply;
-    const stoppedReply = Boolean(reply && isUserStop(reply.text));
+    const stoppedReply = Boolean(reply && isClientCancellation(reply.text));
     if (reply && reply.id !== memory.replyId && !stoppedReply) {
       next.replyId = reply.id;
       const summary = replySummary(reply.text);
       said.push(summary
         ? t("chat.announce.replied", { name: reply.name, text: summary })
         : t("chat.announce.repliedEmpty", { name: reply.name }));
-    } else if (snapshot.failure && snapshot.failure.id !== memory.failureId && !isUserStop(snapshot.failure.cause)) {
+    } else if (snapshot.failure && snapshot.failure.id !== memory.failureId && !isClientCancellation(snapshot.failure.cause)) {
       const summary = replySummary(snapshot.failure.cause);
       said.push(summary
         ? t(snapshot.failure.partial ? "chat.announce.partial" : "chat.announce.failed", { name: snapshot.failure.name, text: summary })
@@ -87,18 +87,6 @@ export function latestFailure(
 }
 
 const SUMMARY_LIMIT = 120;
-
-function isUserStop(text: string): boolean {
-  const body = text.trim().replace(/^provider returned a(?: streaming)? completion error:\s*/i, "").trim();
-  if (!body) return false;
-  return [
-    /^context\s+canceled\.?$/i,
-    /^(?:context\s+canceled)?\s*the\s+request\s+was\s+cancell?ed\s+by\s+the\s+client\.?$/i,
-    /^(?:(?:the|this)\s+)?operation\s+was\s+aborted\.?$/i,
-    /^(?:the\s+)?request\s+was\s+aborted\.?$/i,
-    /^the\s+user\s+aborted\s+a\s+request\.?$/i,
-  ].some((pattern) => pattern.test(body));
-}
 
 export function replySummary(text: string): string {
   const plain = text

@@ -9,7 +9,6 @@ type You = { initials: string; avatarUrl?: string; face?: PersonFace };
 let knownSession: SessionState | null = null;
 let knownComputer: string | null | undefined;
 
-/** The person's own face: the sidebar's own "you", else this computer's name, else nobody. */
 export function useYou(): You | null {
   const { state } = useStore();
   const [session, setSession] = useState<SessionState | null>(knownSession);

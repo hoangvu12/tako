@@ -1,7 +1,7 @@
+import type { Point } from "../../../../../packages/shared/design-drawing/parts";
 import type { DesignBox, DesignView } from "./renderer";
 
-type Point = { x: number; y: number };
-type Size = { width: number; height: number };
+export type Size = { width: number; height: number };
 
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 4;
@@ -18,10 +18,15 @@ export function zoomAt(view: DesignView, at: Point, factor: number): DesignView 
   return { x: view.x + at.x / view.zoom - at.x / zoom, y: view.y + at.y / view.zoom - at.y / zoom, zoom };
 }
 
+export function around(boxes: Iterable<DesignBox>): DesignBox {
+  const all = [...boxes];
+  const x = Math.min(...all.map((box) => box.x)), y = Math.min(...all.map((box) => box.y));
+  return { x, y, w: Math.max(...all.map((box) => box.x + box.w)) - x, h: Math.max(...all.map((box) => box.y + box.h)) - y };
+}
+
 export function fit(boxes: DesignBox[], size: Size, largest = 1): DesignView {
   const middle = { x: size.width / 2, y: (size.height + FIT_MARGIN.top - FIT_MARGIN.bottom) / 2 };
-  const left = Math.min(...boxes.map((box) => box.x)), top = Math.min(...boxes.map((box) => box.y));
-  const width = Math.max(...boxes.map((box) => box.x + box.w)) - left, height = Math.max(...boxes.map((box) => box.y + box.h)) - top;
+  const { x: left, y: top, w: width, h: height } = around(boxes);
   const zoom = clampZoom(Math.min(largest, (size.width - FIT_MARGIN.side * 2) / width, (size.height - FIT_MARGIN.top - FIT_MARGIN.bottom) / height));
   return { x: left + width / 2 - middle.x / zoom, y: top + height / 2 - middle.y / zoom, zoom };
 }

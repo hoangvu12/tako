@@ -153,7 +153,6 @@ describe("a bot's page in the chat", () => {
   it("gives an MCP app none of a page's tools", async () => {
     await render(row(payload({ source: "mcp", mcp: { server: "excalidraw", tool: "create_view", resourceUri: "ui://excalidraw/app.html" } })));
     expect(card().querySelector("[data-page-tools]")).toBeNull();
-    expect(card().querySelector("[data-page-link]")).toBeNull();
   });
 });
 

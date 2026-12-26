@@ -29,7 +29,7 @@ export function widgetTime(value: string): string {
 export function widgetTimeSlots(node: WidgetNode, held = ""): string[] {
   const from = minutesOf(widgetString(node, "min")) ?? 0;
   const to = minutesOf(widgetString(node, "max")) ?? DAY - 1;
-  const step = Math.min(60, Math.max(1, Math.round(widgetNumber(node, "step") ?? 15)));
+  const step = widgetNumber(node, "step") ?? 15;
   const slots: string[] = [];
   for (let at = from; at <= to; at += step) slots.push(timeOf(at));
   const value = minutesOf(held);

@@ -52,7 +52,6 @@ export interface SubmenuIntent {
   openNow(key: string, point?: Point): void;
   closeNow(): void;
   reset(): void;
-  readonly openKey: string | null;
 }
 
 export function attachSubmenuAim(
@@ -70,8 +69,7 @@ export function attachSubmenuAim(
     intent()?.move({ x: event.clientX, y: event.clientY }, false);
   };
   return (aiming) => {
-    refs.menu()?.toggleAttribute?.("data-submenu-aiming", aiming);
-    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    refs.menu()?.toggleAttribute("data-submenu-aiming", aiming);
     if (aiming && !listening) {
       listening = true;
       window.addEventListener("pointermove", onMove);
@@ -82,14 +80,11 @@ export function attachSubmenuAim(
   };
 }
 
-const WINDOW_TIMERS = { set: (run: () => void, ms: number) => setTimeout(run, ms), clear: (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle) };
-
-export function submenuIntent({ open, close, submenuBox, onAimingChange, timers = WINDOW_TIMERS }: {
+export function submenuIntent({ open, close, submenuBox, onAimingChange }: {
   open: (key: string) => void;
   close: () => void;
   submenuBox: () => Box | null;
   onAimingChange?: (aiming: boolean) => void;
-  timers?: { set: (run: () => void, ms: number) => ReturnType<typeof setTimeout>; clear: (handle: ReturnType<typeof setTimeout>) => void };
 }): SubmenuIntent {
   let openKey: string | null = null;
   let dwell: { key: string; point: Point; handle: ReturnType<typeof setTimeout> } | null = null;
@@ -103,17 +98,17 @@ export function submenuIntent({ open, close, submenuBox, onAimingChange, timers 
     onAimingChange?.(next);
   };
   const cancelDwell = () => {
-    if (dwell) timers.clear(dwell.handle);
+    if (dwell) clearTimeout(dwell.handle);
     dwell = null;
   };
   const cancelGrace = () => {
-    if (grace) timers.clear(grace);
+    if (grace) clearTimeout(grace);
     grace = null;
     setAiming(false);
   };
   const startGrace = (ms: number, aim: boolean) => {
-    if (grace) timers.clear(grace);
-    grace = timers.set(closeNow, ms);
+    if (grace) clearTimeout(grace);
+    grace = setTimeout(closeNow, ms);
     setAiming(aim);
   };
   const closeNow = () => {
@@ -153,7 +148,7 @@ export function submenuIntent({ open, close, submenuBox, onAimingChange, timers 
       }
       if (hasSubmenu) {
         const entry = { key, point, handle: undefined as unknown as ReturnType<typeof setTimeout> };
-        entry.handle = timers.set(() => openNow(key, entry.point), SUBMENU_DWELL_MS);
+        entry.handle = setTimeout(() => openNow(key, entry.point), SUBMENU_DWELL_MS);
         dwell = entry;
       }
     },
@@ -191,9 +186,6 @@ export function submenuIntent({ open, close, submenuBox, onAimingChange, timers 
       cancelGrace();
       openKey = null;
       anchor = null;
-    },
-    get openKey() {
-      return openKey;
     },
   };
 }

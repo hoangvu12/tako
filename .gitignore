@@ -53,3 +53,7 @@ id_ed25519
 # apps/desktop/cloud-seal.mjs deps for the packaged app, made by scripts/bundle-cloud-seal.mjs in package:prepare
 apps/desktop/seal/deps.bundle.mjs
 
+/docs/research/
+/docs/takodachi/
+/docs/tools/
+/docs/*-shots/

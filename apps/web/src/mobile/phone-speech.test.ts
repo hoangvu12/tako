@@ -74,7 +74,6 @@ describe("phone speech bridge", () => {
 
     expect(seen.lines.mock.calls).toEqual([[{ partial: false, text: "new" }]]);
     expect(seen.ends.mock.calls).toEqual([[{ code: 0, reason: "completed" }]]);
-    // listeners are added once, not per session
     expect(fake.plugin.addListener).toHaveBeenCalledTimes(3);
   });
 

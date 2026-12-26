@@ -46,14 +46,11 @@ describe("connecting by address", () => {
     expect(pastedPairingLink("open or scan:  https://bots.example.com/pair#code=abcd2345efgh")).toBe("https://bots.example.com/pair#code=ABCD-2345-EFGH");
   });
 
-  // QA A3: on a server with no address `tako pair` prints only its own loopback link; opened on another computer it
-  // reached that computer's own server
   it("refuses what a server with no address printed, saying why, instead of opening this app's own server", () => {
     const printed = pairingBlock({ code: "ABCD-2345-EFGH", url: null, localUrl: "http://127.0.0.1:8799/pair#code=ABCD-2345-EFGH", expiresAt: Date.now() + 60_000, hint: "set TAKO_PUBLIC_URL" });
     expect(onlyServerLocalLink(printed)).toBe(true);
     expect(pairingLink(printed, "")).toEqual({ error: "serverLocal" });
     expect(pairingLink(printed.replace(/\n/g, ""), "")).toEqual({ error: "serverLocal" });
-    // with a public link too, the public one wins as before; an SSH tunnel's link typed alone still opens
     const both = pairingBlock({ code: "ABCD-2345-EFGH", url: "https://bots.example.com/pair#code=ABCD-2345-EFGH", localUrl: "http://127.0.0.1:8799/pair#code=ABCD-2345-EFGH", expiresAt: Date.now() + 60_000 });
     expect(onlyServerLocalLink(both)).toBe(false);
     expect(pairingLink("http://127.0.0.1:8790/pair#code=ABCD-2345-EFGH", "")).toEqual({ link: "http://127.0.0.1:8790/pair#code=ABCD-2345-EFGH" });

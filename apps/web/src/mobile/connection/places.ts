@@ -6,7 +6,6 @@ import { useConnections } from "./connections";
 
 export type PlaceStatus = "online" | "offline";
 export type Place = {
-  key: string;
   id: string;
   name: string;
   status: PlaceStatus | null;
@@ -20,7 +19,7 @@ export function linkedPlaces({ records, activeId, connected }: {
 }): Place[] {
   return records.map((record) => {
     const active = record.id === activeId;
-    return { key: `linked:${record.id}`, id: record.id, name: record.label, status: !active ? null : connected ? "online" : "offline", active };
+    return { id: record.id, name: record.label, status: !active ? null : connected ? "online" : "offline", active };
   });
 }
 
@@ -32,7 +31,7 @@ export type PlacesState = {
   expected: number;
   open(place: Place): Promise<void>;
   rename(place: Place, name: string): Promise<boolean>;
-  remove(place: Place): Promise<{ ok: boolean; reload: boolean }>;
+  remove(place: Place): Promise<boolean>;
 };
 
 export function usePlaces(connected: boolean): PlacesState {
@@ -51,17 +50,16 @@ export function usePlaces(connected: boolean): PlacesState {
     void platform.prefs.set(COUNT_KEY, String(count)).catch(() => {});
   }, [platform, count]);
   const open = useCallback((place: Place) => switchTo(place.id), [switchTo]);
-  const rename = useCallback(async (place: Place, rawName: string): Promise<boolean> => {
-    const name = rawName.trim().slice(0, 60);
-    if (!name || [...name].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return false;
+  const rename = useCallback(async (place: Place, name: string): Promise<boolean> => {
+    if (!name.trim() || [...name].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return false;
     await renameConnection(place.id, name);
     return true;
   }, [renameConnection]);
-  const remove = useCallback(async (place: Place): Promise<{ ok: boolean; reload: boolean }> => {
+  const remove = useCallback(async (place: Place): Promise<boolean> => {
     const wasActive = place.id === activeId;
     await removeSavedPlace(platform, place.id);
     if (!wasActive) await refreshConnections();
-    return { ok: true, reload: wasActive };
+    return wasActive;
   }, [activeId, platform, refreshConnections]);
   return { places, expected: remembered || connections.length, open, rename, remove };
 }

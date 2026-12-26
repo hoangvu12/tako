@@ -1,30 +1,19 @@
 import type { TakoFace } from "../faces.ts";
-import { faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
+import { f, faceMarkup, type FacePaint, type FaceWear } from "./face.ts";
 import { HEM_LINE, centroid, hemWave, openingArea, type HemWave } from "./hem.ts";
 import type { Point, TakoKey } from "./key.ts";
 import { BLUSH, EYE_WIDTH, INK, RING_GOLD, RING_LINE, STROKE, mixInk } from "./style.ts";
 
 export interface PuppetPaint {
-  /** The body's colour: any CSS colour. */
   ink: string;
   faceInk: string;
   face: TakoFace;
   ring: boolean;
   wear?: FaceWear;
-  /** How much finer the face's lines are drawn (a small body), 1 as drawn. */
   faceLines: number;
   eyesOpen: number;
 }
 
-/**
- * A look's own parts, drawn in the key's frame pixels (`placements` carries face-unit parts onto the key).
- * - behind: behind the body;
- * - clipped: inside the body's outline, under the face;
- * - face: drawn in place of the face (still clipped to the body and hidden with it);
- * - over: over the body and face;
- * - cover: the body wrapped in another colour, the face showing through an elliptical opening [cx, cy, rx, ry] in face units, carried
- *   onto the key by `faceFrame` (`placements`' face).
- */
 export interface PuppetParts {
   behind?: string;
   clipped?: string;
@@ -38,7 +27,6 @@ export const facePaint = (paint: PuppetPaint): FacePaint => ({
   eyeWidth: EYE_WIDTH * paint.faceLines, blush: { rx: BLUSH.rx * paint.faceLines, ry: BLUSH.ry * paint.faceLines },
 });
 
-const f = (v: number) => v.toFixed(2);
 const op = (v: number) => Math.max(0, Math.min(1, v));
 
 function smoothPath(pts: readonly Point[]): string {
@@ -136,10 +124,6 @@ function coverMarkup(body: string, cover: NonNullable<PuppetParts["cover"]>, id:
   };
 }
 
-/**
- * A key drawn as SVG markup in its frame pixels: the back legs, hands, ring, body, hem wave, inner lines, shine, face and hem opening,
- * plus a look's own parts. `id` makes the clip ids unique on the page.
- */
 export function drawKey(key: TakoKey, paint: PuppetPaint, id: string, parts: PuppetParts = {}): string {
   const { ink } = paint, kInk = mixInk(ink, "#ffffff", 0.32);
   const wave = hemWave(key, STROKE), legs = hemMarkup(wave, ink);

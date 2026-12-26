@@ -1,6 +1,6 @@
 // What the person did in the app, read from the store's actions: ids, counts and choices only. A message, an answer, a
 // name or a setting's text is never read here; a bot setting's new value only when it is a switch or a number.
-import { trail, type TrailFields } from "@/lib/trail";
+import { safeSettingValue, trail, type TrailFields } from "@/lib/trail";
 
 type Action = { type: string } & Record<string, unknown>;
 
@@ -8,15 +8,6 @@ const PERSONAL_FIELD = /name|title|prompt|instruction|description|about|persona|
 const str = (value: unknown): string | undefined => (typeof value === "string" ? value.slice(0, 80) : undefined);
 const len = (value: unknown): number | undefined => (typeof value === "string" ? value.length : undefined);
 
-/** a plain value of a setting that holds no private text: a switch, a number, a short lowercase choice */
-export function safeSettingValue(value: unknown): string | number | boolean | null | undefined {
-  if (typeof value === "boolean" || value === null) return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && /^[a-z0-9][a-z0-9_.:-]{0,30}$/.test(value)) return value;
-  return undefined;
-}
-
-/** the event an action becomes, or null for actions the trail does not follow */
 export function trailForAction(action: Action): { ev: string; fields: TrailFields } | null {
   switch (action.type) {
     case "send": return { ev: "chat.send", fields: { bot: str(action.botId), thread: str(action.threadId), sendId: str(action.sendId), len: len(action.text), mode: str(action.mode), followUp: action.followUp ? true : undefined } };

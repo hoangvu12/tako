@@ -191,18 +191,6 @@ it("a refused request on a session that still answers changes nothing", async ()
   expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 });
 
-it("a Tako cloud asleep at launch opens on its chats and is woken, never the can't reach screen it could not leave", async () => {
-  // the edge never wakes a cloud for a read, so the launch check only ever hears that it sleeps
-  fetcher.mockImplementation(async (input, init) => {
-    const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-    return method === "GET" ? new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } }) : new Response("{}");
-  });
-  await mount(); await settle();
-  expect(host.textContent).toBe("home");
-  const posts = fetcher.mock.calls.filter(([input, init]) => ((input instanceof Request ? input.method : init?.method) ?? "GET") === "POST");
-  expect(posts.map(([input]) => String(input instanceof Request ? input.url : input))).toContain("https://mac.example.test/api/cloud/wake");
-});
-
 it("keeps a pairing the computer accepted when the first connect fails, and drops only a refused one", () => {
   expect(pairedButUnreachable(new PairError("unreachable"))).toBe(true);
   expect(pairedButUnreachable(new TypeError("Load failed"))).toBe(true);

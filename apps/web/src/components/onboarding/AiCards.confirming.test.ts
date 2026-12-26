@@ -43,7 +43,6 @@ it("tells it connected only once its sign-in finished confirming, so the dialog 
   await show();
   await act(async () => { document.body.querySelector<HTMLElement>("[data-funnel-ai=chatgpt]")!.click(); });
   f.state = { stage: "confirming", since: Date.now() };
-  // the confirming stage's fresh status read already shows the AI signed in
   f.instances = [codex(true)];
   await show();
   expect(onConnected).not.toHaveBeenCalled();

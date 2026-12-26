@@ -43,7 +43,6 @@ export interface InstanceInfo {
     queueing?: boolean;
     localComputerMcp?: boolean;
     cancelActiveTool?: boolean;
-    approvalReview?: boolean;
     backgroundText?: boolean;
   };
   access?: "subscription" | "custom" | "api";

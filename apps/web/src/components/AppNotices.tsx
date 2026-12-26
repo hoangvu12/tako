@@ -27,7 +27,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
   const welcomeCovers = useWelcomeOnScreen();
   const firewall = useFirewallBlock(local && window.takoDesktop?.platform === "win32");
   const record = state.config?.onboarding;
-  const waits = cornerPopupWaits(state, { quiet, idle: true, viewer, duringFirstChat: true }) || welcomeCovers;
+  const waits = cornerPopupWaits(state, { quiet, viewer }) || welcomeCovers;
   const sleepOpen = local && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
   const routinesBridge = sleepOpen ? window.takoDesktop?.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);

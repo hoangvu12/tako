@@ -11,8 +11,6 @@ const asked = new Set<string>();
 
 type Page = { messages?: Message[]; activeLeafId?: string | null };
 
-/** The bot row's line while an empty conversation is open beside the main one: what the main chat last said, so the row
- * never goes blank. Read once per change of the main chat, and only while it is wanted. */
 export function useMainThreadLine(bot: Bot, wanted: boolean, instances: InstanceInfo[]): string {
   const mainId = botOpensTo(bot, false);
   const main = bot.tasks?.find((task) => task.threadId === mainId);

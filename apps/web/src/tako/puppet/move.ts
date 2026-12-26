@@ -10,11 +10,9 @@ export const rebuild = (x: Shape, next: () => number): Shape =>
 export interface Stop {
   t: number;
   key: TakoKey;
-  /** The key is held here: the blend arrives and leaves with no speed. */
   hold?: boolean;
 }
 
-/** A cubic Hermite through keys at given times, its tangents from the neighbouring keys and zero at holds and both ends. */
 export function timeline(stops: readonly Stop[]): (t: number) => TakoKey {
   const fields = Object.keys(stops[0]!.key);
   const vecs = stops.map((s) => fields.flatMap((field) => flat((s.key as unknown as Record<string, Shape>)[field]!)));
@@ -37,7 +35,6 @@ export function timeline(stops: readonly Stop[]): (t: number) => TakoKey {
   };
 }
 
-/** The hem wave's phase (leg spacings) on each new pose of a move whose keys set none, in turn, so the hem rocks with every new drawing. */
 export const HEM_STEPS = [0, -0.45, 0, 0.45] as const;
 const HEM_FADE_SECONDS = 0.15;
 export const REST_NAME = "rest";
@@ -48,12 +45,6 @@ export interface MoveStop {
   hold?: boolean;
 }
 
-/**
- * A move's keys on its timeline, with the hem rules every move shares: each new key takes the next of HEM_STEPS as its hem phase (0 on
- * the standing drawing; a key that sets its own phase keeps it), so the hem holds while a key holds; and the hem wave never appears or
- * hides faster than once per HEM_FADE_SECONDS between stops. Across a loop the steps are spread over whole rounds of HEM_STEPS, so the
- * hem leaves the loop's start as it reaches its end.
- */
 export function moveTimeline(keys: Readonly<Record<string, TakoKey>>, stops: readonly MoveStop[], loop?: readonly [from: number, to: number]): (t: number) => TakoKey {
   let step = 0;
   const steps = stops.map((s, i) => (i > 0 && s.key !== stops[i - 1]!.key ? (step += 1) : step));
@@ -88,10 +79,6 @@ function matched(key: TakoKey, other: TakoKey, first: boolean): TakoKey {
   };
 }
 
-/**
- * The key s of the way from a to b (0 is a, 1 is b), point by point. Hands or inner lines one key has and the other lacks grow out of
- * (or shrink into) the outline.
- */
 export function blendKeys(a: TakoKey, b: TakoKey, s: number): TakoKey {
   const from = matched(a, b, true), to = matched(b, a, false), x = flat(from as unknown as Shape), y = flat(to as unknown as Shape);
   let i = 0;
