@@ -97,7 +97,7 @@ describe("the update a surface still owes its notes for", () => {
   });
 
 
-  it("is owed on a fresh install of nothing and a version that is not one", async () => {
+  it("owes nothing when the version before this one is not a version", async () => {
     const { updateToTell } = await import("./release-notes");
     expect(updateToTell("desktop", "0.2.35", "dev", memory())).toBeNull();
   });
