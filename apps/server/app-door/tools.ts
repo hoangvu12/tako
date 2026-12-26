@@ -27,6 +27,9 @@ export type AppToolResult = { content: { type: "text"; text: string }[]; isError
 type Args = Record<string, unknown>;
 const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 const oneLine = (text: string): string => text.replace(/\s+/g, " ");
+const EXTRA_WORDS = "…";
+const inWholeWords = (text: string, max: number): string =>
+  text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "").slice(0, max - EXTRA_WORDS.length)}${EXTRA_WORDS}`;
 const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
 const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -52,7 +55,7 @@ export const APP_TOOLS = [
   entry("run_app_action", 'Run one action. For a file field give {"$file": "<path of one of your files>"}. Tako asks the person first where that is needed, so just make the call.',
     { app: APP, action: ACTION, account: ACCOUNT, input: INPUT }, ["app", "action", "input"], false),
   entry("connect_apps", "Show the person a card to connect apps you need. Your work goes on by itself once they did. To add another account of a connected app, give it a name. Give each a reason: one short line the card shows under the app, in the person's language, such as \"So I can watch for the invoice.\"",
-    { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX }, reason: { type: "string", maxLength: REASON_MAX } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
+    { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX }, reason: { type: "string" } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
 ];
 
 const BAD_INPUT = "Nothing ran: input is not a valid JSON object. Give it again as an object with the action's fields.";
@@ -164,7 +167,7 @@ export function createAppTools(deps: AppToolsDeps) {
 
   async function connect(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
     if (deps.unattended.refusesConnecting(bot, turn.threadId)) return refused(READ_AND_DRAFT_REFUSAL);
-    const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name), reason: oneLine(word(item.reason)).slice(0, REASON_MAX) } : { id: word(item), name: "", reason: "" });
+    const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name), reason: inWholeWords(oneLine(word(item.reason)), REASON_MAX) } : { id: word(item), name: "", reason: "" });
     if (!asked.length || asked.length > CARDS_MAX) return refused(`Give apps: one to ${CARDS_MAX} of {"app": "<id>"}.`);
     let accounts: ConnectedAccount[] | undefined;
     const requests: ConnectRequest[] = [], already: AppListing[] = [], ready: AppListing[] = [];

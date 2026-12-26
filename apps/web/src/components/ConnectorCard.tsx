@@ -211,13 +211,15 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   const icon = listingIcon({ id: connector.slug, label: connector.label, logo: listing?.logo });
   const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon }} />;
-  const errorLine = error && <p role="alert" className="m-0 px-4 pb-4 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
+  const errorLine = error && <p role="alert" className="m-0 text-[13px] leading-5 text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
   const waitingLine = authorizing && (
-    <p role="status" className="m-0 flex items-center gap-2 px-4 pb-4 text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">
+    <p role="status" className="m-0 flex items-center gap-2 text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">
       <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />
       {t("connectors.card.waitingFor", { name: connector.label })}
     </p>
   );
+  const statusLine = <div className="px-4 pb-4"><div className="min-h-5">{waitingLine}{errorLine}</div></div>;
+  const asked = connector.reason ?? connector.alias ?? connector.description;
 
   if (stopped && !connected) {
     return (
@@ -238,6 +240,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         tile={tile}
         title={count === 1 && connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : connector.resumed ? t("connectors.card.resumed") : t("connectors.card.paused")}
         description={stopped ? `${connectedLine} · ${t("chat.turnStopped")}` : connectedLine}
+        keepsRoomOf={isMcp ? undefined : { description: asked, action: t("connectors.card.connect") }}
         note={isMcp ? undefined : t("connectors.card.disconnectAnytime")}
         actions={<>
           {paused && <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>}
@@ -245,8 +248,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
           <button type="button" onClick={openApp} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
         </>}
       >
-        {waitingLine}
-        {errorLine}
+        {statusLine}
       </ConnectorFrame>
     );
   }
@@ -259,7 +261,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       label={connector.label}
       tile={tile}
       name={isMcp ? t("connectors.card.signInTo", { label: connector.label }) : connector.reason && connector.alias ? `${connector.label} · ${connector.alias}` : connector.label}
-      description={connector.reason ?? connector.alias ?? connector.description}
+      description={asked}
       note={onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && !oneClick ? t("connectors.card.fieldsHint", { name: connector.label }) : t("connectors.card.disconnectAnytime")}
       actions={<>
         {!onComputer && !form && <button
@@ -280,7 +282,6 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       </>}
     >
       <AnimatePresence>{asking && <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInForCard()} onClose={() => setAsking(false)} />}</AnimatePresence>
-      {!form && waitingLine}
       {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
       {form && (
         <div className="ca-embed">
@@ -290,7 +291,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       )}
       {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
-      {!form && errorLine}
+      {!form && statusLine}
       {flow?.askAddress && (
         <button type="button" onClick={openApp} className="mx-4 mb-3 self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">{t("connectApps.address.open")}</button>
       )}
@@ -316,7 +317,22 @@ const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-cente
 
 const breakingAfterAt = (text: string) => text.split("@").map((part, at) => at ? <Fragment key={at}>@<wbr />{part}</Fragment> : part);
 
-function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
+interface FrameRow { name: string; description: string; actions?: React.ReactNode }
+
+function ConnectorRow({ tile, title, row }: { tile: React.ReactNode; title?: string; row: FrameRow }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 p-4 [grid-area:1/1] @max-[480px]:content-between">
+      {tile}
+      <div className="min-w-0 grow basis-28 py-0.5" title={title}>
+        <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{row.name}</bdi></p>
+        <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(row.description)}</div>
+      </div>
+      {row.actions && <div className="ms-auto flex shrink-0 items-center justify-end gap-2 @max-[480px]:basis-full">{row.actions}</div>}
+    </div>
+  );
+}
+
+function ConnectorFrame({ state, label, tile, name, title, description, actions, keepsRoomOf, note, children }: {
   state: "pending" | "settled";
   label: string;
   tile: React.ReactNode;
@@ -324,19 +340,16 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
   title?: string;
   description: string;
   actions?: React.ReactNode;
+  keepsRoomOf?: { description: string; action: string };
   note?: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div role="group" aria-label={label} data-tour={state === "pending" ? "connector" : undefined} data-ask-card={state} className="flex w-full max-w-[560px] flex-col gap-2 text-start">
+    <div role="group" aria-label={label} data-tour={state === "pending" ? "connector" : undefined} data-ask-card={state} className="@container flex w-full max-w-[560px] flex-col gap-2 text-start">
       <section className={cn("flex flex-col rounded-[24px]", ASK_CARD_RING, ASK_CARD_LIFT)}>
-        <div className="flex flex-wrap items-center gap-2.5 p-4">
-          {tile}
-          <div className="min-w-0 grow basis-28 py-0.5" title={title}>
-            <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{name ?? label}</bdi></p>
-            <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
-          </div>
-          {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}
+        <div className="grid">
+          {keepsRoomOf && <div aria-hidden="true" inert className="invisible grid [grid-area:1/1]"><ConnectorRow tile={<span className="size-11 shrink-0" />} row={{ name: label, description: keepsRoomOf.description, actions: <span className={CONNECTOR_PRIMARY}>{keepsRoomOf.action}</span> }} /></div>}
+          <ConnectorRow tile={tile} title={title} row={{ name: name ?? label, description, actions }} />
         </div>
         {children}
       </section>
