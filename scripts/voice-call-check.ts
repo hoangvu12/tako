@@ -10,7 +10,8 @@ import { parseArgs } from "node:util";
 import { findChrome, launchPipeChrome } from "../apps/server/testing/chrome-pipe.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
-import { STAND_IN_KEYS, startDeepgramStandIn, type Reaction } from "../apps/server/voice/stand-in/deepgram.ts";
+import { STAND_IN_KEYS, type Reaction } from "../apps/server/voice/stand-in/call.ts";
+import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { callTap, type CallMark } from "./testing/voice-call-tap.ts";
 
@@ -169,7 +170,7 @@ try {
   const page = opts.ui ?? await buildPage(join(work, "ui"));
   const standIn = opts.real ? null : await startDeepgramStandIn(LINES);
   if (standIn) cleanups.unshift(() => standIn.stop());
-  const url = await startServer(page, standIn ? { TAKO_DEEPGRAM_AGENT_URL: standIn.agentUrl, TAKO_DEEPGRAM_API: standIn.apiUrl } : {});
+  const url = await startServer(page, standIn?.env ?? {});
   const { marks, chat } = await holdCall(url);
   marks.sort((a, b) => a.at - b.at);
   const opened = marks.find(({ what }) => what === "microphone-open")!.at;
