@@ -69,7 +69,6 @@ function fixture(threadIds = ["first"]) {
       appendMessage: (threadId: string) => messages.push(threadId),
       patchMessage: (threadId: string, messageId: string, patch: object) => patched.push([threadId, messageId, patch]),
       setTaskActivity: (_botId: string, threadId: string) => { tasks.get(threadId)!.busy = false; },
-      setActivity: (botId: string) => { bots.get(botId)!.busy = false; },
     },
     threadBusy: (_botId: string, threadId: string) => tasks.get(threadId)?.busy,
     botForThread: (botId: string, threadId: string) => directBots.get(threadId) ?? bots.get(botId),

@@ -63,7 +63,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     },
     bot: () => state.bot, messagesFor: () => rows,
     patchMessage: (_thread: string, id: string, patch: object) => { Object.assign(rows.find((row) => row.id === id)!, patch); return null; },
-    setActivity: () => null, setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
+    setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
   };
   const hold = createOutboundHold({ emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, outboundCounts: new OutboundCounts(join(dataDir, "counts.json")), holdMs: 200, notify: () => {} });
   const run = { access: "read-and-draft", threadId: "t1", checkKey: "k1" } as RoutineRun;
