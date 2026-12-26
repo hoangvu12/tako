@@ -50,7 +50,7 @@ it("moves focus into an opened card's field and, once it has grown in, scrolls i
   expect(f.reveal).toHaveBeenCalledExactlyOnceWith(document.body.querySelector("[data-funnel-ai-connect=openrouter]"));
 });
 
-it("on the first run, the AIs already connected when the grid opens lead it, and the order holds while it is open", async () => {
+it("on the first run, the AIs already connected when the grid opens lead it, tinted, and the order holds while it is open", async () => {
   const sub = (instanceId: string, driverKind: string, ready: boolean) => ({ instanceId, driverKind, displayName: instanceId, access: "subscription",
     snapshot: { state: "available", authenticated: ready }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } }) as unknown as InstanceInfo;
   f.instances = [sub("chatgpt", "codex", false), sub("claude", "claudeAgent", true), openrouter];

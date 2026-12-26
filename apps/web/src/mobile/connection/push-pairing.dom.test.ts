@@ -17,9 +17,9 @@ function phone(record: Partial<MobileConnectionRecord> = {}) {
   const id = `place-${++n}`;
   const prefs = new Map<string, string>([[CONNECTIONS_KEY, JSON.stringify([{ id, environmentId: "env-1", label: "Ram's server", transport: "https", origin: "https://tako.example", sessionRef: `token.${id}`, capabilities: {}, addedAt: 1, lastUsedAt: 1, ...record }])], ["tako.mobile.active.v1", id]]);
   const secrets = new Map<string, string>([[`token.${id}`, "bearer"]]);
-  const registerPush = vi.fn(async () => ({ token: "a".repeat(64), platform: "fcm" as const }));
+  const registerPush = vi.fn(async () => ({ token: "a".repeat(64), platform: "apns" as const }));
   const platform = {
-    native: true, kind: "android", appVersion: "1.2.13", deviceName: () => "Ram's phone", registerPush,
+    native: true, kind: "ios", appVersion: "1.2.13", deviceName: () => "Ram's iPhone", registerPush,
     pushPermission: async () => "granted" as const,
     prefs: { get: async (key: string) => prefs.get(key) ?? null, set: async (key: string, value: string) => { prefs.set(key, value); }, remove: async (key: string) => { prefs.delete(key); } },
     secrets: { get: async (key: string) => secrets.get(key) ?? null, set: async (key: string, value: string) => { secrets.set(key, value); }, remove: async (key: string) => { secrets.delete(key); } },
@@ -55,12 +55,12 @@ describe("push on a phone that only signed in", () => {
     expect(await sendTestPush(platform)).toBe("sent");
   });
 
-  it("never asks the system for notifications on a place that refuses to pair the phone", async () => {
+  it("never asks the system for notifications on a place too old to push to it", async () => {
     const { platform, registerPush } = phone();
     const calls = place({ adopts: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(registerPush).not.toHaveBeenCalled();
-    expect(calls).toEqual(["GET /api/mobile/device", "POST /api/mobile/device"]);
+    expect(calls).toEqual(["GET /api/mobile/device"]);
     expect(await ensurePairedPhone(platform)).toBeNull();
   });
 
@@ -76,6 +76,7 @@ describe("push on a phone that only signed in", () => {
     expect(card?.textContent).toContain("Notifications can't reach this phone");
     expect(host.textContent).not.toContain("Allow notifications");
     place();
+    expect(card?.textContent).toContain("too old");
     await act(async () => { card!.querySelector("button")!.click(); });
     await vi.waitFor(() => expect(registerPush).toHaveBeenCalled());
     await vi.waitFor(() => expect(host.querySelector("[data-push-not-paired]")).toBeNull());
@@ -133,7 +134,7 @@ describe("push on a phone that only signed in", () => {
 describe("Tell me when a bot finishes", () => {
   afterEach(() => { setFinishedNotifications(true); });
 
-  function pushPlace() {
+  function pushPlace({ knows = true } = {}) {
     const asked: Array<{ url: string; finished: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       if (init.method !== "PUT") return Response.json({ device: { id: "dev-1", push: "fcm" }, delivering: true });
@@ -162,9 +163,16 @@ describe("Tell me when a bot finishes", () => {
 describe("a saved push registration", () => {
   const key = "k".repeat(43);
   async function registeredBefore(previewKey: string | null, answer: Record<string, unknown>) {
+
+  it("stays on when the server is too old to leave finished bots out", async () => {
+    const { platform } = phone({ deviceId: "dev-1" });
+    pushPlace({ knows: false });
+    expect(await chooseFinishedPushes(platform, false)).toBe(false);
+    expect(finishedNotificationsEnabled()).toBe(true);
+  });
     const { platform, prefs, id } = phone({ deviceId: "dev-1" });
     platform.pushPreviewKey = async () => previewKey;
-    prefs.set(`tako.mobile.push.${id}`, JSON.stringify({ service: "fcm", token: "a".repeat(64), ...(previewKey ? { previewKey } : {}) }));
+    prefs.set(`tako.mobile.push.${id}`, JSON.stringify({ service: "apns", token: "a".repeat(64), environment: import.meta.env.DEV ? "sandbox" : "production", ...(previewKey ? { previewKey } : {}) }));
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
@@ -180,7 +188,7 @@ describe("a saved push registration", () => {
   it("is sent again when the phone has a preview key and the workspace kept none", async () => {
     const { calls, fetch } = await registeredBefore(key, { previewKey: false });
     expect(calls).toEqual(["GET /api/mobile/device", "PUT /api/mobile/push"]);
-    expect(JSON.parse(String(fetch.mock.calls[1][1]!.body))).toMatchObject({ service: "fcm", previewKey: key });
+    expect(JSON.parse(String(fetch.mock.calls[1][1]!.body))).toMatchObject({ service: "apns", previewKey: key });
   });
 
   it("is left alone when the workspace holds the key", async () => {

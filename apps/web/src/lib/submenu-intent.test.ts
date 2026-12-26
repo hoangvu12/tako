@@ -49,6 +49,7 @@ describe("submenu hover intent", () => {
     intent.enterRow("settings", false, { x: 200, y: 184 });
     expect(events).toEqual(["open support", "close"]);
   });
+    expect(intent.openKey).toBeNull();
 
   it("swaps to a sibling submenu only after its own dwell", () => {
     const { intent, events, dwellOpen } = setup();

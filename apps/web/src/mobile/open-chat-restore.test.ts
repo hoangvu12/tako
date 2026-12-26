@@ -53,6 +53,13 @@ describe("reopening the chat open when the app closed", () => {
     notePageServer(null);
     expect(readOpenChat("same-origin"), "the server not known yet").toBeNull();
   });
+
+  it("still reads a chat an older build kept for the session", () => {
+    localStorage.clear();
+    sessionStorage.setItem("tako.mobile.openChat", JSON.stringify({ place: "mac", chat: "nova" }));
+    expect(readOpenChat("mac")).toBe("nova");
+    sessionStorage.clear();
+  });
 });
 
 describe("the stream-down reread", () => {

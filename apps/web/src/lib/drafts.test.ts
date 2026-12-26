@@ -10,6 +10,7 @@ vi.mock("react", async (original) => ({
 }));
 
 import {
+  appendComposerDraft,
   appendDraftAttachments,
   changeDraftAttachmentPending,
   draftRevision,
@@ -90,6 +91,8 @@ describe("channel draft delivery mode", () => {
     expect(persisted).toEqual({ sendId: sent.sendId, requestText });
     store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted }));
     expect(restoredRequestText("bot:restarted:task")).toBe(requestText);
+    expect(restoredSendId("bot:legacy:task")).toBe("legacy-id");
+    expect(restoredRequestText("bot:legacy:task")).toBeUndefined();
     markDraftEdited(draftId);
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(restoredRequestText(draftId) ?? changedView).toBe(changedView);
@@ -122,10 +125,14 @@ describe("channel draft delivery mode", () => {
     expect(getDraft(restarted, draftId)).toBe("Finish the release");
   });
 
-  it("turns an invalid stored mode into chat", () => {
+  it("keeps legacy drafts intact and defaults missing or invalid modes to chat", () => {
     const store = memoryStorage();
-    store.setItem("tako-draft-channel-modes", JSON.stringify({ "bot:invalid:task": "unexpected" }));
-    expect(getDraftChannelMode(store, "bot:invalid:task")).toBe("chat");
+    const draftId = "group:legacy:task";
+    store.setItem("tako-drafts", JSON.stringify({ [draftId]: "/goal existing typed goal" }));
+    store.setItem("tako-draft-channel-modes", JSON.stringify({ "group:invalid:task": "unexpected" }));
+    expect(getDraftChannelMode(store, draftId)).toBe("chat");
+    expect(getDraftChannelMode(store, "group:invalid:task")).toBe("chat");
+    expect(getDraft(store, draftId)).toBe("/goal existing typed goal");
   });
 
   it("restores a failed goal send after its original composer unmounted", () => {
@@ -354,6 +361,44 @@ describe("durable attachment completion", () => {
     expect(isDraftAttachmentPending("bot:pending:a")).toBe(true);
     changeDraftAttachmentPending("bot:pending:a", false);
     expect(isDraftAttachmentPending("bot:pending:a")).toBe(false);
+  });
+});
+
+describe("appendComposerDraft", () => {
+  const prompt = "Create a verification skill from the run below.\n\n✓ doctor: pnpm control:Tako doctor\n\n";
+
+  it("puts the text into an empty draft exactly as given", () => {
+    const store = memoryStorage();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+    const draftId = "bot:save:thread-empty";
+    const revision = draftRevision(draftId);
+    appendComposerDraft(draftId, prompt);
+    expect(getDraft(store, draftId)).toBe(prompt);
+    leavePage();
+    expect(JSON.parse(store.getItem("tako-drafts") ?? "{}")[draftId]).toBe(prompt);
+    expect(draftRevision(draftId)).toBe(revision + 1);
+  });
+
+  it("appends after a blank line and never replaces what the person typed", () => {
+    const store = memoryStorage();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+    const draftId = "bot:save:thread-typed";
+    setDraft(store, draftId, "Keep the doctor step first.");
+    appendComposerDraft(draftId, prompt);
+    expect(getDraft(store, draftId)).toBe(`Keep the doctor step first.\n\n${prompt}`);
+  });
+
+  it("leaves attachments and the channel mode as they were", () => {
+    const store = memoryStorage();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+    const draftId = "group:save:thread-attached";
+    const attachment = { kind: "file" as const, id: "file-1", path: "/private/attachments/log.txt", name: "log.txt", size: 12 };
+    setDraftAttachments(store, draftId, [attachment]);
+    setDraftChannelMode(store, draftId, "goal");
+    appendComposerDraft(draftId, prompt);
+    expect(getDraft(store, draftId)).toBe(prompt);
+    expect(getDraftAttachments(store, draftId)).toEqual([attachment]);
+    expect(getDraftChannelMode(store, draftId)).toBe("goal");
   });
 });
 

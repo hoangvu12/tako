@@ -5,6 +5,11 @@ import { dayLabel, localDay, settledUnderYes, transcriptLookups } from "./transc
 
 function dayLabelBefore(at: number, locale: string): string {
   const d = new Date(at);
+// The per-row code these replace, kept here as the reference.
+const replyTargetBefore = (all: Message[], message: Message) =>
+  message.replyToId ? all.find((candidate) => candidate.id === message.replyToId) : undefined;
+const retryableBefore = (branch: Message[]) =>
+  [...branch].reverse().find((message) => message.kind !== "digest" && message.kind !== "compaction")?.id;
   const now = new Date();
   const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diffDays = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
@@ -50,7 +55,8 @@ const branch = [root, q3, a3, follow, chip, pick, digest, compaction];
 describe("transcriptLookups", () => {
   const lookups = transcriptLookups(all, branch);
 
-  it("finds a reply target on another branch", () => {
+  it("finds reply targets on any branch, as the per-bubble find did", () => {
+    for (const message of all) expect(lookups.replyTarget(message)).toBe(replyTargetBefore(all, message));
     expect(lookups.replyTarget(follow)).toBe(a1);
   });
 
@@ -58,6 +64,7 @@ describe("transcriptLookups", () => {
     expect(lookups.retryableId).toBe("o");
     expect(transcriptLookups([], []).retryableId).toBeUndefined();
     expect(transcriptLookups([digest], [digest]).retryableId).toBeUndefined();
+    expect(lookups.retryableId).toBe(retryableBefore(branch));
   });
 
   it("keeps Retry on the last conversational row when a live call's record follows it", () => {

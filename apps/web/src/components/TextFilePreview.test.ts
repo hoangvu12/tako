@@ -47,7 +47,7 @@ describe("a Markdown or text file's preview", () => {
     expect(container.querySelector('[aria-label="View formatted"]')).not.toBeNull();
   });
 
-  it("shows a text file as it is, with no formatted view", async () => {
+  it("shows a text file as it is, in a fixed-width face, with no formatted view", async () => {
     await show("run.txt", "line one\n**not bold**", false);
     const text = container.querySelector("[data-file-preview=text]")!;
     expect(text.textContent).toBe("line one\n**not bold**");

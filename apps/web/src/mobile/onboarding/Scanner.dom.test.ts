@@ -22,7 +22,8 @@ let root: Root;
 
 type Start = Parameters<CameraScanner["start"]>[0];
 
-function fakePlatform(options: { startError?: Error; permission?: "granted" | "denied" | "prompt" } = {}) {
+/** A fake native scanner: what the page asked to start with, and what it has stopped. */
+function fakePlatform(options: { kind?: MobilePlatform["kind"]; fullScreen?: boolean; startError?: Error; permission?: "granted" | "denied" | "prompt" } = {}) {
   const stop = vi.fn(async () => {});
   let started: Start | undefined;
   const pauses: Array<() => void> = [];
@@ -37,7 +38,7 @@ function fakePlatform(options: { startError?: Error; permission?: "granted" | "d
     }),
   };
   const platform = {
-    kind: "android",
+    kind: options.kind ?? "android",
     camera,
     onPause: (listener: () => void) => { pauses.push(listener); return () => { pauses.splice(pauses.indexOf(listener), 1); }; },
     onBack: (listener: () => boolean) => { backs.push(listener); return () => { backs.splice(backs.indexOf(listener), 1); }; },
@@ -93,6 +94,26 @@ describe("pairing scanner lifecycle", () => {
   });
 
   it("going to the background closes the scanner and stops the camera", async () => {
+  it.each([
+    ["close", "onClose"],
+    ["paste", "onPaste"],
+  ] as const)("the full screen scanner's %s button stops the camera while the page is still mounted", async (key, handler) => {
+    const fake = fakePlatform({ kind: "ios", fullScreen: true });
+    const on = handlers();
+    await render(fake.platform, on);
+    await until(() => Boolean(fake.started()));
+    await act(async () => { await Promise.resolve(); });
+
+    await act(async () => { fake.started()!.onAction?.(key); });
+    expect(on[handler]).toHaveBeenCalledTimes(1);
+    // still mounted: an exit animation that never ends must not hold the camera open
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    await until(() => fake.stop.mock.calls.length === 1);
+
+    await act(async () => { fake.started()!.onAction?.("close"); });
+    expect(on.onClose).toHaveBeenCalledTimes(handler === "onClose" ? 1 : 0);
+  });
+
     const fake = fakePlatform();
     const on = handlers();
     await render(fake.platform, on);

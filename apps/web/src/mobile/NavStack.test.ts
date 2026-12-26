@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { NavStack } from "./NavStack";
+import { NavStack, useNavLeaving } from "./NavStack";
 import { PlatformContext, type BackGestureEvent, type MobilePlatform } from "./platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -214,13 +214,19 @@ describe("going back", () => {
   it("marks the leaving page immediately on pop and clears it if reopened mid-pop", async () => {
     const renderProbe = (open: boolean) => act(() => root.render(createElement(PlatformContext.Provider, { value: gesturePlatform }, createElement(NavStack, {
       base: createElement("p", null, "home"),
-      page: open ? createElement("p", null, "chat") : null,
+      page: open ? createElement(Probe) : null,
       pageKey: open ? "chat" : null,
       onBack: () => {},
     }))));
     renderProbe(true);
     await act(async () => {});
     land();
+    const states: boolean[] = [];
+    function Probe() {
+      const leaving = useNavLeaving();
+      states.push(leaving);
+      return createElement("div", { id: "probe", "data-state": leaving ? "leaving" : "shown" });
+    }
     expect(host.querySelector(".mobile-page")?.hasAttribute("data-leaving")).toBe(false);
 
     frames = [];
@@ -230,13 +236,16 @@ describe("going back", () => {
     renderProbe(true);
     expect(host.querySelector(".mobile-page")?.hasAttribute("data-leaving")).toBe(false);
     nextFrame();
+    expect(states.at(-1)).toBe(false);
     land();
   });
 
   it("fades the page out in place with reduced motion, without moving the list", async () => {
+    expect(states.at(-1)).toBe(true);
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), addEventListener() {}, removeEventListener() {} }));
     await act(async () => render(true));
     await act(async () => { await new Promise((done) => setTimeout(done, 400)); });
+    expect(states.at(-1)).toBe(false);
     render(false);
     const page = host.querySelector<HTMLElement>(".mobile-page")!;
     expect(page.style.transform).not.toContain(String(innerWidth));

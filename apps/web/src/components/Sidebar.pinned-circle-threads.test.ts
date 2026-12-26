@@ -104,6 +104,7 @@ describe("pinned circle section", () => {
     const markup = renderThreads(false, [atlas, beacon]);
     expect(markup).toContain('aria-expanded="true"');
     expect(markup.indexOf("Atlas")).toBeLessThan(markup.indexOf("Beacon"));
+    expect(markup).toContain("Collapse Pinned");
     expect(markup).toContain('aria-label="Actions for Atlas"');
     expect(markup).not.toContain("data-sidebar-pinned-circles");
     expect(markup).not.toContain("Drag to reorder");

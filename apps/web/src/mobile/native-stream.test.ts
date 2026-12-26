@@ -128,7 +128,7 @@ describe("createNativeStreamFetch", () => {
       const pending = nativeFetch("http://192.168.1.50:8810/api/events", { headers: { Accept: "text/event-stream" } });
       const failed = expect(pending).rejects.toThrow(TypeError);
       await vi.waitFor(() => expect(fake.open).toHaveBeenCalledTimes(1));
-      expect(fake.open).toHaveBeenCalledWith(expect.objectContaining({ connectTimeout: 10_000, stream: true }));
+      expect(fake.open).toHaveBeenCalledWith(expect.objectContaining({ connectTimeout: 10_000, headTimeout: 10_000, stream: true }));
       await vi.advanceTimersByTimeAsync(12_000);
       await failed;
       expect(fake.close).toHaveBeenCalledWith({ id: "s1" });
@@ -138,6 +138,7 @@ describe("createNativeStreamFetch", () => {
       let settled = false;
       void browserView.then(() => { settled = true; }, () => { settled = true; });
       await vi.waitFor(() => expect(fake.open).toHaveBeenCalledTimes(1));
+      expect(fake.open.mock.calls[0]?.[0]).not.toHaveProperty("headTimeout");
       await vi.advanceTimersByTimeAsync(60_000);
       expect(settled).toBe(false);
     } finally {

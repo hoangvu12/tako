@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { t } from "./i18n";
-import { CHROME_GRADIENT, colorSwatch, TAKO_COLOR_LABEL, TAKO_COLOR_NAMES, TAKO_COLORS, stateForBot } from "./mascot";
+import { CHROME_GRADIENT, colorSwatch, MASCOT_INK, TAKO_COLOR_LABEL, TAKO_COLOR_NAMES, TAKO_COLORS, PICKER_COLORS, stateForBot } from "./mascot";
 
 describe("stateForBot", () => {
   it("still alerts on a failed tool call when a digest receipt follows it", () => {
@@ -57,6 +57,6 @@ describe("chrome", () => {
     expect(swatch.startsWith("radial-gradient(")).toBe(true);
     expect(swatch).not.toContain("repeating");
     for (const tone of CHROME_GRADIENT) expect(swatch).toContain(tone);
-    expect(colorSwatch("blue")).toBe(TAKO_COLORS.blue);
+    expect(colorSwatch("blue")).toBe(MASCOT_INK.blue);
   });
 });

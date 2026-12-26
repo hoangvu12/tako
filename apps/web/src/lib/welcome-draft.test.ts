@@ -47,8 +47,9 @@ describe("the welcome draft", () => {
     expect(readWelcomeDraft()).toEqual({ beat: "ai" });
   });
 
-  it("ignores anything it did not write", () => {
-    for (const junk of ["{", "null", "[]", JSON.stringify({ version: WELCOME_VERSION, beat: "reel" })]) {
+  it("ignores anything it did not write, such as a step from the longer welcome with a typed name", () => {
+    for (const junk of ["{", "null", "[]", JSON.stringify({ version: WELCOME_VERSION, beat: "reel" }),
+      JSON.stringify({ version: WELCOME_VERSION, beat: "engines", name: "Ada" }), JSON.stringify({ version: WELCOME_VERSION, beat: "hello", name: "Ada" })]) {
       local.values.set(WELCOME_DRAFT_KEY, junk);
       expect(readWelcomeDraft(), junk.slice(0, 40)).toBeNull();
     }

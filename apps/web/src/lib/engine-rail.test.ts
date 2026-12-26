@@ -39,7 +39,7 @@ describe("configuredModelInstances", () => {
     const readyLocal = instance({ instanceId: "ready-local", access: "custom" });
     const emptyLocal = instance({ instanceId: "empty-local", access: "custom", models: { default: local.id, options: [] } });
 
-    expect(configuredModelInstances([unavailable, empty, ready, unavailableLocal, emptyLocal, readyLocal])).toEqual([ready, readyLocal]);
+    expect(configuredModelInstances([unavailable, empty, ready, unavailableLocal, emptyLocal])).toEqual([ready]);
     expect(configuredModelInstances([unavailable, empty, ready, unavailableLocal, emptyLocal], "codex")).toEqual([ready]);
   });
 

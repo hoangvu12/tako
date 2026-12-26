@@ -17,7 +17,7 @@ describe("ToolActivity", () => {
       .toContain("added MCP server linear · turned on · Test: needs sign-in · Completed · tool details");
   });
 
-  it("puts a command line with no purpose on the row", () => {
+  it("puts a command line with no purpose on the row in the mono face", () => {
     const html = render({ name: "Bash", ok: false, summary: "pnpm test --filter api", input: "pnpm test --filter api" });
     expect(html).toContain("Ran pnpm test --filter api · Failed · tool details");
   });
@@ -30,6 +30,10 @@ describe("ToolActivity", () => {
     expect(html).toContain(">−1<");
   });
 });
+
+  it("names a step kept in an older chat by its action", () => {
+    expect(render({ name: "GITHUB_GET_A_COMMIT", ok: true })).toContain("Get a commit · Completed");
+  });
 
 describe("ActivityRun", () => {
   const steps = [

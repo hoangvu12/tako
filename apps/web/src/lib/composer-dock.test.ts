@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { followedEndPad, transcriptEndPad } from "./composer-dock";
+import { followedEndPad, TRANSCRIPT_GAP, transcriptEndPad } from "./composer-dock";
 
 describe("transcriptEndPad", () => {
   it("adds one gap-3 of black above the measured composer", () => {
@@ -11,6 +11,14 @@ describe("transcriptEndPad", () => {
     expect(transcriptEndPad(71.2)).toBe("calc(72px + 0.75rem)");
   });
 });
+
+  it("does not go negative", () => {
+    expect(transcriptEndPad(-4)).toBe("calc(0px + 0.75rem)");
+  });
+
+  it("uses a one-line empty-composer fallback, not the old two-row slot", () => {
+    expect(transcriptEndPad(Number.NaN)).toBe("calc(64px + 0.75rem)");
+  });
 
 describe("followedEndPad", () => {
   it("reads the composer's live height first, so the transcript rides the pill's spring", () => {

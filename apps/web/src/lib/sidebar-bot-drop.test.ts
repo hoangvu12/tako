@@ -10,19 +10,25 @@ const lists: BotLists = new Map([
 
 describe("where a dragged bot lands", () => {
   it("reorders within the list, in either direction, and a drop that changes nothing does nothing", () => {
-    expect(planBotDrop(lists, "cleo", { kind: "row", botId: "atlas", place: "before" })).toEqual({ section: "", order: ["cleo", "atlas", "bea"] });
-    expect(planBotDrop(lists, "atlas", { kind: "row", botId: "bea", place: "after" })).toEqual({ section: "", order: ["bea", "atlas", "cleo"] });
+    expect(planBotDrop(lists, "cleo", { kind: "row", botId: "atlas", place: "before" })).toEqual({ kind: "move", section: "", order: ["cleo", "atlas", "bea"] });
+    expect(planBotDrop(lists, "atlas", { kind: "row", botId: "bea", place: "after" })).toEqual({ kind: "move", section: "", order: ["bea", "atlas", "cleo"] });
     expect(planBotDrop(lists, "atlas", { kind: "row", botId: "bea", place: "before" })).toBeNull();
     expect(planBotDrop(lists, "bea", { kind: "row", botId: "bea", place: "after" })).toBeNull();
     expect(planBotDrop(lists, "cleo", { kind: "end", list: "" })).toBeNull();
   });
 
   it("moves a bot into a department between its rows or at its end, and back out between the others", () => {
-    expect(planBotDrop(lists, "bea", { kind: "row", botId: "echo", place: "before" })).toEqual({ section: "Work", order: ["dodo", "bea", "echo"] });
-    expect(planBotDrop(lists, "bea", { kind: "end", list: "Work" })).toEqual({ section: "Work", order: ["dodo", "echo", "bea"] });
-    expect(planBotDrop(lists, "bea", { kind: "end", list: "Empty" })).toEqual({ section: "Empty", order: ["bea"] });
-    expect(planBotDrop(lists, "echo", { kind: "row", botId: "atlas", place: "after" })).toEqual({ section: "", order: ["atlas", "echo", "bea", "cleo"] });
-    expect(planBotDrop(lists, "echo", { kind: "end", list: "" })).toEqual({ section: "", order: ["atlas", "bea", "cleo", "echo"] });
+    expect(planBotDrop(lists, "bea", { kind: "row", botId: "echo", place: "before" })).toEqual({ kind: "move", section: "Work", order: ["dodo", "bea", "echo"] });
+    expect(planBotDrop(lists, "bea", { kind: "end", list: "Work" })).toEqual({ kind: "move", section: "Work", order: ["dodo", "echo", "bea"] });
+    expect(planBotDrop(lists, "bea", { kind: "end", list: "Empty" })).toEqual({ kind: "move", section: "Empty", order: ["bea"] });
+    expect(planBotDrop(lists, "echo", { kind: "row", botId: "atlas", place: "after" })).toEqual({ kind: "move", section: "", order: ["atlas", "echo", "bea", "cleo"] });
+    expect(planBotDrop(lists, "echo", { kind: "end", list: "" })).toEqual({ kind: "move", section: "", order: ["atlas", "bea", "cleo", "echo"] });
+  });
+
+  it("starts a department with the bot it was dropped on first, only from a row in no department", () => {
+    expect(planBotDrop(lists, "cleo", { kind: "row", botId: "atlas", place: "group" })).toEqual({ kind: "group", botIds: ["atlas", "cleo"] });
+    expect(planBotDrop(lists, "dodo", { kind: "row", botId: "bea", place: "group" })).toEqual({ kind: "group", botIds: ["bea", "dodo"] });
+    expect(planBotDrop(lists, "atlas", { kind: "row", botId: "dodo", place: "group" })).toBeNull();
   });
 
   it("ignores a bot or a list the sidebar doesn't show as rows", () => {

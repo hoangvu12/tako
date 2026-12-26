@@ -15,8 +15,8 @@ import { WidgetMessage } from "./WidgetMessage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function tree(input: unknown): WidgetRoot {
-  const parsed = parseWidgetInput(input);
+function sample(name: string): WidgetRoot {
+  const parsed = parseWidgetInput(WIDGET_SAMPLES[name]);
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.value;
 }
@@ -65,7 +65,7 @@ function pickTime(name: string, time: string) {
 const daysOn = () => all<HTMLButtonElement>('[data-day][aria-pressed="true"]').map((day) => day.dataset.day);
 
 function emptyTimeForm(): WidgetRoot {
-  return tree({
+  const parsed = parseWidgetInput({
     type: "Card", title: "When",
     children: [{ type: "Row", children: [{ type: "Label", value: "At", fieldName: "at" }, { type: "Spacer" }, { type: "TimePicker", name: "at", step: 30, required: true, clearable: true }] }],
     confirm: { label: "Save time", action: { type: "time.save" } }, cancel: { label: "Never mind", action: { type: "time.cancel" } },
@@ -190,7 +190,7 @@ describe("drawing a widget", () => {
       expect(caption.style.flexShrink).toBe("0");
     }
 
-    mount(row(tree({ type: "Card", children: [
+    const parsed = parseWidgetInput({ type: "Card", children: [
       { type: "Title", value: "Wide title", width: 120 },
       { type: "Text", value: "Whole row", width: "100%" },
       { type: "Row", children: [{ type: "Label", value: "Name", fieldName: "name", width: 96 }, { type: "Input", name: "name" }] },
@@ -213,7 +213,9 @@ describe("drawing a widget", () => {
   });
 
   it("speaks a field with no label by its placeholder, and records it by its name", async () => {
-    mount(row(tree({ type: "Card", children: [{ type: "Input", name: "email", placeholder: "you@example.com", required: true }, { type: "RadioGroup", name: "plan", ariaLabel: "Plan", options: ["Free", "Pro"] }], confirm: { label: "Save", action: { type: "x.save" } } })));
+    const parsed = parseWidgetInput({ type: "Card", children: [{ type: "Input", name: "email", placeholder: "you@example.com", required: true }, { type: "RadioGroup", name: "plan", ariaLabel: "Plan", options: ["Free", "Pro"] }], confirm: { label: "Save", action: { type: "x.save" } } });
+    if (!parsed.ok) throw new Error(parsed.error);
+    mount(row(parsed.value));
     expect(field("email").getAttribute("aria-label")).toBe("you@example.com");
     expect(find('[role="radiogroup"]')!.getAttribute("aria-label")).toBe("Plan");
     await press(button("Save")!);
@@ -398,7 +400,7 @@ describe("pressing", () => {
   });
 
   it("leaves a click on a row inside a row, or on a link in its Markdown, to that control", async () => {
-    const parsed = tree({ type: "ListView", children: [{
+    const parsed = parseWidgetInput({ type: "ListView", children: [{
       type: "ListViewItem", onClickAction: { type: "outer.open" }, children: [
         { type: "Text", value: "Outer row" },
         { type: "Markdown", value: "See [the docs](https://example.com/docs)." },
@@ -441,11 +443,12 @@ describe("pressing", () => {
     expect(openExternal).toHaveBeenCalledWith("https://example.com/search");
 
     openExternal.mockClear();
-    const both = tree({ type: "Card", children: [{ type: "Form", onSubmitAction: { type: "q.ask" }, children: [{ type: "Input", name: "q", defaultValue: "widgets" }, link, { type: "Button", label: "Ask", submit: true }] }] });
-    mount(row(both));
+    const both = parseWidgetInput({ type: "Card", children: [{ type: "Form", onSubmitAction: { type: "q.ask" }, children: [{ type: "Input", name: "q", defaultValue: "widgets" }, link, { type: "Button", label: "Ask", submit: true }] }] });
+    if (!both.ok) throw new Error(both.error);
+    mount(row(both.value));
     await enter();
     expect(openExternal).not.toHaveBeenCalled();
-    expect(posted().body.widgetAction.ref).toBe(widgetActions(both).find((entry) => entry.label === "Ask")!.ref);
+    expect(posted().body.widgetAction.ref).toBe(widgetActions(both.value).find((entry) => entry.label === "Ask")!.ref);
   });
 
   it("stops on the first empty required field, marks it, and posts nothing", async () => {
@@ -598,18 +601,19 @@ describe("pressing", () => {
     await press(find<HTMLButtonElement>(`[data-widget-ref="${first.ref}"]`)!);
     expect(posted().body.widgetAction).toEqual({ messageId: "w1", ref: first.ref, rev: 0, values: {} });
 
-    const parsed = tree({ type: "ListView", children: [{ type: "ListViewItem", onClickAction: { type: "row.open" }, children: [{ type: "Text", value: "A row" }, { type: "Button", label: "More", onClickAction: { type: "row.more" } }] }] });
-    mount(row(parsed));
+    const parsed = parseWidgetInput({ type: "ListView", children: [{ type: "ListViewItem", onClickAction: { type: "row.open" }, children: [{ type: "Text", value: "A row" }, { type: "Button", label: "More", onClickAction: { type: "row.more" } }] }] });
+    if (!parsed.ok) throw new Error(parsed.error);
+    mount(row(parsed.value));
     const holder = find('[role="button"]')!;
     expect(holder.tabIndex).toBe(0);
     fetchMock.mockClear();
     await act(async () => {
       holder.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
-    expect(posted().body.widgetAction.ref).toBe(parsed.children![0]!.id);
+    expect(posted().body.widgetAction.ref).toBe(parsed.value.children![0]!.id);
     await press(button("More")!);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(posted(1).body.widgetAction.ref).toBe(widgetActions(parsed).find((entry) => entry.label === "More")!.ref);
+    expect(posted(1).body.widgetAction.ref).toBe(widgetActions(parsed.value).find((entry) => entry.label === "More")!.ref);
   });
 });
 
@@ -627,7 +631,7 @@ describe("the widget renderer's sources", () => {
 describe("a pick-one", () => {
   const subjects = ["Three new glazes, fresh from the kiln", "Your holiday mug has arrived (almost)", "Frost, Ember, Pine: pick your winter mug"];
   const pickOne = (): WidgetRoot => {
-    return tree({ type: "Card", title: "Holiday email subject line", caption: "Tap one and the email is ready to go.",
+    const parsed = parseWidgetInput({ type: "Card", title: "Holiday email subject line", caption: "Tap one and the email is ready to go.",
       children: [{ type: "Col", children: subjects.map((label) => ({ type: "Button", label, onClickAction: { type: "pick" } })) }] });
   };
 
@@ -655,7 +659,7 @@ describe("a pick-one", () => {
   });
 
   it("keeps buttons that are not a pick-one 8px apart in a column", () => {
-    mount(row(tree({ type: "Card", children: [{ type: "Col", children: [
+    const parsed = parseWidgetInput({ type: "Card", children: [{ type: "Col", children: [
       { type: "Button", label: "Delete", style: "danger", onClickAction: { type: "delete" } },
       { type: "Button", label: "Keep", style: "danger", onClickAction: { type: "keep" } },
     ] }] })));

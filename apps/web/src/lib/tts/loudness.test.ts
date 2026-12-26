@@ -18,8 +18,17 @@ function fakeWebAudio() {
 }
 
 describe("read aloud loudness", () => {
-  it("evens out the loudness", async () => {
+  it("plays the iPhone app's audio as it is, so the silent switch and a suspended context never mute it", async () => {
     const routed = fakeWebAudio();
+    vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "ios" } } });
+    const { playLouder } = await import("./loudness");
+    playLouder({} as HTMLAudioElement);
+    expect(routed).not.toHaveBeenCalled();
+  });
+
+  it("evens out the loudness everywhere else", async () => {
+    const routed = fakeWebAudio();
+    vi.stubGlobal("document", { documentElement: { dataset: {} } });
     const { playLouder } = await import("./loudness");
     playLouder({} as HTMLAudioElement);
     expect(routed).toHaveBeenCalledOnce();

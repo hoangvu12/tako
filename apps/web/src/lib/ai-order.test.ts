@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { InstanceInfo, ModelSelection } from "@/state/store";
-import { dropAi, inAiOrder, stepAi } from "./ai-order";
+import { dropAi, inAiOrder, parseAiOrder, savedAiOrder, stepAi } from "./ai-order";
 import { simpleModelMenu } from "./simple-model-menu";
 
 const ai = (instanceId: string) => ({ instanceId });
@@ -32,6 +32,11 @@ describe("the picker in the person's order", () => {
     instanceId, driverKind, displayName: instanceId, access,
     snapshot: { state: "available", authenticated: true },
     models: { default: id, options: [{ id, label: id }, { id: `${id}-2`, label: `${id} 2` }] },
+
+  it("keeps AIs not shown now beside the ones they were saved next to", () => {
+    expect(savedAiOrder(["a", "hidden", "b", "c"], ["c", "a", "b"])).toEqual(["c", "a", "hidden", "b"]);
+    expect(savedAiOrder([], ["b", "a"])).toEqual(["b", "a"]);
+  });
   });
   const instances = [engine("claude", "claudeAgent", "subscription", "sonnet"), engine("codex", "codex", "subscription", "gpt"), engine("groq", "openaiCompat", "api", "llama")];
   const menu = (selection: ModelSelection, order?: string[]) => simpleModelMenu({

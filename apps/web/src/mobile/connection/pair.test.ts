@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mobileLinkUrl, pairingFromPayload, type MobileLinkPayload, type MobilePairingPayload, type MobileRedeemResponse } from "../../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
 import { connectToWorkspace, createConnectionStore } from "./connections";
-import { linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
+import { LINK_DEADLINE_MS, linkDeadline, PairError, pairError, pairingLinkIsNewer, parseTypedPairing, readScanned, redeemPairing } from "./pair";
 import { MOBILE_LINK_VERSION, pairingQrLink } from "../../../../../packages/shared/mobile-link";
 import { installAbortSignalAny } from "../abort-any";
 import { registerPushForConnection } from "./push";
@@ -19,7 +19,7 @@ function fakePlatform() {
     set: async (key: string, value: string) => { values.set(key, value); },
     remove: async (key: string) => { values.delete(key); },
   });
-  const platform: MobilePlatform = { kind: "android", native: true, prefs: storage(preferences), secrets: storage(secrets), deviceName: () => "Test phone", haptic() {}, openExternal: async () => {}, appVersion: "test" };
+  const platform: MobilePlatform = { kind: "ios", native: true, prefs: storage(preferences), secrets: storage(secrets), deviceName: () => "Test phone", haptic() {}, openExternal: async () => {}, appVersion: "test" };
   return { platform, preferences, secrets };
 }
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -73,7 +73,7 @@ describe("pairing exchange", () => {
     expect(first).toMatchObject({ credential, deviceName: "Test phone" });
     expect([...preferences.keys()]).toEqual([expect.stringMatching(/^tako\.mobile\.pairAttempt\.[a-f0-9]{12}$/)]);
     expect([...preferences.values()]).not.toContain(credential);
-    expect(result.record).toMatchObject({ label: "Studio", environmentId: "studio", capabilities: { computerControl: true, routines: true, notifications: true, settingsWrite: true, openOnDesktop: false } });
+    expect(result.record).toMatchObject({ label: "Studio", environmentId: "studio", sessionId: "session-1", capabilities: { computerControl: true, routines: true, notifications: true, settingsWrite: true, openOnDesktop: false } });
     expect(result.record.sessionRef).toBe(`token.${result.record.id}`);
     expect(secrets.size).toBe(0);
     expect(fetcher.mock.calls[2]).toEqual(["https://workspace.test/api/auth/session", expect.objectContaining({ headers: { Authorization: "Bearer test-token" }, credentials: "omit", redirect: "error" })]);
@@ -162,7 +162,7 @@ function v2Payload(): MobileLinkPayload {
 function v2Answer(): MobileRedeemResponse {
   return {
     token: "tako_sess_test", workspace: { name: "Studio", environmentId: "studio", kind: "vps" }, scopes: ["client", "admin"],
-    device: { id: "device-1", name: "Test phone", platform: "android", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
+    device: { id: "device-1", name: "Test phone", platform: "ios", createdAt: 1, lastSeenAt: 1, expiresAt: 1000, push: null },
   };
 }
 
@@ -183,6 +183,17 @@ describe("v2 pairing", () => {
   });
 
   it("persists an attempt before sending, then reuses it after a lost reply", async () => {
+  it("drops a relay route from a link and pairs over its https address", async () => {
+    const withRelay = { ...v2Payload(), via: [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) }, ...v2Payload().via] } as unknown as MobileLinkPayload;
+    const pairing = parseTypedPairing(mobileLinkUrl(withRelay)) as MobilePairingPayload;
+    expect(pairing.via).toEqual([{ kind: "https", url: "https://workspace.test" }]);
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response(v2Answer()));
+    vi.stubGlobal("fetch", fetcher);
+    const { record } = await redeemPairing(pairing, fakePlatform().platform);
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/mobile/redeem"]);
+    expect(record).toMatchObject({ transport: "https", origin: "https://workspace.test" });
+  });
+
     const { platform, preferences, secrets } = fakePlatform();
     const source = pairingFromPayload(v2Payload());
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => {
@@ -196,7 +207,7 @@ describe("v2 pairing", () => {
     const first = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
     const second = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(second).toEqual(first);
-    expect(first).toMatchObject({ secret: credential, device: { name: "Test phone", platform: "android", app: "test" } });
+    expect(first).toMatchObject({ secret: credential, device: { name: "Test phone", platform: "ios", app: "test" } });
     expect(fetcher.mock.calls[1][0]).toBe("https://workspace.test/api/mobile/redeem");
     expect(result.record).toMatchObject({ id: first.attemptId, transport: "https", origin: "https://workspace.test", environmentId: "studio", label: "Studio", deviceId: "device-1", via: source.via, capabilities: { settingsWrite: true, notifications: true } });
     expect(secrets.size).toBe(0);
@@ -274,6 +285,15 @@ describe("workspace reconnect", () => {
   });
 
   it.each([403, 404])("accepts HTTP %s from a companion after pairing has validated the token", async (status) => {
+  it("walks past a relay route an older pairing saved", async () => {
+    const { record, token, platform } = await saved();
+    record.via = [{ kind: "relay", base: "https://relay.example", channel: "abcdefghij", token: "t", key: "k".repeat(43) } as unknown as NonNullable<typeof record.via>[number], { kind: "https", url: "https://workspace.test" }];
+    const fetcher = vi.fn().mockImplementation(async () => response({}));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["https://workspace.test/api/auth/session"]);
+  });
+
     const { record, token, platform } = await saved();
     record.via = [{ kind: "companion", url: "http://mac.test:8810", net: "lan", priority: 1 }];
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, status)));
@@ -298,10 +318,14 @@ describe("workspace reconnect", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it("calls an outage unreachable", async () => {
+  it("opens a Tako cloud whose edge says it sleeps instead of calling it unreachable: no read could ever wake it", async () => {
     const { record, token, platform } = await saved();
     record.via = [{ kind: "https", url: "https://workspace.test" }];
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response({}, 503)));
+    const asleep = () => new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(asleep()));
+    expect(await connectToWorkspace(record, token, platform, new AbortController().signal)).toEqual({ kind: "bearer", origin: "https://workspace.test", token, asleep: true });
+    // a plain outage is still unreachable
     await expect(connectToWorkspace(record, token, platform, new AbortController().signal)).rejects.toMatchObject({ code: "unreachable" });
   });
 
@@ -396,12 +420,13 @@ describe("push registration", () => {
   }
   const puts = (fetcher: ReturnType<typeof vi.fn>) => fetcher.mock.calls.filter(([path]) => path === "/api/mobile/push");
 
-  it("registers through the installed fetch once per connection and token", async () => {
+  it("registers APNs through the installed fetch once per connection and token", async () => {
     const { platform, fetcher } = await fixture();
     await Promise.all([registerPushForConnection(platform), registerPushForConnection(platform)]);
     await registerPushForConnection(platform);
     expect(puts(fetcher)).toHaveLength(1);
-    expect(JSON.parse(puts(fetcher)[0][1].body)).toEqual({ service: "fcm", token: "push-device-token" });
+    expect(JSON.parse(puts(fetcher)[0][1].body)).toEqual({ service: "apns", token: "push-device-token", environment: "sandbox" });
+    // connecting never shows the system's question; a sent message may
     expect(platform.registerPush).toHaveBeenCalledWith({ prompt: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(platform.registerPush).toHaveBeenLastCalledWith({ prompt: true });
@@ -480,6 +505,17 @@ describe("a link attempt never spins forever", () => {
     await expect(linkDeadline(Promise.reject(new PairError("used")), 50)).rejects.toMatchObject({ code: "used" });
   });
 });
+
+  it("one the computer never answers ends at the deadline with can't reach, for Try again", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+      const attempt = redeemPairing(payload, fakePlatform().platform);
+      const outcome = expect(attempt).rejects.toMatchObject({ name: "PairError", code: "unreachable" });
+      await vi.advanceTimersByTimeAsync(LINK_DEADLINE_MS + 1);
+      await outcome;
+    } finally { vi.useRealTimers(); }
+  });
 
 describe("why a pairing failed", () => {
   const lan = { kind: "companion", url: "http://192.168.1.20:8810", net: "lan", priority: 0 } as const;

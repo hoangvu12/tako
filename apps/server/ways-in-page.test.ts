@@ -33,6 +33,7 @@ const PHONE = {
   "apps/mobile/src/native-platform.ts": 'import { setPicker } from "@/lib/picker";\nimport { t } from "@/lib/i18n";',
   "apps/web/src/lib/picker.ts": "export interface Picker { pick(): Promise<File[]> }\nexport function setPicker(next: Picker | null): void {}",
   "apps/web/src/mobile/phone-actions.ts": 'export type PhoneAction = { kind: "reply"; text: string } | { kind: "open" };',
+  "apps/web/src/mobile/shortcuts.ts": 'export type ShortcutAction = { kind: "call" | "open" } | { kind: "share" };',
 };
 const platform = (members: string, more = "") => ({ ...PHONE, "apps/web/src/mobile/platform.ts": `export interface MobilePlatform { ${members} }\n${more}` });
 
@@ -48,7 +49,7 @@ describe("functions the phone app gives its page", () => {
     ))).toEqual([
       "MobilePlatform.share", "MobilePlatform.prefs.get", "MobilePlatform.camera.start", "MobilePlatform.camera.start().torch.set", "MobilePlatform.onBack",
       "Picker.pick",
-      "PhoneAction reply", "PhoneAction open",
+      "PhoneAction reply", "PhoneAction open", "ShortcutAction call", "ShortcutAction open", "ShortcutAction share",
     ]);
   });
 

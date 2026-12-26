@@ -18,10 +18,10 @@ afterEach(() => {
   container.remove();
 });
 
-function mount(extra: Partial<Parameters<typeof SidebarSectionHeader>[0]> = {}) {
+function mount(line: boolean, extra: Partial<Parameters<typeof SidebarSectionHeader>[0]> = {}) {
   const naming = { value: "New department", label: "New department name", onCommit: vi.fn(), onCancel: vi.fn() };
   flushSync(() => root.render(createElement(SidebarSectionHeader, {
-    name: "Work", collapsed: false, reorderable: true, dragging: false, line: true, count: 2, onToggle: () => {}, onMenu: () => {}, naming, ...extra,
+    name: "Work", collapsed: false, reorderable: true, dragging: false, line, count: 2, onToggle: () => {}, onMenu: () => {}, naming, ...extra,
   })));
   return { naming, field: container.querySelector<HTMLInputElement>("[data-section-name-field]")! };
 }
@@ -65,9 +65,9 @@ describe("a department's name field in its heading", () => {
     expect(escaped.naming.onCommit).not.toHaveBeenCalled();
   });
 
-  it("marks a folded heading a dragged bot would go into and no other", () => {
-    mount({ naming: undefined, dropInto: true });
-    expect(container.querySelector("[data-section-drop]")).not.toBeNull();
+  it("marks a folded heading a dragged bot would go into with a grey wash, no outline", () => {
+    mount(true, { naming: undefined, dropInto: true });
+    expect(container.querySelector("[data-section-drop]")?.className).toContain("bg-ink/[0.06]");
     flushSync(() => root.unmount());
     root = createRoot(container);
     mount({ naming: undefined, dropInto: false });

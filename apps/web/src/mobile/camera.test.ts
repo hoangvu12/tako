@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { cameraPermission } from "../../../mobile/src/native-platform";
+import { cameraPermission, distinctCodes, scannerCamera, type ScanDriver } from "../../../mobile/src/native-platform";
 import { qrPhoto } from "../testing/qr-photo";
 import { webPlatform } from "./platform";
 
@@ -22,6 +22,23 @@ describe("camera permission mapping", () => {
     ["unknown", "prompt"],
   ])("maps %s to %s", (input, expected) => {
     expect(cameraPermission(input)).toBe(expected);
+  });
+});
+
+describe("distinct scan delivery", () => {
+  it("delivers each value once, including after other values appear", () => {
+    const onCode = vi.fn();
+    const deliver = distinctCodes(onCode);
+    for (const code of [undefined, "first", "first", "second", "first", "second"]) deliver(code);
+    expect(onCode.mock.calls).toEqual([["first"], ["second"]]);
+  });
+
+  it("keeps sessions independent and marks a value before calling back", () => {
+    const onCode = vi.fn((code: string) => first(code));
+    const first = distinctCodes(onCode);
+    first("pair");
+    distinctCodes(onCode)("pair");
+    expect(onCode).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -143,5 +160,80 @@ describe("web camera", () => {
     expect(await platform.readClipboard!()).toBeNull();
     vi.stubGlobal("navigator", {});
     expect(await platform.readClipboard!()).toBeNull();
+  });
+});
+
+describe("native scanner session", () => {
+  function driver(overrides: Partial<ScanDriver> = {}) {
+    let code: (text: string | undefined) => void = () => {};
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const fake: ScanDriver = {
+      permission: vi.fn().mockResolvedValue("granted"),
+      request: vi.fn().mockResolvedValue("denied"),
+      openSettings: vi.fn().mockResolvedValue(undefined),
+      listen: vi.fn(async (onCode) => { code = onCode; return [{ remove }]; }),
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      torchAvailable: vi.fn().mockResolvedValue(true),
+      torch: vi.fn().mockResolvedValue(undefined),
+      ...overrides,
+    };
+    return { fake, remove, read: (text: string) => code(text) };
+  }
+
+  it("hands each code over once, and stopping turns the torch off and the page opaque again", async () => {
+    const { fake, remove, read } = driver();
+    const scanning = vi.fn();
+    const onCode = vi.fn();
+    const camera = scannerCamera(fake, scanning);
+    expect(await camera.permission()).toBe("granted");
+    expect(await camera.request()).toBe("denied");
+    const session = await camera.start({ onCode });
+    expect(scanning).toHaveBeenLastCalledWith(true);
+    read("tako://pair?m=1"); read("tako://pair?m=1");
+    expect(onCode).toHaveBeenCalledOnce();
+    await session.torch!.set(true);
+    await session.stop();
+    await session.stop();
+    expect(fake.torch).toHaveBeenLastCalledWith(false);
+    expect(fake.stop).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(scanning).toHaveBeenLastCalledWith(false);
+    read("late");
+    expect(onCode).toHaveBeenCalledOnce();
+  });
+
+  it("a scanner the system draws full screen gets the page's words, hands back its buttons, and pauses while a code is redeemed", async () => {
+    let action: ((key: string) => void) | undefined;
+    const busy = vi.fn().mockResolvedValue(undefined);
+    const { fake } = driver({
+      start: vi.fn().mockResolvedValue({ fullScreen: true }),
+      listen: vi.fn(async (_code, onAction) => { action = onAction; return [{ remove: vi.fn().mockResolvedValue(undefined) }]; }),
+      busy,
+    });
+    const scanning = vi.fn();
+    const onAction = vi.fn();
+    const overlay = { title: "Scan", hint: "Point at the code", close: "Close", torch: "Torch", actions: [{ key: "code", title: "Enter code", icon: "keyboard" }] };
+    const session = await scannerCamera(fake, scanning).start({ onCode: vi.fn(), overlay, onAction });
+    expect(fake.start).toHaveBeenCalledWith(overlay);
+    expect(session.fullScreen).toBe(true);
+    expect(session.torch).toBeUndefined();
+    expect(fake.torchAvailable).not.toHaveBeenCalled();
+    expect(scanning).toHaveBeenLastCalledWith(false);
+    action?.("code");
+    expect(onAction).toHaveBeenCalledWith("code");
+    session.busy?.(true, "Linking");
+    expect(busy).toHaveBeenCalledWith(true, "Linking");
+    await session.stop();
+    action?.("close");
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+
+  it("a camera that will not start leaves nothing running", async () => {
+    const { fake } = driver({ start: vi.fn().mockRejectedValue(new Error("this device has no camera to scan with")) });
+    const scanning = vi.fn();
+    await expect(scannerCamera(fake, scanning).start({ onCode: vi.fn() })).rejects.toThrow("no camera");
+    expect(fake.stop).toHaveBeenCalledOnce();
+    expect(scanning).toHaveBeenLastCalledWith(false);
   });
 });

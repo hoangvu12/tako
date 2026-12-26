@@ -10,10 +10,21 @@ import type { MarkState } from "./mascot-engine";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("turnMarkState", () => {
-  const idle = { awaiting: false };
+  const idle = { running: false, composing: false, awaiting: false };
+
+  it("names the running step, streams while composing, and thinks before any step is named", () => {
+    expect(turnMarkState({ ...idle, running: true }, 0)).toBe("thinking");
+    expect(turnMarkState({ ...idle, running: true, activity: "command" }, 0)).toBe("running");
+    expect(turnMarkState({ ...idle, running: true, activity: "web" }, 0)).toBe("searching");
+    expect(turnMarkState({ ...idle, running: true, activity: "read" }, 0)).toBe("reading");
+    expect(turnMarkState({ ...idle, running: true, activity: "edit" }, 0)).toBe("coding");
+    expect(turnMarkState({ ...idle, running: true, activity: "tool" }, 0)).toBe("working");
+    expect(turnMarkState({ ...idle, running: true, composing: true, activity: "command" }, 0)).toBe("streaming");
+  });
 
   it("blocks while waiting on the person, then shows a fresh outcome for 8 s", () => {
     expect(turnMarkState({ ...idle, awaiting: true, settled: { at: 0, outcome: "success" } }, 10)).toBe("blocked");
+    expect(turnMarkState({ ...idle, running: true, awaiting: true, activity: "tool" }, 10)).toBe("blocked");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "success" } }, SETTLED_HOLD_MS - 1)).toBe("finished");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "error" } }, 10)).toBe("failed");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "cancelled" } }, 10)).toBe("idle");

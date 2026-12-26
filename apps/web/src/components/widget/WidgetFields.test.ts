@@ -255,7 +255,7 @@ describe("a narrow card", () => {
     { width, height: 400, top: 0, left: 0, right: width, bottom: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
   );
 
-  it("is compact under its width limit, and not when there is room", () => {
+  it("stacks a label over its field, which takes the whole width, and sits them side by side when there is room", () => {
     sized(340);
     mount(sample("routineForm"));
     expect(find("[data-widget]")!.hasAttribute("data-widget-compact")).toBe(true);

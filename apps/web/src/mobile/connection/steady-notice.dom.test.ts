@@ -50,7 +50,7 @@ describe("the connection pill's status", () => {
     wait(250);
     show("reconnecting");
     wait(NOTICE_SHOW_AFTER_MS - 250);
-    expect(shown).toBe("reconnecting");
+    expect(shown).toBe("waking");
   });
 
   it("switches straight from one status to the next", () => {

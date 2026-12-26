@@ -204,10 +204,10 @@ describe("page language", () => {
   });
 
   it("sets the page language and direction whenever the locale changes", () => {
-    const root = { lang: "en" };
+    const root = { lang: "en", dir: "" };
     vi.stubGlobal("document", { documentElement: root });
     setLocale("de-AT");
-    expect(root).toEqual({ lang: "de" });
+    expect(root).toEqual({ lang: "de", dir: "ltr" });
     setLocale("pt-BR");
     expect(root.lang).toBe("pt-BR");
     setLocale("zh-Hant-TW");
@@ -219,7 +219,7 @@ describe("page language", () => {
   });
 
   it("tags the page once the language's pack has loaded, keeping the one it shows until then", async () => {
-    const root = { lang: "en" };
+    const root = { lang: "en", dir: "" };
     vi.stubGlobal("document", { documentElement: root });
     vi.resetModules();
     const page = await import("./i18n");
@@ -228,7 +228,7 @@ describe("page language", () => {
     expect(root.lang).toBe("de");
     expect(page.t("engines.local")).toBe("Lokal");
     expect(await loading).toBe("ja");
-    expect(root).toEqual({ lang: "ja" });
+    expect(root).toEqual({ lang: "ja", dir: "ltr" });
     expect(page.t("engines.local")).toBe(locales.ja!["engines.local"]);
   });
 

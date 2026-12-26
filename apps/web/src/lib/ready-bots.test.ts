@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { TAKO_COLORS } from "./mascot";
-import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
+import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
 import { MASCOT_BODY_IDS, TAKO_BODY_NAMES } from "../../../../packages/shared/body-migration";
 import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 
@@ -97,5 +97,24 @@ describe("matchesReadyBot", () => {
     const edie = readyBot("writer")!;
     expect(["edie", "EDITOR", "in your voice", "writing", ""].every((query) => matchesReadyBot(edie, query))).toBe(true);
     expect(matchesReadyBot(edie, "spreadsheet")).toBe(false);
+  });
+});
+
+describe("the social media manager", () => {
+  const social = readyBot("social")!;
+
+  it("previews posts and publishes only when asked", () => {
+    expect(social).toMatchObject({ title: "Social media manager", category: "work", apps: ["linkedin", "twitter"] });
+    expect(social.soul).toContain("When you write a post, show a preview of it with show_html first.");
+    expect(social.soul).toContain("Never publish a post unless the user asks for that post to go out.");
+    expect(social.routines).toEqual([expect.objectContaining({ name: "Weekly post plan", enabled: false })]);
+    expect(social.routines![0]!.prompt).toContain("as drafts");
+  });
+
+  it("brings its notes and leaves the person's approval level, so publishing asks as their other bots do", () => {
+    const template = readyBotTemplate(defaults(), social);
+    expect(template.profile.approvalMode).toBe("ask");
+    expect(template.memory["memory/social.md"]).toContain("title: Social media");
+    expect(template.memory["MEMORY.md"]).toContain("memory/social.md");
   });
 });

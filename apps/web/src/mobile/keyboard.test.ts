@@ -13,7 +13,7 @@ const hideKeyboard = vi.fn();
 
 function platform(native: boolean): MobilePlatform {
   return {
-    kind: native ? "android" : "web", native, haptic() {}, hideKeyboard,
+    kind: native ? "ios" : "web", native, haptic() {}, hideKeyboard,
     onKeyboard: native ? (listener) => { keyboard = listener; return () => { keyboard = null; }; } : undefined,
     prefs: { get: async () => null, set: async () => {}, remove: async () => {} },
     secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
@@ -163,6 +163,69 @@ describe("riding the keyboard with the native composer", () => {
 });
 
 describe("a field in a dialog on the page", () => {
+describe("a keyboard the native side lifts the page for", () => {
+  it("never scrolls the transcript or moves its layout for a full lift, up or down", () => {
+    flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
+    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
+    scrollable(2000, 1600);
+    keyboard!({ height: 336, phase: "will", duration: 0.38, at: Date.now(), lift: 302 });
+    keyboard!({ height: 336, phase: "did" });
+    expect(shell.style.getPropertyValue("--m-kb-shift")).toBe("");
+    expect(shell.dataset.kbMoving).toBeUndefined();
+    keyboard!({ height: 336, phase: "did", lift: 302 });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("34px");
+    expect(shell.style.getPropertyValue("--m-lift"), "what the transcript's follow reads as off screen").toBe("302px");
+    expect(shell.dataset.keyboard).toBe("open");
+    keyboard!({ height: 0, phase: "will", duration: 0.38, at: Date.now(), lift: 0 });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("0px");
+    expect(shell.style.getPropertyValue("--m-lift")).toBe("0px");
+    keyboard!({ height: 0, phase: "did" });
+    keyboard!({ height: 0, phase: "did", lift: 0 });
+    expect(list().scrollTop).toBe(1600);
+    expect(shell.dataset.keyboard).toBeUndefined();
+  });
+
+  it("covers only what a short chat's partial lift leaves under the keyboard, and gives it back as the keyboard starts down", () => {
+    flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
+    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
+    scrollable(300, 0);
+    keyboard!({ height: 336, phase: "will", duration: 0.38, at: Date.now(), lift: 102 });
+    keyboard!({ height: 336, phase: "did", lift: 102 });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("234px");
+    keyboard!({ height: 0, phase: "will", duration: 0.38, at: Date.now(), lift: 0 });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("0px");
+    expect(list().scrollTop).toBe(0);
+  });
+
+  it("leaves a field on the page to the page's own ride", () => {
+    flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
+    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
+    keyboard!({ height: 336, phase: "will", lift: 302 });
+    keyboard!({ height: 0, phase: "did", lift: 0 });
+    keyboard!({ height: 336, phase: "will", duration: 0.38, at: Date.now() });
+    expect(shell.dataset.kbMoving).toBe("");
+  });
+});
+
+describe("the first keyboard after an install", () => {
+  it("stays up for a settle that measured only the QuickType bar after the full keyboard was announced", () => {
+    vi.useFakeTimers();
+    flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
+    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
+    keyboard!({ height: 0, phase: "will" });
+    keyboard!({ height: 302, phase: "will", duration: 0.38 });
+    vi.advanceTimersByTime(1_000);
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("302px");
+    keyboard!({ height: 0, phase: "did" });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("302px");
+    expect(shell.dataset.keyboard).toBe("open");
+    keyboard!({ height: 0, phase: "will" });
+    keyboard!({ height: 0, phase: "did" });
+    expect(shell.style.getPropertyValue("--m-kb")).toBe("0px");
+    vi.useRealTimers();
+  });
+});
+
   const dialogField = (id: string) => {
     const input = document.createElement("input");
     input.id = id;
@@ -257,11 +320,17 @@ describe("the Android keyboard", () => {
 });
 
 describe("leaving a chat", () => {
-  it("puts away the keyboard of a field on the page", () => {
-    const p = platform(true);
+  it("puts away the keyboard of the native composer and of a field on the page", () => {
+    const blur = vi.fn();
+    const p = { ...platform(true), glass: { blur } } as unknown as MobilePlatform;
     flushSync(() => root.render(createElement(Shell, { platform: p })));
     const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
     field().focus();
+    shell.dataset.glassFocused = "";
+    dismissKeyboard(p, shell);
+    expect(blur).toHaveBeenCalledTimes(1);
+    expect(hideKeyboard).not.toHaveBeenCalled();
+    delete shell.dataset.glassFocused;
     dismissKeyboard(p, shell);
     expect(document.activeElement).not.toBe(field());
     expect(hideKeyboard).toHaveBeenCalledTimes(1);

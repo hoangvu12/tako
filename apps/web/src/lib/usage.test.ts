@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cachedInput, headlineTokens, costCaption, formatTokens, formatUsd, uncachedInput, lastTurnDetail, usageChip, usageDetail } from "./usage";
+import { cachedInput, headlineTokens, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, usageChip, usageDetail } from "./usage";
 
 describe("usage formatting", () => {
   it("keeps output independent of the input headline, including a fully cached turn", () => {
@@ -46,6 +46,23 @@ describe("usage formatting", () => {
   it("captions cost by billing", () => {
     expect(costCaption("subscription")).toMatch(/not billed/);
     expect(costCaption("metered")).toMatch(/API key/);
+  it("does not throw on missing usage fields from older bots.json", () => {
+    expect(formatUsd(undefined as unknown as number)).toBe("");
+    expect(formatTokens(undefined as unknown as number)).toBe("0");
+    expect(
+      usageChip({ input: 100, output: 20, turns: 1 } as { input: number; output: number; costUsd: null; turns: number }),
+    ).toBe("100 input");
+  });
+
+  it("treats NaN and Infinity cost as missing", () => {
+    expect(formatUsd(Number.NaN)).toBe("");
+    expect(formatUsd(Number.POSITIVE_INFINITY)).toBe("");
+    expect(formatTokens(Number.NaN)).toBe("0");
+    expect(formatTokens(Number.POSITIVE_INFINITY)).toBe("0");
+    expect(usageChip({ input: 100, output: 20, costUsd: Number.NaN, turns: 1 })).toBe("100 input");
+    expect(usageChip({ input: 100, output: 20, costUsd: Number.POSITIVE_INFINITY, turns: 1 })).toBe("100 input");
+  });
+
     expect(costCaption(undefined)).toMatch(/reported/);
   });
 

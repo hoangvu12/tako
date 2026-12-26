@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Island } from "./Island";
-import { LOOK_MS, attention, eventKey, isFresh, useSeen } from "./seen";
+import { LOOK_MS, attention, eventKey, isFresh, recentOf, useSeen } from "./seen";
 import type { AmbientBot, AmbientBridge, AmbientSnapshot } from "./types";
 import { ambientBot as bot } from "./test-bot";
 
@@ -44,6 +44,7 @@ describe("what the person has seen", () => {
     vi.useFakeTimers();
     const { bridge, marked } = fakeBridge();
     let looking = false;
+    expect(recentOf([failed, replied, asking], seen).map((entry) => entry.id)).toEqual(["Echo"]);
     let api: ReturnType<typeof useSeen> | null = null;
     const Probe = () => { api = useSeen(bridge, [failed, asking], looking); return null; };
     const root = createRoot(document.body.appendChild(document.createElement("div")));

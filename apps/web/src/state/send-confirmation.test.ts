@@ -13,6 +13,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("canonical send confirmation", () => {
   it("settles a stalled HTTP response from the pinned thread's canonical event and aborts only its request", async () => {
+    const unrelated = new AbortController();
     let owned!: AbortSignal;
     const post = vi.fn((signal: AbortSignal) => {
       owned = signal;
@@ -23,6 +24,7 @@ describe("canonical send confirmation", () => {
     publishLiveFrame(message());
     await expect(result).resolves.toEqual({ arrived: true });
     expect(post).toHaveBeenCalledOnce();
+    expect(unrelated.signal.aborted).toBe(false);
     expect(owned.aborted).toBe(true);
   });
 

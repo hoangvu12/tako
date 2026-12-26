@@ -120,7 +120,7 @@ describe("message width on the phone, on the rendered chat", () => {
     }
   });
 
-  it.each(["data-app", "data-data-result"])("stops a page or chart (%s) where a bubble stops, 44px short of the column", (attr) => {
+  it.each(["data-app", "data-data-result"])("stops a page or chart (%s) where a bubble stops, 44px short of the column (#340)", (attr) => {
     const row = rows()[1]!;
     const card = document.createElement("div");
     card.setAttribute(attr, "x");

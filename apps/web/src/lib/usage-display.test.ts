@@ -29,6 +29,7 @@ describe("usage shown as used or remaining", () => {
     expect(preference.readUsageDisplay()).toBe("left");
     local.setItem(preference.USAGE_DISPLAY_KEY, "something else");
     expect(preference.readUsageDisplay()).toBe("used");
+    expect(preference.useUsageDisplay()).toBe("used");
   });
 
   it("reads as used when this device's storage cannot be read", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TAKO_LOOK_IDS, type TakoLookId } from "../../../../../packages/shared/tako-looks";
+import { TAKO_LOOK_IDS, takoLookId, type TakoLookId } from "../../../../../packages/shared/tako-looks";
 import type { FaceLook } from "../faces";
 import type { TakoKey } from "./key";
 import { REST } from "./rest";
@@ -16,6 +16,10 @@ describe("the looks", () => {
   it("draws every look, each differently from plain and from the others", () => {
     const pictures = TAKO_LOOK_IDS.map((look) => drawn(look));
     expect(new Set(pictures).size).toBe(TAKO_LOOK_IDS.length);
+  });
+
+  it("draws a bot saved with a dropped hat as plain", () => {
+    expect(drawn(takoLookId("top-hat"))).toBe(drawn("plain"));
   });
 
   it("shows the working face in place of a look's own eyes while working", () => {

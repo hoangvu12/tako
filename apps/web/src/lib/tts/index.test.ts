@@ -42,7 +42,14 @@ beforeEach(() => {
 
 describe("Speaker lifecycle", () => {
   it("settles an in-progress speak when stop interrupts audio", async () => {
-    stubVoice("Hello there.");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Hello there."] })
+          : new Response(new Blob(["mp3"]), { status: 200 }),
+      ),
+    );
     const speaker = new Speaker();
     const speaking = speaker.speak("Hello there.");
     await vi.waitFor(() => expect(FakeAudio.latest).not.toBeNull());
@@ -208,7 +215,14 @@ describe("external voice claims", () => {
   });
 
   it("starting an utterance pauses the holder: call mode takes the voice", async () => {
-    stubVoice("Incoming.");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Incoming."] })
+          : new Response(new Blob(["mp3"]), { status: 200 }),
+      ),
+    );
     const speaker = new Speaker();
     const pause = vi.fn();
     speaker.claimExternalVoice(pause);
@@ -221,7 +235,14 @@ describe("external voice claims", () => {
   });
 
   it("claiming during an utterance stops the utterance: a note takes the voice", async () => {
-    stubVoice("Talking.");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Talking."] })
+          : new Response(new Blob(["mp3"]), { status: 200 }),
+      ),
+    );
     const speaker = new Speaker();
     const speaking = speaker.speak("Talking.");
     await vi.waitFor(() => expect(FakeAudio.latest).not.toBeNull());
@@ -475,7 +496,14 @@ describe("stream identification", () => {
   it("adopts the completed message id into the snapshot and probe records", async () => {
     const probe: VoiceProbeSample[] = [];
     vi.stubGlobal("window", { __takoVoiceProbe: probe });
-    stubVoice("Hello.", "Bye.");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Hello.", "Bye."] })
+          : new Response(new Blob(["mp3"]), { status: 200 }),
+      ),
+    );
     const captions: string[] = [];
     const speaker = new Speaker();
     const stream = speaker.begin({ botId: "bot" });
@@ -501,7 +529,14 @@ describe("stream identification", () => {
   });
 
   it("cancel tears down only the stream that is still current", async () => {
-    stubVoice("Old.");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) =>
+        String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Old."] })
+          : new Response(new Blob(["mp3"]), { status: 200 }),
+      ),
+    );
     const speaker = new Speaker();
     const first = speaker.begin({});
     first.push("Old.");

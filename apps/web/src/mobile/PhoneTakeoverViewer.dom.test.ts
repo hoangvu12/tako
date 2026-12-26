@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { act, createElement, createRef, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ScreenControl } from "@/components/ComputerFullscreen";
-import { PlatformContext, type MobilePlatform } from "./platform";
+import type { GlassBridge, GlassEvent, TakeoverGlassState } from "./native-glass";
+import { PlatformContext, type MobilePlatform, type SystemMenuAction } from "./platform";
 import { PhoneTakeoverShell } from "./PhoneTakeoverViewer";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 
@@ -30,6 +31,8 @@ function makePlatform(overrides: Partial<MobilePlatform> = {}): MobilePlatform {
     secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
     setStatusBar: vi.fn(),
     ...overrides,
+    setAppearance: vi.fn(),
+    orientation: { allowLandscape: vi.fn(), rotate: vi.fn() },
   };
 }
 
@@ -52,31 +55,36 @@ const trackpad = ({ screen, ...props }: Omit<ComponentProps<typeof ScreenTrackpa
   );
 
 describe("PhoneTakeoverShell", () => {
-  it("renders Grok-style pure-black top bar, connecting spinner, bottom bar, and light status bar", async () => {
+  it("renders Grok-style pure-black top bar, connecting spinner, bottom bar, and dark status/appearance", async () => {
     const platform = makePlatform();
     const onDone = vi.fn();
     const onExit = vi.fn();
     const onKeyboard = vi.fn();
     const control: ScreenControl = { held: true, asked: true, onDone };
 
-    await render(createElement(PhoneTakeoverShell, {
-      label: "Micro's browser",
-      bot: { id: "b1", name: "Micro", color: "orange" },
-      name: "Micro",
-      platform,
-      landscape: false,
-      onExit,
-      frame: createElement("div", { "data-test-frame": "" }),
-      connecting: true,
-      control,
-      watchHint: { count: 0, shown: false },
-      onKeyboard,
-      trackpadMode: false,
-      onToggleTrackpad: vi.fn(),
-      onRecenterPointer: vi.fn(),
-      onPasteFromPhone: vi.fn(),
-      onCopyToPhone: vi.fn(),
-    }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PhoneTakeoverShell, {
+        label: "Micro's browser",
+        bot: { id: "b1", name: "Micro", color: "orange" },
+        name: "Micro",
+    expect(platform.setAppearance).toHaveBeenCalledWith("dark");
+        platform,
+        landscape: false,
+        onExit,
+        frame: createElement("div", { "data-test-frame": "" }),
+        connecting: true,
+        control,
+        watchHint: { count: 0, shown: false },
+        onKeyboard,
+        trackpadMode: false,
+        onToggleTrackpad: vi.fn(),
+        onRecenterPointer: vi.fn(),
+        onPasteFromPhone: vi.fn(),
+        onCopyToPhone: vi.fn(),
+      }));
+    });
 
     expect(platform.setStatusBar).toHaveBeenCalledWith("light");
     expect(document.querySelector("[data-takeover-identity]")?.textContent).toContain("Micro");
@@ -99,50 +107,66 @@ describe("PhoneTakeoverShell", () => {
     expect(onKeyboard).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the more and clipboard menus and runs the picked item", async () => {
+  it("opens the native UIMenu for more options and clipboard when platform.showMenu is provided", async () => {
+    const shown: Array<{ items: SystemMenuAction[] }> = [];
+    const showMenu = vi.fn(async (_anchor, items: SystemMenuAction[]) => {
+      shown.push({ items });
+      return items[0]?.key ?? null;
+    });
+    const platform = makePlatform({ showMenu });
     const onToggleTrackpad = vi.fn();
     const onPasteFromPhone = vi.fn();
 
-    await render(createElement(PhoneTakeoverShell, {
-      label: "Micro's computer",
-      name: "Micro",
-      platform: makePlatform(),
-      landscape: false,
-      onExit: vi.fn(),
-      frame: createElement("div"),
-      control: { held: true, asked: true, onDone: vi.fn() },
-      watchHint: { count: 0, shown: false },
-      trackpadMode: true,
-      onToggleTrackpad,
-      onRecenterPointer: vi.fn(),
-      onPasteFromPhone,
-      onCopyToPhone: vi.fn(),
-    }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PhoneTakeoverShell, {
+        label: "Micro's computer",
+        name: "Micro",
+        platform,
+        landscape: false,
+        onExit: vi.fn(),
+        frame: createElement("div"),
+        control: { held: true, asked: true, onDone: vi.fn() },
+        watchHint: { count: 0, shown: false },
+        trackpadMode: true,
+        onToggleTrackpad,
+        onRecenterPointer: vi.fn(),
+        onPasteFromPhone,
+        onCopyToPhone: vi.fn(),
+      }));
+    });
 
-    const items = (menu: string) => [...document.querySelectorAll<HTMLButtonElement>(`[data-takeover-menu='${menu}'] [role='menuitem']`)];
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click(); });
-    expect(items("more").map((item) => item.textContent)).toEqual(["Trackpad mode", "Recenter pointer"]);
-    await act(async () => { items("more")[0]!.click(); });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("[data-takeover-more]")!.click();
+    });
+    expect(shown[0]?.items.map((i) => i.label)).toEqual(["Trackpad mode", "Recenter pointer"]);
+    expect(shown[0]?.items[0]?.checked).toBe(true);
     expect(onToggleTrackpad).toHaveBeenCalledTimes(1);
 
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-takeover-clipboard]")!.click(); });
-    expect(items("clipboard").map((item) => item.textContent)).toEqual(["Paste from phone", "Copy to phone"]);
-    await act(async () => { items("clipboard")[0]!.click(); });
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("[data-takeover-clipboard]")!.click();
+    });
+    expect(shown[1]?.items.map((i) => i.label)).toEqual(["Paste from phone", "Copy to phone"]);
     expect(onPasteFromPhone).toHaveBeenCalledTimes(1);
   });
 
   it("opens and closes the Settings-styled Using the computer help sheet with all four sections", async () => {
     const platform = makePlatform();
-    await render(createElement(PhoneTakeoverShell, {
-      label: "Micro's computer",
-      name: "Micro",
-      platform,
-      landscape: false,
-      onExit: vi.fn(),
-      frame: createElement("div"),
-      control: { held: true, asked: true, onDone: vi.fn() },
-      watchHint: { count: 0, shown: false },
-    }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PhoneTakeoverShell, {
+        label: "Micro's computer",
+        name: "Micro",
+        platform,
+        landscape: false,
+        onExit: vi.fn(),
+        frame: createElement("div"),
+        control: { held: true, asked: true, onDone: vi.fn() },
+        watchHint: { count: 0, shown: false },
+      }));
+    });
 
     expect(document.querySelector("[data-takeover-help-sheet]")).toBeNull();
     await act(async () => {
@@ -160,7 +184,7 @@ describe("PhoneTakeoverShell", () => {
     await act(async () => {
       document.querySelector<HTMLButtonElement>('.mobile-sheet-layer [aria-label="Close"]')!.click();
     });
-    expect(platform.setStatusBar).toHaveBeenLastCalledWith("light");
+    expect(platform.setAppearance).toHaveBeenLastCalledWith("dark");
   });
 
   it("raises the bottom bar above the software keyboard", async () => {
@@ -171,16 +195,20 @@ describe("PhoneTakeoverShell", () => {
         return () => { kbListener = null; };
       },
     });
-    await render(createElement(PhoneTakeoverShell, {
-      label: "Micro's computer",
-      name: "Micro",
-      platform,
-      landscape: false,
-      onExit: vi.fn(),
-      frame: createElement("div"),
-      control: { held: true, asked: true, onDone: vi.fn() },
-      watchHint: { count: 0, shown: false },
-    }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PhoneTakeoverShell, {
+        label: "Micro's computer",
+        name: "Micro",
+        platform,
+        landscape: false,
+        onExit: vi.fn(),
+        frame: createElement("div"),
+        control: { held: true, asked: true, onDone: vi.fn() },
+        watchHint: { count: 0, shown: false },
+      }));
+    });
 
     await act(async () => {
       kbListener?.({ height: 336, phase: "did" });
@@ -199,7 +227,18 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    await render(trackpad({ screen, input, keyboard, mode: "direct" }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
+        createElement("div", { "data-computer-fullscreen": "" },
+          createElement("div", { className: "relative" },
+            createElement("div", { ref: screen }, createElement("canvas")),
+            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "direct" }),
+          ),
+        ),
+      ));
+    });
 
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
@@ -214,6 +253,8 @@ describe("PhoneTakeoverShell", () => {
 
     sent.length = 0;
     await act(async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
       pad.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 2, pointerType: "touch", clientX: 250, clientY: 320, timeStamp: 100 } as PointerEventInit));
       pad.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 2, pointerType: "touch", clientX: 250, clientY: 320, timeStamp: 140 } as PointerEventInit));
     });
@@ -270,7 +311,18 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    await render(trackpad({ screen, input, keyboard, mode: "trackpad" }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
+        createElement("div", { "data-computer-fullscreen": "" },
+          createElement("div", { className: "relative" },
+            createElement("div", { ref: screen }, createElement("canvas")),
+            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "trackpad" }),
+          ),
+        ),
+      ));
+    });
 
     const surface = document.querySelector<HTMLElement>("[data-computer-fullscreen]")!;
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
@@ -315,6 +367,8 @@ describe("PhoneTakeoverShell", () => {
     const sent: Array<[number, number, number]> = [];
     const input: RemoteInput = {
       size: () => remoteSize,
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
       pointer: (x, y, mask) => sent.push([Math.round(x), Math.round(y), mask]),
       key() {},
       text() {},
@@ -381,7 +435,18 @@ describe("PhoneTakeoverShell", () => {
     };
     const screen = createRef<HTMLDivElement>();
     const keyboard = createRef<HTMLInputElement>();
-    await render(trackpad({ screen, input, keyboard, mode: "trackpad" }));
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(createElement(PlatformContext.Provider, { value: makePlatform() },
+        createElement("div", { "data-computer-fullscreen": "" },
+          createElement("div", { className: "relative" },
+            createElement("div", { ref: screen }, createElement("canvas")),
+            createElement(ScreenTrackpad, { screen, input, keyboard, label: "screen", mode: "trackpad" }),
+          ),
+        ),
+      ));
+    });
 
     const pad = document.querySelector<HTMLElement>("[data-screen-trackpad]")!;
     const canvas = document.querySelector("canvas")!;
@@ -440,3 +505,90 @@ describe("PhoneTakeoverShell", () => {
     }
   });
 });
+
+  it("syncs floating buttons to native Liquid Glass, dispatches native taps and menu picks, hides for help sheet, and cleans up on unmount", async () => {
+    const states: Array<TakeoverGlassState | null> = [];
+    const listeners = new Set<(event: GlassEvent) => void>();
+    const glass: GlassBridge = {
+      update: vi.fn(),
+      setText: vi.fn(),
+      setAvatar: vi.fn(),
+      focus: vi.fn(),
+      blur: vi.fn(),
+      clear: vi.fn(),
+      slide: vi.fn(),
+      takeover: (state) => { states.push(state); },
+      onEvent: (listener) => {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      },
+    };
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.hasAttribute("data-takeover-glass")) {
+        return { left: 16, top: 60, right: 60, bottom: 104, width: 44, height: 44, x: 16, y: 60, toJSON() {} } as DOMRect;
+      }
+      return origRect.call(this);
+    };
+
+    const onExit = vi.fn();
+    const onDone = vi.fn();
+    const onKeyboard = vi.fn();
+    const onToggleTrackpad = vi.fn();
+    const onPasteFromPhone = vi.fn();
+
+    try {
+      const host = document.body.appendChild(document.createElement("div"));
+      root = createRoot(host);
+      await act(async () => {
+        root!.render(createElement(PhoneTakeoverShell, {
+          label: "Micro's browser",
+          name: "Micro",
+          platform: makePlatform({ glass }),
+          landscape: false,
+          onExit,
+          frame: createElement("div"),
+          control: { held: true, asked: true, onDone },
+          watchHint: { count: 0, shown: false },
+          onKeyboard,
+          trackpadMode: false,
+          onToggleTrackpad,
+          onRecenterPointer: vi.fn(),
+          onPasteFromPhone,
+          onCopyToPhone: vi.fn(),
+        }));
+      });
+
+      expect(document.documentElement.dataset.nativeGlassTakeover).toBe("");
+      const latest = states.at(-1);
+      expect(latest?.buttons.map((b) => b.id)).toEqual(["back", "help", "more", "clipboard", "control", "keyboard"]);
+      expect(latest?.buttons.find((b) => b.id === "more")?.menu?.map((m) => m.key)).toEqual(["trackpad", "recenter"]);
+      expect(latest?.buttons.find((b) => b.id === "clipboard")?.menu?.map((m) => m.key)).toEqual(["paste", "copy"]);
+      expect(latest?.buttons.find((b) => b.id === "control")?.title).toBe("I'm done");
+
+      const emit = (event: GlassEvent) => { for (const l of listeners) l(event); };
+      await act(async () => {
+        emit({ type: "takeoverTap", target: "control" });
+        emit({ type: "takeoverTap", target: "keyboard" });
+        emit({ type: "takeoverMenu", target: "more", key: "trackpad" });
+        emit({ type: "takeoverMenu", target: "clipboard", key: "paste" });
+        emit({ type: "takeoverTap", target: "help" });
+      });
+
+      expect(document.querySelector("[data-takeover-help-sheet]")).not.toBeNull();
+      expect(states.at(-1)).toBeNull();
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(onKeyboard).toHaveBeenCalledTimes(1);
+      expect(onToggleTrackpad).toHaveBeenCalledTimes(1);
+      expect(onPasteFromPhone).toHaveBeenCalledTimes(1);
+
+      await act(async () => { emit({ type: "takeoverTap", target: "back" }); });
+      expect(onExit).toHaveBeenCalledTimes(1);
+
+      await act(async () => { root!.unmount(); root = null; });
+      expect(document.documentElement.dataset.nativeGlassTakeover).toBeUndefined();
+      expect(states.at(-1)).toBeNull();
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+    }
+  });

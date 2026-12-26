@@ -323,6 +323,19 @@ describe("a chat too short to scroll", () => {
 
   it("on the phone glides its rows down when what sat above them leaves with a send, instead of dropping them in a frame", () => {
     document.documentElement.dataset.mobileApp = "ios";
+
+  it("never lets a glide the engine refuses break the send", () => {
+    document.documentElement.dataset.mobileApp = "ios";
+    try {
+      vi.mocked(HTMLElement.prototype.animate).mockImplementation(() => { throw new TypeError("Failed to parse easing"); });
+      draw(true, 0);
+      send(900, 56);
+      expect(() => draw(true, 1)).not.toThrow();
+      expect(scroller.scrollTop, "the list still reaches its end").toBe(scrollHeight - CLIENT);
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
+  });
     try {
       sendDropping(150);
       const [glide] = moved(column);
