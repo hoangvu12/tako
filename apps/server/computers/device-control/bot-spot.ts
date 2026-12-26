@@ -21,7 +21,7 @@ export async function* spotsOf(asked: ProgramCall, answer: Promise<DesktopAnswer
     const where = named ? { fromCornerOf: named.window_id } : window ? { window } : {};
     const lastSeen = kept?.bounds && middleOf(kept.bounds);
     if (index === 0 && lastSeen) yield { ...lastSeen, phase: "move", ...where };
-    const pointer = await pointerOf(step, answer, desktop.boundsOf);
+    const pointer = await pointerOf(step, answer, desktop.boundsOf) ?? (lastSeen && !(await answer).isError ? { ...lastSeen, phase: step.phase } : null);
     if (pointer && Number.isFinite(pointer.x + pointer.y)) for (let press = 0; press < step.times; press++) yield { ...pointer, ...where };
   }
 }

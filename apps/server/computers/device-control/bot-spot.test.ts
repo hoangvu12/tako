@@ -9,10 +9,11 @@ const kept: Record<string, { pid: number; source_window_id: string; bounds?: { x
   "@s1:e2": { pid: 1, source_window_id: "w-77" },
   "@s1:seen": { pid: 1, source_window_id: "w-66", bounds: { x: 200, y: 100, width: 160, height: 36 } },
 };
-async function spots(command: string, args: Record<string, unknown>) {
+const failed = { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: { message: "gone" } }) }], isError: true };
+async function spots(command: string, args: Record<string, unknown>, { answer = said({}), bounds = said({ value: { x: 270, y: 115, width: 160, height: 36 } }) } = {}) {
   const all: BotSpot[] = [];
-  for await (const spot of spotsOf({ name: `desktop_${command}`, arguments: args, headed: false }, Promise.resolve(said({})), {
-    boundsOf: async () => said({ value: { x: 270, y: 115, width: 160, height: 36 } }),
+  for await (const spot of spotsOf({ name: `desktop_${command}`, arguments: args, headed: false }, Promise.resolve(answer), {
+    boundsOf: async () => bounds,
     keptOf: async (ref) => kept[ref] ?? null,
   })) all.push(spot);
   return all;
@@ -26,6 +27,12 @@ it("sets off to where the bot last saw the element, and presses where it stands 
   expect(await spots("click", { ref_id: "@s1:seen" })).toEqual([
     { x: 280, y: 118, phase: "move", window: "w-66" }, { x: 350, y: 133, phase: "click", window: "w-66" },
   ]);
+});
+
+it("shows a press where the bot last saw the element when its place can't be read any more, and none that failed", async () => {
+  const setsOff = { x: 280, y: 118, phase: "move", window: "w-66" };
+  expect(await spots("click", { ref_id: "@s1:seen" }, { bounds: failed })).toEqual([setsOff, { ...setsOff, phase: "click" }]);
+  expect(await spots("click", { ref_id: "@s1:seen" }, { bounds: failed, answer: failed })).toEqual([setsOff]);
 });
 
 it("drags from the window it starts in to the one it ends in", async () => {
