@@ -4,6 +4,7 @@ import { dirname, isAbsolute, sep } from "node:path";
 
 import { listChanged } from "./list-changes.ts";
 import type { CommandAllowlistCandidate, CommandAllowlistRule } from "../../packages/shared/command-allowlist.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import { hasHiddenCharacters } from "../../packages/shared/hidden-characters.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -16,14 +17,12 @@ const BOT_ID = /^[\w-]{1,128}$/;
 const RULE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 type StoredRule = CommandAllowlistRule & { botId: string };
-const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const invalid = (message: string): Error => Object.assign(new Error(message), { status: 400 });
 
 /** Validate without rewriting the command. Resolving a symlink, or folding
  * `..` across one, could make a grant apply in a different directory. */
 export function validateCommandAllowlistCandidate(value: unknown): CommandAllowlistCandidate {
-  if (!record(value)) throw invalid("A command, absolute working directory and engine instance are required.");
+  if (!isRecord(value)) throw invalid("A command, absolute working directory and engine instance are required.");
   const { command, cwd, providerInstanceId } = value;
   if (typeof command !== "string" || !command.trim() || Buffer.byteLength(command) > MAX_COMMAND_BYTES ||
     /[\p{Cc}\p{Cs}]/u.test(command.replace(/[\t\r\n]/g, ""))) {
@@ -60,7 +59,7 @@ function rememberable(value: unknown): CommandAllowlistCandidate {
 export const HIDDEN_COMMAND_REFUSAL = "Commands with hidden characters cannot be saved. Allow it once after checking the marked characters.";
 
 export function hasHiddenCommand(value: unknown): boolean {
-  return record(value) && typeof value.command === "string" && hasHiddenCharacters(value.command);
+  return isRecord(value) && typeof value.command === "string" && hasHiddenCharacters(value.command);
 }
 
 /** Runtime metadata that cannot identify an exact scope never auto-allows. */
@@ -69,7 +68,7 @@ export function commandAllowlistCandidate(value: unknown): CommandAllowlistCandi
 }
 
 function validateBotId(botId: string): void {
-  if (typeof botId !== "string" || !BOT_ID.test(botId)) throw invalid("A valid bot id is required.");
+  if (!BOT_ID.test(botId)) throw invalid("A valid bot id is required.");
 }
 
 function sameScope(left: CommandAllowlistCandidate, right: CommandAllowlistCandidate): boolean {
@@ -88,13 +87,13 @@ export class CommandAllowlistStore {
       const stat = lstatSync(filename);
       if (!stat.isFile() || stat.size > MAX_STORE_BYTES) throw new Error("Invalid command rule store.");
       const saved: unknown = JSON.parse(readFileSync(filename, "utf8"));
-      if (!record(saved) || saved.version !== 1 || !Array.isArray(saved.rules) ||
+      if (!isRecord(saved) || saved.version !== 1 || !Array.isArray(saved.rules) ||
         Object.keys(saved).some((key) => key !== "version" && key !== "rules")) throw new Error("Invalid command rule store.");
       const rules: StoredRule[] = [];
       const ids = new Set<string>();
       const counts = new Map<string, number>();
       for (const row of saved.rules) {
-        if (!record(row) || typeof row.id !== "string" || !RULE_ID.test(row.id) || ids.has(row.id) ||
+        if (!isRecord(row) || typeof row.id !== "string" || !RULE_ID.test(row.id) || ids.has(row.id) ||
           typeof row.botId !== "string" || Object.keys(row).some((key) => !["id", "botId", "command", "cwd", "providerInstanceId"].includes(key))) {
           throw new Error("Invalid command rule store.");
         }
@@ -157,7 +156,7 @@ export class CommandAllowlistStore {
   }
 
   matches(botId: string, value: CommandAllowlistCandidate): boolean {
-    if (this.unreadable || typeof botId !== "string" || !BOT_ID.test(botId)) return false;
+    if (this.unreadable || !BOT_ID.test(botId)) return false;
     const candidate = commandAllowlistCandidate(value);
     return candidate !== null && this.rules.some((rule) => rule.botId === botId && sameScope(rule, candidate));
   }

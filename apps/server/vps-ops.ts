@@ -138,11 +138,8 @@ async function hostResources(dataDir: string): Promise<VpsOpsReport["host"]> {
   return host;
 }
 
-async function serviceStatus(service: ServiceName, command: typeof runOpsCommand): Promise<ServiceStatus> {
-  return unitStatus(SERVICES[service], command);
-}
-
-async function unitStatus(unit: string, command: typeof runOpsCommand): Promise<ServiceStatus> {
+async function unitStatus(service: ServiceName, command: typeof runOpsCommand): Promise<ServiceStatus> {
+  const unit = SERVICES[service];
   const result = await command("systemctl", ["show", unit, "--no-pager", "--property=LoadState,ActiveState,MainPID,NRestarts"]);
   if (!result.ok) return { unit, state: "unknown", error: result.error };
   const properties = Object.fromEntries(result.stdout.trim().split("\n").map((line) => line.split("=", 2)));
@@ -204,7 +201,7 @@ export async function collectVpsOpsStatus(options: VpsOpsOptions, dependencies: 
   const command = dependencies.command ?? runOpsCommand;
   const [http, server, fence, computers, host] = await Promise.all([
     httpHealth(options.port, dependencies.fetch ?? fetch),
-    serviceStatus("server", command), serviceStatus("fence", command),
+    unitStatus("server", command), unitStatus("fence", command),
     computerSummary(command), (dependencies.host ?? hostResources)(options.dataDir),
   ]);
   const healthy = http.ready && server.state === "active" && computers.available && ["active", "not-installed"].includes(fence.state);

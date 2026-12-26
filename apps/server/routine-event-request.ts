@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { isRecord } from "../../packages/shared/json.ts";
 import type { AppEventListing } from "../../packages/shared/connected-apps.ts";
 import type { Routine, RoutineAppEvent, RoutineProbe } from "../../packages/shared/routines.ts";
 import type { AppDoor } from "./app-door/door.ts";
@@ -22,7 +23,6 @@ interface Proposal { action: string; routine?: unknown; changes?: unknown }
 type Fields = { probe?: RoutineProbe | null; schedule?: unknown };
 export interface PreparedEvent { event: RoutineAppEvent; started?: EventBaseline; hooksBase?: string; starts: string }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const sameWords = (one: string, other: unknown): boolean => typeof other === "string" && one.trim().toLowerCase() === other.trim().toLowerCase();
 const inWords = (value: unknown): string => typeof value === "string" ? value : JSON.stringify(value);
 

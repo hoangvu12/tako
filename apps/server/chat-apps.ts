@@ -6,10 +6,12 @@ import {
 } from "../../packages/shared/app.ts";
 import { BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";
 import { botHtmlDocument, mcpAppDocument } from "../../packages/shared/app-frame/document.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import { AppDocs, type AppDocData, type AppDocPut } from "./app-docs.ts";
 import type { AgentCardResult, AgentCardStore } from "./chat-widgets.ts";
 import { compileJsxPage } from "./jsx-compile.ts";
 import { appDocRefs } from "./message-db.ts";
+import { clip } from "./host/text-clip.ts";
 import { createPageFiles } from "./page-files.ts";
 import { PageBundleError, readBotPageBundle, type BotFolders, type PageBundle, type PageFile } from "./pages/bundle.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -20,10 +22,6 @@ const NOT_A_PAGE = "That app came from an MCP server, not from show_html; it can
 
 export interface ChatAppsStore extends AgentCardStore {
   onChange?(listener: (change: StoreChange) => void): () => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 export function appRow(store: Pick<AgentCardStore, "messagesFor">, threadId: string, messageId: string): (Message & { app: AppPayload }) | undefined {
@@ -163,7 +161,7 @@ function replacePage(
     ...kept,
     title: made.title,
     doc: stored.ok ? stored.doc : "",
-    rev: (existing.app.rev ?? 0) + 1,
+    rev: existing.app.rev + 1,
     bytes: pageBytes(page),
     border,
     ...(history.length ? { history } : {}),
@@ -181,7 +179,7 @@ const MCP_READ_ONLY: McpAppAccess = (row) => ({
 });
 
 export function pageVersion(app: AppPayload, rev?: number): { doc: string; rev: number } | null {
-  const current = app.rev ?? 0;
+  const current = app.rev;
   if (rev === undefined || rev === current) return app.doc ? { doc: app.doc, rev: current } : null;
   const history = app.history ?? [];
   const index = history.length - (current - rev);
@@ -225,10 +223,6 @@ export function appDocument(args: {
 
 export type AppRouteResult = { ok: true } | { ok: false; status: 400 | 404 | 409 | 429; error: string };
 
-function clip(text: string, limit: number): string {
-  return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`;
-}
-
 export function appContextText(content: unknown, structuredContent: unknown): string {
   const texts = Array.isArray(content)
     ? content.flatMap((block) => (isRecord(block) && block.type === "text" && typeof block.text === "string" ? [block.text] : []))
@@ -262,11 +256,7 @@ const CONTEXT_CLOSE = "--- end app context ---";
 const CONTEXT_FENCE = /-{3,}\s*end\s*app\s*context\s*-{3,}/gi;
 
 /** Nothing an app wrote may close the fence it is quoted in. */
-function inContextFence(text: string): string {
-  let out = text;
-  for (let pass = 0; pass < 4 && out.search(CONTEXT_FENCE) !== -1; pass += 1) out = out.replace(CONTEXT_FENCE, "- end app context -");
-  return out;
-}
+const inContextFence = (text: string) => text.replace(CONTEXT_FENCE, "- end app context -");
 
 export function appContextBlock(
   store: Pick<AgentCardStore, "messagesFor" | "patchMessage">,
@@ -387,18 +377,16 @@ export interface ChatApps {
   withAppContext(text: string, threadId: string): { text: string; deliver(): void };
   mcpAccess?: McpAppAccess;
   recordMcpAppCall?(args: { bot: { id: string; name: string }; threadId: string; input: Record<string, unknown>; authored?(messageId: string): void }): Promise<AgentCardResult>;
-  sweep(): number;
   close(): void;
 }
 
 export function createChatApps(deps: {
   store: ChatAppsStore;
   dataDir: string;
-  maxBytes?: number;
   references?(): string[];
   sweeps?: boolean;
 }): ChatApps {
-  const docs = new AppDocs(`${deps.dataDir}/app-docs`, deps.maxBytes ? { maxBytes: deps.maxBytes } : {});
+  const docs = new AppDocs(`${deps.dataDir}/app-docs`);
   const references = deps.references ?? appDocRefs;
   const sweep = () => {
     try { return docs.sweep(references()); } catch (error) {
@@ -429,7 +417,6 @@ export function createChatApps(deps: {
     serveFile: (req, res, path, method) => files.serve(req, res, path, method),
     setAppContext: (args) => setAppContext(deps.store, args),
     withAppContext: (text, threadId) => withAppContext(deps.store, text, threadId),
-    sweep,
     close() {
       unsubscribe?.();
       if (pending) clearTimeout(pending);

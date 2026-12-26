@@ -126,16 +126,12 @@ function schedulePhrase(schedule: OverviewFacts["routines"][number]["schedule"],
   return `${days.map((day) => DAY_NAMES[day]).join(", ")}${at}`;
 }
 
-function latestRunFor(runs: OverviewFacts["runs"], routineId: string): OverviewFacts["runs"][number] | undefined {
-  let best: OverviewFacts["runs"][number] | undefined;
-  let bestAt = -Infinity;
+function latestRunFor(runs: OverviewFacts["runs"], routineId: string): { status: string; at: number } | undefined {
+  let best: { status: string; at: number } | undefined;
   for (const run of runs) {
     if (run.routineId !== routineId) continue;
     const at = run.finishedAt ?? run.startedAt ?? run.scheduledFor;
-    if (at > bestAt) {
-      bestAt = at;
-      best = run;
-    }
+    if (!best || at > best.at) best = { status: run.status, at };
   }
   return best;
 }
@@ -149,8 +145,7 @@ function doesLines(facts: OverviewFacts): string[] {
     }
     const nextRun = routine.nextRunAt != null ? ` Next run ${time(routine.nextRunAt, facts.timeZone)}.` : "";
     const latest = latestRunFor(facts.runs, routine.id);
-    const at = latest ? latest.finishedAt ?? latest.startedAt ?? latest.scheduledFor : undefined;
-    const lastRun = latest ? ` Last run ${latest.status} at ${time(at!, facts.timeZone)}.` : "";
+    const lastRun = latest ? ` Last run ${latest.status} at ${time(latest.at, facts.timeZone)}.` : "";
     lines.push(`${schedulePhrase(routine.schedule, facts.timeZone)}: ${routine.name}.${nextRun}${lastRun}`);
   }
   for (const skill of facts.skills) {

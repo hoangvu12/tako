@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
 import { BROWSER_DIALOG_TOOL } from "./browser-relayed-tools.ts";
 import { answerJson } from "./browser-tool-shape.ts";
+import { withNote } from "./browser/agent-browser-args.ts";
 
 export interface PageDialog {
   type: "confirm" | "prompt";
@@ -161,7 +162,7 @@ export interface DialogAnswer { accept: boolean; promptText?: string }
 
 export function dialogAnswerOf(params: unknown): DialogAnswer {
   const args = (params as { arguments?: Record<string, unknown> } | null)?.arguments;
-  const accept = args?.dialog === "accept" || args?.dialog === true;
+  const accept = args?.dialog === "accept";
   return { accept, ...(accept && typeof args?.promptText === "string" ? { promptText: args.promptText.slice(0, MESSAGE_LIMIT) } : {}) };
 }
 
@@ -290,9 +291,4 @@ export class BotDialogs {
     this.#watched.delete(session);
     this.#tried.delete(session);
   }
-}
-
-function withNote(result: unknown, note: string): unknown {
-  const content = (result as { content?: unknown } | null)?.content;
-  return Array.isArray(content) ? { ...result as object, content: [...content, { type: "text", text: note }] } : result;
 }

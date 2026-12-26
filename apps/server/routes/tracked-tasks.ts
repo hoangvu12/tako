@@ -42,7 +42,7 @@ export function createTrackedTaskRoute(deps: TrackedTaskRouteDeps): RouteHandler
     const result = args.action === "create" ? createTrackedTasks(context, args.tasks) : args.action === "update" ? updateTrackedTasks(context, args.updates) : undefined;
     if (!result) return json(res, 400, { error: "action must be create, update or list" });
     if (!result.ok) {
-      const current = result.conflicts?.map((task) => `- ${head(task)}, last changed by ${task.editor === "tako" ? "tako" : task.editor.startsWith("thread:") ? "a chat of yours" : task.editor}\n${task.body}`).join("\n") ?? "";
+      const current = result.conflicts?.map((task) => `- ${head(task)}, last changed by ${task.editor.startsWith("thread:") ? "a chat of yours" : task.editor}\n${task.body}`).join("\n") ?? "";
       return json(res, 409, { error: `Nothing was saved:\n${result.errors.map((error) => `- ${error}`).join("\n")}${current ? `\n\nCurrent records:\n${current}` : ""}` });
     }
     deps.changed(deps.from.id);

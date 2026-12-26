@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { extractZipMember, readZipDirectory, safeArchivePath, type ZipMember } from "./zip-archive.ts";
+import { extractZipMember, readZipDirectory, safeArchivePath, UNIX_DIRECTORY, UNIX_FILE, UNIX_TYPE_MASK, type ZipMember } from "./zip-archive.ts";
 
 export const ZIP_LIMITS = {
   entries: 2_000,
@@ -15,9 +15,6 @@ export const ZIP_LIMITS = {
 } as const;
 
 const MANIFEST = ".tako-unpacked.json";
-const UNIX_TYPE_MASK = 0o170000;
-const UNIX_FILE = 0o100000;
-const UNIX_DIRECTORY = 0o040000;
 const JUNK = /(?:^|\/)(?:__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
 export interface UnpackedZip {

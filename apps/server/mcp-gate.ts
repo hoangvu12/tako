@@ -4,10 +4,11 @@ import { createInterface } from "node:readline";
 import { allowsTool, parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../packages/shared/failed-turn.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 import { bridgedCallTarget } from "./drivers/agents-bridge.ts";
 import { resolveCliSpawn } from "./env-path.ts";
-import { APP_ONLY_REFUSAL, AppObserver, GATE_APPS_ENV, modelVisible, parseAppMount, withUiExtension } from "./mcp-app-observer.ts";
+import { APP_ONLY_REFUSAL, AppObserver, GATE_APPS_ENV, keepModelVisible, parseAppMount, requestKey, withUiExtension } from "./mcp-app-observer.ts";
 import { CALL_TOOL, directoryCallTarget, isDirectoryTool } from "./mcp-directory.ts";
 import { fitToolList } from "./mcp-tool-schema.ts";
 import { trimStructured } from "./mcp-trim.ts";
@@ -61,15 +62,6 @@ function toolScope(): ToolScope | undefined {
   return parsed.scope;
 }
 
-function isRecord(value: unknown): value is Json {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function requestKey(id: unknown): string | undefined {
-  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id))
-    ? `${typeof id}:${id}` : undefined;
-}
-
 function rejectRequest(id: unknown, code: number, message: string): void {
   process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: requestKey(id) ? id : null, error: { code, message } })}\n`);
 }
@@ -96,13 +88,13 @@ function upstreamSpec(): Upstream {
 
 const isTextBlock = (block: unknown): block is Json & { text: string } => isRecord(block) && block.type === "text" && typeof block.text === "string";
 
-function saveCallResult(result: Json, tool: string, toFile: boolean): boolean {
-  if (BUDGET === 0) return false;
+function saveCallResult(result: Json, tool: string, toFile: boolean): void {
+  if (BUDGET === 0) return;
   const content = Array.isArray(result.content) ? result.content : [];
   const textBlocks = content.filter(isTextBlock);
   const text = textBlocks.length ? textBlocks.map((block) => block.text).join("\n") : isRecord(result.structuredContent) ? JSON.stringify(result.structuredContent) : "";
   const pathOnly = toFile && result.isError !== true;
-  if (!pathOnly && Buffer.byteLength(text) <= Math.min(BUDGET, SPILL_BYTES)) return false;
+  if (!pathOnly && Buffer.byteLength(text) <= Math.min(BUDGET, SPILL_BYTES)) return;
   const saved = saveOutputIn(() => {
     if (!OUTPUT_DIR) throw new Error(`no output folder for ${tool}`);
     return OUTPUT_DIR;
@@ -114,7 +106,6 @@ function saveCallResult(result: Json, tool: string, toFile: boolean): boolean {
     const structured = trimStructured(result.structuredContent, Math.min(BUDGET, PREVIEW_BYTES));
     if (structured) result.structuredContent = structured.value as Json;
   }
-  return true;
 }
 
 // Validate before starting a process: corrupt policy must never become pass-through.
@@ -135,7 +126,6 @@ for (const [key, value] of Object.entries(process.env)) {
   if (value !== undefined && !key.startsWith("TAKO_")) childEnv[key] = value;
 }
 Object.assign(childEnv, spec.env);
-for (const key of Object.keys(childEnv)) if (key.startsWith("TAKO_GATE_")) delete childEnv[key];
 
 // CreateProcess cannot exec an npm .cmd shim or a node-shebang script, and a shell would re-interpret JSON argv.
 const resolved = resolveCliSpawn(spec.command, spec.args ?? []);
@@ -268,12 +258,7 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   if (request?.kind === "initialize") observer?.initialized(result);
   if (request?.kind === "list" && message.error === undefined && isRecord(result) && Array.isArray(result.tools)) {
     observer?.listed(result);
-    for (const tool of result.tools) {
-      if (!isRecord(tool) || typeof tool.name !== "string") continue;
-      if (modelVisible(tool)) appOnly.delete(tool.name);
-      else appOnly.add(tool.name);
-    }
-    result.tools = result.tools.filter(modelVisible);
+    result.tools = keepModelVisible(result.tools, appOnly);
   }
   if (scope && request?.kind === "list" && message.error === undefined) {
     if (!isRecord(result) || !Array.isArray(result.tools)

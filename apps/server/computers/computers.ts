@@ -39,7 +39,7 @@ const sshComputerSchema = z.object({
   user: z.string().optional(),
   host: z.string(),
   port: z.number().int().min(1).max(65_535).optional(),
-  login: z.enum(LOGINS).default("key"),
+  login: z.enum(LOGINS),
 });
 const e2bComputerSchema = z.object({ id: z.string().regex(ID), kind: z.literal("e2b"), name: z.string().trim().min(1).max(60) });
 const computerSchema = z.discriminatedUnion("kind", [sshComputerSchema, e2bComputerSchema]);
@@ -47,7 +47,7 @@ type Computer = z.infer<typeof computerSchema>;
 type SshComputer = z.infer<typeof sshComputerSchema>;
 const listSchema = z.object({
   computers: z.array(computerSchema).default([]),
-  removed: z.array(z.object({ id: z.string(), kind: z.enum(["ssh", "e2b"]).default("ssh"), name: z.string() })).default([]),
+  removed: z.array(z.object({ id: z.string(), kind: z.enum(["ssh", "e2b"]), name: z.string() })).default([]),
 });
 type List = z.infer<typeof listSchema>;
 const newComputer = z.object({ kind: z.enum(["ssh", "e2b"]).default("ssh"), login: z.enum(LOGINS).default("key"), name: z.string().trim().min(1).max(60), address: z.string().trim().default(""), secret: z.string() });
@@ -246,7 +246,7 @@ export function startComputers(deps: ComputersDeps) {
   });
 
   for (const name of existsSync(sshDir) ? readdirSync(sshDir) : []) {
-    if (name === "keys" || name.startsWith(ONCE_PREFIX)) rmSync(join(sshDir, name), { recursive: true, force: true });
+    if (name.startsWith(ONCE_PREFIX)) rmSync(join(sshDir, name), { recursive: true, force: true });
   }
 
   let settling: Promise<void> | null = null;

@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../packages/shared/json.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { McpRpcError } from "./mcp-http.ts";
 
 type Json = Record<string, unknown>;
 type Metadata = { initialize: Json; pages: Record<string, Json> };
-const record = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
-const cursorKey = (params: unknown) => JSON.stringify(record(params) ? params.cursor ?? null : null);
+const cursorKey = (params: unknown) => JSON.stringify(isRecord(params) ? params.cursor ?? null : null);
 const nextCursor = (page: Json) => page.nextCursor === undefined || page.nextCursor === null || page.nextCursor === "" ? undefined : page.nextCursor;
 export const REMOTE_MCP_CACHE_ENV = "TAKO_REMOTE_MCP_CACHE_DIR";
 
@@ -18,13 +18,13 @@ export function remoteMcpCacheKey(spec: RemoteMcpSpec, handshake: object): strin
 }
 
 function complete(value: unknown): value is Metadata {
-  if (!record(value) || !record(value.initialize) || typeof value.initialize.protocolVersion !== "string" || !record(value.pages)) return false;
+  if (!isRecord(value) || !isRecord(value.initialize) || typeof value.initialize.protocolVersion !== "string" || !isRecord(value.pages)) return false;
   const seen = new Set<string>();
   let key = "null";
   while (!seen.has(key) && seen.size < 100) {
     seen.add(key);
     const page = value.pages[key];
-    if (!record(page) || !Array.isArray(page.tools)) return false;
+    if (!isRecord(page) || !Array.isArray(page.tools)) return false;
     const next = nextCursor(page);
     if (next === undefined) return true;
     if (typeof next !== "string") return false;
@@ -35,7 +35,7 @@ function complete(value: unknown): value is Metadata {
 
 function unknownTool(value: unknown): boolean {
   const text = value instanceof McpRpcError ? value.detail
-    : record(value) && value.isError === true ? JSON.stringify(value.content) : "";
+    : isRecord(value) && value.isError === true ? JSON.stringify(value.content) : "";
   return typeof text === "string" && /unknown[ _-]*tool|tool[^\n]{0,120}(?:not found|does not exist|not exist|unknown)|no such tool/i.test(text);
 }
 
@@ -83,7 +83,7 @@ export class RemoteMcpMetadataCache {
     if (!this.liveInitialize) {
       const pending = this.initializeUpstream(AbortSignal.any([this.closed, AbortSignal.timeout(30_000)]));
       this.liveInitialize = pending;
-      void pending.then((value) => { if (record(value)) this.initializeResult = value; }, () => {
+      void pending.then((value) => { if (isRecord(value)) this.initializeResult = value; }, () => {
         if (this.liveInitialize === pending) this.liveInitialize = undefined;
       });
     }
@@ -103,7 +103,7 @@ export class RemoteMcpMetadataCache {
     const generation = this.generation;
     const work = (async () => {
       const initialize = await this.live();
-      if (!record(initialize)) return;
+      if (!isRecord(initialize)) return;
       const pages: Record<string, Json> = {};
       const signal = AbortSignal.any([this.closed, AbortSignal.timeout(120_000)]);
       let cursor: string | undefined;
@@ -112,7 +112,7 @@ export class RemoteMcpMetadataCache {
         const key = cursorKey(params);
         if (Object.hasOwn(pages, key)) return;
         const page = await this.requestUpstream("tools/list", params, signal);
-        if (!record(page) || !Array.isArray(page.tools)) return;
+        if (!isRecord(page) || !Array.isArray(page.tools)) return;
         pages[key] = page;
         const next = nextCursor(page);
         if (next === undefined) {
@@ -144,7 +144,7 @@ export class RemoteMcpMetadataCache {
     const generation = this.generation;
     try {
       const result = await this.requestUpstream(method, params, signal);
-      if (method === "tools/list" && record(result) && Array.isArray(result.tools) && generation === this.generation) {
+      if (method === "tools/list" && isRecord(result) && Array.isArray(result.tools) && generation === this.generation) {
         this.pages[cursorKey(params)] = result;
         const value = { initialize: this.initializeResult, pages: this.pages };
         if (complete(value)) this.save(value);
