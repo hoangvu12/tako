@@ -74,8 +74,7 @@ const SKY_WORDS: Record<Sky, string> = {
   rain: "rain", heavyRain: "heavy rain", sleet: "sleet", snow: "snow", thunder: "thunderstorm",
 };
 
-/** YYYY-MM-DD of a moment in a zone. */
-export const dateIn = (timeZone: string, at: number): string => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+export const isoDateIn = (timeZone: string, at: number): string => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 
 function readTimeZone(value: unknown): string {
   const zone = needed(readText(value, "time_zone", 64), "time_zone");

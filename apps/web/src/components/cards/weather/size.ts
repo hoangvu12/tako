@@ -3,8 +3,7 @@ import { ordinaryWidth } from "../frame/layout";
 import type { CardLayout, CardSize } from "../view";
 
 export interface WeatherLayout extends CardLayout {
-  /** Left and right of every block. */
-  side: number;
+  sidePadding: number;
   tight: boolean;
 }
 
@@ -29,5 +28,5 @@ export const size: CardSize<"weather", WeatherLayout> = (card, room) => {
   const width = Math.min(WIDEST, room < WHOLE_ROOM_UNDER ? room : ordinaryWidth(room));
   const tight = width < TIGHT_UNDER;
   const rows = Math.min(card.daysShown, card.days.length);
-  return { width, side: tight ? 12 : 20, tight, height: TOP + (graphShown(card) ? GRAPH.block : 0) + HOURS + daysHeight(rows, card.days.length > rows) + FOOT };
+  return { width, sidePadding: tight ? 12 : 20, tight, height: TOP + (graphShown(card) ? GRAPH.block : 0) + HOURS + daysHeight(rows, card.days.length > rows) + FOOT };
 };

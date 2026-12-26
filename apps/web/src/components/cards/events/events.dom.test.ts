@@ -56,7 +56,7 @@ it("says when and where each one is, what it costs, and who lists it", () => {
   show(cardOf([CONCERT, STREET_PARTY, EXHIBITION]));
   expect(text()).toContain("Luca Argel e Jhon DouglasSat, Dec 26, 9:30 PM · Casa CapitãoAgenda Cultural de Lisboa€16.50");
   expect(text()).toContain("Viva 2007!Thu, Dec 31 · Praça do ComércioAgenda Cultural de LisboaFree");
-  expect(text()).toMatch(/Júlio Pomar: EquusSep 18.–.Dec 27 · Panteão Nacionalagendalx\.pt$/);
+  expect(text()).toMatch(/Júlio Pomar: EquusSep 18 – Dec 27 · Panteão Nacionalagendalx\.pt$/);
 });
 
 it("leaves the listing site off every tile when all come from it and none has a price, and makes the tiles shorter", () => {

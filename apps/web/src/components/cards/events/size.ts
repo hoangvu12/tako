@@ -23,7 +23,7 @@ const monthDay = (): Intl.DateTimeFormat => new Intl.DateTimeFormat(activeLocale
 
 export function whenText({ date, endDate, time }: EventListing): string | undefined {
   if (!date) return undefined;
-  if (endDate) return monthDay().formatRange(Date.parse(date), Date.parse(endDate));
+  if (endDate) return `${monthDay().format(Date.parse(date))} – ${monthDay().format(Date.parse(endDate))}`;
   const day = new Intl.DateTimeFormat(activeLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(Date.parse(date));
   return time ? `${day}, ${new Intl.DateTimeFormat(activeLocale(), { timeStyle: "short", timeZone: "UTC" }).format(Date.parse(`${date}T${time}:00Z`))}` : day;
 }

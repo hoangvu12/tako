@@ -4,7 +4,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { savedHereIfAllowed } from "@/lib/saved";
-import { dateIn, type Sky, type WeatherCard, type WeatherDay, type WeatherStep } from "../../../../../../packages/shared/cards/weather";
+import { isoDateIn, type Sky, type WeatherCard, type WeatherDay, type WeatherStep } from "../../../../../../packages/shared/cards/weather";
 import { Box, CardRoot } from "../frame/Shell";
 import { Strip } from "../frame/Strip";
 import type { CardProps } from "../view";
@@ -48,23 +48,23 @@ function updatedText(at: number): string {
 }
 
 function UnitSwitch({ unit, pick }: { unit: Unit; pick(unit: Unit): void }) {
-  const side = (one: Unit, mark: string, name: string) => (
+  const unitButton = (one: Unit, mark: string, name: string) => (
     <button type="button" role="radio" aria-checked={unit === one} aria-label={name} onClick={() => pick(one)}
-      className={cn("h-[22px] min-w-8 cursor-pointer rounded-full px-2 text-[12px] leading-4 outline-none transition-colors duration-[120ms]",
+      className={cn("h-[22px] min-w-8 cursor-pointer rounded-full px-2 text-[12px] leading-4 outline-none transition-colors duration-[120ms] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
         unit === one ? "bg-card shadow-[0_1px_3px_rgb(0_0_0/0.12)] [@container_style(--code-color-scheme:dark)]:bg-ink/[0.16]" : "text-ink-secondary")}>
       {mark}
     </button>
   );
   return (
     <div role="radiogroup" aria-label={t("cards.weather.unit")} className="flex shrink-0 rounded-full bg-ink/[0.08] p-0.5">
-      {side("f", "°F", t("cards.weather.fahrenheit"))}{side("c", "°C", t("cards.weather.celsius"))}
+      {unitButton("f", "°F", t("cards.weather.fahrenheit"))}{unitButton("c", "°C", t("cards.weather.celsius"))}
     </div>
   );
 }
 
-function Block({ heading, side, children }: { heading: string; side: number; children: ReactNode }) {
+function Block({ heading, sidePadding, children }: { heading: string; sidePadding: number; children: ReactNode }) {
   return (
-    <section style={{ paddingInline: side }} className={cn("flex flex-col gap-1.5 py-2", HAIRLINE)}>
+    <section style={{ paddingInline: sidePadding }} className={cn("flex flex-col gap-1.5 py-2", HAIRLINE)}>
       <h4 className="truncate text-[12px] font-medium leading-4 text-ink-tertiary">{heading}</h4>
       {children}
     </section>
@@ -157,7 +157,7 @@ function DayRow({ day, first, picked, rainShown, span, unit, onPick }: { day: We
   );
 }
 
-export function Card({ card, layout: { width, side, tight }, unfold }: CardProps<"weather", WeatherLayout>) {
+export function Card({ card, layout: { width, sidePadding, tight }, unfold }: CardProps<"weather", WeatherLayout>) {
   const [unit, setUnit] = useState(unitAtStart);
   const [pickedDate, setPickedDate] = useState<string>();
   const [every, setEvery] = useState(false);
@@ -167,7 +167,7 @@ export function Card({ card, layout: { width, side, tight }, unfold }: CardProps
   const pickedAt = picked ? days.indexOf(picked) : 0;
   const rows = days.slice(0, every ? days.length : Math.max(Math.min(daysShown, days.length), pickedAt + 1));
   const span = { low: Math.min(...days.map(({ low }) => low)), high: Math.max(...days.map(({ high }) => high)) };
-  const inner = width - 2 * side;
+  const inner = width - 2 * sidePadding;
   const words = skyWords();
   const highLow = (day: WeatherDay) => t("cards.weather.highLow", { high: degrees(day.high, unit), low: degrees(day.low, unit) });
   const pickUnit = (one: Unit) => {
@@ -192,7 +192,7 @@ export function Card({ card, layout: { width, side, tight }, unfold }: CardProps
   return (
     <CardRoot kind="weather">
       <Box>
-        <div style={{ paddingInline: side }} className="flex flex-col gap-2 pb-2 pt-3">
+        <div style={{ paddingInline: sidePadding }} className="flex flex-col gap-2 pb-2 pt-3">
           <div className="flex h-[26px] items-center justify-between gap-3">
             <h3 dir="auto" title={place} className="truncate text-[13px] font-semibold leading-[18px]">{place}</h3>
             <UnitSwitch unit={unit} pick={pickUnit} />
@@ -206,11 +206,11 @@ export function Card({ card, layout: { width, side, tight }, unfold }: CardProps
             </div>
           </div>
         </div>
-        {graphShown(card) && <Block heading={t("cards.weather.rain")} side={side}><RainGraph card={card} unit={unit} width={inner - 8 - GRAPH.scale} /></Block>}
-        <Block heading={picked ? weekdayOf(picked.date, "long") : t("cards.weather.hourly")} side={side}>
-          <Hours card={card} unit={unit} width={inner} fromNow={!picked} steps={picked ? steps.filter(({ at }) => dateIn(timeZone, at) === picked.date) : hoursAhead(card)} />
+        {graphShown(card) && <Block heading={t("cards.weather.rain")} sidePadding={sidePadding}><RainGraph card={card} unit={unit} width={inner - 8 - GRAPH.scale} /></Block>}
+        <Block heading={picked ? weekdayOf(picked.date, "long") : t("cards.weather.hourly")} sidePadding={sidePadding}>
+          <Hours card={card} unit={unit} width={inner} fromNow={!picked} steps={picked ? steps.filter(({ at }) => isoDateIn(timeZone, at) === picked.date) : hoursAhead(card)} />
         </Block>
-        <Block heading={t("cards.weather.daily")} side={side}>
+        <Block heading={t("cards.weather.daily")} sidePadding={sidePadding}>
           <div className={cn("-mx-2 grid gap-y-0.5", tight
             ? "grid-cols-[minmax(0,max-content)_minmax(20px,max-content)_32px_minmax(0,1fr)_40px] gap-x-1.5"
             : "grid-cols-[72px_minmax(40px,max-content)_40px_minmax(48px,1fr)_48px] gap-x-2")}>
@@ -226,8 +226,8 @@ export function Card({ card, layout: { width, side, tight }, unfold }: CardProps
             </button>
           )}
         </Block>
-        <div style={{ paddingInline: side }} className={cn("flex h-10 items-center justify-between gap-3 text-[12px] leading-4", HAIRLINE)}>
-          <button type="button" onClick={() => void openExternalLink(CREDIT_PAGE)} className="cursor-pointer truncate rounded-[4px] text-ink-secondary underline-offset-2 outline-none hover:underline">{t("cards.weather.credit")}</button>
+        <div style={{ paddingInline: sidePadding }} className={cn("flex h-10 items-center justify-between gap-3 text-[12px] leading-4", HAIRLINE)}>
+          <button type="button" onClick={() => void openExternalLink(CREDIT_PAGE)} className="cursor-pointer truncate rounded-[4px] text-ink-secondary underline-offset-2 outline-none hover:underline touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-2">{t("cards.weather.credit")}</button>
           <span className="shrink-0 text-ink-tertiary">{t("cards.weather.updated", { time: updatedText(sentAt) })}</span>
         </div>
       </Box>

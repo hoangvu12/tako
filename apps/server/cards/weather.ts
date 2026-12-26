@@ -1,6 +1,6 @@
 import { CardRefusal } from "../../../packages/shared/cards/card.ts";
 import type { Position } from "../../../packages/shared/cards/places.ts";
-import { dateIn, MOST_DAYS, weather, type Sky, type WeatherAsked, type WeatherCard, type WeatherDay, type WeatherStep } from "../../../packages/shared/cards/weather.ts";
+import { isoDateIn, MOST_DAYS, weather, type Sky, type WeatherAsked, type WeatherCard, type WeatherDay, type WeatherStep } from "../../../packages/shared/cards/weather.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
 import { findPlace } from "../open-data/find-place.ts";
 import { getJson } from "../open-data/get.ts";
@@ -69,7 +69,7 @@ const hourIn = (timeZone: string, at: number): number => Number(new Intl.DateTim
 function daysOf(readings: Reading[], timeZone: string): WeatherDay[] {
   const byDate = new Map<string, Reading[]>();
   for (const reading of readings) {
-    const date = dateIn(timeZone, reading.at);
+    const date = isoDateIn(timeZone, reading.at);
     byDate.set(date, [...byDate.get(date) ?? [], reading]);
   }
   const days = [...byDate].flatMap(([date, ofDay], index): WeatherDay[] => {
@@ -87,7 +87,6 @@ function daysOf(readings: Reading[], timeZone: string): WeatherDay[] {
   return days.slice(0, MOST_DAYS);
 }
 
-/** The sun service wants the place's own offset from UTC to know which day is meant (sunrise 3.0). */
 function offsetIn(timeZone: string, at: number): string {
   const name = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find(({ type }) => type === "timeZoneName")!.value;
   return name.slice(3) || "+00:00";
@@ -95,7 +94,7 @@ function offsetIn(timeZone: string, at: number): string {
 
 async function sunOn(help: FillHelp, position: string[][], timeZone: string, at: number): Promise<WeatherCard["sun"]> {
   const url = new URL(SUN);
-  for (const [name, value] of [...position, ["date", dateIn(timeZone, at)], ["offset", offsetIn(timeZone, at)]]) url.searchParams.set(name!, value!);
+  for (const [name, value] of [...position, ["date", isoDateIn(timeZone, at)], ["offset", offsetIn(timeZone, at)]]) url.searchParams.set(name!, value!);
   const answer = await getJson(help, url, SUN_WITHIN_MS);
   const read = isRecord(answer) && isRecord(answer.properties) ? answer.properties : {};
   return [["sunrise", true] as const, ["sunset", false] as const].flatMap(([name, rise]) => {
