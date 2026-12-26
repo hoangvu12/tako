@@ -1,11 +1,8 @@
-// the files dusk.bot serves for a desktop release: SHA256SUMS over the installers, and latest.json, whose signature
-// (TAKO_RELEASE_SIGNING_KEY, release environment only) vouches for the version and the sums.
-//
-//   TAKO_RELEASE_SIGNING_KEY=... node scripts/release-manifest.ts release [--version 0.1.142]
+// SHA256SUMS over a release's installers, and latest.json, whose signature (TAKO_RELEASE_SIGNING_KEY, the release
+// environment only) vouches for the version and the sums.
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 import { parseReleaseKeys, PINNED_RELEASE_KEYS, signRelease, verifyRelease } from "../apps/server/release-signing.ts";
 import { RELEASE_VERSION } from "../packages/shared/update-guard.ts";
 
@@ -27,18 +24,4 @@ export function releaseManifest(sums: string, version: string, signingKey: strin
   // a key the apps do not pin would announce a release nobody hears about: refuse it here
   verifyRelease(signature, { kind: "desktop", sha256 }, [...PINNED_RELEASE_KEYS, ...parseReleaseKeys(process.env.TAKO_RELEASE_PUBLIC_KEYS)]);
   return { v: 1, version, sha256sums: sha256, signature, ...extras };
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { version: { type: "string" } } });
-  const dir = positionals[0], key = process.env.TAKO_RELEASE_SIGNING_KEY;
-  if (!dir || !key) {
-    console.error("usage: TAKO_RELEASE_SIGNING_KEY=... release-manifest.ts <release dir> [--version x.y.z]");
-    process.exit(2);
-  }
-  const version = values.version ?? (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
-  const sums = sha256sums(dir);
-  writeFileSync(join(dir, "SHA256SUMS"), sums);
-  writeFileSync(join(dir, "latest.json"), `${JSON.stringify(releaseManifest(sums, version, key), null, 2)}\n`);
-  console.log(`${join(dir, "SHA256SUMS")}\n${join(dir, "latest.json")} (${version})`);
 }

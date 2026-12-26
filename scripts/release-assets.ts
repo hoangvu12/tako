@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
+import { releaseManifest, sha256sums } from "./release-manifest.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-export const SOURCE_REPO = "hoangvu12/tako";
-export const DOWNLOADS_REPO = "hoangvu12/tako";
+export const REPO = "hoangvu12/tako";
 
 export type AssetKind = "mac" | "windows" | "linux" | "android" | "cli" | "checksums" | "manifest" | "blocks";
 export interface Asset {
@@ -77,7 +77,7 @@ export interface Extras {
 /** the fields latest.json carries beside its signature (docs/releasing.md, "What latest.json says"): each sha256 is that
  * file's line in SHA256SUMS, whose own hash the signature vouches for */
 export function releaseExtras(dir: string, version: string): Extras {
-  const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
+  const url = (name: string) => `https://github.com/${REPO}/releases/download/v${version}/${name}`;
   const out: Extras = {};
   const cli = `tako-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
@@ -115,22 +115,21 @@ async function main() {
     console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--json]");
     process.exit(2);
   }
-  const dir = values.dir, dryRun = values["dry-run"] === true, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);
+  const dir = values.dir, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);
   mkdirSync(dir, { recursive: true });
   if (values["pack-cli"]) log(`packed ${packCli(dir, version)}`);
   for (const name of await writeBlockMaps(dir, version)) log(`wrote ${name}`);
-  const { sha256sums, releaseManifest } = await import("./release-manifest.ts");
   const sums = sha256sums(dir);
   writeFileSync(join(dir, "SHA256SUMS"), sums);
   const extras = releaseExtras(dir, version);
   const key = process.env.TAKO_RELEASE_SIGNING_KEY;
   const manifest = key ? releaseManifest(sums, version, key, Date.now(), extras)
-    : { v: 1, version, sha256sums: createHash("sha256").update(sums).digest("hex"), signature: "(dry run: TAKO_RELEASE_SIGNING_KEY is not set)", ...extras };
+    : { v: 1, version, sha256sums: createHash("sha256").update(sums).digest("hex"), signature: "(TAKO_RELEASE_SIGNING_KEY is not set)", ...extras };
   writeFileSync(join(dir, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   const names = readdirSync(dir).filter(n => statSync(join(dir, n)).isFile());
   const sizes = new Map(names.map(n => [n, statSync(join(dir, n)).size]));
   const check = checkAssets(version, names);
-  log(`Tako ${version}: ${check.present.length} of ${releaseAssets(version).length} release files in ${dir}${dryRun ? " (dry run, nothing uploaded)" : ""}`);
+  log(`Tako ${version}: ${check.present.length} of ${releaseAssets(version).length} release files in ${dir}`);
   table(version, check, sizes, log);
   if (!key) log("  latest.json is unsigned: TAKO_RELEASE_SIGNING_KEY is not set");
   if (values.json) console.log(JSON.stringify({ version, dir, present: check.present.map(a => a.name), missing: check.missing.map(a => a.name), extra: check.extra, extras }, null, 2));

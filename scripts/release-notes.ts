@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { releaseAssets, DOWNLOADS_REPO, SOURCE_REPO } from "./release-assets.ts";
+import { releaseAssets, REPO } from "./release-assets.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const CHANGELOG = join(ROOT, "docs", "releases", "changelog.json");
@@ -93,7 +93,7 @@ export function buildEntry(version: string, date: string, curated: readonly Item
   return { entry: { version, date, ...(title ? { title } : {}), items: [...curated] }, drafts };
 }
 
-const link = (i: Item) => [i.issue ? `[#${i.issue}](https://github.com/${SOURCE_REPO}/issues/${i.issue})` : "", i.pr ? `[#${i.pr}](https://github.com/${SOURCE_REPO}/pull/${i.pr})` : ""].filter(Boolean).join(", ");
+const link = (i: Item) => [i.issue ? `[#${i.issue}](https://github.com/${REPO}/issues/${i.issue})` : "", i.pr ? `[#${i.pr}](https://github.com/${REPO}/pull/${i.pr})` : ""].filter(Boolean).join(", ");
 const line = (i: Item) => `- ${i.text}${link(i) ? ` (${link(i)})` : ""}`;
 
 function byArea(items: readonly Item[]): string[] {
@@ -109,7 +109,7 @@ function byArea(items: readonly Item[]): string[] {
 /** the GitHub release body: T3 Code's short highlights and folded full list, Hermes' downloads table and per-install updating */
 export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathered; since: string }): string {
   const { entry, drafts, g, since } = o, v = entry.version;
-  const dl = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${v}/${name}`;
+  const dl = (name: string) => `https://github.com/${REPO}/releases/download/v${v}/${name}`;
   const stable = releaseAssets(v).filter(a => a.stable);
   const rows = stable.map(a => `| ${a.label} | [${a.name}](${dl(a.name)}) |`);
   const stats = [`${g.commits.length} changes`, g.prs.length ? `${g.prs.length} pull requests` : "", g.issues.length ? `${g.issues.length} issues closed` : ""].filter(Boolean).join(" · ");
@@ -139,12 +139,12 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
       "<summary>Every change in this release</summary>",
       "",
       ...(drafts.length ? ["### Also in this release", "", ...byArea(drafts)] : []),
-      ...(g.prs.length ? ["### Pull requests", "", ...g.prs.map(p => `- ${p.title} by @${p.author} in https://github.com/${SOURCE_REPO}/pull/${p.number}`), ""] : []),
+      ...(g.prs.length ? ["### Pull requests", "", ...g.prs.map(p => `- ${p.title} by @${p.author} in https://github.com/${REPO}/pull/${p.number}`), ""] : []),
       ...(g.issues.length ? ["### Issues closed", "", ...g.issues.map(i => `- #${i.number} ${i.title}`), ""] : []),
       "</details>",
       "",
     ] : []),
-    `**Full changelog**: https://github.com/${SOURCE_REPO}/compare/${since}...v${v} · [all releases](https://github.com/${SOURCE_REPO}/releases)`,
+    `**Full changelog**: https://github.com/${REPO}/compare/${since}...v${v} · [all releases](https://github.com/${REPO}/releases)`,
     "",
   ].join("\n");
 }
@@ -177,13 +177,13 @@ function gatherGithub(since: string, to: string, commits: readonly Commit[]): Pi
   const gh = (args: string[]) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }) || "[]");
   // the window opens when the last release went out (its GitHub release), not at its commit, which can be days older
   let from = git(["log", "-1", "--format=%cI", since]);
-  try { from = gh(["release", "view", since, "--repo", SOURCE_REPO, "--json", "publishedAt"]).publishedAt || from; } catch { /* no GitHub release for it */ }
+  try { from = gh(["release", "view", since, "--repo", REPO, "--json", "publishedAt"]).publishedAt || from; } catch { /* no GitHub release for it */ }
   const day = (iso: string) => iso.slice(0, 10);
-  const prs = (gh(["pr", "list", "--repo", SOURCE_REPO, "--state", "merged", "--search", `merged:>=${day(new Date(Date.parse(from) - 14 * 86_400_000).toISOString())}`, "--limit", "500", "--json", "number,title,author,mergeCommit"]) as { number: number; title: string; author: { login: string }; mergeCommit?: { oid: string } | null }[])
+  const prs = (gh(["pr", "list", "--repo", REPO, "--state", "merged", "--search", `merged:>=${day(new Date(Date.parse(from) - 14 * 86_400_000).toISOString())}`, "--limit", "500", "--json", "number,title,author,mergeCommit"]) as { number: number; title: string; author: { login: string }; mergeCommit?: { oid: string } | null }[])
     .filter(p => p.mergeCommit?.oid && inRange(p.mergeCommit.oid, since, to))
     .map(p => ({ number: p.number, title: p.title, author: p.author.login })).sort((a, b) => a.number - b.number);
   const named = new Set(commits.flatMap(c => [...c.subject.matchAll(/#(\d+)/g)].map(m => Number(m[1]))));
-  const issues = (gh(["issue", "list", "--repo", SOURCE_REPO, "--state", "closed", "--search", `closed:>=${day(from)} reason:completed`, "--limit", "300", "--json", "number,title,closedAt"]) as { number: number; title: string; closedAt: string }[])
+  const issues = (gh(["issue", "list", "--repo", REPO, "--state", "closed", "--search", `closed:>=${day(from)} reason:completed`, "--limit", "300", "--json", "number,title,closedAt"]) as { number: number; title: string; closedAt: string }[])
     .filter(i => named.has(i.number) || i.closedAt >= from)
     .map(({ number, title }) => ({ number, title })).sort((a, b) => a.number - b.number);
   return { prs, issues };
