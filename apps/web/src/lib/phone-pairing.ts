@@ -40,7 +40,6 @@ let pending: Promise<PhonePairingAccess> | null = null;
 
 export function loadPhonePairingAccess(fetchImpl: typeof fetch = fetch): Promise<PhonePairingAccess> {
   pending ??= readSessionState(fetchImpl).then(async (session): Promise<PhonePairingAccess> => {
-    if (session.kind === "unreachable") pending = null;
     if (!isOwnerOrAdmin(session)) return { session, pairingCodes: false };
     return { session, pairingCodes: true };
   });

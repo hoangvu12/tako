@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { CallStart, CallTrouble } from "../../../../../packages/shared/voice-call";
+import type { CallStart, CallStartRefusal, CallTrouble } from "../../../../../packages/shared/voice-call";
 import type { VoiceServiceId } from "../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../packages/shared/wire";
 import { api, ApiError } from "@/state/api";
@@ -21,6 +21,7 @@ export interface CallView extends CallTarget {
   service?: VoiceServiceId;
   phase: CallPhase;
   trouble?: CallTrouble;
+  refusedLanguage?: string;
   startedAt?: number;
   muted: boolean;
   turns: readonly CallViewTurn[];
@@ -60,7 +61,7 @@ export interface SoundPath {
 export type OpenSound = (host: CallHost, started: CallStart, muted: boolean) => Promise<SoundPath>;
 
 export class CallFailed extends Error {
-  constructor(readonly trouble: CallTrouble, readonly service?: VoiceServiceId) {
+  constructor(readonly trouble: CallTrouble, readonly service?: VoiceServiceId, readonly refusedLanguage?: string) {
     super(trouble);
   }
 }
@@ -97,8 +98,8 @@ async function askToStart(target: CallTarget, offer?: string): Promise<CallStart
     return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
-    const { trouble, service } = (error.body ?? {}) as { trouble?: CallTrouble; service?: VoiceServiceId };
-    throw new CallFailed(trouble ?? "service", service);
+    const { trouble, service, language } = (error.body ?? {}) as Partial<CallStartRefusal>;
+    throw new CallFailed(trouble ?? "service", service, language);
   }
 }
 
@@ -125,9 +126,9 @@ export function openCall(target: CallTarget): CallLink {
     sound?.close();
     sound = null;
   };
-  const trouble = (why: CallTrouble, service = view.service) => {
+  const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string) => {
     closeSound();
-    set({ phase: "trouble", trouble: why, ...(service ? { service } : {}) });
+    set({ phase: "trouble", trouble: why, refusedLanguage, ...(service ? { service } : {}) });
     if (why !== "network" || !view.callId) endCall(target.botId);
   };
   const backOnline = () => { if (view.trouble === "network") void reconnect(); };
@@ -143,7 +144,7 @@ export function openCall(target: CallTarget): CallLink {
     const mine = attempt;
     const live = () => mine === attempt;
     startCall(target.botId);
-    set({ phase: "connecting", trouble: undefined });
+    set({ phase: "connecting", trouble: undefined, refusedLanguage: undefined });
     const host: CallHost = {
       target,
       start: async (offer) => {
@@ -183,7 +184,7 @@ export function openCall(target: CallTarget): CallLink {
         started = null;
         set({ callId: undefined });
       }
-      trouble(failed.trouble, failed.service);
+      trouble(failed.trouble, failed.service, failed.refusedLanguage);
     }
   }
 

@@ -2,14 +2,11 @@ import { fork, type ChildProcess } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { resolveProxy } from "../proxy-paths.ts";
-import type { HearModel } from "./models.ts";
 
 export type VoiceRequest =
   | { op: "warm"; halves: { hear: boolean; speak: boolean } }
   | { op: "speak"; text: string; voice: string; speed: number }
-  | { op: "warmHear"; model: HearModel }
-  | { op: "unload"; model: HearModel }
-  | { op: "transcribe"; samples: Float32Array; model?: HearModel };
+  | { op: "transcribe"; samples: Float32Array };
 
 type Reply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: string };
 
@@ -17,9 +14,7 @@ export interface VoiceProcess {
   neverCrashedOnThisVersion(): boolean;
   warm(halves: { hear: boolean; speak: boolean }): Promise<void>;
   speak(text: string, voice: string, speed: number): Promise<Float32Array>;
-  transcribe(samples: Float32Array, model?: HearModel): Promise<string>;
-  warmHear(model: HearModel): Promise<void>;
-  unload(model: HearModel): Promise<void>;
+  transcribe(samples: Float32Array): Promise<string>;
   /** Resolves once the process is gone: Windows keeps the files it loaded locked until then. */
   stop(): Promise<void>;
 }
@@ -158,11 +153,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
     neverCrashedOnThisVersion: () => !crashed,
     warm: (halves) => request({ op: "warm", halves }),
     speak: (text, voice, speed) => request({ op: "speak", text, voice, speed }),
-    transcribe: (samples, model) => request({ op: "transcribe", samples, ...(model ? { model } : {}) }),
-    warmHear: (model) => request({ op: "warmHear", model }),
-    unload: async (model) => {
-      if (child) await request({ op: "unload", model });
-    },
+    transcribe: (samples) => request({ op: "transcribe", samples }),
     stop: stopChild,
   };
 }
