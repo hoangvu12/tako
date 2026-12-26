@@ -241,7 +241,6 @@ describe("phoneSecretAAD", () => {
     }
   });
 
-  // The desktop's phone bridge saves settings keys; the 1Password token belongs to Logins, so a phone is told where to paste it.
   it("refuses a 1Password token from a phone, saying where to paste it", () => {
     const context = { ...baseContext("AAAAAAAAAAAAAAAAAAAAAA"), target: "onePasswordToken" };
     expect(() => assertPhoneSecretRequestMatches(context, "paired-device-1", { target: "onePasswordToken", requestKey: "credential-request-1" }))

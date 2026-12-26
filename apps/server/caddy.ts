@@ -1,5 +1,3 @@
-// `serve --domain`: a pinned Caddy, run as a child, gets and renews the Let's Encrypt certificate and forwards with the real
-// Host and forwarded headers; the loopback bind never changes. The operator owns DNS and reachable ports 80 and 443.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +23,6 @@ export function pinnedCaddyPath(dataDir: string, platform: NodeJS.Platform = pro
   return join(dataDir, "caddy", `${CADDY_VERSION}-${caddyTarget(platform, arch)}`, platform === "win32" ? "caddy.exe" : "caddy");
 }
 
-/** TAKO_CADDY_PATH, then the pinned download, then a `caddy` on PATH. */
 export function resolveCaddyBinary(options: { dataDir: string; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; arch?: string; exists?: (p: string) => boolean } ): string | null {
   const env = options.env ?? process.env;
   const exists = options.exists ?? existsSync;
@@ -93,7 +90,6 @@ export async function ensureCaddy(options: {
   return destination;
 }
 
-/** Certificates and state live under the data dir, so they survive restarts and upgrades. */
 export function caddyfileFor(input: { domain: string; appPort: number; webhookPort: number }): string {
   return [
     "# Written by tako serve --domain. Edit the command, not this file.",
@@ -129,7 +125,6 @@ export interface RunningCaddy {
   stop(): Promise<void>;
 }
 
-/** Whether a Caddy exit was the ports refusing to bind (a privilege problem, not a config one). */
 export function portPermissionRefused(output: string): boolean {
   return /permission denied|bind: operation not permitted|EACCES/i.test(output) && /:80|:443|listen/i.test(output);
 }

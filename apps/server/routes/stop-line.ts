@@ -1,11 +1,6 @@
-// Whether a line a person typed is a stop. The Team map asks before it sends an `@everyone` line: a stop goes to every bot at
-// once, where each bot's own send path stops it, and anything else goes to the Chief. The rule is that send path's own
-// (stop-command.ts), so the map never keeps a copy of it.
-//   POST /api/stop-line  {text}  →  {stop}
 import { isStopCommand } from "../stop-command.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-/** A stop is a few words; a longer line is not one, whatever it holds. */
 const TEXT_MAX = 2_000;
 
 export function createStopLineRoutes(): RouteHandler {

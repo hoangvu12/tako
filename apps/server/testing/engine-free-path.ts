@@ -7,7 +7,6 @@ import { REAL_ENGINES } from "../engine-guard.ts";
 const holdsEngine = (folder: string): boolean =>
   [...REAL_ENGINES].some((name) => ["", ".exe", ".cmd"].some((ext) => existsSync(join(folder, name + ext))));
 
-/** `path` without the folders that hold an engine CLI */
 export function pathWithoutEngines(path: string | undefined): string {
   return (path ?? "").split(delimiter).filter((folder) => folder && !holdsEngine(folder)).join(delimiter);
 }
@@ -23,7 +22,6 @@ export function nodeOnlyFolder(scratch: string): string {
   return folder;
 }
 
-/** the PATH for a fixture server: this node first, then `path` without engine folders */
 export function engineFreePath(scratch: string, path?: string): string {
   return [nodeOnlyFolder(scratch), pathWithoutEngines(path)].filter(Boolean).join(delimiter);
 }

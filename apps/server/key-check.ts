@@ -4,13 +4,10 @@
 import { failedReplyReason } from "./failed-reply-reason.ts";
 import { checkProviderKey, providerBaseUrl, type ProviderKeyKind, type ProviderKeyVerdict } from "./provider-key-check.ts";
 
-/** The one plain answer the apps show under a key field. `busy`: the key works but the provider is rate limiting it. */
 export type KeyCheckResult = "works" | "busy" | "wrong_key" | "no_credit" | "wrong_model" | "unreachable";
 
 export type ChatWire = "openai" | "anthropic";
 
-/** What POST /api/keys/test answers: the catalog check's verdict, then `result`, the probed `model` and, when the
- * person's model is not offered, `suggestedModel` from the provider's own list. Never the key. */
 export type KeyVerdict = (
   | Extract<ProviderKeyVerdict, { ok: true }>
   | { ok: false; reason: Extract<ProviderKeyVerdict, { ok: false }>["reason"] | "credits" | "model"; status?: number; models?: string[] }
@@ -28,14 +25,12 @@ export function chatModels(ids: readonly string[]): string[] {
   return ids.map((id) => id.replace(/^models\//, "")).filter((id) => !NOT_CHAT.test(id));
 }
 
-/** A model to spend one token on when the person named none: a small chat model from the provider's own list. */
 export function probeModel(listed: readonly string[]): string | undefined {
   const chat = chatModels(listed);
   // "MiniMax-M3" is not a mini model: a brand name in the id says nothing about its size
   return chat.find((id) => SMALL.test(id.replace(/^minimax-/i, ""))) ?? chat[0];
 }
 
-/** The model to offer instead of one the provider does not have: the closest name in its list, else a chat model. */
 export function suggestModel(listed: readonly string[], wanted: string): string | undefined {
   const chat = chatModels(listed);
   const stem = wanted.toLowerCase().replace(/^models\//, "").split("/").at(-1)!.replace(/[-.:@]?(latest|preview|\d{6,8})$/, "");
@@ -43,8 +38,6 @@ export function suggestModel(listed: readonly string[], wanted: string): string 
   return chat.find((id) => id.toLowerCase().includes(stem)) ?? (family ? chat.find((id) => id.toLowerCase().includes(family)) : undefined) ?? chat[0];
 }
 
-/** What a refused 1-token request says about the key. `chosen`: the person named the model, so its absence is theirs to fix;
- * any other model's absence or a request shape the provider turns down still proves the key. */
 export function probeVerdict(status: number, body: string, chosen: boolean): KeyCheckResult {
   const text = body.slice(0, BODY_CHARS);
   if (status === 401 || KEY_REFUSED.test(text)) return "wrong_key";
@@ -68,7 +61,6 @@ const MINIMAX_CODES: ReadonlyArray<[RegExp, KeyCheckResult | "model"]> = [
   [/^(?:1002|1039|1041|2062|2064)$/, "busy"],
 ];
 
-/** A 2xx reply's own verdict: works, unless its body carries an error a provider sent with a 200. */
 export function okBodyVerdict(body: string, chosen: boolean): KeyCheckResult {
   const code = baseRespCode(body);
   if (code === undefined) return "works";
@@ -114,8 +106,6 @@ function probeRequest({ wire, baseUrl, key, model }: ProbeInput): { url: string;
   };
 }
 
-/** One 1-token request with `model`. A request that never got an answer is `unreachable`. `answered`: the model itself
- * replied, so the key is proven on that very model. */
 export async function probeChat(input: ProbeInput): Promise<{ result: KeyCheckResult; status?: number; answered?: true }> {
   const { url, headers, body } = probeRequest(input);
   try {
@@ -140,22 +130,17 @@ export async function probeChat(input: ProbeInput): Promise<{ result: KeyCheckRe
 }
 
 export interface ListedKey {
-  /** The model list's own answer: `rejected` is a wrong key, `unexpected` a list the provider does not serve. */
   listed: { ok: true; models: string[] } | { ok: false; reason: string; status?: number };
   wire: ChatWire;
   baseUrl: string;
   key: string;
-  /** The model the person named. */
   model?: string;
-  /** Models to try when the provider lists none, such as the catalog's. */
   fallbackModels?: readonly string[];
-  /** The list already proved the key and no model was named (OpenRouter's /key): spend nothing more. */
   proven?: boolean;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
 
-/** The plain answer for a key whose model list was read: the list's refusal, else a 1-token reply. */
 export async function keyResult(input: ListedKey): Promise<{ result: KeyCheckResult; model?: string; suggestedModel?: string; status?: number; answered?: true }> {
   const { listed } = input;
   if (!listed.ok) {
@@ -175,7 +160,6 @@ export async function keyResult(input: ListedKey): Promise<{ result: KeyCheckRes
 
 const CATALOG_LIMIT = 2_000;
 
-/** A named provider's key (Settings > API keys, a custom OpenAI-compatible server): its catalog check, then one 1-token reply. */
 export async function verifyProviderKey(
   input: { provider: ProviderKeyKind; key: string; url?: string | null; model?: string },
   fetchImpl: typeof fetch = fetch,

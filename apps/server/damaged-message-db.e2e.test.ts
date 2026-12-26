@@ -1,4 +1,3 @@
-// Real server: a messages.db that is no database at all must not stop it from starting, every time.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

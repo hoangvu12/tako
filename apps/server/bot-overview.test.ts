@@ -188,8 +188,6 @@ describe("buildBotOverview", () => {
   });
 
   it("states 'Has no connected apps.' when apps are off for the bot, even if the inventory is unverifiable", () => {
-    // Apps off is a definite negative that needs no inventory, saying
-    // "could not be checked" here would imply the bot might have apps.
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: false },
       engine: { appsMcp: true },
@@ -297,7 +295,6 @@ describe("grantsSummary", () => {
       { slug: "gmail", level: "partial", toolCount: 2 },
       { slug: "slack", level: "all", toolCount: 0 },
     ]);
-    // {} is the explicit no-tools record: an empty list, not an absent one
     expect(grantsSummary({})).toEqual([]);
     expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, connectorTools: {} } })).grants).toEqual([]);
   });

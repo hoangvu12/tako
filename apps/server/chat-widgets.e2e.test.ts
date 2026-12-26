@@ -1,4 +1,3 @@
-// The fixture's engine resumes its session (a CLI new enough for strictResume), so the press turn also shows what a resumed session is handed.
 import { mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

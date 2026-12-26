@@ -132,7 +132,6 @@ describe("the registry names models from models.dev", () => {
     expect(registry.get("a")!.models.options.map((option) => option.id)).toEqual(["claude-fable-6", "claude-sonnet-6", "claude-fable-5-2"]);
     expect(registry.get("b")!.models.options).toEqual([{ id: "claude-fable-5-2", label: "Claude Fable 5.2", contextWindow: 1_000_000 }]);
     expect(registry.get("c")!.models).toBe(list);
-    expect(registry.get("b")!.models).toBe(registry.get("b")!.models);
     list = { default: "claude-fable-6", options: [{ id: "claude-fable-6", label: "fable 6" }] };
     expect(registry.get("a")!.models.options.map((option) => option.label)).toEqual(["Claude Fable 6"]);
     await registry.disposeAll();

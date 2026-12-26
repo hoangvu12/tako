@@ -8,7 +8,6 @@ export const URGENT_HOLD_MS = 2 * 60_000;
 const URGENT_KINDS = new Set(["approval", "question", "sign-in", "secret", "turn-failed", "incident", "routine-failed"]);
 const MAX_HELD = 500;
 
-/** a push waiting on a desktop, as it will go: the message with its ask id, its preview, and when it began to wait */
 export interface HeldPush { message: PushMessage; preview: string; at: number; desktops: string[] }
 
 export function createDesktopHolds<Device extends { id: string }>(deps: {

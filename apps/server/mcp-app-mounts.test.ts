@@ -47,7 +47,6 @@ describe("the shared decision", () => {
     const shared = gateServer({ name: "board", server: board, threadId: "t", budget: 0, apps: mount("board"), configEnvName: record })!;
     expect(Object.keys(shared.env)).toEqual([record]);
     expect(JSON.parse(JSON.parse(shared.env[record]!).TAKO_GATE_APPS)).toEqual(mount("board"));
-    // a private record is still refused for a gate that neither selects nor observes
     expect(() => gateServer({ name: "notes", server: notes, threadId: "t", budget: 5, configEnvName: record })).toThrow(/private MCP gate/);
   });
 
@@ -137,7 +136,6 @@ describe("the Chat Completions runtime", () => {
     const deadline = Date.now() + 10_000;
     while (reports.length < 1 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
     await new Promise((resolve) => setTimeout(resolve, 200));
-    // only the observed server reports, with the whole result
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatchObject({ tool: "mcp_app", server: "board", serverInfo: { title: "Fake App" }, call: { arguments: { cards: 2 } },
       result: { structuredContent: { cards: 2 } } });

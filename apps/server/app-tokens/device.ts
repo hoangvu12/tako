@@ -11,7 +11,6 @@ export interface DeviceClient {
   clientSecret?: string;
 }
 
-/** Each native connector's client, or null when this build has none (that sign-in is then off). */
 export type DeviceClients = Record<string, DeviceClient | null>;
 
 /** JSON of the client values, set by scripts/bundle-server.mjs from the release environment; absent from source. */
@@ -25,8 +24,6 @@ function built(): Record<string, string> {
   }
 }
 
-/** The clients this build may use: the environment first, else as the release was built. A connector whose secret env is
- * named needs it too. */
 export function deviceClients(env: NodeJS.ProcessEnv = process.env, baked: Record<string, string> = built(), connectors: readonly NativeConnector[] = NATIVE_CONNECTORS): DeviceClients {
   const value = (name: string | undefined) => (name ? (env[name] ?? baked[name])?.trim() : undefined);
   return Object.fromEntries(connectors.map((one) => {
@@ -50,7 +47,6 @@ export interface DeviceCode {
 export interface DeviceTokens {
   token: string;
   refresh?: string;
-  /** Unix ms, when the token says it expires. */
   expiresAt?: number;
 }
 

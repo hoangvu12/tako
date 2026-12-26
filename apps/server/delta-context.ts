@@ -1,5 +1,3 @@
-// What a resumed provider session has not received yet. Whenever the record cannot say what the session holds, the turn replays.
-
 import type { RuntimeEvent } from "./contracts.ts";
 import type { Message } from "./store.ts";
 
@@ -7,22 +5,16 @@ export interface ContextMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
-  /** Teammate results and other peer-authored text: never deferred. */
   keep?: boolean;
   /** Written into a running turn, which may have read it; no provider says whether it did. */
   steered?: boolean;
 }
 
-/** The words a bot's voice notes speak, kept on their audio attachments rather than in the message text. */
 export function voiceNoteTexts(m: Pick<Message, "attachments">): string[] {
   return (m.attachments ?? []).flatMap((attachment) =>
     attachment.kind === "audio" && attachment.text?.trim() ? [attachment.text.trim()] : []);
 }
 
-/** What a provider reads for a message: its text, then each voice note's words. This is the exact string the
- * turn fold used to store as the message text, so moving the words onto the attachment changed no replay.
- * A webhook post (`webhookPost`) never had its note folded in, the note is usually the caption itself, so it
- * keeps its post text alone. */
 export function contextText(m: Pick<Message, "text" | "attachments" | "webhookPost">): string {
   const spoken = m.webhookPost ? [] : voiceNoteTexts(m);
   return spoken.length ? [m.text?.trim(), ...spoken].filter(Boolean).join("\n\n") : m.text ?? "";
@@ -32,20 +24,16 @@ const KINDS_WITH_WORDS: ReadonlySet<Message["kind"]> = new Set(["text", "widget"
 
 export const saysText = (m: Pick<Message, "kind">): boolean => KINDS_WITH_WORDS.has(m.kind);
 
-/** A Live call's row (kind "call") is a record for people, never context. */
 export function isContextMessage(m: Pick<Message, "kind" | "text" | "digest" | "botJob" | "forModel" | "attachments" | "webhookPost">): boolean {
   return Boolean(((saysText(m) || m.forModel) && contextText(m)) || (m.kind === "digest" && m.digest) || m.kind === "compaction" || m.botJob?.side === "received");
 }
 
 export interface HandedState {
-  /** The provider session (resume cursor) this describes; absent, it matches none and the next turn replays. */
   session?: string;
   config?: string;
   /** Codex: the effort last sent; the thread keeps it until sent another, and no turn can clear one. */
   effort?: string | null;
-  /** The newest context message left out of the session's starting history: it and everything before were never received. */
   omitted?: string;
-  /** Received: everything after `omitted` through this, plus `ids`; a message withdrawn by stopping its turn counts too. */
   through?: string;
   ids: string[];
 }
@@ -89,8 +77,6 @@ export function unseenMessages(
     .map((m) => (position.get(m.id)! < newestReceived ? { ...m, earlier: true } : m));
 }
 
-/** Every `keep` message goes in whole and is never deferred: a teammate result the model cannot see is the failure this
- * prevents. The rest go newest first within the soft budget, at least one per turn. Returns the ids placed. */
 export function renderUnseen(unseen: readonly UnseenMessage[]): { block: string; placed: string[] } {
   if (unseen.length === 0) return { block: "", placed: [] };
   const optional = unseen.filter((m) => !m.keep).reverse();
@@ -122,7 +108,6 @@ export function renderUnseen(unseen: readonly UnseenMessage[]): { block: string;
   };
 }
 
-/** Ends the unseen block, so the turn's own message never reads as one more line of it. */
 export const UNSEEN_END = "[End of those messages. Now reply to the user's latest message:]";
 
 export function withUnseenMessages(block: string, text: string): string {
@@ -178,7 +163,6 @@ export interface HandoffStore {
 export interface Handoff {
   botId: string;
   instanceId: string;
-  /** Undefined when the turn starts a session; always present, so a handoff decided again at dispatch replaces it. */
   resumeCursor: string | undefined;
   config: string;
   effort?: string | null;
@@ -203,14 +187,12 @@ interface PendingHandoff extends Handoff {
   authored: string[];
 }
 
-/** Error narration a provider client produced itself (`synthetic`) is not the provider acting. */
 function actedOn(event: RuntimeEvent): boolean {
   if (event.synthetic) return false;
   return event.type === "content.delta" || event.type === "item.started" || event.type === "item.updated" ||
     event.type === "item.completed" || event.type === "request.opened";
 }
 
-/** A handoff is recorded once the provider is seen acting on it; a turn that fails before records nothing. */
 export class Handoffs {
   private readonly pending = new Map<string, PendingHandoff>();
   private readonly store: HandoffStore;
@@ -219,7 +201,6 @@ export class Handoffs {
     this.store = store;
   }
 
-  /** Registered when the turn claims the thread, before any provider work. */
   begin(threadId: string, claimId: string, handoff: Handoff): void {
     this.pending.set(threadId, {
       ...handoff, claimId, dispatched: false, replaced: false, rebuilt: false, accepted: false, stopped: false, steers: [], authored: [],
@@ -230,8 +211,6 @@ export class Handoffs {
     this.pending.delete(threadId);
   }
 
-  /** For a turn answered without its engine: nothing it would have handed counts as received. The returned call hands
-   * it on after all, bound to `turnId`, when the engine does run the turn, unless a newer turn has taken the thread. */
   withhold(threadId: string): (turnId: string) => void {
     const pending = this.pending.get(threadId);
     this.pending.delete(threadId);
@@ -242,7 +221,6 @@ export class Handoffs {
     };
   }
 
-  /** Just before sendTurn: an adapter may emit the whole turn before it resolves. */
   dispatching(threadId: string, claimId: string, update?: Partial<Handoff>): void {
     const pending = this.pending.get(threadId);
     if (pending?.claimId !== claimId) return;
@@ -266,13 +244,11 @@ export class Handoffs {
     pending.steers.push(messageId);
   }
 
-  /** Counted as received with the turn's replies; a call that outlived its turn records nothing. */
   authored(threadId: string, claimId: string, messageId: string): void {
     const pending = this.pending.get(threadId);
     if (pending?.claimId === claimId && !pending.authored.includes(messageId)) pending.authored.push(messageId);
   }
 
-  /** The person pressed Stop: what they sent into this turn is withdrawn. */
   stoppedByPerson(threadId: string): void {
     const pending = this.pending.get(threadId);
     if (pending) pending.stopped = true;
@@ -294,7 +270,6 @@ export class Handoffs {
       pending.session = event.sessionId;
       pending.replaced = event.sessionId !== pending.resumeCursor;
       pending.rebuilt = event.rebuilt === true;
-      // Nothing the old session held is trusted for its replacement.
       if (pending.replaced) this.store.write(pending.botId, event.threadId, pending.instanceId, { ids: [] });
       return;
     }
@@ -313,14 +288,12 @@ export class Handoffs {
   private settle(threadId: string, pending: PendingHandoff): void {
     if (!pending.stopped) return;
     const withdrawn = [...pending.own, ...pending.steers];
-    // A replacement never accepted holds no record; the next turn replays.
     if (pending.accepted || !pending.replaced) this.add(threadId, pending, withdrawn);
   }
 
   private accept(threadId: string, pending: PendingHandoff): void {
     const session = pending.session ?? pending.resumeCursor;
     if (session === undefined) return;
-    // A cursor replaced without the driver saying it rebuilt from recovery text: nothing is credited.
     if (pending.replaced && pending.resumeCursor !== undefined && !pending.rebuilt) return;
     const existing = this.store.read(pending.botId, threadId, pending.instanceId);
     const start = pending.replaced || pending.resumeCursor === undefined

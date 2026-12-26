@@ -8,7 +8,6 @@ import { HARNESS_NOTICE, isToolIdentifier } from "./normalize.ts";
 import type { SentinelRecord } from "./types.ts";
 
 const MAX_TEXT = 2_000;
-/** A log never read before is read from at most this far from its end. */
 const FIRST_READ_BYTES = 8 * 1024 * 1024;
 
 export function withReadOnlyDb<T>(file: string, read: (db: DatabaseSync) => T): T | null {
@@ -107,7 +106,6 @@ export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwn
 
 function withoutNames(text: string, names: string[]): string {
   let out = text;
-  // longest first, so "Editor 10" is not left as "<bot>0"
   for (const name of [...names].sort((a, b) => b.length - a.length)) out = out.split(name).join("<bot>");
   return out;
 }
@@ -115,7 +113,6 @@ function withoutNames(text: string, names: string[]): string {
 export interface LogOffset {
   ino: number;
   offset: number;
-  /** Newest createdAt already read, so a log rewritten through a rename is not read twice. */
   hwm: number;
 }
 
@@ -161,7 +158,6 @@ export function readTurnRecords(dataDir: string, previous: Record<string, LogOff
   return { records, offsets };
 }
 
-/** From the start when the file was replaced or truncated; null when it cannot be read. */
 export function readLogTail(file: string, previous: LogOffset | undefined): { lines: string[]; offset: LogOffset; skipThrough: number } | null {
   let fd: number;
   try {
@@ -173,7 +169,6 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
     const { size, ino } = statSync(file);
     const continues = previous !== undefined && previous.ino === ino && previous.offset <= size;
     const start = continues ? previous.offset : previous ? 0 : Math.max(0, size - FIRST_READ_BYTES);
-    // a rewritten file starts over at 0; its kept tail was read before
     const skipThrough = continues ? -Infinity : previous?.hwm ?? -Infinity;
     const offset: LogOffset = { ino, offset: start, hwm: previous?.hwm ?? 0 };
     if (size === start) return { lines: [], offset, skipThrough };
@@ -184,11 +179,9 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
       if (count === 0) break;
       filled += count;
     }
-    // only whole lines: a half-written record is read next time
     const end = buffer.lastIndexOf(0x0a, filled - 1);
     if (end === -1) return { lines: [], offset, skipThrough };
     let text = buffer.subarray(0, end + 1).toString("utf8");
-    // a first read that began mid-file drops its partial first line
     if (!previous && start > 0) text = text.slice(text.indexOf("\n") + 1);
     offset.offset = start + end + 1;
     return { lines: text.split("\n").filter(Boolean), offset, skipThrough };
@@ -197,7 +190,6 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
   }
 }
 
-/** A wait runs from `enqueued` or `resume_due` to the next `started`; one not started yet reports the time so far. */
 export function readQueueRecords(dataDir: string, sinceAt: number, now: number, who: ThreadOwners): SentinelRecord[] {
   const rows = withReadOnlyDb(join(dataDir, "runtime.db"), (db) => db.prepare(`
     SELECT e.id AS eid, e.assignment_id AS aid, e.at, e.kind, a.status, a.assignee_bot_id AS bot, a.assignee_thread_id AS thread

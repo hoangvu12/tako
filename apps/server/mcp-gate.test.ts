@@ -15,7 +15,6 @@ import { schemaBytes, TOOL_SCHEMA_PROFILE_ENV } from "./tool-schema-profile.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, "mcp-gate.ts");
 
-/** Answers tools/call with whatever its script says and echoes anything else, to prove pass-through. */
 const UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { readFileSync } = require("node:fs");
@@ -59,7 +58,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 });
 `;
 
-/** Answers tools/list with its script as the catalog. */
 const LISTING_UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { readFileSync } = require("node:fs");
@@ -335,7 +333,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(existsSync(join(scratch, "reply.json.calls"))).toBe(false);
   });
 
-  // Lists the directory's three names beside a plain tool and answers every call with a long text, recording what it ran.
   const DIRECTORY_UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { appendFileSync } = require("node:fs");

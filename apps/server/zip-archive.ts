@@ -25,7 +25,6 @@ const UNIX_TYPE_MASK = 0o170000;
 const UNIX_FILE = 0o100000;
 const UNIX_DIRECTORY = 0o040000;
 
-/** The members a ZIP's central directory lists; more than `maxEntries` is refused. */
 export async function readZipDirectory(path: string, maxEntries: number): Promise<ZipMember[]> {
   const handle = await open(path, "r");
   try {
@@ -129,7 +128,6 @@ async function memberDataOffset(path: string, entry: ZipMember): Promise<number>
   }
 }
 
-/** One member's bytes in memory, refused past `maxBytes` or the size it declares. */
 export async function readZipMember(archivePath: string, entry: ZipMember, maxBytes: number): Promise<Buffer> {
   if (entry.uncompressedBytes > maxBytes) throw new Error("An archive member is too large.");
   const dataOffset = await memberDataOffset(archivePath, entry);
@@ -186,7 +184,6 @@ export function safeArchivePath(name: string): boolean {
     && !segment.endsWith(".") && !segment.endsWith(" ") && !WINDOWS_DEVICE.test(segment));
 }
 
-/** Every member of a verified ZIP into `outputDirectory`: plain files and folders only, each under the folder. */
 export async function extractZip(archivePath: string, outputDirectory: string, options: { maxEntries: number }): Promise<void> {
   const entries = await readZipDirectory(archivePath, options.maxEntries);
   const seen = new Set<string>();

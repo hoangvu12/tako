@@ -41,14 +41,11 @@ describe("durable accepted follow-ups", () => {
       { queueId: second.id, text: "then summarize" },
     ] });
     const store = storeFor("bot", "thread");
-    // the durable row flips to dispatching before its turn runs; the
-    // expected set changes with each drain below
     let dispatchingNow: string[] = [];
     const run = vi.fn(() => {
       expect(journal.chatFollowups().filter((row) => row.status === "dispatching").map((row) => row.id))
         .toEqual(dispatchingNow);
     });
-    // The first line is the bot's own unattended work, the second a person's words: different provenance never merges.
     dispatchingNow = [first.id];
     drainSteeredMessages(store, run);
     expect(run.mock.calls[0]).toEqual([
@@ -59,7 +56,6 @@ describe("durable accepted follow-ups", () => {
     expect(store.messages).toEqual([
       expect.objectContaining({ text, replyToId: "reply", sendId: "first", queueId: first.id }),
     ]);
-    // let the first turn's durable row settle before the next drain reads it
     await Promise.resolve();
     dispatchingNow = [second.id];
     drainSteeredMessages(store, run);
@@ -83,7 +79,6 @@ describe("durable accepted follow-ups", () => {
     const store = storeFor("bot", "thread");
     const handOn = queueSteeredMessage("bot", "thread", "Nightly note", { peerAsk: { botId: "chief", name: "Chief" } });
     const steered = store.appendMessage("thread", { role: "user", kind: "text", text: "is the PR up?", steered: true });
-    // Sent a moment later, while the turn still ran: a runner can be slow enough for the clock to move.
     await new Promise((resolve) => setTimeout(resolve, 5));
     const queued = queueSteeredMessage("bot", "thread", "and the docs?", { sendId: "later", first: true });
     queueSteeredMessage("bot", "thread", steered.text!, { prompt: "is the PR up?\n\n[note]", rowId: steered.id, first: true, queuedAt: steered.at });
@@ -91,7 +86,6 @@ describe("durable accepted follow-ups", () => {
     const run = vi.fn();
     const messagesFor = () => store.messages;
     drainSteeredMessages({ ...store, messagesFor }, run);
-    // Both are the person's words, so they run as one turn, the stopped one first and as its own row, before the teammate's.
     expect(run.mock.calls[0]?.[2]).toBe("is the PR up?\n\n[note]\n\nand the docs?");
     expect(run.mock.calls[0]?.[4]).toEqual([steered.id, "message-1"]);
     expect(store.messages.map((message) => message.text)).toEqual(["is the PR up?", "and the docs?"]);

@@ -15,7 +15,6 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
   const rows = (threadId: string) => threads.get(threadId) ?? [];
   const tasks: Record<string, Array<{ threadId: string; title: string; activity?: string; archivedAt?: number; openedBy?: { botId: string } }>> = { dachs: [
     { threadId: "work", title: "Fix" }, { threadId: "other-work", title: "Other" },
-    // The person's own chats with Dachs, one archived, and a thread Fuchs opened on Dachs.
     { threadId: "chat", title: "Dachs", activity: "waiting-on-you" }, { threadId: "old-chat", title: "Old", activity: "waiting-on-you", archivedAt: 1 },
     { threadId: "chief-work", title: "Chief", activity: "waiting-on-you", openedBy: { botId: "fuchs" } }] };
   const store = {
@@ -173,7 +172,6 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
     for (const threadId of ["chat", "old-chat", "chief-work"]) asks(w, threadId);
     const waiting = w.routing.waitingForPerson(FUCHS, [DACHS, OTTER]);
     expect(waiting).toEqual([{ botId: DACHS.id, bot: "Dachs", threadId: "chat", thread: "Dachs", question: QUESTION, since: expect.any(Number) }]);
-    // Since when: the card's own time, so a Chief can say how long it has waited.
     expect(waiting[0]!.since).toBe(w.rows("chat").find((row) => row.card)!.at);
     expect(w.routing.waitingForPerson(FUCHS, [DACHS], (threadId) => threadId !== "chat")).toEqual([]);
   });
@@ -182,7 +180,7 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
 describe("what the asking bot sends to a job whose turn runs", () => {
   const FROM = { botId: "fuchs", name: "Fuchs" };
   const send = (w: ReturnType<typeof world>, job = w.node({ status: "running" })) =>
-    w.routing.intoTurn(job, FROM, "Excel, please", (asked) => (asked ? `Fuchs on "${asked}": Excel, please` : "Fuchs adds: Excel, please"));
+    w.routing.intoTurn(job, FROM, "Excel, please", (asked) => (asked ? `Fuchs on "${asked}": Excel, please` : "Fuchs adds: Excel, please"), () => {});
   const asks = (w: ReturnType<typeof world>, question: string) =>
     w.store.appendMessage("work", { role: "bot", kind: "options", text: question, card: { title: "Dachs has a question", subtitle: question, options: ["CSV", "Excel"], requestId: "req-1", requestType: "question" } });
 

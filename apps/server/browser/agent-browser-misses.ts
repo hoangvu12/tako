@@ -5,10 +5,8 @@
 
 type Args = Record<string, unknown>;
 
-/** How long an action waits for an element that is not on the page yet. */
 export const LATE_ELEMENT_MS = 5_000;
 
-/** Calls that act on or read one element named by `selector`. */
 const ELEMENT_CALLS: ReadonlySet<string> = new Set(["click", "fill", "type", "check", "uncheck", "select", "get_text", "scroll", "screenshot"]
   .map((name) => `agent_browser_${name}`));
 const REF = /^@?(e\d{1,6})$/u;
@@ -21,7 +19,6 @@ const failedText = (result: unknown): string | null => {
   return part ? String(part.text) : null;
 };
 
-/** The selector a call named when the engine found nothing for it on the page; refs and page selectors are not. */
 export function missingElement(name: string, args: Args | undefined, result: unknown): string | null {
   const selector = args?.selector;
   if (!ELEMENT_CALLS.has(name) || typeof selector !== "string" || REF.test(selector.trim()) || selector.startsWith("[data-tako-pick=")) return null;
@@ -32,7 +29,6 @@ export const lateElementMissing = (selector: string, waitedMs: number): string =
   `Element not found: nothing on the page matches ${selector}, after waiting ${Math.max(1, Math.round(waitedMs / 1_000))} s for it to show, so this call did nothing. ` +
   "Check the page with agent_browser_snapshot and act on a ref from it, or name the element by its text (text=Save).";
 
-/** The ref a call named when it was from a snapshot the page has moved on from. */
 export function staleRef(name: string, args: Args | undefined, result: unknown): string | null {
   const ref = typeof args?.selector === "string" ? REF.exec(args.selector.trim())?.[1] : undefined;
   if (!ref || !name.startsWith("agent_browser_")) return null;
@@ -40,7 +36,6 @@ export function staleRef(name: string, args: Args | undefined, result: unknown):
   return text && STALE_REF.test(text) ? ref : null;
 }
 
-/** `fresh`: the page's snapshot follows, with refs that apply now. */
 export const staleRefText = (ref: string, fresh: boolean): string =>
   `${ref} is not on the page now: the page changed since the snapshot that ref came from, so this call did nothing. ` +
   (fresh ? "The page now, with fresh refs (earlier refs no longer apply):" : "Use a ref from the page's latest snapshot.");
@@ -48,11 +43,6 @@ export const staleRefText = (ref: string, fresh: boolean): string =>
 type Rpc = (name: string, args: Args, timeoutMs: number) => Promise<unknown>;
 const failed = (result: unknown) => !result || (result as { isError?: unknown }).isError === true;
 
-/**
- * An element call's answer once a missing element was waited for (and the call run again when it showed), and a stale
- * ref answered with the page's fresh snapshot, which `saw` records as the refs the conversation now holds. A batch step
- * gets no snapshot: the batch's failure answer carries one.
- */
 export async function answerMisses(result: unknown, call: {
   name: string; args: Args | undefined; rpc: Rpc; again: (timeoutMs: number) => Promise<unknown>;
   remainingMs: () => number; checkpoint: () => void; batched: boolean; saw: (snapshot: unknown) => void;

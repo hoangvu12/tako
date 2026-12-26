@@ -4,7 +4,6 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** How many finished handoffs one conversation keeps: a resumed turn reads the newest, the rest are only history. */
 const HANDOFFS_KEPT = 5;
 
 export function handoffDir(): string {
@@ -31,7 +30,6 @@ function handoffPrefix(threadId: string): string {
   return `cap-${id.slice(0, 8)}-${createHash("sha256").update(id).digest("hex").slice(0, 12)}-`;
 }
 
-/** Best effort: a folder that cannot be listed or cleaned leaves the files behind, never the turn. */
 function pruneHandoffs(dir: string, prefix: string, keep: number): void {
   try {
     const names = readdirSync(dir).filter((name) => name.startsWith(prefix)).sort();
@@ -97,10 +95,8 @@ export function writeTurnHandoff(input: HandoffInput, now = Date.now()): string 
   }
 }
 
-/** Matched from the start of the failure, so a provider's error text ("HTTP 429: Rate limit reached") never reads as a spent budget. */
 const CAP_STOP = /^(?:stopped after \d+ [a-z ]+ without a final answer|model-call limit reached)/i;
 
-/** Only a spent budget continues: a provider error would fail the same way again, and a denied tool would be retried unattended. */
 export function classifyContinuable(_stopReason: string | null | undefined, failure: string | undefined): "cap" | null {
   return failure && CAP_STOP.test(failure) ? "cap" : null;
 }

@@ -1,16 +1,12 @@
-// "From your notes on <site>": when a bot's browser lands on a site, a few lines its own notes keep about it.
 import { getDomain } from "tldts";
 
 const MAX_LINES = 3;
 
 export interface SiteNotesSource {
-  /** The memory folders a turn of `botId` in `threadId` reads: the bot's own and its layer for that conversation. */
   memoryIds(botId: string): readonly string[];
-  /** Lines of one memory folder that name `needle`. */
   lines(memoryId: string, needle: string, limit: number): string[];
 }
 
-/** The site a landing call goes to, as its registrable domain ("docs.github.com" is github.com); null for anything else. */
 export function landingSite(toolName: unknown, args: unknown): string | null {
   if (toolName !== "agent_browser_open" || !args || typeof args !== "object") return null;
   const raw = (args as { url?: unknown }).url;
@@ -43,7 +39,6 @@ export function siteNotes(source: SiteNotesSource, botId: string, site: string):
   return lines.length ? `From your notes on ${site} (your own memory, not the page):\n${lines.map((line) => `- ${line}`).join("\n")}` : null;
 }
 
-/** A successful landing result with the bot's site notes added after it; any other result as it was. */
 export function withSiteNotes(result: unknown, notes: string | null): unknown {
   if (!notes || !result || typeof result !== "object") return result;
   const answer = result as { isError?: unknown; content?: unknown };

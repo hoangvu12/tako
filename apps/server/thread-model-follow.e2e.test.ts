@@ -63,13 +63,10 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
     await expect.poll(async () => {
       try { return (await fetch(url + "/api/health", { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
     }, { timeout: 20_000 }).toBe(true);
-    // Reading the engines is where the server learns who is signed in.
     await api("GET", "/api/instances");
   };
   try {
     await restart({});
-    // Chief first makes the starter its team's Chief, which answers a teammate's failed run with a Problems to look at turn
-    // of its own on Claude, whose prompts these tests count. Stepped down, only the threads under test run.
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff)!;
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });

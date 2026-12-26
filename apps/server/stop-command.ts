@@ -1,6 +1,5 @@
 import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary.ts";
 
-// Beyond English: the words of the app's own Stop buttons in its language packs ("chat.stop", "vm.safety.stop").
 const STOP_COMMANDS = new Set(["stop", "halt", "cancel", "abort", "stopp", "stoppen", "detener", "arrêter", "रोकें", "interrompi", "ferma", "停止",
   "중지", "멈추기", "zatrzymaj", "parar", "стоп", "остановить", "durdur", "зупинити", "dừng",
   "enough", "nevermind", "quit", "stahp", "basta", "detente", "déjalo", "dejalo", "pare", "chega", "arrête", "arrete", "arrête-toi", "stoppe", "aufhören",

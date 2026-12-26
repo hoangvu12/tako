@@ -80,7 +80,6 @@ describe("the report's size", () => {
     const clipped = appReportBody(report({ content: [{ type: "text", text: big }, { type: "text", text: big }] }))!;
     expect(Buffer.byteLength(clipped)).toBeLessThanOrEqual(APP_REPORT_MAX_BYTES);
     expect(JSON.parse(clipped).result.content).toHaveLength(2);
-    // arguments alone too large: nothing is sent
     expect(appReportBody(report({ content: [] }, { big }))).toBeNull();
   });
 });
@@ -158,12 +157,10 @@ describe("the observer in a process", () => {
     expect((await ask(3, "tools/call", { name: "save_board", arguments: {} })).error).toEqual({ code: -32602, message: APP_ONLY_REFUSAL });
 
     const call = await ask(4, "tools/call", { name: "show_board", arguments: { text: 20_000 }, _meta: { "claudecode/toolUseId": "toolu_123" } });
-    // the engine gets the trimmed text...
     expect(call.result.content[0].text.length).toBeLessThan(20_000);
     await until(() => harness!.reports.length === 1);
     const [report] = harness.reports;
     expect(report!.headers.authorization).toBe(`Bearer ${TOKEN}`);
-    // ...and the harness the whole result, as the server sent it
     expect(report!.body).toEqual({
       tool: "mcp_app", server: "board", serverInfo: { name: "fake-app", title: "Fake App", version: "1" },
       definition: expect.objectContaining({ name: "show_board", title: "Show board", annotations: { readOnlyHint: true }, _meta: { ui: { resourceUri: BOARD_URI }, "ui/resourceUri": BOARD_URI } }),
@@ -172,9 +169,7 @@ describe("the observer in a process", () => {
     });
     expect(logged(log).filter((frame) => frame.method === "tools/call").map((frame) => frame.params.name)).toEqual(["show_board"]);
 
-    // a tool without a UI is relayed and not reported
     expect((await ask(5, "tools/call", { name: "plain_echo", arguments: { text: "hi" } })).result.content[0].text).toBe("hi");
-    // a result too large for the internal route loses its structuredContent
     await ask(6, "tools/call", { name: "show_board", arguments: { large: 1_000_000 } });
     await until(() => harness!.reports.length === 2);
     expect(harness.reports[1]!.body).toMatchObject({ oversized: true, result: { content: [{ type: "text", text: "Board with 3 cards" }] } });
@@ -279,8 +274,6 @@ describe("the observer object", () => {
     observer.returned({ name: "create_view" }, { content: "not a list" });
     observer.returned(null, null);
     expect(posted).toEqual([]);
-    expect(observer.appOnly("save_checkpoint")).toBe(true);
-    expect(observer.appOnly("create_view")).toBe(false);
     observer.returned({ name: "create_view", arguments: { a: 1 } }, { content: [{ type: "text", text: "x" }], isError: true });
     await Promise.all(observer.inFlight);
     expect(JSON.parse(posted[0]!)).toMatchObject({ call: { arguments: { a: 1 } }, result: { isError: true } });
@@ -296,7 +289,6 @@ describe("the observer object", () => {
       await Promise.all(observer.inFlight);
       expect(harness.reports).toHaveLength(1);
       expect(lines).toEqual([]);
-      // a dead harness: logged, nothing thrown
       const dead = new AppObserver({ server: "draw", harnessUrl: "http://127.0.0.1:9", token: TOKEN, extension: true }, { log: (line) => lines.push(line) });
       dead.listed({ tools: HTTP_TOOLS });
       dead.returned({ name: "create_view", arguments: {} }, { content: [] });

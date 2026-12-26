@@ -28,7 +28,6 @@ async function setup() {
     return value;
   };
   const bot = (await runControlTako(["new-bot", "--name", "Inbox bot", "--url", url]) as any).bot;
-  // Each launch writes where the test can find its permission broker.
   const wrapper = join(dataDir, "claude-dumping.mjs");
   writeFileSync(wrapper, [
     "#!/usr/bin/env node",
@@ -79,14 +78,12 @@ it("waits for the person, tells them at once, and stops saying nobody answered t
   expect(card).toMatchObject({ card: { requestType: "permission" } });
   expect(card.automation).toBeUndefined();
 
-  // Nobody answers: the broker's own deadline passes.
   writeFileSync(join(dataDir, "expire-approvals"), "");
   const stopped = "Stopped: nobody answered the approval to use find_app_actions";
   await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "failed", error: stopped });
   await expect.poll(notified, { timeout: hostTimeout(15_000) }).toContainEqual(expect.objectContaining({ kind: "routine-failed", body: `Inbox brief: ${stopped}` }));
   await expect.poll(async () => (await chat()).find((message) => message.id === card.id)?.card?.answered, { timeout: hostTimeout(15_000) }).toBeTruthy();
   await expect.poll(async () => (await api("GET", "/api/bots")).bots.find((candidate: any) => candidate.id === bot.id)?.busy, { timeout: hostTimeout(15_000) }).toBe(false);
-  // the run ran in the bot's own chat, so its one failure line lands there too, once that chat is free
   await expect.poll(async () => (await chat()).filter((message) => message.automation), { timeout: hostTimeout(15_000) })
     .toEqual([expect.objectContaining({ text: `This run didn't finish: ${stopped}`, automation: expect.objectContaining({ failed: true }) })]);
 }, hostTimeout(90_000));

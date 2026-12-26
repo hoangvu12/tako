@@ -1,7 +1,6 @@
 import { AUTHORITY, appEventWho, fromNote } from "./provenance-label.ts";
 import { defuse as defused } from "./records-block.ts";
 
-/** Event data in one run, as for a webhook delivery; and how many events one run takes before another starts. */
 const MAX_EVENT_CHARS = 48_000;
 const MAX_EVENTS_PER_RUN = 20;
 export const BLOCK_OPEN = "[UNTRUSTED APP EVENT DATA]";
@@ -34,7 +33,6 @@ export function eventPrompt(instructions: string, block: string): string {
   ].join("\n");
 }
 
-/** The run's prompt with one more event, or null once the run holds its share of events. */
 export function mergeEventBlock(prompt: string, block: string): string | null {
   const start = prompt.indexOf(BLOCK_OPEN);
   if (start === -1) return null;

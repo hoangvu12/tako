@@ -1,5 +1,3 @@
-// A server that "Add your VPS" installed runs on the VPS itself: its bots' VPS computers live on this machine's own
-// Docker (the install gave the service user the docker group, gVisor and the host fence), with no SSH in between.
 import { independentScreenExecArgs, isManagedScreenViewerPort, type IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import type { ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -7,13 +5,11 @@ import { createConnection, createServer, type AddressInfo, type Socket } from "n
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** The VPS alias that means this server's own Docker; only on a linked VPS, anywhere else it is an ordinary SSH alias. */
 export const THIS_SERVER_VPS = "this-server";
 
 const RECHECK_MS = 10_000;
 let known: { at: number; value: boolean } | null = null;
 
-/** TAKO_VPS_DOCKER=local forces it on, =ssh off; otherwise the link agent's tunnel file on Linux says so. */
 export function detectThisServerVps(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
@@ -24,7 +20,6 @@ export function detectThisServerVps(
   return existsSync(join(home, ".config", "tako-link", "tunnel.json"));
 }
 
-/** Rechecked every few seconds: the link step writes the tunnel file after the server first starts. */
 export function vpsIsThisServer(now = Date.now()): boolean {
   const forced = process.env.TAKO_VPS_DOCKER;
   if (forced === "local" || forced === "ssh") return forced === "local";
@@ -36,14 +31,12 @@ export function isThisServerVps(alias: string | null | undefined): boolean {
   return alias === THIS_SERVER_VPS && vpsIsThisServer();
 }
 
-/** One loopback port that reaches a container's noVNC: an SSH forward to a remote VPS, or a socket pipe on this one. */
 export interface ViewerLink {
   port: number;
   alive(): boolean;
   stop(): void;
 }
 
-/** This server's own Docker: the container's private bridge address is a hop away, so no SSH, just a pipe. */
 export async function forwardViewer(
   privateIp: string,
   dial: (() => Socket) | undefined = undefined,
@@ -139,7 +132,6 @@ export function relayAddressForAgentBrowser(url: string): string {
   return url.replace("127.0.0.1", process.platform === "win32" ? "localhost." : "0.0.0.0");
 }
 
-/** A loopback CDP address for the Chromium inside one box: every connection is piped through its own `docker exec`. */
 export async function boxChromeRelay(spawnRelay: () => ChildProcess, failed?: () => void): Promise<{ url: string; close: () => void }> {
   const sockets = new Set<Socket>();
   const server = createServer((client) => {

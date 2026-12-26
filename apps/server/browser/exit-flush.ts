@@ -19,7 +19,6 @@ export interface BrowsersFlushReply {
 }
 
 export interface BrowsersFlushDeps {
-  /** Quits every browser through its own close, which writes cookies to disk. */
   flush(final: boolean): Promise<void>;
   reply(message: BrowsersFlushReply): void;
   log?(line: string): void;
@@ -28,7 +27,6 @@ export interface BrowsersFlushDeps {
 export function createBrowsersFlush(deps: BrowsersFlushDeps) {
   let queue: Promise<unknown> = Promise.resolve();
 
-  /** True when `raw` was a flush request, answered once the browsers have quit or failed to. */
   function receive(raw: unknown): boolean {
     if (!raw || typeof raw !== "object") return false;
     const message = raw as Partial<BrowsersFlushRequest>;

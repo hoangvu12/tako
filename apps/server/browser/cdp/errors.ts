@@ -12,7 +12,6 @@ export class DriverError extends Error {
   }
 }
 
-/** An error the browser answered a command with. */
 export class CdpProtocolError extends Error {
   readonly method: string;
   readonly protocolCode: number | undefined;

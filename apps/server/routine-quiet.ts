@@ -9,8 +9,6 @@ const MAX_URL = 2_000;
 
 let freeRerun: (runId: string) => boolean = () => false;
 let limitSkip: (runId: string) => boolean = () => false;
-/** The runs re-run free after an update was rolled back, and those the weekly limit skipped
- * (apps/server/host/routine-quiet-host.ts): each marked on the strip. */
 export function useFreeReruns(isFree: (runId: string) => boolean, isSkipped: (runId: string) => boolean = () => false): void { freeRerun = isFree; limitSkip = isSkipped; }
 
 const MAX_COMMAND = 2_000;
@@ -35,7 +33,6 @@ function cleanEvent(value: unknown): RoutineAppEvent {
     ...(wordsWithin(filter, 200) ? { filter: wordsWithin(filter, 200) } : {}), ...(rows.length ? { shown: rows } : {}) };
 }
 
-/** A probe as asked for: undefined for none, an error for one that cannot be read. */
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
   const { kind, url, selector, command, post, access, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
@@ -69,7 +66,6 @@ export function cleanProbe(value: unknown): RoutineProbe | undefined {
 // Security: a script's output is outside text, so it never lands where the bot reads its own memory, personality or skills.
 const BOT_OWN = new Set(["memory.md", "memory", "soul.md", "skills"]);
 
-/** A path inside the bot's own folder, as given: relative, no `..`, no hidden first part, a plain file name at the end. */
 export function workspaceRelative(value: unknown): string {
   const path = typeof value === "string" ? value.trim().replace(/^\.\/+/, "") : "";
   const parts = path.split("/");
@@ -79,7 +75,6 @@ export function workspaceRelative(value: unknown): string {
   return path;
 }
 
-/** A probe as kept on disk; anything out of range is dropped. */
 export function loadProbe(value: unknown): RoutineProbe | undefined {
   try { return cleanProbe(value); } catch { return undefined; }
 }
@@ -101,8 +96,6 @@ export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" |
   if (!clean.checks) delete routine.ticks;
 }
 
-/** A check that started no run leaves a tick: "quiet" when it read everything and found nothing, "failed" when it could
- * not read. One that started a run leaves none: that run is the strip's entry. */
 function nextTicks(routine: Pick<Routine, "ticks">, result: { run?: unknown; trouble?: string; held?: true }, at: number): RoutineCheckTick[] | undefined {
   if (result.run || result.held) return routine.ticks;
   return [...(routine.ticks ?? []), { at, outcome: result.trouble ? "failed" as const : "quiet" as const }].slice(-STRIP_RUNS);
@@ -136,7 +129,6 @@ export function loadTicks(value: unknown): RoutineCheckTick[] | undefined {
   return ticks.length ? ticks : undefined;
 }
 
-/** The last seven outcomes, oldest first: finished runs (not tests) and the checks' ticks. */
 export function stripOf(runs: readonly RoutineRun[], routine: Pick<Routine, "id" | "ticks">): RoutineStripEntry[] {
   return runStrip(runs, routine, freeRerun, limitSkip);
 }

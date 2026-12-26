@@ -10,7 +10,6 @@ import { failedTurnRow } from "./failed-turn-row.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
 
-/** An expired ask must never become a fresh Allow/Deny card. */
 export async function deliverFullAccessApproval(
   adapter: Pick<ProviderAdapter, "respondToRequest" | "interruptTurn"> | undefined,
   threadId: string,
@@ -22,7 +21,6 @@ export async function deliverFullAccessApproval(
   try {
     return await adapter.respondToRequest(threadId, requestId, { behavior: "allow" });
   } catch {
-    // Some adapters ignore the native turn id, so recheck the owning generation before interrupting.
     if (turnId && isCurrent()) await adapter.interruptTurn(threadId, turnId).catch(() => {});
     return "failed";
   }
@@ -35,7 +33,6 @@ export function approvalModeForOrigin(mode: ApprovalMode, origin: { peerInitiate
   return mode;
 }
 
-/** Custom is a provider config of its own and is never compared. */
 const LEVEL_RANK: Partial<Record<ApprovalMode, number>> = { ask: 0, edits: 1, auto: 2, full: 3 };
 
 /** A Chief of Staff's level flows down: only a Chief's, only from the conversation it delegates from, only upward, and capped
@@ -48,7 +45,6 @@ export function delegatedApprovalMode(input: {
   recipientDriverKind: string | undefined;
 }): ApprovalMode | null {
   if (!input.senderIsChief || input.sameBot) return null;
-  // A Chief's Custom reads as Approve for me for a teammate, like any peer-started Custom turn.
   const sender = LEVEL_RANK[approvalModeForOrigin(input.senderMode, { peerInitiated: true })] ?? 0;
   const own = LEVEL_RANK[input.recipientMode];
   if (own === undefined) return null;
@@ -72,8 +68,6 @@ function bareToolName(tool: string): string {
   return tool.replace(/^mcp__[^_]+__/, "").toLowerCase();
 }
 
-/** The decision log's "which rule": `full-access` and `command-allowlist` are user grants, `web-search` Approve for me's own,
- * `native-approval` a card the provider's reviewer left, `explicit-approval-block` a sandbox widening only Full may answer. */
 export type AutoVerdictSource =
   | "full-access"
   | "command-allowlist"
@@ -88,7 +82,6 @@ export type AutoVerdictSource =
   | "no-grant";
 
 export interface AutoVerdict {
-  /** The chip text when the app answers, so an auto-approved action is never invisible; null when a human decides. */
   approve: string | null;
   source: AutoVerdictSource;
 }
@@ -99,6 +92,7 @@ export function autoVerdict(
   context?: {
     /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
     requiresExplicitApproval?: boolean;
+    needsCardAfterDecline?: boolean;
     /** Exact bot/provider/folder/command match against the person's saved rules. */
     commandAllowed?: boolean;
     /** Exact provider/server/tool/config match against a person's saved MCP read grant. */
@@ -112,6 +106,7 @@ export function autoVerdict(
   if (ASKS_A_PERSON.has(bareToolName(tool))) {
     return { approve: null, source: "no-grant" };
   }
+  if (context?.needsCardAfterDecline) return { approve: null, source: "outbound-guard" };
   // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
   if (mode === "full") return { approve: autoApprovalChip(tool, "full access"), source: "full-access" };
   if (context?.requiresExplicitApproval) return { approve: null, source: "explicit-approval-block" };
@@ -127,7 +122,6 @@ export function autoVerdict(
   return { approve: null, source: "no-grant" };
 }
 
-/** `unavailable` and `allowed-once` have no transcript row, so callers do not ask for one. */
 export function undeliveredApprovalTool(
   outcome: Exclude<RequestOutcome, "allowed-once" | "unavailable"> | "failed",
   source: AutoVerdictSource,

@@ -11,7 +11,6 @@ import { extractZipMember, readZipDirectory, safeArchivePath, type ZipMember } f
 export const ZIP_LIMITS = {
   entries: 2_000,
   unpackedBytes: 200 * 1024 * 1024,
-  /** Files named in the turn; the rest are counted and stay in the folder. */
   listed: 200,
 } as const;
 
@@ -24,7 +23,6 @@ const JUNK = /(?:^|\/)(?:__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 export interface UnpackedZip {
   folder: string;
   files: Array<{ path: string; bytes: number }>;
-  /** Entries left out: links, unsafe paths or duplicate names. */
   skipped: number;
 }
 
@@ -36,7 +34,6 @@ function kindOf(entry: ZipMember): "file" | "directory" | "other" {
   return type === 0 || type === UNIX_FILE ? "file" : "other";
 }
 
-/** The members to unpack, every one a plain file at a safe relative path; throws when the archive is too big. */
 export function plannedMembers(entries: readonly ZipMember[]): { members: ZipMember[]; skipped: number } {
   const members: ZipMember[] = [];
   const seen = new Set<string>();
@@ -69,7 +66,6 @@ async function readManifest(folder: string): Promise<UnpackedZip | null> {
   }
 }
 
-/** Unpacks an uploaded zip into `<cacheDir>/<upload name>-files` once; later turns read the kept list. */
 export async function unpackAttachedZip(zipPath: string, cacheDir: string): Promise<UnpackedZip> {
   const folder = join(cacheDir, `${basename(zipPath)}-files`);
   const kept = await readManifest(folder);
@@ -109,7 +105,6 @@ function size(bytes: number): string {
 
 const attribute = (value: string) => value.replace(/[&"<>\r\n]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** What the turn carries for an unpacked zip: the folder, then one line per file. */
 export function zipBlock(name: string, unpacked: UnpackedZip): string {
   const shown = unpacked.files.slice(0, ZIP_LIMITS.listed);
   const lines = shown.map((file) => `${file.path.replace(/[\r\n<>]/g, "_")} (${size(file.bytes)})`);

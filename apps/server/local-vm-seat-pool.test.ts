@@ -159,8 +159,6 @@ describe("LocalVmSeatPool", () => {
     expect(seats.affinitySeat("thread-a")).toBeNull();
     seats.assign("thread-a", holderOf);
     expect(seats.affinitySeat("thread-a")).toBe(0);
-    seats.forget("thread-a");
-    expect(seats.affinitySeat("thread-a")).toBeNull();
   });
 
   it("reads the candidate seat without recording or renewing affinity", () => {

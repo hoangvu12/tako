@@ -1,7 +1,4 @@
 // stdout is the MCP transport. Never log there.
-// The shell of the person's own computer for a bot whose engine has none of its own (the chat-completions engines):
-// run_command runs one command in the bot's working folder, find_files asks the system's own file index (Spotlight on
-// macOS, Windows Search on Windows). Every call reaches here only after the engine's approval flow allowed it.
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -17,7 +14,6 @@ export const HOST_SHELL_SERVER = "shell";
 export const HOST_SHELL_CWD_ENV = "TAKO_SHELL_CWD";
 export const HOST_SHELL_HIDDEN_ENV = "TAKO_SHELL_HIDDEN";
 export const HOST_SHELL_OUTPUT_ENV = "TAKO_SHELL_OUTPUT_DIR";
-/** Set by `tako serve` for the server it starts on the person's own computer. */
 export const SELF_HOSTED_ENV = "TAKO_SELF_HOSTED";
 
 const DEFAULT_SECONDS = 60;
@@ -41,7 +37,6 @@ const WINDOWS_SHELL = {
   example: "Get-ChildItem ~\\Downloads | Select-Object -First 50",
 };
 
-/** The shell's tools as this computer's platform runs them: the same on every turn on one computer. */
 export function hostShellTools(platform: NodeJS.Platform = process.platform) {
   const shell = platform === "win32" ? WINDOWS_SHELL : POSIX_SHELL;
   return [
@@ -107,7 +102,6 @@ function system32(env: NodeJS.ProcessEnv, ...path: string[]): string {
   return root ? win32.join(root, "System32", ...path) : path.at(-1)!;
 }
 
-/** PowerShell 7 when installed (on PATH or in its default folder), else the Windows PowerShell every Windows has. */
 function windowsPowerShell(env: NodeJS.ProcessEnv, exists: (path: string) => boolean): string {
   const programFiles = namedIn(env, "PROGRAMFILES");
   const candidates = [...(namedIn(env, "PATH") ?? "").split(";").filter(Boolean).map((dir) => win32.join(dir, "pwsh.exe")),
@@ -187,8 +181,6 @@ export function expandFolder(folder: unknown, home: string): string | undefined 
   return isAbsolute(expanded) ? resolve(expanded) : undefined;
 }
 
-/** One search a find_files call can run. An index search (Spotlight, Windows Search, locate) that answers with nothing
- * hands over to the walk after it, as one that could not run does; a walk's answer is final. */
 export interface FindStep { file: string; args: string[]; env?: Record<string, string>; index?: true }
 
 const WALK_DEPTH = "8";
@@ -205,7 +197,6 @@ function walkInvocation(query: string, opts: { content: boolean; folder?: string
   return { file: "find", args: [...roots, "-maxdepth", WALK_DEPTH, "(", ...skipped, ")", "-prune", "-o", ...words.flatMap((word) => ["-iname", `*${word}*`]), "-print"] };
 }
 
-/** The searches, in order: the first that finds something answers. */
 export function findInvocations(query: string, opts: { content: boolean; folder?: string; limit: number; platform: NodeJS.Platform; home: string }): FindStep[] {
   if (opts.platform === "darwin") {
     return [
@@ -259,7 +250,6 @@ export async function findFiles(
     const exitMeansSearched = result.code === 1 || filesUnread;
     const answered = result.code === 0 || (!step.index && exitMeansSearched && !result.timedOut) || paths.length > 0;
     if (!answered) { failure = (result.stderr || (result.timedOut ? "the search ran past its time limit" : "the search could not run")).trim(); continue; }
-    // an index that only knows files outside the person's own folders (apps, other volumes) has not looked in theirs
     if (step.index && !folder && paths.length && !paths.some(inHome)) { elsewhere = paths; continue; }
     if (filesUnread || (step.file === "find" && result.code === 1)) unread = true;
     if (!paths.length) { empty = true; if (step.index) continue; if (!elsewhere.length) break; }
@@ -279,7 +269,6 @@ export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;
   remoteComputer: boolean; thisComputerRefused: boolean; guest: boolean; testRun: boolean;
-  /** Where the model runs (agents-bridge-switch modelPlace). */
   model: "hosted" | "loopback" | "network";
   platform: NodeJS.Platform;
   /** A person's own request or its continuation: not a routine, webhook or a teammate's hand-off. */

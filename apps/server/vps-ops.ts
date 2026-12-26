@@ -156,7 +156,6 @@ async function unitStatus(unit: string, command: typeof runOpsCommand): Promise<
   };
 }
 
-/** A local unix socket only: on a VPS install the server reaches Docker through its gate (DOCKER_HOST). */
 export function localDockerHost(env: Record<string, string | undefined> = process.env): string {
   const host = env.DOCKER_HOST ?? "";
   return /^unix:\/\/\/[\w./-]+$/.test(host) ? host : "unix:///var/run/docker.sock";

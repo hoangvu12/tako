@@ -275,7 +275,6 @@ describe("refresh", () => {
   it("never replaces a good cache with an empty, invalid, failed or oversized reply", async () => {
     const cacheText = JSON.stringify(doc(rawCatalog("cached", "c1"), NOW - 30 * HOUR));
     const cap = cacheText.length + 16;
-    // A valid catalog, padded past the cap: only the cap stops it.
     const big = JSON.stringify(rawCatalog("huge", "h1", { description: "p".repeat(cap) }));
     const stream = () => new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode(big)); controller.close(); } });
     const replies: Array<[string, () => Response]> = [

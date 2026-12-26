@@ -17,7 +17,6 @@ export interface EngineLimitsDeps {
   instances(): readonly EngineLimitInstance[];
   configs(): InstanceConfigMap;
   status(instanceId: string): ProviderSnapshot | undefined;
-  /** Never a forced refresh: a bot calling in a loop is served the same read. */
   load(accounts: PlanAccount[]): Promise<PlanUsageReport>;
   guestDriven(threadId: string): boolean;
 }

@@ -1,8 +1,5 @@
-// Routines due while the computer slept wait until it is back on the network. The desktop app says when the computer
-// goes to sleep, wakes, and sees the network again; until then the scheduler holds its due runs, then runs each once.
 import { z } from "zod";
 
-/** A wake whose "online" never comes (the app quit, a lost event) releases after this much time awake. */
 export const LOST_RESUME_MS = 10 * 60_000;
 
 export type WakeEvent = "suspend" | "resume" | "online";
@@ -10,7 +7,6 @@ export type WakeEvent = "suspend" | "resume" | "online";
 const wakeBody = z.object({ event: z.enum(["suspend", "resume", "online"]) }).strict();
 
 export interface WakeGateOptions {
-  /** The scheduler looks again: work held back may be due now. */
   onRelease(): void;
   log?(line: string): void;
   lostResumeMs?: number;
@@ -45,7 +41,6 @@ export class WakeGate {
     this.#lost.unref?.();
   }
 
-  /** POST /api/routines/wake: `{ event }` from the desktop app. */
   answer(body: unknown): { status: number; body: Record<string, unknown> } {
     const parsed = wakeBody.safeParse(body);
     if (!parsed.success) return { status: 400, body: { error: "event must be suspend, resume or online" } };

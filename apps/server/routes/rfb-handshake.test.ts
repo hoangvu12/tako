@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { joinViewer, openDesktop, readFrame, writeFrame } from "./rfb-handshake.ts";
 import { vncAuthResponse } from "./vnc-des.ts";
 
-/** Two connected ends: what one writes, the other reads. */
 function pair(): [Duplex, Duplex] {
   const ends: Duplex[] = [];
   for (let i = 0; i < 2; i++) {
@@ -15,7 +14,6 @@ function pair(): [Duplex, Duplex] {
   return [ends[0]!, ends[1]!];
 }
 
-/** Collects the payloads of the frames arriving at `end`. */
 function frames(end: Duplex) {
   let raw = Buffer.alloc(0);
   const seen: Array<{ opcode: number; payload: Buffer }> = [];

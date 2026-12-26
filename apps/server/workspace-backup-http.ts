@@ -72,7 +72,6 @@ export function createWorkspaceBackupRoutes(options: {
     if (artifact.kind !== "upload") { try { removeWorkspaceBackupJob(options.dataDir, id); } catch {} }
     artifacts.delete(id);
   }
-  // Reclaim only old app-named jobs, never safety copies or pending/committed recovery state.
   function reclaimAbandoned() {
     const root = join(options.dataDir, ".backups");
     if (!existsSync(root) || lstatSync(root).isSymbolicLink()) return;

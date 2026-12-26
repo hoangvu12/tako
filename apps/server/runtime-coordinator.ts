@@ -105,7 +105,6 @@ function announcingWrites(store: RuntimeStore, wrote: () => void): RuntimeStore 
     markDelivered: announced(store.markDelivered), prune: announced(store.prune) };
 }
 
-/** How often a request that joined another looks at it. */
 const JOIN_POLL_MS = 1_000;
 const JOINED_NOTE = "Another bot asked this a moment ago, so it was answered once, for both of you:";
 
@@ -118,7 +117,6 @@ export class RuntimeCoordinator implements Coordinator {
   private readonly legacyThreads: LegacyThreadResolver | undefined;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
-  /** The person's stops, remembered: which bots' work on which request they stopped, and when. */
   private readonly stops: Array<{ at: number; request: string; bots: Set<string> }> = [];
   private opened = false;
   private prunedAt: number | undefined;
@@ -243,6 +241,11 @@ export class RuntimeCoordinator implements Coordinator {
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean {
     this.ready();
     return this.runtime.change(id, change, inTurn);
+  }
+
+  changeNotRead(id: string, changeId: string): void {
+    this.ready();
+    this.runtime.changeNotRead(id, changeId);
   }
 
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string {
@@ -419,7 +422,6 @@ export class RuntimeCoordinator implements Coordinator {
     for (const n of this.live()) if (n.assignee.destination.threadId === threadId && n.cards?.includes(from)) this.runtime.followCard(n.id, from, to);
   }
 
-  /** Nothing can answer what this parked turn waits on any more. */
   releaseParked(id: string, reason: string): void {
     this.ready();
     if (this.store.get(id)?.status === "needs_input") this.runtime.cancel(id, reason);
@@ -696,7 +698,6 @@ export class RuntimeCoordinator implements Coordinator {
 
   private async joinAnswer(a: Assignment, firstId: string, signal: AbortSignal): Promise<RunResult | undefined> {
     this.log(`${a.id} joins ${firstId}: the same request to ${a.assignee.botId}`);
-    // One listener for the whole wait, however long the first takes.
     const stopped = new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
     for (;;) {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };

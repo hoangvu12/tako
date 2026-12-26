@@ -51,7 +51,6 @@ export function runScan(options: ScanOptions): ScanSummary {
   const queue = readQueueRecords(options.dataDir, sinceAt, now, who);
   const records: SentinelRecord[] = [...tools.records, ...turns.records, ...queue];
   const issues = readIssues(options.out);
-  // A fresh state beside existing issues restarts its cursors: only what follows the newest counted occurrence is new.
   const counted = state.lastScanAt === null && issues.size ? Math.max(...[...issues.values()].map((issue) => issue.lastAt)) : -Infinity;
   const detected: Observation[] = DETECTORS.flatMap((detector) => detector.detect(records, config));
   markCounted(state, detected.filter((o) => o.at <= counted));

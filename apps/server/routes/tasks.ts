@@ -115,7 +115,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
 
-    // Folders never own settings, transcripts or working directories; the "project" wire names stay.
     m = path.match(/^\/api\/bots\/([\w-]+)\/projects\/order$/);
     if (m && method === "PATCH") {
       const bot = store.bot(m[1]);
@@ -250,7 +249,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       readThreadNotifications(m[2], broadcast, auth);
       const wiredSwitch = wireBot(switched);
       const switchedSettings = { ...wiredSwitch, tasks: wiredSwitch.tasks ?? [] };
-      // "0": settings only; a positive page: that tail; omitted: the whole thread (search hits can be older than a page).
       const responseBot = requestedMessages === "0"
         ? switchedSettings
         : { ...switchedSettings, ...messagePage(switched.threadId, switchLimit) };

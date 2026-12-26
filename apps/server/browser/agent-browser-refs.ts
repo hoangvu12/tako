@@ -12,7 +12,6 @@ type Refs = Map<string, { role: string; name: string }>;
 interface Shot {
   args: Record<string, unknown>;
   refs: Refs;
-  /** Old ref to the engine's current one, while the engine's numbering is not the one the conversation read. */
   carried: Map<string, string> | null;
 }
 
@@ -20,11 +19,9 @@ export type SnapshotRpc = (args: Record<string, unknown>) => Promise<unknown>;
 
 const REF = /^\s*(?:@|ref=)?(e\d+)\s*$/u;
 const LINE = /^\s*- ([^\s"[\]]+)(?: "((?:[^"\\]|\\.)*)")?.*\[ref=(e\d+)\]/u;
-/** Calls after which the conversation's refs name nothing on the page it is on. */
 const RESETS = new Set(["agent_browser_back", "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new",
   "agent_browser_tab_switch", "agent_browser_tab_close", "agent_browser_close"]);
 
-/** The snapshot the runtime adds to an open's answer. */
 const OPEN_SNAPSHOT: Readonly<Record<string, unknown>> = { compact: true };
 
 const record = (value: unknown): Record<string, unknown> | null => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null);
@@ -34,7 +31,6 @@ function failed(result: unknown): boolean {
   return !shown || shown.isError === true;
 }
 
-/** The refs a snapshot (or an open, which carries one) printed, in their order. */
 export function refsOf(result: unknown): Refs | null {
   if (failed(result)) return null;
   const refs: Refs = new Map();
@@ -70,7 +66,6 @@ function groups(refs: Refs): Map<string, string[]> {
   return grouped;
 }
 
-/** Old refs to fresh ones by role, name and place among the same, only where the counts agree. */
 export function translateRefs(old: Refs, fresh: Refs): Map<string, string> {
   const now = groups(fresh);
   const map = new Map<string, string>();
@@ -91,7 +86,6 @@ export class CarriedRefs {
     return `${session}\u0000${threadId}`;
   }
 
-  /** After a call: a snapshot or an open is what the conversation now holds refs from; a page change leaves it none. */
   saw(session: string, threadId: string, tool: string, args: unknown, result: unknown): void {
     const key = this.#key(session, threadId);
     if (RESETS.has(tool) || (tool === "agent_browser_click" && record(args)?.newTab === true)) {
@@ -105,7 +99,6 @@ export class CarriedRefs {
     this.#shots.set(key, { args: tool === "agent_browser_open" ? OPEN_SNAPSHOT : { ...record(args) }, refs, carried: null });
   }
 
-  /** The engine cleared its refs by switching to this conversation's tab: snapshot again and map the old refs over. */
   async restore(session: string, threadId: string, snapshot: SnapshotRpc): Promise<void> {
     const shot = this.#shots.get(this.#key(session, threadId));
     if (!shot) return;
@@ -113,7 +106,6 @@ export class CarriedRefs {
     shot.carried = fresh ? translateRefs(shot.refs, fresh) : new Map();
   }
 
-  /** A call's arguments with an old ref swapped for the engine's current one; throws when the ref has no match now. */
   carry(session: string, threadId: string, params: unknown): unknown {
     const shot = this.#shots.get(this.#key(session, threadId));
     const args = record(record(params)?.arguments);

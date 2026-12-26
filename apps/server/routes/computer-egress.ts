@@ -1,8 +1,3 @@
-// "Route traffic through this computer" (apps/server/computer-egress.ts):
-//   GET  /api/computer/egress        the setting and the route new connections take now (EgressStatus)
-//   PUT  /api/computer/egress        {enabled} and/or {blockedSitesEnabled}: owner or admin only
-//   POST /api/computer/egress/agent  the link agent's report on this server; owner-trust loopback only, never a session,
-//                                    a tunnelled request or a shared server's bot shell
 import type { RequestAuth } from "../request-auth.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { parseEgressReport, type ComputerEgress } from "../computer-egress.ts";

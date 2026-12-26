@@ -4,7 +4,6 @@ import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { BotRecord } from "../store.ts";
 import { createDelegatedLevel, type DelegatedLevelDeps, type Hop } from "./delegated-level.ts";
 
-// Clive (a Chief) handed work to Ada, and Ada's turn hands work on: the chain is the hand-off nodes' parents.
 function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>, guest = new Set<string>(), outside = new Set<string>()) {
   const bots: Record<string, Partial<BotRecord>> = {
     clive: { id: "clive", name: "Clive", chiefOfStaff: true }, ada: { id: "ada", name: "Ada" }, bea: { id: "bea", name: "Bea" }, ola: { id: "ola", name: "Ola" },
@@ -60,7 +59,6 @@ describe("a Chief's level, every hop down", () => {
   it("gives the runtime the Chief conversation's level only when the target runs at what the chain brought down", () => {
     const lifted = world({ "clive:clive-chat": "auto" }, chain);
     expect(lifted.levelOf({ botId: "bea", threadId: "bea-work" }, chain["to-ada"])).toEqual({ level: "auto", chief: "auto", driverKind: "claudeAgent" });
-    // Already higher than the chain: the record says what runs, and no Chief level.
     expect(world({ "clive:clive-chat": "auto", bea: "full" }, chain).levelOf({ botId: "bea", threadId: "bea-work" }, chain["to-ada"]))
       .toEqual({ level: "full", driverKind: "claudeAgent" });
   });

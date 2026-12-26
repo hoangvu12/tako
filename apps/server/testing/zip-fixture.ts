@@ -7,7 +7,6 @@ export interface ZipFixtureMember {
   /** Unix mode bits, file type included (0o100755, 0o120777 for a symlink); omitted means a DOS-style entry. */
   mode?: number;
   method?: 0 | 8;
-  /** Overrides the uncompressed size the directory claims. */
   declaredBytes?: number;
 }
 

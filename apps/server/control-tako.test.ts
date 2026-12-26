@@ -80,7 +80,6 @@ describe("control-tako command mapping", () => {
       writeFileSync(join(app, "Google Chrome for Testing"), "");
       expect(installedChrome(dir, "darwin")).toBe(join(app, "Google Chrome for Testing"));
     } finally {
-      // synchronous removal is fine here: nothing spawned inside the directory
       void removeTempDir(dir);
     }
   });
@@ -156,9 +155,6 @@ describe("control-tako command mapping", () => {
   });
 
   it("maps the rewind that makes the harness rebuild instead of resume", async () => {
-    // `edit` is the composer rewind. It is the only mapped way to reach a
-    // replay path, which is what compaction needs to be observable at all,
-    // a cleanly resumed turn never compacts.
     const callTool = vi.fn(async (name: string, args: Record<string, unknown>) => ({ name, args }));
     const env = { TAKO_URL: "http://127.0.0.1:19999" };
     await expect(runControlTako(
@@ -334,8 +330,6 @@ describe("control-tako isolated verification loop", () => {
       expect(recorded[1].tool?.output).toBe("fixture command failed");
       expect(JSON.stringify(recorded)).not.toContain("fixture-secret");
       expect(JSON.stringify(recorded)).not.toContain("fixture-output-secret");
-      // Read only the fixture database: completed previews survive hydration
-      // from disk and are redacted before being persisted, not just in the UI.
       const db = new DatabaseSync(join(session.info.dataDir, "messages.db"), { readOnly: true });
       try {
         const rows = db.prepare("SELECT json FROM messages WHERE thread_id = ? AND kind = 'activity' ORDER BY rowid").all(created.bot.activeTaskId);

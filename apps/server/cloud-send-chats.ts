@@ -14,18 +14,14 @@ import type { RouteContext } from "./routes/table.ts";
 import type { BotRecord, Message, Store, TaskPatch, TaskRecord } from "./store.ts";
 
 export const CHAT_ROWS_PAGE = 300;
-/** A page's rows past its first, by their stored size: main sends a few pages per request, under CHATS_BODY_MAX. */
 export const CHAT_PAGE_BYTES = 2 * 1024 * 1024;
-/** A request may hold one row of any size the app keeps: rows always go whole. */
 export const CHATS_BODY_MAX = 64 * 1024 * 1024;
-/** A check of a move's chats asks about at most this many row ids of a conversation, and of its path, at a time. */
 export const VERIFY_IDS = 5_000;
 const PREFIX = "/api/cloud-send/chats";
 export const CHAT_ATTACHMENT = `${PREFIX}/attachment/`;
 
 export type ChatHead = { bot: string; threadId: string; last: number; lastId: string; busy: boolean };
 
-/** Every conversation with stored rows: its newest row, and whether a bot is answering in it now. */
 export function chatHeads(bots: readonly BotRecord[], heads = threadHeads()): ChatHead[] {
   const out: ChatHead[] = [];
   const seen = new Set<string>();
@@ -42,25 +38,14 @@ export function chatHeads(bots: readonly BotRecord[], heads = threadHeads()): Ch
   return out;
 }
 
-/**
- * A conversation's rows stored after `after`, oldest first. `after` counts only while its row is still `afterId`: a
- * deleted row's number can be given out again, so otherwise the conversation starts over (`restarted`), which adding by
- * id makes harmless. A legacy row without a parent takes the row before it.
- *
- * `path` is the conversation's active path, root first. A page never ends between a row of it and a row above it on it,
- * which an inserted row can be stored after, and `leaf` is the deepest row of it whose rows up from the root all are at or
- * before the page's end: where the conversation stands for whoever has every page up to this one.
- */
 export function threadRowsAfter(threadId: string, after: number, afterId: string | null, limit: number, maxBytes = Number.POSITIVE_INFINITY, path: readonly string[] = []):
   { rows: Message[]; leaf: string | null; last: number; lastId: string | null; more: boolean; restarted: boolean } {
   const numbers = threadRowNumbers(threadId);
   const held = after > 0 && afterId !== null && numbers.get(afterId) === after;
   const from = held ? after : 0;
   let found = threadRowsFrom(threadId, from, { limit: limit + 1 });
-  // A page holds at most `limit` rows and, past its first row, at most `maxBytes` of them.
   let kept = 0, bytes = 0;
   while (kept < Math.min(found.length, limit) && (kept === 0 || bytes + found[kept]!.bytes <= maxBytes)) bytes += found[kept++]!.bytes;
-  // The path's rows, each with the highest number among it and the path rows above it.
   const onPath: Array<{ id: string; at: number; highest: number }> = [];
   for (const id of path) {
     const at = numbers.get(id);
@@ -112,7 +97,6 @@ export function conversationSettings(store: Pick<ChatStore, "bot">, head: Pick<C
   return out;
 }
 
-/** Each stored attachment the conversations' rows name, with its size. */
 async function attachmentSizes(store: ChatStore, dataDir: string, heads: readonly ChatHead[]): Promise<Array<{ name: string; size: number }>> {
   const names = new Set<string>();
   for (const head of heads) for (const row of store.messagesFor(head.threadId)) for (const name of attachmentNames(row, dataDir)) names.add(name);
@@ -179,7 +163,6 @@ export interface CloudSendChatsDeps {
   /** A model this server runs, and an approval level it lets a conversation on that model have. */
   instanceExists?(id: string): boolean;
   approvalSupported?(selection: ModelSelection, mode: ApprovalMode): boolean;
-  /** A move of this one bot into a team: its conversations only. */
   bot?: string;
   /** This Cloud's owner's person key, as their lines here carry it: a bot moving into a team tells the team whose lines
    * become the mover's. */
@@ -189,7 +172,6 @@ export interface CloudSendChatsDeps {
 const botOf = (store: Pick<ChatStore, "bots">, threadId: string) =>
   store.bots.find((candidate) => candidate.threadId === threadId || (candidate.tasks ?? []).some((task) => task.threadId === threadId));
 
-/** A conversation's rows after a point, a page at a time, as main sends them on; null when no bot here has it. */
 export function chatPage({ store, dataDir }: CloudSendChatsDeps, threadId: string, after: number, afterId: string | null) {
   const bot = botOf(store, threadId);
   if (!bot || !Number.isSafeInteger(after) || after < 0) return null;
@@ -209,8 +191,6 @@ export function chatIds({ store }: CloudSendChatsDeps, threadId: string, from: n
     more: from + VERIFY_IDS < Math.max(rows.length, path.length) };
 }
 
-/** Whether `ids` appear in this order on `path` after the row `after` (from its start when null), and the last of them
- * found there. */
 export function inOrder(path: readonly string[], after: string | null, ids: readonly string[]): { holds: boolean; at: string | null } {
   let at = after === null ? 0 : path.indexOf(after) + 1;
   if (after !== null && at === 0) return { holds: false, at: null };
@@ -266,12 +246,10 @@ export function verifyChats(store: ChatStore, conversations: z.infer<typeof veri
   });
 }
 
-/** False when the path is not one of these routes. */
 export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, path, method, url, auth, json, readBody }: RouteContext): Promise<boolean> {
   if (path !== PREFIX && !path.startsWith(`${PREFIX}/`)) return false;
   res.setHeader("cache-control", "no-store");
   const { store } = deps;
-  // This computer's side: what each conversation has, and its rows after a point.
   if (path === PREFIX && method === "GET") {
     const heads = deps.bot ? chatHeads(store.bots.filter((bot) => bot.id === deps.bot)) : chatHeads(store.bots);
     json(res, 200, { v: 1, dataDir: deps.dataDir, ...(deps.bot && deps.ownerKey ? { owner: deps.ownerKey } : {}), conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),

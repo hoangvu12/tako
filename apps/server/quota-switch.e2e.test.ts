@@ -61,7 +61,6 @@ async function withQuotaFixture(
     evidence.push({ command: args, result });
     return result;
   };
-  /** A card answer as a client posts it, with the status it got. */
   const respond = async (threadId: string, body: unknown) => {
     const response = await fetch(`${url}/api/threads/${threadId}/respond`, {
       method: "POST", headers: { "content-type": "application/json", origin: url }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
@@ -86,7 +85,6 @@ async function withQuotaFixture(
         return instances.find((instance) => instance.instanceId === "codex")?.models.options.length > 0;
       }, { timeout: 30_000 }).toBe(true);
     }
-    // What the other AI was sent: the fake Claude logs each prompt; the fake Codex keeps its calls in one dump.
     const sent = () => {
       if (options.otherSignInOnly) return jsonLines(backupFile);
       try { return (JSON.parse(readFileSync(backupFile, "utf8")).calls as any[]).filter((call) => call.method === "turn/start"); } catch { return []; }
@@ -102,7 +100,6 @@ async function withQuotaFixture(
   }
 }
 
-/** A bot whose conversation runs on the limited engine, and the turn that meets the limit. */
 async function meetTheLimit(api: (method: string, path: string, body?: unknown) => Promise<any>, control: (...args: string[]) => Promise<any>, text: string, botPatch?: Record<string, unknown>, ends = "failed") {
   const { bot } = await control("new-bot", "--name", "Out of quota");
   const threadId = bot.activeTaskId as string;

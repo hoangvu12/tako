@@ -1,5 +1,3 @@
-// Webhook triggers a bot makes or changes from chat. Every change applies at once (Tako adds no confirmation
-// card of its own); the conversation gets a receipt card with Undo, which never carries the address.
 import { z } from "zod";
 
 import type { WebhookRequestCardData, WebhookRequestDefinition, WebhookRequestOperation, WebhookRequestSnapshot } from "../../packages/shared/webhook-request.ts";
@@ -94,7 +92,6 @@ function managerInput(definition: Partial<WebhookRequestDefinition>) {
   };
 }
 
-/** What the card and the tool result say the trigger does, credential-scrubbed. */
 export function webhookTriggerSentence(webhook: Pick<WebhookTrigger, "prompt" | "eventTypes">, botName: string): string {
   const instructions = redactSecretsInText(webhook.prompt).trim();
   const events = webhook.eventTypes?.length ? ` (only ${webhook.eventTypes.join(", ")})` : "";
@@ -140,7 +137,6 @@ export class WebhookRequestService {
     operation: unknown;
     from?: { botId: string; name: string; color: string };
     canCommit?: () => boolean;
-    /** run_now: the body the test delivery carries instead of a generic test event. */
     payload?: JsonValue;
   }): WebhookRequestResult {
     const parsed = operationSchema.safeParse(args.operation);

@@ -1,5 +1,3 @@
-// A bot at home works on another of the person's devices: two real servers over the device link, with a stand-in for the app
-// and for agent-desktop on each.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
