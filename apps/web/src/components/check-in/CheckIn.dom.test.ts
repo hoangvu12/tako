@@ -189,7 +189,7 @@ describe("the check-in's page", () => {
     const opened = [...document.querySelectorAll("dt")].map((name) => [name.textContent, [...name.nextElementSibling!.children].map((line) => line.textContent!.replace(/ at .*$/, ""))]);
     expect(opened).toEqual([
       ["Woke it", ["New in Gmail from Skyline Air", "You wrote to Planner", "A promise on your list is due in 2 days"]],
-      ["Read", ["Gmail, What I'm keeping track of, your chat with Planner, What it remembers"]],
+      ["Read", ["Gmail, What I'm keeping track of, Your chat with Planner, What it remembers"]],
       ["Refused", ["Send email in Gmail"]],
     ]);
     await press(lines()[1]!);

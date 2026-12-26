@@ -1527,7 +1527,7 @@
   "checkIn.woke.promise.today": "A promise on your list is due today",
   "checkIn.woke.promise.tomorrow": "A promise on your list is due tomorrow",
   "checkIn.woke.promise.days": "A promise on your list is due in {count} days",
-  "checkIn.read.chat": "your chat with {name}",
+  "checkIn.read.chat": "Your chat with {name}",
   "checkIn.read.nothing": "Nothing, no AI turn ran",
   "checkIn.refused.call": "{action} in {app}",
   "side.unsaved.title": "Close {name} without saving?",
