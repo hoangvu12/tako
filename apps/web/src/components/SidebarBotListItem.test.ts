@@ -161,7 +161,7 @@ describe("BotListItem", () => {
     expect(markup).not.toContain("](https://");
   });
 
-  it("marks the bot this window is on a call with by a green phone badge", () => {
+  it("marks the bot this window is on a call with on its row, and says so under its name", () => {
     expect(renderRow(bot())).not.toContain('data-testid="live-call-badge"');
 
     vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
@@ -170,6 +170,7 @@ describe("BotListItem", () => {
     const markup = renderRow(bot());
     expect(markup).toContain('data-testid="live-call-badge"');
     expect(markup).toContain('aria-label="On a call"');
+    expect(markup).toContain(">On a call<");
     expect(markup.indexOf('data-testid="live-call-badge"')).toBeGreaterThan(markup.indexOf(">Atlas<"));
     expect(renderRow(bot({ id: "other" }))).not.toContain('data-testid="live-call-badge"');
 

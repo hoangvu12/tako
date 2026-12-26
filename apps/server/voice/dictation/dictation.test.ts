@@ -80,7 +80,7 @@ function serviceNamed(id: DictationServiceId) {
   stops.push(() => removeTempDir(dir));
   return createDictationServices({
     ownServer: () => ({ url: `${standIn.url}/own/`, model: "" }), env: { TAKO_DICTATION_API: standIn.url },
-    hearing: { models, parakeet: models, engine: { transcribe: async () => standIn.script.shift() ?? "" } },
+    hearing: { models, engine: { transcribe: async () => standIn.script.shift() ?? "" } },
   }).find((one) => one.id === id)!;
 }
 

@@ -346,8 +346,6 @@ export const ACTION_LABELS = {
   "voice.local-prepare": [["voice.local.name", "voice.local.download"]],
   "voice.local-cancel": [["voice.local.name", "voice.key.cancel"]],
   "voice.local-remove": [["voice.local.name", "voice.local.remove"]],
-  "voice.hear-prepare": [["settings.voice.local.model", "settings.voice.local.download"]],
-  "voice.hear-remove": [["settings.voice.local.model", "settings.voice.local.remove"]],
   "live.end": ["call.live.hangUp"],
   "live.settings": [["voice.use.title", "voice.use.calls"], ["voice.use.title", "voice.use.dictation"], "voice.use.language", "call.live.readTyped", "call.live.idle"],
   "workspace.set-banner": { noControl: "the card with the banner is no longer opened" },

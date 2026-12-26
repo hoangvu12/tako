@@ -19,7 +19,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 
