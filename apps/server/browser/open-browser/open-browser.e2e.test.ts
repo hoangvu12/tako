@@ -277,7 +277,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
 
   it("shows where it presses on its page, and on that computer's screen only while the person has its tab in front", async () => {
     const bot = await botOnDesk("Mai");
-    const { use, end } = await startTurn(bot, "Look at the form");
+    const { use, end } = await startTurn(bot, "Point at the fields");
     await afterTheYes(bot, use("open", { url: `${origin}/form` }));
     const live = await openSse(`${home.url}/api/events`);
     const places = () => live.frames.filter((frame) => frame.kind === "computer-pointer" && frame.botId === bot.id);
