@@ -6,7 +6,7 @@ import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode } from "./languages.ts";
 import { modelToUse } from "./models.ts";
-import { askWithKey, closeSocket, jsonIn, openSocket, traceSince } from "./service-socket.ts";
+import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
 import { wordsWithin } from "./words.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
@@ -40,6 +40,7 @@ type ServerMessage = {
   role?: string;
   content?: string;
   code?: string;
+  description?: string;
   languages?: string[];
   functions?: Array<{ id?: string; name?: string; arguments?: string; client_side?: boolean }>;
 };
@@ -100,6 +101,8 @@ const mayBeAboutTheModel = (code: string | undefined, model: ListedModel): boole
 const refusalIn = (code: string | undefined, model: ListedModel): CallRefused => mayBeAboutTheModel(code, model)
   ? new ModelRefused("deepgram", "answering", model)
   : new CallRefused(code === "MAXIMUM_SESSION_LENGTH_REACHED" ? "expired" : code === "CLIENT_MESSAGE_TIMEOUT" ? "network" : "service", String(code ?? "error").replace(/\W/g, "").slice(0, 60));
+
+const logged = ({ type, role, code, description }: ServerMessage): string => ["in", type, role, code, description && withoutSecrets(description)].filter(Boolean).join(" ");
 
 class DeepgramLine implements CallLine {
   private readonly ws: WebSocket;
@@ -188,7 +191,7 @@ class DeepgramLine implements CallLine {
     if (binary) return this.receiveSound(data as Buffer);
     const message = jsonIn<ServerMessage>(data);
     if (!message) return;
-    if (message.type !== "LatencyReport") this.trace(`in ${message.type}${message.role ? ` ${message.role}` : ""}${message.code ? ` ${message.code}` : ""}`);
+    if (message.type !== "LatencyReport") this.trace(logged(message));
     switch (message.type) {
       case "UserStartedSpeaking": {
         const cut = this.turn;
@@ -346,7 +349,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
           onMessage: (data, binary, ws) => {
             const message = binary ? null : jsonIn<ServerMessage>(data);
             if (!message) return undefined;
-            log(`in ${message.type}${message.code ? ` ${message.code}` : ""}`);
+            log(logged(message));
             if (message.type === "Welcome") {
               log("out Settings");
               ws.send(JSON.stringify(settingsFor(input, voice, model)));

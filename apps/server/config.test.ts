@@ -1406,9 +1406,8 @@ describe("credential env narrowing", () => {
   });
 });
 
-describe("legacy feature flag migration", () => {
+describe("the settings file at startup", () => {
   const path = join(DATA_DIR, "config.json");
-  const readDisk = () => JSON.parse(readFileSync(path, "utf8"));
 
   beforeEach(() => {
     mkdirSync(DATA_DIR, { recursive: true });
@@ -1418,42 +1417,7 @@ describe("legacy feature flag migration", () => {
     rmSync(path, { force: true });
   });
 
-  it("carries a legacy skillRecorder opt-in over to skillAuthoring once, at startup", () => {
-    writeFileSync(path, JSON.stringify({ profile: { name: "Ada" }, features: { skillRecorder: true, browser: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ profile: { name: "Ada" }, features: { browser: false, skillAuthoring: true } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(true);
-    if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
-    const written = readFileSync(path, "utf8");
-    ensureDirs();
-    expect(readFileSync(path, "utf8")).toBe(written);
-  });
-
-  it("keeps a legacy opt-out off and removes the old key", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
-  });
-
-  it("lets an explicit skillAuthoring value win over the legacy key", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: true, skillAuthoring: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
-  });
-
-  it("treats a non-boolean legacy value as off and a null features block as absent", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: "yes" } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    const nulled = JSON.stringify({ features: null });
-    writeFileSync(path, nulled);
-    ensureDirs();
-    expect(readFileSync(path, "utf8")).toBe(nulled);
-  });
-
-  it("leaves a config without the legacy key untouched", () => {
+  it("leaves a config without retired settings untouched", () => {
     for (const disk of [{ profile: { name: "Ada" } }, { features: {} }, { features: { skillAuthoring: true } }]) {
       const raw = JSON.stringify(disk);
       writeFileSync(path, raw);

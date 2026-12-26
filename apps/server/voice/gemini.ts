@@ -1,7 +1,8 @@
 import type { RawData, WebSocket } from "ws";
 
+import { listVoices } from "../tts/gemini.ts";
 import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate } from "./contract.ts";
-import { FIRST_VOICES, geminiAnswering, geminiVoices, takesWordsAndEveryVoice } from "./gemini-lists.ts";
+import { geminiAnswering, takesWords } from "./gemini-models.ts";
 import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { modelToUse } from "./models.ts";
@@ -44,18 +45,17 @@ type ServerMessage = {
 };
 
 function setupFor(input: OpenCall, model: string) {
-  const spoken = codeForCall(GEMINI_LANGUAGES, input.language), larger = takesWordsAndEveryVoice(model), pause = PAUSES[input.pause];
-  const voice = larger || FIRST_VOICES.some(({ id }) => id === input.voice) ? input.voice : "";
+  const spoken = codeForCall(GEMINI_LANGUAGES, input.language), pause = PAUSES[input.pause];
   return { setup: {
     model: `models/${model}`,
     generationConfig: {
       responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || FIRST_VOICE } }, ...(spoken ? { languageCode: spoken } : {}) },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voice || FIRST_VOICE } }, ...(spoken ? { languageCode: spoken } : {}) },
     },
     systemInstruction: { parts: [{ text: briefOf(input) }] },
     tools: [{ functionDeclarations: [{ ...DELEGATE, behavior: "NON_BLOCKING" }, { ...END_CALL, behavior: "NON_BLOCKING" }] }],
     ...(pause ? { realtimeInputConfig: { automaticActivityDetection: pause } } : {}),
-    inputAudioTranscription: larger && input.words.length ? { customVocabulary: input.words } : {},
+    inputAudioTranscription: takesWords(model) && input.words.length ? { customVocabulary: input.words } : {},
     outputAudioTranscription: {},
     contextWindowCompression: { slidingWindow: {} },
   } };
@@ -186,10 +186,10 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
     models: { answering },
-    acts: ({ answering: model = recommended }) => ({ pause: true, words: takesWordsAndEveryVoice(model) }),
+    acts: ({ answering: model = recommended }) => ({ pause: true, words: takesWords(model) }),
     languages: () => GEMINI_LANGUAGES,
     speeds: () => ({ kind: "words" }),
-    voices: async (key, signal, { answering: model = recommended }) => takesWordsAndEveryVoice(model) ? geminiVoices(apiUrl, key, signal).catch(() => FIRST_VOICES) : FIRST_VOICES,
+    voices: async () => listVoices().map(({ id, label }) => ({ id, name: label })),
     checkKey: (key, signal) => askWithKey(`${apiUrl}/models/${recommended}`, { "x-goog-api-key": key }, signal, (status, body) => ({
       ok: false,
       reason: status === 401 || (status === 400 && /api.?key/i.test(body)) ? "refused" : status === 403 || status === 404 ? "no-access" : status === 429 ? "allowance" : "unexpected",

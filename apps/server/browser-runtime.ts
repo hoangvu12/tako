@@ -694,7 +694,7 @@ export class BrowserRuntime {
         const extra = call && stepState ? await this.steps!.after(call, result, stepState, phases.engineMs) : null;
         phases.stepsMs = (phases.stepsMs ?? 0) + performance.now() - afterStarted;
         beforeDispatch?.();
-        const shaped = shapeBrowserToolResult(result, { toolName, budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
+        const shaped = shapeBrowserToolResult(result, { budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
         const withSteps = extra?.parts.length && Array.isArray(shaped?.content) ? { ...shaped, content: [...shaped.content, ...extra.parts] } : shaped;
         const final = settled && Array.isArray(withSteps?.content) && (withSteps as { isError?: unknown }).isError !== true
           ? { ...withSteps, content: [{ type: "text", text: settled }, ...withSteps.content] } : withSteps;

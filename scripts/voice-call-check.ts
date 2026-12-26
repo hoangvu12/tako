@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 
 import { KOKORO_RATE, LocalVoiceEngine } from "../apps/server/local-voice/engine.ts";
 import { ModelStore } from "../apps/server/local-voice/models.ts";
@@ -18,14 +18,19 @@ import { STAND_IN_KEYS, VOICE_RATE, type Reaction, type ScriptedTurn, type Stand
 import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "../apps/server/voice/stand-in/gemini.ts";
-import type { ElevenLabsAgent, ElevenLabsAgentState } from "../packages/shared/voice-services.ts";
+import { SETTINGS_SENT } from "../apps/server/voice/stand-in/settings-sent.ts";
+import type { ElevenLabsAgent, ElevenLabsAgentState, ModelUse, RefusedModel, VoiceModels, VoiceServiceId, VoiceServiceStatus } from "../packages/shared/voice-services.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { callTap, type CallMark, type TurnSound, type VoiceSound } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, "natural-voice": { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
+const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, "natural-voice": { type: "string" }, ui: { type: "string" }, chrome: { type: "string" },
+  "answering-model": { type: "string" }, "voice-model": { type: "string" }, pause: { type: "string" }, words: { type: "string" }, refused: { type: "boolean", default: false } } });
+const picks = Object.entries({ answering: opts["answering-model"], voice: opts["voice-model"] }).filter((pick): pick is [ModelUse, string] => pick[1] !== undefined);
+const words = opts.words?.split(",").map((word) => word.trim()).filter(Boolean);
+if (opts.refused && !picks.length) throw new Error("--refused needs --answering-model or --voice-model");
 
-const SERVICES: Record<string, { keySetting: string; startStandIn(script: readonly ScriptedTurn[]): Promise<StandIn> }> = {
+const SERVICES: Partial<Record<VoiceServiceId, { keySetting: string; startStandIn(script: readonly ScriptedTurn[]): Promise<StandIn> }>> = {
   deepgram: { keySetting: "TAKO_DEEPGRAM_API_KEY", startStandIn: startDeepgramStandIn },
   gemini: { keySetting: "TAKO_GEMINI_API_KEY", startStandIn: startGeminiStandIn },
   elevenlabs: { keySetting: "TAKO_TTS_KEY", startStandIn: startElevenLabsStandIn },
@@ -46,7 +51,7 @@ const MAX_SILENCE_MS = 200, MAX_HEARD_ERROR_MS = 100, METER_ERROR_MS = 20, TIME_
 const key = opts.real ? process.env.TAKO_VOICE_REAL_KEY : STAND_IN_KEYS.good;
 delete process.env.TAKO_VOICE_REAL_KEY;
 if (!key) throw new Error("--real needs a key in TAKO_VOICE_REAL_KEY");
-const service = SERVICES[opts.service];
+const serviceId = opts.service as VoiceServiceId, service = SERVICES[serviceId];
 if (!service) throw new Error(`--service takes ${Object.keys(SERVICES).join(", ")}`);
 if (!opts.real) process.env.TAKO_TEST_SERVER_ENTRY = join(ROOT, "scripts/testing/server-on-this-computer-only.ts");
 const chromePath = opts.chrome ?? findChrome();
@@ -143,13 +148,13 @@ async function startServer(staticDir: string, addresses: NodeJS.ProcessEnv): Pro
 }
 
 async function askServer<Answer>(url: string, method: string, path: string, body?: object): Promise<Answer> {
-  const response = await fetch(`${url}/api/voice/elevenlabs/${path}`, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
-  if (!response.ok) throw new Error(`the server answered ${response.status} to ${method} ${path}`);
+  const response = await fetch(`${url}/api/voice/${path}`, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  if (!response.ok) throw new Error(`the server answered ${response.status} to ${method} ${path}: ${(await response.text()).slice(0, 300)}`);
   return await response.json() as Answer;
 }
 
 async function takoAgentsListed(url: string): Promise<string[]> {
-  const { agents, trouble } = await askServer<{ agents?: ElevenLabsAgent[]; trouble?: string }>(url, "GET", "agents");
+  const { agents, trouble } = await askServer<{ agents?: ElevenLabsAgent[]; trouble?: string }>(url, "GET", "elevenlabs/agents");
   if (!agents) throw new Error(`ElevenLabs did not list the account's agents: ${trouble}`);
   return agents.filter(({ name }) => name === AGENT_NAME).map(({ id }) => id);
 }
@@ -158,7 +163,7 @@ async function turnElevenLabsCallsOn(url: string): Promise<void> {
   if ((await takoAgentsListed(url)).length) throw new Error("this ElevenLabs account already has an agent named Tako, so nothing was made and no call was held");
   let made: string | undefined;
   cleanups.unshift(async () => {
-    const removed = await askServer<ElevenLabsAgentState>(url, "DELETE", "tako-agent").then(({ refused }) => refused?.reason, String);
+    const removed = await askServer<ElevenLabsAgentState>(url, "DELETE", "elevenlabs/tako-agent").then(({ refused }) => refused?.reason, String);
     let listed = [""];
     for (let look = 0; listed.length && look < 5; look += 1) {
       if (look) await sleep(2_000);
@@ -167,10 +172,42 @@ async function turnElevenLabsCallsOn(url: string): Promise<void> {
     if (removed || listed.length) throw new Error(`NOT EVERYTHING WAS REMOVED FROM THE ELEVENLABS ACCOUNT (${removed ?? "still listed"}). Remove by hand the agent ${[made, ...listed].filter(Boolean).join(", ")} and its tools delegate and end_call`);
     if (made) console.log(`${new Date().toISOString()} agent removed ${made}`);
   });
-  const { agent, refused } = await askServer<ElevenLabsAgentState>(url, "PUT", "agent", { whose: "tako" });
+  const { agent, refused } = await askServer<ElevenLabsAgentState>(url, "PUT", "elevenlabs/agent", { whose: "tako" });
   if (!agent) throw new Error(`ElevenLabs made no agent: ${refused?.reason}`);
   made = agent.id;
   console.log(`${new Date().toISOString()} agent made ${made}`);
+}
+
+interface Expected { models: Partial<Record<ModelUse, string>>; pause: boolean; words: readonly string[] }
+
+async function chooseSettings(url: string): Promise<Expected> {
+  const patch = { ...(picks.length ? { models: { [serviceId]: Object.fromEntries(picks) } } : {}), ...(opts.pause ? { pause: opts.pause } : {}), ...(words ? { words } : {}) };
+  if (Object.keys(patch).length) await askServer(url, "PATCH", "settings", patch);
+  const expected: Expected = { models: {}, pause: false, words: [] };
+  for (const [use, id] of picks) {
+    const list = await askServer<VoiceModels>(url, "GET", `services/${serviceId}/models/${use}`);
+    if (!("models" in list)) throw new Error(`the ${use} model is set in the agent`);
+    expected.models[use] = list.inUse;
+    console.log(`${use} model: picked ${id}, the call asks for ${list.inUse}${list.dropped ? " (the picked one is not in the service's list)" : ""}${list.trouble ? ` (the service's list could not be read: ${list.trouble})` : ""}`);
+    if (list.dropped) console.log(`its list: ${list.models.map((model) => model.id).join(", ")}`);
+  }
+  const { acts } = (await askServer<{ services: VoiceServiceStatus[] }>(url, "GET", "services")).services.find(({ id }) => id === serviceId)!;
+  if (opts.pause) console.log(`pause: ${opts.pause}${acts.pause ? "" : " (no effect here)"}`);
+  if (words) console.log(`words: ${words.length}${acts.wordsInCalls ? "" : " (no effect here)"}`);
+  return { ...expected, pause: acts.pause && opts.pause !== undefined && opts.pause !== "normal", words: acts.wordsInCalls ? words ?? [] : [] };
+}
+
+function settingsArrived(standIn: StandIn, expected: Expected): Array<[string, Outcome]> {
+  const call = standIn.calls.at(-1);
+  if (!call) return [["the service was sent the settings: it got no call", "FAIL"]];
+  const { model, voiceModel, pause, words: sent } = SETTINGS_SENT[serviceId](call, standIn);
+  const answering = String(model).replace("models/", "");
+  return [
+    ...(expected.models.answering ? [[`the service was asked for the answering model ${answering}`, outcome(answering === expected.models.answering)] as [string, Outcome]] : []),
+    ...(expected.models.voice ? [[`the service was asked for the voice model ${voiceModel}`, outcome(voiceModel === expected.models.voice)] as [string, Outcome]] : []),
+    ...(expected.pause ? [[`the service was sent the pause ${JSON.stringify(pause)}`, outcome(pause !== undefined && pause !== "normal")] as [string, Outcome]] : []),
+    ...(expected.words.length ? [[`the service was sent the words ${JSON.stringify(sent)}`, outcome(isDeepStrictEqual(sent, expected.words))] as [string, Outcome]] : []),
+  ];
 }
 
 function timesKeyWasWritten(): number {
@@ -179,6 +216,8 @@ function timesKeyWasWritten(): number {
 }
 
 const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
+
+const TROUBLE = 'document.querySelector("[data-call-trouble]")';
 
 interface ChatMessage { kind: string; role: string; at: number; via?: string; call?: unknown }
 
@@ -201,21 +240,21 @@ async function holdCall(url: string, talkOver: Buffer): Promise<{ marks: CallMar
   const button = (name: string) => `[...document.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith(${JSON.stringify(name)}))`;
   await until("a call button", button("Call "), 30);
   await page.evaluate(`${button("Call ")}.click()`);
-  await until("an open microphone", `callMarks.some(({ what }) => what === "microphone-open")`, 20);
-  await sleep(secondsOf(readFileSync(recording)) * 1000);
+  await until("an open microphone or a trouble", `callMarks.some(({ what }) => what === "microphone-open") || ${TROUBLE}`, 20);
+  const fails = await shows(TROUBLE, secondsOf(readFileSync(recording)));
   let talkOverAt: number | null = null;
-  if (await shows(`callMarks.some(({ what, at }) => what === "voice" && at > callMarks.findLast(({ what, loud }) => what === "person" && loud).at)`, ANSWER_WAIT_S)) {
+  if (!fails && await shows(`callMarks.some(({ what, at }) => what === "voice" && at > callMarks.findLast(({ what, loud }) => what === "person" && loud).at)`, ANSWER_WAIT_S)) {
     await sleep(TALK_OVER_AFTER_S * 1000);
     talkOverAt = Date.now();
     await page.evaluate(`sayIntoMicrophone(${JSON.stringify(talkOver.toString("base64"))})`);
     await sleep(secondsOf(talkOver) * 1000);
   }
-  await sleep(PAUSE_BEFORE_RESULT_S * 1000);
+  if (!fails) await sleep(PAUSE_BEFORE_RESULT_S * 1000);
   const answerDueAt = Date.now();
   writeFileSync(release, "");
-  await sleep(RESULT_S * 1000);
-  const trouble = await page.evaluate<string | null>(`document.querySelector("[data-call-trouble]")?.dataset.callTrouble ?? null`);
-  if (trouble) console.log(`the page shows trouble: ${trouble}`);
+  if (!fails) await sleep(RESULT_S * 1000);
+  const trouble = await page.evaluate<{ kind: string; text: string } | null>(`${TROUBLE} && { kind: ${TROUBLE}.dataset.callTrouble, text: ${TROUBLE}.innerText.replace(/\\s+/g, " ") }`);
+  if (trouble) console.log(`the page shows trouble: ${trouble.kind}: ${trouble.text}`);
   else await page.evaluate(`${button("Hang up")}.click()`);
   await sleep(1_500);
   const { bots: [bot] } = await (await fetch(`${url}/api/bots?messages=0`)).json() as { bots: Array<{ threadId: string }> };
@@ -226,10 +265,11 @@ async function holdCall(url: string, talkOver: Buffer): Promise<{ marks: CallMar
 function describe(mark: CallMark): string {
   switch (mark.what) {
     case "microphone-open": return "microphone open";
+    case "not-started": return `server: no call: ${JSON.stringify(mark.refusal)}`;
     case "person": return `microphone ${mark.loud ? "loud" : "quiet"}`;
     case "voice": return `voice audible for ${Math.round(mark.until - mark.at)} ms`;
     case "heard": return `told the server ${mark.ms} ms of ${mark.turn} were heard`;
-    case "frame": return `server: ${[mark.type, mark.turn, mark.who, mark.final && "final", mark.who === "person" && JSON.stringify(mark.text), mark.speaking !== undefined && (mark.speaking ? "started" : "stopped"), mark.trouble].filter(Boolean).join(" ")}`;
+    case "frame": return `server: ${[mark.type, mark.turn, mark.who, mark.final && "final", mark.who === "person" && JSON.stringify(mark.text), mark.speaking !== undefined && (mark.speaking ? "started" : "stopped"), mark.trouble, mark.refusedModel && JSON.stringify(mark.refusedModel)].filter(Boolean).join(" ")}`;
   }
 }
 
@@ -263,6 +303,11 @@ function answeredWhileWorking(marks: CallMark[], workFrom: number, workUntil: nu
 }
 
 type Outcome = "ok" | "FAIL" | "not tried";
+const outcome = (ok: boolean): Outcome => ok ? "ok" : "FAIL";
+
+function modelRefused(marks: CallMark[]): RefusedModel | undefined {
+  return marks.map((mark) => mark.what === "not-started" ? mark.refusal.refusedModel : mark.what === "frame" ? mark.refusedModel : undefined).find(Boolean);
+}
 
 function talkedOver(marks: CallMark[], talkOverAt: number | null): [string, Outcome] {
   const what = "the voice was talked over";
@@ -285,17 +330,23 @@ try {
   const page = opts.ui ?? await buildPage(join(work, "ui"));
   const standIn = opts.real ? null : await service.startStandIn([...LINES, TALK_OVER]);
   if (standIn) cleanups.unshift(() => standIn.stop());
+  if (opts.refused) for (const [, id] of picks) standIn?.listedButRefused.add(id);
   const url = await startServer(page, standIn?.env ?? {});
   if (opts.service === "elevenlabs") await turnElevenLabsCallsOn(url);
+  const expected = await chooseSettings(url);
   const { marks, sound, talkOverAt, answerDueAt, chat } = await holdCall(url, talkOver);
   marks.sort((a, b) => a.at - b.at);
-  const opened = marks.find(({ what }) => what === "microphone-open")!.at;
+  const opened = (marks.find(({ what }) => what === "microphone-open") ?? marks[0])!.at;
   console.log("\nThe page, from the microphone opening");
   for (const mark of marks) console.log(`+${Math.round(mark.at - opened)} ms ${describe(mark)}`);
 
   const heard = heardTurns(marks, sound);
-  const outcome = (ok: boolean): Outcome => ok ? "ok" : "FAIL";
-  const checks: Array<[string, Outcome]> = [
+  const refused = modelRefused(marks);
+  if (refused) console.log(`\n${serviceId} refused the ${refused.use} model ${refused.id} (${refused.name})`);
+  const checks: Array<[string, Outcome]> = opts.refused ? [
+    ["the call was refused and the picked model named", outcome(picks.some(([use, id]) => refused?.use === use && refused.id === id))],
+  ] : [
+    ...(standIn ? settingsArrived(standIn, expected) : []),
     ["the request is in the chat", outcome(chat.some(({ via }) => via === "call"))],
     ["the bot's answer is in the chat", outcome(chat.some(({ role, kind }) => role === "bot" && kind === "text"))],
     ["the call left its line in the chat", outcome(chat.some(({ call }) => call))],
@@ -309,7 +360,7 @@ try {
   ];
   console.log("\nChecks");
   for (const [what, result] of checks) console.log(`${result.padEnd(4)} ${what}`);
-  console.log(`Every check applies to ${opts.service}: each is taken at the page, after the service's own messages.`);
+  if (!opts.refused) console.log(`Every check of the sound applies to ${opts.service}: each is taken at the page, after the service's own messages.`);
   failed = checks.some(([, result]) => result === "FAIL");
 } catch (error) {
   console.error(String(error));

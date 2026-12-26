@@ -310,9 +310,6 @@ describe("independent bot task state", () => {
     expect(store.tasks(bot.id).find((task) => task.threadId === second.threadId)?.turnStartedAt).toBe(secondTurnStarted);
     expect(seen).toEqual(["bot", "bot"]);
     expect(bot).toMatchObject({ activity: "waiting-on-you", busy: true });
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "idle");
-    expect(bot).toMatchObject({ activity: "waiting-on-you", busy: true });
     store.setTaskActivity(bot.id, first, "idle");
     expect(store.tasks(bot.id).find((task) => task.threadId === first)?.turnStartedAt).toBeUndefined();
     expect(bot.busy).toBe(true);

@@ -37,7 +37,7 @@ export interface Opening<Line> {
 }
 
 /** Security: the service writes this text and could repeat the key or a signed address in it. */
-const withoutSecrets = (reason: string): string => reason.replace(/\S{16,}/g, "[…]");
+export const withoutSecrets = (reason: string): string => reason.replace(/\S{16,}/g, "[…]");
 
 export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: statusMeans = refusedBy, closedBy = () => "service" }: Opening<Line>): Promise<Line> {
   return new Promise<Line>((resolve, reject) => {

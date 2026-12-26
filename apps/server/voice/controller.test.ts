@@ -92,11 +92,11 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     patch: (m: Partial<Message> & { id: string }) => emit({ type: "message.patch", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     setActivity: async (next: CallActivity) => { activity = next; emit({ type: "bot", botId: "bot1" }); await settle(); },
     start: (input: Partial<Parameters<CallController["start"]>[0]> = {}) => controller.start({ auth: owner, ...BOT, client: "desktop", ...input }),
-    join: (auth = owner) => {
+    join: (auth = owner, callId = controller.current()!.callId) => {
       const frames: CallFrame[] = [];
       let sound = 0, closed = false;
       const page = { tell: (frame: CallFrame) => { frames.push(frame); }, sound: (pcm: Uint8Array) => { sound += pcm.length; }, close: () => { closed = true; } };
-      const joined = controller.soundOf(controller.current()!.callId, auth)?.(page);
+      const joined = controller.soundOf(callId, auth)?.(page);
       return { frames, call: joined!, joined: Boolean(joined), sound: () => sound, closed: () => closed };
     },
     hear: (text: string) => line().tell({ type: "person-words", turnId: `person-${++turns}`, text, final: true }),
@@ -208,6 +208,18 @@ describe("a call's start and end", () => {
     after.line().tell({ type: "closed", why: "service", refusedModel });
     expect(after.page.frames.at(-1)).toEqual({ type: "ended", trouble: "service", refusedModel });
     expect(after.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
+  });
+
+  it("tells a page that joins after the service ended the call why it ended, and no one else", async () => {
+    const refusedModel = { service: "elevenlabs", use: "voice", id: "eleven_v3_conversational", name: "Eleven v3 Conversational" } as const;
+    const t = setup();
+    await t.start();
+    const { callId } = t.controller.current()!;
+    t.line().tell({ type: "closed", why: "service", refusedModel });
+    expect(t.join(session("someone-else"), callId).joined).toBe(false);
+    const late = t.join(owner, callId);
+    expect(late.frames).toEqual([{ type: "ended", trouble: "service", refusedModel }]);
+    expect(late.closed()).toBe(true);
   });
 
   it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["network", "network", "connection-lost"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(

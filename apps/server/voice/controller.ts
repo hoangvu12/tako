@@ -170,12 +170,17 @@ const END_OF: Record<CloseReason, { reason: LiveEndReason; trouble?: CallTrouble
   service: { reason: "error", trouble: "service" },
 };
 
+const endedFrame = ({ trouble, refusedModel }: LiveCallState) => ({ type: "ended" as const, ...(trouble ? { trouble } : {}), ...(refusedModel ? { refusedModel } : {}) });
+
+const NOTHING_TO_CARRY: SoundCall = { sound: () => {}, heard: () => {}, gone: () => {} };
+
 const sameCaller = (a: RequestAuth, b: RequestAuth): boolean =>
   a.kind === "session" && b.kind === "session" ? a.session.id === b.session.id : a.kind === b.kind;
 
 export class CallController {
   private readonly deps: CallDeps;
   private call: Call | null = null;
+  private endedBeforeItsPage: Call | null = null;
   private readonly revokedDevices = new Set<string>();
 
   constructor(deps: CallDeps) {
@@ -236,8 +241,13 @@ export class CallController {
   }
 
   soundOf(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null {
-    const call = this.call;
-    if (!call?.line || call.state.callId !== callId || !sameCaller(call.auth, auth)) return null;
+    const call = [this.call, this.endedBeforeItsPage].find((one) => one?.state.callId === callId);
+    if (!call?.line || !sameCaller(call.auth, auth)) return null;
+    if (call.state.status === "ended") return (page) => {
+      page.tell(endedFrame(call.state));
+      page.close();
+      return NOTHING_TO_CARRY;
+    };
     return (page) => {
       call.page?.close();
       call.page = page;
@@ -361,8 +371,9 @@ export class CallController {
     call.unsubscribe?.();
     call.opening.abort();
     call.line?.close();
-    call.page?.tell({ type: "ended", ...(trouble ? { trouble } : {}), ...(refusedModel ? { refusedModel } : {}) });
+    call.page?.tell(endedFrame(call.state));
     call.page?.close();
+    this.endedBeforeItsPage = call.wentLive ? null : call;
     if (this.call === call) this.call = null;
     this.emit(call);
     this.writeRecord(call, reason);

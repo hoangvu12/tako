@@ -12,6 +12,7 @@ import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "./stand-in/gemini.ts";
 import { startOpenAiStandIn } from "./stand-in/openai.ts";
+import { SETTINGS_SENT } from "./stand-in/settings-sent.ts";
 import { startXaiStandIn } from "./stand-in/xai.ts";
 
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
@@ -273,35 +274,17 @@ describe("the language of a call", () => {
   });
 });
 
-const setUpOn = ({ account }: Awaited<ReturnType<typeof startElevenLabsStandIn>>) => [...account.agents.values()].at(-1)!.conversation_config;
-type Asked = (remote: Message, standIn: any) => Record<string, unknown>;
-const SENT: Record<VoiceServiceId, Asked> = {
-  deepgram: ({ received: [{ agent }] }) => {
-    const { eot_threshold, eot_timeout_ms, keyterms } = agent.listen.provider;
-    return { model: agent.think.provider.model, pause: eot_threshold && [eot_threshold, eot_timeout_ms], words: keyterms };
-  },
-  gemini: ({ received: [{ setup }] }) => {
-    const pause = setup.realtimeInputConfig?.automaticActivityDetection;
-    return { model: setup.model, pause: pause && [pause.endOfSpeechSensitivity, pause.silenceDurationMs], words: setup.inputAudioTranscription.customVocabulary };
-  },
-  elevenlabs: (_remote, standIn) => {
-    const { agent, turn, asr } = setUpOn(standIn);
-    return { model: agent.prompt.llm, pause: turn.turn_eagerness, words: asr.keywords };
-  },
-  openai: ({ session: { body } }) => ({ model: body.session.model, pause: body.session.speech_eagerness, words: undefined }),
-  xai: ({ asksFor, session }) => ({ model: asksFor, pause: undefined, words: session.audio.input.transcription.keyterms }),
-};
 const WORDS = ["Nguyễn", "Tako"];
 
 describe("the settings of a call", () => {
   it.each<[VoiceServiceId, Record<"asBefore" | "patient" | "eager", Record<string, unknown>>, string, string]>([
     ["deepgram", { asBefore: { model: "claude-haiku-5-5" }, patient: { pause: [0.9, 8_000], words: WORDS }, eager: { pause: [0.65, 3_000] } }, "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b"],
     ["gemini", { asBefore: { model: "models/gemini-live-1" }, patient: { pause: ["END_SENSITIVITY_LOW", 1_200], words: WORDS }, eager: { pause: ["END_SENSITIVITY_HIGH", 500] } }, "gemini-4-live", "models/gemini-4-live"],
-    ["elevenlabs", { asBefore: { model: "glm-52", pause: "normal", words: [] }, patient: { pause: "patient", words: WORDS }, eager: { pause: "eager" } }, "claude-sonnet-5-5", "claude-sonnet-5-5"],
+    ["elevenlabs", { asBefore: { model: "glm-52", voiceModel: "eleven_v4_turbo", pause: "normal", words: [] }, patient: { voiceModel: "eleven_v4_turbo", pause: "patient", words: WORDS }, eager: { pause: "eager" } }, "claude-sonnet-5-5", "claude-sonnet-5-5"],
     ["openai", { asBefore: { model: "gpt-live-1.2" }, patient: { pause: "low" }, eager: { pause: "high" } }, "gpt-live-1.1", "gpt-live-1.1"],
     ["xai", { asBefore: { model: "grok-voice-latest" }, patient: { words: WORDS }, eager: {} }, "grok-voice-3.0", "grok-voice-3.0"],
   ])("reach %s as its own, and change nothing while none is chosen", async (id, { asBefore, patient, eager }, model, modelSent) => {
-    const { standIn, service } = await kits[id](), sent = async (more: Partial<OpenCall>) => SENT[id]((await call({ standIn, service }, more)).remote, standIn);
+    const { standIn, service } = await kits[id](), sent = async (more: Partial<OpenCall>) => SETTINGS_SENT[id]((await call({ standIn, service }, more)).remote, standIn);
     expect(await sent({})).toEqual({ pause: undefined, words: undefined, ...asBefore });
     expect(await sent({ pause: "patient", words: WORDS, picks: { answering: model } })).toEqual({ pause: undefined, words: undefined, ...patient, model: modelSent });
     expect(await sent({ pause: "eager" })).toMatchObject({ ...eager, model: asBefore.model });
@@ -311,7 +294,7 @@ describe("the settings of a call", () => {
   it.each(VOICE_SERVICE_IDS)("start %s with the recommended model once the picked one is no longer in its list", async (id) => {
     const { standIn, service } = await kits[id]();
     const { remote } = await call({ standIn, service }, { picks: { answering: "a-model-of-last-year" } });
-    expect(String(SENT[id](remote, standIn).model)).toContain(service.models.answering!.recommended.id);
+    expect(String(SETTINGS_SENT[id](remote, standIn).model)).toContain(service.models.answering!.recommended.id);
   });
 
   it.each([
@@ -342,32 +325,22 @@ describe("the settings of a call", () => {
     expect(theirs.acts({})).toEqual({ pause: false, words: false });
   });
 
-  it("ask a smaller Gemini model for no words and no voice it does not have", async () => {
+  it("ask a smaller Gemini model for no words", async () => {
     const { standIn, service } = await kits.gemini(), picks = { answering: "gemini-3.8-live" };
-    const { remote } = await call({ standIn, service }, { picks, voice: "Linh", words: WORDS });
+    const { remote } = await call({ standIn, service }, { picks, words: WORDS });
     const [{ setup }] = remote.received as [Message];
-    expect([setup.model, setup.inputAudioTranscription, setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName]).toEqual(["models/gemini-3.8-live", {}, "Zephyr"]);
+    expect([setup.model, setup.inputAudioTranscription]).toEqual(["models/gemini-3.8-live", {}]);
     expect(service.acts(picks)).toEqual({ pause: true, words: false });
-    expect(await service.voices(STAND_IN_KEYS.good, AbortSignal.timeout(5_000), picks)).toHaveLength(30);
   });
 
   it("send Grok no more words than it takes", async () => {
     const { standIn, service } = await kits.xai(), words = Array.from({ length: 120 }, (_, at) => `word ${at}`);
     const { remote } = await call({ standIn, service }, { words });
-    expect(SENT.xai(remote, standIn).words).toEqual(words.slice(0, 100));
+    expect(SETTINGS_SENT.xai(remote, standIn).words).toEqual(words.slice(0, 100));
   });
 });
 
 describe("what one service does on its own", () => {
-  it("Gemini offers every voice it lists after the first thirty, and those thirty alone when its list cannot be read", async () => {
-    const { standIn, service } = await kits.gemini(), voices = () => service.voices(STAND_IN_KEYS.good, AbortSignal.timeout(5_000), {});
-    const all = await voices();
-    expect(all[0]).toEqual({ id: "Zephyr", name: "Zephyr" });
-    expect(all.slice(30)).toEqual([{ id: "Fola", name: "Fola", line: "Warm, Friendly", languages: ["en-NG"] }, { id: "Linh", name: "Linh", languages: ["vi"] }]);
-    standIn.answerGoodKeyWith(402);
-    expect(await voices()).toEqual(all.slice(0, 30));
-  });
-
   it("Gemini's end of a turn that was cut is not taken for the person's", async () => {
     const standIn = await using(startGeminiStandIn());
     const { remote, events, of, sees } = await call({ standIn, service: serviceAt("gemini", standIn) });
@@ -438,7 +411,7 @@ describe("what one service does on its own", () => {
 
   it("ElevenLabs gives each voice the sample it publishes, and a voice without one none", async () => {
     const { service } = await elevenLabsWithItsAgent();
-    expect(await service.voices(STAND_IN_KEYS.good, AbortSignal.timeout(5_000), {})).toEqual([
+    expect(await service.voices(STAND_IN_KEYS.good, AbortSignal.timeout(5_000))).toEqual([
       { id: "rachel", name: "Rachel", sampleUrl: "https://storage.googleapis.com/eleven-public-prod/rachel.mp3" },
       { id: "adam", name: "Adam" },
     ]);

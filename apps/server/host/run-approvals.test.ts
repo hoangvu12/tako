@@ -19,7 +19,7 @@ function world(status: RoutineRun["status"] | null = "waiting") {
   let now = Date.now();
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
   const bot = store.createBot({ name: "Pepper" }), teammate = store.createBot({ name: "Olive" });
-  const bus: ApprovalBus = { store, broadcast: () => {} };
+  const bus: ApprovalBus = { store };
   const approvals = createRunApprovals({ store, now: () => now, denyEngineAsk: () => {},
     runs: () => status ? [{ threadId: bot.threadId, status }] : [],
     denyOwnAsk: (requestId) => resolvePeerComms(bus, requestId, "deny") || resolveAskFirst(requestId, "deny") });

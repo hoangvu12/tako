@@ -75,7 +75,7 @@ export function createXPageProvider(options: HttpOptions = {}): XProvider {
       if (!input.replies) return { post };
       const thread = answers.map((answer) => at(answer, "data", "threaded_conversation_with_injections_v2")).find((one) => one !== undefined);
       const replies = timelinePosts(thread).filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id));
-      return withReplies(post, replies, true);
+      return withReplies(post, replies);
     },
   };
 }

@@ -1,7 +1,7 @@
 import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
-import { closeSocket } from "./service-socket.ts";
+import { closeSocket, withoutSecrets } from "./service-socket.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
 
@@ -184,6 +184,7 @@ export abstract class RelayLine implements CallLine {
     if (this.pause) clearTimeout(this.pause);
     this.settlePerson();
     this.over = true;
+    if (!this.closing) this.log(`closed ${code} ${withoutSecrets(reason)}`.trimEnd());
     const cause = this.closing ? "done" : this.failure?.why ?? this.closedBy(code, reason);
     if (cause instanceof ModelRefused) return this.on({ type: "closed", why: cause.why, detail: cause.message, refusedModel: cause.model });
     this.on({ type: "closed", why: cause, ...(cause === "done" ? {} : { detail: this.failure?.detail ?? `closed ${code}` }) });
