@@ -4628,6 +4628,7 @@ function mountOwnDevice(owner: TurnOwner, botId: string, modelCanUse: boolean) {
   return computerServer(botId, owner);
 }
 const chosenDevice = (botId: string, threadId: string) => computers.threadComputers.deviceId(botId, threadId);
+const deviceName = (deviceId: string) => deviceLink.devices().find(({ id }) => id === deviceId)?.name ?? "that computer";
 const deviceInUse = (botId: string, threadId: string) => deviceLink.devices().find(({ id }) => id === (chosenDevice(botId, threadId) ?? deviceLink.id));
 const placeName = (surface: Surface, botId: string, threadId: string) => (surface === "local" ? deviceInUse(botId, threadId)?.name : surface === "cloud" ? computers.threadComputers.cloudName(botId, threadId) : undefined) ?? surfaceLabel(surface);
 /** Security: a call is checked against the setting as it is now, whatever its turn started with. */
@@ -8709,7 +8710,9 @@ const checkPageDeps: Parameters<typeof readHumanCheckPage>[1] = { boxChrome: (bo
   return browser ? (await loginInput(browser.session, browser.spec, browser.env).engine(["eval", expression]))?.result : null;
 } };
 
-const { requestSignIn } = createSignInRequests({ store, connectorThread, signInPlace, threadLanguage, followCard: (threadId, from, to) => coordinator.followCard(threadId, from, to),
+const { requestSignIn } = createSignInRequests({ store, connectorThread, signInPlace,
+  computerInUse: (botId, threadId) => { const deviceId = chosenDevice(botId, threadId) ?? deviceLink.id; return { deviceId, name: deviceName(deviceId) }; },
+  threadLanguage, followCard: (threadId, from, to) => coordinator.followCard(threadId, from, to),
   computerControl, signInControlKey, watchCheck: (ref) => void humanCheckWatch.watch(ref),
   recoverCheck: (ref, { quick }) => {
     const at = { ...ref, messageId: "" };
@@ -9104,7 +9107,7 @@ const deviceControl = startDeviceControl({ link: deviceLink, app: computerApp(de
 const tabView = deviceTabView({ link: deviceLink, browser: deviceBrowser });
 const deviceComputers = createDeviceComputers({
   control: deviceControl,
-  nameOf: (deviceId) => deviceLink.devices().find((device) => device.id === deviceId)?.name ?? "that computer",
+  nameOf: deviceName,
   bot: (botId) => { const { id, name, color } = store.bot(botId)!; return { id, name, color: MASCOT_INK[color] }; },
   ask: (turn, computer) => askToUseComputer(approvalBus, store.bot(turn.botId)!, turn, computer),
   tellPerson: ({ threadId }, name, state) => { appLines.computerTrouble(threadId, name, state); },

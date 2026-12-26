@@ -34,3 +34,8 @@ export function useThisDeviceId(): string | undefined {
 export const hasWatchableScreen = (device: WireDevice): boolean => device.platform === "win32";
 
 export const canWatchScreens = (): boolean => Boolean(window.takoDesktop);
+
+export function useIsThisPc(deviceId: string | undefined): boolean {
+  const thisDevice = useThisDeviceId();
+  return canWatchScreens() && deviceId !== undefined && deviceId === thisDevice;
+}

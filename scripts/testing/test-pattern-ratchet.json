@@ -288,7 +288,7 @@
   "apps/web/src/components/SidebarThreadRow.test.ts": {"markup": 2, "fake": 1},
   "apps/web/src/components/SidebarTiles.test.ts": {"markup": 4, "fake": 1},
   "apps/web/src/components/SidebarWorkingStep.test.ts": {"fake": 1},
-  "apps/web/src/components/SignInRequestCard.test.ts": {"markup": 1, "fake": 4},
+  "apps/web/src/components/SignInRequestCard.test.ts": {"markup": 1, "fake": 3},
   "apps/web/src/components/TalkingStyleRow.test.ts": {"fake": 2},
   "apps/web/src/components/TeamLibraryPanel.dom.test.ts": {"fake": 4},
   "apps/web/src/components/TextFilePreview.test.ts": {"markup": 2},
