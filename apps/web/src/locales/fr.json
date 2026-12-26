@@ -1534,7 +1534,6 @@
   "storage.scratch.hint": "Fichiers jetables des chats sur cet ordinateur, vidés quand un chat est terminé",
   "settings.voice.engine": "Ce qui écoute",
   "settings.voice.realtimeHint": "Désactivé : ils s'affichent quand tu fais une pause.",
-  "settings.voice.local.unavailable": "Cet ordinateur ne peut pas exécuter de modèle vocal. Choisis autre chose.",
   "common.close": "Fermer",
   "settings.rows.more": "Plus",
   "composer.failed.edit": "Modifier",

@@ -1535,7 +1535,6 @@
   "storage.scratch.hint": "इस कंप्यूटर की चैट की अस्थायी फ़ाइलें, चैट पूरी होने पर हटाई जाती हैं",
   "settings.voice.engine": "कौन सुनता है",
   "settings.voice.realtimeHint": "बंद होने पर, शब्द आपके रुकने के बाद दिखते हैं।",
-  "settings.voice.local.unavailable": "यह कंप्यूटर स्पीच मॉडल नहीं चला सकता, इसलिए कुछ और चुनें।",
   "composer.failed.edit": "बदलें",
   "composer.attach.photos": "फ़ोटो लाइब्रेरी",
   "composer.attach.camera": "फ़ोटो लें",
