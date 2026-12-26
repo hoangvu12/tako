@@ -161,24 +161,26 @@ describe("the check-in's page", () => {
       look("c", { kind: "quiet" }, { costUsd: 0.03 }),
       look("d", { kind: "skipped", why: "limit" }),
       look("e", { kind: "failed", error: "Gmail didn't answer" }, { costUsd: null }),
+      look("f", { kind: "skipped", why: "unanswered" }),
     ]);
     await openPage();
     expect(lines()).toHaveLength(3);
     expect(text()).toContain("$0.09 in 7 days");
-    await press("Show all 5");
+    await press("Show all 6");
     expect(lines().map((line) => line!.replace(/^.*?(AM|PM|\d)(?=[A-Z])/, ""))).toEqual([
       "Told you: your flight to SF is delayed$0.06",
       "Nothing changed, skipped$0.00",
       "Looked, nothing worth telling you$0.03",
       "Message limit reached, skipped$0.00",
       "Failed: Gmail didn't answer-",
+      "Waiting for your answer, skipped$0.00",
     ]);
   });
 
   it("opens a look on what woke it, what it read and what it was refused", async () => {
     kept = view(ON, [
       look("a", { kind: "told", about: "the deck is due", threadId: "tako-main", messageId: "m1" }, {
-        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: inDays(2) }],
+        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air <trips@skyline.example>", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: inDays(2) }],
         read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "memory" }],
         refused: [{ app: "Gmail", action: "Send email" }],
       }),
@@ -196,6 +198,23 @@ describe("the check-in's page", () => {
     expect([...document.querySelectorAll("dd")].map((one) => one.textContent)).toEqual(["Nothing, no AI turn ran"]);
   });
 
+  it("says no AI turn ran only for a look where none did", async () => {
+    kept = view(ON, [look("a", { kind: "quiet" }, { costUsd: 0.03 }), look("b", { kind: "skipped", why: "unanswered" })]);
+    await openPage();
+    const read = () => [...document.querySelectorAll("dd")].map((one) => one.textContent);
+    await press(lines()[0]!);
+    expect(read()).toEqual(["No apps, chats or memory"]);
+    await press(lines()[1]!);
+    expect(read()).toEqual(["Nothing, no AI turn ran"]);
+  });
+
+  it("names a sender by the address when the mail gives no name", async () => {
+    kept = view(ON, [look("a", { kind: "quiet" }, { wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "<ada@example.com>", at: now - HOUR }] })]);
+    await openPage();
+    await press(lines()[0]!);
+    expect(text()).toContain("New in Gmail from ada@example.com at");
+  });
+
   it("names the connected apps it reads, or says there are none yet", async () => {
     await openPage();
     expect(text()).toContain("Connected appsNone yet");
@@ -205,10 +224,10 @@ describe("the check-in's page", () => {
     expect(document.querySelector("[role=img][aria-label='gmail, slack']")).not.toBeNull();
   });
 
-  it("opens what the main bot remembers from What to tell me about", async () => {
+  it("opens what the main bot remembers in Settings, with the check-in still in front beside the chat", async () => {
     await openPage();
     await press("What to tell me about");
-    expect(state.settingsOpen).toBe(true);
-    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("bot");
+    expect(state).toMatchObject({ appSettingsOpen: true, appSettingsSection: "bots" });
+    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("checkIn");
   });
 });

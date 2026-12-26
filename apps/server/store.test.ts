@@ -592,12 +592,13 @@ describe("Store", () => {
     }
   });
 
-  it("dismisses an open options card when the user talks, and leaves live asks", () => {
+  it("dismisses the open welcome quiz when the user talks, and leaves live asks and offered jobs", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     const quiz = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
+      helperIntro: true,
       card: { title: "Quick question", subtitle: "", options: ["A", "B"] },
     });
     expect(quiz.card?.dismissed).toBeUndefined();
@@ -619,8 +620,14 @@ describe("Store", () => {
         tool: "Bash",
       },
     });
+    const offer = store.appendMessage(bot.threadId, {
+      role: "bot",
+      kind: "options",
+      card: { title: "Reply to Ada", subtitle: "", options: [], jobOffer: { offers: [{ id: "offer-1", state: "open", title: "Reply to Ada", reason: "She asked for Friday" }] } },
+    });
     store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "later" });
     expect(store.messagesFor(bot.threadId).find((m) => m.id === ask.id)?.card?.dismissed).toBeUndefined();
+    expect(new Store(selection).messagesFor(bot.threadId).find((m) => m.id === offer.id)?.card?.dismissed).toBeUndefined();
   });
 
   it("persists a structured question card with its origin and answer across restart", () => {
@@ -669,6 +676,7 @@ describe("Store", () => {
     const quiz = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
+      helperIntro: true,
       card: { title: "Quick question", subtitle: "", options: ["A", "B"] },
     });
     store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "still here" });
@@ -1292,6 +1300,7 @@ describe("Store", () => {
     const card = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
+      helperIntro: true,
       card: { title: "Quick question", subtitle: "", options: ["A", "B"] },
     });
 
@@ -1308,6 +1317,7 @@ describe("Store", () => {
     const card = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
+      helperIntro: true,
       card: { title: "Quick question", subtitle: "", options: ["A", "B"] },
     });
     const update = vi.spyOn(mdb, "updateMessage").mockImplementationOnce(() => {
@@ -1653,6 +1663,7 @@ describe("Store change stream", () => {
     const quiz = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
+      helperIntro: true,
       card: { title: "Quick question", subtitle: "", options: ["A", "B"] },
     });
     const events = record(store);

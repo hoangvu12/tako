@@ -13,6 +13,7 @@ const { BotOrderRow, NeedsYouTopRow } = await import("./AppSettingsRows");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
 const { setLocale } = await import("@/lib/i18n");
 const { PINNED_SECTION_ID, userSectionId } = await import("@/lib/sidebar-layout");
+const { setSidebarDensity } = await import("@/lib/sidebar-preferences");
 const { PHONE_LAYOUT } = await import("@/lib/use-media-query");
 
 const MINUTE = 60_000;
@@ -293,5 +294,19 @@ describe("a sidebar with no bot in it", () => {
     expect(empty()).not.toBeNull();
     change(() => [bot("scout", undefined, 1)]);
     expect(empty()).toBeNull();
+  });
+});
+
+describe("the list narrowed to pictures", () => {
+  afterEach(() => setSidebarDensity("comfortable"));
+
+  it("names the main bot, and the other one after it is replaced", () => {
+    setSidebarDensity("icons");
+    draw();
+    const mainBots = () => allRows().filter((id) => row(id).getAttribute("aria-label")!.includes("Main bot"));
+    expect(mainBots()).toEqual(["tako"]);
+    state = { ...state, config: { ...initialState.config!, mainBotId: "planner" } };
+    draw();
+    expect(mainBots()).toEqual(["planner"]);
   });
 });

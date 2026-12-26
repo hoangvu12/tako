@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 
+import { openBotSettings as openInSettings } from "@/lib/open-settings";
+import { phoneApp } from "@/lib/store-app";
 import type { Action, BotSettingsSection } from "@/state/store";
+import { isModalPage } from "./modals/panel-modal";
 import { isSimplePage, PAGES, resolveTarget, sectionTarget, type PageId, type PanelTarget, type SimplePageId } from "./page-registry";
 
 /**
@@ -57,8 +60,9 @@ export function linkTarget(section: BotSettingsSection, link: PanelLink | null):
   return ours?.anchor ? { ...sectionTarget(section), anchor: ours.anchor } : sectionTarget(section);
 }
 
-/** Opens a bot's panel on one of its pages, by default Bot settings, which is the Advanced tab: the sidebar's Bot Settings
- * item and search use it. */
+/** Opens one of a bot's pages, by default Bot settings, which is the Advanced tab of its panel. A page that Settings draws
+ * opens there and leaves the panel as it is; the phone has no Settings window, so there the panel opens it. */
 export function openBotSettingsPage(dispatch: (action: Action) => void, botId: string, page: SimplePageId = "settings"): void {
-  openBotSettings(dispatch, "overview", { botId, page });
+  if (isModalPage(page) && !phoneApp()) dispatch(openInSettings({ id: botId, row: page }));
+  else openBotSettings(dispatch, "overview", { botId, page });
 }

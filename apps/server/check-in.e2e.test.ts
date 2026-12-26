@@ -157,7 +157,7 @@ it("app news wakes a look that may only read: every change is refused and listed
 it("writes a second time only after an answer, which pressing Start on an offered job is, and never a third time on one day", async () => {
   inALook([tell("Second.", "Second")]);
   await write(planner, "Book a room.");
-  expect(await nextLook()).toMatchObject({ outcome: { kind: "skipped", why: "limit" }, costUsd: 0 });
+  expect(await nextLook()).toMatchObject({ outcome: { kind: "skipped", why: "unanswered" }, costUsd: 0 });
   const chat = await messages(main.threadId), card = chat.find((message) => message.card?.jobOffer), typed = chat.filter((message) => message.role === "user").length;
   expect(card.card.jobOffer.offers).toEqual([{ id: "offer-1", state: "open", title: "Reply to Ada", reason: "She asked for Friday" }]);
   const replies = (await said()).length;
@@ -179,6 +179,7 @@ it("stops a look at once when it is switched off, and starts no other", async ()
   await expect.poll(() => saved().running?.message?.about, { timeout: 20_000 }).toBe("Too late");
   expect(await api("PATCH", "/api/check-in", { enabled: false })).toMatchObject({ enabled: false });
   await expect.poll(async () => (await view()).looks[0]!.outcome, { timeout: 10_000 }).toEqual({ kind: "failed", error: "The check-in was turned off while it was looking." });
+  expect((await view()).looks[0]!.costUsd).toBeGreaterThan(0);
   expect(await said()).not.toContain("Too late.");
   expect(await threadsOfMain()).toEqual(before);
   const looks = (await view()).looks;
@@ -189,3 +190,29 @@ it("stops a look at once when it is switched off, and starts no other", async ()
   expect(existsSync(dump)).toBe(false);
   expect((await view()).looks).toEqual(looks);
 }, 90_000);
+
+it("ends a look that a restart cut off: nothing of it runs on, its message is not sent, and its line keeps what it read and cost", async () => {
+  await api("PATCH", "/api/check-in", { enabled: true });
+  await expect.poll(() => saved().startingPointsKnown, { timeout: 10_000 }).toBe(true);
+  inALook([{ name: "recall_memory", server: "agents", input: { query: "room" } }, tell("Never sent.", "Never sent"), { name: "Read", input: {}, hold: "idle" }]);
+  await write(planner, "Book the big room.");
+  const before = await threadsOfMain(), week = (await view()).weekUsd;
+  await restart((state) => { state.sent = []; });
+  await expect.poll(() => saved().running?.message?.about, { timeout: 20_000 }).toBe("Never sent");
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  rmSync(dump, { force: true });
+  await server.stop("SIGKILL");
+  await server.start();
+  await expect.poll(async () => (await view()).looks[0]!.outcome, { timeout: 20_000 }).toEqual({ kind: "failed", error: "Tako restarted during this check-in." });
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
+  expect(existsSync(dump)).toBe(false);
+  expect(await said()).not.toContain("Never sent.");
+  expect(await threadsOfMain()).toEqual(before);
+  const { looks, weekUsd } = await view();
+  expect(looks[0]!.read).toContainEqual({ kind: "memory" });
+  expect(looks[0]!.costUsd).toBeGreaterThan(0);
+  expect(weekUsd).toBeCloseTo(week + looks[0]!.costUsd!, 9);
+
+  inALook([]);
+  expect((await nextLook()).wokeBy).toContainEqual({ kind: "chat", botId: planner.id, name: "Planner", at: expect.any(Number) });
+}, 120_000);

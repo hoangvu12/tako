@@ -38,12 +38,12 @@ export type CheckInRead =
   | { kind: "promises" }
   | { kind: "memory" };
 
-/** `told`: `about` finishes "Told you: ". `skipped`: no AI turn ran; `limit` means today's messages are used up or the
- * first is unanswered, and what is new then still counts for the next look. */
+/** `told`: `about` finishes "Told you: ". `skipped`: no AI turn ran; `limit` means today's messages are used up and
+ * `unanswered` that the first one waits for an answer. What is new then still counts for the next look. */
 export type CheckInOutcome =
   | { kind: "told"; about: string; threadId: string; messageId: string }
   | { kind: "quiet" }
-  | { kind: "skipped"; why: "nothing-new" | "limit" }
+  | { kind: "skipped"; why: "nothing-new" | "limit" | "unanswered" }
   | { kind: "failed"; error: string }
   | { kind: "paused" };
 
@@ -56,7 +56,7 @@ export interface CheckInLook {
   wokeBy: CheckInWake[];
   read: CheckInRead[];
   outcome: CheckInOutcome;
-  /** 0 when no AI turn ran; null when the engine gave no price. */
+  /** 0 when no AI turn ran; an estimate from its tokens when the engine gave no price; null when neither is known. */
   costUsd: number | null;
   /** Calls refused because a look only reads, by the app's and the action's names. */
   refused: Array<{ app: string; action: string }>;

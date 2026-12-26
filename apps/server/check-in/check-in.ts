@@ -30,6 +30,8 @@ export interface CheckInDeps {
   news: News;
   looks: AllLookNotes;
   startTurn(botId: string, threadId: string, prompt: string, ended: (how: { ok: boolean; text: string }) => void): Promise<unknown>;
+  stopTurn(botId: string, threadId: string): Promise<void>;
+  forgetCutTurn(threadId: string, reason: string): void;
   carryIntoNextTurn(bot: BotRecord, threadId: string): void;
   notify(bot: BotRecord, threadId: string, text: string): void;
   postJobOffers: PostJobOffers;
@@ -56,6 +58,8 @@ export function createCheckIn(deps: CheckInDeps) {
   const dueAt = (): number => nextLookAt(state.slotsHandledUntil, now(), clock());
   const day = (at: number): string => localDate(at, deps.timeZone());
 
+  const mainThreadOf = (bot: BotRecord): string => deps.mainThread(bot.id) ?? bot.threadId;
+
   const answeredAt = (): number => Math.max(state.answeredAt, ...state.sent.map(({ threadId }) => {
     const bot = store.botByThread(threadId);
     return (bot && store.taskByThread(bot.id, threadId)?.askedAt) ?? 0;
@@ -77,7 +81,7 @@ export function createCheckIn(deps: CheckInDeps) {
   }
 
   function pause(bot: BotRecord, at: number): void {
-    const threadId = deps.mainThread(bot.id) ?? bot.threadId;
+    const threadId = mainThreadOf(bot);
     write(withoutTurn(bot, at, { kind: "paused" }), { enabled: false, pausedAt: at });
     say(bot, threadId, serverLine(deps.language(threadId), "server.checkIn.paused"));
     deps.changed("status");
@@ -87,7 +91,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   async function deliver({ text, about, offers }: CheckInMessageArgs, botId: string): Promise<CheckInOutcome> {
     for (;;) {
-      const bot = store.bot(botId), threadId = bot && (deps.mainThread(bot.id) ?? bot.threadId);
+      const bot = store.bot(botId), threadId = bot && mainThreadOf(bot);
       if (!bot || !threadId) return { kind: "failed", error: serverLine(undefined, "server.checkIn.botGone") };
       if (!state.enabled) return { kind: "failed", error: serverLine(deps.language(threadId), "server.checkIn.switchedOff") };
       const at = now();
@@ -102,36 +106,48 @@ export function createCheckIn(deps: CheckInDeps) {
     }
   }
 
-  async function finish({ look, threadId, seen, message }: RunningLook, turnError?: string): Promise<void> {
-    const outcome: CheckInOutcome = message ? await deliver(message, look.botId) : turnError === undefined ? { kind: "quiet" } : { kind: "failed", error: turnError };
+  function end({ look, threadId, seen }: RunningLook, outcome: CheckInOutcome): void {
     write({ ...look, outcome }, outcome.kind === "failed" || !state.enabled ? {} : { seen });
     if (store.taskByThread(look.botId, threadId)) store.deleteTask(look.botId, threadId);
   }
 
+  function endLookCutByRestart(): void {
+    const cut = state.running;
+    if (!cut) return;
+    const bot = store.bot(cut.look.botId), error = serverLine(bot ? deps.language(mainThreadOf(bot)) : undefined, "server.checkIn.restarted");
+    deps.forgetCutTurn(cut.threadId, error);
+    end(cut, { kind: "failed", error });
+  }
+
   async function look(bot: BotRecord, at: number, wokeBy: CheckInLook["wokeBy"], seen: RunningLook["seen"]): Promise<void> {
-    const mainThread = deps.mainThread(bot.id) ?? bot.threadId, language = deps.language(mainThread);
+    const language = deps.language(mainThreadOf(bot));
     const threadId = store.createTask(bot.id, serverLine(language, "server.checkIn.title"), false, undefined, undefined, "ask", undefined, undefined, false, true)!.threadId;
     const read: CheckInRead[] = deps.hasPromises(bot.id) ? [{ kind: "promises" }] : [];
-    const notes = looks.open(threadId, read);
-    const started: RunningLook = { look: { id: randomUUID(), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId, seen };
-    save({ running: started });
+    save({ running: { look: { id: randomUUID(), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId, seen } });
+    looks.open(threadId, read, (notes) => {
+      const running = state.running;
+      if (running?.threadId === threadId) save({ running: { ...running, look: { ...running.look, ...notes } } });
+    });
     const prompt = lookPrompt({
       wokeBy, looksNewestFirst: state.looks, timeZone: deps.timeZone(), promptBlocks: deps.promptBlocks(),
       otherBotNames: bot.readsOtherChats === false ? [] : store.bots.filter((one) => !one.hidden && one.id !== bot.id).map((one) => one.name),
     });
     const error = await new Promise<string | undefined>((resolve) => {
-      switchedOff = () => resolve(serverLine(language, "server.checkIn.switchedOff"));
+      switchedOff = () => {
+        resolve(serverLine(language, "server.checkIn.switchedOff"));
+        deps.stopTurn(bot.id, threadId).catch((failed: unknown) => console.error(`check-in: ${failed instanceof Error ? failed.message : String(failed)}`));
+      };
       deps.startTurn(bot.id, threadId, prompt, ({ ok, text }) => resolve(ok ? undefined : text || serverLine(language, "server.checkIn.failed")))
         .catch((failed: unknown) => resolve(failed instanceof Error ? failed.message : String(failed)));
     });
     switchedOff = undefined;
-    while (state.enabled && deps.busy(bot.id, threadId)) await wait(busyRetryMs);
-    const costUsd = notes.costs.length && notes.costs.every((cost) => cost !== null) ? notes.costs.reduce((sum, cost) => sum + cost, 0) : null;
-    await finish({ ...state.running!, look: { ...started.look, read: notes.read, refused: notes.refused, costUsd } }, error);
+    while (deps.busy(bot.id, threadId)) await wait(busyRetryMs);
+    const message = state.running!.message;
+    const outcome: CheckInOutcome = message ? await deliver(message, bot.id) : error === undefined ? { kind: "quiet" } : { kind: "failed", error };
+    end(state.running!, outcome);
   }
 
   async function run(): Promise<void> {
-    if (state.running) return finish(state.running, serverLine(undefined, "server.checkIn.restarted"));
     const bot = deps.owner(), at = now();
     if (!state.enabled || !bot) return;
     if (!state.startingPointsKnown) {
@@ -144,9 +160,8 @@ export function createCheckIn(deps: CheckInDeps) {
     const waiting = unanswered();
     if (waiting[0] && at - waiting[0].at >= CHECK_IN_PAUSE_AFTER_MS) return pause(bot, at);
     const today = state.sent.filter((message) => day(message.at) === day(at));
-    if (today.length >= MAX_CHECK_IN_MESSAGES_A_DAY || today.some((message) => waiting.includes(message))) {
-      return write(withoutTurn(bot, at, { kind: "skipped", why: "limit" }));
-    }
+    if (today.length >= MAX_CHECK_IN_MESSAGES_A_DAY) return write(withoutTurn(bot, at, { kind: "skipped", why: "limit" }));
+    if (today.some((message) => waiting.includes(message))) return write(withoutTurn(bot, at, { kind: "skipped", why: "unanswered" }));
     const { wokeBy, seen } = await deps.news.since(bot.id, state.seen, at);
     if (!state.enabled) return;
     if (!wokeBy.length) return write(withoutTurn(bot, at, { kind: "skipped", why: "nothing-new" }), { seen });
@@ -184,10 +199,12 @@ export function createCheckIn(deps: CheckInDeps) {
       return { text: "It reaches them when this check-in ends. Nothing is left to do." };
     },
 
+    endLookCutByRestart,
+
     start(): void {
       timer = startDueTimer({
         run: once, now, retryMs: busyRetryMs,
-        next: () => (state.running ? now() : !state.enabled || !deps.owner() ? null : state.startingPointsKnown ? dueAt() : now()),
+        next: () => (!state.enabled || !deps.owner() ? null : state.startingPointsKnown ? dueAt() : now()),
         onError: (error) => console.error(`check-in: ${error instanceof Error ? error.message : String(error)}`),
       });
     },

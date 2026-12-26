@@ -116,4 +116,12 @@ describe("the Review learnings tab", () => {
     expect(sectionSaying("Recently learned")).not.toContain("Harrow Studio");
     expect(named("What it remembers")).toBeTruthy();
   });
+
+  it("opens what the bot remembers in Settings, with the review still in front beside the chat", async () => {
+    await show("scout");
+    await press("Review learnings");
+    await press("What it remembers");
+    expect(state).toMatchObject({ appSettingsOpen: true, appSettingsSection: "bots" });
+    expect(frontTab(state.rightSide!, "scout")).toEqual({ kind: "review", botId: "scout" });
+  });
 });

@@ -1122,7 +1122,7 @@ describe("onboarding quiz", () => {
     modelSelection: { instanceId: "x", model: "y" },
     messages: [
       { id: "g", role: "bot", kind: "text", text: "Hey", at: 1 },
-      { id: "q", role: "bot", kind: "options", card: quizCard, at: 2 },
+      { id: "q", role: "bot", kind: "options", helperIntro: true, card: quizCard, at: 2 },
     ],
     activeLeafId: "q",
   } satisfies Bot;
@@ -1140,6 +1140,13 @@ describe("onboarding quiz", () => {
       answered: "Work & projects",
       dismissed: true,
     });
+  });
+
+  it("leaves jobs a check-in offered in place", () => {
+    const offered = { id: "jobs", role: "bot", kind: "options", at: 3, card: { title: "Reply to Ada", subtitle: "", options: [], jobOffer: { offers: [{ id: "offer-1", state: "skipped", title: "Reply to Ada", reason: "She asked for Friday" }] } } } satisfies Message;
+    const state = { ...initialState, bots: [{ ...bot, messages: [offered], activeLeafId: "jobs" }], selectedId: bot.id };
+    const next = reducer(state, { type: "send", botId: bot.id, text: "Not now" });
+    expect(next.bots[0]?.messages.find((message) => message.id === "jobs")?.card?.dismissed).toBeUndefined();
   });
 
   it("leaves a live permission card in place", () => {

@@ -289,8 +289,8 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
         {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
-        {main && simpleRow && (
-          <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
+        {main && (simpleRow || !(waiting || working || teammateWait || queued)) && (
+          <span data-testid="main-bot-star" className={cn("absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px]", simpleRow ? "ring-[var(--row)]" : "ring-panel")}>
             <Icon name="star" variant="filled" size={4.8} aria-label={t("sidebar.grok.mainBot")} />
           </span>
         )}
@@ -388,7 +388,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           simpleRow && !renaming && !deleting ? grokName : !renaming && iconOnly
             ? deleting
               ? t("sidebar.bot.deletingAria", { name: bot.name })
-              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.onCall")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
+              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${main ? ` · ${t("sidebar.grok.mainBot")}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.onCall")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
             : undefined
         }
         aria-busy={deleting || undefined} aria-keyshortcuts={drag?.steps() ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -627,7 +627,7 @@ export function Sidebar({ open, onClose, beside }: {
   const archivedEntry = { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
   const pendingBotUndo = teamFeedback?.restoreBot;
   const tabStopId = [rowStop, state.activeView === "chat" ? state.selectedId : null].find((id) => id && matchingBots.some((bot) => bot.id === id)) ?? null;
-  const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, ago: shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now")), onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: simpleDesk && bot.id === mainBotId,
+  const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, ago: shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now")), onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: !phone && bot.id === mainBotId,
     tabStop: simpleDesk && tabStopId ? bot.id === tabStopId : undefined, ...drops.row(bot.id) });
   const firstGroup = sectionIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !(simple && id === BOTS_SECTION_ID && index === 0));
   const needsYouAt = firstGroup < 0 ? sectionIds.length : firstGroup;

@@ -73,6 +73,12 @@ describe("Simple mode's bot menu", () => {
     expect(onRename).toHaveBeenCalledWith(bot.id);
   });
 
+  it("offers neither Archive nor Delete on the main bot, which the check-in and the other bots' reports need", () => {
+    state = { ...state, config: { ...initialState.config!, mainBotId: bot.id } };
+    draw();
+    expect(words()).toEqual(["Pin", "Mark as read", "|", "Rename bot", "|", "Copy conversation ID", "|", "Bot settings"]);
+  });
+
   it("offers Move to new section while there are no sections, and Move to with each section, Unassigned and Create section once there are", () => {
     const onNewSection = vi.fn();
     const render = () => flushSync(() => root.render(createElement(BotEditorStore, {

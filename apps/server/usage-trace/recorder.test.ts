@@ -19,7 +19,7 @@ const dataDir = () => {
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 let serial = 0;
-function event(threadId: string, turnId: string | undefined, ms: number, body: Record<string, unknown>, provider = "claude"): RuntimeEvent {
+function event(threadId: string, turnId: string | undefined, ms: number, body: Record<string, unknown>, provider = "claudeAgent"): RuntimeEvent {
   return { eventId: `e${++serial}`, provider, threadId, ...(turnId ? { turnId } : {}), createdAt: new Date(T0 + ms).toISOString(), ...body } as RuntimeEvent;
 }
 const started = (thread: string, turn: string, ms: number, provider?: string) => event(thread, turn, ms, { type: "turn.started" }, provider);

@@ -794,8 +794,16 @@ const spend = createSpend({ dataDir: DATA_DIR, routineOfAddress: (addressId) => 
 function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported = true): void {
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row) : { costUsd: null };
   const booked = { ...row, ...cost, ...usageTrace.settle(row.threadId), at: new Date().toISOString() };
-  proactive.looks.cost(booked.threadId, booked.costUsd);
+  proactive.looks.turnEnded(booked.threadId, { reportedUsd: row.costUsd, estimatedUsd: booked.costUsd });
   void appendUsage(DATA_DIR, booked); const entry = spend.booked(booked); if (entry) routineHost.allowance.booked(entry);
+}
+
+function noteLookCostSoFar(threadId: string): void {
+  const tokens = usageTrace.tokensSoFar(threadId), bot = store.botByThread(threadId);
+  if (!tokens || !bot) return;
+  const { model } = store.taskByThread(bot.id, threadId)?.modelSelection ?? bot.modelSelection;
+  const { costUsd } = ledgerCost({ model, input: tokens.input + (tokens.cacheWrite ?? 0), cachedInput: tokens.cachedInput, output: tokens.output, costUsd: null });
+  if (costUsd !== null) proactive.looks.turnCostSoFar(threadId, costUsd);
 }
 
 const appSignIns = createAppSignIns();
@@ -4005,6 +4013,8 @@ const checkIn = createCheckIn({
   startTurn: (botId, threadId, prompt, ended) => startTurn(botId, prompt, {
     threadId, automationSource: "schedule", unattended: true, onSettled: ended, onDispatchError: (text) => ended({ ok: false, text }),
   }),
+  stopTurn: (botId, threadId) => { watchdog.stopRequested(threadId, STOP_GRACE_MS, false); return interruptDirectThread(botId, threadId); },
+  forgetCutTurn: (threadId, reason) => coordinator.cancelDirect(threadId, reason),
   carryIntoNextTurn: markTaskContextExternallyUpdated,
   notify: (bot, threadId, text) => notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl })),
   postJobOffers: (botId, threadId, offers) => { jobOffers.post(botId, threadId, offers); },
@@ -4955,6 +4965,7 @@ async function restartManagedVpsComputer(containerName: string): Promise<vps.Vps
 const usageTrace = createTraceRecorder({ dataDir: DATA_DIR });
 const browserInComputerTab = !isThisServerVps("this-server");
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) usageTrace.observe(event); });
+bus.subscribe((event: RuntimeEvent) => { if (event.type === "thread.token-usage.updated" && proactive.looks.isLookThread(event.threadId) && !shouldIgnoreProviderEvent(event)) noteLookCostSoFar(event.threadId); });
 const subagentViews = createSubagentViews(store, openedLines);
 bus.subscribe((event: RuntimeEvent) => {
   if (shouldIgnoreProviderEvent(event)) return;
@@ -7538,6 +7549,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   },
 });
 outsideLineage.settle(routines.listRuns());
+checkIn.endLookCutByRestart();
 // Separate durable stores: after a crash between the two writes, the correlated RoutineRun's terminal state wins.
 const recoveredRoutineGoalRuns = new Map(
   routines.listRuns().filter((run) => run.target === "room-goal").map((run) => [run.id, run]),

@@ -81,7 +81,7 @@ const STALE_MS = 30 * 60_000;
 const EXPECT_TTL_MS = 60_000;
 
 /** Claude reports each model call; Codex a thread's running total; the OpenAI-style chat engines a turn's running total. */
-const PER_CALL = new Set(["claude"]);
+const PER_CALL = new Set(["claudeAgent"]);
 const THREAD_TOTALS = new Set(["codex"]);
 const TURN_TOTALS = new Set(["grok", "groq", "greenference", "cerebras", "mistral", "minimax", "meta", "openai-compat"]);
 const MAX_LINKS = 5_000;
@@ -395,6 +395,13 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     };
   }
 
+  function tokensSoFar(threadId: string): TraceTokens | null {
+    const steps = live.get(threadId)?.steps.flatMap(({ tokens }) => tokens ?? []) ?? [];
+    return steps.length ? steps.reduce((sum, step) => ({
+      input: sum.input + step.input, cachedInput: sum.cachedInput + step.cachedInput, output: sum.output + step.output, cacheWrite: (sum.cacheWrite ?? 0) + (step.cacheWrite ?? 0),
+    }), zero()) : null;
+  }
+
   function timeServed(req: IncomingMessage, res: ServerResponse, threadId: string): void {
     const startedAt = now();
     onJsonBody(res, (body) => {
@@ -433,6 +440,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     receipt,
     timeServed,
     settle,
+    tokensSoFar,
     liveTurns,
     expect(threadId: string, expectation: Expectation): void {
       expected.set(threadId, { expectation, at: now() });

@@ -729,7 +729,7 @@ function patchCard(state: AppState, botId: string, messageId: string, patch: Par
 
 function openOnboardingCard(bot: Bot): Message | undefined {
   return bot.messages.find(
-    (message) => message.kind === "options" && message.card && !message.card.requestId && !message.card.dismissed,
+    (message) => message.helperIntro && message.card && !message.card.dismissed,
   );
 }
 

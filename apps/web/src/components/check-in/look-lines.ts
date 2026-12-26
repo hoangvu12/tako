@@ -27,11 +27,13 @@ export function lookHours(looksPerDay: LooksPerDay): string {
   return t("checkIn.looks.around", { times: listed(hours, "conjunction") });
 }
 
+const SKIPPED = { "nothing-new": "checkIn.outcome.nothingNew", limit: "checkIn.outcome.limit", unanswered: "checkIn.outcome.unanswered" } as const;
+
 export function outcomeLine({ outcome }: Pick<CheckInLook, "outcome">): string {
   switch (outcome.kind) {
     case "told": return t("checkIn.outcome.told", { about: outcome.about });
     case "quiet": return t("checkIn.outcome.quiet");
-    case "skipped": return t(outcome.why === "limit" ? "checkIn.outcome.limit" : "checkIn.outcome.nothingNew");
+    case "skipped": return t(SKIPPED[outcome.why]);
     case "failed": return t("checkIn.outcome.failed", { error: outcome.error });
     case "paused": return t("checkIn.paused");
   }
@@ -45,11 +47,13 @@ function promiseLine(due: string, lookAt: number): string {
   return days === 1 ? t("checkIn.woke.promise.tomorrow") : t("checkIn.woke.promise.days", { count: days });
 }
 
+const senderName = (from: string): string => /^\s*"?(.*?)"?\s*<[^>]*>\s*$/.exec(from)?.[1] || from.replace(/[<>]/g, "");
+
 function wokeLine(wake: CheckInWake, lookAt: number): string {
   if (wake.kind === "promise") return promiseLine(wake.due, lookAt);
   const time = whenBefore(wake.at, lookAt);
   if (wake.kind === "chat") return t("checkIn.woke.chat", { name: wake.name, time });
-  return wake.from ? t("checkIn.woke.appFrom", { app: wake.name, from: wake.from, time }) : t("checkIn.woke.app", { app: wake.name, time });
+  return wake.from ? t("checkIn.woke.appFrom", { app: wake.name, from: senderName(wake.from), time }) : t("checkIn.woke.app", { app: wake.name, time });
 }
 
 function readName(read: CheckInRead): string {
@@ -61,10 +65,15 @@ function readName(read: CheckInRead): string {
   }
 }
 
+function readLine({ read, outcome }: CheckInLook): string {
+  if (read.length) return listed(read.map(readName), "unit");
+  return t(outcome.kind === "skipped" || outcome.kind === "paused" ? "checkIn.read.noTurn" : "checkIn.read.nothing");
+}
+
 export function lookDetail(look: CheckInLook): Array<{ name: string; lines: string[] }> {
   return [
     { name: t("checkIn.detail.woke"), lines: look.wokeBy.map((wake) => wokeLine(wake, look.at)) },
-    { name: t("checkIn.detail.read"), lines: [look.read.length ? listed(look.read.map(readName), "unit") : t("checkIn.read.nothing")] },
+    { name: t("checkIn.detail.read"), lines: [readLine(look)] },
     { name: t("checkIn.detail.refused"), lines: look.refused.map(({ app, action }) => t("checkIn.refused.call", { app, action })) },
   ].filter(({ lines }) => lines.length > 0);
 }
