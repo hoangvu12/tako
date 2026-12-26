@@ -341,7 +341,7 @@ describe("the live desktop", () => {
       return (this instanceof HTMLCanvasElement ? { left: 10, top: 20, width: 640, height: 400 } : { left: 0, top: 0, width: 660, height: 440 }) as DOMRect;
     });
     const sized = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
-    const ink = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ clearRect() {}, putImageData() {} } as unknown as CanvasRenderingContext2D);
+    const ink = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ clearRect() {}, putImageData() {} } as never);
     vi.stubGlobal("ImageData", class {});
     document.documentElement.dataset.reducedMotion = "true";
     const middles = () => [...document.querySelectorAll<HTMLCanvasElement>("[data-bot-pointer] canvas")].filter(({ style }) => style.visibility === "visible")
