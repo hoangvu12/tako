@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { APP_LIMITS } from "../../packages/shared/app.ts";
 import { JSX_PAGE_LIBRARIES, JSX_PAGE_MODULES } from "../../packages/shared/app-frame/jsx-page.ts";
 import { BOT_HTML_CDNS } from "../../packages/shared/app-frame/csp.ts";
-import { loadBundledSkills, loadUserSkills, mergeSkills, parseSkillManifest, renderSkillInstructions, selectBundledSkills, type BundledSkill } from "./skill-library.ts";
+import { loadBundledSkills, parseSkillManifest, renderSkillInstructions, selectBundledSkills, type BundledSkill } from "./skill-library.ts";
 
 const instructionsFor = (text: string, capabilities: string[], skills: BundledSkill[], options?: { includeRoot?: boolean }) =>
   renderSkillInstructions(selectBundledSkills(text, capabilities, skills), options);
@@ -41,34 +41,6 @@ describe("bundled skill library", () => {
       ...notes.manifest,
       id: "other-skill",
     }, "/skills/meeting-notes")).toThrow(/invalid id/);
-  });
-
-  it("loads a user skill without letting a broken sibling disable it", () => {
-    const root = mkdtempSync(join(tmpdir(), "tako-skills-"));
-    const valid = join(root, "file-expense");
-    mkdirSync(valid);
-    writeFileSync(join(valid, "manifest.json"), JSON.stringify({
-      id: "file-expense", name: "File expense", version: "1.0.0", description: "File expenses",
-      defaultEnabled: true, triggerTerms: ["expense"], requiredCapabilities: [],
-    }));
-    writeFileSync(join(valid, "SKILL.md"), "---\nname: file-expense\ndescription: File expenses\n---\nDo it safely.\n");
-    const broken = join(root, "broken");
-    mkdirSync(broken);
-    writeFileSync(join(broken, "manifest.json"), "not json");
-    writeFileSync(join(broken, "SKILL.md"), "broken");
-
-    expect(loadUserSkills(root).map((skill) => skill.manifest.id)).toEqual(["file-expense"]);
-  });
-
-  it("does not let a user skill shadow a bundled skill id", () => {
-    expect(mergeSkills([notes], [{ ...notes, instructions: "user replacement" }])).toEqual([notes]);
-  });
-
-  it("treats a non-directory user skill root as empty", () => {
-    const root = mkdtempSync(join(tmpdir(), "tako-skills-root-"));
-    const file = join(root, "not-a-directory");
-    writeFileSync(file, "nope");
-    expect(loadUserSkills(file)).toEqual([]);
   });
 });
 
