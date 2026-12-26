@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -71,8 +71,8 @@ describe("one renewal at a time per login", () => {
     const { source, lockDir } = install(dir);
     const fresh: RenewalSource = { ...source, due: () => false };
     const hold = await enterRenewal(fresh, { lockDir });
-    expect(hold.release).toBeTypeOf("function");
-    await expect(enterRenewal(fresh, { lockDir })).resolves.toBeDefined();
+    expect(existsSync(lockDir) ? readdirSync(lockDir) : []).toEqual([]);
+    hold.release();
   });
 
   it("clears a lock whose owner died, and never holds a turn back for good", async () => {

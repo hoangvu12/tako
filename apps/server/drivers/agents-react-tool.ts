@@ -8,7 +8,6 @@ const BOT_REACT_PATH = "/api/internal/react";
 export async function callReactTool(args: Record<string, unknown>, { client }: { client: Pick<HarnessClient, "apiResponse"> }): Promise<ToolCallResult> {
   const { ok, body } = await client.apiResponse(BOT_REACT_PATH, {
     method: "POST",
-    headers: { "content-type": "application/json" },
     body: JSON.stringify({ emoji: args.emoji, ...(args.message_id !== undefined ? { message_id: args.message_id } : {}) }),
   });
   return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "The reaction did not go through."), isError: true };
