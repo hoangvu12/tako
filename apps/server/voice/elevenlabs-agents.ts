@@ -1,12 +1,12 @@
 import type { ElevenLabsAgent, ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState } from "../../../packages/shared/voice-services.ts";
 import type { VoiceConfig } from "./config.ts";
+import { ELEVENLABS_ANSWERS_WITH, ELEVENLABS_VOICE } from "./elevenlabs-models.ts";
 import { DELEGATE, END_CALL } from "./job-tools.ts";
 import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 
 export const AGENT_NAME = "Tako";
 /** elevenlabs.io/docs/eleven-agents/customization/voice/speed-control, read 2026-12-26: v3, v4 and v4 Turbo take no speed. */
 const TAKES_SPEED = /^eleven_flash_/;
-const LLM_STRONG_AT_TOOLS = "glm-52";
 const ANSWER_MS = 10_000;
 const LONGEST_CALL_S = 7_200;
 const PAGE_SIZE = 100;
@@ -16,10 +16,13 @@ type Trouble = Exclude<ElevenLabsAgentRefusal["reason"], "not-ready">;
 
 export class AgentTrouble extends Error {
   readonly why: Trouble;
-  constructor(why: Trouble) {
+  /** Security: ElevenLabs' own words, never for a log. */
+  readonly answer: string;
+  constructor(why: Trouble, answer = "") {
     super(`ElevenLabs: ${why}`);
     this.name = "AgentTrouble";
     this.why = why;
+    this.answer = answer;
   }
 }
 
@@ -36,7 +39,8 @@ interface AgentAnswer {
     agent?: { language?: string; prompt?: { llm?: string; tool_ids?: string[] } };
     language_presets?: Record<string, object>;
     tts?: { model_id?: string; agent_output_audio_format?: string };
-    asr?: { user_input_audio_format?: string };
+    asr?: { user_input_audio_format?: string; keywords?: string[] };
+    turn?: { turn_eagerness?: string };
   };
   platform_settings?: {
     auth?: { enable_auth?: boolean };
@@ -44,13 +48,16 @@ interface AgentAnswer {
   };
 }
 
+export interface AgentSetup { answering: string | undefined; voice: string | undefined; pause: string; words: readonly string[] }
+
 export interface AgentFacts {
   name: string;
   needs: ElevenLabsAgentNeed[];
   setsSpeed: boolean;
   setsLanguage: boolean;
   callLanguages: readonly string[];
-  thinksWith: string | undefined;
+  setup: AgentSetup;
+  toolIds: readonly string[];
 }
 
 type Saved = Pick<VoiceConfig, "elevenLabsUses" | "elevenLabsTako" | "elevenLabsOwn">;
@@ -70,7 +77,7 @@ export function agentInUse({ elevenLabsUses, elevenLabsTako, elevenLabsOwn }: Sa
   return null;
 }
 
-async function ask<Answer>(apiUrl: string, key: string, method: "GET" | "POST" | "DELETE", path: string, { body, signal = AbortSignal.timeout(ANSWER_MS) }: { body?: object; signal?: AbortSignal } = {}): Promise<Answer> {
+async function ask<Answer>(apiUrl: string, key: string, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, { body, signal = AbortSignal.timeout(ANSWER_MS) }: { body?: object; signal?: AbortSignal } = {}): Promise<Answer> {
   let response: Response, text: string;
   try {
     response = await fetch(`${apiUrl}/convai${path}`, {
@@ -82,7 +89,7 @@ async function ask<Answer>(apiUrl: string, key: string, method: "GET" | "POST" |
   } catch {
     throw new AgentTrouble("network");
   }
-  if (!response.ok) throw new AgentTrouble(troubleOf(response.status, text));
+  if (!response.ok) throw new AgentTrouble(troubleOf(response.status, text), text);
   try { return (text ? JSON.parse(text) : {}) as Answer; }
   catch { throw new AgentTrouble("service"); }
 }
@@ -96,12 +103,13 @@ export async function signedAddress(apiUrl: string, key: string, agentId: string
 export async function factsOf(apiUrl: string, key: string, agentId: string, signal?: AbortSignal): Promise<AgentFacts> {
   const { name = "", conversation_config: config, platform_settings: platform } = await ask<AgentAnswer>(apiUrl, key, "GET", `/agents/${encodeURIComponent(agentId)}`, { signal });
   const allows = platform?.overrides?.conversation_config_override;
+  const toolIds = config?.agent?.prompt?.tool_ids ?? [];
   const formats = [config?.tts?.agent_output_audio_format, config?.asr?.user_input_audio_format];
   const needs: Array<ElevenLabsAgentNeed | false> = [
     platform?.auth?.enable_auth !== true && "private",
     allows?.tts?.voice_id !== true && "voice",
     allows?.agent?.prompt?.prompt !== true && "instructions",
-    !await hasJobTool(apiUrl, key, config?.agent?.prompt?.tool_ids ?? [], signal) && "job-tool",
+    !await hasJobTool(apiUrl, key, toolIds, signal) && "job-tool",
     formats.some((format) => format?.startsWith("ulaw")) && "sound",
   ];
   const setsLanguage = allows?.agent?.language === true;
@@ -111,7 +119,8 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     setsSpeed: allows?.tts?.speed === true && TAKES_SPEED.test(config?.tts?.model_id ?? ""),
     setsLanguage,
     callLanguages: [config?.agent?.language ?? "en", ...(setsLanguage ? Object.keys(config?.language_presets ?? {}) : [])],
-    thinksWith: config?.agent?.prompt?.llm,
+    setup: { answering: config?.agent?.prompt?.llm, voice: config?.tts?.model_id, pause: config?.turn?.turn_eagerness ?? "normal", words: config?.asr?.keywords ?? [] },
+    toolIds,
   };
 }
 
@@ -124,7 +133,9 @@ const clientTool = ({ name, description, parameters }: typeof DELEGATE | typeof 
   tool_config: { type: "client", name, description, parameters, expects_response: true, pre_tool_speech: "off" },
 });
 
-const takoAgent = (toolIds: readonly string[]) => ({
+const AS_MADE: AgentSetup = { answering: ELEVENLABS_ANSWERS_WITH.id, voice: ELEVENLABS_VOICE.recommended.id, pause: "normal", words: [] };
+
+const takoAgent = (toolIds: readonly string[], { answering, voice, pause, words }: AgentSetup) => ({
   name: AGENT_NAME,
   conversation_config: {
     agent: {
@@ -132,14 +143,15 @@ const takoAgent = (toolIds: readonly string[]) => ({
       language: "en",
       prompt: {
         prompt: "You take calls for the Tako app, which brings the instructions of each call with it.",
-        llm: LLM_STRONG_AT_TOOLS,
+        llm: answering,
         tool_ids: toolIds,
         built_in_tools: { language_detection: { type: "system", name: "language_detection", description: "", params: { system_tool_type: "language_detection" } } },
       },
     },
     language_presets: Object.fromEntries(ELEVENLABS_LANGUAGES.filter((code) => code !== "en").map((code) => [code, { overrides: {} }])),
-    tts: { model_id: "eleven_v4_turbo", agent_output_audio_format: "pcm_24000" },
-    asr: { user_input_audio_format: "pcm_16000" },
+    tts: { model_id: voice, agent_output_audio_format: "pcm_24000" },
+    asr: { user_input_audio_format: "pcm_16000", keywords: words },
+    turn: { turn_eagerness: pause },
     conversation: {
       max_duration_seconds: LONGEST_CALL_S,
       client_events: ["conversation_initiation_metadata", "ping", "audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "agent_chat_response_part", "agent_response_complete", "client_tool_call", "vad_score"],
@@ -151,6 +163,10 @@ const takoAgent = (toolIds: readonly string[]) => ({
     privacy: { record_voice: false, retention_days: 1 },
   },
 });
+
+export async function setUpTakoAgent(apiUrl: string, key: string, agentId: string, { toolIds }: AgentFacts, setup: AgentSetup, signal: AbortSignal): Promise<void> {
+  await ask(apiUrl, key, "PATCH", `/agents/${encodeURIComponent(agentId)}`, { body: takoAgent(toolIds, setup), signal });
+}
 
 export interface ElevenLabsAgents {
   list(): Promise<ElevenLabsAgent[]>;
@@ -190,7 +206,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     const toolIds: string[] = [];
     try {
       for (const tool of [DELEGATE, END_CALL]) toolIds.push((await ask<{ id: string }>(apiUrl, key(), "POST", "/tools", { body: clientTool(tool) })).id);
-      const { agent_id: agentId } = await ask<{ agent_id: string }>(apiUrl, key(), "POST", "/agents/create", { body: takoAgent(toolIds) });
+      const { agent_id: agentId } = await ask<{ agent_id: string }>(apiUrl, key(), "POST", "/agents/create", { body: takoAgent(toolIds, AS_MADE) });
       return { agentId, toolIds };
     } catch (error) {
       await Promise.allSettled(toolIds.map((id) => drop(`/tools/${encodeURIComponent(id)}`)));
@@ -198,7 +214,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
-  const isUpToDate = ({ callLanguages, thinksWith }: AgentFacts): boolean => thinksWith === LLM_STRONG_AT_TOOLS && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+  const isUpToDate = ({ callLanguages }: AgentFacts): boolean => ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
   const takoIsFine = async (agentId: string): Promise<boolean> => {
     try {
       const found = await facts(agentId);

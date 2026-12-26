@@ -204,6 +204,9 @@ export abstract class StandInCall {
 
 export interface StandIn<Call extends StandInCall = StandInCall> {
   env: Record<string, string>;
+  listedButRefused: Set<string>;
+  /** Paths it takes a request on and never answers. */
+  silentOn?: RegExp;
   calls: Call[];
   answerGoodKeyWith(status: 401 | 402 | null): void;
   nextCall(): Promise<Call>;
@@ -227,20 +230,24 @@ export async function bodyOf(request: IncomingMessage): Promise<Message> {
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) as Message : {};
 }
 
-export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, opens, refuseAfterOpening, call: callOn, env }: {
+export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, wrongKey = [401], opens, refuseAfterOpening, call: callOn, env, listedButRefused = new Set() }: {
   keyIn(request: IncomingMessage, url: URL): string | undefined;
   http?(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> | void;
+  wrongKey?: [status: number, body?: unknown];
   opens(url: URL): boolean;
   refuseAfterOpening?(ws: WebSocket, status: number): void;
   call(ws: WebSocket, url: URL): Call;
   env(origin: { http: string; ws: string }): Record<string, string>;
+  listedButRefused?: Set<string>;
 }): Promise<StandIn<Call>> {
   const calls: Call[] = [], waiting: Array<(call: Call) => void> = [];
   let refusal: number | null = null;
   const statusFor = (key: string | undefined) => key === STAND_IN_KEYS.good ? refusal ?? 200 : key === STAND_IN_KEYS.empty ? 402 : 401;
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), status = statusFor(keyIn(request, url));
+    if (status === 401) return answer(response, ...wrongKey);
     if (status !== 200 || !ask) return answer(response, status === 200 ? 404 : status);
+    if (standIn.silentOn?.test(url.pathname)) return;
     void Promise.resolve(ask(request, response, url)).catch(() => answer(response, 500));
   });
   const sockets = new WebSocketServer({ noServer: true });
@@ -264,9 +271,9 @@ export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, o
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
-  return {
+  const standIn: StandIn<Call> = {
     env: env({ http: `http://127.0.0.1:${port}`, ws: `ws://127.0.0.1:${port}` }),
-    calls,
+    calls, listedButRefused,
     answerGoodKeyWith: (status) => { refusal = status; },
     nextCall: () => new Promise((resolve) => waiting.push(resolve)),
     stop: async () => {
@@ -275,6 +282,7 @@ export async function serveCalls<Call extends StandInCall>({ keyIn, http: ask, o
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
+  return standIn;
 }
 
 export const bearerIn = (request: IncomingMessage): string | undefined => /^Bearer (.+)$/.exec(request.headers.authorization ?? "")?.[1];

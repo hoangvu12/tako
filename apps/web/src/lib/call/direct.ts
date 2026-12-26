@@ -143,7 +143,7 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   const stopWatching = watchCallChat(() => {
     const call = callChat()?.state().liveCall;
     if (!callId || call?.callId !== callId) return;
-    if (call.status === "ended") host.ended(call.trouble);
+    if (call.status === "ended") host.ended(call.trouble, false, call.refusedModel);
     else if (connectedOnce && call.paused) host.ended("network");
   });
   events.onmessage = ({ data }: MessageEvent<string>) => {

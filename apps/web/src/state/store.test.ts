@@ -2307,7 +2307,7 @@ describe("live config frames", () => {
   });
 
   it("keeps voice settings when a config frame arrives", () => {
-    const voice = { callService: "deepgram", dictationService: null, language: "auto", readTypedReplies: false, idleMinutes: 7, ownServerUrl: "", ownServerModel: "" } as const;
+    const voice = { callService: "deepgram", dictationService: null, language: "auto", readTypedReplies: false, idleMinutes: 7, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "" } as const;
     const config = configStatusFromFrame({ ...baseFrame, voice });
     expect(config.voice).toEqual(voice);
     const state = reducer(initialState, { type: "configStatus", config });
