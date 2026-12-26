@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
 import { resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
-import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";
+import { DEFAULT_VOICE_PREFS, parseVoicePrefs } from "./prefs";
 import { voiceShortcut } from "./shortcut";
 
 const mac: VoiceDevice = { kind: "desktop", os: "mac", system: "apple-speech" };
