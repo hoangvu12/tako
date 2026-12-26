@@ -152,8 +152,7 @@ export const API_ANSWERS = answers(
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request
     POST /api/bots/([\w-]+)/apps/([\w-]+)/(rpc|context)
     POST /api/bots/([\w-]+)/computer-use/picture
-    POST /api/threads/([\w-]+)/messages/([\w-]+)/app
-    GET /api/team-map`)],
+    POST /api/threads/([\w-]+)/messages/([\w-]+)/app`)],
   [action("backup.make"), each(String.raw`
     GET /api/chat-backup/([\w-]+)
     GET /api/workspace-backup/download/([\w-]+)
@@ -169,7 +168,6 @@ export const API_ANSWERS = answers(
     POST /api/bots/([\w-]+)/intro`)],
   [no("the app, while the person types, dictates or sends"), each(String.raw`
     POST /api/bots/([\w-]+)/ui-input
-    POST /api/stop-line
     POST /api/tts/transcribe
     POST /api/voice/clean
     POST /api/voice/local/transcribe`)],

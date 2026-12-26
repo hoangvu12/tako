@@ -817,7 +817,6 @@
     "apps/server/surface-pins.e2e.test.ts": 54,
     "apps/server/team-backup.test.ts": 16,
     "apps/server/team-lifecycle.e2e.test.ts": 10,
-    "apps/server/team-map-api.test.ts": 5,
     "apps/server/team-package-skills.e2e.test.ts": 4,
     "apps/server/team-setup.e2e.test.ts": 5,
     "apps/server/thread-aware-bots.e2e.test.ts": 33,
