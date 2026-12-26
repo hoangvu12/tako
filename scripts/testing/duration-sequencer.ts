@@ -32,7 +32,7 @@ function unlistedE2eSeconds(weights: ShardWeights): number {
   return e2e.length % 2 ? e2e[middle] : (e2e[middle - 1] + e2e[middle]) / 2;
 }
 
-function secondsBy(weights: ShardWeights) {
+export function secondsBy(weights: ShardWeights) {
   const e2eSeconds = unlistedE2eSeconds(weights);
   return (key: string): number => Object.hasOwn(weights, key) ? weights[key]! : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS;
 }
