@@ -22,9 +22,8 @@ function withScreens(design: Design, count: number): Design {
   return { ...design, screens: screens.map(({ id }) => id), nodes: { ...design.nodes, ...Object.fromEntries(screens.map((screen) => [screen.id, screen])) } };
 }
 
-function withAScreenTooWideForWebp(design: Design): Design {
-  return { ...design, screens: ["today"], nodes: { ...design.nodes, today: { ...design.nodes.today!, width: 17_000 } } };
-}
+const withAScreenThisWide = (width: number) => (design: Design): Design =>
+  ({ ...design, screens: ["today"], nodes: { ...design.nodes, today: { ...design.nodes.today!, width } } });
 
 const onAConicGradient = (design: Design): Design =>
   ({ ...design, screens: ["today"], nodes: { ...design.nodes, today: { ...design.nodes.today!, background: "conic-gradient(#f7f5f0, #f3a712, #f7f5f0)" } } });
@@ -43,10 +42,13 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
   }, 60_000);
   afterEach(() => { expect(app.errors.splice(0)).toEqual([]); });
 
-  const openMenuOf = async (change: (design: Design) => Design) => {
-    await app.load();
+  const saveDesign = (change: (design: Design) => Design) => {
     app.design = change(tripsDesign(app.botId));
     new DesignStore(join(app.dataDir, "designs")).save(app.botId, Buffer.from(JSON.stringify(app.design)), summaryOf(app.design));
+  };
+  const openMenuOf = async (change: (design: Design) => Design) => {
+    await app.load();
+    saveDesign(change);
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
     await app.settled();
@@ -117,14 +119,14 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
   });
 
   it("says in the menu why an export failed, and can try again with another choice", async () => {
-    await openMenuOf(withAScreenTooWideForWebp);
+    await openMenuOf(withAScreenThisWide(17_000));
     await choose("Format", "WebP");
     await app.click(ACTION);
-    await says("too large");
+    await says("too large for one picture: 17000 x");
     await app.settled();
+    saveDesign(withAScreenThisWide(18_000));
     await press(`${MENU} button`, "Try again");
-    await says("Try again");
-    await says("too large");
+    await says("too large for one picture: 18000 x");
     await choose("Format", "JPEG");
     await press(`${MENU} button`, "Export");
     await says("Exported");
