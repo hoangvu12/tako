@@ -18,7 +18,7 @@ try {
   await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
   const gate = join(fixture.info.dataDir, "live-gate");
   const plan = (steps: unknown[], reply: string, extra: Record<string, unknown> = {}) => ({ steps, reply, ...extra });
-  const ask = (ids: string[], message: string) => ({ arguments: { bot_ids: ids, message } });
+  const ask = (ids: string[], message: string) => ({ arguments: { bot_ids: ids, title: message, message } });
   writeFileSync(join(fixture.info.dataDir, "room-plan.json"), JSON.stringify({
     [clive.id]: { byPrompt: [
       { promptIncludes: "Draft the launch email", plan: plan([ask([writer.id], "Draft the launch email")], "Writer is on it", { resumeReply: "Email drafted" }) },

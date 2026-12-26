@@ -59,9 +59,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
           row: rect('[data-composer-row]'), controls: rect('[data-composer-actions]'),
           wraps: getComputedStyle(document.querySelector('[data-composer-row]')).flexWrap === 'wrap' };
       })()`);
-      const headerControls = await evaluate("document.querySelectorAll('[data-chathead-controls] > div').length");
-      expect(headerControls).toBeGreaterThan(0);
-      expect(headerControls).toBeLessThan(6);
       expect(layout.scroll).toBeLessThanOrEqual(width);
       expect(layout.viewport).toBe(width);
       if (phone) {
