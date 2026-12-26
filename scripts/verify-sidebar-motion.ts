@@ -96,7 +96,7 @@ try {
   try {
     const load = async (skin: string, rail: boolean) => {
       await chrome.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 2, mobile: false });
-      await chrome.send("Page.navigate", { url: `${ui!.previewUrl}?skin=${skin}${rail ? "&rail=1" : ""}` });
+      await chrome.send("Page.navigate", { url: `${ui!.previewUrl}?skin=${skin}&rail=${rail ? 1 : 0}` });
       await chrome.until(`Boolean(document.querySelector('[data-sidebar-bot-row="${ids.Inbox}"]'))`);
       await delay(600);
       await chrome.evaluate(`document.querySelector('[data-sidebar-bot-row="${ids.Inbox}"]').click()`);
@@ -121,7 +121,7 @@ try {
       await chrome.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
       await chrome.evaluate(`(async () => { ${TOGGLE}; await Promise.resolve(); await new Promise((done) => setTimeout(done, 0));
         document.querySelectorAll("*").forEach((node) => getComputedStyle(node).width);
-        window.__held = document.getAnimations(); window.__held.forEach((animation) => { animation.pause(); animation.currentTime = 0; }); })()`);
+        window.__held = document.getAnimations().filter((animation) => animation.timeline === document.timeline); window.__held.forEach((animation) => { animation.pause(); animation.currentTime = 0; }); })()`);
       const dir = join(out, `${label}-${move}-frames`);
       mkdirSync(dir, { recursive: true });
       for (let frame = 0; frame < 48; frame++) {

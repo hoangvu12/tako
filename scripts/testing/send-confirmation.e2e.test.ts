@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { performance } from "node:perf_hooks";
@@ -43,7 +42,6 @@ it("confirms a send through SSE while its relay response is held, without stoppi
     }
   });
   let stream: Awaited<ReturnType<typeof openSse>> | undefined;
-  const evidence: Record<string, unknown> = { fixture: fixture.info };
   try {
     const { bots } = await api<{ bots: WireBot[] }>("/api/bots?messages=0");
     const bot = bots[0];
@@ -56,7 +54,7 @@ it("confirms a send through SSE while its relay response is held, without stoppi
     const text = "Confirm this fixture send while its HTTP receipt is unavailable";
     const started = performance.now();
     const observed = stream.until((frame) => frame.kind === "message" && frame.threadId === bot.threadId && frame.message?.sendId === sendId)
-      .then((frame) => { evidence.canonicalSseMs = performance.now() - started; publishLiveFrame(frame); return frame; });
+      .then((frame) => { publishLiveFrame(frame); return frame; });
     const result = await sendReconciled(async (signal) => {
       const response = await fetch(endpoint, { method: "POST", signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify({ text, threadId: bot.threadId, sendId }) });
@@ -75,16 +73,11 @@ it("confirms a send through SSE while its relay response is held, without stoppi
     expect(messages.filter((message: { sendId?: string }) => message.sendId === sendId)).toHaveLength(1);
     expect(messages.some((message: { text?: string }) => message.text === "hello from fake claude")).toBe(true);
     expect(requests).toBe(1);
-    evidence.confirmedBeforeHttpRelease = true;
-    evidence.transportAborted = responseAborted;
-    evidence.providerSettledAfterTransportAbort = settled.status;
-    evidence.canonicalCopiesAfterTenRetries = 1;
   } finally {
     release();
     stream?.close();
     proxy.closeAllConnections();
     await new Promise<void>((resolve) => proxy.close(() => resolve()));
-    writeFileSync(`${fixture.info.logPath}.send-confirmation.json`, JSON.stringify(evidence, null, 2), { mode: 0o600 });
     await fixture.close();
   }
 }, 30_000);

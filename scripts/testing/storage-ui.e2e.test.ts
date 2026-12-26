@@ -102,7 +102,6 @@ function file(path: string, bytes: number): void {
       await evaluate("[...document.querySelectorAll('[role=alertdialog] button')].find((button) => button.textContent.trim().startsWith('Delete')).click(); true");
       await expect.poll(() => evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), { timeout: 10_000 }).toBe(false);
     };
-    const seen: Record<string, unknown> = {};
 
     for (const skin of ["grok", "grok-dark"] as const) {
       const tag = skin === "grok" ? "light" : "dark";
@@ -120,7 +119,6 @@ function file(path: string, bytes: number): void {
       await openBot(pepper);
       const opened = await measured();
       await shot(`storage-${tag}-2-bot-opened`);
-      seen[`${tag}.opened`] = opened;
 
       const target = skin === "grok" ? { chatId: compare, size: "8 MB" } : { chatId: port, size: "40 MB" };
       if (skin === "grok") {
@@ -136,7 +134,6 @@ function file(path: string, bytes: number): void {
 
       const dialog = await askCleanUp(target.chatId);
       await shot(`storage-${tag}-3-confirm`);
-      seen[`${tag}.confirm`] = dialog;
       expect(dialog).toContain(`Delete ${target.size} of work files?`);
       expect(dialog).toContain("This can't be undone.");
       expect(dialog).toContain("The chat, its messages and what Pepper remembers stay.");
@@ -147,7 +144,6 @@ function file(path: string, bytes: number): void {
       await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-storage-chat="${target.chatId}"]'))`), { timeout: 30_000 }).toBe(false);
       const after = await measured();
       await shot(`storage-${tag}-4-after-clean-up`);
-      seen[`${tag}.after`] = after;
       const pepperRow = expect.stringMatching(skin === "grok" ? /^Pepper (4[7-9]|5[01]) MB$/ : /^Pepper ([7-9]|1[01]) MB$/), basilRow = expect.stringMatching(/^Basil 1[1-5] MB$/);
       expect(after.bots.slice(0, 2), "rows keep their places while the page is open").toEqual([pepperRow, basilRow]);
       expect(await evaluate("document.querySelector('[data-storage-status]')?.textContent")).toBe(`Deleted ${target.size} of work files.`);
@@ -166,7 +162,6 @@ function file(path: string, bytes: number): void {
     }
 
     const listing = (await request("GET", "/api/storage/bot-files")).body;
-    seen.listing = listing;
     expect(listing.scratchBytes).toBeGreaterThanOrEqual(4 * MB);
     expect(listing.scratchBytes).toBeLessThan(4 * MB + MB / 4);
     const basilChats = listing.bots.find((bot: { botId: string }) => bot.botId === basil.id).chats as Array<{ chatId: string; title?: string }>;
@@ -180,7 +175,6 @@ function file(path: string, bytes: number): void {
       ownFolder: await request("DELETE", `/api/storage/bot-files/..%2Fworkspaces/${pepper}`),
       deeper: await request("DELETE", `/api/storage/bot-files/${pepper}/${digest}/digest.bin`),
     };
-    seen.refusals = refusals;
     expect(refusals.working).toMatchObject({ status: 409, body: { code: "working" } });
     expect(refusals.linked).toMatchObject({ status: 409, body: { code: "linked" } });
     expect(refusals.missing).toMatchObject({ status: 404, body: { code: "missing" } });
@@ -190,7 +184,6 @@ function file(path: string, bytes: number): void {
     }
 
     const orphan = await request("DELETE", `/api/storage/bot-files/${basil.id}/chat-that-was-deleted`);
-    seen.orphan = orphan;
     expect(orphan.status).toBe(200);
     expect(orphan.body.freedBytes).toBeGreaterThanOrEqual(5 * MB);
     expect(existsSync(join(chats, basil.id, "chat-that-was-deleted"))).toBe(false);
@@ -200,18 +193,11 @@ function file(path: string, bytes: number): void {
     expect((await request("DELETE", `/api/storage/bot-files/${basil.id}/${basil.threadId}`)).status).toBe(200);
     expect(existsSync(basilFolder)).toBe(false);
     const nextMessage = await request("POST", `/api/bots/${basil.id}/messages`, { threadId: basil.threadId, text: "Carry on from where you were" });
-    seen.messageAfterCleanUp = nextMessage.status;
     expect(nextMessage.status).toBeLessThan(300);
     await expect.poll(() => existsSync(basilFolder), { timeout: 60_000 }).toBe(true);
-    seen.folderAfterNextMessage = readdirSync(basilFolder);
 
     const chatsAfter = (await request("GET", `/api/threads/${compare}/messages`)).status;
-    seen.cleanedChatStillOpens = chatsAfter;
     expect(chatsAfter).toBe(200);
-    const consoleResult = await ui("console");
-    seen.consoleErrors = (consoleResult.messages ?? []).filter((row: { type?: string }) => row.type === "error");
-    mkdirSync(OUT, { recursive: true });
-    writeFileSync(join(OUT, "storage-run.json"), JSON.stringify(seen, null, 2));
   } finally {
     await launched?.close();
   }

@@ -55,7 +55,7 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
     };
     await enter(surface.path);
     const baseLayers = await layers();
-    const baseline = await targets(surface.scope);
+    const baseline = await page.evaluate<ClickTarget[]>(`window.__deadClicks.targets(${json(surface.scope)})`);
     const baseKeys = baseline.map((target) => target.key);
     report.surfaces.push({ name: surface.name, scope: surface.scope, path: surface.path.map((step) => step.key), targets: baseline.length });
     log(`${surface.name}: ${baseline.length} controls`);

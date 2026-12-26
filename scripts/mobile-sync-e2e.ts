@@ -101,48 +101,48 @@ async function waitFor<T>(what: () => T | null | undefined, ms: number): Promise
   }
 }
 
-async function exercise(label: string, harness: string, phone: ReturnType<typeof phoneClient>, botId: string, deviceId: string) {
+async function exercise(harness: string, phone: ReturnType<typeof phoneClient>, botId: string, deviceId: string) {
   const bots = await phone.json("GET", "/api/bots?messages=0");
-  check(label, "list bots", bots.status === 200 && Array.isArray(bots.body?.bots) && bots.body.bots.some((bot: { id: string }) => bot.id === botId), `${bots.status}, ${bots.body?.bots?.length ?? 0} bots`);
+  check("mac", "list bots", bots.status === 200 && Array.isArray(bots.body?.bots) && bots.body.bots.some((bot: { id: string }) => bot.id === botId), `${bots.status}, ${bots.body?.bots?.length ?? 0} bots`);
 
   const frames: any[] = [];
   const stream = phone.events((frame) => frames.push(frame));
   const hello = await waitFor(() => frames.find((frame) => frame.kind === "hello"), 10_000);
-  check(label, "event stream opens with a cursor", Boolean(hello?.cursor), hello?.cursor);
+  check("mac", "event stream opens with a cursor", Boolean(hello?.cursor), hello?.cursor);
 
   const sendId = randomUUID();
-  const sent = await phone.json("POST", `/api/bots/${botId}/messages`, { text: `hello from the ${label} phone`, sendId });
-  check(label, "send a message", sent.status === 200 || sent.status === 201 || sent.status === 202, `${sent.status}`);
-  const mine = await waitFor(() => frames.find((frame) => frame.kind === "message" && frame.message?.role === "user" && String(frame.message?.text ?? "").includes(`${label} phone`)), 15_000);
-  check(label, "own message arrives on the stream", Boolean(mine));
+  const sent = await phone.json("POST", `/api/bots/${botId}/messages`, { text: `hello from the phone`, sendId });
+  check("mac", "send a message", sent.status === 200 || sent.status === 201 || sent.status === 202, `${sent.status}`);
+  const mine = await waitFor(() => frames.find((frame) => frame.kind === "message" && frame.message?.role === "user" && String(frame.message?.text ?? "").includes("from the phone")), 15_000);
+  check("mac", "own message arrives on the stream", Boolean(mine));
   const reply = await waitFor(() => frames.find((frame) => frame.kind === "message" && frame.message?.role === "bot" && frame.threadId === mine?.threadId && String(frame.message?.text ?? "").length > 0), 45_000);
-  check(label, "bot reply arrives in real time", Boolean(reply), reply ? String(reply.message.text).slice(0, 60) : `frames: ${[...new Set(frames.map((frame) => frame.kind))].join(",")}`);
+  check("mac", "bot reply arrives in real time", Boolean(reply), reply ? String(reply.message.text).slice(0, 60) : `frames: ${[...new Set(frames.map((frame) => frame.kind))].join(",")}`);
 
   const bytes = Buffer.from(`${randomBytes(150_000).toString("hex")}\n`);
   const uploaded = await phone.raw("POST", `/api/files?name=${encodeURIComponent("phone-note.txt")}&uploadId=${randomUUID()}`, bytes, { "content-type": "text/plain" });
   const file = JSON.parse(uploaded.body.toString("utf8") || "{}");
-  check(label, "upload a file", uploaded.status === 201 && typeof file.path === "string", `${uploaded.status} ${file.path ?? uploaded.body.toString("utf8").slice(0, 120)}`);
+  check("mac", "upload a file", uploaded.status === 201 && typeof file.path === "string", `${uploaded.status} ${file.path ?? uploaded.body.toString("utf8").slice(0, 120)}`);
   if (typeof file.path === "string") {
     const attach = await phone.json("POST", `/api/bots/${botId}/messages`, { text: `this file\n\n<attached-file path="${file.path}" name="phone-note.txt" />`, sendId: randomUUID() });
     const withFile = await waitFor(() => frames.find((frame) => frame.kind === "message" && frame.message?.role === "user" && String(frame.message?.text ?? "").includes(file.path)), 15_000);
     if (attach.status < 300 && withFile) {
       const got = await phone.raw("POST", `/api/threads/${withFile.threadId}/messages/${withFile.message.id}/file`, JSON.stringify({ path: file.path }), { "content-type": "application/json" });
-      check(label, "download it back from the chat", got.status === 200 && createHash("sha256").update(got.body).digest("hex") === createHash("sha256").update(bytes).digest("hex"), `${got.status}, ${got.body.length} bytes`);
-    } else check(label, "download it back from the chat", false, `attach ${attach.status}, message ${Boolean(withFile)}`);
+      check("mac", "download it back from the chat", got.status === 200 && createHash("sha256").update(got.body).digest("hex") === createHash("sha256").update(bytes).digest("hex"), `${got.status}, ${got.body.length} bytes`);
+    } else check("mac", "download it back from the chat", false, `attach ${attach.status}, message ${Boolean(withFile)}`);
   }
 
   const ws = await phone.upgrade("/api/desktop-viewer/vps/scout/websockify");
   // the fixture has no desktop, so the harness's own viewer gate answers: proof the upgrade reached it with the phone's session
-  check(label, "websocket upgrade reaches the harness viewer gate", /^(101|4\d\d)/.test(ws) && ws !== "401", ws);
+  check("mac", "websocket upgrade reaches the harness viewer gate", /^(101|4\d\d)/.test(ws) && ws !== "401", ws);
 
   const removed = await owner(harness, "DELETE", `/api/mobile/devices/${deviceId}`);
-  check(label, "owner revokes the phone", removed.status === 200, `${removed.status}`);
+  check("mac", "owner revokes the phone", removed.status === 200, `${removed.status}`);
   const ended = await waitFor(() => stream.ended(), 5000);
-  check(label, "its open event stream ends", Boolean(ended));
+  check("mac", "its open event stream ends", Boolean(ended));
   const refused = await phone.json("GET", "/api/bots?messages=0").catch((error: Error) => ({ status: 0, body: error.message }));
-  check(label, "revoked phone is refused", refused.status === 401 || refused.status === 502 || refused.status === 404, `${refused.status} ${JSON.stringify(refused.body).slice(0, 100)}`);
+  check("mac", "revoked phone is refused", refused.status === 401 || refused.status === 502 || refused.status === 404, `${refused.status} ${JSON.stringify(refused.body).slice(0, 100)}`);
   const again = await phone.json("GET", "/api/bots?messages=0").catch((error: Error) => ({ status: 0, body: error.message }));
-  check(label, "and stays refused", again.status === 401 || again.status === 502 || again.status === 404, `${again.status}`);
+  check("mac", "and stays refused", again.status === 401 || again.status === 502 || again.status === 404, `${again.status}`);
   stream.close();
 }
 
@@ -169,7 +169,7 @@ async function companionPath(harness: string, botId: string, cleanups: Array<() 
   token = answer.token;
   const browser = await fetch(`${companion}/api/bots?messages=0`, { headers: { authorization: `Bearer ${token}`, origin: "https://evil.example" } });
   check("mac", "a browser origin is still refused at the companion", browser.status === 403, `${browser.status}`);
-  await exercise("mac", harness, phone, botId, answer.device.id);
+  await exercise(harness, phone, botId, answer.device.id);
   check("mac", "the companion dropped the revoked session", !mobile.has(token!));
 }
 

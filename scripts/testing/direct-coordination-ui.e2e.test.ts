@@ -46,14 +46,9 @@ import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS } from "./launched-ui.ts";
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
-    const screenshot = info.logPath + ".direct-coordination.png";
-    await ui("screenshot", "--out", screenshot);
     await click("Engineer replied");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("CSV export checked in my separate task");
     expect(await snapshot()).toContain("Check the fixture CSV export");
-    const evidence = { final: await snapshot(), screenshot };
-    writeFileSync(info.logPath + ".direct-coordination.json", JSON.stringify(evidence, null, 2));
-    console.log("Direct coordination UI evidence:", info.logPath + ".direct-coordination.json");
   } finally {
     await launched.close();
     await removeTempDir(temporary);

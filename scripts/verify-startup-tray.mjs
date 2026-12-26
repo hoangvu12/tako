@@ -1,7 +1,7 @@
 // Run with Node: node scripts/verify-startup-tray.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,7 +58,6 @@ if (!process.versions.electron) {
     await splash.ready;
     record("splash shown");
     await delay(150);
-    mkdirSync(output, { recursive: true });
     writeFileSync(join(output, "startup-screen.png"), (await active.webContents.capturePage()).toPNG());
     assert.equal(await active.webContents.executeJavaScript("document.querySelector('.brand').textContent"), "Tako");
     assert.equal(await active.webContents.executeJavaScript("typeof process"), "undefined");

@@ -47,10 +47,7 @@ async function observe(botId: string, prefix: string) {
         if (kind === "ready") viewerId = item.viewerId;
         if (kind === "frame") {
           frames++;
-          const image = item.data ?? item.frame;
-          if (typeof image === "string") {
-            writeFileSync(join(output!, `${prefix}.jpg`), Buffer.from(image.replace(/^data:[^,]*,/, ""), "base64")); screenshot = true;
-          }
+          writeFileSync(join(output!, `${prefix}.jpg`), Buffer.from(item.data, "base64")); screenshot = true;
           if (viewerId) await api("POST", `/api/bots/${botId}/browser/action`, { viewerId, type: "ack", seq: item.seq });
         } else observations.push({ kind, ...item });
         // The stream can begin with a cached frame from the previous page.

@@ -10,7 +10,7 @@ const officialUrl = (raw: string) => {
     return url.href;
   } catch { return null; }
 };
-const results = (item: SearchItem) => (item.results ?? []).filter(result =>
+export const results = (item: SearchItem) => (item.results ?? []).filter(result =>
   result.type === "text_result" && result.url && result.snippet && result.title !== "Internal Error");
 
 /** An answer must cite an official page that a successful openPage returned. */

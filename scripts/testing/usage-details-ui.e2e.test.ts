@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { agentBrowser, sessionEnv, type UiHandle } from "./control-tako-ui.ts";
 import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
@@ -22,7 +22,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     };
     await ui("type", "--name", "Message Pepper", "--text", "Check the fixture usage");
     await ui("press", "--keys", "Enter");
-    const settled = await ui("wait-settle", "--timeout", "60");
+    await ui("wait-settle", "--timeout", "60");
     await ui("type", "--name", "Message Pepper", "--text", "A draft that stays editable at every width");
     // The chat header is the pill alone on a desktop window; a phone's header keeps ⋯ with the conversation's usage
     // and export.
@@ -46,7 +46,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     expect(await evaluate("window.copiedTranscript")).toContain("Check the fixture usage");
     await ui("press", "--keys", "Escape");
 
-    const geometry = [];
     for (const width of [390, 800, 1100, 1600]) {
       await viewport(width);
       const phone = width < 768;
@@ -62,7 +61,9 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
           row: rect('[data-composer-row]'), controls: rect('[data-composer-actions]'),
           wraps: getComputedStyle(document.querySelector('[data-composer-row]')).flexWrap === 'wrap' };
       })()`);
-      expect(await evaluate("document.querySelectorAll('[data-chathead-controls] > div').length")).toBeLessThan(6);
+      const headerControls = await evaluate("document.querySelectorAll('[data-chathead-controls] > div').length");
+      expect(headerControls).toBeGreaterThan(0);
+      expect(headerControls).toBeLessThan(6);
       expect(layout.scroll).toBeLessThanOrEqual(width);
       expect(layout.viewport).toBe(width);
       if (phone) {
@@ -71,11 +72,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
       }
       expect(layout.controls.width).toBeGreaterThan(0);
       // Simple mode keeps the editor and its controls on one row at every width.
-      if (layout.wraps && layout.row.width < 480) {
-        expect(layout.editor.width).toBeGreaterThanOrEqual(layout.row.width - 1);
-        expect(layout.editor.bottom).toBeLessThanOrEqual(layout.controls.top);
-      }
-      geometry.push(layout);
+      expect(layout.wraps).toBe(false);
       await ui("screenshot", "--out", `${info.logPath}.header-${width}.png`);
       if (phone) await ui("press", "--keys", "Escape");
     }
@@ -93,9 +90,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     await expect.poll(() => evaluate("Boolean(document.querySelector('[role=dialog]'))")).toBe(false);
     const consoleResult = await ui("console");
     expect((consoleResult.messages ?? []).filter((row: { type?: string }) => row.type === "error")).toEqual([]);
-    const evidence = info.logPath + ".usage-details.json";
-    writeFileSync(evidence, JSON.stringify({ url: info.url, botId: info.botId, settled, chip, geometry, consoleResult }, null, 2));
-    console.log(`Usage details renderer evidence: ${evidence}`);
   } finally {
     await launched?.close();
   }
@@ -113,7 +107,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     await ui("press", "--keys", "Enter");
     await ui("wait-settle", "--timeout", "60");
     const browser = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
-    const geometry = [];
     for (const width of [800, 1100, 1600]) {
       await agentBrowser(browser.binary, sessionEnv(browser), ["set", "viewport", String(width), "900"]);
       await expect.poll(() => evaluate("innerWidth")).toBe(width);
@@ -131,7 +124,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
       expect(layout.menu.bottom).toBeLessThanOrEqual(900);
       expect(layout.items).toEqual(["copy", "download", "usage"]);
       expect(layout.usage).toContain("$0.01");
-      geometry.push(layout);
       await ui("screenshot", "--out", `${info.logPath}.panel-menu-${width}.png`);
       await ui("press", "--keys", "Escape");
       await expect.poll(menuOpen).toBe(false);
@@ -163,7 +155,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
 
     const consoleResult = await ui("console");
     expect((consoleResult.messages ?? []).filter((row: { type?: string }) => row.type === "error")).toEqual([]);
-    writeFileSync(info.logPath + ".panel-menu.json", JSON.stringify({ geometry }, null, 2));
   } finally {
     await launched?.close();
   }

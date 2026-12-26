@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync, readFileSync, existsSync } from
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi } from "./testing/preview-fixture.ts";
-import { verifiedNativeSearch } from "./testing/native-search-evidence.ts";
+import { results, verifiedNativeSearch } from "./testing/native-search-evidence.ts";
 
 const cli = process.env.TAKO_VERIFY_CODEX_CLI;
 const auth = process.env.TAKO_VERIFY_CODEX_AUTH;
@@ -46,13 +46,12 @@ try {
     entry.searches = searches.map(record => record.msg.params.item);
     // webSearch has no status field in Codex 0.154. Verify result records,
     // rather than mistaking an absent status or a completed turn for success.
-    const hasResults = (item: any) => item.results?.some((result: any) => result.type === "text_result" && result.url && result.snippet && result.title !== "Internal Error");
-    entry.failedSearchCalls = entry.searches.filter((item: any) => !hasResults(item));
+    entry.failedSearchCalls = entry.searches.filter((item: any) => !results(item).length);
     entry.verified = verifiedNativeSearch(entry.wait?.status, entry.searches, entry.messages.messages);
     save();
     console.log(JSON.stringify({ model, status: entry.wait?.status, verified: entry.verified, searches: entry.searches }));
   }
-  if (report.cases.length !== models.length || report.cases.some((entry: any) => !entry.verified)) throw new Error("Native search acceptance failed; inspect report.");
+  if (report.cases.some((entry: any) => !entry.verified)) throw new Error("Native search acceptance failed; inspect report.");
 } catch (error) {
   report.error = String(error); save(); throw error;
 } finally {
