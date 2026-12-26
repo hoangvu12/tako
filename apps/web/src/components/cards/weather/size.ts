@@ -21,7 +21,7 @@ export const hoursAhead = ({ steps, sentAt }: WeatherCard): WeatherStep[] =>
 
 export const graphShown = (card: WeatherCard): boolean => card.rain === true && hoursAhead(card).length > 1;
 
-export const daysHeight = (rows: number, withMore: boolean): number => DAYS.around + rows * DAYS.row + (rows - 1) * DAYS.gap + (withMore ? DAYS.more : 0);
+const daysHeight = (rows: number, withMore: boolean): number => DAYS.around + rows * DAYS.row + (rows - 1) * DAYS.gap + (withMore ? DAYS.more : 0);
 
 export const size: CardSize<"weather", WeatherLayout> = (card, room) => {
   const width = Math.min(WIDEST, ordinaryWidth(room));
