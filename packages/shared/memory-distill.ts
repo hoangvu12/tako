@@ -8,9 +8,8 @@ export const NOTEBOOK_CAP = 40;
 export const ABOUT_ME_CAP = 25;
 /** A line longer than this is a passage, not a note: the engine condenses it. */
 export const NOTE_MAX_CHARS = 280;
-/** What is set aside for the engine, per bot: chunks of at most DISTILL_CHUNK_CHARS, DISTILL_MAX_CHARS in all. */
+/** What is set aside, per bot, goes in chunks of at most this many characters. */
 export const DISTILL_CHUNK_CHARS = 4_000;
-export const DISTILL_MAX_CHARS = 40_000;
 /** A dated one-off (a reminder, a meeting) older than this is history, not memory. */
 export const STALE_DAYS = 60;
 
@@ -43,17 +42,16 @@ export function noiseReason(line: string, now = Date.now()): NoiseReason | null 
   return null;
 }
 
-const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word.length > 1);
+const words = (line: string) => line.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((word) => word && word !== "and");
 
-/** Two lines that say the same thing in nearly the same words. */
-export function nearDuplicate(a: string, b: string): boolean {
-  const left = new Set(words(a));
-  const right = new Set(words(b));
-  if (!left.size || !right.size) return false;
-  let shared = 0;
-  for (const word of left) if (right.has(word)) shared += 1;
-  const smaller = Math.min(left.size, right.size);
-  return shared / (left.size + right.size - shared) >= 0.8 || (smaller >= 4 && shared / smaller >= 0.9);
+function addsNothingTo(line: string, known: string): boolean {
+  const said = words(line);
+  const there = words(known);
+  let matched = 0;
+  for (const word of there) if (word === said[matched]) matched += 1;
+  const saysAllInOrder = said.length > 0 && matched === said.length;
+  const isMoreThanFragment = said.length >= 4 || said.length / there.length >= 0.8;
+  return saysAllInOrder && isMoreThanFragment;
 }
 
 export interface Distilled {
@@ -74,7 +72,7 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   let dropped = 0;
   for (const raw of lines) {
     const line = raw.replace(/\s+/g, " ").trim();
-    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => nearDuplicate(line, other))) {
+    if (noiseReason(line, options.now) || [...known, ...kept, ...later].some((other) => addsNothingTo(line, other))) {
       dropped += 1;
       continue;
     }
@@ -85,22 +83,30 @@ export function distillLines(lines: readonly string[], options: { cap: number; n
   return { keep: kept, later, dropped };
 }
 
-/** Text for the engine, in chunks it can read in one go, noise lines left out; what is past the total is not sent. */
+function splitBetweenWords(line: string, max: number): string[] {
+  const out: string[] = [];
+  let rest = line;
+  while (rest.length > max) {
+    const space = rest.lastIndexOf(" ", max);
+    const at = space > 0 ? space : max;
+    out.push(rest.slice(0, at));
+    rest = rest.slice(at).trimStart();
+  }
+  return [...out, rest];
+}
+
+/** Text to set aside, whole, in chunks one request can carry; only noise lines are left out. */
 export function distillChunks(parts: readonly string[], now = Date.now()): string[] {
   const chunks: string[] = [];
-  let total = 0;
   let current = "";
   const lines = parts.flatMap((part) => part.split(/\r?\n/)).map((line) => line.trimEnd())
     .filter((line) => line.trim() && (line.trim().startsWith("#") || !noiseReason(line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ""), now)));
-  for (const line of lines) {
-    const piece = line.length > DISTILL_CHUNK_CHARS ? line.slice(0, DISTILL_CHUNK_CHARS) : line;
-    if (total + piece.length > DISTILL_MAX_CHARS) break;
+  for (const piece of lines.flatMap((line) => splitBetweenWords(line, DISTILL_CHUNK_CHARS))) {
     if (current.length + piece.length + 1 > DISTILL_CHUNK_CHARS) {
       chunks.push(current);
       current = "";
     }
     current += `${current ? "\n" : ""}${piece}`;
-    total += piece.length + 1;
   }
   if (current.trim() && /\p{L}/u.test(current.replace(/^#.*$/gm, ""))) chunks.push(current);
   return chunks.filter((chunk) => /\p{L}/u.test(chunk.replace(/^#.*$/gm, "")));

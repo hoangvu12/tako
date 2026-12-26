@@ -254,21 +254,22 @@ export function aboutMeSaver(context: Pick<NotesContext, "aboutMe" | "dispatch">
   return (facts, from) => {
     const next = queue.then(async () => {
       // each fact once, near-repeats of what About me says already left out, and only so many from one move
-      const kept = distillLines(facts, { cap: Math.max(0, room), seen: aboutLines(current) }).keep;
-      room -= kept.length;
-      const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: kept, instructions: "" });
-      if (about) current = await writeAboutMe(about.text, context);
-      return true;
+      const { keep, later } = distillLines(facts, { cap: room, seen: aboutLines(current) });
+      const about = aboutMeWithNotes(current, { from: { name: from, key: "" }, aboutMe: keep, instructions: "" });
+      if (!about) return { noRoomFor: later };
+      if (about.added) current = await writeAboutMe(about.text, context);
+      room -= about.added;
+      return { noRoomFor: [...about.leftOut, ...later] };
     });
     queue = next.catch(() => {});
     return next;
   };
 }
 
-async function saveAboutMe(notes: AssistantNotes, context: NotesContext): Promise<{ added: number; text: string }> {
+async function saveAboutMe(notes: AssistantNotes, context: NotesContext): Promise<{ added: number; text: string; leftOut: string[] }> {
   const about = aboutMeWithNotes(context.aboutMe, notes);
-  if (!about) return { added: 0, text: context.aboutMe };
-  return { added: about.added, text: await writeAboutMe(about.text, context) };
+  if (!about?.added) return { added: 0, text: context.aboutMe, leftOut: about?.leftOut ?? [] };
+  return { added: about.added, text: await writeAboutMe(about.text, context), leftOut: about.leftOut };
 }
 
 const headingsAndFacts = (text: string | null) => (text ?? "").split("\n").filter((line) => line.startsWith("#") || line.startsWith("- ")).join("\n");
@@ -402,13 +403,15 @@ async function bringNotesIn(parsed: AssistantNotes, context: NotesContext, optio
   const notes = { ...parsed, aboutMe: about.keep, memories: memories.keep };
   const outcome: NotesOutcome = { from: notes.from.name, facts: 0, memories: 0, threads: 0, bots: 0, botNames: [], joined: 0, routines: 0, failed: [], lost: [], partial: notes.partial };
   let aboutMe = context.aboutMe;
+  let aboutOverflow = about.later;
   step(t("composer.notes.row.memory"));
   try {
     const saved = await saveAboutMe(notes, context);
     outcome.facts = saved.added;
     aboutMe = saved.text;
+    aboutOverflow = [...saved.leftOut, ...about.later];
   } catch { outcome.lost!.push("about"); }
-  try { outcome.aboutInMemory = await keepAboutOverflowInFirstBot(notes, about.later, context.firstBotId); } catch { outcome.lost!.push("about"); }
+  try { outcome.aboutInMemory = await keepAboutOverflowInFirstBot(notes, aboutOverflow, context.firstBotId); } catch { outcome.lost!.push("about"); }
   try { outcome.memories = await saveMemories(notes, context.firstBotId); } catch { outcome.lost!.push("memory"); }
   const later = distillChunks(memories.later.length ? [`What ${notes.from.name} remembered:\n${memories.later.map((line) => `- ${line}`).join("\n")}`] : []);
   if (context.firstBotId) try { await holdMemory(context.firstBotId, notes.from.name, later); } catch { outcome.lost!.push("memory"); }

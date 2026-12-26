@@ -20,6 +20,9 @@ export interface FakeOpenAiLive {
   sessions: FakeLiveSession[];
   failNextCreate(status: number, body?: unknown): void;
   refuseNextAttach(status: number): void;
+  leaveNextAttachUnanswered(): Promise<void>;
+  answerNextCreate(change: { text?(body: string): string; sendAfter?: Promise<unknown>; breakConnectionAfter?: boolean }): void;
+  refuseEveryAttach(status: number): void;
   emit(sessionId: string, event: Record<string, unknown>): void;
   waitForAttach(sessionId: string, timeoutMs?: number): Promise<void>;
   waitForCommand(sessionId: string, match: (command: Record<string, unknown>) => boolean, timeoutMs?: number): Promise<Record<string, unknown>>;
@@ -124,13 +127,26 @@ function readFrames(buffer: Buffer): { frames: Array<{ opcode: number; payload: 
   return { frames, rest: buffer.subarray(offset) };
 }
 
-export async function startFakeOpenAiLive(options: { port?: number; closeOnRequest?: boolean } = {}): Promise<FakeOpenAiLive> {
+export interface FakeOpenAiLiveOptions {
+  port?: number;
+  closeOnRequest?: boolean;
+  models?: readonly string[];
+  refusalStatusFor?(key: string): number | null;
+  onAttach?(session: FakeLiveSession): void;
+  onCommand?(session: FakeLiveSession, command: Record<string, unknown>): void;
+  onDetach?(session: FakeLiveSession): void;
+}
+
+export async function startFakeOpenAiLive(options: FakeOpenAiLiveOptions = {}): Promise<FakeOpenAiLive> {
   const sessions: FakeLiveSession[] = [];
   const sockets = new Map<string, Socket>();
   const waiters = new Set<() => void>();
   const wake = () => { for (const fn of Array.from(waiters)) fn(); };
   let nextCreateFailure: { status: number; body: unknown } | null = null;
   let nextAttachRefusal: number | null = null;
+  let onUnansweredAttach: (() => void) | null = null;
+  let nextAnswer: Parameters<FakeOpenAiLive["answerNextCreate"]>[0] = {};
+  let everyAttachRefusal: number | null = null;
   let counter = 0;
   let eventCounter = 0;
 
@@ -139,6 +155,16 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
   };
 
   const server = createServer((req, res) => {
+    const refused = options.refusalStatusFor?.(bearer(req));
+    if (refused) { res.writeHead(refused, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: "fake refusal" } })); return; }
+    if (req.method === "GET" && req.url === "/v1/models") { res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ object: "list", data: (options.models ?? []).map((id) => ({ id, object: "model" })) })); return; }
+    const hungUp = req.method === "POST" ? /^\/v1\/live\/sessions\/([^/]+)\/hangup$/.exec(req.url ?? "")?.[1] : undefined;
+    if (hungUp) {
+      const session = sessions.find(({ id }) => id === decodeURIComponent(hungUp));
+      if (session) session.closed = true;
+      res.writeHead(session ? 200 : 404).end();
+      return;
+    }
     if (req.method !== "POST" || req.url !== "/v1/live/sessions") { res.writeHead(404).end(); return; }
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -155,10 +181,17 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
       const session: FakeLiveSession = { id: `sess_fake_${++counter}`, key: bearer(req), body, commands: [], attached: false, closed: false };
       sessions.push(session);
       wake();
-      res.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify({
+      const { text: reshape = (whole: string) => whole, sendAfter, breakConnectionAfter } = nextAnswer;
+      nextAnswer = {};
+      const answer = reshape(JSON.stringify({
         session: { id: session.id, object: "live.session" },
         transport: { type: "webrtc", sdp: fakeAnswerSdp(String((body.transport as { sdp?: unknown } | undefined)?.sdp ?? "")) },
       }));
+      void Promise.resolve(sendAfter).then(() => {
+        res.writeHead(201, { "content-type": "application/json", ...(breakConnectionAfter ? { "content-length": Buffer.byteLength(answer) + 1 } : {}) });
+        if (breakConnectionAfter) res.write(answer, () => res.destroy());
+        else res.end(answer);
+      });
     });
   });
 
@@ -166,6 +199,8 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
     const match = /^\/v1\/live\/sessions\/([^/]+)\/attach$/.exec(req.url ?? "");
     const session = match ? sessions.find((s) => s.id === decodeURIComponent(match[1])) : undefined;
     const refuse = (status: number) => { socket.end(`HTTP/1.1 ${status} Refused\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); };
+    if (onUnansweredAttach) { onUnansweredAttach(); onUnansweredAttach = null; socket.on("error", () => {}).on("end", () => socket.destroy()).resume(); return; }
+    if (everyAttachRefusal !== null) { refuse(everyAttachRefusal); return; }
     if (nextAttachRefusal !== null) { const status = nextAttachRefusal; nextAttachRefusal = null; refuse(status); return; }
     if (!session || !bearer(req) || session.closed) { refuse(session ? 401 : 404); return; }
     const accept = createHash("sha1").update(`${String(req.headers["sec-websocket-key"])}${GUID}`).digest("base64");
@@ -173,6 +208,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
     session.attached = true;
     sockets.set(session.id, socket);
     wake();
+    options.onAttach?.(session);
     send(socket, { type: "session.started", session: { id: session.id, status: "active", expires_at: Math.floor(Date.now() / 1000) + 3600 } });
     let pending: Buffer = Buffer.alloc(0);
     socket.on("data", (chunk: Buffer) => {
@@ -185,6 +221,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
         let command: Record<string, unknown>;
         try { command = JSON.parse(payload.toString("utf8")) as Record<string, unknown>; } catch { continue; }
         session.commands.push(command);
+        options.onCommand?.(session, command);
         wake();
         if (command.type === "session.close" && options.closeOnRequest !== false) {
           session.closed = true;
@@ -194,7 +231,7 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
       }
     });
     socket.on("error", () => {});
-    socket.on("close", () => { if (sockets.get(session.id) === socket) sockets.delete(session.id); });
+    socket.on("close", () => { if (sockets.get(session.id) === socket) { sockets.delete(session.id); session.closed = true; options.onDetach?.(session); } });
   });
 
   await new Promise<void>((resolve) => server.listen(options.port ?? 0, "127.0.0.1", resolve));
@@ -220,6 +257,9 @@ export async function startFakeOpenAiLive(options: { port?: number; closeOnReque
     sessions,
     failNextCreate(status, body) { nextCreateFailure = { status, body }; },
     refuseNextAttach(status) { nextAttachRefusal = status; },
+    leaveNextAttachUnanswered: () => new Promise((resolve) => { onUnansweredAttach = resolve; }),
+    answerNextCreate(change) { nextAnswer = change; },
+    refuseEveryAttach(status) { everyAttachRefusal = status; },
     emit(sessionId, event) {
       const socket = sockets.get(sessionId);
       if (!socket) throw new Error(`fake GPT-Live: ${sessionId} has no sideband`);
