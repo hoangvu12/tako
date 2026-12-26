@@ -11,7 +11,7 @@
     },
     {
       "file": "apps/server/delta-context-switch.e2e.test.ts",
-      "test": "offers a steer written into a resume the provider then rejected on the next turn",
+      "test": "runs a steer written into a resume the provider then rejected as the next turn, once",
       "owner": "milind-soni",
       "reason": "Failed 7 runs (6 branches, 2 main runs) since Sep 24, Windows; same commit later green.",
       "since": "2026-10-08",

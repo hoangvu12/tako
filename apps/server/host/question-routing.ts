@@ -18,7 +18,7 @@ export interface QuestionRoutingDeps {
   answerLive(threadId: string, requestId: string, text: string): Promise<boolean>;
   /** Hands `text` to the turn running in `threadId`, read at its next step as a person's line sent mid-turn is; false when
    * its engine cannot take it now. */
-  steer(threadId: string, text: string): Promise<boolean>;
+  steer(threadId: string, text: string, unread: () => void): Promise<boolean>;
   /** The bot's owner drove this turn (owner-control.ts), so a choice the bot can make is its own to make. */
   ownerDriven(botId: string, threadId: string): boolean;
   /** The request a turn in `threadId` runs for; a second question in the same request reaches the person. */
@@ -54,10 +54,10 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     return "Not asked: the person wants you to decide choices like this yourself. Pick what best fits their request, what they said before and your memory, carry on, and say in one plain line what you chose so they can change it. Ask again only for something only they know that you cannot look up.";
   }
 
-  async function intoTurn(job: HandoffView, from: BotRef, text: string, noted: (asked?: string) => string): Promise<boolean> {
+  async function intoTurn(job: HandoffView, from: BotRef, text: string, noted: (asked?: string) => string, unread: () => void): Promise<boolean> {
     if (job.status !== "running") return false;
     const card = store.messagesFor(job.threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.live(job.threadId, row.card!.requestId!));
-    if (!card) return deps.steer(job.threadId, noted());
+    if (!card) return deps.steer(job.threadId, noted(), unread);
     const question = card.card!.subtitle || card.card!.title;
     if (personOnly(question) || !(await deps.answerLive(job.threadId, card.card!.requestId!, noted(question)))) return false;
     answeredBy(job.threadId, card.id, from, text);

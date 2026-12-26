@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  aboutMeWithNotes, closeCutOff, isNotesPrompt, looksLikeNotes, notesMemoryText, notesThreadsText, NOTES_END, NOTES_FORMAT, NOTES_PROMPT, parseNotes,
+  ABOUT_ME_LIMIT, aboutMeWithNotes, closeCutOff, isNotesPrompt, looksLikeNotes, notesMemoryText, notesThreadsText, NOTES_END, NOTES_FORMAT, NOTES_PROMPT, parseNotes,
 } from "./assistant-notes.ts";
 import { GrokImportError } from "./grok-import.ts";
 
@@ -156,6 +156,14 @@ describe("where notes land", () => {
     expect(first.text).toContain("How I like answers (from ChatGPT):\nShort answers. No emoji.");
     expect(first.added).toBe(3);
     expect(aboutMeWithNotes(first.text, notes), "a second paste adds nothing").toBeNull();
+  });
+
+  it("adds only whole facts that fit, and gives back the ones that do not", () => {
+    const facts = Array.from({ length: 6 }, (_, i) => `Fact ${i} ${"x".repeat(5_000)}`);
+    const { text, added, leftOut } = aboutMeWithNotes("I run a bakery.", { from: { name: "Claude", key: "claude" }, aboutMe: [...facts, "Has a cat"], instructions: "" }, "2026-11-14")!;
+    expect(text.length).toBeLessThanOrEqual(ABOUT_ME_LIMIT);
+    expect(text.split("\n").slice(2)).toEqual([...facts.slice(0, 4), "Has a cat"].map((fact) => `- 2026-11-14 · learned by Claude · ${fact}`));
+    expect({ added, leftOut }).toEqual({ added: 5, leftOut: facts.slice(4) });
   });
 
   it("carries on one app's list when several of its bots add facts in a row, and starts another for the next app", () => {
