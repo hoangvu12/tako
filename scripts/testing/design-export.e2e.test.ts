@@ -121,7 +121,9 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
     await choose("Format", "WebP");
     await app.click(ACTION);
     await says("too large");
+    await app.settled();
     await press(`${MENU} button`, "Try again");
+    await says("Try again");
     await says("too large");
     await choose("Format", "JPEG");
     await press(`${MENU} button`, "Export");
