@@ -451,9 +451,11 @@ try {
       await save("real-83b-agent-removed", PAGE);
       seen.removed = { account: inTheAccount(), saved: await saved() };
 
-      await api("PATCH", "/api/voice/settings", { callService: "local" });
-      elevenLabs.answerGoodKeyWith(402);
       await open("settings", '[data-settings-select="voice-calls"]', "server");
+      await delay(800);
+      await save("real-calls-not-set-after-remove", PAGE);
+      seen.afterRemove = { picker: await page.evaluate(`document.querySelector('[data-settings-select="voice-calls"]').textContent`), saved: await saved() };
+      elevenLabs.answerGoodKeyWith(402);
       const chooseElevenLabsForCalls = async () => {
         await press('[data-settings-select="voice-calls"]');
         await press('[role="option"]', "ElevenLabs");
@@ -499,7 +501,8 @@ try {
     expect("Remove did not ask first", Boolean(real.removeAsks.dialog) && same(real.removeAsks.accountWhileAsking, real.takoMadeForYou.account) && same(real.removeCancelled.account, real.takoMadeForYou.account));
     expect("Stop using left an agent in use or touched the account", real.stopUsing.saved.agent === null && !real.stopUsing.calls.inUse && same(real.stopUsing.account, real.takoMadeForYou.account));
     expect("Remove left Tako's agent or its tools in the account", same(real.removed.account, { agents: OWN, tools: 3 }));
-    expect(`a refused choice in the Calls picker saved something or showed no reason: ${JSON.stringify(real.pickerRefused)}`, real.pickerRefused.saved.calls === "local" && real.pickerRefused.saved.agent === null && same(real.pickerRefused.account, { agents: OWN, tools: 3 }) && /credit/.test(real.pickerRefused.reason));
+    expect(`a refused choice in the Calls picker saved something or showed no reason: ${JSON.stringify(real.pickerRefused)}`, real.pickerRefused.picker === "Not set" && real.pickerRefused.saved.agent === null && same(real.pickerRefused.account, { agents: OWN, tools: 3 }) && /credit/.test(real.pickerRefused.reason));
+    expect(`with ElevenLabs saved for calls and no agent in use, the Calls picker says "${real.afterRemove.picker}"`, real.afterRemove.picker === "Not set" && real.afterRemove.saved.agent === null);
     expect("the Calls picker did not turn calls on with Tako's own agent", real.pickerTurnsCallsOn.saved.calls === "elevenlabs" && real.pickerTurnsCallsOn.saved.agent?.whose === "tako" && same(real.pickerTurnsCallsOn.account, { agents: [...OWN, "Tako"].sort(), tools: 5 }));
   }
   const outside = report.outsideAddressesTried as string[];

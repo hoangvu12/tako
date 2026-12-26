@@ -67,6 +67,8 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const { open } = useSubPage();
   const { voice, save } = useVoiceSettings();
   const turnElevenLabsCallsOn = useElevenLabsCalls();
+  const elevenLabsAgent = useAgentForCalls(voice?.callService === "elevenlabs");
+  const callsUse = voice?.callService === "elevenlabs" && elevenLabsAgent && !elevenLabsAgent.agent ? null : voice?.callService ?? null;
   const [turningOn, setTurningOn] = useState(false);
   const [callsTrouble, setCallsTrouble] = useState<string | null>(null);
   const takeCallsOn = async (choice: CallChoice) => {
@@ -96,8 +98,8 @@ export function VoiceHome({ children }: { children: ReactNode }) {
         footnote={callsTrouble && <span role="alert" data-voice-calls-trouble="" className="flex items-start gap-1.5 text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{callsTrouble}</span>}>
         <SettingsRows>
           <SettingRow title={t("voice.services.calls")} subtitle={t("voice.settings.use.callsHint")}>
-            <SettingsSelect data-settings-select="voice-calls" aria-label={t("voice.use.calls")} value={voice?.callService ?? ""} disabled={turningOn}
-              options={inUseOptions(forCalls, voice?.callService ?? null)} onChange={(event) => void takeCallsOn(event.target.value as CallChoice)} />
+            <SettingsSelect data-settings-select="voice-calls" aria-label={t("voice.use.calls")} value={callsUse ?? ""} disabled={turningOn}
+              options={inUseOptions(forCalls, callsUse)} onChange={(event) => void takeCallsOn(event.target.value as CallChoice)} />
           </SettingRow>
           <SettingRow title={t("voice.services.dictation")} subtitle={t("voice.settings.use.dictationHint")}>
             <SettingsSelect data-settings-select="voice-dictation" aria-label={t("voice.use.dictation")} value={voice?.dictationService ?? ""}
