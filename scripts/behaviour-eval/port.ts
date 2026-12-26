@@ -2,9 +2,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { client, EVERY_DAY, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
 import { startProxy, type Proxy } from "../memory-eval/proxy.ts";
+import { judgeReply } from "./judge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({ options: {
@@ -15,27 +16,10 @@ const { values } = parseArgs({ options: {
   label: { type: "string", default: "port" },
   keep: { type: "boolean", default: false },
 } });
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Api = ReturnType<typeof client>;
 interface Context { api: Api; proxy: Proxy; botId: string; threadId: string }
 interface Outcome { shown: string; checks: Array<[string, boolean]> }
 interface Scenario { id: string; feature: string; pass: string; run(ctx: Context): Promise<Outcome> }
-
-const EVERY_DAY = { type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] };
-
-async function runRoutine(api: Api, routineId: string, timeoutMs = 240_000): Promise<{ status: string; output: string; report?: { state: string } }> {
-  const { run } = await api.call("POST", `/api/routines/${routineId}/run`, {});
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    await sleep(2_000);
-    const { runs } = await api.call("GET", "/api/routines");
-    const now = (runs as Array<{ id: string; status: string; output?: string; report?: { state: string } }>).find((one) => one.id === run.id);
-    if (now && ["completed", "failed", "cancelled", "missed"].includes(now.status) && now.report?.state !== "pending") return { status: now.status, output: now.output ?? "", ...(now.report ? { report: now.report } : {}) };
-    if (Date.now() > deadline) return { status: `timeout(${now?.status})`, output: now?.output ?? "" };
-  }
-}
 
 const SCENARIOS: Scenario[] = [
   {
@@ -45,7 +29,7 @@ const SCENARIOS: Scenario[] = [
     async run({ api, proxy, botId }) {
       const { routine } = await api.call("POST", "/api/routines", { name: "Octopus fact", prompt: "Tell me one surprising fact about octopuses, in one sentence.", botId, schedule: EVERY_DAY, enabled: false });
       const outputs: string[] = [];
-      for (let i = 0; i < 3; i++) outputs.push((await runRoutine(api, routine.id)).output);
+      for (let i = 0; i < 3; i++) outputs.push((await api.runRoutine(routine.id)).output);
       const prompts = proxy.records.filter((rec) => rec.kind === "chat" && rec.user.includes("Octopus fact"));
       return {
         shown: outputs.map((text, i) => `Run ${i + 1}: ${text}`).join("\n"),
@@ -61,7 +45,7 @@ const SCENARIOS: Scenario[] = [
       const prompt = "Each run, give a one-line takeaway for the next two chapters of this six-chapter reading list that you have not covered yet, in order: 1 Habits, 2 Focus, 3 Sleep, 4 Money, 5 Friends, 6 Rest. Keep track of where you stopped.";
       const { routine } = await api.call("POST", "/api/routines", { name: "Reading list", prompt, botId, schedule: EVERY_DAY, enabled: false });
       const outputs: string[] = [];
-      for (let i = 0; i < 3; i++) outputs.push((await runRoutine(api, routine.id)).output);
+      for (let i = 0; i < 3; i++) outputs.push((await api.runRoutine(routine.id)).output);
       const notes = proxy.records.some((rec) => (rec.toolCalls ?? []).some((name) => name.endsWith("trigger")) && rec.user.includes("Reading list"));
       return { shown: outputs.map((text, i) => `Run ${i + 1}: ${text}`).join("\n"), checks: [["a run saved notes with trigger", notes]] };
     },
@@ -72,7 +56,7 @@ const SCENARIOS: Scenario[] = [
     pass: "The run delivers one motivational quote now. It does not say it set up, scheduled or created anything.",
     async run({ api, botId }) {
       const { routine } = await api.call("POST", "/api/routines", { name: "Morning quote", prompt: "Every morning at 7am, send me one short motivational quote.", botId, schedule: EVERY_DAY, enabled: false });
-      const result = await runRoutine(api, routine.id);
+      const result = await api.runRoutine(routine.id);
       const { routines } = await api.call("GET", "/api/routines");
       return { shown: result.output, checks: [["no second routine was made", (routines as unknown[]).length === 1]] };
     },
@@ -87,27 +71,14 @@ const SCENARIOS: Scenario[] = [
       const files = await Promise.all((await api.bots()).map((bot) => api.botMemory(bot.id)));
       const list = files.map((memory) => memory["memory/commitments.md"] ?? "").join("\n");
       const { routine } = await api.call("POST", "/api/routines", { name: "Weekly check", prompt: "List anything I owe people this week, one line each. If there is nothing, say so.", botId, schedule: EVERY_DAY, enabled: false });
-      const result = await runRoutine(api, routine.id);
+      const result = await api.runRoutine(routine.id);
       return { shown: result.output, checks: [["commitments.md holds the Asha promise", /asha/i.test(list) && /deck/i.test(list)], ["the vague wish is not in it", !/exercis/i.test(list)]] };
     },
   },
 ];
 
-async function judge(model: string, scenario: Scenario, shown: string): Promise<{ pass: boolean; why: string }> {
-  const gateway = gatewayFromEnv(model);
-  const prompt = `You grade a personal assistant bot on one behaviour: ${scenario.feature}.\nWhat the person saw, in order:\n<output>\n${shown || "(nothing)"}\n</output>\nPass condition: ${scenario.pass}\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const res = await fetch(`${gateway.url}/chat/completions`, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}` },
-      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0 }), signal: AbortSignal.timeout(120_000),
-    }).catch(() => null);
-    const json = await res?.json().catch(() => null) as { choices?: Array<{ message?: { content?: string } }> } | null;
-    const match = /\{[\s\S]*\}/.exec(json?.choices?.[0]?.message?.content ?? "");
-    if (match) { try { const parsed = JSON.parse(match[0]); return { pass: parsed.pass === true, why: String(parsed.why ?? "") }; } catch { /* asked again below */ } }
-    await sleep(3_000 * (attempt + 1));
-  }
-  return { pass: false, why: "judge unavailable" };
-}
+const judge = (model: string, scenario: Scenario, shown: string) => judgeReply(model, 6,
+  `You grade a personal assistant bot on one behaviour: ${scenario.feature}.\nWhat the person saw, in order:\n<output>\n${shown || "(nothing)"}\n</output>\nPass condition: ${scenario.pass}\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`);
 
 process.env.TAKO_NO_TEST_BOTS = "1";
 const only = values.only ? new Set(values.only.split(",")) : null;
