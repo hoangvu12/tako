@@ -6,7 +6,7 @@
 // enforces it) and the app.
 import type { AppCallTarget } from "./connected-apps.ts";
 import { isConnectedAppsServer } from "./own-apps.ts";
-import { isPurchaseTool } from "./purchase.ts";
+import { isPurchaseTool, toolNameWords, withoutAppPrefix } from "./purchase.ts";
 
 export type OutboundPolicy = {
   /** ask: every outbound call waits for a tap. allow: up to dailyCap a day. */
@@ -55,14 +55,8 @@ function actionTokens(name: string): string[] {
     if (isConnectedAppsServer(server)) return actionTokens(action);
     const prefix = `${server.toLowerCase()}-`;
     if (action.toLowerCase().startsWith(prefix)) action = action.slice(prefix.length);
-  } else if (/^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/.test(name)) {
-    action = name.slice(name.indexOf("_") + 1);
-  }
-  return action
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toUpperCase()
-    .split(/[^A-Z0-9]+/)
-    .filter(Boolean);
+  } else action = withoutAppPrefix(name);
+  return toolNameWords(action);
 }
 
 /** Does the tool name describe a read-only action? This is deliberately

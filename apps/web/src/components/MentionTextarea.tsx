@@ -50,7 +50,8 @@ export function keepDefaultValueInPlace(input: HTMLTextAreaElement): void {
   Object.defineProperty(input, "defaultValue", { configurable: true, get: () => input.value, set: () => {} });
 }
 
-export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+export function MentionTextarea({ inputRef, peers, wrapperClassName, command, unsettledWords, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  unsettledWords?: { start: number; end: number } | null;
   command?: { end: number; color: string; hint: string | null };
   wrapperClassName?: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -137,7 +138,7 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, ..
   }, [inputRef, resize, sync]);
   return <div className={cn("mention-editor relative min-w-0 flex-1 self-center", wrapperClassName)}>
     <div ref={mirrorRef} dir={props.dir} aria-hidden="true" data-command-hint={command?.hint ? "" : undefined} className="mention-editor-mirror pointer-events-none absolute inset-0 overflow-hidden">
-      <MentionText text={String(props.value ?? "")} peers={peers} links="highlight" chips={false} hoverStart={hoverStart} command={command} />
+      <MentionText text={String(props.value ?? "")} peers={peers} links="highlight" chips={false} hoverStart={hoverStart} command={command} unsettledWords={unsettledWords} />
       {command?.hint && <span className="slash-hint">{command.hint}</span>}{"\n"}
     </div>
     <textarea {...props} ref={setInput}

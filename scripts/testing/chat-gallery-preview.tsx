@@ -11,6 +11,7 @@ import { SCENARIOS } from "./chat-gallery/fixtures";
 import { liveEvents } from "./chat-gallery/advanced-fixtures";
 import { noteTurnEvent } from "../../apps/web/src/state/turn-status";
 import { auditLayout } from "./chat-gallery/layout-audit";
+import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";

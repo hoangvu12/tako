@@ -143,11 +143,11 @@ describe("stored voice settings", () => {
 
 describe("the voice shortcut", () => {
   const press = (init: Partial<KeyboardEvent>) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: "d", code: "KeyD", repeat: false, ...init });
-  it("is ⌘⇧D on a Mac and Ctrl+Shift+D elsewhere", () => {
-    expect(voiceShortcut(press({ metaKey: true, shiftKey: true }), true)).toBe(true);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), true)).toBe(false);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), false)).toBe(true);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true, repeat: true }), false)).toBe(false);
-    expect(voiceShortcut(press({ metaKey: true }), true)).toBe(false);
+  it("is ⌘D on a Mac and Ctrl+D elsewhere", () => {
+    expect(voiceShortcut(press({ metaKey: true }), true)).toBe(true);
+    expect(voiceShortcut(press({ ctrlKey: true }), true)).toBe(false);
+    expect(voiceShortcut(press({ ctrlKey: true }), false)).toBe(true);
+    expect(voiceShortcut(press({ ctrlKey: true, repeat: true }), false)).toBe(false);
+    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), false)).toBe(false);
   });
 });

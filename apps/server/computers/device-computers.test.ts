@@ -27,9 +27,10 @@ function studioPc(answers: ComputerAnswer[]) {
   const computers = createDeviceComputers({
     control: {
       call: async (_deviceId, call) => {
-        if (refusal ?? may === "ask") return { refused: refusal ?? "ask" };
-        ran.push(call);
+        if (!refusal && may === "ask") return { refused: "ask" };
+        if (!refusal) ran.push(call);
         await callEnds;
+        if (refusal) return { refused: refusal };
         return cut ? { ...done, cut } : done;
       },
       allow: async (_deviceId, _botId, _chat, said) => {
@@ -161,6 +162,28 @@ describe("a bot on one of the person's own computers", () => {
     await pc.use();
     expect(pc.computers.inUse("chat")).toBeNull();
     expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "screen" }, null]);
+  });
+
+  it("still shows the bot there while the computer is offline, until the turn is over", async () => {
+    const pc = studioPc(["chat"]);
+    await pc.use("agent_browser_open");
+    pc.refuse("offline");
+    expect(textOf(await pc.use("agent_browser_click"))).toBe("Studio PC is offline, so nothing ran.");
+    expect(pc.computers.inUse("chat")).toEqual({ deviceId: "pc", name: "Studio PC", watch: "tab" });
+    pc.computers.close(TURN);
+    expect(pc.told).toEqual([{ deviceId: "pc", name: "Studio PC", watch: "tab" }, null]);
+  });
+
+  it("doesn't show the bot on a computer that turns out to be offline at its first call", async () => {
+    vi.useFakeTimers();
+    const pc = studioPc([]);
+    pc.refuse("offline");
+    const end = pc.holdCall();
+    const used = pc.use();
+    await vi.advanceTimersByTimeAsync(5_000);
+    end();
+    await used;
+    expect(pc.computers.inUse("chat")).toBeNull();
   });
 
   it("shows the bot's own tab until it uses an app, and nothing once the turn is over", async () => {

@@ -83,9 +83,9 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       },
       {
         id: "voice-input",
-        description: "Talk to type",
-        macKeys: ["⌘", "⇧", "D"],
-        winKeys: ["Ctrl", "Shift", "D"],
+        description: "Dictate (hold to talk)",
+        macKeys: ["⌘", "D"],
+        winKeys: ["Ctrl", "D"],
       },
       {
         id: "stop-bot",

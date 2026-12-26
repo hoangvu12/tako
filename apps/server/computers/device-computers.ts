@@ -124,9 +124,9 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     deps.tellPerson(turn, computer.name, trouble);
   }
 
-  function refused(entry: OpenTurn, refusal: ComputerRefusal): ToolResult {
+  function refused(entry: OpenTurn, refusal: ComputerRefusal, wasInUse: boolean): ToolResult {
     if (refusal === "ask") return refuse(STILL_ASKING);
-    noLongerUses(entry);
+    if (refusal !== "offline" || !wasInUse) noLongerUses(entry);
     if (typeof refusal === "object") {
       tellOnce(entry, STOP_IN_CHAT[refusal.stopped]);
       return refuse(`${whyStopped(refusal.stopped, entry.computer.name)}. Nothing more runs there in this turn.`);
@@ -163,6 +163,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
 
   async function call(entry: OpenTurn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
     const { turn, computer } = entry;
+    const wasInUse = entry.watch !== undefined;
     const asked: DeviceCall = { chat: turn.threadId, turn: turn.generation, bot: deps.bot(turn.botId), tool: name, arguments: args };
     const run = async () => {
       const longCall = setTimeout(() => noteUse(entry, name), LONG_CALL_MS);
@@ -174,7 +175,7 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
       if (no) return refuse(no);
       answer = await run();
     }
-    if ("refused" in answer) return refused(entry, answer.refused);
+    if ("refused" in answer) return refused(entry, answer.refused, wasInUse);
     const { cut, ...result } = answer;
     if (cut) tellOnce(entry, cut === "lost" ? cut : STOP_IN_CHAT[cut.stopped]);
     if (typeof cut === "object") noLongerUses(entry);

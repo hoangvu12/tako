@@ -152,7 +152,7 @@ describe("show_widget", () => {
     const result = show(fake, {
       type: "Card",
       children: [
-        { type: "Chart", data: [{ day: "Mon", db_password: plain, runs: 3 }, { day: "Tue", db_password: "hunter2", runs: 5 }], series: [{ type: "bar", dataKey: "runs" }], xAxis: { dataKey: "day" } },
+        { type: "Chart", data: [{ db_password: plain, runs: 3 }, { db_password: "hunter2", runs: 5 }], series: [{ type: "bar", dataKey: "runs" }], xAxis: { dataKey: "db_password" } },
         { type: "Button", label: "Rotate", onClickAction: { type: "key.rotate", payload: {
           api_key: plain, user: plain,
           deep: { list: [{ client_secret: plain, note: plain }], env: [{ name: "AUTH_TOKEN", value: plain }, { name: "REGION", value: plain }] },
@@ -166,7 +166,7 @@ describe("show_widget", () => {
     expect(show(fakeStore(), { type: "Card", children: [{ type: "Text", value: "nothing secret here" }] })).not.toHaveProperty("masked");
     const root = fake.rows(THREAD)[0].widget!.root;
     const [chart, button, text, input] = root.children!;
-    expect(chart.data).toEqual([{ day: "Mon", db_password: masked, runs: 3 }, { day: "Tue", db_password: "«redacted 7 chars»", runs: 5 }]);
+    expect(chart.data).toEqual([{ db_password: masked, runs: 3 }, { db_password: "«redacted 7 chars»", runs: 5 }]);
     expect(button.onClickAction).toEqual({ type: "key.rotate", payload: {
       api_key: masked, user: plain,
       deep: { list: [{ client_secret: masked, note: plain }], env: [{ name: "AUTH_TOKEN", value: masked }, { name: "REGION", value: plain }] },
