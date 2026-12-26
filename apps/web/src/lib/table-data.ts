@@ -1,3 +1,4 @@
+import { phoneBridge } from "./phone-bridge";
 import Papa from "papaparse";
 
 export const TABLE_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -55,10 +56,13 @@ export function numericColumns(count: number, rows: readonly (readonly string[])
 
 /** Saves a table as a .csv named after it, with a byte order mark so Excel reads it as UTF-8. */
 export function downloadTableCsv(name: string, csv: string): void {
-  const url = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }));
+  const file = new File(["﻿", csv], `${name.replace(/\.(csv|tsv)$/i, "").replace(/[\\/:*?"<>|]/g, "_").slice(0, 150) || "table"}.csv`, { type: "text/csv;charset=utf-8" });
+  const phone = phoneBridge();
+  if (phone?.shareFile) return void phone.shareFile(file);
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${name.replace(/\.(csv|tsv)$/i, "").replace(/[\\/:*?"<>|]/g, "_").slice(0, 150) || "table"}.csv`;
+  link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
