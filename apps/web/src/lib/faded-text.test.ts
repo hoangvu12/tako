@@ -50,6 +50,10 @@ const DECORATIVE: Record<string, string> = {
 };
 
 describe("faded text", () => {
+  it("declares a tertiary ink in the theme, so Tailwind generates text-ink-tertiary", () => {
+    expect(theme["--color-ink-tertiary"]).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
+  });
+
   it.each([...SKIN_IDS])("gives %s a tertiary ink that clears 4.5:1 on every text surface", (id) => {
     const tokens = skin(id);
     const ink = parseHex(tokens["--color-ink-tertiary"]);
@@ -68,7 +72,7 @@ describe("faded text", () => {
   });
 
   it("repaints the tertiary ink inside Daylight's inverted bubble", () => {
-    const bubble = css.match(/@scope \(\[data-skin="daylight"\], \[data-skin="grok"\]\) to \(\[data-skin\]\)\s*\{\s*\.bg-bubble-user\s*\{([^}]*)\}/)?.[1] ?? "";
+    const bubble = css.match(/@scope \(\[data-skin="daylight"\]\) to \(\[data-skin\]\)\s*\{\s*\.bg-bubble-user\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(declarations(bubble)["--color-ink-tertiary"]).toBeDefined();
   });
 
