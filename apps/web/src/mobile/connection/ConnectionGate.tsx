@@ -21,7 +21,7 @@ import { contentComing } from "../first-content";
 import { reportPresence, reportTimeZone } from "./presence";
 import { registerPushForConnection } from "./push";
 import { Unreachable } from "./Unreachable";
-import { noteCloudPageActivity } from "@/lib/cloud-power";
+import { markCloudAsleep, noteCloudPageActivity } from "@/lib/cloud-power";
 import { liveEventsHeardAt, retryLiveEventsNow } from "@/lib/live-events";
 import { phoneOffline } from "../network";
 import { workspaceAnsweredAt } from "./reachability";
@@ -123,10 +123,11 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
             route.current = transport;
             if (early) retryLiveEventsNow({ redial: true });
           }
+          if (transport.asleep) markCloudAsleep();
           ready();
           void store.touch(active.record.id).catch(() => {});
           void learnRoutes(active.record, transport, store.setRoutes);
-          void saveServerIdentityIfMissing().catch(() => {});
+          if (!transport.asleep) void saveServerIdentityIfMissing().catch(() => {});
         } catch (error) {
           if (stopped) return;
           dropSavedStart(active.record.id);
@@ -178,7 +179,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         if (!active || active.record.id !== readyId || (active.record.via?.length ?? 0) < 2 || route.current?.kind !== "bearer" || controller.signal.aborted) return;
         const found = await connectToWorkspace(active.record, active.token, platform, controller.signal);
         const current = route.current;
-        if (controller.signal.aborted || !current || sameRoute(found, current)) return;
+        if (controller.signal.aborted || found.asleep || !current || sameRoute(found, current)) return;
         uninstall.current?.();
         uninstall.current = installTransport(found);
         route.current = found;
@@ -247,7 +248,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     uninstall.current = installTransport(transport);
     route.current = transport;
     sealForPlace(store.sealPin(record.id));
-    void saveServerIdentityIfMissing().catch(() => {});
+    if (transport.asleep) markCloudAsleep();
+    else void saveServerIdentityIfMissing().catch(() => {});
     void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
     // the system's own notifications question, over the screen, right as the link is made
