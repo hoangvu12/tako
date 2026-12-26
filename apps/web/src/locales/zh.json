@@ -5074,6 +5074,7 @@
   "appSkills.review": "审阅",
   "appSkills.reviewNamed": "审阅 {name}",
   "appSkills.reviewed": "已审阅",
+  "botPanel.section.channels": "频道",
   "chatApps.title": "聊天应用",
   "chatApps.about": "从 Telegram 或 Discord 给 {name} 发消息，和这里是同一个聊天。",
   "chatApps.notConnected": "未连接",

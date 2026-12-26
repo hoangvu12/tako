@@ -4190,6 +4190,7 @@
   "appSkills.review": "審閱",
   "appSkills.reviewNamed": "審閱 {name}",
   "appSkills.reviewed": "已審閱",
+  "botPanel.section.channels": "頻道",
   "chatApps.title": "聊天 App",
   "chatApps.about": "從 Telegram 或 Discord 傳訊息給 {name}，和這裡是同一個聊天。",
   "chatApps.notConnected": "未連接",

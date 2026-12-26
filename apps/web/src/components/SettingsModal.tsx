@@ -31,7 +31,7 @@ import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
 import { SkillsPane } from "./skills/SkillsPane";
 import { StoragePane } from "./storage/StoragePane";
-import { BotsPane, targetPage } from "./SettingsBots";
+import { BotsPane, targetPages } from "./SettingsBots";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
@@ -129,7 +129,7 @@ export function SettingsModal() {
   const paneSwapped = pane !== openedOn.current;
 
   const paneKey = `${pane}:${page ?? ""}`;
-  const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
+  const botPages = (): SubPage[] => botTarget && bot ? targetPages(botTarget, bot) : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
     const target = sectionPage(section);

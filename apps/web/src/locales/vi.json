@@ -3702,6 +3702,7 @@
   "appSkills.review": "Xem lại",
   "appSkills.reviewNamed": "Xem lại {name}",
   "appSkills.reviewed": "Đã xem",
+  "botPanel.section.channels": "Kênh",
   "chatApps.title": "Ứng dụng chat",
   "chatApps.about": "Nhắn cho {name} từ Telegram hoặc Discord. Đó vẫn là cuộc trò chuyện ở đây.",
   "chatApps.notConnected": "Chưa kết nối",

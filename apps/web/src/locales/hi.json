@@ -2419,6 +2419,7 @@
   "appSkills.review": "समीक्षा करें",
   "appSkills.reviewNamed": "{name} की समीक्षा करें",
   "appSkills.reviewed": "समीक्षा हो गई",
+  "botPanel.section.channels": "चैनल",
   "chatApps.title": "चैट ऐप्स",
   "chatApps.about": "Telegram या Discord से {name} को लिखें। यह वही चैट है जो यहाँ है।",
   "chatApps.notConnected": "कनेक्ट नहीं है",

@@ -4144,6 +4144,7 @@
   "appSkills.review": "Revisar",
   "appSkills.reviewNamed": "Revisar {name}",
   "appSkills.reviewed": "Revisada",
+  "botPanel.section.channels": "Canais",
   "chatApps.title": "Apps de chat",
   "chatApps.about": "Escreva para {name} pelo Telegram ou Discord. É a mesma conversa daqui.",
   "chatApps.notConnected": "Não conectado",

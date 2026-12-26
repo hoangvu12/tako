@@ -2943,6 +2943,7 @@
   "botPanel.section.settings": "Einstellungen",
   "botPanel.section.conversation": "Diese Unterhaltung",
   "botPanel.section.voiceChat": "Sprachchat",
+  "botPanel.section.channels": "Kanäle",
   "botPanel.workUntilDone.hint": "{name} macht bei deiner nächsten Nachricht weiter, bis alles erledigt ist",
   "botPanel.instructionsHint": "Beschreibe, wie {name} für dich arbeiten soll",
   "botPanel.instructions.tooLong": "Zu lang zum Speichern. {count} / {limit}",

@@ -4214,6 +4214,7 @@
   "appSkills.review": "Проверить",
   "appSkills.reviewNamed": "Проверить {name}",
   "appSkills.reviewed": "Проверено",
+  "botPanel.section.channels": "Каналы",
   "chatApps.title": "Чат-приложения",
   "chatApps.about": "Пишите {name} из Telegram или Discord. Это тот же чат, что и здесь.",
   "chatApps.notConnected": "Не подключено",

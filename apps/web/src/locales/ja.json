@@ -4228,6 +4228,7 @@
   "appSkills.review": "確認",
   "appSkills.reviewNamed": "{name} を確認",
   "appSkills.reviewed": "確認済み",
+  "botPanel.section.channels": "チャンネル",
   "chatApps.title": "チャットアプリ",
   "chatApps.about": "Telegram や Discord から {name} に話しかけられます。ここと同じチャットです。",
   "chatApps.notConnected": "未接続",

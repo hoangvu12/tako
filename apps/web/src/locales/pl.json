@@ -4218,6 +4218,7 @@
   "appSkills.review": "Przejrzyj",
   "appSkills.reviewNamed": "Przejrzyj {name}",
   "appSkills.reviewed": "Przejrzano",
+  "botPanel.section.channels": "Kanały",
   "chatApps.title": "Aplikacje czatu",
   "chatApps.about": "Pisz do {name} z Telegrama lub Discorda. To ten sam czat co tutaj.",
   "chatApps.notConnected": "Nie połączono",

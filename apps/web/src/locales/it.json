@@ -4106,6 +4106,7 @@
   "appSkills.review": "Rivedi",
   "appSkills.reviewNamed": "Rivedi {name}",
   "appSkills.reviewed": "Rivista",
+  "botPanel.section.channels": "Canali",
   "chatApps.title": "App di chat",
   "chatApps.about": "Scrivi a {name} da Telegram o Discord. È la stessa chat di qui.",
   "chatApps.notConnected": "Non connesso",
