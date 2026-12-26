@@ -31,7 +31,7 @@ import { DocumentCard } from "./documents/DocumentCard";
 import { LinkAlone, linkAlone, LINK_ALONE_WIDTH } from "./cards/links/alone";
 import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
-import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
+import { optionsCardRow, settledCardGoes, settledCardLeavesNothing, whatSettledCardLeaves } from "./OptionsCardRow";
 import { MessageBoundary } from "./MessageBoundary";
 import { chatAppDelivery, RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
 import { FoldedNoticesContext } from "./FailedReplyCard";
@@ -67,7 +67,6 @@ import { unreadMessageIds } from "@/lib/unread-divider";
 import { type TranscriptLookups } from "@/lib/transcript-derivations"; import { DaySeparator } from "./DaySeparator";
 import { splitReplyBlocks, type ReplyBlock } from "@/lib/formatted-reply"; import { usePullRequestCards } from "@/lib/pull-requests"; import { PullRequestBlock } from "./PullRequestCard";
 import { messengerSpeaker } from "@/lib/messenger-speaker";
-import { SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
 import { emojiOnly, EMOJI_ONLY_TEXT, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
 const USER_COLLAPSE_CHARS = 600;
@@ -435,7 +434,7 @@ export function hiddenChatRow(message: Message, botId: string, showToolCalls: bo
     case "call":
       return !message.call;
     case "options":
-      return Boolean(message.helperFollowup || (settledCardGoes(message) && !showsSettledChange(message.card)));
+      return Boolean(message.helperFollowup || settledCardLeavesNothing(message));
     case "ui":
       return Boolean(message.ui?.deleted);
     case "widget":
@@ -588,7 +587,7 @@ export const MessagesList = memo(function MessagesList({
             case "connector":
               return m.connector ? <ConnectorCard botId={botId} threadId={threadId} message={m} /> : null;
             case "options":
-              if (m.card && settledCardGoes(m)) return <SettledChangeEvent message={m} threadId={threadId} />;
+              if (m.card && settledCardGoes(m)) return whatSettledCardLeaves(m, threadId);
               return optionsCardRow({ message: m, transcript, botId, botName, botColor, threadId, asker: bots.find((one) => one.id === botId) });
             case "widget":
             case "app":

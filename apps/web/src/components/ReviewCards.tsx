@@ -5,7 +5,7 @@ import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
-import { AskDetail } from "./AskCard";
+import { AskDetail, CardSettledRow } from "./AskCard";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
 
@@ -122,12 +122,7 @@ export function sendOutcome({ sendResult, ...card }: OptionCardData): Outcome {
 }
 
 function reviewOutcome(card: OptionCardData): Outcome {
-  const allowed = card.answered === "allow" && !card.expired;
-  if (card.purchase) {
-    if (card.purchase.recorded) return { mark: "done", line: t("purchase.recorded") };
-    return { mark: allowed ? "done" : "not-done", line: t(allowed ? "purchase.confirmed" : card.answered === "unavailable" || card.expired ? "purchase.expired" : "purchase.cancelled") };
-  }
-  if (allowed) return sendOutcome(card);
+  if (card.answered === "allow" && !card.expired) return sendOutcome(card);
   if (card.waits && card.answered === "unavailable") return { mark: "not-done", line: t("emailReview.gone") };
   return { mark: "not-done", line: t(card.answered === "unavailable" || card.expired ? "emailReview.expired" : "emailReview.notSent") };
 }
@@ -142,14 +137,56 @@ const OUTCOME_MARK = {
 export function ReviewRecord({ card }: { card: OptionCardData }) {
   const outcome = reviewOutcome(card);
   return (
-    <div data-review-record={card.purchase ? "purchase" : "email"} className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
-      <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{card.purchase ? t("purchase.recordTitle", { merchant: card.purchase.merchant }) : t("emailReview.recordTitle", { app: appOf(card) })}</p>
-      {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : <AskDetail text={card.subtitle} />}
+    <div data-review-record="email" className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
+      <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{t("emailReview.recordTitle", { app: appOf(card) })}</p>
+      <AskDetail text={card.subtitle} />
       <p className="flex items-center gap-1.5 px-1 text-[13px] text-ink-secondary">
         {OUTCOME_MARK[outcome.mark]}
         <span className="min-w-0 break-words">{outcome.line}</span>
       </p>
     </div>
+  );
+}
+
+const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
+const ORDER_FACT = "flex items-start gap-2";
+
+export function PurchaseRecord({ card }: { card: OptionCardData }) {
+  const purchase = card.purchase!;
+  const bought = purchase.recorded === true || (card.answered === "allow" && !card.expired);
+  const ranOut = card.answered === "unavailable" || card.expired === true;
+  const notBought = t(ranOut ? "purchase.expired" : "purchase.cancelled");
+  const title = t("purchase.recordTitle", { merchant: purchase.merchant });
+  return (
+    <CardSettledRow icon={<Store size={12} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={bought ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
+      summary={bought ? `${t("purchase.bought")} · ${purchase.total}` : notBought} title={title}
+      detail={(
+        <div data-purchase-summary="" className="space-y-3 pt-2">
+          <div className="rounded-[14px] bg-(--card-code-fill) px-3.5 py-1.5 text-[14px] leading-5 text-ink">
+            <ul tabIndex={0} aria-label={title} className="max-h-40 overflow-y-auto overscroll-contain">
+              {purchase.items.map((item, index) => (
+                <li key={index} className={ORDER_ROW}>
+                  <span dir="auto" className="min-w-0 flex-1 break-words"><span className="tabular-nums">{item.quantity} ×</span> {item.name}</span>
+                  {item.price && <span className="shrink-0 tabular-nums">{item.price}</span>}
+                </li>
+              ))}
+            </ul>
+            {purchase.shipping && <p className={`${ORDER_ROW} text-ink-secondary`}><span>{t("purchase.shipping")}</span><span className="tabular-nums">{purchase.shipping}</span></p>}
+            <p className={`${ORDER_ROW} font-semibold`}><span>{t("purchase.total")}</span><span className="tabular-nums">{purchase.total}</span></p>
+          </div>
+          {(purchase.paymentMethod || purchase.address || purchase.delivery) && (
+            <div className="space-y-2">
+              {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-[3px] shrink-0" />{purchase.paymentMethod}</p>}
+              {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-[3px] shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
+              {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-[3px] shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
+            </div>
+          )}
+          <p className="flex items-center gap-1.5 text-[13px] leading-[18px]">
+            {OUTCOME_MARK[bought ? "done" : "not-done"]}
+            <span className="min-w-0 break-words">{bought ? t(purchase.recorded ? "purchase.recorded" : "purchase.confirmed") : notBought}</span>
+          </p>
+        </div>
+      )} />
   );
 }
 

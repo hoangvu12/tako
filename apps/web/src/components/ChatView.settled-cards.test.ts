@@ -30,6 +30,10 @@ const pepper = (messages: Message[]): Bot => ({
 });
 
 const dispatch = vi.fn();
+const request = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>(() => {}));
+const shown = () => document.body.textContent ?? "";
+const button = (name: string) => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(name));
+const press = async (name: string) => { flushSync(() => button(name)!.click()); await settle(); };
 let root: Root;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function draw(messages: Message[]) {
@@ -43,7 +47,7 @@ async function draw(messages: Message[]) {
   await settle();
 }
 beforeAll(() => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  vi.stubGlobal("fetch", request);
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -76,18 +80,75 @@ describe("a settled card in a simple chat", () => {
     expect(answered!.textContent).not.toContain("Home");
   });
 
-  it("keeps a dismissed question with every choice greyed", async () => {
-    await draw(transcript([card("c1", { ...question, dismissed: true })]));
-    const dismissed = document.querySelector<HTMLElement>('[data-ask-card="dismissed"]');
-    expect(dismissed?.textContent).toContain("Home");
-    expect(dismissed?.querySelector("button")).toBeNull();
+  it("folds a question nobody answered to one grey line that opens to the question and its choices", async () => {
+    await draw(transcript([card("ranOut", { ...question, dismissed: true })]));
+    expect(shown()).toContain("Pepper didn't get an answer");
+    expect(shown()).not.toContain("Home");
+    await press("Pepper didn't get an answer");
+    expect(shown()).toContain("Which page?");
+    expect(shown()).toContain("Home · Pricing");
   });
 
-  it("folds a decided permission to one grey line that says what the person decided", async () => {
-    await draw(transcript([card("c1", { ...permission, answered: "deny" })]));
-    const row = document.querySelector<HTMLElement>('[data-approval-row="settled"]');
-    expect(row).not.toBeNull();
-    expect(row!.textContent).toContain(t("chat.line.deniedCommand"));
+  it("folds an answered permission to one bar with the answer, which opens to what was asked", async () => {
+    await draw(transcript([card("step", { ...permission, answered: "deny" })]));
+    expect(shown()).toContain("CommandDenied · ls ~/Desktop");
+    await draw(transcript([card("step", { ...permission, answered: "deny", dismissed: true, expired: true })]));
+    expect(shown()).toContain("CommandExpired · ls ~/Desktop");
+    await draw(transcript([card("step", { ...permission, answered: "allow" })]));
+    expect(shown()).toContain("CommandAllowed once · ls ~/Desktop");
+    expect(shown()).not.toContain("Run a command");
+    await press("Allowed once");
+    expect(shown()).toContain("Run a command");
+  });
+
+  it("leaves a bar for a message a bot sent through an app without asking, which says so when opened", async () => {
+    await draw(transcript([card("sent", { title: "Approval needed", subtitle: JSON.stringify({ channel: "#launch", text: "Kettles land Friday." }), options: [], requestId: "s1", requestType: "permission", tool: "slack/send_channel_message",
+      actionKind: "app-send", appAction: { app: "Slack", action: "Send channel message", target: "#launch" }, answered: "allow", autoApplied: true })]));
+    expect(shown()).toContain("SlackSent · #launch");
+    await press("Sent");
+    for (const part of ["Send channel message", "Kettles land Friday.", "Sent without asking first, as your rules allow"]) expect(shown()).toContain(part);
+  });
+
+  it("says a setting a bot changed without asking in one grey line, which opens to old and new and takes it back with Undo", async () => {
+    const change = { rows: [{ setting: "bot.replyStyle", owner: { id: "nova", name: "Nova" }, from: "default", to: "conversational" }], byBotId: "pepper", applied: true as const };
+    const changed = { title: "", subtitle: "", options: [], requestId: "set1", requestType: "permission" as const, tool: "tako_settings", answered: "allow", dismissed: true, autoApplied: true, settingsChange: change };
+    await draw(transcript([card("setting", changed)]));
+    const words = t("chat.line.settingChangedFor", { setting: t("botSettings.replyStyle.title"), name: "Nova" });
+    expect(shown()).toContain(words);
+    expect(shown()).not.toContain(t("botSettings.replyStyle.conversational"));
+    await press(words);
+    expect(shown()).toContain(t("botSettings.replyStyle.conversational"));
+    request.mockClear();
+    await press("Undo");
+    expect(request.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([[expect.stringContaining("/api/threads/main/undo"), "POST", JSON.stringify({ requestId: "set1" })]]);
+    await draw(transcript([card("setting", { ...changed, undone: true })]));
+    expect(button("Undo")).toBeUndefined();
+    expect([...document.querySelectorAll("[data-undo-slot] > :not([aria-hidden])")].map((one) => one.textContent)).toEqual(["Undone"]);
+  });
+
+  it("makes a setting that asked first a bar with the answer, and Undo only when it was allowed", async () => {
+    const rows = ["Nova", "Quill"].map((name) => ({ setting: "bot.replyStyle", owner: { id: name, name }, from: "default", to: "conversational" }));
+    const asked = { title: "", subtitle: "", options: [], requestId: "set2", requestType: "permission" as const, tool: "tako_settings" };
+    await draw(transcript([card("askedSetting", { ...asked, answered: "allow", dismissed: true, settingsChange: { rows, byBotId: "pepper", applied: true } })]));
+    expect(shown()).toContain(`SettingsAllowed · ${t("chat.line.settingChangedOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
+    expect(button("Undo")).toBeDefined();
+    await draw(transcript([card("askedSetting", { ...asked, answered: "deny", settingsChange: { rows, byBotId: "pepper" } })]));
+    expect(shown()).toContain(`SettingsDenied · ${t("chat.line.settingChangeOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
+    expect(button("Undo")).toBeUndefined();
+  });
+
+  it("leaves a bar for a deleted bot and for a suggested routine the person dismissed", async () => {
+    await draw(transcript([card("left", { title: "", subtitle: "", options: [], requestId: "d1", tool: "delete_bot", answered: "allow", dismissed: true,
+      teamSetupRequest: { version: 1, requestId: "d1", botId: "pepper", threadId: "main", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], deletion: { botId: "old", name: "Draft helper", expectedRevision: "r" },
+        result: { state: "applied", newTeams: [], bots: [{ id: "old", name: "Draft helper", action: "deleted" }] } } })]));
+    expect(shown()).toContain("Draft helperDeleted");
+    await draw(transcript([card("dismissed", { title: "", subtitle: "", options: [], requestId: "r1", tool: "schedule_routine", answered: "deny", dismissed: true,
+      routineRequest: { version: 1, requestId: "r1", botId: "pepper", threadId: "main", createdAt: 1, suggested: true,
+        operation: { action: "create", routine: { name: "Morning brief", instructions: "Tell me what needs me today.", schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, runOn: "here", durationMinutes: 30 } } } })]));
+    expect(shown()).toContain("Suggested routineDismissed · Morning brief");
+    expect(shown()).not.toContain("Tell me what needs me today.");
+    await press("Dismissed");
+    expect(shown()).toContain("Tell me what needs me today.");
   });
 
   it("leaves no row for a stopped question", async () => {

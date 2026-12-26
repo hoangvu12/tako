@@ -170,9 +170,9 @@ describe("a settled question", () => {
     expect(markup).not.toContain("The user answered your questions.");
   });
 
-  it("has its own calm line when Stop ended the work that asked, when it expired, and when it closed unanswered", () => {
+  it("has its own calm line when Stop ended the work that asked, when nobody answered in time, and when it closed unanswered", () => {
     expect(render(asked({ answered: "unavailable", dismissed: true, stopped: true }))).toMatch(/data-tone="stopped"[\s\S]*Stopped before you answered/);
-    expect(render(asked({ expired: true }))).toMatch(/data-tone="expired"[\s\S]*Expired before anyone answered/);
+    expect(render(asked({ expired: true }))).toContain("didn't get an answer".replace("'", "&#x27;"));
     const closed = render(asked({ answered: "unavailable" }));
     expect(closed).toContain("Closed without an answer");
   });

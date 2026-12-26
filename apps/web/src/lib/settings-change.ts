@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { InstanceInfo } from "@/state/store";
 import type { OptionCardData } from "../../../../packages/shared/wire";
-import { SETTINGS_ALLOW_KEY, settingInTitle, settingLabel, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
+import { isLongSetting, SETTINGS_ALLOW_KEY, settingInTitle, settingLabel, settingValue, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
 import { localeChoices } from "@/locales";
 import { t } from "./i18n";
 import { lowerFirst } from "./lower-first";
@@ -19,6 +19,26 @@ export function settingsTitle({ rows, applied }: SettingsChange, words: SettingW
   if (row.to === true) return t(applied ? "settingsCard.turnedOn" : "settingsCard.turnOn", { setting });
   if (row.to === false) return t(applied ? "settingsCard.turnedOff" : "settingsCard.turnOff", { setting });
   return t(applied ? "server.settings.changed.one" : "server.settings.change.one", { setting });
+}
+
+export const movedRows = ({ rows }: SettingsChange, words: SettingWords): SettingChange[] =>
+  rows.filter((row) => row.failure || row.from === undefined || isLongSetting(row) || settingValue(row, "from", words) !== settingValue(row, "to", words));
+
+export const changedOnManyBots = (rows: readonly SettingChange[]): boolean =>
+  rows.length > 1 && rows.every((row) => row.owner && row.setting === rows[0]!.setting);
+
+export function onlyInstructions({ rows, applied }: SettingsChange): SettingChange | undefined {
+  return applied && rows.length === 1 && rows[0]!.setting === "bot.soul" && rows[0]!.owner ? rows[0] : undefined;
+}
+
+export function changedSettingsWords(change: SettingsChange, words: SettingWords): string {
+  const rows = movedRows(change, words), first = rows[0], applied = change.applied === true;
+  const instructions = onlyInstructions(change);
+  if (instructions) return t("chat.line.instructionsUpdated", { name: instructions.owner!.name });
+  if (!first?.owner || (rows.length > 1 && !changedOnManyBots(rows))) return settingsTitle(change, words);
+  const setting = settingLabel(first, words);
+  if (rows.length === 1) return t(applied ? "chat.line.settingChangedFor" : "chat.line.settingChangeFor", { setting, name: first.owner.name });
+  return t(applied ? "chat.line.settingChangedOn" : "chat.line.settingChangeOn", { setting, count: rows.length });
 }
 
 export const allowedName = (key: string): string => key === SETTINGS_ALLOW_KEY ? t("settingsCard.allowed") : key;

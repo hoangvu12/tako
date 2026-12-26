@@ -40,13 +40,11 @@ describe("ConnectorCard ask card", () => {
     expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.tryAgain")}</button>`));
   });
 
-  it("folds into one line once connected and the bot is continuing", () => {
+  it("folds into one grey line that names the app once connected and the bot is continuing", () => {
     const html = view({ status: "connected", resumed: true });
-    expect(html).toContain('data-ask-card="settled"');
-    expect(html).toContain(t("connectors.card.connected"));
-    expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectApps.manageApp")}</button>`));
-    expect(html).not.toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
-    expect(html).not.toContain(t("connectors.card.notNow"));
+    expect(html).toContain("Connected GitHub");
+    expect(html).not.toContain(t("connectApps.manageApp"));
+    expect(html).not.toContain(t("connectors.card.continueTask"));
   });
 
   it("keeps Continue task on the line while the task is still paused", () => {

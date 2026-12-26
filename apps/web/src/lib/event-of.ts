@@ -1,4 +1,5 @@
 import type { IconName } from "@/components/Icon";
+import type { TileArt } from "@/components/ServiceIcon";
 import type { Message, OptionCardData } from "@/state/store";
 import type { BotRef, WireBotJob, WireEvent, WireOpenedThread } from "../../../../packages/shared/bot-work";
 import { PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";
@@ -11,6 +12,7 @@ import { peerLine, peerRequest, threadMail, type MailPlace } from "./peer-messag
 
 export type LineIcon =
   | { kind: "bot"; botId?: string; name: string }
+  | { kind: "app"; art: TileArt }
   | { kind: "glyph"; name: IconName | "subagent" };
 
 export type DmPlace = { jobId: string } | { time: number } | { threadId: string; messageId: string };

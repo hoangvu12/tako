@@ -1,13 +1,12 @@
-import { useState, type ReactNode } from "react";
 import { Check, ShieldCheck, X } from "../icons";
-import { api, type Bot, type Message, type OptionCardData } from "@/state/store";
+import type { Bot, Message, OptionCardData } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
-import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
+import { PurchaseRecord, ReviewRecord, showsReviewRecord } from "./ReviewCards";
 import { ScriptRecord } from "./ScriptCard";
 import { DraftRecord, isDraftCard } from "./DraftCard";
 import { formatTime } from "@/lib/format-time";
@@ -16,11 +15,11 @@ import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
 import type { SkillsChange } from "../../../../packages/shared/skills-change";
 import { cardAutomation } from "@/lib/automations";
-import { computerAnswerLine, yourComputerAsk } from "@/lib/your-computer";
+import { yourComputerAsk } from "@/lib/your-computer";
 import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "./TriggerCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
-import { EventRow, LINE_ACTION } from "./EventRow";
+import { EventRow } from "./EventRow";
 import { listOf, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
 import type { IconName } from "./Icon";
 import { CardHint } from "./CardHint";
@@ -28,10 +27,12 @@ import { lowerFirst } from "../lib/lower-first";
 import { appActionLine } from "@/lib/app-action";
 import { RevealedText } from "./RevealedText";
 import { settledSettings } from "@/lib/settings-change";
-import { SettingsChangedCard } from "./SettingsChangeCard";
+import { ChangedText, SettingsAnsweredBar, SettingsChangedLine } from "./SettingsChangeCard";
+import { AnsweredBar, DeletedBotBar } from "./AnsweredBar";
+import { UndoSlot, useUndo } from "./UndoSlot";
+import { changedLines } from "../../../../packages/shared/settings-change";
 import { ServiceTile } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
-import { friendlyError } from "@/lib/plain-error";
 
 interface ToolLabels {
   [tool: string]: LocaleKey;
@@ -205,33 +206,22 @@ function AppliedChangeLine({
   card: OptionCardData;
   threadId?: string;
 }) {
-  const [error, setError] = useState<string>();
-  const [undoing, setUndoing] = useState(false);
+  const { undo, undoing, error } = useUndo(threadId, card.requestId);
   const undone = card.undone === true;
   const skill = card.skillRequest;
   const undoable = Boolean((skill || card.skillsChange) && card.autoApplied) || card.routineRequest?.operation.action === "delete";
   const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (card.skillsChange || (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before)));
-  const undo = () => {
-    if (!threadId || !card.requestId || undoing) return;
-    setUndoing(true);
-    setError(undefined);
-    api(`/api/threads/${threadId}/undo`, { method: "POST", body: JSON.stringify({ requestId: card.requestId }) })
-      .catch((failure: unknown) => setError(friendlyError(failure)))
-      .finally(() => setUndoing(false));
-  };
   const lines = appliedLines(card);
   const last = lines.length - 1;
-  const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
   return (
     <div className="flex w-full flex-col items-center gap-1" data-applied-change="">
       {lines.map((line, index) => <EventRow key={index} line={line} botId="" behind={skill?.preview ? (
-        <div className="w-full max-w-[560px] rounded-[12px] bg-(--card-code-fill) px-3 pb-2 text-start"><SkillFiles request={skill} /></div>
-      ) : undefined} beside={index === last && (
-        <>
-          {undone && !card.waitRequest && <span className={note}>· {t("approval.applied.undone")}</span>}
-          {canUndo && <button type="button" onClick={undo} disabled={undoing} className={LINE_ACTION}>{undoing ? t("automations.card.undoing") : t("automations.card.undo")}</button>}
-        </>
-      )} />)}
+        <div className="w-full max-w-[560px] text-start">
+          {skill.previous
+            ? <ChangedText lines={changedLines({ from: skill.previous.preview, to: skill.preview })} />
+            : <div className="rounded-[12px] bg-(--card-code-fill) px-3 pb-2"><SkillFiles request={skill} /></div>}
+        </div>
+      ) : undefined} beside={index === last && <UndoSlot undone={undone && !card.waitRequest} undoing={undoing} onUndo={canUndo ? undo : undefined} />} />)}
       {error && <div role="alert" className="text-center text-[12px] leading-4 text-warning">{error}</div>}
     </div>
   );
@@ -245,7 +235,9 @@ export function SettledChangeEvent({ message, threadId }: { message: Message; th
   const card = message.card;
   if (!showsSettledChange(card)) return null;
   const change = settledSettings(card);
-  if (change) return <SettingsChangedCard change={change} at={message.at} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} />;
+  const settled = { threadId, requestId: card.requestId!, undone: card.undone === true };
+  if (change) return card.autoApplied ? <SettingsChangedLine change={change} {...settled} /> : <SettingsAnsweredBar change={change} {...settled} answer="allowed" />;
+  if (card.teamSetupRequest?.deletion) return <DeletedBotBar name={card.teamSetupRequest.deletion.name} />;
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
 
@@ -260,75 +252,18 @@ export function AppActionLogo({ card, size = 20 }: { card: Pick<OptionCardData, 
   );
 }
 
-const DONE_STEP: Partial<Record<string, LocaleKey>> = {
-  Bash: "chat.now.ranCommand", shell: "chat.now.ranCommand",
-  Read: "chat.now.readFile", read: "chat.now.readFile",
-  Write: "chat.now.wroteFile",
-  Edit: "chat.now.editedFile", edit: "chat.now.editedFile",
-  WebFetch: "chat.now.readPage", fetch: "chat.now.readPage",
-  WebSearch: "chat.now.searchedWeb",
-};
-
-export function doneStepLine(tool: string | undefined): string | null {
-  const key = tool ? DONE_STEP[tool] : undefined;
-  return key ? t(key) : null;
-}
-
-const DENIED_STEP: Partial<Record<string, LocaleKey>> = {
-  Bash: "chat.line.deniedCommand", shell: "chat.line.deniedCommand", execute: "chat.line.deniedCommand",
-  Write: "chat.line.deniedEdit", Edit: "chat.line.deniedEdit", edit: "chat.line.deniedEdit",
-  Read: "chat.line.deniedRead", read: "chat.line.deniedRead",
-  WebFetch: "chat.line.deniedPage", fetch: "chat.line.deniedPage",
-};
-
-function deniedLine(tool: string | undefined): string {
-  const key = tool ? DENIED_STEP[tool] : undefined;
-  return key ? t(key) : t("chat.line.deniedOther", { what: lowerFirst(toolLabel(tool)) });
-}
-
 function firstLineOf(text: string): string {
   const line = text.split("\n", 1)[0] ?? "";
   return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 
-function CompactApprovalRow({
-  header,
-  summary,
-  detail,
-  showDetailInline,
-  outcome,
-  byVoice,
-  waiting,
-}: {
-  header: string;
-  summary?: string;
-  detail: string;
-  showDetailInline: boolean;
-  outcome?: string;
-  byVoice: ReactNode;
-  waiting: boolean;
-}) {
-  if (waiting) {
-    return (
-      <div data-approval-row="pending" className="sr-only">
-        {header}{summary ? ` ${summary}` : ""}{detail && showDetailInline && <> <RevealedText text={firstLineOf(detail)} /></>}. {t("approval.status.waitingAnswer")}
-      </div>
-    );
-  }
-  const behind = [summary, detail].filter(Boolean).join("\n");
+function WaitingApprovalRow({ header, summary, detail }: { header: string; summary?: string; detail: string }) {
   return (
-    <div data-approval-row="settled" className="contents">
-      <span className="sr-only" aria-live="polite">{outcome}</span>
-      <EventRow botId="" line={{ icon: { kind: "glyph", name: "shield" }, words: header, ring: false, arrow: Boolean(behind), tone: "quiet" }} beside={byVoice}
-        behind={behind ? (
-          <pre tabIndex={0} aria-label={t("approval.aria.details")}
-            className="max-h-40 w-full max-w-[560px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-transparent bg-(--card-code-fill) px-3 py-2 text-start font-mono text-[13px] leading-[18px] text-ink">
-            <RevealedText text={behind} />
-          </pre>
-        ) : undefined} />
+    <div data-approval-row="pending" className="sr-only">
+      {header}{summary ? ` ${summary}` : ""}{detail && <> <RevealedText text={firstLineOf(detail)} /></>}. {t("approval.status.waitingAnswer")}
     </div>
   );
-  }
+}
 
 export function ApprovalCard({
   bot,
@@ -341,7 +276,7 @@ export function ApprovalCard({
 }) {
   const card = message.card;
   if (!card) return null;
-  if (showsReviewRecord(card)) return card.scriptList && card.script ? <ScriptRecord card={card} items={card.scriptList.items} script={card.script} name={bot?.name ?? t("approval.someone")} /> : isDraftCard(card) ? <DraftRecord card={card} /> : <ReviewRecord card={card} />;
+  if (showsReviewRecord(card)) return card.scriptList && card.script ? <ScriptRecord card={card} items={card.scriptList.items} script={card.script} name={bot?.name ?? t("approval.someone")} /> : isDraftCard(card) ? <DraftRecord card={card} /> : card.purchase ? <PurchaseRecord card={card} /> : <ReviewRecord card={card} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
   if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;
   const settled = card.answered;
@@ -374,29 +309,19 @@ export function ApprovalCard({
     : undefined;
 
   if (!isRoutineRequest && !isSkillRequest && !isProfileRequest && !titled && !card.modelRequest) {
-    const waiting = !settled && !expired;
+    if (settled || expired) {
+      return card.settingsChange
+        ? <SettingsAnsweredBar change={card.settingsChange} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} answer={expired ? "expired" : settled === "allow" ? "allowed" : "denied"} />
+        : <AnsweredBar card={card} botName={bot?.name ?? t("approval.someone")} />;
+    }
     const ask = yourComputerAsk(card, bot?.name ?? t("approval.someone"));
-    const allowed = settled === "allow" && !expired;
-    const done = !waiting && allowed && !ask && !outbound ? doneStepLine(displayTool) : null;
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
-    const settledWords = waiting ? null : expired ? t("chat.line.expired", { name: bot?.name ?? t("approval.someone") }) : allowed ? null : card.settingsChange ? t("chat.line.deniedSettings") : deniedLine(displayTool);
-    const header = (waiting || expired ? undefined : computerAnswerLine(card, bot?.name ?? t("approval.someone"))) ?? settledWords ?? done ?? appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound
-      ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
+    const header = appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound ? outbound.headline
       : bot
         ? t("approval.card.namedWantsTo", { name: bot.name, action: lowerFirst(toolLabel(displayTool)) })
         : t("approval.card.wantsTo", { action: lowerFirst(toolLabel(displayTool)) }));
-    const row = (
-      <CompactApprovalRow
-        header={header}
-        summary={outbound?.summary || undefined}
-        detail={card.computer ? "" : card.subtitle}
-        showDetailInline={waiting && !outbound && !appLine}
-        outcome={outcome}
-        byVoice={byVoice}
-        waiting={waiting}
-      />
-    );
-    return waiting && card.requestId && card.tool ? <div className="flex w-full flex-col gap-1">{row}<CardHint id="spot.approval" /></div> : row;
+    const row = <WaitingApprovalRow header={header} summary={outbound?.summary || undefined} detail={card.computer || outbound || appLine ? "" : card.subtitle} />;
+    return card.requestId && card.tool ? <div className="flex w-full flex-col gap-1">{row}<CardHint id="spot.approval" /></div> : row;
   }
 
   return (

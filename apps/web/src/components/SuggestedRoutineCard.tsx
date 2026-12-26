@@ -5,13 +5,29 @@ import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
-import { api, type Message } from "@/state/store";
-import { AskCard, AskDetail, CARD_BUTTON_MD, cardPrimary, cardSecondary } from "./AskCard";
+import { api, type Message, type OptionCardData } from "@/state/store";
+import { AskCard, AskDetail, CARD_BUTTON_MD, cardPrimary, cardSecondary, CardSettledRow } from "./AskCard";
 import { plainWhen } from "./ApprovalCard";
 import { Icon } from "./Icon";
 
 export function openSuggestion(message: Message): boolean {
   return Boolean(message.card?.routineRequest?.suggested && !message.card.answered);
+}
+
+export function answeredSuggestion(card: OptionCardData): boolean {
+  return Boolean(card.routineRequest?.suggested && card.routineRequest.operation.action === "create" && card.answered && !card.undone);
+}
+
+export function SuggestionBar({ card }: { card: OptionCardData }) {
+  const operation = card.routineRequest!.operation;
+  if (operation.action !== "create") return null;
+  const { name, instructions, schedule } = operation.routine;
+  const added = card.answered === "allow";
+  return (
+    <CardSettledRow icon={<Icon name="clock" size={12} />} label={t("chat.suggestedRoutine.title")} tone={added ? "done" : "closed"} ariaLabel={`${t("chat.suggestedRoutine.title")}: ${name}`}
+      summary={`${t(added ? "chat.bar.added" : "chat.bar.dismissed")} · ${name}`} title={name}
+      detail={<><p>{upperFirst(plainWhen(schedule))}</p><p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{instructions}</p></>} />
+  );
 }
 
 export function SuggestedRoutineCard({ threadId, botName, message }: { threadId: string; botName: string; message: Message }) {

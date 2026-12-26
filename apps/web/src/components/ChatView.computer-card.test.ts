@@ -100,7 +100,7 @@ it("asks in the chat, works in the same place once allowed, and leaves the line 
 
   await draw([{ ...asking, tool: { ...asking.tool!, ok: true, ms: 100 } }, question("chat")], { busy: false, activity: "idle" });
   expect(card()).toBeNull();
-  expect(container.textContent).toContain("Scout may use Workshop in this chat");
+  expect(container.textContent).toContain("Allowed for this chat · Scout uses this computer");
 });
 
 it("shows a bot's own browser only once the work has taken five seconds", async () => {

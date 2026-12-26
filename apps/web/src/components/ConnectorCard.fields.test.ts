@@ -107,14 +107,13 @@ it("closes the small window without starting anything", async () => {
   expect(sent).toEqual([]);
 });
 
-it("counts the connected accounts, and Add account starts one more sign-in", async () => {
-  vi.stubGlobal("open", () => null);
+it("counts the connected accounts while the task waits, and is one line that names the app once the bot carries on", async () => {
   connected = [{ id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
   await preloadConnectedApps({ force: true });
-  await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test", resumed: true });
+  await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test" });
   expect(host.textContent).toContain("Connected · 1 account");
-  await press("Add account");
-  expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: {} }]);
+  await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test", resumed: true });
+  expect(host.textContent).toBe("Connected Gmail");
 });
 
 it.each<[string, ConnectedAccount[] | null]>([

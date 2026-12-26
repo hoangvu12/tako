@@ -60,10 +60,18 @@ describe("the purchase card", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow" }));
   });
 
-  it("stays in the chat as the record once answered", () => {
+  it("stays in the chat as a bar named after the shop, which opens to the order", () => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ purchase: { ...purchase, recorded: true }, answered: "allow" }) })));
-    expect(container.textContent).toContain("Order at Acme Kitchen");
-    expect(container.textContent).toContain("Bought without asking first, as you said");
+    expect(container.textContent).toBe("Acme KitchenBought · $85.00");
+    act(() => container.querySelector("button")!.click());
+    for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "Shipping", "$5.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21", "Bought without asking first, as you said"]) expect(container.textContent).toContain(part);
+  });
+
+  it("says that nothing was bought after a no and when nobody answered in time", () => {
+    act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "deny" }) })));
+    expect(container.textContent).toBe("Acme KitchenCancelled, nothing was bought");
+    act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "deny", dismissed: true, expired: true }) })));
+    expect(container.textContent).toBe("Acme KitchenNot answered in time, nothing was bought");
   });
 });
 

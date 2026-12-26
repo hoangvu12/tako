@@ -265,7 +265,7 @@ describe("ApprovalCard profile proposals", () => {
 });
 
 describe("ApprovalCard learned skills", () => {
-  it("says what a bot changed in the app's skills in one line, with Undo until it is undone", () => {
+  it("says what a bot changed in the app's skills in one line, with Undo", () => {
     const line = (change: Omit<SkillsChange, "undo">, undone?: true) => renderToStaticMarkup(createElement(ApprovalCard, { threadId: "thread-1", message: { id: "skills", role: "bot", kind: "options", at: 1,
       card: { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "skills", tool: "manage_bot_skills", undone, skillsChange: { ...change, undo: [] } } } }));
     expect(line({ did: "import", skills: ["pdf", "travel"], bots: ["Nova"] })).toContain(">Imported skills pdf and travel for Nova<");
@@ -273,7 +273,6 @@ describe("ApprovalCard learned skills", () => {
     expect(line({ did: "update", skills: ["a", "b", "c", "d"] })).toContain(">Updated 4 skills<");
     const removed = { did: "remove" as const, skills: ["changelog"] };
     expect(line(removed)).toContain(">Undo<");
-    expect(line(removed, true)).not.toContain(">Undo<");
   });
 
   it("maps create and update choices to approval while keeping refusals denied", () => {
@@ -542,12 +541,10 @@ describe("ApprovalCard outbound holds", () => {
     expect(html).toContain("Waiting for your answer below");
   });
 
-  it("settles into one quiet line", () => {
+  it("settles into one bar named after the app", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: outboundMessage("allow") }));
-    expect(html).toContain('data-approval-row="settled"');
-    expect(html).toContain("Send to Linear</span>");
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain("Create linear comment");
+    expect(html).toContain(">Linear<");
+    expect(html).toContain("Approved · Create linear comment ×2");
     expect(html).not.toContain("issueId");
     expect(html).not.toContain("always asks first");
   });
@@ -610,12 +607,11 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(markup).not.toContain("schedule_routine");
   });
 
-  it("offers Undo on a routine the bot deleted by itself, and Undone once it is", () => {
+  it("offers Undo on a routine the bot deleted by itself, when it can be put back", () => {
     const deleted = routineCard({ action: "delete", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Broken fetch", before });
     const markup = render(deleted);
     expect(markup).toContain(">Deleted routine Broken fetch<");
     expect(markup).toContain(">Undo<");
-    expect(render({ ...deleted, card: { ...deleted.card!, undone: true } })).not.toContain(">Undo<");
     expect(render(routineCard({ action: "delete", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Broken fetch" }))).not.toContain(">Undo<");
   });
 
@@ -628,19 +624,13 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(markup).not.toContain("*/7");
   });
 
-  it("says Undone after Undo, and offers no Undo for a run", () => {
-    const undone = { ...routineCard(update, { name: "Backlog review", appliedUpdatedAt: 2, before }) };
-    undone.card = { ...undone.card!, undone: true };
-    const markup = render(undone);
-    expect(markup).toContain(">Updated routine Backlog review<");
-    expect(markup).toContain("· Undone");
-    expect(markup).not.toContain(">Undo<");
+  it("offers no Undo for a run", () => {
     const run = render(routineCard({ action: "run_now", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Backlog review" }));
     expect(run).toContain(">Ran routine Backlog review<");
     expect(run).not.toContain(">Undo<");
   });
 
-  it("shows a changed profile and model as old and new values, and the skill in plain words", () => {
+  it("says a changed profile, model and skill in one line each, with Undo", () => {
     const profile = render(applied({
       tool: "update_profile",
       profileRequest: {
@@ -649,9 +639,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
         expectedRevision: "r", undo: { appliedRevision: "r2" },
       },
     }));
-    expect(profile).toContain(">Changed 2 settings<");
-    expect(profile).toContain(">Researcher<");
-    expect(profile).toContain(">1 line added<");
+    expect(profile).toContain("Changed 2 settings");
     expect(profile).toContain(">Undo<");
     const model = render(applied({
       tool: "update_model",
@@ -660,8 +648,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
         createdAt: 1, reason: "asked", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" },
       },
     }));
-    expect(model).toContain(">sonnet<");
-    expect(model).toContain(">gpt-fixture<");
+    expect(model).toContain("for Scout");
     const skill = render(applied({
       tool: "stage_skill",
       skillRequest: {
@@ -690,7 +677,8 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(team).not.toMatch(/team|>Undo</i);
     const deleted = render(applied({ tool: "delete_bot", teamSetupRequest: { ...setup, operations: [], deletion: { botId: "b3", name: "Ada", expectedRevision: "r" },
       result: { state: "applied", newTeams: [], bots: [{ id: "b3", name: "Ada", action: "deleted" }] } } }));
-    expect(deleted).toContain(">Deleted Ada<");
+    expect(deleted).toContain(">Ada<");
+    expect(deleted).toContain(">Deleted<");
     expect(deleted).not.toContain(">Undo<");
   });
 
@@ -758,15 +746,15 @@ describe("one approval, one card", () => {
     expect(panel).toMatch(/id="approval-details-r-shell" hidden=""/);
   });
 
-  it("settles a command into a quiet line with the outcome", () => {
+  it("settles a command into a bar with the answer and the command", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Dev" }, message: command("deny") }));
-    expect(line).toContain('data-approval-row="settled"');
-    expect(line).toContain(">You said no to running a command<");
+    expect(line).toContain(">Command<");
+    expect(line).toContain("Denied · git status");
   });
 
   it("names a raw request plainly and keeps the request behind Details", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Ursa" }, message: proxy("allow") }));
-    expect(line).toContain("Send a request straight to GitHub</span>");
+    expect(line).toContain("Approved · Send a request straight to GitHub");
     expect(line).not.toContain("Custom API Call");
     expect(line).not.toContain("/repos/acme/site");
     expect(line).not.toContain("always asks first");

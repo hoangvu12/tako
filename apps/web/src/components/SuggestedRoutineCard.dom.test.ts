@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import type { Message } from "@/state/store";
-import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
+import { optionsCardRow } from "./OptionsCardRow";
 
 const INSTRUCTIONS = "Read the three supplier pages and list what got more expensive.";
 const suggestion = (card: Partial<NonNullable<Message["card"]>> = {}): Message => ({
@@ -48,9 +48,13 @@ it("shows what a suggested routine does and when, and answers with Add and Dismi
   }
 });
 
-it("stays in the chat while it is open and leaves it once dismissed", () => {
-  expect(settledCardGoes(suggestion())).toBe(false);
-  expect(settledCardGoes(suggestion({ answered: "deny" }))).toBe(true);
+it("leaves a bar once it is added or dismissed, which opens to what it does", () => {
+  show(suggestion({ answered: "deny" }));
+  expect(host.textContent).toBe("Suggested routineDismissed · Monday price check");
+  show(suggestion({ answered: "allow" }));
+  expect(host.textContent).toBe("Suggested routineAdded · Monday price check");
+  act(() => host.querySelector("button")!.click());
+  for (const part of [INSTRUCTIONS, "8:05"]) expect(host.textContent).toContain(part);
 });
 
 it("says why one that can no longer be added was not, with nothing left to press", () => {

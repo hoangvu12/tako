@@ -17,7 +17,7 @@ import { createReadAndDraft } from "../read-and-draft.ts";
 import type { RoutineRun } from "../routines.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
 import "../server-line-packs.ts";
-import { createChangeCard } from "./change-card.ts";
+import { createChangeCard, createUnaskedRecord } from "./change-card.ts";
 import { AppReadError, createAppDoor, type AppRequest, type DoorAnswer, type DoorBot } from "./door.ts";
 
 const dirs: string[] = [];
@@ -74,7 +74,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const door = createAppDoor({
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
     fullAccess: () => state.full, testRun: () => testRun, unattended: fence, hold,
-    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), decide,
+    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language }), decide,
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });
   const turn = { botId: "b1", threadId: "t1", active: () => state.active, drafts: new Set<string>() };
@@ -178,15 +178,17 @@ describe("what waits for the person", () => {
     expect([...no.ran(), ...nobody.ran()]).toEqual([]);
   });
 
-  it("at Full access a change runs, and a raw call that isn't a read still asks", async () => {
+  it("at Full access a change runs, a delete leaves an answered record of itself in the chat, and a raw call that isn't a read still asks", async () => {
     const { call, cards, ran } = world({ full: true, person: () => "deny" });
-    expect(await call("notes", "delete_note")).toMatchObject({ ok: true });
+    expect(await call("notes", "addNote")).toMatchObject({ ok: true });
     expect(await call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
     expect(cards).toEqual([]);
+    expect(await call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: true });
+    expect(cards.splice(0)).toEqual([expect.objectContaining({ tool: "notes/delete_note", actionKind: "app-delete", appAction: expect.objectContaining({ app: "Notes" }), subtitle: expect.stringContaining("n1"), options: [], answered: "allow", autoApplied: true })]);
     expect(await call("notes", "custom_api_call", RAW_POST)).toMatchObject({ ok: false });
     expect(await call("notes", "custom_api_call", { path: "/v1/things" })).toMatchObject({ ok: false });
     expect(cards.map((card) => card.appAction)).toEqual([{ app: "Notes", action: "Make a change", target: "/v1/things" }, expect.objectContaining({ app: "Notes" })]);
-    expect(ran()).toEqual(["notes/delete_note", "notes/custom_api_call"]);
+    expect(ran()).toEqual(["notes/addNote", "notes/custom_api_call", "notes/delete_note"]);
   });
 
   it("a raw GET asks below Full access, and at Full access one that sends counts as a send", async () => {

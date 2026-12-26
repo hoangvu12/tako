@@ -17,6 +17,7 @@ import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
+import { EventRow } from "./EventRow";
 import { ServiceTile } from "./ServiceIcon";
 import { openConnectApps } from "./connect-apps/open";
 import { Icon } from "./Icon";
@@ -138,12 +139,6 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     else setAsking(true);
   };
 
-  const addAccount = () => {
-    if (flow?.step === "waiting" && !flow.askAddress) reopenAppSignIn();
-    else if (listing && connectsInOneClick(listing) && flow?.step !== "waiting") void signInInBrowser({});
-    else openApp();
-  };
-
   const connect = async () => {
     if (busy || opening.current) return;
     const launch = reserveConnectionPage();
@@ -225,23 +220,28 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     );
   }
 
+  if (connected && (connector.resumed || stopped)) {
+    return (
+      <EventRow botId="" data-connected-app={connector.slug} onPress={openApp}
+        line={{ icon: { kind: "app", art: { label: connector.label, ...icon } }, words: t("chat.line.appConnected", { name: connector.label }), ring: false, arrow: true, tone: "quiet" }} />
+    );
+  }
+
   if (connected) {
     const count = working.length;
     const connectedLine = count
       ? t("connectors.card.connectedCount", { accounts: t(count === 1 ? "connectApps.accountCount.one" : "connectApps.accountCount.many", { count }) })
       : connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : t("connectors.card.connected");
-    const paused = !connector.resumed && !stopped;
     return (
       <ConnectorFrame
         state="settled"
         label={connector.label}
         tile={tile}
-        title={count === 1 && connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : connector.resumed ? t("connectors.card.resumed") : t("connectors.card.paused")}
-        description={stopped ? `${connectedLine} · ${t("chat.turnStopped")}` : connectedLine}
+        title={count === 1 && connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : t("connectors.card.paused")}
+        description={connectedLine}
         note={isMcp ? undefined : t("connectors.card.disconnectAnytime")}
         actions={<>
-          {paused && <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>}
-          {!paused && !isMcp && !onComputer && <button type="button" onClick={addAccount} disabled={flow?.step === "opening" || flow?.step === "finishing"} className={CONNECTOR_QUIET}>{t("connectors.card.addAccount")}</button>}
+          <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>
           <button type="button" onClick={openApp} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
         </>}
       >
@@ -311,7 +311,6 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 const CONNECTOR_BUTTON = "inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[14px] font-medium leading-5 tracking-[0.01em] transition-colors duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default disabled:bg-ink/15 disabled:text-ink/30";
 const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-composer))]");
 const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
-const CONNECTOR_QUIET = cn(CONNECTOR_BUTTON, "text-ink/[0.68] hover:bg-ink/[0.06] hover:text-ink disabled:bg-transparent");
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
 const breakingAfterAt = (text: string) => text.split("@").map((part, at) => at ? <Fragment key={at}>@<wbr />{part}</Fragment> : part);

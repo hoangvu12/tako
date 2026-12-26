@@ -37,8 +37,8 @@ describe("a connected app's approval", () => {
 
   it("reads the same on the settled row and on a call", () => {
     const settled = renderToStaticMarkup(createElement(ApprovalCard, { message: notionCard("allow"), bot: { name: "Nova" } }));
-    expect(settled).toContain("Create a page in Notion: Launch checklist");
-    expect(settled).not.toContain("wants to notion");
+    expect(settled).toContain("Allowed once · Create a page: Launch checklist");
+    expect(settled).not.toContain("notion-create-pages");
     const [pending] = pendingApprovals([notionCard()]);
     expect(spokenApprovalPrompt(pending!, "Nova")).toBe("Nova wants to create a page in Notion: Launch checklist. Should I allow it?");
   });

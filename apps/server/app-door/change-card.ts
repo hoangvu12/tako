@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
 import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import type { AppListing } from "../../../packages/shared/connected-apps.ts";
@@ -36,6 +38,18 @@ function appAction(call: AppCall, app: AppListing) {
   return call.app.raw
     ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: input.path }))
     : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: call.app.effect === "read", destructive: call.app.effect === "delete" }, toolCallFacts(input));
+}
+
+export type RecordUnasked = (input: { threadId: string; call: AppCall; app: AppListing }) => void;
+
+export function createUnaskedRecord({ store, language }: Pick<ChangeCardDeps, "store" | "language">): RecordUnasked {
+  return ({ threadId, call, app }) => {
+    const spoken = language(threadId);
+    store.appendMessage(threadId, {
+      role: "bot", kind: "options",
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true },
+    });
+  };
 }
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {

@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { Bot, Message } from "@/state/store";
-import { ApprovalCard, showsSettledChange } from "./ApprovalCard";
+import { ApprovalCard, SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
 import { SimpleHelperIntro } from "./SimpleHelperIntro";
 import { MessageBoundary } from "./MessageBoundary";
 import { OptionCard, shouldHideOnboardingCard, typedPast } from "./OptionCard";
 import { QuestionCard } from "./QuestionCard";
 import { OpenApproval } from "./OpenApproval";
 import { inTheChat, openApproval } from "./PendingApproval";
-import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
+import { answeredSuggestion, openSuggestion, SuggestedRoutineCard, SuggestionBar } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
 import { JobOfferCard } from "./JobOfferCard";
 
@@ -20,6 +20,12 @@ export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
 
 export function settledCardGoes(m: Message): boolean {
   return Boolean(m.card && !m.helperIntro && !openSuggestion(m) && (m.card.answered || m.card.dismissed) && !settledCardStays(m.card));
+}
+
+export const settledCardLeavesNothing = (m: Message): boolean => settledCardGoes(m) && !showsSettledChange(m.card) && !(m.card && answeredSuggestion(m.card));
+
+export function whatSettledCardLeaves(m: Message, threadId: string): ReactNode {
+  return m.card && answeredSuggestion(m.card) ? <SuggestionBar card={m.card} /> : <SettledChangeEvent message={m} threadId={threadId} />;
 }
 
 export function optionsCardRow({ message: m, transcript, botId, botName, botColor, threadId, asker }: {
@@ -42,6 +48,8 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
   ) : inTheChat(m) && openApproval(m) ? (
     <div className="w-full max-w-[560px]"><OpenApproval message={m} threadId={threadId} bot={asker} name={botName} /></div>
+  ) : m.card && answeredSuggestion(m.card) ? (
+    <SuggestionBar card={m.card} />
   ) : openSuggestion(m) ? (
     <SuggestedRoutineCard threadId={threadId} botName={botName} message={m} />
   ) : m.card?.requestId && m.card.tool ? (

@@ -63,7 +63,7 @@ describe("the question whether a bot may use one of the person's computers", () 
   });
 
   it.each([
-    ["always", "Nova may always use Workshop"], ["chat", "Nova may use Workshop in this chat"], ["deny", "You said no to Nova using Workshop"],
+    ["always", "WorkshopAlways allowed · Nova uses this computer"], ["chat", "WorkshopAllowed for this chat · Nova uses this computer"], ["deny", "WorkshopDenied · Nova uses this computer"],
   ] as const)("shows what the person chose: %s", async (answer, line) => {
     await show(createElement(ApprovalCard, { message: question(answer), bot: { name: "Nova" } }));
     expect(document.body.textContent).toContain(line);

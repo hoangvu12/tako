@@ -8,6 +8,7 @@ import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { ServiceTile } from "./ServiceIcon";
 import { useOpenHelper } from "./right-side/use-open-helper";
 
 const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-[12px] leading-4 tracking-[0.01em]";
@@ -16,6 +17,7 @@ const PRESSABLE = "cursor-pointer transition-[background-color,color] duration-[
 export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-ink-secondary hover:text-ink disabled:opacity-60", PRESSABLE);
 
 function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
+  if (icon.kind === "app") return <ServiceTile size={16} card={icon.art} />;
   if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
   const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
   return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;
@@ -43,6 +45,7 @@ interface RowProps {
   botId: string;
   behind?: ReactNode;
   beside?: ReactNode;
+  onPress?: () => void;
   data: { [data: `data-${string}`]: string | undefined };
 }
 
@@ -58,7 +61,7 @@ function BotLeadingRow({ opens, ...row }: RowProps & { opens: LeadsToBot }) {
   return <Row {...row} leads={leads} />;
 }
 
-function Row({ line, behind, beside, data, leads }: RowProps & { leads?: () => void }) {
+function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps & { leads?: () => void }) {
   const bots = useContext(StoreContext)?.state.bots ?? [];
   const [unfolded, setUnfolded] = useState(false);
   const behindId = useId();
@@ -88,9 +91,9 @@ function Row({ line, behind, beside, data, leads }: RowProps & { leads?: () => v
   );
 }
 
-export function EventRow({ line, botId, behind, beside, ...data }: Omit<RowProps, "data"> & RowProps["data"]) {
+export function EventRow({ line, botId, behind, beside, onPress, ...data }: Omit<RowProps, "data"> & RowProps["data"]) {
   const opens = line.opens;
-  const row = { line, botId, behind, beside, data };
+  const row = { line, botId, behind, beside, onPress, data };
   if (opens?.kind === "bot" || opens?.kind === "settings") return <BotLeadingRow {...row} opens={opens} />;
   return opens?.kind === "dm" || opens?.kind === "thread" ? <LeadingRow {...row} opens={opens} /> : <Row {...row} />;
 }
