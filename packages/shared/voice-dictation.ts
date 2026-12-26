@@ -6,7 +6,7 @@ export type DictationFrame =
   /** The whole take, and the last frame. */
   | { type: "done"; text: string }
   /** The last frame; the words so far stay the person's. */
-  | { type: "failed"; why: "refused" | "allowance" | "network" | "service" };
+  | { type: "failed"; why: "nothing-set-up" | "english-only" | "refused" | "allowance" | "network" | "service" };
 
 /** The page's text frame; its binary frames are the microphone: 16-bit mono PCM at 16 kHz, from the moment the socket opens.
  * Closing the socket cancels the take. */

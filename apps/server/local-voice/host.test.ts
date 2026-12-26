@@ -45,7 +45,7 @@ async function fixture(voiceFiles: readonly ModelFile[], held?: Promise<void>) {
     } }), { status: 200 });
   };
   const models = new ModelStore({ dir, files: voiceFiles, fetchImpl });
-  const routes = [localVoiceRoutes({ models, engine, runtimeAvailable: true })];
+  const routes = [localVoiceRoutes({ models, engine, runtimeAvailable: true, stopUsing: async () => {} })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin"] } as RequestAuth, json, readBody });

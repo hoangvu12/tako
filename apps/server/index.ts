@@ -235,7 +235,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { createStopLineRoutes } from "./routes/stop-line.ts";
 import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
-import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, isSetUp, lacksAgent, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
+import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, isSetUp, lacksAgent, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { namesToHear } from "./voice/dictation/vocabulary.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
@@ -3263,7 +3263,7 @@ const sseClients = new Set<SseClient>();
 const upgrades = createUpgrades();
 const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.voice ?? {}) });
 const localModels = new ModelStore(), localVoice = createVoiceProcess({ modelDir: localModels.dir, log: (line) => console.warn(line) });
-const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "" }), hearing: { models: localModels, engine: localVoice } });
+const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "" }), hearing: { engine: localVoice } });
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
 // the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
 const screenDirect = createScreenDirect({ ports: directPortRange(process.env.TAKO_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
@@ -9237,7 +9237,7 @@ ROUTES.push(createMemoryLibraryRoutes({
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });
-const cloudSendOwner = (auth: RequestAuth) => ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : null; ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, engine: localVoice }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => quickFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, profileScope: () => userScope(aboutOwner()), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
+const cloudSendOwner = (auth: RequestAuth) => ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : null; ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, engine: localVoice, stopUsing: () => stopUsingLocalVoice() }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => quickFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, profileScope: () => userScope(aboutOwner()), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
 ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (auth, threadId) => { if (ownerOrAdmin(auth) && store.botByThread(threadId)) sawThread(threadId); }, active: (zone) => { if (zone) personZone.ownerActiveIn(zone); awayGuard.seen(); } }),
    createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body) => saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, sealer }));
 const taskRoutes = createTaskRoutes({
@@ -9512,6 +9512,10 @@ function titleByBotsEngine(botId: string, threadId: string, excerpt: string): Pr
   const gate = threadTitleGate(bot);
   return gate.ok ? generateThreadTitle(gate.instance, excerpt, "call") : null;
 }
+const callLanguageOf = (botId: string): string => {
+  const own = store.bot(botId)?.voiceLanguage;
+  return own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
+};
 const calls = new CallController({
   store,
   send: async ({ auth, botId, threadId, text, context, callId }) => {
@@ -9544,9 +9548,12 @@ const calls = new CallController({
     return task.activity === "waiting-on-you" ? "waiting" : "working";
   },
   broadcast: (frame) => broadcast(frame, { adminOnly: true }),
-  service: () => {
+  service: (botId) => {
     const id = callServiceOf(cfg, callServices.map((service) => service.id));
-    if (id === "local") return { next: "turns" };
+    if (id === "local") {
+      const language = callLanguageOf(botId);
+      return heardOnThisComputer(language) ? { next: "turns" } : { trouble: "service", language };
+    }
     const service = callServices.find((one) => one.id === id);
     if (!service || lacksAgent(cfg, service.id)) return { trouble: "nothing-set-up" };
     const key = serviceKey(cfg, service.id);
@@ -9556,8 +9563,7 @@ const calls = new CallController({
   voice: (botId, service) => {
     const bot = store.bot(botId);
     const voice = bot?.voices?.[service.id] ?? "";
-    const own = bot?.voiceLanguage;
-    const language = own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
+    const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })) };
   },
   opening: (botId, threadId) => {
@@ -9594,14 +9600,26 @@ const saveVoice = async (patch: VoiceConfig) => {
   broadcast({ kind: "config", ...configStatus() });
   return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
 };
+const stopUsingLocalVoice = async () => {
+  const uses = {
+    ...(cfg.voice?.callService === "local" ? { callService: null } : {}),
+    ...(cfg.voice?.dictationService === "local" ? { dictationService: null } : {}),
+  };
+  if (Object.keys(uses).length) await saveVoice(uses);
+};
 const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
 ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
     const service = dictationServices.find((one) => one.id === cfg.voice?.dictationService);
     if (!service) return null;
+    const language = cfg.voice?.language ?? "auto";
+    if (service.id === "local") {
+      if (!localModels.ready("hear")) return { trouble: "nothing-set-up" };
+      if (!heardOnThisComputer(language)) return { trouble: "english-only" };
+    }
     if (!isSetUp(cfg, service.id)) return { trouble: serviceKeyIsAway(service.id) ? "network" : "refused" };
-    return { service, key: serviceKey(cfg, service.id), language: cfg.voice?.language ?? "auto", vocabulary: namesToHear([cfg.profile?.name, ...store.bots.map(({ name }) => name)]) };
+    return { service, key: serviceKey(cfg, service.id), language, vocabulary: namesToHear([cfg.profile?.name, ...store.bots.map(({ name }) => name)]) };
   },
 }), createVoiceCallRoutes({
   calls, services: callServices, sealer,
