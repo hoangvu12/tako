@@ -15,9 +15,6 @@ dusk bot is licensed under the PolyForm Noncommercial License 1.0.0
 Every release carries that file. Use these builds only for personal,
 noncommercial purposes.
 
-The `patches` branch holds the earlier setup, where each build was
-assembled from upstream plus a patch queue. It is kept for its history.
-
 ## The fork's own files
 
 - `.github/workflows/release.yml`: the release run. Upstream's workflows are
