@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { APP_LIMITS } from "../../packages/shared/app.ts";

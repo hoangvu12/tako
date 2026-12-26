@@ -1,12 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
-import { waitForExit } from "./testing/cleanup.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("runs every routine in the bot's main chat as an ordinary turn, with no run conversation, line or card, and its approvals there", async () => {
@@ -198,7 +195,7 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
 
 async function resultsFixture() {
   const fixture = await launchVerificationServer();
-  const { dataDir, url, logPath } = fixture.info;
+  const { url } = fixture.info;
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(`${url}${path}`, {
       method, headers: { "content-type": "application/json", origin: url },

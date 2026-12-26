@@ -1,11 +1,10 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { sealCardSecret } from "../web/src/lib/card-seal.ts";
-import { encryptBrowserState } from "./browser-sites.ts";
 import { createCardSealer, CardSealError } from "./card-seal.ts";
 import { HeldSecrets } from "./login-store.ts";
 import { addHeldSecretScrubber, redactSecretsInText } from "./redact.ts";
