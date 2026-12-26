@@ -39,12 +39,12 @@ test("on Windows the hold swaps type on a plug or unplug without a gap, and stop
 
   onBattery = true;
   powerMonitor.emit("on-battery");
-  assert.equal(hold.type(), APP_SUSPENSION_BLOCKER);
+  assert.deepEqual([...blocker.active.values()], [APP_SUSPENSION_BLOCKER]);
   assert.deepEqual(blocker.calls.slice(1), [["start", APP_SUSPENSION_BLOCKER, 2], ["stop", 1]]);
 
   onBattery = false;
   powerMonitor.emit("on-ac");
-  assert.equal(hold.type(), DISPLAY_SLEEP_BLOCKER);
+  assert.deepEqual([...blocker.active.values()], [DISPLAY_SLEEP_BLOCKER]);
   assert.equal(blocker.active.size, 1);
 
   hold.stop();
@@ -61,7 +61,7 @@ test("a hold taken before the app was ready is corrected once power can be read"
   assert.equal(hold.sync(true, true), DISPLAY_SLEEP_BLOCKER);
   ready = true;
   hold.watchPower(new EventEmitter());
-  assert.equal(hold.type(), APP_SUSPENSION_BLOCKER);
+  assert.deepEqual([...blocker.active.values()], [APP_SUSPENSION_BLOCKER]);
   assert.equal(blocker.active.size, 1);
 });
 

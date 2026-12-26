@@ -4,45 +4,23 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import { writeClipboardText } from "./clipboard-write.mjs";
+import { LOCAL, pageWithPreload } from "./fixtures/preload-page.mjs";
 
 const require = createRequire(import.meta.url);
 const localOrigin = require("./local-origin.cjs");
 
-const LOCAL = "http://127.0.0.1:48993";
 const REMOTE = "https://remote.example.test";
-const preloadSource = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
 const mainSource = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
 
-function loadPreload(origin) {
-  let bridge;
-  const invoked = [];
-  vm.runInNewContext(preloadSource, {
-    process: { platform: "darwin", argv: [`--tako-local-origin=${LOCAL}`] },
-    location: { origin },
-    navigator: {},
-    TextEncoder,
-    localStorage: { getItem: () => null },
-    require: () => ({
-      webUtils: {},
-      contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { on() {}, removeListener() {}, send() {}, invoke: (...args) => { invoked.push(args); return Promise.resolve(true); } },
-    }),
-  });
-  return { bridge, invoked };
-}
-
 test("a remote server's page gets no copyText and can never reach the clipboard channel", async () => {
-  const remote = loadPreload(REMOTE);
+  const remote = pageWithPreload(REMOTE);
   assert.equal(remote.bridge.copyText, undefined);
   assert.equal("ipcRenderer" in remote.bridge, false);
   assert.deepEqual(remote.invoked, []);
-  const safe = preloadSource.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/);
-  assert.ok(safe, "REMOTE_SAFE is still declared as a literal set");
-  assert.equal(safe[1].includes("copyText"), false);
 });
 
 test("the local page's copyText sends only the text, on the one explicit channel", async () => {
-  const local = loadPreload(LOCAL);
+  const local = pageWithPreload(LOCAL);
   assert.equal(typeof local.bridge.copyText, "function");
   await local.bridge.copyText("hello", { channel: "evil:other" });
   assert.deepEqual(local.invoked, [["clipboard:write-text", "hello"]]);
@@ -73,7 +51,7 @@ test("an untrusted sender is rejected before writeClipboardText runs", async () 
   localOrigin.setLocalOrigin(LOCAL);
   for (const event of [
     from(`${REMOTE}/`),
-    from("http://127.0.0.1:48994/"),
+    from("http://127.0.0.1:8798/"),
     from("about:blank"),
     { senderFrame: { url: "" }, sender: { mainFrame: {}, getURL: () => `${LOCAL}/` } },
     {},

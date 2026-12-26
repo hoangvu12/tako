@@ -5,16 +5,9 @@
 // and a bot that inherits this machine's setup keeps them.
 const TERMINAL_ONLY = ["Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents"];
 const CODING_SESSION_ONLY = ["Monitor", "EnterPlanMode", "ExitPlanMode", "EnterWorktree"];
-const SHADOWED_BY_BOT_TOOL: Record<string, string> = {
-  AskUserQuestion: "ask_user",
-  CronCreate: "trigger",
-  CronDelete: "delete_trigger",
-  CronList: "trigger_info",
-  SendMessage: "send_message",
-  PushNotification: "message_person",
-};
+const SHADOWED_BY_BOT_TOOL = ["AskUserQuestion", "CronCreate", "CronDelete", "CronList", "SendMessage", "PushNotification"];
 
-export const BUILT_INS_NO_BOT_CAN_USE: readonly string[] = [...TERMINAL_ONLY, ...Object.keys(SHADOWED_BY_BOT_TOOL), ...CODING_SESSION_ONLY];
+export const BUILT_INS_NO_BOT_CAN_USE: readonly string[] = [...TERMINAL_ONLY, ...SHADOWED_BY_BOT_TOOL, ...CODING_SESSION_ONLY];
 
 export function unusableBuiltIns(turn: { isolated: boolean; listsTools: boolean; guest: boolean }): readonly string[] {
   return turn.isolated && !turn.listsTools && !turn.guest ? BUILT_INS_NO_BOT_CAN_USE : [];

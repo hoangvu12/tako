@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 export const BOOT_PROBE_FAST_INTERVAL_MS = 25;
 export const BOOT_PROBE_FAST_WINDOW_MS = 5_000;
 export const BOOT_PROBE_INTERVAL_MS = 500;
@@ -34,7 +36,6 @@ export function bootFailureMessage(port, identity) {
   return `child on port ${port} did not answer /api/health within ${Math.round((identity.waitedMs ?? 0) / 1000)}s`;
 }
 
-const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * @param {{
@@ -62,7 +63,7 @@ export async function pollServerIdentity({
   isStarting = () => false,
   startingGraceMs = 0,
   now = Date.now,
-  sleep = defaultSleep,
+  sleep = setTimeout,
   fetchImpl = globalThis.fetch,
 }) {
   const startedAt = now();
@@ -103,7 +104,6 @@ export async function pollServerIdentity({
       body.pid === expectedPid &&
       body.static;
     if (!identified) return { outcome: "foreign-owner" };
-    if (now() >= deadline()) return { outcome: "timeout", waitedMs: now() - startedAt };
     return { outcome: "ready", latencyMs: now() - startedAt };
   }
 }

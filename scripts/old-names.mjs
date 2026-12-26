@@ -13,7 +13,6 @@ export const ALLOWED = [
   { file: /^build\/electron-builder\.yml$/, text: /^copyright: .*$|upstream OpenMausBot code/gm, why: "the copyright line" },
   { file: /./, text: /third_party"?(?:\/|, ")openmausbot(?:(?:\/|", ")OpenMausBot-Apache-2\.0\.txt)?/g, why: "the folder of the bundled licence" },
   { file: /./, text: /\bsha(?:256|384|512)-[A-Za-z0-9+/=]+/g, why: "a checksum" },
-  { file: /^docs\/legal\//, why: "the original project's policies" },
   { file: /^(CHANGELOG\.md$|docs\/releases\/changelog\.json$|docs\/ui-audit-)/, why: "history" },
   { file: /^apps\/web\/src\/locales\/source-hashes\.json$/, why: "written again at the next release" },
   { file: /^apps\/web\/src\/locales\/de\.json$/, text: /\bMaus\b/g, why: "the German word for a computer mouse" },

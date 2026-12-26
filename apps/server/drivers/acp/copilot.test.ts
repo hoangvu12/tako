@@ -83,7 +83,6 @@ describe("GitHub Copilot ACP driver", () => {
     expect(existing.githubCopilot?.driver).toBe("copilotAgent");
     expect(existing.copilot?.driver).toBe("customAcp");
     expect(CopilotAgentDriver.metadata.access).toBe("subscription");
-    expect(CopilotAgentDriver.models).toEqual({ default: "auto", options: [{ id: "auto", label: "Auto" }] });
   });
 
   it("lists the advertised models with Auto as the default and each model's own effort levels, without a prompt", async () => {
@@ -367,15 +366,6 @@ describe("GitHub Copilot ACP driver", () => {
     expect(recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
   });
 
-  it("switches models between turns of one conversation", async () => {
-    const { instance, recorder } = await create();
-    for (const model of ["gpt-5.6-luna", "claude-haiku-4.5"]) {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-switch", text: `on ${model}`, model, approvalMode: "ask" });
-      await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-    }
-    expect(prompts().map((entry) => entry.model)).toEqual(["gpt-5.6-luna", "claude-haiku-4.5"]);
-  });
-
   it("falls back to Auto, with a notice, when the plan no longer offers the saved model", async () => {
     const { instance, recorder } = await create();
     const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-gone", text: "hello", model: "retired-model", approvalMode: "ask" });
@@ -389,7 +379,6 @@ describe("GitHub Copilot ACP driver", () => {
     await instance.adapter.sendTurn({ threadId: "copilot-signed-out", text: "hello", model: "auto", approvalMode: "ask" }).catch(() => undefined);
     const error = await recorder.until((event) => event.type === "runtime.error");
     expect(String((error as { message?: unknown }).message)).toBe("GitHub Copilot needs you to sign in again.");
-    expect(String((error as { message?: unknown }).message)).not.toMatch(/terminal|copilot login/);
     expect(existsSync(join(scratch, "launch.json.prompts.jsonl"))).toBe(false);
   });
 

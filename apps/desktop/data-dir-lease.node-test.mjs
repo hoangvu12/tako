@@ -370,7 +370,6 @@ test("process entry API remains compatible with a standalone server", () => {
   assert.equal(lease.release(), true);
 });
 
-/** The record this build actually writes, so the boot-identity tests assert against the real on-disk shape. */
 function recordWrittenByThisProcess(dataDir) {
   const lease = acquireDataDirLease(dataDir);
   const record = JSON.parse(readFileSync(path.join(dataDir, LEASE_NAME), "utf8"));

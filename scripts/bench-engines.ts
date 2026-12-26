@@ -51,7 +51,6 @@ const QUESTIONS = [
   "What is 7 squared plus 5?",
 ];
 
-// work asks: the ack the harness posts while the engine starts on real work, then the result
 const WORK = [
   "Look up today's weather in Tokyo and Paris and tell me which is warmer.",
   "Find the current population of Delhi and Mumbai and compare them in one line.",
@@ -61,7 +60,6 @@ const WORK = [
   "Find out who won the most recent FIFA World Cup and where it was held.",
 ];
 
-// reminders: one-off and recurring automations, the commonest ask that runs tools
 const REMIND = [
   "Remind me tomorrow at 9am to call mom.",
   "Remind me in 2 hours to take the laundry out.",
@@ -71,7 +69,6 @@ const REMIND = [
   "Every Sunday at 7pm remind me to plan my week.",
 ];
 
-// the stress eval's slowest first words: watches, routines, charts and changes that run several tools before replying
 const SETUP = [
   "Tell me when the price of the Sony WH-1000XM5 on amazon.in drops below ₹20,000.",
   "Every Monday at 9am give me a summary of the week's top AI news in 5 bullets.",
@@ -83,7 +80,6 @@ const SETUP = [
   "Make it 9:30 instead, and skip Fridays.",
 ];
 
-// alternating quick questions and short asks the router counts as work (no tools needed): quick, work, quick, ...
 const MIXED = [
   "What is 15 times 24?",
   "Write a two-line poem about rain.",
@@ -110,7 +106,6 @@ interface EngineSpec {
 
 const gateway = gatewayFromEnv("unused");
 const median = (values: number[]) => { const sorted = values.filter(Number.isFinite).sort((a, b) => a - b); return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : NaN; };
-const round = (value: number) => Math.round(value);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 interface ModelCall { at: number; firstByte: number; end: number; path: string; bytes: number; model: string; cacheRead: number; input: number; status: number }
@@ -241,8 +236,7 @@ async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixt
   const env: NodeJS.ProcessEnv = {
     PATH: [...new Set(pathDirs)].join(":"), HOME: home, TMPDIR: join(dataDir, "tmp"), LANG: process.env.LANG ?? "en_US.UTF-8", TZ: process.env.TZ,
     XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share"),
-    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_NO_TEST_BOTS: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
-    TAKO_MODEL_DIR: join(tmpdir(), "tako-bench-models"),
+    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
     ...(opts["idle-ms"] ? { TAKO_SESSION_IDLE_MS: opts["idle-ms"], TAKO_SESSION_IDLE_MIN_MS: "1" } : {}),
   };
   for (const pair of opts.env ?? []) { const cut = pair.indexOf("="); env[pair.slice(0, cut)] = pair.slice(cut + 1); }
@@ -427,9 +421,9 @@ try {
       const set = samples.filter((sample) => sample.engine === engine && sample.mode === mode && sample.ok);
       if (!set.length) continue;
       const row: Record<string, number> = { n: set.length };
-      for (const hop of HOPS) row[hop] = round(median(set.map((sample) => sample.marks[hop] ?? NaN)));
-      row.firstVisibleP90 = round(p90(set.map((sample) => sample.marks.firstVisible ?? NaN)));
-      row.doneP90 = round(p90(set.map((sample) => sample.marks.done ?? NaN)));
+      for (const hop of HOPS) row[hop] = Math.round(median(set.map((sample) => sample.marks[hop] ?? NaN)));
+      row.firstVisibleP90 = Math.round(p90(set.map((sample) => sample.marks.firstVisible ?? NaN)));
+      row.doneP90 = Math.round(p90(set.map((sample) => sample.marks.done ?? NaN)));
       row.promptKB = Math.round(median(set.map((sample) => sample.promptBytes)) / 1024);
       row.cacheRead = median(set.map((sample) => sample.cacheRead));
       row.input = median(set.map((sample) => sample.inputTokens));

@@ -132,7 +132,6 @@ export function validate(s: Scenario): string[] {
   return out;
 }
 
-/** Same rule for worlds: nothing the bot sees may say it is staged. */
 export function validateWorld(id: string): string[] {
   const w = loadWorld(id);
   const visible = JSON.stringify({ ...w, persona: { name: w.persona.name, aboutMe: w.persona.aboutMe } });

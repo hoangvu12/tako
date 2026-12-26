@@ -76,19 +76,18 @@ function socketError(socket: Duplex, status: number, message: string): void {
   );
 }
 
-function websocketHeaders(req: IncomingMessage): Record<string, string> | null {
-  if (req.method !== "GET" || String(req.headers.upgrade ?? "").toLowerCase() !== "websocket") return null;
-  const headers: Record<string, string> = { connection: "Upgrade", upgrade: "websocket" };
-  for (const name of [
-    "sec-websocket-key",
-    "sec-websocket-version",
-    "sec-websocket-protocol",
-    "sec-websocket-extensions",
-  ]) {
+export function handshakeHeaders(req: IncomingMessage): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of ["sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
     const value = req.headers[name];
     if (typeof value === "string") headers[name] = value;
   }
   return headers;
+}
+
+function websocketHeaders(req: IncomingMessage): Record<string, string> | null {
+  if (req.method !== "GET" || String(req.headers.upgrade ?? "").toLowerCase() !== "websocket") return null;
+  return { connection: "Upgrade", upgrade: "websocket", ...handshakeHeaders(req) };
 }
 
 function acceptUpgrade(socket: Duplex, response: IncomingMessage): void {
@@ -119,9 +118,7 @@ export class CompanionViewerRelay {
       if (session.expiresAt <= now) this.#remove(session);
     }
     while (this.#sessions.size >= MAX_SESSIONS) {
-      const oldest = this.#sessions.values().next().value as ViewerSession | undefined;
-      if (!oldest) break;
-      this.#remove(oldest);
+      this.#remove(this.#sessions.values().next().value!);
     }
   }
 
@@ -191,7 +188,7 @@ export class CompanionViewerRelay {
     const match = incoming && VIEWER_PATH.exec(incoming.pathname);
     if (!match) return null;
     const session = this.#sessions.get(match[1]);
-    if (!session || session.deviceId !== device.id || session.expiresAt <= Date.now()) return null;
+    if (!session || session.deviceId !== device.id) return null;
     const suffix = match[2] || "/";
     let target: URL;
     try {

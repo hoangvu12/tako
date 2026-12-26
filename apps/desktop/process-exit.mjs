@@ -1,4 +1,3 @@
-const MAX_MESSAGE = 200;
 const SCRUB = [
   [/-----BEGIN [A-Z ]+-----[\s\S]*?(-----END [A-Z ]+-----|$)/g, "[key]"],
   [/\b[Bb]earer\s+[^\s"',;]+/g, "Bearer [redacted]"],
@@ -14,12 +13,11 @@ const SCRUB = [
 ];
 
 /** Security invariant: a stderr line leaves this computer (in an issue's body) without secrets, addresses, quoted text
- * (where a person's words would be) or personal paths, and short. */
+ * (where a person's words would be) or personal paths. */
 function scrubText(value) {
-  let text = String(value ?? "");
+  let text = value;
   for (const [pattern, replacement] of SCRUB) text = text.replace(pattern, replacement);
-  text = text.replace(/\s+/g, " ").trim();
-  return text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE - 1)}…` : text;
+  return text.replace(/\s+/g, " ").trim();
 }
 
 // NTSTATUS and C runtime codes a crashed Windows process exits with (winnt.h / ntstatus.h)
@@ -44,18 +42,11 @@ export function exitCodeText(code, platform = process.platform) {
   return known ? `${hex} ${known}` : `${code} ${hex}`;
 }
 
-/** One of our own children that stopped: `what` names it and when, then its exit code and its last failing stderr line. */
-export function stoppedText(what, { code, problem } = {}, platform = process.platform) {
-  return `${what} (exit ${exitCodeText(code, platform)})${problem ? `: ${problem}` : ""}`;
-}
-
 const PROBLEM = /\b(error|fatal|abort(ed)?|panic|exception|assert(ion)?|segmentation|terminat(e|ing)|mutex|out of memory|oom)\b/i;
 // the header Node prints for an uncaught throw or rejection: TypeError, RangeError, DataDirLeaseError, with or without a
 // [code]; the words above miss them
 const THROWN = /^\s*(?:Uncaught\s+)?(?:[A-Z][\w$]*)?(?:Error|Exception)(?:\s*\[[\w-]+\])?:/;
-// the server's own lines when it cannot open its port, after which it exits 1
 const NO_LISTEN = /\b(?:cannot|failed to) listen\b|\bE(?:ADDRINUSE|ACCES)\b/;
-// a stack frame names a function, not the failure
 const FRAME = /^\s+at\s/;
 // the crashpad client's own line on Windows when a process crashes with no crash handler; it says only that, and would
 // hide the line that named the failure

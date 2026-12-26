@@ -1,11 +1,11 @@
 // Security: a login's, connector's or setting's secret leaves this computer's server only over Electron's private utility-process port (apps/server/login-handoff.ts)
 // and is answered only to the process it was asked of; nothing here keeps or logs it.
 import { randomUUID } from "node:crypto";
+import { record } from "./cloud-send-parts.mjs";
 
 const REQUEST = "tako:login-handoff";
 const RESULT = "tako:login-handoff-result";
 
-const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const sentence = value => (typeof value === "string" && value.trim() ? value.trim().slice(0, 300) : null);
 
 /** Main's half of the private ask: each answer is taken only from the server process it was asked of. */

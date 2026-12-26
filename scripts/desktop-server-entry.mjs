@@ -1,7 +1,3 @@
-// The packaged desktop and the container launcher run this instead of index.js: it turns on Node's
-// on-disk compile cache for this process, so a relaunch reuses the compiled
-// bundle, then runs the server unchanged. Copied, not bundled: bundling would
-// inline index.js.
 import module from "node:module";
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";

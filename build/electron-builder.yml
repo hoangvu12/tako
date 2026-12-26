@@ -34,12 +34,6 @@ files:
   - "!apps/desktop/resources/Tako Speech.app/**"
   # windows ships it in Resources (win.extraResources): powershell cannot read inside app.asar
   - "!apps/desktop/resources/windows-speech.ps1"
-  # The Teach a skill recorder is gone, but a machine that once ran
-  # `pnpm build:recorder` may still hold its helper build; never ship it.
-  - "!apps/desktop/resources/recorder-helper"
-  - "!apps/desktop/resources/recorder-helper.swift"
-  - "!apps/desktop/resources/recorder-helper-Info.plist"
-  - "!apps/desktop/resources/Tako Recorder.app/**"
   - "!**/node_modules/**"
   - package.json
 
@@ -118,8 +112,6 @@ mac:
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
     NSAppleEventsUsageDescription: Automation lets Tako open Terminal.
     NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (tako-notes.json), so it comes in by itself.
-  # Notarization runs manually after the build (notarytool + staple),
-  # mirroring the BlueyLite ship_release.sh flow.
   notarize: false
 
 dmg:

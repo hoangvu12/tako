@@ -1,6 +1,3 @@
-// The workflow judge: reads the setup conversation, the later "what's running" and change chat, and what really exists
-// (automations and their runs, jobs, waits, documents, bots, and every write the fake apps saw), and grades ten
-// dimensions of designing and running a business workflow.
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
 import { chat } from "./person.ts";

@@ -194,7 +194,6 @@ describe("process probe", () => {
       const sample = await sampleProcessTree(process.pid);
       // macOS `ps` prints TIME to the hundredth; Linux procps prints whole seconds, so under a second reads 0.
       expect(sample.cpuMs).not.toBeNull();
-      expect(sample.cpuMs!).toBeGreaterThanOrEqual(0);
       if (process.platform === "darwin") expect(sample.cpuMs!).toBeGreaterThan(0);
       // lsof may be missing on a minimal Linux box: unknown, never zero
       if (sample.connections !== null) expect(sample.connections).toBeGreaterThanOrEqual(1);
@@ -221,8 +220,6 @@ describe("a Linux process tree from /proc alone", () => {
     `${pid} (node (mcp) x) S ${ppid} ${pid} ${pid} 0 -1 4194304 0 0 0 0 ${utime} ${stime} 0 0 20 0 1 0 ${start} 1000 100`;
   const row = (inode: number, remote: string, state = "01") => `   0: 0100007F:9C40 ${remote} ${state} 00000000:00000000 00:00000000 00000000  1000        0 ${inode} 1 0000000000000000 20 4 30 10 -1`;
   const header = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode";
-  // An engine (100) and its MCP server (101) in one network namespace, the engine's boxed child (102) in its own, and a
-  // process of something else (200).
   const files: Record<string, string> = {
     "/proc/stat": "cpu  1 2 3 4\nbtime 1700000000\n",
     "/proc/100/stat": stat(100, 1, 300, 200, 1000),

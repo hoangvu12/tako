@@ -15,7 +15,7 @@ for _ in $(seq 30); do
 done
 if [ -z "${ready:-}" ]; then docker logs "$name"; exit 1; fi
 
-TAKO_EMAIL_REAL_TEST=1 TAKO_VITEST_E2E=all NODE_EXTRA_CA_CERTS=$certificate \
+TAKO_EMAIL_REAL_TEST=1 NODE_EXTRA_CA_CERTS=$certificate \
   pnpm exec vp test run apps/server/email/real-server.test.ts apps/server/email-connector.e2e.test.ts || {
     status=$?
     docker logs "$name"

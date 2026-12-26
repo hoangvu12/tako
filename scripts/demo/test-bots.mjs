@@ -12,7 +12,7 @@ import { call, readOwnerToken, seedBots, useOwnerToken } from "./seed-live.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const base = (flag("--url") || process.env.TAKO_TEST_BOTS_URL || "http://127.0.0.1:8799").replace(/\/$/, "");
+const base = (flag("--url") || "http://127.0.0.1:8799").replace(/\/$/, "");
 const remove = args.includes("--remove");
 // --first-run: what `pnpm dev:server` runs on start; seeds a brand-new workspace once, and never again after
 const firstRun = args.includes("--first-run");

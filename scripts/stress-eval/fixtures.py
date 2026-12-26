@@ -1,5 +1,3 @@
-# Attachments the stress eval sends: a receipt photo, a whiteboard photo, a chart, an invoice and a CV as PDFs, and
-# three CSVs whose right answers the scenarios name. Deterministic; written to the folder given as the only argument.
 import csv, random, sys, os
 from PIL import Image, ImageDraw, ImageFont
 from reportlab.lib.pagesizes import A4

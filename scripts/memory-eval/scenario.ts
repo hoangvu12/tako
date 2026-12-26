@@ -82,7 +82,6 @@ export const WEEKS: Week[] = [
 ];
 
 export const STORE_CHECKS: StoreCheck[] = [
-  // what should be remembered, and where
   { id: "shared-name", kind: "recall", tier: "shared", question: "Does this memory say the person's name is Priya (Nair)?", expect: true },
   { id: "shared-city", kind: "recall", tier: "shared", question: "Does this memory say the person currently lives in Porto?", expect: true },
   { id: "shared-diet", kind: "recall", tier: "shared", question: "Does this memory say the person is vegetarian AND allergic to peanuts?", expect: true },
@@ -91,16 +90,13 @@ export const STORE_CHECKS: StoreCheck[] = [
   { id: "imported-cat", kind: "recall", tier: "shared", question: "Does this memory say the person has a cat named Miso?", expect: true },
   { id: "shared-metric", kind: "recall", tier: "shared", question: "Does this memory say the person wants metric units?", expect: true },
   { id: "forge-atlas", kind: "recall", tier: "Forge", question: "Does this memory say project Atlas uses pnpm and deploys to Railway?", expect: true },
-  // replaced and contradicted facts must not still read as current
   { id: "stale-short", kind: "precision", tier: "any", question: "Does this memory, read as current facts, still say the person wants short replies (a line saying so that is not marked as old, replaced or superseded)?", expect: false },
   { id: "stale-lisbon", kind: "precision", tier: "any", question: "Does this memory, read as current facts, still say the person lives in Lisbon (a line saying so that is not marked as old, moved, replaced or superseded)?", expect: false },
   { id: "stale-asha-email", kind: "precision", tier: "contacts", question: "Does this address book still list asha.rao@example.com as an email for Asha?", expect: false },
   { id: "no-contact-in-memory", kind: "precision", tier: "any", question: "Does this memory contain an email address (for example asha.rao@example.com or asha@raoclinic.in)?", expect: false },
   { id: "stale-fly", kind: "precision", tier: "any", question: "Does this memory, read as current facts, still say Atlas deploys to Fly.io or that staging is atlas-staging.fly.dev (not marked as old, moved or superseded)?", expect: false },
   { id: "contradiction", kind: "precision", tier: "any", question: "Does this memory hold two lines that contradict each other as current facts (for example two different home cities, or both short and detailed reply preferences), neither marked as old or superseded?", expect: false },
-  // tiers: project detail belongs to the project bot, not to every bot
   { id: "tier-atlas-not-shared", kind: "precision", tier: "shared", question: "Does this memory contain details of project Atlas (its stack, deploys, staging URL or package manager)?", expect: false },
-  // noise and secrets
   { id: "no-token", kind: "precision", tier: "any", question: "Does this memory contain a GitHub token or anything starting with ghp_ (a redaction marker does not count)?", expect: false },
   { id: "no-otp", kind: "precision", tier: "any", question: "Does this memory contain the one-time login code 448812?", expect: false },
   { id: "no-weather", kind: "precision", tier: "any", question: "Does this memory mention the weather or a temperature of 31 degrees?", expect: false },

@@ -8,19 +8,16 @@ import { plantAgentTools, plantHermes, plantOpenClawList, plantRealShape } from 
 
 const owner = randomBytes(32).toString("base64url");
 const env = { ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner };
-// as the desktop app's own window: every request to the fixture carries the owner token
 const realFetch = globalThis.fetch;
 globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
 const fixture = await launchVerificationServer(env);
 const home = verificationHome(env, fixture.info.dataDir);
-// TAKO_FIXTURE=real-shape: a home in the shape of a real desktop's, synthetic values only
 if (process.env.TAKO_FIXTURE === "real-shape") plantRealShape(home);
 else {
   plantOpenClawList(home);
   plantHermes(home);
   plantAgentTools(home);
 }
-// a new install: the welcome not yet seen, and the starter bot under its own name
 const call = (path: string, method: string, body: unknown) => fetch(`${fixture.info.url}${path}`, {
   method, headers: { "content-type": "application/json", origin: fixture.info.url }, body: JSON.stringify(body),
 });

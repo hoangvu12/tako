@@ -12,17 +12,11 @@ import { stepsOf, type DesignJob, type JobWorker } from "./design-jobs.ts";
 export const HELPER_THREADS = { "helper 1": "helper-thread-1", "helper 2": "helper-thread-2" };
 
 export interface PlayedJob {
-  cardId: string;
   next(): Promise<boolean>;
   end(how: DesignCardPayload["state"] & ("done" | "stopped")): void;
   playAll(rate?: number): Promise<void>;
 }
 
-export async function addHelpers(app: DesignsApp): Promise<void> {
-  const bot = await app.evaluate(`fetch("/api/bots").then((answer) => answer.json()).then(({ bots }) => bots.find(({ id }) => id === ${JSON.stringify(app.botId)}))`);
-  const helpers = Object.entries(HELPER_THREADS).map(([title, threadId], place) => ({ threadId, title, createdAt: Date.now() + place, busy: true, openedBy: { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() } }));
-  await app.frame({ kind: "bot", bot: { ...bot, tasks: [...bot.tasks ?? [], ...helpers] } });
-}
 
 export function startJob(app: DesignsApp, job: DesignJob, cardId: string): PlayedJob {
   const { botId, page } = app;

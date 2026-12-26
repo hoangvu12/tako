@@ -1,12 +1,10 @@
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./app-names.mjs";
+import { SERVER_CHILD_DIR as DELEGATED_CHILD_DIR, SERVER_LEASE_NAME as LEASE_NAME } from "./app-names.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { join } from "node:path";
 
-const LEASE_NAME = SERVER_LEASE_NAME;
-const DELEGATED_CHILD_DIR = SERVER_CHILD_DIR;
 // Internal parent-to-child capability, obtained only from utilityServerLeaseEnvironment(); never public configuration.
 const CHILD_LEASE_ENV = "TAKO_INTERNAL_DATA_DIR_LEASE";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -133,7 +131,6 @@ function ownerPredatesThisBoot(owner) {
   return false;
 }
 
-/** The only liveness question this module should ever ask about a record. */
 function ownerIsAlive(owner) {
   return !ownerPredatesThisBoot(owner) && processIsAlive(owner.pid) && ownerIdentityMatches(owner);
 }
@@ -428,16 +425,8 @@ function parseCapability(value) {
 
 function consumeChildCapability(environment) {
   const value = environment[CHILD_LEASE_ENV];
-  if (value === undefined) return null;
-  try {
-    delete environment[CHILD_LEASE_ENV];
-  } catch (error) {
-    throw leaseError("Tako could not consume its private desktop lease delegation.", error);
-  }
-  if (environment[CHILD_LEASE_ENV] !== undefined) {
-    throw leaseError("Tako could not consume its private desktop lease delegation.");
-  }
-  return value;
+  delete environment[CHILD_LEASE_ENV];
+  return value ?? null;
 }
 
 function validateChildDelegation(dataDir, encoded) {
@@ -491,12 +480,10 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
     throw leaseError("Tako cannot prepare its data-directory lease.", error);
   }
 
-  let acquired = false;
   try {
     for (;;) {
       try {
         linkSync(candidatePath, leasePath);
-        acquired = true;
         break;
       } catch (error) {
         if (error?.code !== "EEXIST") {
@@ -524,7 +511,6 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
     unlinkExact(candidatePath, "Tako could not remove its lease candidate.");
   }
 
-  if (!acquired) throw leaseError("Tako could not acquire its data-directory lease.");
   let released = false;
   return Object.freeze({
     ownerPid: owner.pid,

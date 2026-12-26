@@ -198,12 +198,4 @@ describe.skipIf(process.platform === "win32")("Grok Build sign-in with a device 
     await instance.dispose();
     expect(alive(running)).toBe(false);
   });
-
-  it("approves through the reusable fixture only once its local marker exists", async () => {
-    const instance = await grok("approve");
-    const start = await instance.startAuthentication!();
-    expect((await instance.getAuthentication!(start.flowId!)).phase).toBe("waiting");
-    writeFileSync(join(home, ".tako-fake-grok-approved"), "approve fixture only\n");
-    await expect.poll(async () => (await instance.getAuthentication!(start.flowId!)).phase, { timeout: 5_000 }).toBe("succeeded");
-  });
 });

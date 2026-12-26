@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
@@ -51,7 +50,6 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     expect(probe.panelAtFirstChat).toBe(true);
     expect(probe.mascotAtFirstChat).toBe(true);
     expect(engineReads).toBeGreaterThan(0);
-    // the boot cover closes its ring and fades once the first chat paints; a click waits for it like a person does
     await until("!document.querySelector('[data-boot-cover]:not([data-boot-cover=fading])')");
     await browser(["click", "[data-side-plus]"]);
     await until("Boolean(document.querySelector('[data-side-offer=computer]'))");
@@ -61,8 +59,6 @@ it.skipIf(!enabled)("paints the saved panel mascot with the first chat while eng
     await until("Boolean(document.querySelector('[data-panel-screen] [data-computer-waking] [data-waking-mascot]'))");
     expect(held.size).toBeGreaterThan(0);
     expect(controlWrites).toBe(0);
-    const evidence = { fixture: fixture.info, firstChat: probe, pendingEngineReads: engineReads, pendingComputerReads: computerReads, controlWrites };
-    writeFileSync(`${fixture.info.logPath}.panel-startup.json`, JSON.stringify(evidence, null, 2), { mode: 0o600 });
   } finally {
     if (env) await closeBrowserSession(tools.binary, env);
     for (const response of held) response.destroy();

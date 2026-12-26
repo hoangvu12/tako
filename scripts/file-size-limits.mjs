@@ -20,7 +20,7 @@ const MAX_LINES = {
   "apps/web/src/components/Sidebar.tsx": 1089,
 };
 
-export const SOURCE_FOLDERS = ["apps/server", "packages/shared", "apps/web/src", "scripts", "evals", "apps/desktop", "apps/companion"];
+export const SOURCE_FOLDERS = ["apps/server", "packages/shared", "apps/web/src", "scripts", "apps/desktop", "apps/companion"];
 
 export function isCounted(file) {
   return SOURCE_FOLDERS.some((folder) => file.startsWith(`${folder}/`)) && /\.(ts|tsx|mjs|cjs)$/.test(file)

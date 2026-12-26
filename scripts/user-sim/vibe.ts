@@ -39,14 +39,11 @@ export function readStories(dir: string): Story[] {
     const [apps = "", afterApps = ""] = rest.split("\n\n--- checks\n");
     const [checks = ""] = afterApps.split("\n\n--- judge\n");
     const title = head!.split("\n")[0]!;
-    // stories recorded before the runner hid quiet runs: a bare NOTHING NEW was never shown to the person
-    const shown = head!.split("\n\n").filter((block) => !block.trim().endsWith("): NOTHING NEW")).join("\n\n");
     const world = loadWorld(r?.world ?? "founder");
-    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: shown.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]! };
+    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: head!.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]! };
   });
 }
 
-/** The story's messages in order, as who wrote them and what they said. */
 export function storyLines(s: Story): Array<{ who: "bot" | "person"; text: string }> {
   const out: Array<{ who: "bot" | "person"; text: string }> = [];
   const head = /^\w{3}, \w{3} \d+, \d+:\d+ [AP]M (\S+)(?: \[on its own\])? \([^)]*\): /;
@@ -55,11 +52,6 @@ export function storyLines(s: Story): Array<{ who: "bot" | "person"; text: strin
     if (m && (m[1] === s.botName || m[1] === s.person)) out.push({ who: m[1] === s.botName ? "bot" : "person", text: block.slice(m[0].length) });
   }
   return out;
-}
-
-/** What the bot itself wrote, line by line, from the story. */
-export function botLines(s: Story): string[] {
-  return storyLines(s).filter((l) => l.who === "bot").map((l) => l.text);
 }
 
 /** Lines that report the bot's own diligence or open with blame instead of the news. */
@@ -203,7 +195,6 @@ Answer with JSON only: {${[...FIT_DIMS, "overall"].map((d) => `"${d}": "1"|"2"|"
   return askJson(gateway, prompt);
 }
 
-/** Blind comparison in both orders; a side wins a dimension only when both orders pick it. */
 export async function comparePair(gateway: Gateway, a: Story, b: Story, rubricName: "vibe" | "fit" = "vibe") {
   const once = rubricName === "fit" ? compareFitOnce : compareOnce;
   const [ab, ba] = await Promise.all([once(gateway, a, b), once(gateway, b, a)]);

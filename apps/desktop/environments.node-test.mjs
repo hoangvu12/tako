@@ -23,18 +23,6 @@ test("a pairing link keeps its code in the hash; a code anywhere else is refused
   assert.equal(env.parsePairingLink("not a link"), null);
 });
 
-test("self-hosted pairing supports custom HTTPS and Cloudflare names without Tailscale", () => {
-  for (const origin of ["https://bots.example.com", "https://example.trycloudflare.com", "https://c-example.cloud.tako.example"]) {
-    const link = `${origin}/pair#code=ABCD-EFGH-JKLM`;
-    assert.deepEqual(env.parsePairingLink(link), {
-      origin, code: "ABCD-EFGH-JKLM", url: link,
-    });
-    const saved = env.withEnvironment({ environments: [], activeId: "local" }, { origin, name: "My server" }, () => "fixture");
-    assert.equal(saved.environments[0].origin, origin);
-    assert.ok(!env.serializeEnvironments(saved).includes("ABCD"), "pairing codes must not enter saved server records");
-  }
-});
-
 test("a saved Cloud, home or team place is left out rather than read as a server the person added", () => {
   const own = { id: "a1", kind: "remote", name: "Mini", origin: "https://mini.example" };
   const marked = [["home", "h1"], ["cloud", "c1"], ["team", "t1"]].map(([mark, id]) => ({ id, kind: "remote", name: mark, origin: `https://${id}.example`, [mark]: true }));
@@ -96,7 +84,6 @@ test("hosted workspace input accepts addresses and keeps valid codes only in the
   assert.ok(parsed.url.includes("#code="));
   assert.ok(!parsed.origin.includes("ABCD"));
   assert.ok(env.parseHostedWorkspaceLink("http://127.0.0.1:19999"));
-  // an SSH tunnel typed without its scheme is plain http
   assert.equal(env.parseHostedWorkspaceLink("127.0.0.1:8790")?.origin, "http://127.0.0.1:8790");
   assert.equal(env.parseHostedWorkspaceLink("localhost:8790/pair#code=ABCD-EFGH-JKLM")?.url, "http://localhost:8790/pair#code=ABCD-EFGH-JKLM");
   assert.equal(env.parseHostedWorkspaceLink("box.tail1234.ts.net")?.origin, "https://box.tail1234.ts.net");

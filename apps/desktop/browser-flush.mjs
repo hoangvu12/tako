@@ -9,10 +9,9 @@ export const BROWSERS_FLUSHED = "tako:browsers-flushed";
 export const BROWSERS_FLUSH_MS = 4_000;
 
 /**
- * @param {{ server: () => { postMessage(message: object): void } | null, randomId: () => string, timeoutMs?: number,
- *   setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout }} deps
+ * @param {{ server: () => { postMessage(message: object): void } | null, randomId: () => string, timeoutMs?: number }} deps
  */
-export function createBrowsersFlush({ server, randomId, timeoutMs = BROWSERS_FLUSH_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createBrowsersFlush({ server, randomId, timeoutMs = BROWSERS_FLUSH_MS }) {
   /** @type {Map<string, (ok: boolean) => void>} */
   const pending = new Map();
   /** @type {Promise<boolean> | null} */
@@ -22,14 +21,14 @@ export function createBrowsersFlush({ server, randomId, timeoutMs = BROWSERS_FLU
   function ask({ final }) {
     const proc = server();
     if (!proc) return Promise.resolve(false);
-    const requestId = randomId().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64) || "flush";
+    const requestId = randomId();
     return new Promise((resolve) => {
-      const timer = setTimer(() => settle(false), timeoutMs);
-      timer?.unref?.();
+      const timer = setTimeout(() => settle(false), timeoutMs);
+      timer.unref();
       function settle(ok) {
         if (!pending.has(requestId)) return;
         pending.delete(requestId);
-        clearTimer(timer);
+        clearTimeout(timer);
         resolve(ok);
       }
       pending.set(requestId, settle);
@@ -41,7 +40,6 @@ export function createBrowsersFlush({ server, randomId, timeoutMs = BROWSERS_FLU
     });
   }
 
-  /** The app is going away: asked once, every later caller waits on the same answer. */
   function flush() {
     finalFlush ??= ask({ final: true });
     return finalFlush;

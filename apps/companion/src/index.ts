@@ -4,21 +4,18 @@
 //   :8810  0.0.0.0    devices     token required, allowlisted, scrubbed
 //   :8811  127.0.0.1  you         pairing and revocation, never off-machine
 //   :8799  127.0.0.1  the harness spoken to as this machine, unmodified
-//   UDS/pipe            one Electron-owned sidecar generation, never TCP
 import { COMPANION_PORT_TAKEN_EXIT } from "../../desktop/companion-exit.mjs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
 import { createAddressWatcher } from "./advertise-watch.ts";
-import { createControlServer, hostCandidates, initialControlToken } from "./control.ts";
+import { createControlServer, initialControlToken } from "./control.ts";
 import { createConnectedDeviceTracker } from "./connected-devices.ts";
 import { DeviceRegistry } from "./devices.ts";
 import { createMobileSessions } from "./mobile.ts";
 import { DATA_DIR } from "./state.ts";
-import { companionEndpointCandidates, hostedCompanionUrl } from "./endpoints.ts";
 import { lanAddresses, refreshTailnetName, tailnetName, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import {
-  advertisableAddresses,
   clampBytes,
   defaultHostName,
   dnsLabel,
@@ -27,10 +24,7 @@ import {
 } from "./mdns.ts";
 import { notifyDeviceRevoked } from "./harness-notice.ts";
 import { createProxyHandler } from "./proxy.ts";
-import { companionOriginSocket, listenCompanionOrigin } from "./origin.ts";
-import { gzipTunnelReplies } from "./tunnel-gzip.ts";
 import { normalizedPhoneSecretPublicKey } from "./phone-secret-key.ts";
-import { machineNameFromConfig } from "./machine-name.ts";
 
 // Only Electron supplies this port; Electron children fail closed until initialized.
 const parentPort = (process as NodeJS.Process & {
@@ -53,7 +47,6 @@ parentPort?.on("message", ({ data }) => {
   }
 });
 
-/** A typo'd port must not become port 0. */
 const num = (value: string | undefined, fallback: number): number => {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 && parsed < 65536 ? parsed : fallback;
@@ -64,8 +57,6 @@ const WEBHOOK_PORT = num(process.env.TAKO_WEBHOOK_PORT, HARNESS_PORT + 1);
 const COMPANION_PORT = num(process.env.TAKO_COMPANION_PORT, 8810);
 const CONTROL_PORT = num(process.env.TAKO_CONTROL_PORT, 8811);
 const SERVICE_TYPE = "_tako._tcp";
-let hostedUrl = hostedCompanionUrl(process.env.TAKO_COMPANION_HOSTED_URL);
-const PRIVATE_ORIGIN = companionOriginSocket(process.env.TAKO_COMPANION_INTERNAL_ORIGIN);
 const SECRET_PUBLIC_KEY = normalizedPhoneSecretPublicKey(
   process.env.TAKO_PHONE_SECRET_PUBLIC_KEY ?? "",
 );
@@ -87,7 +78,6 @@ let cachedName = nameFromEnv;
 
 const machineName = (): string => cachedName || "Tako";
 
-/** True when the name changed. */
 async function refreshMachineName(): Promise<boolean> {
   if (nameFromEnv) return false;
   try {
@@ -95,7 +85,8 @@ async function refreshMachineName(): Promise<boolean> {
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return false;
-    const next = machineNameFromConfig(await res.json());
+    const { computerName } = (await res.json()) as { computerName?: unknown };
+    const next = typeof computerName === "string" ? computerName.trim() : "";
     if (next === cachedName) return false;
     cachedName = next;
     return true;
@@ -111,10 +102,8 @@ const devices = new DeviceRegistry();
 const mobile = createMobileSessions({ file: join(DATA_DIR, "mobile-sessions.json") });
 const mdns = new MdnsResponder();
 
-/** Advertise when a network appears, re-advertise when DHCP moves us, withdraw
- * when it goes. */
 const watcher = createAddressWatcher({
-  addresses: advertisableAddresses,
+  addresses: lanAddresses,
   name: machineName,
   advertise: () => mdns.advertise(service()),
   responderStillUp: () => mdns.advertising,
@@ -127,41 +116,31 @@ const service = (): ServiceInfo => ({
   type: SERVICE_TYPE,
   port: COMPANION_PORT,
   host: defaultHostName(),
-  addresses: advertisableAddresses(),
+  addresses: lanAddresses(),
   txt: ["v=1", `name=${clampBytes(machineName(), 200)}`],
 });
 
 const connectedDevices = createConnectedDeviceTracker();
 const proxy = createProxyHandler({
     harnessPort: HARNESS_PORT,
-    webhookPort: num(process.env.TAKO_WEBHOOK_PORT, HARNESS_PORT + 1),
+    webhookPort: WEBHOOK_PORT,
     mobile,
     mutationToken: parentPort ? () => mutationToken : undefined,
-    // Also stamps lastSeenAt.
     authenticate: (token) => devices.authenticate(token),
     redeem: (code, deviceName, pairRequestId) => devices.redeem(code, deviceName, pairRequestId),
     serverName: machineName,
-    hosts: () => hostCandidates(),
-    endpoints: () => companionEndpointCandidates(COMPANION_PORT, undefined, undefined, hostedUrl),
     connected: connectedDevices.open,
   });
 const companion = createServer(proxy);
 // `createServer(proxy)` handles plain HTTP only; noVNC's WebSocket arrives as
 // Node's separate `upgrade` event.
 companion.on("upgrade", proxy.upgrade);
-// Large JSON replies go gzipped here: this is the only listener whose replies go up the home connection to Cloudflare.
-const managedOrigin = PRIVATE_ORIGIN ? createServer(gzipTunnelReplies(proxy)) : null;
-managedOrigin?.on("upgrade", proxy.upgrade);
 
 const control = createControlServer({
   devices,
   controlToken: () => controlToken,
   companionPort: COMPANION_PORT,
   secretPublicKey: () => SECRET_PUBLIC_KEY,
-  hostedUrl: () => hostedUrl,
-  setHostedUrl: (next) => {
-    hostedUrl = next;
-  },
   discovery: () => ({ advertising: mdns.advertising, name: service().name }),
   connectedDeviceIds: connectedDevices.ids,
   disconnectDevice: (deviceId) => {
@@ -220,23 +199,16 @@ async function main(): Promise<void> {
   await controlReady;
   await listen(control, CONTROL_PORT, "127.0.0.1");
   await listen(companion, COMPANION_PORT, "0.0.0.0");
-  if (managedOrigin && PRIVATE_ORIGIN) {
-    await listenCompanionOrigin(managedOrigin, PRIVATE_ORIGIN);
-  }
 
-  // Before advertising, so the first record already carries the name; a later rename withdraws the old one.
   await refreshMachineName();
 
   const tailscaleTried: string[] = [];
   await refreshTailnetName((cli, outcome) => tailscaleTried.push(`  ${cli}: ${outcome}`)).catch(() => {});
 
-  // Through the watcher: a laptop may have no addresses yet, and they change
-  // under a running sidecar. Discovery failing is never fatal.
   await watcher.check();
   watcher.start();
-  // A rename in Settings reaches the phone within one tick: the watcher re-advertises when the name moves.
   nameTimer = setInterval(() => void refreshMachineName().then((changed) => (changed && !stopping ? watcher.check() : undefined)), 30_000);
-  nameTimer.unref?.();
+  nameTimer.unref();
 
   const addresses = lanAddresses();
   const tailscale = tailscaleAddress(addresses);
@@ -259,13 +231,11 @@ const shutdown = async (signal: string): Promise<void> => {
   await mdns.stop().catch(() => {});
   // close() waits for open connections, and an SSE stream never ends on its own.
   proxy.closeViewers();
-  companion.closeAllConnections?.();
-  control.closeAllConnections?.();
-  managedOrigin?.closeAllConnections?.();
+  companion.closeAllConnections();
+  control.closeAllConnections();
   await Promise.all([
     new Promise<void>((r) => companion.close(() => r())),
     new Promise<void>((r) => control.close(() => r())),
-    ...(managedOrigin ? [new Promise<void>((r) => managedOrigin.close(() => r()))] : []),
   ]);
   process.exit(0);
 };

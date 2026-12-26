@@ -58,6 +58,26 @@ function fakeMcpScript(source: string): string {
   return path;
 }
 
+function mcpAnswers(source: string): string {
+  const imports = /^\s*import .*$/gm;
+  return `${source.match(imports)?.join("\n") ?? ""}
+    let buffer = "";
+    process.stdin.setEncoding("utf8");
+    const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
+    process.stdin.on("data", (chunk) => {
+      buffer += chunk;
+      let newline;
+      while ((newline = buffer.indexOf("\\n")) !== -1) {
+        const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (msg.method === "initialize") send({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { tools: {} } } });
+        ${source.replace(imports, "")}
+      }
+    });
+  `;
+}
+
 function createClient(source: string, env: Record<string, string> = {}): StdioMcp {
   const client = new StdioMcp({ command: process.execPath, args: [fakeMcpScript(source)], env });
   clients.push(client);
@@ -171,33 +191,20 @@ describe("Pi MCP tool names and output bounds", () => {
     const manyAccents = "á".repeat(30_000);
     const truncated = truncateToolText(manyAccents);
     expect(truncated).toContain("50KB limit");
-    expect(truncated).not.toContain("�");
+    expect(truncated).not.toContain("\uFFFD");
   });
 });
 
 describe("StdioMcp", () => {
   it("initializes, paginates tools/list, preserves images and truncates text", async () => {
-    const client = createClient(`
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let newline;
-        while ((newline = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
-          if (!line.trim()) continue;
-          const msg = JSON.parse(line);
-          if (msg.method === "initialize") send({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { tools: {} } } });
+    const client = createClient(mcpAnswers(`
           else if (msg.method === "tools/list" && !msg.params?.cursor) send({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "first", inputSchema: { type: "object" } }], nextCursor: "page-2" } });
           else if (msg.method === "tools/list") send({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "second", inputSchema: { type: "object" } }] } });
           else if (msg.method === "tools/call") send({ jsonrpc: "2.0", id: msg.id, result: { content: [
             { type: "text", text: "x".repeat(60 * 1024) },
             { type: "image", data: "aW1hZ2U=", mimeType: "image/png" }
           ] } });
-        }
-      });
-    `);
+    `));
 
     await client.init();
     await expect(client.listTools()).resolves.toMatchObject([{ name: "first" }, { name: "second" }]);
@@ -210,23 +217,10 @@ describe("StdioMcp", () => {
     const dir = tempDir();
     const dump = join(dir, "cancel.json");
     const client = createClient(
-      `
+      mcpAnswers(`
         import { writeFileSync } from "node:fs";
-        let buffer = "";
-        process.stdin.setEncoding("utf8");
-        const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
-        process.stdin.on("data", (chunk) => {
-          buffer += chunk;
-          let newline;
-          while ((newline = buffer.indexOf("\\n")) !== -1) {
-            const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
-            if (!line.trim()) continue;
-            const msg = JSON.parse(line);
-            if (msg.method === "initialize") send({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { tools: {} } } });
             else if (msg.method === "notifications/cancelled") writeFileSync(process.env.DUMP, JSON.stringify(msg.params));
-          }
-        });
-      `,
+      `),
       { DUMP: dump },
     );
     await client.init();
@@ -239,7 +233,6 @@ describe("StdioMcp", () => {
 });
 
 describe("Pi MCP startup budgets", () => {
-  /** Lets real I/O run, the faked clock standing still, until `condition`. */
   async function untilReal(condition: () => boolean): Promise<void> {
     const started = Date.now();
     while (!condition() && Date.now() - started < 15_000) await new Promise((resolve) => setImmediate(resolve));
@@ -452,30 +445,14 @@ describe("Pi MCP extension registration", () => {
   });
 
   it("keeps earlier tools alive when a later registration fails", async () => {
-    const script = fakeMcpScript(`
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let newline;
-        while ((newline = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
-          if (!line.trim()) continue;
-          const msg = JSON.parse(line);
-          if (msg.method === "initialize") send({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { tools: {} } } });
+    const script = fakeMcpScript(mcpAnswers(`
           else if (msg.method === "tools/list") send({ jsonrpc: "2.0", id: msg.id, result: { tools: [
             { name: "good", inputSchema: { type: "object", properties: {} } },
             { name: "bad", inputSchema: { type: "object", properties: {} } }
           ] } });
           else if (msg.method === "tools/call") send({ jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "still alive" }] } });
-        }
-      });
-    `);
-    const dir = tempDir();
-    const config = join(dir, "mcp.json");
-    writeFileSync(config, JSON.stringify({ mcpServers: { test: { command: process.execPath, args: [script] } } }));
-    process.env.TAKO_MCP_CONFIG = config;
+    `));
+    scopeConfig(undefined, { mcpServers: { test: { command: process.execPath, args: [script] } } });
 
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const tools: RegisteredTool[] = [];
@@ -499,27 +476,11 @@ describe("Pi MCP extension registration", () => {
   });
 
   it("throws when an MCP tool result declares isError", async () => {
-    const script = fakeMcpScript(`
-      let buffer = "";
-      process.stdin.setEncoding("utf8");
-      const send = (value) => process.stdout.write(JSON.stringify(value) + "\\n");
-      process.stdin.on("data", (chunk) => {
-        buffer += chunk;
-        let newline;
-        while ((newline = buffer.indexOf("\\n")) !== -1) {
-          const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
-          if (!line.trim()) continue;
-          const msg = JSON.parse(line);
-          if (msg.method === "initialize") send({ jsonrpc: "2.0", id: msg.id, result: { capabilities: { tools: {} } } });
+    const script = fakeMcpScript(mcpAnswers(`
           else if (msg.method === "tools/list") send({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "fail", inputSchema: { type: "object", properties: {} } }] } });
           else if (msg.method === "tools/call") send({ jsonrpc: "2.0", id: msg.id, result: { isError: true, content: [{ type: "text", text: "remote failure" }] } });
-        }
-      });
-    `);
-    const dir = tempDir();
-    const config = join(dir, "mcp.json");
-    writeFileSync(config, JSON.stringify({ mcpServers: { test: { command: process.execPath, args: [script] } } }));
-    process.env.TAKO_MCP_CONFIG = config;
+    `));
+    scopeConfig(undefined, { mcpServers: { test: { command: process.execPath, args: [script] } } });
 
     const tools: RegisteredTool[] = [];
     const handlers = new Map<string, ShutdownHandler>();
@@ -628,7 +589,6 @@ describe("Pi ask_user tool", () => {
     const { asked, ctx } = dialogs(["Green", "Ship it on Friday"]);
     const result = await tool.execute("call-1", QUESTIONS, undefined, undefined, ctx);
     expect(asked).toEqual([
-      // the description shows under the question; the labels stay exact
       { method: "select", title: "Which color?\n\nGreen: the calm one", options: ["Blue", "Green"] },
       { method: "input", title: "Any notes?" },
     ]);
@@ -660,4 +620,3 @@ describe("Pi ask_user tool", () => {
     expect(asked).toEqual([]);
   });
 });
-

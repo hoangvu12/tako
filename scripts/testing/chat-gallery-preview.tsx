@@ -21,7 +21,7 @@ const scenario = SCENARIOS.find((one) => one.id === params.get("scenario")) ?? S
 const skin = SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok";
 setEmailGateDone("skipped");
 applySkin(skin);
-Object.assign(window, { __galleryAudit: auditLayout, __galleryScenarios: SCENARIOS.map(({ id, title }) => ({ id, title })) });
+Object.assign(window, { __galleryAudit: auditLayout });
 
 /** A running turn, on the bot and on its open thread's task, which is what the chat reads. */
 function busyTurn(bot: Bot, turnStartedAt: number): Partial<Bot> {
@@ -31,7 +31,6 @@ function busyTurn(bot: Bot, turnStartedAt: number): Partial<Bot> {
 function Gallery() {
   const { state } = useStore();
   const base = state.bots.find((one) => one.name === "Pepper") ?? state.bots[0];
-  // built once per bot, so a store update never hands the chat new ids (which would remount every row as an arrival)
   // ?churn=1: the same transcript handed over again with new ids a few times, as a reload that re-keys every row would
   const [round, setRound] = useState(0);
   const churn = params.has("churn");
@@ -40,11 +39,9 @@ function Gallery() {
     const timer = setTimeout(() => setRound((value) => value + 1), 400);
     return () => clearTimeout(timer);
   }, [churn, round]);
-  // ?fresh=1: the transcript is dated from now, so with ?arrive=1 each row lands as a new one in an open chat does
   const all = useMemo(() => {
     const messages = base ? scenario.messages(base.id, base.threadId) : [];
-    const now = Date.now();
-    return params.has("fresh") ? messages.map((one, index) => ({ ...one, at: now + (index + 1) * 1000 })) : messages;
+    return messages;
   }, [base?.id, round]);
   // ?arrive=1: the chat opens on the first rows, then the rest land one by one while it follows, as a live turn's do
   const live = params.has("arrive") || Boolean(scenario.stream);

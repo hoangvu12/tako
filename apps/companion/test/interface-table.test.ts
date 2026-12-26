@@ -1,6 +1,5 @@
 // Windows can refuse the adapter list; Node then throws a SystemError with no syscall or code, and the companion must
 // keep running instead of exiting 1 on the next mDNS query.
-import { createSocket } from "node:dgram";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const os = vi.hoisted(() => ({ refuse: false }));
@@ -20,32 +19,11 @@ vi.mock("node:os", async (original) => {
 
 const { interfaceTable, lanAddresses, lanInterfaces } = await import("../../server/device-link/network-addresses.ts");
 const { isOnLink, MdnsResponder, TYPE } = await import("../src/mdns.ts");
+const { askResponder, query } = await import("./mdns-query.ts");
 
 afterEach(() => {
   os.refuse = false;
 });
-
-/** A PTR question for the companion's service, as a phone sends it. */
-function query(name: string): Buffer {
-  const labels = name.split(".").flatMap((label) => [Buffer.from([label.length]), Buffer.from(label)]);
-  const header = Buffer.alloc(12);
-  header.writeUInt16BE(7, 0);
-  header.writeUInt16BE(1, 4);
-  const tail = Buffer.alloc(4);
-  tail.writeUInt16BE(TYPE.PTR, 0);
-  tail.writeUInt16BE(1, 2);
-  return Buffer.concat([header, ...labels, Buffer.from([0]), tail]);
-}
-
-function ask(port: number, packet: Buffer, waitMs: number): Promise<Buffer | null> {
-  return new Promise((resolve, reject) => {
-    const socket = createSocket("udp4");
-    const timer = setTimeout(() => { socket.close(); resolve(null); }, waitMs);
-    socket.on("message", (buf) => { clearTimeout(timer); socket.close(); resolve(buf); });
-    socket.on("error", (error) => { clearTimeout(timer); reject(error); });
-    socket.bind(0, "127.0.0.1", () => socket.send(packet, port, "127.0.0.1"));
-  });
-}
 
 describe("a computer whose network adapters cannot be listed", () => {
   it("reads as having none, instead of throwing", () => {
@@ -66,9 +44,9 @@ describe("a computer whose network adapters cannot be listed", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       os.refuse = true;
-      expect(await ask(responder.address()!, query("_tako._tcp.local"), 500)).toBeNull();
+      await expect(askResponder(responder.address()!, query("_tako._tcp.local", TYPE.PTR), 500)).rejects.toThrow("no response");
       os.refuse = false;
-      expect(await ask(responder.address()!, query("_tako._tcp.local"), 5_000)).not.toBeNull();
+      await askResponder(responder.address()!, query("_tako._tcp.local", TYPE.PTR));
     } finally {
       warn.mockRestore();
       await responder.stop();

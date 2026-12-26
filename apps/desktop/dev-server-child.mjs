@@ -1,4 +1,4 @@
-import net from "node:net";
+import { portTaken } from "./server-port.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs";
 
 export const DEV_OWN_SERVER = "TAKO_DEV_OWN_SERVER";
@@ -7,23 +7,6 @@ const MAX_QUICK_EXITS = 5;
 
 export function devOwnServerWanted(env, packaged) {
   return !packaged && env[DEV_OWN_SERVER] === "1";
-}
-
-/** Taken when something answers on the port or the port cannot be bound. */
-export async function portTaken(port, host = "127.0.0.1") {
-  const answers = await new Promise((resolve) => {
-    const socket = net.connect({ port, host });
-    const done = (value) => { socket.destroy(); resolve(value); };
-    socket.setTimeout(500, () => done(false));
-    socket.once("connect", () => done(true));
-    socket.once("error", () => done(false));
-  });
-  if (answers) return true;
-  return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.once("error", () => resolve(true));
-    probe.listen({ port, host, exclusive: true }, () => probe.close(() => resolve(false)));
-  });
 }
 
 export function devServerConflictMessage(port) {
@@ -76,8 +59,7 @@ export function createDevServerChild({
     });
   };
 
-  const child = Object.freeze({
-    /** False when the port is already someone else's; nothing is started then. */
+  return Object.freeze({
     async start() {
       if (await taken(port)) {
         conflict(port);
@@ -86,7 +68,6 @@ export function createDevServerChild({
       spawn();
       return true;
     },
-    /** Stops the running child and starts a fresh one, as after a server source change. */
     restart() {
       if (stopping) return;
       if (!current) {
@@ -98,7 +79,6 @@ export function createDevServerChild({
       restartWanted = true;
       current.kill();
     },
-    current: () => current,
     async stop() {
       stopping = true;
       clearTimeout(timer);
@@ -113,10 +93,8 @@ export function createDevServerChild({
       return stopped;
     },
   });
-  return child;
 }
 
-/** Restarts on a change to server or shared source, tests aside, a moment after the last save. */
 export function watchServerSource({ watch, dirs, restart, delayMs = 300 }) {
   let timer = null;
   const watchers = dirs.map((dir) => watch(dir, { recursive: true }, (_event, file) => {

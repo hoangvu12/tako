@@ -27,22 +27,3 @@ export interface ReconnectBridge {
   open(id: string): Promise<unknown>;
   remove(): Promise<unknown>;
 }
-
-export declare const RECONNECT_PATH: "/reconnect";
-export declare const RETRY_MS: readonly number[];
-export declare const FRAME_MAX_AGE_MS: number;
-export declare const FRAME_EVERY_MS: number;
-export declare function proxyAnswersForDownServer(code: number): boolean;
-export declare function frameOf(body: unknown, at: number): WorkspaceFrame | null;
-export declare function createWorkspaceReconnect(deps: Record<string, unknown>): {
-  lost(entry: { id: string; name: string; origin: string }): void;
-  loaded(url: string): void;
-  retry(): ReconnectView | null;
-  stop(): void;
-  view(): ReconnectView | null;
-  page(event: unknown): boolean;
-  choose(id: string): unknown;
-  remove(): unknown;
-  forget(id: string): void;
-};
-export declare function installWorkspaceReconnectIpc(input: { ipcMain: unknown; reconnect: ReturnType<typeof createWorkspaceReconnect> }): void;

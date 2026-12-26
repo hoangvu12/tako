@@ -1,5 +1,3 @@
-// What a case sets up before the turn under test, through the app's own routes: more bots, real turns in other chats,
-// other bots' chats, real turns earlier in the thread under test, and a fold of that thread.
 import type { client } from "../memory-eval/client.ts";
 import type { Case } from "./cases.ts";
 

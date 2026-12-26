@@ -235,7 +235,7 @@ async function start({ reset, open }) {
 refuseUnsafeConfig();
 const args = process.argv.slice(2);
 const command = args.find((arg) => !arg.startsWith("-")) ?? "start";
-const reset = args.includes("--reset") || command === "reset";
+const reset = args.includes("--reset");
 const open = !args.includes("--no-open");
 try {
   if (command === "stop") await stop();

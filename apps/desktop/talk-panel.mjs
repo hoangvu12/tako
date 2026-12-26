@@ -4,6 +4,7 @@ export const TALK_PANEL = Object.freeze({ width: 400, margin: 24, minHeight: 56,
 const MASCOT_PX = 28;
 /** Lines of 13 px text at 1.4 that fit the tallest box with its label and padding. */
 const TEXT_LINES = 10;
+const PREVIEW_CHARS = 400;
 const LIGHT = "color-scheme:light;--panel:#f7f7f7f5;--border:#0000001a;--ink:#0d0d0d;--ink2:#444444;--accent:#0b62c4;--warning:#8a5a00;--danger:#c02b3a;--hover:#0000000d";
 
 export const TALK_LABELS = Object.freeze({
@@ -32,9 +33,9 @@ export function talkPanelBounds(workArea, height) {
   };
 }
 
-export function replyPreview(text, limit = 400) {
-  const plain = String(text ?? "")
-    .slice(0, limit * 4)
+export function replyPreview(text) {
+  const plain = text
+    .slice(0, PREVIEW_CHARS * 4)
     .replace(/```/g, " ")
     .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
     .replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, "")
@@ -44,9 +45,9 @@ export function replyPreview(text, limit = 400) {
     .replace(/`/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (plain.length <= limit) return plain;
-  const room = plain.slice(0, limit - 1);
-  const space = plain[limit - 1] === " " ? limit - 1 : room.lastIndexOf(" ");
+  if (plain.length <= PREVIEW_CHARS) return plain;
+  const room = plain.slice(0, PREVIEW_CHARS - 1);
+  const space = plain[PREVIEW_CHARS - 1] === " " ? PREVIEW_CHARS - 1 : room.lastIndexOf(" ");
   return `${(space > 0 ? plain.slice(0, space) : room).trimEnd()}…`;
 }
 

@@ -115,7 +115,7 @@ describe("picking the session model before the setter runs", () => {
     pickSessionModel(support, { configId: "model", session, requested: { threadId: "t", text: "hi", model }, turn: { threadId: "t", text: "hi", model },
       variant: undefined, reportedModel: model, catalog, launchedThisTurn: true });
 
-  it("maps a legacy pick onto the live catalog before the stale and fallback checks", () => {
+  it("maps the driver's saved pick onto the live catalog before the stale and fallback checks", () => {
     const normalizeSessionSelection = vi.fn((turn, offered: readonly string[]) => offered.includes("two") ? { ...turn, model: "two", variant: "max" } : turn);
     const picked = pick({ displayName: "Agent", normalizeSessionSelection, fallbackModel: () => "one" }, "two-max");
     expect(normalizeSessionSelection).toHaveBeenCalledWith(expect.objectContaining({ model: "two-max" }), ["one", "two"]);
@@ -130,7 +130,6 @@ describe("picking the session model before the setter runs", () => {
     expect(pick({ displayName: "Agent" }, "retired", session)).toMatchObject({ turn: { model: "retired" }, notice: null });
   });
 
-  // a saved list still naming Gemini 3.8 Flash after Google retired it made every pooled turn ask for it (-32602)
   it("respawns a pooled process only for a catalog model the account's latest list offers, else falls back", () => {
     const listed = { default: "one", options: [{ id: "one", label: "One" }, { id: "gone", label: "Gone" }] };
     const pooled = (accountModels: ReadonlySet<string> | null) => pickSessionModel({ displayName: "Agent", fallbackModel: () => "one" }, {

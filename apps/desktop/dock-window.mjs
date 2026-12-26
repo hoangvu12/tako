@@ -1,4 +1,3 @@
-// The bot dock: a window against the right edge of the work area, as tall as it and as wide as the dock opens.
 import { DOCK, dockLayout } from "./ambient-geometry.mjs";
 import { createAmbientWindow } from "./ambient-window.mjs";
 

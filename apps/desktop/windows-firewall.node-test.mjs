@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { blockingRules, createWindowsFirewall, elevatedFixCommand, firewallReportScript } from "./windows-firewall.mjs";
+import { blockingRules, createWindowsFirewall, elevatedFixArgs, firewallReportScript } from "./windows-firewall.mjs";
 
 const EXE = "C:\\Users\\person\\AppData\\Local\\Programs\\tako\\Tako.exe";
 const ENV = { SystemRoot: "C:\\Windows" };
@@ -33,9 +33,7 @@ test("reads only this app's own rules and the Tailscale adapter's profile", () =
 });
 
 test("the fix starts the system PowerShell elevated, once, to turn this app's inbound Block rules into Allow", () => {
-  const { file, args } = elevatedFixCommand(EXE, ENV);
-  assert.equal(file, POWERSHELL);
-  const elevate = decoded(args);
+  const elevate = decoded(elevatedFixArgs(EXE, ENV));
   assert.match(elevate, /^Start-Process -FilePath 'C:\\Windows\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe' -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList /);
   const inner = Buffer.from(/'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(elevate)[1], "base64").toString("utf16le");
   assert.equal(inner, `Get-NetFirewallApplicationFilter | Where-Object { $_.Program -eq '${EXE}' } | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' } | Set-NetFirewallRule -Action Allow`);

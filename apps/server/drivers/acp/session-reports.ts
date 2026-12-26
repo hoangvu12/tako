@@ -3,9 +3,7 @@
 import { cacheUntilConfigChanges } from "../../config.ts";
 import { redactSecretsInText } from "../../redact.ts";
 import { toolDetailPreview } from "../../tool-summary.ts";
-
-const record = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+import { record } from "./config-options.ts";
 
 /** A report below this share of the peak marks a compaction: OpenCode compactions measured 30-52% of the peak; ordinary dips stay above 83%. */
 const ACP_COMPACTION_COLLAPSE_RATIO = 0.6;

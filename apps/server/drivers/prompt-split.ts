@@ -1,5 +1,3 @@
-// The stable/volatile system-prompt split: the stable half stays byte-identical for a provider's
-// cached prefix; a changed volatile half rides inside the turn that changed it.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -88,7 +86,6 @@ export function deletePromptSplitReceipt(scope: string, key: string): void {
   } catch {}
 }
 
-/** reAnchorAfterTurns re-sends the full prompt after that many bare turns, for history rewrites no event reports. */
 export function splitSessionPrompt(
   stable: string,
   volatile: string,
@@ -99,7 +96,7 @@ export function splitSessionPrompt(
   reAnchorAfterTurns = 0,
 ): { text: string; receipt: PromptSplitReceipt } {
   const fingerprints = promptSplitFingerprints(stable, volatile);
-  const turnsSinceFull = typeof previous?.turnsSinceFull === "number" ? previous.turnsSinceFull : 0;
+  const turnsSinceFull = previous?.turnsSinceFull ?? 0;
   const reAnchor = reAnchorAfterTurns > 0 && previous !== null && turnsSinceFull >= reAnchorAfterTurns;
   if (previous === null || previous.stable !== fingerprints.stable || reAnchor) {
     return { text: fullSystem ? fullSystem + "\n\n" + text : text, receipt: { ...fingerprints, turnsSinceFull: 0 } };
