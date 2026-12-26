@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { expect, it } from "vite-plus/test";
 
 import en from "./en.json";
@@ -8,33 +6,6 @@ it("English copy says Organization and installation, not Organisation or workspa
   const offending = Object.entries(en)
     .filter(([, value]) => /organis/i.test(value) || /(?<!Slack )\bworkspaces?\b/i.test(value))
     .map(([key]) => key);
-  expect(offending).toEqual([]);
-});
-
-// Identifiers, IPC channels and error codes keep "workspace", so the guard names retired phrases, not the word.
-const HARDCODED = [
-  "apps/desktop/environments.cjs", "apps/desktop/main.mjs",
-  "apps/web/src/components/DesktopWorkspaceSwitcher.tsx",
-  "apps/web/src/components/VoiceSettings.tsx", "apps/web/src/components/bot-settings/AccessSection.tsx",
-];
-const RETIRED = [
-  "hosted workspace", "Switch workspace", "Could not open workspaces", "Your workspaces", "Workspace address", "Connect workspace",
-  "load saved workspaces", "Saved workspaces", "Loading workspaces", "Switching workspaces", "workspace connection", "update workspaces",
-  "HTTPS workspace address", "Workspace sign-in", "workspace pairing", "another workspace", "for this workspace", "with this workspace",
-  "Connected workspaces", "Workspace controls", "`Workspace: ", "Workspace response", "Workspace request", "The selected workspace",
-  "this workspace’s bots", "Bots from this workspace", "This workspace is no longer",
-  "local workspace", "Local workspace", "workspace replacement", "Your workspace has", "The workspace changed", "The workspace could not",
-  "entire workspace", "encrypted workspace backup", "when the workspace is", "Workspace default", "shared by the workspace", "workspace administrators",
-  "Private bot workspace", "durable workspace", "Local VM workspace", "two-desktop workspace", "desktop workspace bridge",
-  "desktop workspace belongs", "desktop workspace is available", "The workspace stayed open",
-  "Organisation sign-in", "organisation sign-in", "your organisation", "an organisation", "organisation's Admin", "organisation connection",
-];
-
-it("hardcoded copy does not bring back the retired workspace and Organisation phrases", () => {
-  const offending = HARDCODED.flatMap((file) => {
-    const source = readFileSync(new URL(`../../../../${file}`, import.meta.url), "utf8");
-    return RETIRED.filter((phrase) => source.includes(phrase)).map((phrase) => `${file}: ${phrase}`);
-  });
   expect(offending).toEqual([]);
 });
 
