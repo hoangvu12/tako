@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
+import { currentVoiceDevice } from "./device";
 import { resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs } from "./prefs";
 import { voiceShortcut } from "./shortcut";
@@ -10,6 +11,13 @@ const iphone: VoiceDevice = { kind: "phone", os: "ios", system: "phone-native" }
 const browser: VoiceDevice = { kind: "browser", system: "web-speech" };
 
 describe("which engine listens", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("finds the desktop's own recognizer", () => {
+    vi.stubGlobal("window", { takoDesktop: { platform: "win32" } });
+    expect(currentVoiceDevice()).toEqual({ kind: "desktop", os: "windows", system: "windows-speech" });
+  });
+
   it("uses the device's own recognizer by default, with no setup", () => {
     expect(resolveEngine(mac)).toEqual({ kind: "system", engine: "apple-speech" });
     expect(resolveEngine(windows)).toEqual({ kind: "system", engine: "windows-speech" });
