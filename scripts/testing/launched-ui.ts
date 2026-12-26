@@ -25,17 +25,16 @@ export type LaunchedUi = Pick<ReturnType<typeof driveUi>, "ui" | "evaluate" | "s
 export interface StartUiOptions {
   env?: NodeJS.ProcessEnv;
   launchMs?: number;
-  /** A launch that runs out of time ends everything it started, not only itself. */
-  ownGroup?: boolean;
+  killGroupOnTimeout?: boolean;
 }
 
-export async function startUi(args: string[] = [], { env = {}, launchMs = UI_LAUNCH_MS, ownGroup = false }: StartUiOptions = {}): Promise<LaunchedUi> {
+export async function startUi(args: string[] = [], { env = {}, launchMs = UI_LAUNCH_MS, killGroupOnTimeout = false }: StartUiOptions = {}): Promise<LaunchedUi> {
   // Windows ends a process on SIGINT without letting it clean up, so the stop is a message.
   const bootstrap = `import { launchUi } from ${JSON.stringify(new URL("./control-tako-ui.ts", import.meta.url).href)};
     process.on("message", () => process.emit("SIGINT"));
     try { await launchUi(${JSON.stringify(args)}); } finally { process.disconnect(); }`;
   const child = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", bootstrap], {
-    cwd: ROOT, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe", "ipc"], detached: ownGroup && process.platform !== "win32",
+    cwd: ROOT, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe", "ipc"], detached: killGroupOnTimeout && process.platform !== "win32",
   });
   let stdout = "", stderr = "";
   child.stdout!.on("data", (chunk) => { stdout += String(chunk); });
@@ -57,7 +56,7 @@ export async function startUi(args: string[] = [], { env = {}, launchMs = UI_LAU
   while (!info) {
     const ended = !running();
     if (ended || Date.now() > deadline) {
-      if (ownGroup && !ended) {
+      if (killGroupOnTimeout && !ended) {
         signalGroup("SIGINT");
         setTimeout(() => signalGroup("SIGKILL"), 10_000).unref();
       } else await close();

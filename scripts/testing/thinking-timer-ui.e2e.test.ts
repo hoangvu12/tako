@@ -66,7 +66,7 @@ describe("the thinking timer stays anchored across a thread switch", () => {
   });
 
   run("keeps the working line on the server's turn-start stamp across a re-selection, and never counts seconds", async () => {
-    launched = await startUi(["--mode", "hang"], { launchMs: LAUNCH_MS, ownGroup: true });
+    launched = await startUi(["--mode", "hang"], { launchMs: LAUNCH_MS, killGroupOnTimeout: true });
     const { info, ui, evaluate } = launched;
     const api = fixtureApi(info.url);
     const rowOf = (botId: string) => `[data-sidebar-bot-row="${botId}"]`;

@@ -7,10 +7,8 @@ export type Cdp = Awaited<ReturnType<typeof connect>>;
 type Listener = (method: string, params: any, sessionId?: string) => void;
 
 export interface ConnectOptions {
-  /** How long a request waits for its answer; null waits for ever. */
   answerMs?: number | null;
   openMs?: number;
-  /** Fail the requests still waiting when Chrome closes the connection. */
   rejectOnClose?: boolean;
 }
 

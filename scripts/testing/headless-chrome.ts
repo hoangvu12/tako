@@ -30,13 +30,10 @@ export interface HeadlessOptions {
   gpu?: boolean;
   lcdText?: boolean;
   startMs?: number;
-  /** How long a request waits for its answer; by default for ever. */
   answerMs?: number | null;
-  /** An expression that throws in the page fails `evaluate`; by default its value is undefined. */
   pageErrors?: "ignore" | "throw";
 }
 
-/** For a recipe that acts in the page and photographs it: a failed act or a stuck page ends the run. */
 export const PHOTO_RECIPE = { lcdText: true, startMs: 10_000, answerMs: 30_000, pageErrors: "throw" } as const satisfies HeadlessOptions;
 
 /** A cold /usr/bin/google-chrome on a GitHub ubuntu-24.04 runner took 4.4 to 12.6 s to write its DevTools port file
