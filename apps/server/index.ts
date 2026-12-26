@@ -478,7 +478,7 @@ import { createReactionRoutes } from "./routes/reactions.ts";
 import { createReactions, withReactionNotes } from "./reactions.ts"; import { createBotReactionRoutes } from "./bot-reactions.ts";
 import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
-import { createOutsideLineage, ROUTINE_FROM_BEFORE } from "./host/outside-lineage.ts";
+import { createOutsideLineage, ROUTINE_FROM_BEFORE } from "./host/outside-lineage.ts"; import { createOutsideWrites } from "./host/outside-writes.ts";
 import { messagePerson } from "./host/message-person.ts"; import { createPlaceInbox } from "./host/place-inbox.ts";
 import { createAppSettings } from "./host/app-settings.ts"; import { createTakoManage } from "./host/tako-manage.ts"; import { createTakoActions, type ActionDecision, type NamedKind } from "./host/tako-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal, type ControlledWrite } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts"; import { createActingPeople, HANDED_PEOPLE_FILE, HandedPeople, withPerson } from "./host/acting-person.ts";
@@ -680,9 +680,9 @@ function cardAnswerRefusal(auth: RequestAuth, threadId: string, requestId: strin
       : null;
   }
   if (auth.scopes.includes("admin")) return null;
-  const reviewed = store.messagesFor(threadId).find(message => message.card?.requestId === requestId && message.card.teamMemoryRequest);
+  const reviewed = store.messagesFor(threadId).find(message => message.card?.requestId === requestId && (message.card.teamMemoryRequest || message.card.outsideWrite))?.card;
   if (!reviewed) return null;
-  return "Only a device with full access can review shared team memory.";
+  return reviewed.outsideWrite ? "Only a device with full access can save what came in from outside." : "Only a device with full access can review shared team memory.";
 }
 
 function canManageCommandAllowlist(auth: RequestAuth): boolean {
@@ -7804,6 +7804,8 @@ const validateModelProposal = (selection: ModelSelection, current?: BotRecord): 
   }
   return null;
 };
+const outsideWrites = createOutsideWrites({ store, notify, language: (threadId) => threadLanguage(threadId), decide: (row) => appendDecision(DATA_DIR, row),
+  writeMemory: (botId, threadId, change) => { const bot = store.bot(botId); if (!bot) return "The bot no longer exists."; const written = memoryUpdate({ ...memoryTurn(bot, threadId), trust: { from: "person" }, profileWrites: false }, change); return written.ok ? null : written.error; } });
 const outboundRequests = new OutboundRequestService();
 const outboundCounts = new OutboundCounts(join(DATA_DIR, "outbound-counts.json"));
 const emailCards = createEmailCards({ store, dataDir: DATA_DIR, outboundCounts, send: (email, files) => email.call.app ? sendThroughApp(appsHost, email, files) : emailHost.sendApproved(email, files), startTurn: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true }), cannotStartNow: (botId, threadId) => personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId) }); bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed" && !shouldIgnoreProviderEvent(event)) emailCards.onTurnEnd(event.threadId, event.ok); });
@@ -7826,7 +7828,8 @@ const runApprovals = createRunApprovals({ store, runs: () => routines?.listRuns(
   denyEngineAsk: (threadId, requestId, message) => { void runningTurnEngines.get(threadId)?.adapter.respondToRequest(threadId, requestId, { behavior: "deny", message }).catch(() => {}); } });
 
 function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", edits?: unknown, revision?: unknown): boolean {
-  const email = emailCards.answer({ threadId, requestId, behavior, edits, revision });
+  const remembered = outsideWrites.resolve(threadId, requestId, behavior), email = emailCards.answer({ threadId, requestId, behavior, edits, revision });
+  if (remembered) { json(res, 200, remembered); return true; }
   if (email) { json(res, email.status, email.body); return true; }
   const outboundCard = store.messagesFor(threadId).find(
     (message) => message.card?.requestId === requestId && (message.card.outboundRequest || outboundRequests.pending(threadId).includes(requestId)),
