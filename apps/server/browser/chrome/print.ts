@@ -53,7 +53,7 @@ export async function* printed<Progress>(executablePath: string, page: string, f
   }).catch((error: Error) => { throw new Error(`The browser that prints a PDF didn't start. ${error.message}`); });
   try {
     const { transport } = yield* withChancesToLeave(launching, progress);
-    return yield* withChancesToLeave(pdfOf(new CdpConnection(transport, { firstId: 1 }), pathToFileURL(page).href), progress);
+    return yield* withChancesToLeave(pdfOf(new CdpConnection(transport), pathToFileURL(page).href), progress);
   } finally {
     await launching.then((browser) => browser.close(0), () => undefined);
     await gate.close();

@@ -5,10 +5,10 @@ import { beforeEach, expect, it } from "vite-plus/test";
 import { DATA_DIR } from "./config.ts";
 import { keepImported } from "./import-distill.ts";
 import { memoryProjection, memoryUpdate } from "./memory-library-tools.ts";
-import { recordStandingRule, verifiedRules } from "./standing-rule-store.ts";
+import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
 import { applyLibraryImport, applyProfileImport, backupSealer, importLegacyMemory, importMemoryText, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
 import { botScope, factsIn, forgetExact, insertFact, libraryGeneration, recallFacts, userScope } from "./memory-library.ts";
-import { closeMessageDb } from "./message-db.ts";
+import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
 import { readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
 
 beforeEach(() => {
@@ -32,7 +32,8 @@ const MEMORY = [
 
 function seed(layer: string): void {
   writeMemoryFile(layer, MEMORY);
-  recordStandingRule(layer, RULE, "msg-1");
+  memoryStoreDb().prepare("INSERT INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, ?, 'msg-1', ?)")
+    .run(layer, factIdentity(parseMemoryEntries(RULE)[0]!.body), Date.now());
   writeMemoryTopic(layer, "trips.md", "---\ntitle: Trips\n---\n- 2026-04-02 · Kyoto in April 2026 with Sam\n");
   writeMemoryTopic(layer, "archive.md", "- 2026-01-01 · Old gym day was Monday · moved 2026-05-01\n");
   writeMemoryTopic(layer, "unverified.md", "- 2026-11-01 · from a page, unverified · The owner likes jazz\n");
@@ -90,7 +91,7 @@ it("rolls back to the old files with the changes made since, deletes applied las
   expect(memory).not.toContain("Lives in Porto");
   expect(readFileSync(join(workspaceDir("scout"), "memory", "mira-rao.md"), "utf8")).toContain("Mira Rao became publisher");
   expect(readFileSync(join(workspaceDir("scout"), "memory", "trips.md"), "utf8")).toContain("Kyoto");
-  expect(verifiedRules("scout").size).toBe(2);
+  expect(memoryStoreDb().prepare("SELECT ident FROM standing_rules WHERE owner = 'scout'").all()).toHaveLength(2);
   expect(libraryGeneration(scope)).toBe("legacy");
   expect(factsIn([scope], ["live", "history", "quarantine"])).toEqual([]);
 });

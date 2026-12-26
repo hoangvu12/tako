@@ -37,7 +37,7 @@ export interface MoveKindsDeps {
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const pick = (source: object, names: readonly string[]) => Object.fromEntries(names.filter((name) => (source as Record<string, unknown>)[name] !== undefined)
+export const pick = (source: object, names: readonly string[]) => Object.fromEntries(names.filter((name) => (source as Record<string, unknown>)[name] !== undefined)
   .map((name) => [name, structuredClone((source as Record<string, unknown>)[name])]));
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 /** One hash both servers agree on: a Windows computer's separators read as forward slashes. */

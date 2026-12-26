@@ -1,5 +1,5 @@
 import { parseJson, type JsonValue } from "./schema.ts";
-import { isBotPackage, parseBotPackage, parsePackageDocument, type PackageDocument, type ParsedBotPackage } from "./bot-package.ts";
+import { isPackageDocument, parsePackageDocument, parsePackageV1, type PackageDocument, type PackageDocumentV1 } from "../../packages/shared/package-format.ts";
 import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
 
 const MAX_MANIFEST_BYTES = 1_000_000;
@@ -50,17 +50,17 @@ async function fetchText(url: string, maxBytes: number, fetcher: Fetcher): Promi
   return raw;
 }
 
-export type ParsedShareableTeam = ParsedTeamManifest | ParsedBotPackage | PackageDocument;
+export type ParsedShareableTeam = ParsedTeamManifest | PackageDocumentV1 | PackageDocument;
 
 function parseShareable(value: JsonValue | string): ParsedShareableTeam {
-  if (typeof value === "string") return parseBotPackage(value);
-  if (!isBotPackage(value)) return parseTeamManifest(value);
-  return (value as { version?: unknown }).version === 1 ? parseBotPackage(value) : parsePackageDocument(value);
+  if (typeof value === "string") return parsePackageV1(value);
+  if (!isPackageDocument(value)) return parseTeamManifest(value);
+  return (value as { version?: unknown }).version === 1 ? parsePackageV1(value) : parsePackageDocument(value);
 }
 
 async function fetchShareable(url: string, fetcher: Fetcher): Promise<ParsedShareableTeam> {
   return url.endsWith(".md")
-    ? parseBotPackage(await fetchText(url, MAX_MANIFEST_BYTES, fetcher))
+    ? parsePackageV1(await fetchText(url, MAX_MANIFEST_BYTES, fetcher))
     : parseShareable(await fetchJson(url, MAX_MANIFEST_BYTES, fetcher));
 }
 

@@ -23,7 +23,7 @@ describe("writeTurnHandoff", () => {
     const dir = withTempDataDir();
     const path = writeTurnHandoff({
       threadId: "thread-abc", turnId: "turn-xyz", model: "test-model",
-      hasUsage: true, usage: { input: 10, output: 20 },
+      usage: { input: 10, output: 20 },
       failure: "Stopped after 64 steps without a final answer",
       toolCalls: 3,
       messages: [

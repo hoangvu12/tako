@@ -107,7 +107,7 @@ it("never duplicates unfinished work after the retry window expires", () => {
   expect(new RoutineManager(h.options).enqueueWebhook(input)).toEqual({ id: first.id });
 });
 
-it("upgrades legacy run identities and does not acknowledge a failed disk commit", () => {
+it("does not acknowledge a failed disk commit", () => {
   const h = harness();
   mkdirSync(h.options.file);
   expect(() => h.manager.enqueueWebhook(input)).toThrow();
@@ -115,9 +115,6 @@ it("upgrades legacy run identities and does not acknowledge a failed disk commit
   expect(h.manager.webhookRunReceipt(input.webhookId, input.deliveryId)).toBeNull();
   rmSync(h.options.file, { recursive: true });
   const first = h.manager.enqueueWebhook(input);
-  const disk = JSON.parse(readFileSync(h.options.file, "utf8"));
-  delete disk.webhookRunReceipts;
-  writeFileSync(h.options.file, JSON.stringify(disk));
   expect(new RoutineManager(h.options).enqueueWebhook(input)).toEqual({ id: first.id });
 });
 

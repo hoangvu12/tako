@@ -31,10 +31,9 @@ import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
 import { createDesktopPresence, createPhonePresence } from "./presence.ts";
 import { createPushSender, READ_KIND, TEST_KIND, type PushMessage, type PushOutcome, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
-import { createTurnActivities, sealToPhone } from "./turn-activity.ts";
+import { B64URL_KEY, createTurnActivities, sealToPhone } from "./turn-activity.ts";
 import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../../packages/shared/phone-activity.ts";
 
-const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
 const ORIGIN_CHECK_MS = 4_000;
 const MAX_DEVICES = 24;
 /** a push the service could not take is tried again after these */
