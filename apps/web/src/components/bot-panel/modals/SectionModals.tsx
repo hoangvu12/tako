@@ -15,7 +15,7 @@ import { ToolsSheet } from "./ToolsSheet";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived }) {
+export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
   return (
     <SheetPane data-panel-modal="tools" title={t("botPanel.page.tools")}>
       <ToolsSheet bot={bot} derived={derived} />
@@ -23,7 +23,7 @@ export function ToolsModal({ bot, derived }: { bot: Bot; derived: Derived }) {
   );
 }
 
-export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived }) {
+export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
   return (
     <SheetPane data-panel-modal="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")}>
       <PermissionsSheet bot={bot} derived={derived} />
@@ -34,7 +34,7 @@ export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived 
 const PROFILE_FIELDS = ["name", "title", "description"] as const;
 type ProfileField = (typeof PROFILE_FIELDS)[number];
 
-export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived }) {
+export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const helper = myDefaultBot(state.bots)?.id === bot.id;
   const [editing, setEditing] = useState<ProfileField | null>(null);
@@ -89,6 +89,39 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
       canSave={Boolean(name.trim()) && Object.keys(patch).length > 0}
       onSave={() => onSave(patch)}
       onClose={onClose}
+      nativeForm={{
+        fields: [
+          {
+            id: "name",
+            label: t("botPanel.ui.botSettingsIdentityName"),
+            value: opened.name,
+            required: true,
+            maxLength: BOT_PROFILE_LIMITS.name,
+            autoFocus: focus === "name",
+          },
+          {
+            id: "title",
+            label: t("botPanel.ui.botSettingsIdentityTitle"),
+            value: opened.title,
+            placeholder: t("botPanel.ui.botSettingsIdentityTitlePlaceholder"),
+            maxLength: BOT_PROFILE_LIMITS.title,
+            autoFocus: focus === "title",
+          },
+          {
+            id: "description",
+            label: t("botPanel.sheet.blurb"),
+            value: opened.description,
+            placeholder: t("botPanel.sheet.blurbHint"),
+            kind: "multiline",
+            maxLength: BOT_PROFILE_LIMITS.description,
+            autoFocus: focus === "description",
+          },
+        ],
+        onSaved: (values) => {
+          const nextPatch = changed(values);
+          if (Object.keys(nextPatch).length > 0) onSave(nextPatch);
+        },
+      }}
     >
       <FormField label={t("botPanel.ui.botSettingsIdentityName")}>
         <input data-autofocus={focus === "name" || undefined} aria-label={t("botPanel.ui.botSettingsIdentityName")} maxLength={BOT_PROFILE_LIMITS.name} value={name} onChange={(event) => setName(event.target.value)} className={textFieldCls} />

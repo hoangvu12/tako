@@ -4,7 +4,7 @@ import { Check, ChevronRight, Copy, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { motionReduced } from "@/lib/ghost-exit";
+import { reducedMotion } from "@/lib/onboarding";
 import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
 import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
 import { useNativeTrail } from "@/mobile/native-push";
@@ -30,7 +30,7 @@ export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center 
 export const pillCls = rowButtonCls;
 export const pillPrimaryCls = rowPrimaryCls;
 
-const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
+export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
 export function CardLabel({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   const spot = useSpot(children);
@@ -403,7 +403,7 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
     const scroller = live.current?.querySelector<HTMLElement>("[data-wipe-scroll]");
     const copy = within ? snapshotLayer(live.current) : null;
     still.current = copy ? { id: (wipe?.id ?? 0) + 1, copy } : null;
-    setWipe(within ? { direction: motionReduced() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
+    setWipe(within ? { direction: reducedMotion() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
   }
   useLayoutEffect(() => {
     if (shown.group !== group) return;

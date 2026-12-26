@@ -16,8 +16,11 @@ import { usePanelLink } from "./panel-link";
 import { phoneApp } from "@/lib/store-app";
 import { PhoneSettingsPage } from "./PhoneSettingsPage";
 
+// a link opens Settings once: a panel drawn again for the same link (it reads the link as it mounts) must not reopen it
 let openedForLink = -1;
 
+/** Every native per-bot feature Grok's Details tab has no room for, in Grok's list language: what the bot made, its voice
+ * chat, the bot's own rows (each opening Settings' Bots page on this bot, at that row's page) and its rare actions. A deep link to one of those pages lands in Settings there. */
 export function AdvancedTab({ bot, derived, onOpen }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
@@ -27,6 +30,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
   const request = usePanelModalRequest();
   const link = usePanelLink();
   const files = useFiles(bot, onOpen);
+  // the phone has no Settings window: every bot-settings page opens over the profile in the same sheet style
   const [phonePage, setPhonePage] = useState<SheetPage | null>(null);
   const lastPhonePage = useRef<SheetPage | null>(null);
   if (phonePage) lastPhonePage.current = phonePage;
@@ -42,7 +46,8 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     const linkNonce = link?.nonce ?? 0;
     if (linkNonce !== 0 && linkNonce === openedForLink) return;
     openedForLink = linkNonce;
-    openPage(request.page);
+    if (phoneApp()) openOnPhone(request.page);
+    else dispatch(openBotSettings({ id: bot.id, row: request.page }));
   }, [request, link, bot.id, dispatch]);
 
   const shownPage = phonePage ?? lastPhonePage.current;

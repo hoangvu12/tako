@@ -67,6 +67,9 @@ const RULES: Record<MarkState, StateRule> = {
   humming: { move: "sway" },
   notifying: { move: "hop", once: true },
   dragging: {},
+  logo: {},
+  showcase: {},
+  turntable: {},
 };
 
 export function markState(value: string | null | undefined): MarkState {
@@ -87,7 +90,9 @@ export interface Director {
   readonly state: MarkState;
   readonly needsAdvance: boolean;
   setState(state: MarkState): void;
+  /** Plays a move once, then goes back to what the state plays. */
   play(move: MoveName): void;
+  /** Drops a move asked for with play() that has not loaded yet. */
   dropUnloaded(): void;
   advance(seconds: number): void;
 }

@@ -1,6 +1,8 @@
+import { useSyncExternalStore } from "react";
+
 import { activeLocale } from "./i18n";
 import { isMacPlatform } from "./keyboard-shortcuts";
-import { savedChoice } from "./saved-choice";
+import { savedHereIfAllowed } from "@/lib/saved";
 
 export const SEND_KEY_KEY = "tako-send-key";
 
@@ -34,7 +36,51 @@ export function sendKeyLabel(mode: SendKey, mac: boolean = isMacPlatform()): str
   return mode === "enter" ? "Enter" : mode === "shift-enter" ? "Shift+Enter" : mac ? "⌘+Enter" : "Ctrl+Enter";
 }
 
-const sendKey = savedChoice<SendKey>(SEND_KEY_KEY, (saved) => parseSendKey(saved), (mode) => mode);
+let sessionChoice: SendKey | undefined;
+const listeners = new Set<() => void>();
 
-export const setSendKey = sendKey.save;
-export const useSendKey = (): SendKey => sendKey.useChoice(() => defaultSendKey());
+function sendKey(): SendKey {
+  if (sessionChoice !== undefined) return sessionChoice;
+  try {
+    return parseSendKey(savedHereIfAllowed()?.getItem(SEND_KEY_KEY));
+  } catch {
+    return defaultSendKey();
+  }
+}
+
+function notify() {
+  for (const listener of listeners) listener();
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key !== SEND_KEY_KEY && event.key !== null) return;
+  if (event.storageArea && event.storageArea !== savedHereIfAllowed()) return;
+  sessionChoice = undefined;
+  notify();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (listeners.size === 1 && typeof window !== "undefined") {
+    window.addEventListener("storage", onStorage);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && typeof window !== "undefined") {
+      window.removeEventListener("storage", onStorage);
+    }
+  };
+}
+
+export function setSendKey(mode: SendKey): void {
+  sessionChoice = mode;
+  try {
+    savedHereIfAllowed()?.setItem(SEND_KEY_KEY, mode);
+  } catch {
+  }
+  notify();
+}
+
+export function useSendKey(): SendKey {
+  return useSyncExternalStore(subscribe, sendKey, () => defaultSendKey());
+}

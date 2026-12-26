@@ -8,6 +8,7 @@ export type BotUpdatePatch = Partial<
     | "description"
     | "soul"
     | "notifications"
+    | "cloudBackend"
     | "autoStartVps"
     | "color"
     | "mascotExpression"
@@ -48,11 +49,15 @@ export type BotUpdatePatch = Partial<
   computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
+  /** null: talks to every bot again. */
   peers?: string[] | null;
+  /** null: back to the automatic backup. */
   fallback?: Bot["fallback"] | null;
   applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
+  /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
+  /** The conversation to make main ("Set as main thread"); null clears it. Body only: the bot shows it as mainThreadId. */
   mainThreadChoice?: string | null;
 };
 
@@ -82,6 +87,7 @@ interface BotPatchQueueEntry {
 }
 
 export interface BotPatchQueueOptions {
+  delayMs?: number;
   send: (
     botId: string,
     patch: BotUpdatePatch,
@@ -97,6 +103,7 @@ export interface BotPatchQueueOptions {
 export interface BotPatchQueue {
   enqueue: (botId: string, patch: BotUpdatePatch, fallback: BotAnnouncement) => void;
   flush: (botId: string) => Promise<BotAnnouncement | null>;
+  /** Sends every edit still waiting out its pause now: the page is going away. */
   flushAll: () => void;
   overlayFor: (botId: string) => BotStatePatch;
   cancel: (botId: string) => void;
@@ -106,6 +113,9 @@ export interface BotPatchQueue {
 }
 
 const hasFields = (patch: BotUpdatePatch): boolean => Object.keys(patch).length > 0;
+const hasOwn = (value: object, key: PropertyKey): boolean =>
+  Object.prototype.hasOwnProperty.call(value, key);
+
 const isAbortError = (error: unknown): boolean =>
   Boolean(error && typeof error === "object" && (error as { name?: unknown }).name === "AbortError");
 
@@ -123,17 +133,22 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     ...fields
   } = patch;
   const normalized: BotStatePatch = { ...fields };
-  if (computer !== undefined) normalized.computer = computer ?? undefined;
-  if (connectorTools !== undefined) normalized.connectorTools = connectorTools ?? undefined;
-  if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes ?? undefined;
+  if (computer === null) normalized.computer = undefined;
+  else if (computer !== undefined) normalized.computer = computer;
+  if (connectorTools === null) normalized.connectorTools = undefined;
+  else if (connectorTools !== undefined) normalized.connectorTools = connectorTools;
+  if (connectorScopes === null) normalized.connectorScopes = undefined;
+  else if (connectorScopes !== undefined) normalized.connectorScopes = connectorScopes;
   if (peers !== undefined) normalized.peers = peers ?? undefined;
   if (fallback !== undefined) normalized.fallback = fallback ?? undefined;
+  // A pending choice shows as the bot's main thread, so a broadcast during the save does not revert it.
   if (typeof mainThreadChoice === "string") normalized.mainThreadId = mainThreadChoice;
   return normalized;
 };
 
 export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueue {
   const entries = new Map<string, BotPatchQueueEntry>();
+  const delayMs = options.delayMs ?? 400;
   let disposed = false;
 
   const settleIfIdle = (entry: BotPatchQueueEntry) => {
@@ -159,7 +174,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     } catch (caught) {
       if (!disposed && !entry.cancelled) {
         const supersededApproval = controller.signal.aborted &&
-          Object.hasOwn(entry.pending, "approvalMode") &&
+          hasOwn(entry.pending, "approvalMode") &&
           isAbortError(caught);
         if (supersededApproval) {
           const { approvalMode: _mode, applyToAllThreads: _all, ...unsaved } = patch;
@@ -174,6 +189,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
           if (bot) entry.fallback = bot;
         } catch {
         }
+        // Deletion may cancel this lane mid-read; folding the result back would resurrect the bot.
         if (disposed || entry.cancelled) return;
         if (bot) options.onAuthoritative(bot, stateOverlay({ ...entry.sentLeaving, ...entry.pending }));
         options.onError(caught instanceof Error ? caught : new Error(String(caught)));
@@ -211,7 +227,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     entry.timer = setTimeout(() => {
       entry.timer = null;
       void drain(entry);
-    }, 400);
+    }, delayMs);
   };
 
   return {
@@ -231,21 +247,21 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       };
       entries.set(botId, entry);
       entry.pending = { ...entry.pending, ...patch };
-      if (Object.hasOwn(patch, "approvalMode") && !Object.hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
+      if (hasOwn(patch, "approvalMode") && !hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
       // A private Full/Custom grant cannot be cancelled once it crosses the Electron bridge.
       const inFlightMode = entry.inFlight.approvalMode;
       if (
         entry.running &&
         (inFlightMode === "full" || inFlightMode === "custom") &&
-        Object.hasOwn(patch, "approvalMode") &&
+        hasOwn(patch, "approvalMode") &&
         patch.approvalMode !== inFlightMode
       ) {
         entry.controller?.abort();
       }
       // Execution-boundary edits skip the debounce: work must never start under stale permissions or revoked tools.
-      const immediate = Object.hasOwn(patch, "approvalMode") ||
-        Object.hasOwn(patch, "modelSelection") ||
-        Object.hasOwn(patch, "connectorTools");
+      const immediate = Object.prototype.hasOwnProperty.call(patch, "approvalMode") ||
+        Object.prototype.hasOwnProperty.call(patch, "modelSelection") ||
+        Object.prototype.hasOwnProperty.call(patch, "connectorTools");
       if (immediate) {
         if (entry.timer !== null) clearTimeout(entry.timer);
         entry.timer = null;
@@ -313,6 +329,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
 /** Browsers cancel an ordinary request when the page reloads; a keepalive one still arrives, if its body is under 64 KiB. */
 export const keepaliveFits = (body: string) => new TextEncoder().encode(body).length < 60_000;
 
+/** Saves every edit still waiting at once (`flushAll`) when the page is left; returns the listeners' removal. */
 export function flushWhenLeaving(queue: Pick<BotPatchQueue, "flushAll">, target: Pick<Window, "addEventListener" | "removeEventListener">): () => void {
   const leaving = () => queue.flushAll();
   target.addEventListener("pagehide", leaving);

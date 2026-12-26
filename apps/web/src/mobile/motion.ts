@@ -1,17 +1,41 @@
 import { animate, type AnimationPlaybackControls, type MotionValue } from "motion/react";
-import { BENCHO } from "@/lib/motion-presets";
 import { MOTION, pacedSpring } from "@/lib/motion-speed";
 
-export const { dur, ease, spring } = BENCHO;
+/** The bencho token set (~/tako-ref BENCHO-MOTION.md): every phone surface draws from these and nothing else. */
+export const dur = { fast: 0.16, base: 0.22, slow: 0.42, long: 0.6 } as const;
+export const ease = {
+  out: [0.22, 1, 0.36, 1] as const,
+  pop: [0.24, 1.34, 0.38, 1] as const,
+  release: [0.28, 1.4, 0.36, 1] as const,
+  menuIn: [0.16, 1, 0.3, 1] as const,
+};
+export const spring = {
+  settle: { type: "spring", stiffness: 380, damping: 34 } as const,
+  lively: { type: "spring", stiffness: 500, damping: 18 } as const,
+  modal: { type: "spring", stiffness: 340, damping: 30, mass: 0.8 } as const,
+  popover: { type: "spring", stiffness: 420, damping: 34, mass: 0.7 } as const,
+  panel: { type: "spring", stiffness: 320, damping: 32, mass: 0.7 } as const,
+};
+export const withFade = <T extends object>(s: T) => ({ ...s, opacity: { duration: dur.fast } });
 
+/** The phone's feel, measured off designbookmark.com/motion (tako-ref/designbookmark-motion/NOTES.md): soft springs that
+ * land with a few percent of give, and fades on a shorter clock than the travel. Every interaction on the phone takes its numbers from here. */
 export const feel = {
+  /** a finger down: in on a quick ease, out on a spring that gives a hair past rest (press .952, release 1.008 there) */
   press: { scale: 0.96, wide: 0.985, inMs: 110, release: { stiffness: 620, damping: 30 } },
+  /** something arriving: from 8px low and transparent, never blurred; opacity done in 200ms, the travel on `soft` */
   enter: { y: 8, fade: 0.2 },
+  /** something leaving: faster and smaller than its entrance (130ms, scale .96) */
   exit: { scale: 0.96, fade: 0.13 },
+  /** a held thing lifting out of the page (a message, a chat row) */
   lift: { scale: 1.035, spring: { type: "spring", stiffness: 460, damping: 26 } as const },
+  /** morphs and slides between places (a pill, a highlight, a menu's height): t90 ~140ms, ~5% overshoot, ~420ms */
   soft: { type: "spring", stiffness: 400, damping: 28 } as const,
+  /** surfaces that open from a source (menus, reaction bars): settles ~300ms with barely any give */
   surface: { type: "spring", stiffness: 380, damping: 30, mass: 0.9 } as const,
+  /** items inside a surface that just opened arrive one after another */
   stagger: 0.028,
+  /** the dim and blur over the page behind a held thing */
   scrim: { in: 0.22, out: 0.16, blur: 10 },
 };
 
@@ -23,6 +47,7 @@ export const sheetNav = { stiffness: 600, damping: 54, push: 10 } as const;
 /** Content moving to a new place (rows reordering, a list making room): the vertical curve iOS, Telegram iOS and both
  * Telegram web clients use for a sent message's flight. */
 export const contentMove = { ms: 250, css: "cubic-bezier(0.1992, 0.0106, 0.2792, 0.9103)" } as const;
+/** A long press as Telegram iOS answers it: still for 120ms, then the held thing shrinks by 15pt of its width over 200ms. */
 export const holdPress = { stillMs: 120, shrinkMs: 200, inset: 15 } as const;
 
 export interface PhoneTabMove {
@@ -61,6 +86,7 @@ export const phoneTabFade = {
   exit: { opacity: 0, transition: { duration: 0.1, ease: [0.32, 0, 0.67, 0] as const } },
 };
 
+/** A spring from 0 to 1 (mass 1), sampled at evenly spaced points over its settle time. */
 function springProgress(stiffness: number, damping: number): { duration: number; points: number[] } {
   const w = Math.sqrt(stiffness);
   const z = Math.min(1, damping / (2 * w));
@@ -74,6 +100,12 @@ function springProgress(stiffness: number, damping: number): { duration: number;
   return { duration: Math.round(end * 1000), points };
 }
 
+/** A spring as a CSS duration and linear() easing, for CSS transitions. */
+export function springEasing(stiffness: number, damping: number): { duration: number; easing: string } {
+  const { duration, points } = springProgress(stiffness, damping);
+  return { duration, easing: `linear(${points.join(", ")})` };
+}
+
 /** A spring as WAAPI keyframes, one per sample, eased linearly between them: WebKit before Safari 27.3 plays an
  * animation whose easing is linear() on the page's thread, but this one on the compositor. `frame` draws the keyframe
  * for a progress from 0 to 1 (past 1 where the spring overshoots). */
@@ -82,10 +114,12 @@ export function springKeyframes(stiffness: number, damping: number, frame: (prog
   return { keyframes: points.map((p, i) => ({ ...frame(p), offset: i / (points.length - 1) })), duration };
 }
 
-export function springPath(from: number, to: number, velocity: number, { stiffness, damping }: { stiffness: number; damping: number }): { duration: number; points: number[] } {
-  const step = 1000 / 60, rest = 0.25;
-  const w = Math.sqrt(stiffness);
-  const z = damping / (2 * w);
+/** A spring from `from` to `to` that leaves at `velocity` (units/s), sampled every frame until it rests within `rest`:
+ * the positions for WAAPI keyframes, which the compositor plays on its own while the page's thread is busy. */
+export function springPath(from: number, to: number, velocity: number, { stiffness, damping, mass = 1 }: { stiffness: number; damping: number; mass?: number }, rest = 0.25): { duration: number; points: number[] } {
+  const step = 1000 / 60;
+  const w = Math.sqrt(stiffness / mass);
+  const z = damping / (2 * Math.sqrt(stiffness * mass));
   const d0 = from - to;
   const offset = (t: number): number => {
     if (Math.abs(z - 1) < 1e-4) return (d0 + (velocity + w * d0) * t) * Math.exp(-w * t);
@@ -108,11 +142,12 @@ export function springPath(from: number, to: number, velocity: number, { stiffne
   return { duration: Math.round((points.length - 1) * step), points };
 }
 
+const IOS_KEYBOARD = springEasing(555.027, 47.118);
 /** The software keyboard's own curve: iOS 26 slides it on a critically damped spring (mass 1, stiffness 555.027, damping
  * 47.118, about 0.383 s, as Telegram iOS reads it off UIKit), Android on its emphasized decelerate. On iOS the spring is
  * the cubic-bezier within 2.3% of it: WebKit before Safari 27.3 runs a linear() transition on the page's thread. */
 export const keyboardCurve = {
-  ios: { duration: springProgress(555.027, 47.118).duration / 1000, css: "cubic-bezier(.29,.51,.03,1)" },
+  ios: { duration: IOS_KEYBOARD.duration / 1000, css: "cubic-bezier(.29,.51,.03,1)" },
   android: { duration: 0.28, css: "cubic-bezier(.2,0,0,1)" },
 };
 
@@ -129,11 +164,12 @@ export function rubberband(overshoot: number, limit: number, coefficient = 0.55)
 }
 
 /** Where a released gesture would come to rest if left to decelerate: UIScrollView's normal rate, in px and px/s. */
-export function projectRelease(position: number, velocity: number): number {
-  const decelerationRate = 0.998;
+export function projectRelease(position: number, velocity: number, decelerationRate = 0.998): number {
   return position + (velocity / 1000) * decelerationRate / (1 - decelerationRate);
 }
 
+/** Hands a gesture's release velocity to a spring, so the settle starts at the finger's speed. Reduced motion cuts to a
+ * short fade-length tween instead. */
 export function settleTo(value: MotionValue<number>, target: number, velocity: number, onDone?: () => void, options?: { stiffness?: number; damping?: number; restDelta?: number }): AnimationPlaybackControls {
   if (prefersReducedMotion()) return animate(value, target, { duration: dur.fast, ease: ease.out, onComplete: onDone });
   return animate(value, target, {
@@ -147,6 +183,7 @@ export function settleTo(value: MotionValue<number>, target: number, velocity: n
   });
 }
 
+/** Tracks pointer velocity over the last ~80 ms, enough to read a flick without being thrown by the final jitter. */
 export function velocityTracker() {
   let samples: Array<{ t: number; x: number; y: number }> = [];
   return {

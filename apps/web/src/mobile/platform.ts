@@ -1,10 +1,15 @@
 import type { ShortcutsBridge } from "./shortcuts";
 import { createContext, useContext } from "react";
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
+import type { TurnActivityAttributes, TurnActivityState } from "../../../../packages/shared/phone-activity";
 import type { NativeAction } from "./phone-actions";
 import { copyText } from "@/lib/copy-text";
 import { savedHereIfAllowed } from "@/lib/saved";
 import type { SavedName } from "@/lib/saved-names";
+import type { GlassBridge } from "./native-glass";
+import type { MenuBridge } from "./native-menu";
+import type { SystemControls } from "@/lib/system-control";
+import type { SystemDialogs } from "@/lib/system-dialog";
 
 export type HapticKind = "light" | "soft" | "medium" | "selection" | "error" | "success";
 
@@ -17,6 +22,9 @@ export interface KeyboardFrame {
    * move, in epoch ms, so the page can start its ride as far in as the bridge hop cost. */
   duration?: number;
   at?: number;
+  /** The native side lifts the whole page by this many css px itself, in the keyboard's own animation; a `did` with it
+   * is that move stopped, for the page to take the space itself. */
+  lift?: number;
 }
 
 export type BackGestureEvent =
@@ -34,6 +42,20 @@ export type CameraPermission = "granted" | "denied" | "prompt";
 export interface CameraSession {
   stop(): Promise<void>;
   torch?: { set(on: boolean): Promise<void> };
+  /** The system drew the whole scanner itself (iPhone, VisionKit): the page shows none of its own. */
+  fullScreen?: boolean;
+  /** A read code is being redeemed: a full screen scanner pauses and says so. */
+  busy?(on: boolean, label?: string): void;
+}
+
+/** The page's words for a scanner the system draws full screen. */
+export interface ScanOverlay {
+  title: string;
+  hint: string;
+  close: string;
+  torch: string;
+  /** buttons under the viewfinder; `icon` is an SF Symbol */
+  actions: { key: string; title: string; icon?: string }[];
 }
 
 export interface CameraScanner {
@@ -41,13 +63,119 @@ export interface CameraScanner {
   request(): Promise<CameraPermission>;
   /** The OS settings page for this app, where a refused camera is turned back on. */
   openSettings?(): Promise<void>;
-  start(options: { onCode: (text: string) => void; video?: HTMLVideoElement | null }): Promise<CameraSession>;
+  start(options: {
+    onCode: (text: string) => void;
+    video?: HTMLVideoElement | null;
+    overlay?: ScanOverlay;
+    /** a button of the overlay, or "close" */
+    onAction?: (key: string) => void;
+  }): Promise<CameraSession>;
+}
+
+/** One entry of a system menu. `symbol` is an SF Symbol name; `separated` starts a new group. */
+export interface SystemMenuAction { key: string; label: string; detail?: string; symbol?: string; danger?: boolean; disabled?: boolean; checked?: boolean; separated?: boolean }
+
+/** One button in the system's bar. `symbol` is an SF Symbol name; `picture` is a part of the page the device keeps a
+ * snapshot of under `key` (a bot's face), shown beside `title`. */
+export interface BarItem {
+  id: string;
+  label: string;
+  symbol?: string;
+  title?: string;
+  role?: "close" | "cancel" | "done" | "confirm";
+  badge?: number;
+  disabled?: boolean;
+  picture?: { key: string; data?: string; url?: string; x?: number; y?: number; width?: number; height?: number };
+}
+
+export interface BarSearchConfig {
+  key: string;
+  placeholder: string;
+  value?: string;
+  autoFocus?: boolean;
+}
+
+export interface BarConfig { title?: string; status?: string; leading: BarItem[]; trailing: BarItem[]; search?: BarSearchConfig }
+
+/** The system's own bar and sheet around the page (iOS 26): bar buttons in the system's glass, and a sheet that is the
+ * page itself, presented by the system over a picture of what it left. */
+export interface MobileChrome {
+  /** Null takes the bar away. */
+  setBar(config: BarConfig | null): void;
+  onBarPress(listener: (id: string) => void): () => void;
+  onPictureTaken(listener: (key: string) => void): () => void;
+  /** Fired when text in the navigation bar's native UISearchController changes. */
+  onSearchChange?(listener: (text: string) => void): () => void;
+  /** Fired when the person taps Cancel on the navigation bar's native UISearchController. */
+  onSearchCancel?(listener: () => void): () => void;
+  /** Holds a picture of the screen over the page, so the page can redraw itself underneath unseen, until `thaw`. */
+  freeze(): Promise<void>;
+  thaw(): Promise<void>;
+  /** `height` is the content's height in css px for a sheet that hugs it; null fills the screen. */
+  presentSheet(height: number | null): Promise<void>;
+  resizeSheet(height: number): void;
+  dismissSheet(): Promise<void>;
+  /** The person swiped the sheet away. */
+  onSheetDismissed(listener: () => void): () => void;
+  /** Snapshots the current sheet page and covers it so the pushed view can paint before `commitPush`. */
+  beginPush?(): Promise<boolean>;
+  /** Pushes the rendered view onto the sheet's UINavigationController under `token`. */
+  commitPush?(token: string): Promise<boolean>;
+  /** Aborts a prepared push and removes its cover. */
+  cancelPush?(): Promise<void>;
+  /** Pops back to the page below `token` on the sheet's UINavigationController. */
+  popPage?(token: string, options?: { animated?: boolean }): Promise<boolean>;
+  /** Reveals the underlying page after a pop once the page has unmounted the popped view. */
+  finishPop?(): Promise<void>;
+  /** Collapses any pushed snapshot controllers on the sheet's navigation stack without animation. */
+  resetPushStack?(): Promise<void>;
+  /** Fired when a native Back tap, swipe-back or back-menu jump pops one or more pushed tokens (topmost first). */
+  onPagePopped?(listener: (tokens: string[]) => void): () => void;
 }
 
 /** Everything the phone layer asks of the device. The native app supplies Capacitor plugins; the web preview and a
  * plain browser get the fallbacks in `webPlatform`. Capability flags, never user-agent guesses. */
+export interface OrientationBridge {
+  allowLandscape(on: boolean): void;
+  rotate(to: "portrait" | "landscape"): void;
+}
+
+export interface TurnActivityBridge {
+  /** the activity's id, or null when the person turned Live Activities off */
+  start(attributes: TurnActivityAttributes, state: TurnActivityState): Promise<string | null>;
+  update(id: string, state: TurnActivityState): Promise<void>;
+  /** stays a few minutes; `now` takes it away at once */
+  end(id: string, state: TurnActivityState, now?: boolean): Promise<void>;
+  /** the ones running, the ones a push started among them */
+  list(): Promise<Array<{ id: string; botId: string; threadId: string; startedAt: number }>>;
+  /** each activity's push token, as the system issues or renews it */
+  onToken(listener: (token: { id: string; threadId: string; token: string; startedAt: number }) => void): () => void;
+  /** the push-to-start token (iOS 17.2 and later) */
+  onStartToken(listener: (token: string) => void): () => void;
+  /** the X25519 public key (base64url) the done line is sealed to, or null when the phone shows no previews */
+  lineKey(): Promise<string | null>;
+}
+
+/** The Keychain could not be read just now (the phone is locked): what it holds is unknown, never "nothing". */
+export class SecretsLocked extends Error {
+  constructor() {
+    super("the keychain is locked");
+    this.name = "SecretsLocked";
+  }
+}
+
+/** Calls `again` once the app comes back in front, or after a few seconds if no resume is heard; returns a stop. */
+export function waitForFront(platform: Pick<MobilePlatform, "onResume">, again: () => void, fallbackMs = 3_000): () => void {
+  let done = false;
+  const fire = () => { if (done) return; done = true; stop(); again(); };
+  const stopResume = platform.onResume?.(fire);
+  const timer = setTimeout(fire, fallbackMs);
+  const stop = () => { clearTimeout(timer); stopResume?.(); };
+  return () => { done = true; stop(); };
+}
+
 export interface MobilePlatform {
-  kind: "android" | "web";
+  kind: "ios" | "android" | "web";
   native: boolean;
   haptic(kind: HapticKind): void;
   /** Native keyboard events; absent where the visual viewport is the only signal. */
@@ -83,14 +211,22 @@ export interface MobilePlatform {
     get: (key: SavedName) => Promise<string | null>;
     set: (key: SavedName, value: string) => Promise<void>;
     remove: (key: SavedName) => Promise<void>;
+    /** every key kept, where the storage can list them */
   };
-  /** Keystore. The web fallback keeps secrets in session memory only. */
+  /** Keychain/Keystore. The web fallback keeps secrets in session memory only. */
   secrets: {
     get: (key: SavedName) => Promise<string | null>;
     set: (key: SavedName, value: string) => Promise<void>;
     remove: (key: SavedName) => Promise<void>;
   };
-  chrome?: undefined;
+  /** The system's pull-down menu (iOS) opened from a control at `anchor` (its frame in the viewport, css px). Resolves the
+   * key picked, or null when the menu was closed without a pick. */
+  showMenu?(anchor: { x: number; y: number; width: number; height: number }, items: SystemMenuAction[]): Promise<string | null>;
+  chrome?: MobileChrome;
+  /** The system's own segmented control and switch (iOS 26), in the page. */
+  controls?: SystemControls;
+  /** Native UIKit alerts and SwiftUI modal form sheets (iOS). */
+  dialogs?: SystemDialogs;
   camera?: CameraScanner;
   readClipboard?(): Promise<string | null>;
   writeClipboard?(text: string): Promise<boolean>;
@@ -102,13 +238,13 @@ export interface MobilePlatform {
   shareFile?(file: File): Promise<void>;
   /** Push registration; resolves the device token or null when refused or unsupported. Without `prompt` it never shows
    * the system's question: a phone not yet asked resolves null. */
-  registerPush?(options?: { prompt?: boolean }): Promise<{ token: string; platform: "fcm" } | null>;
+  registerPush?(options?: { prompt?: boolean }): Promise<{ token: string; platform: "apns" | "fcm" } | null>;
   /** Whether the system lets this app show notifications: `prompt` until the person has been asked. */
   pushPermission?(): Promise<"granted" | "denied" | "prompt">;
   requestPushPermission?(): Promise<"granted" | "denied" | "prompt">;
   openPushSettings?(): Promise<void>;
   onNotificationOpen?(listener: (target: MobileOpenTarget) => void): () => void;
-  /** A push about a chat that reached the app while it runs. */
+  /** A push about a chat that reached the app while it runs (foreground on iPhone, any live process on Android). */
   onPushReceived?(listener: (target: MobileOpenTarget) => void): () => void;
   /** The conversation on screen, null for none: a push about it shows nothing while the app is open, any other shows
    * the system's own banner. */
@@ -124,13 +260,21 @@ export interface MobilePlatform {
   pushDraws?: boolean;
   /** Bots' pictures, kept where the system's notification code reads them while the app is closed. */
   cacheNotificationAvatars?(avatars: readonly NotificationAvatar[]): Promise<void>;
-  /** A push's button, its reply field, or a tap on a push from the bot host; one that arrived before a listener
-   * waits for the first. */
+  /** A push's button, its reply field, a tap on a push from the bot host, or a Live Activity's button; one that arrived
+   * before a listener waits for the first. */
   onPhoneAction?(listener: (action: NativeAction) => void): () => void;
   /** A notification tap, a push's button or a link that opened the app is waiting for the page to take it: what it opens
    * is shown first, never the chat the app was left on. */
   launchOpens?(): boolean;
-  /** Android's app shortcuts: the bots listed when the app's icon is held. */
+  /** The iPhone's Live Activities (ActivityKit), where the system allows them. */
+  turnActivity?: TurnActivityBridge;
+  /** The chat header and composer drawn in the OS's own glass, where the app has it. */
+  glass?: GlassBridge;
+  /** The system's own context menu over the page's items, where the app has it. */
+  menu?: MenuBridge;
+  /** The phone may turn sideways while a remote screen is open; everywhere else the app stays upright. */
+  orientation?: OrientationBridge;
+  /** Siri, Spotlight and the Shortcuts app: message, call or open a bot, where the app has them. */
   shortcuts?: ShortcutsBridge;
   deviceName(): string;
   appVersion: string;
@@ -138,6 +282,7 @@ export interface MobilePlatform {
 
 const memorySecrets = new Map<string, string>();
 
+/** Hands Android's back to the newest listener, then each older one while they decline; true when one took it. */
 export function handleBack(listeners: ReadonlyArray<() => boolean>): boolean {
   for (let at = listeners.length - 1; at >= 0; at -= 1) if (listeners[at]!()) return true;
   return false;
@@ -223,6 +368,7 @@ export function webPlatform(): MobilePlatform {
       // android chrome honours vibrate; ios safari ignores it, which is the honest answer for a browser
       const pattern = kind === "error" ? [12, 40, 12] : kind === "medium" ? 14 : kind === "selection" ? 4 : 8;
       try { navigator.vibrate?.(pattern); } catch {}
+      if (import.meta.env.DEV) document.documentElement.dataset.lastHaptic = `${kind}:${Date.now()}`;
     },
     prefs: {
       get: async (key) => local?.getItem(key) ?? null,

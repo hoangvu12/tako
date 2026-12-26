@@ -17,6 +17,7 @@ import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhileOffline } from "../OfflineDevice";
 
+/** The last phoneRoutineFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
 let handledFocus = 0;
 
 function whenLine(automation: Automation): string {
@@ -149,6 +150,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
   const status = automationStatus(automation);
   const done = status.state === "done";
   const when = whenLine(automation);
+  // the panel reads in sentence case; the routine words are shared lowercase fragments, so the row's line takes the capital
   const hint = upperFirst(status.state === "needs-you" ? t("automations.needsYou", { reason: status.reason ?? "" }) : automation.enabled || done ? when : t("automations.status.paused"));
   const name = automation.name.trim() || automationSentence(automation, bot.name);
 

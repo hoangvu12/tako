@@ -14,6 +14,7 @@ export interface PhoneSetupFlowState {
 
 export type PhoneSetupEvent =
   | { type: "start"; deviceIds: string[] }
+  | { type: "resume"; deviceIds: string[] }
   | { type: "use-local" }
   | { type: "use-tailscale" }
   | { type: "pairing-opened"; deviceIds: string[] }
@@ -35,6 +36,7 @@ export function phoneSetupReducer(
 ): PhoneSetupFlowState {
   switch (event.type) {
     case "start":
+    case "resume":
       return {
         active: true,
         localFallback: false,
@@ -181,6 +183,7 @@ export interface PhonePairingAttemptQueue<TRequest extends PhonePairingQueuedReq
 
 export type PhonePairingQueueDecision = "start" | "queued" | "duplicate";
 
+/** A newer request replaces the pending one, never the active one, so a late POST cannot replace a newer QR. */
 export function queuePhonePairingAttempt<TRequest extends PhonePairingQueuedRequest>(
   queue: PhonePairingAttemptQueue<TRequest>,
   request: TRequest,
@@ -238,6 +241,7 @@ export function companionPairingOpenFailure(
   return null;
 }
 
+/** Ownership is checked again right before the close, so an older completion cannot cancel a newer QR. */
 export async function closePhonePairingIfOwned<TClosed>(
   opened: PhonePairingWindowSnapshot,
   current: () => Promise<PhonePairingWindowSnapshot>,
@@ -272,15 +276,24 @@ export async function keepPhonePairingIfCurrent<T, TClosed>(
   return null;
 }
 
+export interface PhoneSetupPollTimer {
+  set: (callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>;
+  clear: (timer: ReturnType<typeof setTimeout>) => void;
+}
+
 export function startNonOverlappingPhoneSetupPoll<T>(
   poll: () => Promise<T>,
   intervalMs: number,
+  timer: PhoneSetupPollTimer = {
+    set: (callback, delayMs) => setTimeout(callback, delayMs),
+    clear: (handle) => clearTimeout(handle),
+  },
 ): () => void {
   let stopped = false;
   let handle: ReturnType<typeof setTimeout> | null = null;
   const schedule = () => {
     if (stopped) return;
-    handle = setTimeout(() => {
+    handle = timer.set(() => {
       void Promise.resolve()
         .then(poll)
         .catch(() => {})
@@ -290,7 +303,7 @@ export function startNonOverlappingPhoneSetupPoll<T>(
   schedule();
   return () => {
     stopped = true;
-    if (handle !== null) clearTimeout(handle);
+    if (handle !== null) timer.clear(handle);
   };
 }
 

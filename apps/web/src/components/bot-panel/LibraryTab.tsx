@@ -2,9 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { baseName } from "@/lib/tool-call-view";
 import { TOUCH_ONLY, useMediaQuery, usePhoneLayout } from "@/lib/use-media-query";
-import { useStore, visibleMessages, type Bot } from "@/state/store";
+import { useStore, visibleMessages, type Bot, type Message } from "@/state/store";
 import { useLocalFileSave } from "../AttachmentPreview";
 import { recentChangedFiles, sharedFileReferences } from "../ComputerFilesPane";
 import { Icon } from "../Icon";
@@ -20,9 +19,9 @@ export interface LibraryItems {
   unshared: string[];
 }
 
-export function libraryItems(bot: Bot): LibraryItems {
+export function libraryItems(bot: Bot, messages: readonly Message[] = visibleMessages(bot)): LibraryItems {
   const apps: LibraryItems["apps"] = [];
-  for (const message of [...visibleMessages(bot)].reverse()) {
+  for (const message of [...messages].reverse()) {
     if (message.kind === "app" && message.app?.doc) apps.push({ messageId: message.id, title: message.app.title });
   }
   const references = sharedFileReferences(bot);
@@ -47,6 +46,8 @@ function LibraryEmpty({ bot }: { bot: Bot }) {
   return <PanelEmpty data-panel-empty="library">{libraryEmptyLine(bot, keyboard)}</PanelEmpty>;
 }
 
+const fileName = (path: string) => path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+
 type GroupKey = "today" | "week" | "older";
 const GROUPS: readonly GroupKey[] = ["today", "week", "older"];
 const GROUP_LABEL = { today: "botPanel.library.today", week: "botPanel.library.week", older: "botPanel.library.older" } as const;
@@ -59,11 +60,13 @@ function dayStart(now: number, daysBack: number): number {
   return day.getTime();
 }
 
+/** Grok's library groups: made today, in the six days before, or earlier. */
 export function libraryGroup(at: number | undefined, now: number): GroupKey {
   if (at === undefined) return "older";
   return at >= dayStart(now, 0) ? "today" : at >= dayStart(now, 6) ? "week" : "older";
 }
 
+/** The short age Grok shows on a hovered row: 9m, 3h, 2d, then the date. */
 export function shortAge(at: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000);
   if (minutes < 1) return t("botPanel.library.now");
@@ -112,10 +115,19 @@ export function ActionRow({ name, lead, age, onClick, ...rest }: { name: string;
   );
 }
 
+/** A shared file: its name opens an HTML preview or saves it, as its chip in the conversation does. */
 function FileRow({ reference, age }: { reference: LibraryItems["shared"][number]; age: string | null }) {
   const { file, message } = reference;
   const save = useLocalFileSave(file.path, file.name, message);
   const preview = useFilePreview(file.path, file.name, message);
+  const usable = file.private || file.linked;
+  if (!usable) {
+    return (
+      <div data-selectable="" data-panel-row="file" title={t("attach.legacyFile", { name: file.name })} className={cn(rowCls, "opacity-60")}>
+        <RowBody lead={<FileKindIcon name={file.name} />} name={file.name} age={age} />
+      </div>
+    );
+  }
   const action = chipNameAction(preview, save, file.name, save.state === "failed" && !save.outsideWorkspace);
   return (
     <>
@@ -156,6 +168,7 @@ function Group({ group, entries, now }: { group: GroupKey; entries: Entry[]; now
   );
 }
 
+/** Everything the bot made in this conversation as Library rows, newest first, with when each was made. */
 function useLibraryEntries(bot: Bot): Entry[] {
   const { dispatch } = useStore();
   const phone = usePhoneLayout();
@@ -189,13 +202,14 @@ function useLibraryEntries(bot: Bot): Entry[] {
       at: changedAt.get(path),
       render: (age) => (
         <div data-selectable="" data-panel-row="changed" title={t("computer.files.notSharedHint")} className={rowCls}>
-          <RowBody lead={<FileKindIcon name={baseName(path)} />} name={baseName(path)} age={age} />
+          <RowBody lead={<FileKindIcon name={fileName(path)} />} name={fileName(path)} age={age} />
         </div>
       ),
     })),
   ].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 }
 
+/** Grok's Library: everything the bot made in this conversation, newest first, under Today, This week and Older. */
 export function LibraryPage({ bot }: { bot: Bot }) {
   const entries = useLibraryEntries(bot);
   const now = Date.now();
@@ -218,10 +232,13 @@ export function LibraryPage({ bot }: { bot: Bot }) {
 
 const PREVIEW = 3;
 
+/** The Advanced tab's Library section: the newest few things the bot made, and View all for the whole Library. */
+/** `quietWhenEmpty`: an empty Library says nothing, under the bot's Files or on the phone's Advanced tab. */
 export function LibrarySection({ bot, onOpen, quietWhenEmpty = false }: { bot: Bot; onOpen: (page: SimplePageId) => void; quietWhenEmpty?: boolean }) {
   const entries = useLibraryEntries(bot);
   const now = Date.now();
   const more = entries.length > PREVIEW;
+  // nothing made yet reads as grok's empty Library tab, the centred line with no card, as Details does for routines
   if (entries.length === 0) {
     if (quietWhenEmpty) return null;
     return (

@@ -5,3 +5,5 @@ export function deviceWord(): string {
   const platform = typeof window === "undefined" ? undefined : window.takoDesktop?.platform;
   return platform === "darwin" ? t("vpsLink.device.mac") : t("vpsLink.device.computer");
 }
+
+export const message = (error: unknown) => String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, "");

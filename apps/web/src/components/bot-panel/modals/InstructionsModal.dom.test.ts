@@ -17,12 +17,13 @@ afterEach(() => {
 
 function mount(bot: Partial<Bot>) {
   const patch = vi.fn();
+  const onClose = vi.fn();
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const derived = { patch } as unknown as ReturnType<typeof useBotSettingsDerived>;
-  flushSync(() => root!.render(createElement(InstructionsModal, { bot: { id: "scout", name: "Scout", soul: "Be brief.", ...bot } as Bot, derived })));
-  return { patch };
+  flushSync(() => root!.render(createElement(InstructionsModal, { bot: { id: "scout", name: "Scout", soul: "Be brief.", ...bot } as Bot, derived, onClose })));
+  return { patch, onClose };
 }
 
 const sheet = () => document.querySelector<HTMLElement>('[data-panel-modal="instructions"]')!;
@@ -37,13 +38,30 @@ const type = (value: string) => {
 };
 
 describe("the Instructions dialog", () => {
-  it("saves only a changed draft", () => {
-    const { patch } = mount({});
+  it("is one calm card under the prompt in a pane of the sheet, Save at its bottom right, with no counter or rule", () => {
+    mount({});
+    expect(sheet().getAttribute("role")).toBeNull();
+    expect(sheet().querySelector("h2")!.textContent).toBe("Instructions");
+    expect(sheet().querySelector("[data-instructions-card]")!.previousElementSibling!.textContent).toBe("How should Scout work? What should it always or never do?");
+    const card = sheet().querySelector<HTMLElement>("[data-instructions-card]")!;
+    expect(card.className).toContain("rounded-[12px]");
+    // no fill, one hairline that stays put on focus
+    expect(card.className).toContain("border-ink/10");
+    expect(card.className).toContain("bg-transparent");
+    expect(card.className).not.toContain("focus-within:");
+    expect(card.contains(field())).toBe(true);
+    expect(card.lastElementChild!.lastElementChild).toBe(save());
+    expect(sheet().querySelector("[data-instructions-count], .border-b, .border-t")).toBeNull();
+  });
+
+  it("saves only a changed draft and stays open", () => {
+    const { patch, onClose } = mount({});
     expect(save().disabled).toBe(true);
     type("Be brief. Use lists.");
     expect(save().disabled).toBe(false);
     flushSync(() => save().click());
     expect(patch).toHaveBeenCalledWith({ soul: "Be brief. Use lists." });
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("shows the size only once it is too long to save", () => {

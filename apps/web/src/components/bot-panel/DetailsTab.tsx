@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { api, useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { SelectPill } from "../ui/SelectPill";
+import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
 import { BotDmsCard } from "../BotDms";
 import { OffWhileOffline } from "../OfflineDevice";
@@ -19,6 +20,7 @@ import { useCallPrefs } from "@/lib/voice-call/prefs";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
+/** The voices the installation's speech provider offers for this bot, the way Voice settings first lists them. */
 function useVoiceOptions(bot: Bot, enabled: boolean) {
   const [voices, setVoices] = useState<Array<{ id: string; label: string }> | null>(null);
   useEffect(() => {
@@ -33,6 +35,10 @@ function useVoiceOptions(bot: Bot, enabled: boolean) {
   return voices;
 }
 
+/** Grok's Voice chat card: Voice, Speed and Language as ghost select pills. Voice is the bot's speaking voice; speed and
+ * language are kept per bot on this device. */
+/** The bot's model as it was on Bot settings: the Model row with the provider's mark, then its plan's usage when the
+ * engine reports one. No heading over it: its first row already says Model. */
 export function ModelCard({ bot }: { bot: Bot }) {
   useThreadBackup(bot, bot.threadId);
   const engine = answeringModel(bot, bot.threadId, bot.modelSelection).instanceId;
@@ -50,6 +56,7 @@ export function ModelCard({ bot }: { bot: Bot }) {
   );
 }
 
+/** The conversation's backup beside its model: its bot's, No backup, or one of its own. */
 function ConversationBackupRow({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
@@ -76,6 +83,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   const globalSpeed = useCallPrefs().speed;
   const speed = bot.voiceSpeed ?? String(globalSpeed);
   const speeds = (VOICE_SPEEDS as readonly string[]).includes(speed) ? VOICE_SPEEDS : [...VOICE_SPEEDS, speed].sort((a, b) => Number(a) - Number(b));
+  // grok names the voice a bot speaks with by default, so the default row wears that voice's name
   const fallback = tts?.voice ? voices.find((entry) => entry.id === tts.voice) : undefined;
   const voice = bot.voice && bot.voice !== fallback?.id ? bot.voice : "";
   const voiceOptions = [
@@ -110,7 +118,13 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   );
 }
 
-export function DetailsTab({ bot }: { bot: Bot }) {
+/** Grok's Details tab (routines or the line saying what one is, then Voice chat), with the few native rows Grok has no
+ * home for: the bot's conversations, Work until done, its model and how much it asks first. */
+export function DetailsTab({ bot }: {
+  bot: Bot;
+  derived: Derived;
+  onOpen: (page: SimplePageId) => void;
+}) {
   return (
     <PanelSections data-panel-tabpanel="details">
       <BotRoutines bot={bot} />

@@ -1,6 +1,8 @@
 import type { PreviewStreamInput } from "./browser-stream-client";
 import { QUEUE_LIMIT } from "./browser-stream-v1";
 
+export type BrowserTakeStatus = "" | "pending" | "slow" | "stale";
+
 export interface ControlTransport {
   send(input: PreviewStreamInput): void;
   /** Drops queued movement and waits for the rest. */
@@ -14,6 +16,7 @@ export interface ControlTransport {
 }
 
 export const BROWSER_HAND_BACK_MS = 8_000;
+export const BROWSER_TAKE_NOTICE_MS = 300;
 const FLUSH_BATCH = QUEUE_LIMIT / 2;
 const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
 const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
@@ -49,11 +52,13 @@ export function createBrowserControl(options: {
   owned: () => boolean;
   /** The person holds the browser, from this view or another of theirs. */
   mine?: () => boolean;
+  onTakeStatus: (status: BrowserTakeStatus) => void;
   onError: (message: string) => void;
   onHalted: () => void;
 }) {
   const transport = options.transport;
   let state: "bot" | "taking" | "held" | "releasing" = "bot";
+  let status: BrowserTakeStatus = "";
   let buffer: PreviewStreamInput[] = [];
   let flushing = false;
   let closed = false;
@@ -63,9 +68,11 @@ export function createBrowserControl(options: {
   let activity = 0;
   let chain: Promise<unknown> = Promise.resolve();
   let idle: ReturnType<typeof setTimeout> | undefined;
+  let notice: ReturnType<typeof setTimeout> | undefined;
   const held = new Set<string>();
   const dropped = new Set<string>();
 
+  const report = (next: BrowserTakeStatus) => { status = next; options.onTakeStatus(next); };
   const track = (input: PreviewStreamInput) => {
     if (isPress(input) && heldUntilReleased(input)) held.add(inputId(input));
     else if (isRelease(input)) held.delete(inputId(input));
@@ -78,6 +85,7 @@ export function createBrowserControl(options: {
   };
   const release = () => {
     state = "releasing";
+    if (status === "stale") report("");
     chain = chain.then(() => closed ? undefined : transport.release()).catch(() => {})
       .then(() => { if (state === "releasing") state = "bot"; });
   };
@@ -89,9 +97,12 @@ export function createBrowserControl(options: {
   };
   /** The bot was busy when the person asked: what they did meanwhile aimed at a page that may have changed. */
   const dropStale = () => {
-    buffer = buffer.filter((input) => ABSOLUTE_COMMANDS.has(input.type));
+    const keep = buffer.filter((input) => ABSOLUTE_COMMANDS.has(input.type));
+    const lost = buffer.some((input) => !keep.includes(input) && startsInteraction(input));
+    buffer = keep;
     for (const id of held) dropped.add(id);
     held.clear();
+    return lost;
   };
   const flush = async () => {
     flushing = true;
@@ -105,18 +116,22 @@ export function createBrowserControl(options: {
   const take = () => {
     state = "taking";
     options.onError("");
+    report("pending");
+    clearTimeout(notice);
+    notice = setTimeout(() => { if (!closed && state === "taking") report("slow"); }, BROWSER_TAKE_NOTICE_MS);
     chain = chain.then(async () => {
       if (closed) return;
       const grant = await transport.take().then((reply) => ({ reply }), (cause: unknown) => {
         if (!closed) options.onError(cause instanceof Error ? cause.message : String(cause));
         return null;
       });
+      clearTimeout(notice);
       if (closed) return;
       if (grant) {
         state = "held";
-        if (grant.reply?.waited === true) dropStale();
+        report(grant.reply?.waited === true && dropStale() ? "stale" : "");
         await flush();
-      } else { state = "bot"; buffer = []; held.clear(); }
+      } else { report(""); state = "bot"; buffer = []; held.clear(); }
       arm();
     }).catch(() => {});
   };
@@ -133,7 +148,10 @@ export function createBrowserControl(options: {
         if (transport.stopped() && !COMMANDS.has(input.type)) { options.onHalted(); return; }
       }
       if (COMMANDS.has(input.type) && waiting && buffer.some((queued) => COMMANDS.has(queued.type))) return;
-      if (startsInteraction(input)) soon = false;
+      if (startsInteraction(input)) {
+        soon = false;
+        if (status === "stale") report("");
+      }
       track(input);
       activity++;
       arm();
@@ -175,7 +193,7 @@ export function createBrowserControl(options: {
       state = "releasing";
       void transport.release().catch(() => {});
     },
-    close() { closed = true; clearTimeout(idle); buffer = []; held.clear(); dropped.clear(); },
+    close() { closed = true; clearTimeout(idle); clearTimeout(notice); buffer = []; held.clear(); dropped.clear(); },
   };
 }
 

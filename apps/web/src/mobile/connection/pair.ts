@@ -3,7 +3,8 @@ import { randomUuid } from "@/lib/random-uuid";
 import type { MobilePlatform } from "../platform";
 import { raceRoutes, routeHeadStart, routeOrder, type RouteOutcome } from "./route-order";
 
-type PairErrorCode = "expired" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
+export type TypedPairing = MobilePairingPayload;
+type PairErrorCode = "expired" | "unknown" | "store-qr" | "used" | "limited" | "unreachable" | "mismatch" | "refused" | "invalid" | "newer-app" | "unsupported";
 
 // the desktop's clock stamps a grant's end; a phone a little ahead of it still tries, and the desktop decides
 const CLOCK_SKEW_MS = 10 * 60_000;
@@ -19,6 +20,7 @@ async function grantLapsed(payload: MobilePairingPayload, platform: MobilePlatfo
   return now - seen >= payload.expiresAt - payload.issuedAt;
 }
 
+/** Every link attempt ends this soon: one the computer never answers says it could not be reached, with Try again. */
 export const LINK_DEADLINE_MS = 15_000;
 
 export function linkDeadline<T>(work: Promise<T>, ms = LINK_DEADLINE_MS, signal?: AbortSignal): Promise<T> {
@@ -32,6 +34,7 @@ export function linkDeadline<T>(work: Promise<T>, ms = LINK_DEADLINE_MS, signal?
   });
 }
 
+/** a request's own time limit, ended early when the person cancels the link */
 const limit = (ms: number, signal?: AbortSignal) => (signal ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
 
 export class PairError extends Error {
@@ -43,11 +46,12 @@ export class PairError extends Error {
   }
 }
 
+/** the desktop's App Store qr, read by a phone that already has the app */
 export function isStoreLink(input: string): boolean {
   return /^https:\/\/(apps\.apple\.com|play\.google\.com)\//i.test(input.trim());
 }
 
-export type Scanned = { kind: "store" } | { kind: "pair"; payload: MobilePairingPayload };
+export type Scanned = { kind: "store" } | { kind: "pair"; payload: TypedPairing };
 export function readScanned(input: string): Scanned | null {
   if (isStoreLink(input)) return { kind: "store" };
   const parsed = parseTypedPairing(input);
@@ -75,6 +79,8 @@ export function parseTypedPairing(input: string): MobilePairingPayload | null {
   } catch { return null; }
 }
 
+/** a server's own `tako serve` / `tako pair` QR, `https://host/pair#code=XXXX-XXXX-XXXX`: the same code the phone
+ * redeems with that server's /api/pair as a typed `host CODE` */
 function serverSignInQr(value: string): MobilePairingPayload | null {
   let url: URL;
   try { url = new URL(value); } catch { return null; }
@@ -88,6 +94,7 @@ const pendingAttempts = new WeakMap<MobilePlatform, Map<string, Promise<string>>
 
 const INSTALL_KEY = "tako.mobile.install";
 
+/** this app install's own id, made on first use and kept in its preferences */
 export async function installId(platform: MobilePlatform): Promise<string> {
   const saved = await platform.prefs.get(INSTALL_KEY);
   if (saved) return saved;
@@ -96,7 +103,7 @@ export async function installId(platform: MobilePlatform): Promise<string> {
   return id;
 }
 
-async function attemptId(payload: MobilePairingPayload, platform: MobilePlatform, origin: string): Promise<string> {
+async function attemptId(payload: TypedPairing, platform: MobilePlatform, origin: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (!subtle) throw new PairError("unsupported");
   const digest = await subtle.digest("SHA-256", new TextEncoder().encode(payload.credential || `${origin}\0${payload.code}`));
@@ -178,6 +185,7 @@ async function redeemLegacyPairing(payload: MobilePairingPayload, platform: Mobi
       id, environmentId: typeof identity.environmentId === "string" ? identity.environmentId : origin.origin,
       label: payload.name || (typeof paired.serverName === "string" && paired.serverName) || origin.host,
       transport: payload.transport, origin: origin.origin, sessionRef: `token.${id}`,
+      ...(typeof identity.id === "string" ? { sessionId: identity.id } : typeof paired.device?.id === "string" ? { sessionId: paired.device.id } : {}),
       capabilities: {
         chat: true, uploads: true, computerView: true,
         computerControl: capability("computerControl"), routines: capability("routines"), notifications: capability("notifications"),
@@ -200,7 +208,7 @@ export function pairError(error: unknown): PairError {
   return new PairError(missingApi(error) ? "unsupported" : "unreachable");
 }
 
-export async function redeemPairing(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
+async function redeemPairingResult(payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal): Promise<{ record: MobileConnectionRecord; token: string }> {
   if (!payload.via) return redeemLegacyPairing(payload, platform, signal);
   if (!payload.grantId || !payload.credential || !payload.via.length) throw new PairError("invalid");
   if (await grantLapsed(payload, platform)) throw new PairError("expired");
@@ -253,7 +261,11 @@ export async function redeemPairing(payload: MobilePairingPayload, platform: Mob
     if ("won" in result) return result.won;
     const final = result.outcomes.findIndex((outcome) => outcome?.kind === "final");
     if (final >= 0 && errors[final]) throw errors[final];
+    // a web page never has a companion route, so its "unsupported" there names no cause
     const telling = errors.findIndex((error, index) => error && error.code !== "unreachable" && !(ordered[index].kind === "companion" && !platform.native));
     throw errors[telling >= 0 ? telling : errors.length - 1] ?? new PairError("unreachable");
   } catch (error) { throw pairError(error); }
 }
+
+export const redeemPairing = (payload: MobilePairingPayload, platform: MobilePlatform, signal?: AbortSignal) =>
+  linkDeadline(redeemPairingResult(payload, platform, signal), LINK_DEADLINE_MS, signal);

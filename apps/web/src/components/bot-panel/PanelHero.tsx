@@ -10,6 +10,7 @@ import { Icon } from "../Icon";
 import { useCloseWhenOff } from "../OfflineDevice";
 import type { BotPatch } from "../bot-settings/useBotSettingsDerived";
 
+/** Grok's inline fields: no frame of their own, a 10% ink wash on hover, a 1px focus border while focused or editing. */
 export const nameCls = "max-w-full rounded-lg border border-transparent px-2.5 py-0.5 text-center text-[17px] font-medium leading-6 tracking-[0.01em] text-ink transition-[border-color,background-color] duration-[120ms] ease-[ease] hover:bg-ink/[0.1]";
 
 const HOVER_GAZE = { x: -1, y: 1 };
@@ -19,6 +20,8 @@ export function useInlineEdit(save: (value: string) => void) {
   const settled = useRef(false);
   const refocus = useRef(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // Enter and Escape take away the focused field: focus goes back to the button that opened it, not the page body.
+  // A blur commit leaves focus where the person put it.
   useEffect(() => {
     if (draft !== null || !refocus.current) return;
     refocus.current = false;
@@ -64,6 +67,7 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
     if (next && next !== bot.name) patch({ name: next });
   });
   useCloseWhenOff(editorOpen, onToggleEditor);
+  // grok's mascot looks at the pointer, so while the avatar is hovered its eyes sit low and centred, clear of the pencil
   const [hovered, setHovered] = useState(false);
   const markState = useBotMarkState(bot);
 
@@ -81,6 +85,7 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
         onPointerLeave={() => setHovered(false)}
         className="group relative flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
+        {/* grok darkens the mascot itself to 30% on hover, its eyes stay open holes, a 14px pencil sits on top */}
         <span className="flex transition-[filter] duration-[140ms] ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
           <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? HOVER_GAZE : undefined} />
         </span>

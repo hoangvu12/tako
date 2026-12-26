@@ -19,9 +19,11 @@ const addRowCls = cn(rowCls, "w-full cursor-pointer text-left outline-none hover
 const nameCls = "min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
+/** The bot's backup AIs as an ordered list under its own: change one, move it up or down, remove it, add another. */
 export function BackupsModal({ bot, derived }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
+  onClose: () => void;
 }) {
   const { state } = useStore();
   const automatic = bot.fallback === undefined;

@@ -22,21 +22,30 @@ const sizeRow = "h-7 px-3 text-[13px] leading-[18px]";
 const primaryTone = "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:bg-ink/15 disabled:text-ink/30";
 const secondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
+/** Grok's kit danger: #e72e3b (sand-bg-danger, brighter than the danger text) under a 0.5px white/15 inset, #c82532 on hover. */
 const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[color-mix(in_srgb,var(--color-danger)_88%,black)] in-data-[skin=grok]:bg-[#e72e3b] in-data-[skin=grok]:enabled:hover:bg-[#c82532] disabled:opacity-50";
+/** A kit dialog's secondary (a confirm's Cancel): the same ink/6 fill on a firmer 0.5px ink/15 inset. */
+const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);
 export const mdDangerCls = cn(buttonBase, sizeMd, dangerTone);
+export const confirmCancelCls = cn(buttonBase, sizeMd, kitSecondaryTone);
 export const rowButtonCls = cn(buttonBase, sizeRow, secondaryTone);
 export const rowPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
 
+export const rowTitleCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 export const rowHintCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
 export const footnoteCls = "m-0 pl-2 text-[12px] leading-4 tracking-[0.01em] text-ink/56";
 export const listCardCls = "flex flex-col rounded-[14px] bg-ink/[0.0275] p-1";
 export const textFieldCls = "block h-8 w-full min-w-0 rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
+/** The same field grown into a few lines. */
 export const textAreaCls = "block w-full resize-none rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] py-[7px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none [scrollbar-width:thin] placeholder:text-ink/40 disabled:opacity-50";
+/** A field's label, 4px over it; an "(Optional)" beside it reads ink/40. */
 export const fieldLabelCls = "px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
+/** Grok's form dialog (New login), for a dialog that does not use GrokDialog itself: a white sheet on a 1px ink/12
+ * edge at 14px corners, a 14/20 600 title beside a 24px close, a 16px-wide body and a borderless footer. */
 export const formSheetCls = "relative flex max-h-[calc(100dvh-2*var(--dialog-edge,16px))] w-full flex-col overflow-hidden rounded-[14px] border border-transparent bg-app text-[13px] font-[425] leading-[18px] text-ink outline-none focus-visible:outline-none!";
 export const formHeaderCls = "flex shrink-0 items-start gap-2 pb-1.5 pl-6 pr-3 pt-4";
 export const formTitleCls = "m-0 min-w-0 flex-1 truncate pl-2.5 pt-1.5 text-[15px] font-medium leading-[22px] tracking-[-0.006em] text-ink";
@@ -46,8 +55,11 @@ export const formFooterCls = "flex shrink-0 items-center justify-end gap-2 px-6 
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
+/** Set by a sheet with a rail (the bot's settings): a dialog inside it draws as that sheet's pane instead of its own sheet. */
 export const DialogPane = createContext(false);
 
+/** Focus into the dialog on open, unless a field inside already took it with `autoFocus`, and back to the opener on
+ * close; Escape to close, Tab kept inside. A nested dialog handles its own keys. */
 export function useDialogKeys(sheet: RefObject<HTMLElement | null>, onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
@@ -93,6 +105,7 @@ function focusedElement(): HTMLElement | null {
   return typeof document !== "undefined" && typeof HTMLElement !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
 }
 
+/** On its own, Grok's form dialog (New login), easing in as bencho's modal does; inside a railed sheet, that sheet's pane. */
 export function GrokDialog(props: DialogProps) {
   const inPane = useContext(DialogPane);
   const chrome = useChrome();
@@ -104,22 +117,30 @@ export function GrokDialog(props: DialogProps) {
 interface DialogProps {
   title: ReactNode;
   description?: ReactNode;
+  /** a small picture over the title, sheet only */
   art?: ReactNode;
   width?: number;
   onClose: () => void;
   alwaysOnFooter?: ReactNode;
   footer?: ReactNode;
   childrenHandleOffline?: boolean;
+  /** Native iOS navigation bar primary action (Save / Done) when presented as a pushed iOS sheet page. */
   nativeAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   children: ReactNode;
   "data-panel-modal"?: string;
+  /** Eases in, and out when the parent keeps it in an AnimatePresence; false opens and closes it raw. Sheet only. */
+  animated?: boolean;
+  /** A short notice, a line or two under the title: the title sits centred on its close and the words follow close
+   * under it, as a confirm's do, sheet only. */
   notice?: boolean;
 }
 
 const headerCls = "flex shrink-0 flex-col gap-1 pb-1.5 pl-8 pr-[54px] pt-8";
 const titleCls = "m-0 min-w-0 truncate pl-2 text-[17px] font-medium leading-6 tracking-[0.01em]";
 
-function PaneView({ title, description: _description, art: _art, alwaysOnFooter, footer, childrenHandleOffline: _childrenHandleOffline, children, onClose: _onClose, width: _width, notice: _notice, ...rest }: DialogProps) {
+/** The same dialog as one pane of a railed sheet: Settings' header and scrolling body, the footer right under its content.
+ * Grok's panes carry a title and nothing under it, so a description is left to the dialog on its own. */
+function PaneView({ title, description: _description, art: _art, alwaysOnFooter, footer, childrenHandleOffline: _childrenHandleOffline, children, onClose: _onClose, width: _width, animated: _animated, notice: _notice, ...rest }: DialogProps) {
   const titleId = useId();
   return (
     <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
@@ -195,14 +216,17 @@ function NativeSheetView({ title, description, art, onClose, alwaysOnFooter, foo
   );
 }
 
-function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, notice = false, ...rest }: DialogProps) {
+function SheetView({ title, description, art, width = 440, onClose, alwaysOnFooter, footer, childrenHandleOffline = false, children, animated = true, notice = false, ...rest }: DialogProps) {
   const sheet = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const close = useDialogKeys(sheet, onClose);
   const reduced = useMotionReduced();
   const phone = phoneApp();
-  const motion = phone ? phoneDialogMotion(reduced) : dialogMotion(reduced);
+  const motion = animated ? (phone ? phoneDialogMotion(reduced) : dialogMotion(reduced)) : null;
+  // motion animates it, so the css keyframe on [aria-modal] and the scrim's fade stand down
+  const raw = motion ? "" : undefined;
+  // on its way out (inside its parent's AnimatePresence) it takes no more presses or focus
   const leaving = !useIsPresent();
   useEffect(() => (phone && !leaving ? closesOnBack(() => close.current()) : undefined), [phone, leaving, close]);
   useEffect(() => {
@@ -227,17 +251,17 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
       <ScrimMotion
         aria-hidden="true"
         data-modal-scrim
-        data-raw-dialog=""
+        data-raw-dialog={raw}
         className="ui-dialog-scrim absolute inset-0"
         onMouseDown={() => close.current()}
         onClick={() => { if (phone) close.current(); }}
-        {...motion.scrim}
+        {...motion?.scrim}
       />
       <SheetMotion
         ref={sheet}
         {...rest}
-        {...motion.sheet}
-        data-raw-dialog=""
+        {...motion?.sheet}
+        data-raw-dialog={raw}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -267,6 +291,7 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
   );
 }
 
+/** A small action on a row, shown on hover, on touch and whenever the row holds focus. */
 export function RowIconButton({ icon, label, onClick, disabled, reveal = false, endsRow = false, ...rest }: {
   icon: IconName;
   label: string;

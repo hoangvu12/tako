@@ -8,6 +8,8 @@ type UnreadBot = {
   tasks?: ReadonlyArray<{ threadId?: string; unread?: boolean; routineRunId?: string; background?: true; archivedAt?: number; chatGroup?: unknown }> | null;
 };
 
+/** Whether the one conversation a bot's chat shows (its main thread, else its current one) has a reply not yet read.
+ * Threads are not listed, so an unread line in another of its threads is not one the person could open and clear. */
 export function botShowsUnread(bot: UnreadBot): boolean {
   if (!bot.tasks?.length) return Boolean(bot.unread);
   const home = bot.mainThreadId && bot.tasks.some((task) => task.threadId === bot.mainThreadId) ? bot.mainThreadId : bot.threadId;
@@ -18,6 +20,7 @@ export function botShowsUnread(bot: UnreadBot): boolean {
 
 const SHOWN_COUNT = /^\(\d+\) /;
 
+/** Puts the count in front of the page's own title, in place of a count shown before. */
 export function titleWithUnread(title: string, count: number): string {
   const own = title.replace(SHOWN_COUNT, "");
   return count > 0 ? `(${count}) ${own}` : own;

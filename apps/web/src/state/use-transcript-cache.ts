@@ -2,10 +2,14 @@ import { useEffect, useState, type Dispatch } from "react";
 import { listenLiveFrames } from "../lib/live-events";
 import { savedChatListOf } from "./saved-chat-list";
 import { transcriptOwners } from "./side-thread";
-import type { TranscriptCache } from "./transcript-cache";
+import { createTranscriptCache, indexedDbShelf, type TranscriptCache } from "./transcript-cache";
 import type { Action, AppState } from "./store";
 
-export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, own: TranscriptCache): void {
+/** Keeps this device's transcript cache current with what the store holds, saves it with the chat list on a person's
+ * own workspace, draws the saved list and open chat before the server answers, and fills conversations the snapshot
+ * only previewed from it, for the newest page to confirm. */
+export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, cache?: TranscriptCache): void {
+  const [own] = useState(() => cache ?? createTranscriptCache(indexedDbShelf()));
   const [shelfRead, setShelfRead] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -20,7 +24,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
 
   const known = state.config !== null && state.config !== undefined;
   useEffect(() => {
-    if (known) own.enable();
+    if (known) own.setEnabled(true);
   }, [own, known]);
   useEffect(() => {
     // a phone app sent to the background may never run again: what it holds is saved on the way out
@@ -36,7 +40,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
   }, [own]);
   const { source, bots, sections, sideThread } = state;
   useEffect(() => {
-    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, sections }));
+    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, sections }, Date.now()));
   }, [own, source, bots, sections]);
   useEffect(() => listenLiveFrames({ onFrame: (frame) => own.follow(frame), onMissedFrames: () => own.forgetConfirmed() }), [own]);
 
@@ -53,6 +57,8 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
     if (selected) own.touch(selected);
   }, [own, selected]);
 
+  // a chat opened from the saved list before the server answers (a notification, a chat open when the app was closed)
+  // draws its saved transcript at once, read alone ahead of the rest of the shelf
   const unread = source === "saved" && opened?.transcriptLoaded === false ? selected : undefined;
   useEffect(() => {
     if (!unread) return;

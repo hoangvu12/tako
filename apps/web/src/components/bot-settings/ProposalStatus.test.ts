@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { StoreProvider, type Bot } from "@/state/store";
+import { StoreProvider, api, type Bot } from "@/state/store";
+import { BotEditorContext } from "./BotEditorContext";
 
 const fixture = vi.hoisted(() => ({ bots: [] as Bot[] }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -50,9 +51,12 @@ function makeDerived(): ReturnType<typeof import("./useBotSettingsDerived").useB
     browserDisabledReason: "The built-in browser needs the Tako desktop app",
     sectionName: "General",
     currentChief: undefined,
+    botRoutines: [],
+    activeBotRoutines: 0,
     localSelectable: false,
     localDisabledReason: null,
     activeState: "idle",
+    mascotMotion: null,
   } as ReturnType<typeof import("./useBotSettingsDerived").useBotSettingsDerived>;
 }
 
@@ -92,6 +96,16 @@ describe("ProposalStatus", () => {
   it("hides markers when the bot itself is the only Chief", () => {
     fixture.bots = [makeBot({ chiefOfStaff: true })];
     expect(renderMarker(makeBot(), "chief")).toBe("");
+  });
+
+  it("hides markers in the new-bot draft editor", () => {
+    fixture.bots = [makeBot(), makeBot({ id: "chief-1", chiefOfStaff: true })];
+    const markup = renderToStaticMarkup(createElement(
+      BotEditorContext.Provider,
+      { value: { request: api, draft: true } },
+      createElement(ProposalStatus, { bot: makeBot(), kind: "chief" }),
+    ));
+    expect(markup).toBe("");
   });
 });
 

@@ -18,6 +18,7 @@ export function currentPhonePairingTarget(): PhonePairingTarget {
 
 export interface PhonePairingAccess {
   session: SessionState | null;
+  pairingCodes: boolean;
 }
 
 export interface ConnectPhoneEntry {
@@ -31,14 +32,17 @@ const SUBTITLE: Record<PhonePairingTarget, LocaleKey> = {
 };
 
 export function connectPhoneEntry(target: PhonePairingTarget, access: PhonePairingAccess | null): ConnectPhoneEntry | null {
-  if (target !== "computer" && !(access && isOwnerOrAdmin(access.session))) return null;
+  if (target !== "computer" && !(access && access.pairingCodes && isOwnerOrAdmin(access.session))) return null;
   return { target, subtitleKey: SUBTITLE[target] };
 }
 
 let pending: Promise<PhonePairingAccess> | null = null;
 
 export function loadPhonePairingAccess(fetchImpl: typeof fetch = fetch): Promise<PhonePairingAccess> {
-  pending ??= readSessionState(fetchImpl).then((session) => ({ session }));
+  pending ??= readSessionState(fetchImpl).then(async (session): Promise<PhonePairingAccess> => {
+    if (!isOwnerOrAdmin(session)) return { session, pairingCodes: false };
+    return { session, pairingCodes: true };
+  });
   return pending;
 }
 
@@ -65,6 +69,8 @@ export function pairedDestination(search: string): string {
 const pairsPhone = (action: unknown): boolean =>
   typeof action === "object" && action !== null && (action as { type?: unknown }).type === PHONE_PAIRING_WIDGET_ACTION;
 
+/** A bot's card without its phone-pairing buttons and rows, for while the phone app is hidden: nothing to press that
+ * goes nowhere. */
 export function withoutPhonePairing(root: WidgetRoot): WidgetRoot {
   const prune = (node: WidgetNode): WidgetNode => {
     if (!Array.isArray(node.children)) return node;

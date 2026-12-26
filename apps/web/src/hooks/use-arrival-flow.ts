@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import { probeMotion } from "@/lib/motion-probe";
 import { cssBezier, MOTION, pacedMs, springCurve, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { settleDockPad } from "@/lib/composer-dock";
 import { phoneApp } from "@/lib/store-app";
@@ -216,6 +217,7 @@ export function useArrivalFlow({
     const before = snapshot.current;
     const arrivals = [...column.querySelectorAll<HTMLElement>(ARRIVAL)].filter((row) => !played.current.has(row));
     arrivals.forEach((row) => played.current.add(row));
+    if (import.meta.env.DEV && arrivals.some((row) => row.getAttribute("data-arrival") === "end")) probeMotion(scroller, column);
     // a render with no new row leaves the snapshot to the observer and the scroll listener: reading the transcript's size
     // here forced its whole style and layout on every render, four times over while a long chat opened; a chat's first
     // render still takes one

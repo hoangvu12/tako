@@ -41,7 +41,7 @@ const HEADER = 76;
 export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, onAct, onOpen, onLink }: TalkListProps) {
   const reduced = useReducedMotion() === true;
   const list = useRef<HTMLDivElement>(null);
-  const [field, setField] = useState<"answer" | null>(null);
+  const [field, setField] = useState<"reply" | "answer" | null>(null);
   const rows = talkRows(bot.chat ?? [], talk);
   const busy = isBusy(bot.status), last = rows.at(-1), sentId = talk.sent.at(-1)?.id;
   const turn = useTurn(sentId, busy);

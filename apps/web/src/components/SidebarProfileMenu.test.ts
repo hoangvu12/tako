@@ -73,8 +73,8 @@ describe("platformLabel", () => {
 });
 
 describe("the phone entries", () => {
-  const admin: PhonePairingAccess = { session: { kind: "session", id: "s", label: "Mac", scopes: ["admin", "client"], expiresAt: 1 } };
-  const chatOnly: PhonePairingAccess = { session: { kind: "session", id: "s", label: "phone", scopes: ["client"], expiresAt: 1 } };
+  const admin: PhonePairingAccess = { session: { kind: "session", id: "s", label: "Mac", scopes: ["admin", "client"], expiresAt: 1 }, pairingCodes: true };
+  const chatOnly: PhonePairingAccess = { session: { kind: "session", id: "s", label: "phone", scopes: ["client"], expiresAt: 1 }, pairingCodes: true };
   const items = (target: PhonePairingTarget, access: PhonePairingAccess | null, connected = false) => {
     const onConnect = vi.fn();
     return { list: phoneMenuItems({ entry: connectPhoneEntry(target, access), connected, onConnect }), onConnect };
@@ -88,6 +88,7 @@ describe("the phone entries", () => {
   it("on another server: to this server, and gone for a session that cannot make a pairing code", () => {
     expect(shown("server", admin)).toEqual([["Connect your phone", "To the bots here"]]);
     expect(shown("server", chatOnly)).toEqual([]);
+    expect(shown("server", { ...admin, pairingCodes: false })).toEqual([]);
   });
 
   it("the line opens the one dialog", () => {
