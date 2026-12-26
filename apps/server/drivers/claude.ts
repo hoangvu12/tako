@@ -36,6 +36,7 @@ import { OWN_MCP_HTTP_PATH, SESSION_MCP_SERVER } from "../routes/own-mcp-http-pa
 import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts";
 import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { classifyResumeFailure, mayReplay, rebuiltSessionNotice, recoveryPromptFor } from "../resume-recovery.ts";
+import { BASH_MAX_TIMEOUT_MS } from "../system-prompt.ts";
 import { ClaudeLoginController } from "./claude-login-auth.ts";
 
 import type {
@@ -69,9 +70,7 @@ import { launchNeedsNote, promptHalves, withVolatileNote } from "./prompt-split.
 import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
-export { claudeCostSnapshot, restoredCostBase, turnCostFromRunningTotal, type ClaudeCostSnapshot } from "./claude-cost-history.ts";
 import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
-export { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
 import {
   applyClaudeInject,
   decodeInjectId,
@@ -120,10 +119,10 @@ export function resolveClaudeConfigDir(configDir?: string, env: NodeJS.ProcessEn
   return normalize(expanded);
 }
 
-/** What an error `result` says failed: its `errors` (2.1.295: "No conversation found with session ID: …"), else its
- * text in plain words, else its kind; never its synthetic message's "stop_sequence", nor the subtype "success". */
 const CLAUDE_REFUSED_ONCE = "Claude did not accept the request just now, and its sign-in is still saved. Try again in a moment.";
 
+/** What an error `result` says failed: its `errors` (2.1.295: "No conversation found with session ID: …"), else its
+ * text in plain words, else its kind; never its synthetic message's "stop_sequence", nor the subtype "success". */
 export function claudeResultError(frame: { errors?: unknown; result?: unknown; subtype?: unknown; terminal_reason?: unknown; api_error_status?: unknown }): string {
   const errors = Array.isArray(frame.errors) ? frame.errors.filter((error): error is string => typeof error === "string" && error.trim() !== "") : [];
   if (errors.length) return errors.join("; ");
@@ -139,7 +138,7 @@ function claudeEnvironment(
   configDir?: string,
   instanceEnvironment: NodeJS.ProcessEnv = {},
 ): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { BASH_MAX_TIMEOUT_MS: "600000", ...source, PATH: augmentedPath(), NPM_CONFIG_LOGLEVEL: "error" };
+  const env: NodeJS.ProcessEnv = { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_TIMEOUT_MS), ...source, PATH: augmentedPath(), NPM_CONFIG_LOGLEVEL: "error" };
   if (configDir?.trim()) {
     env.CLAUDE_CONFIG_DIR = resolveClaudeConfigDir(configDir, env);
     for (const key of CLAUDE_ACCOUNT_ENV_KEYS) {
@@ -160,8 +159,6 @@ function claudeEnvironment(
   return { ...env, ...readClaudeAuthSettings(env, instanceEnvironment).env };
 }
 
-/** Escape hatch: the bot inherits this machine's Claude Code setup (MCP servers, connectors,
- * skills, agents, hooks, personal CLAUDE.md). */
 function inheritsUserConfig(env: NodeJS.ProcessEnv): boolean {
   return env.TAKO_CLAUDE_INHERIT_USER_CONFIG === "1";
 }
@@ -250,7 +247,6 @@ const NO_ANTHROPIC_KEY = "No Anthropic API key: open Settings → Models → API
 export interface ClaudeConfig {
   cli: string;
   configDir?: string;
-  managed?: boolean;
   managedModels?: string[];
   permissionMode: "acceptEdits" | "auto" | "bypassPermissions";
   tools?: string[];
@@ -273,8 +269,6 @@ export const STATIC_CLAUDE_MODELS: ModelCatalog = {
   ],
 };
 
-/** Maps an API slug a local host serves to `host::model`, so the turn injects instead of asking
- *  for /login. */
 async function resolveClaudeTurnModel(
   model: string | null | undefined,
   env: Record<string, string | undefined>,
@@ -362,7 +356,7 @@ function askQuestions(ask: Ask): AskQuestion[] | null {
 function askSummary(ask: Ask): string {
   const questions = askQuestions(ask);
   if (questions) return askQuestionSummary(questions);
-  return askInputSummary(ask.input) ?? ask.tool ?? "tool";
+  return askInputSummary(ask.input) ?? ask.tool;
 }
 
 /** One native `result` frame. A steer sent after the turn's last model call runs as the CLI's next
@@ -527,7 +521,6 @@ function decodeConfig(raw: unknown): ClaudeConfig {
   return {
     cli: typeof o.cli === "string" ? o.cli : "claude",
     ...(configDir ? { configDir } : {}),
-    ...(o.managed === true ? { managed: true } : {}),
     ...(o.managedModels ? { managedModels: o.managedModels as string[] } : {}),
     permissionMode: (mode as ClaudeConfig["permissionMode"]) ?? "acceptEdits",
     ...(tools !== undefined ? { tools } : {}),
@@ -619,13 +612,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
   async create(input: DriverCreateInput<ClaudeConfig>): Promise<ProviderInstance> {
     const { instanceId, config } = input;
-    const fixedModels = config.managed || config.managedModels !== undefined;
+    const fixedModels = config.managedModels !== undefined;
     const environment = (model?: string | null) =>
       claudeEnvironment(fixedModels ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
     const catalogEnv = environment();
-    if (inheritsUserConfig(catalogEnv)) {
-      console.error(`claude (${instanceId}): TAKO_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
-    }
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) } : STATIC_CLAUDE_MODELS;
     const orgBlocks = createOrgModelBlocks(() => [catalogEnv], (blocked) => { models = withOrgBlocks(models, blocked); });
     const modelList = claudeModelList(config.cli, catalogEnv, () => readClaudeModelCatalog(catalogEnv));
@@ -675,7 +665,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       mcpConfigPath: string | null;
       systemPromptPath: string | null;
       argsKey: string;
-      /** the volatile half the conversation holds; null once a compaction may have summarized it away */
       volatile: string | null;
       /** the effort the CLI runs at, set per turn over stdin (null: its default); undefined when the launch argv carries it */
       effort?: string | null;
@@ -724,7 +713,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       teamToolsFailed?: boolean;
       stderr: string;
       costTotal: number | null | undefined;
-      /** Root close can precede a failed group stop; retry its finalization. */
       finishClose?: () => Promise<void>;
       closed: Promise<void>;
     }
@@ -794,7 +782,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
     const effortByControl = () => claudeEffortByControl(cliVersionChecked, cliVersion);
     const applyEffort = (s: Session, threadId: string, effort: string | undefined) => applyClaudeEffort(s, effort, (msg) => appendNative(threadId, { dir: "out", source: "claude.sdk.message", msg }));
-    /** A turn's prompt still on its way to the CLI: a steer waits for it, so the words never arrive ahead of the prompt. */
     const prompting = new Map<string, Promise<boolean>>();
     const writePrompt = (s: Session, threadId: string, effort: string | undefined, message: ClaudeUserMessage): Promise<boolean> => {
       const written = (async () => {
@@ -830,10 +817,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       turn = { ...turn, toolScope: assertToolScopeSupported(DRIVER_KIND, turn.toolScope) };
       if (config.managedModels && (!turn.model || !config.managedModels.includes(turn.model))) throw new Error("This model is not assigned to this workspace.");
       if (config.requireApiKey && !input.environment.ANTHROPIC_API_KEY) throw new Error(NO_ANTHROPIC_KEY);
-      if (config.managed && (!turn.model || turn.model.includes("::") || !config.configDir ||
-          !input.environment.ANTHROPIC_API_KEY || !input.environment.ANTHROPIC_BASE_URL)) {
-        throw new Error("Company model access is unavailable. Reconnect your organization; personal billing will not be used.");
-      }
       const { threadId, botId } = turn;
       const relaunch = logicalTurnId !== undefined;
       if (!relaunch) {
@@ -849,7 +832,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         : turn.approvalMode === "full" ? "bypassPermissions"
           : turn.approvalMode === "auto" ? "auto"
             : turn.approvalMode === "edits" ? "acceptEdits" : "default";
-      // Before any broker or process, so a bad attachment leaves nothing live.
       const promptMsg = turn.compact ? claudeUserMessage(compactPrompt(turn.compact.focus), undefined) : claudeUserMessage(turn.text, turn.images);
       const turnId = logicalTurnId ?? newId();
       const retryAbort = new AbortController();
@@ -993,18 +975,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       // A guest pre-allows only harness tools; anything else (the browser can open file:) asks.
       if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__tako" || name === "mcp__agents" || name === "mcp__apps"));
       // The MCP config carries credentials and argv is readable via `ps`: a 0600 file, removed at settle.
-      let mcpConfigPath: string | null = null;
-      if (Object.keys(mcpServers).length) {
-        mcpConfigPath = join(turnTempDir("tako-mcp-"), "mcp.json");
-        args.push("--mcp-config", mcpConfigPath);
-        args.push("--allowedTools", allowed.join(","));
-      }
+      const mcpConfigPath = join(turnTempDir("tako-mcp-"), "mcp.json");
+      args.push("--mcp-config", mcpConfigPath);
+      args.push("--allowedTools", allowed.join(","));
 
       const env = environment(turnModel);
       const apiKeyHelper = isolated && !injected.injected
         ? readClaudeAuthSettings(env, input.environment).apiKeyHelper : undefined;
-      // The hook helper reads its bearer from a per-thread file refreshed every turn, so a
-      // long-lived CLI process never presents a stale token.
       const hooks = turn.integrations?.hooks;
       const hookTokenPath = hooks ? hookTokenFile(threadId, botId) : null;
       if (hooks && hookTokenPath) {
@@ -1012,13 +989,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         writeFileAtomicIfChanged(hookTokenPath, hooks.token, { mode: 0o600, durable: false });
         env.TAKO_HOOK_URL = hooks.url;
         env.TAKO_HOOK_TOKEN_FILE = hookTokenPath;
-        // in the packaged app process.execPath is Electron, run the helper as node
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
       const secretRun = turn.integrations?.secretRun;
       Object.assign(env, secretRunEnv(secretRun));
       const cwd = turn.cwd ?? homedir();
-      // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
       const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...claudeMcpWait(cliVersion), ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
       // Project-only settings still find the personal memory via ancestors when the bot lives under HOME.
@@ -1045,9 +1020,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},
         turn.guestConfined ? {} : withBotSettings(withoutTakoEnv(userSettings, env), botSettingsFor(turn.botSettingsFile, cwd, env)));
       const settings = withBotSettings(botSettings, own);
-      const authSettingsPath = mcpConfigPath && Object.keys(settings).length
-        ? join(dirname(mcpConfigPath), "auth-settings.json") : null;
-      if (authSettingsPath) args.push("--settings", authSettingsPath);
+      const authSettingsPath = join(dirname(mcpConfigPath), "auth-settings.json");
+      args.push("--settings", authSettingsPath);
       const commandCwd = permissionLaunchCwd(cwd);
       const privateFileFlags = new Set(["--mcp-config", "--settings"]);
       const keyArgs = args.filter((a, i) => !privateFileFlags.has(a) && !privateFileFlags.has(args[i - 1] ?? ""));
@@ -1094,11 +1068,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (!turn.compact) live.reloadSkills();
         // A warm process can exit just as the next turn is written; its close resumes this turn.
         if (!(await writePrompt(live, threadId, turn.effort, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
-        if (mcpConfigPath) {
-          try {
-            rmSync(dirname(mcpConfigPath), { recursive: true, force: true });
-          } catch {}
-        }
+        removePrivateTempDir(mcpConfigPath);
         return { turnId };
       }
       if (live) closeSession(threadId, turn.sessionReset ? "context reset" : "spawn contract changed");
@@ -1106,16 +1076,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const stableSystem = halves.stable ?? turn.system;
       const launchSystem = [stableSystem, userInstructions].filter(Boolean).join("\n\n");
 
-      // Until sessions.set() below, this turn owns every launch resource and must release it on failure.
       const cleanupUnownedLaunch = () => {
         broker?.close();
         broker = undefined;
-        if (mcpConfigPath) {
-          try {
-            rmSync(dirname(mcpConfigPath), { recursive: true, force: true });
-          } catch {}
-          mcpConfigPath = null;
-        }
+        removePrivateTempDir(mcpConfigPath);
         if (systemPromptPath) {
           removePrivateTempDir(systemPromptPath);
           systemPromptPath = null;
@@ -1148,13 +1112,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               tool: ask.tool,
               summary: askSummary(ask),
               ...shellRequest(ask.kind === "permission" && ask.tool === "Bash" ? ask.input.command : undefined, commandCwd), ...(ask.kind === "permission" && readToolPaths(ask.tool, ask.input) ? { reads: readToolPaths(ask.tool, ask.input) } : {}),
-              ...(ask.kind === "permission" && typeof ask.tool === "string" && ask.tool.startsWith("mcp__") ? { callFacts: toolCallFacts(ask.input) } : {}),
-              ...(ask.kind === "permission" && typeof ask.tool === "string" && outboundSendKey(ask.tool, ask.input) ? { sendKey: outboundSendKey(ask.tool, ask.input) } : {}),
+              ...(ask.kind === "permission" && ask.tool.startsWith("mcp__") ? { callFacts: toolCallFacts(ask.input) } : {}),
+              ...(ask.kind === "permission" && outboundSendKey(ask.tool, ask.input) ? { sendKey: outboundSendKey(ask.tool, ask.input) } : {}),
               requiresExplicitApproval: ask.kind === "permission" && ask.tool === "Bash" && ask.input.dangerouslyDisableSandbox === true || undefined,
               nativeReview,
               allowSession: ask.kind === "permission" ? true : undefined,
               questions: questions ?? undefined,
-              choices: questions ? questionChoices(questions) : parseChoices(ask.input?.choices),
+              choices: questions ? questionChoices(questions) : parseChoices(ask.input.choices),
             });
           },
           onResolve: (resolved) => {
@@ -1172,12 +1136,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         broker = { ...asks, close: () => { asks.close(); questionServer.close(); } };
         (mcpServers.tako as { headers: Record<string, string> }).headers.authorization = `Bearer ${questionServer.token}`;
 
-        if (mcpConfigPath) {
-          writeTurnFile(mcpConfigPath, JSON.stringify({ mcpServers }));
-        }
-        if (authSettingsPath) {
-          writeTurnFile(authSettingsPath, JSON.stringify(settings));
-        }
+        writeTurnFile(mcpConfigPath, JSON.stringify({ mcpServers }));
+        writeTurnFile(authSettingsPath, JSON.stringify(settings));
         if (sessionId) args.push("--resume", sessionId);
         else args.push("--session-id", newSessionId!);
       } catch (error) {
@@ -1207,8 +1167,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       else {
         warmContracts.set(threadId, {
           args: [...args], env: { ...env }, cwd, system: launchSystem || null,
-          mcpServers: mcpConfigPath ? JSON.parse(JSON.stringify(mcpServers)) : null,
-          settings: authSettingsPath ? JSON.parse(JSON.stringify(settings)) : null,
+          mcpServers: JSON.parse(JSON.stringify(mcpServers)),
+          settings: JSON.parse(JSON.stringify(settings)),
         });
       }
       let markClosed!: () => void;
@@ -1279,12 +1239,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         session.shells.turnEnded();
         session.quick.drop();
         // The CLI read the credential-bearing config at start; it must not sit on disk.
-        if (session.mcpConfigPath) {
-          try {
-            rmSync(dirname(session.mcpConfigPath), { recursive: true, force: true });
-          } catch {}
-          session.mcpConfigPath = null;
-        }
+        removePrivateTempDir(session.mcpConfigPath);
+        session.mcpConfigPath = null;
         if (session.systemPromptPath) {
           if (removePrivateTempDir(session.systemPromptPath)) session.systemPromptPath = null;
         }
@@ -1571,7 +1527,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: claudeResultError(o), ...(session.turn.compacted ? { nativeCompacted: true as const } : {}) });
             }
             if (o.is_error !== true) claudeLoginRenewed(environment());
-            if (!config.managed) void orgBlocks.refresh();
+            void orgBlocks.refresh();
             // result.usage is per turn "in streaming-input sessions" (2.1.282) even on a retained
             // process; total_cost_usd is the process's running total.
             noteCostState(o.total_cost_usd, o.modelUsage, {
@@ -1677,10 +1633,22 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         keepUnread(retryState.get(threadId), session.turn, session);
         session.commands.processExited();
         session.quick.close();
+        const exitMessage = `claude exited ${code} before result${session.stderr ? `: ${session.stderr.trim().slice(-300)}` : ""}`;
+        const releaseFailedLaunch = () => {
+          const failedBroker = session.broker;
+          session.broker = undefined;
+          failedBroker?.close();
+          session.elicit.close();
+          removePrivateTempDir(session.mcpConfigPath);
+          session.mcpConfigPath = null;
+          removePrivateTempDir(session.systemPromptPath);
+          session.systemPromptPath = null;
+          sessions.delete(threadId);
+          session.turn = null;
+        };
         if (session.turn?.stopRequested && !session.turn.settled) {
           settle(false, "interrupted");
         } else if (session.turn?.deferred && !session.turn.settled) {
-          // A result is held, so the prompt already ran: never relaunch.
           const held = session.turn.deferred;
           if (session.turn.continuationGrace || session.turn.unreadWhenStopped === session.turn.pendingSteers.size + session.turn.unansweredSteers.size) {
             settleResult(held);
@@ -1688,7 +1656,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             emit({
               ...base(threadId, currentTurnId()),
               type: "runtime.error",
-              message: `claude exited ${code} before result${session.stderr ? `: ${session.stderr.trim().slice(-300)}` : ""}`,
+              message: exitMessage,
               errorCode: cliExitCode({ code, output: true, version: cliVersion }),
             });
             settleResult({ ...held, ok: false, stopReason: "exit_before_result" });
@@ -1696,8 +1664,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         } else if (session.turn && !session.turn.settled) {
           const { turnId, input: turn, retryAbort } = session.turn;
           const retry = retryState.get(threadId) ?? { attempt: 0, cancelled: false };
-          const message = `claude exited ${code} before result${session.stderr ? `: ${session.stderr.trim().slice(-300)}` : ""}`;
-          const verdict = classifyError({ exitCode: code, stderr: message });
+          const verdict = classifyError({ exitCode: code, stderr: exitMessage });
           const endedBeforeTurn = session.turn.awaitingInit === true;
           const relaunchFailed = (error: unknown) => {
             if (active.get(threadId)?.turnId === turnId) active.delete(threadId);
@@ -1715,24 +1682,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               retry.attempt < RETRY_MAX_ATTEMPTS - 1
             ))
           ) {
-            // `active` stays: an interrupt during the backoff reaches stop() and cancels the retry.
-            const failedBroker = session.broker;
-            session.broker = undefined;
-            failedBroker?.pause();
-            failedBroker?.close();
-            session.elicit.close();
-            if (session.mcpConfigPath) {
-              try {
-                rmSync(dirname(session.mcpConfigPath), { recursive: true, force: true });
-              } catch {}
-              session.mcpConfigPath = null;
-            }
-            if (session.systemPromptPath) {
-              removePrivateTempDir(session.systemPromptPath);
-              session.systemPromptPath = null;
-            }
-            sessions.delete(threadId);
-            session.turn = null;
+            releaseFailedLaunch();
             let delayMs = 0;
             if (!endedBeforeTurn) {
               retry.attempt++;
@@ -1783,23 +1733,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             const recovery = recoveryPromptFor({
               recoveryText: turn.recoveryText,
               currentText: turn.text,
-              failure: resumeFailure,
             });
-            session.broker?.close();
-            session.broker = undefined;
-            session.elicit.close();
-            if (session.mcpConfigPath) {
-              try {
-                rmSync(dirname(session.mcpConfigPath), { recursive: true, force: true });
-              } catch {}
-              session.mcpConfigPath = null;
-            }
-            if (session.systemPromptPath) {
-              removePrivateTempDir(session.systemPromptPath);
-              session.systemPromptPath = null;
-            }
-            sessions.delete(threadId);
-            session.turn = null;
+            releaseFailedLaunch();
             retry.rebuilt = recovery.replayed;
             retryState.set(threadId, retry);
             active.set(threadId, { stop: () => { retry.cancelled = true; retryAbort.abort(); }, turnId });
@@ -1815,7 +1750,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           emit({
             ...base(threadId, currentTurnId()),
             type: "runtime.error",
-            message,
+            message: exitMessage,
             errorCode: cliExitCode({ code, output: Boolean(session.turn?.sawStreamDelta), version: cliVersion }),
           });
           settle(false, "exit_before_result");
@@ -1823,11 +1758,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         if (session.idleTimer) clearTimeout(session.idleTimer);
         session.broker?.close();
         session.elicit.close();
-        if (session.mcpConfigPath) {
-          try {
-            rmSync(dirname(session.mcpConfigPath), { recursive: true, force: true });
-          } catch {}
-        }
+        removePrivateTempDir(session.mcpConfigPath);
         removePrivateTempDir(session.systemPromptPath);
         if (sessions.get(threadId) === session) sessions.delete(threadId);
       };
@@ -1871,7 +1802,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       } catch {
         return "refused";
       }
-      // Counted before the write: a `result` read while the words are in flight must hold for them.
       const id = aside?.id ?? randomUUID();
       turn.pendingSteers.set(id, undefined);
       if (aside) s.quick.asides.set(id, aside);
@@ -2060,9 +1990,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           if (elicited === "sent") return decision.behavior === "allow" ? "allowed-once" : "rejected";
           const broker = sessions.get(threadId)?.broker ?? active.get(threadId)?.broker;
           if (!broker) return "unavailable";
-          const behavior = decision.behavior === "answer" ? "answer" : decision.behavior;
-          if (!broker.answer(requestId, behavior, decision.message, decision.always)) return "unavailable";
-          return behavior === "allow" ? "allowed-once" : behavior === "answer" ? "answered" : "rejected";
+          if (!broker.answer(requestId, decision.behavior, decision.message, decision.always)) return "unavailable";
+          return decision.behavior === "allow" ? "allowed-once" : decision.behavior === "answer" ? "answered" : "rejected";
         },
         hasSession: (threadId) => active.has(threadId),
         enginePid: (threadId) => (active.has(threadId) ? sessions.get(threadId)?.child.pid : undefined), forceStop: (threadId) => { const session = sessions.get(threadId); if (session) stopSession(session); },

@@ -26,7 +26,6 @@ export function mayReplay(failure: ResumeFailureClass): boolean {
 export interface RecoveryPromptInput {
   recoveryText: string | undefined;
   currentText: string;
-  failure: ResumeFailureClass;
 }
 
 export interface RecoveryPrompt {
@@ -35,7 +34,6 @@ export interface RecoveryPrompt {
 }
 
 export function recoveryPromptFor(input: RecoveryPromptInput): RecoveryPrompt {
-  if (!mayReplay(input.failure)) return { text: input.currentText, replayed: false };
   const replay = input.recoveryText?.trim();
   if (!replay || replay === input.currentText.trim()) return { text: input.currentText, replayed: false };
   return { text: replay, replayed: true };

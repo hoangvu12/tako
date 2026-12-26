@@ -1468,7 +1468,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             if (recoveredMissingSession || stopRequested || state.settled ||
                 !turn.recoveryText?.trim() || !(missingNativeCodexThread(error, cursor) || archivedNativeCodexThread(error, cursor)) || !mayReplay(failure)) throw error;
             recoveredMissingSession = true;
-            const rebuild = recoveryPromptFor({ recoveryText: turn.recoveryText, currentText: turn.text, failure });
+            const rebuild = recoveryPromptFor({ recoveryText: turn.recoveryText, currentText: turn.text });
             rebuiltFromReplay = rebuild.replayed;
             promptText = rebuild.text;
           }

@@ -44,7 +44,7 @@ export async function reopenOrRebuildPiSession(rpc: PiSessionRpc, turn: SendTurn
     if (saved && await reopened(rpc, saved)) return { ...session, opened: true, file: saved };
     if (saved && turn.compact) return session;
     if (saved) {
-      const recovery = recoveryPromptFor({ recoveryText: turn.recoveryText, currentText: turn.text, failure: "before-accept" });
+      const recovery = recoveryPromptFor({ recoveryText: turn.recoveryText, currentText: turn.text });
       session.textToSend = recovery.text;
       session.rebuilt = recovery.replayed;
     }
