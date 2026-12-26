@@ -32,7 +32,6 @@ const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
   "needs-input": "server.teammates.goal.needsInput",
   blocked: "server.teammates.goal.blocked",
   "limit-reached": "server.teammates.goal.limitReached",
-  paused: "server.teammates.goal.paused",
   stopped: "server.teammates.goal.stopped",
   failed: "server.teammates.goal.failed",
 };

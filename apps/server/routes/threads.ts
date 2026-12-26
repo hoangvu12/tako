@@ -3,9 +3,10 @@ import { basename, join } from "node:path";
 import { titledFileName } from "../../../packages/shared/file-name.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { linksPullRequest, pullRequestAddress, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
+import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits.ts";
 import type { Look } from "../pull-requests.ts";
 import {
-  ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, FILE_MAX_BYTES, IMAGE_MAX_BYTES, imageMimeOf,
+  ATTACHMENTS_DIR, attachmentStorageUsage, clearAttachments, deleteAttachment, extensionForMime, IMAGE_MAX_BYTES, imageMimeOf,
   parseAudioRange, readAttachment, saveFile, saveImageUpload, heifUploadAsPicture, refuseDamagedDocument, validateAttachmentUploadId, type SavedAttachment,
 } from "../attachments.ts";
 import { saysText } from "../delta-context.ts";

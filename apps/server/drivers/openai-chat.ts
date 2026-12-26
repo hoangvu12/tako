@@ -520,7 +520,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       let failedChange = false, okCalls = 0;
       const seenCalls = new Set<string>();
       const handOff = (why: string | undefined, reason: "cap") => {
-        const handoffPath = writeTurnHandoff({ threadId: turn.threadId, turnId, model, usage, hasUsage, failure: why, toolCalls: seenCalls.size, messages });
+        const handoffPath = writeTurnHandoff({ threadId: turn.threadId, turnId, model, ...(hasUsage ? { usage } : {}), failure: why, toolCalls: seenCalls.size, messages });
         if (handoffPath) emit({ ...base(turn.threadId, turnId), type: "cap.exhausted", handoffPath, reason });
       };
       let effectful = 0, toolsRan = 0, toolFailedEver = false, lastReply = "", cutContinues = 0;

@@ -279,7 +279,7 @@ export class RoutineManager {
       }) : [];
       this.runs = Array.isArray(disk.runs) ? disk.runs.map(loadRun) : []; this.malformedAttachments = attachmentsMalformed([...(disk.routines ?? []), ...(disk.runs ?? [])]);
       this.routineRequestReceipts = loadRequestReceipts(disk.routineRequestReceipts);
-      this.webhookRunReceipts = loadEventReceipts(disk.webhookRunReceipts, this.runs, this.now());
+      this.webhookRunReceipts = loadEventReceipts(disk.webhookRunReceipts);
       this.ownerNotices = loadOwnerNotices(disk.ownerNotices);
       if (typeof disk.startupLaunchId === "string") this.startupLaunchId = disk.startupLaunchId;
     } catch (error) {
@@ -1160,7 +1160,7 @@ export class RoutineManager {
     if (
       run.target === "room-goal" &&
       (
-        run.goalStatus === "needs-input" || run.goalStatus === "paused" ||
+        run.goalStatus === "needs-input" ||
         event.type === "turn.completed" || (event.type === "item.completed" && event.itemType === "assistant_text")
       )
     ) return null;
@@ -1271,8 +1271,8 @@ export class RoutineManager {
         safeDetail ||
           (status === "limit-reached" ? "The goal reached its turn limit" : "The goal is blocked"),
       );
-    } else if (status === "needs-input" || status === "paused") {
-      this.wait(run, safeDetail.slice(0, 500) || (status === "paused" ? "The goal is paused" : "The team needs your input"));
+    } else if (status === "needs-input") {
+      this.wait(run, safeDetail.slice(0, 500) || "The team needs your input");
       run.error = undefined;
       this.saveLater();
       this.emitRun(run);

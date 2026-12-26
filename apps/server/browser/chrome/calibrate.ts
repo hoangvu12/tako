@@ -117,7 +117,7 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
     throw error;
   });
   try {
-    const browser = new CdpConnection(chrome.transport, { firstId: 1 });
+    const browser = new CdpConnection(chrome.transport);
     const tab = await newTab(browser);
     await openOwnPage(tab, page.url, NAVIGATION_MS);
     const { result } = await tab.send<{ result: { value?: { userAgent: unknown; hints: Record<string, unknown> } } }>("Runtime.evaluate", { expression: IDENTITY_PROBE, awaitPromise: true, returnByValue: true }, { pageWorld: true });

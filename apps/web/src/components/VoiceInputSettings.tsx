@@ -6,8 +6,7 @@ import { putConfig } from "@/lib/sealed-send";
 import { serverListeningReady } from "@/lib/speech";
 import { voiceTestFailure } from "@/lib/voice-input/voice-test-failure";
 import { currentVoiceDevice, onPhoneVoice, phoneVoice } from "@/lib/voice-input/device";
-import { resolveEngine, systemEngineWhere, type KeyState, type VoiceDevice } from "@/lib/voice-input/engines";
-import { useVoiceKeys } from "@/lib/voice-input/keys";
+import { resolveEngine, systemEngineWhere, type VoiceDevice } from "@/lib/voice-input/engines";
 import { listenOnce } from "@/lib/voice-input/listen-once";
 import { setVoicePrefs, useVoicePrefs, type VoicePrefs } from "@/lib/voice-input/prefs";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
@@ -99,7 +98,7 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
 }
 
 /** Three seconds through the engine in use, the words it heard shown under the row. Runs only when pressed. */
-function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; keys: KeyState; device: VoiceDevice; serverListens: boolean }) {
+function TestRow({ prefs, device, serverListens }: { prefs: VoicePrefs; device: VoiceDevice; serverListens: boolean }) {
   const [listening, setListening] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: ReactNode } | null>(null);
   const running = useRef<AbortController | null>(null);
@@ -107,9 +106,9 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
 
   const run = async () => {
     if (running.current) return;
-    const engine = resolveEngine(prefs, device, keys, serverListens);
+    const engine = resolveEngine(device, serverListens);
     const where = systemEngineWhere(device);
-    const bridge = voiceBridgeFor(engine, prefs);
+    const bridge = voiceBridgeFor(engine);
     if (!bridge) {
       setResult({ ok: false, text: voiceTestFailure({ code: 2, reason: "recognizer-unavailable" }, engine, where) });
       return;
@@ -227,7 +226,6 @@ export function VoiceInputSettings() {
 function VoiceMainPage() {
   const device = useVoiceDevice();
   const prefs = useVoicePrefs();
-  const keys = useVoiceKeys();
   const serverListens = serverListeningReady(useStore().state.config);
   return (
     <VoiceHome>
@@ -236,7 +234,7 @@ function VoiceMainPage() {
           <SettingsGroup label={t("settings.voice.mic")} block="voice-microphone">
             <SettingsRows>
               <MicrophoneRow device={device} />
-              <TestRow prefs={prefs} keys={keys} device={device} serverListens={serverListens} />
+              <TestRow prefs={prefs} device={device} serverListens={serverListens} />
             </SettingsRows>
           </SettingsGroup>
           <SettingsGroup label={t("voice.services.dictation")} block="voice-cleanup">

@@ -35,10 +35,9 @@ export class CdpConnection {
   #nextId = 0;
   #closeReason: string | null = null;
 
-  constructor(transport: CdpTransport, { defaultTimeoutMs = 30_000, firstId = 0 }: { defaultTimeoutMs?: number; firstId?: number } = {}) {
+  constructor(transport: CdpTransport, { defaultTimeoutMs = 30_000 }: { defaultTimeoutMs?: number } = {}) {
     this.#transport = transport;
     this.#defaultTimeoutMs = defaultTimeoutMs;
-    this.#nextId = firstId;
     this.root = new CdpSession(this, null, "browser");
     transport.onMessage((text) => this.#receive(text));
     transport.onClose((reason) => this.#closed(reason));

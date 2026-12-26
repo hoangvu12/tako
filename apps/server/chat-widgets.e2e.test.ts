@@ -58,8 +58,6 @@ it("shows, replaces and answers a widget on a bot's own conversation, once per p
     expect(await card({ tool: "update_widget", widget_id: draft.messageId, widget: WIDGET_SAMPLES.routineForm }, 201, token)).toEqual({ messageId: draft.messageId });
     expect(await card({ tool: "update_widget", widget_id: "no-such-message", widget: WIDGET_SAMPLES.routineForm }, 404, token))
       .toEqual({ error: "No widget with that id in this conversation." });
-    expect(await card({ title: "Deploy now?", subtitle: "The build is green.", options: ["Yes", "No"] }, 403, token))
-      .toEqual({ error: "create_options_card is not enabled for this bot." });
     writeFileSync(gate, "finish");
     await settledTurn();
 

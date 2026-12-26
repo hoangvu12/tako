@@ -138,8 +138,6 @@ export const HELD_NOTE = {
   "approval.held.native": "The provider requires your approval for this action.",
   "approval.held.sandbox":
     "This loosens the AI's own safety limits, so only “Just do it” can approve it automatically.",
-  "approval.held.undeliveredFull": "“Just do it” couldn't deliver this approval.",
-  "approval.held.undelivered": "“Decide for me” couldn't answer this one.",
 } as const;
 
 export type HeldNoteKey = keyof typeof HELD_NOTE;

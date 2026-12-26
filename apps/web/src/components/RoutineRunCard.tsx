@@ -14,7 +14,6 @@ const GOAL_COPY = {
   "needs-input": { label: "routineRun.status.needsInput", tone: "text-warning" },
   blocked: { label: "routineRun.status.blocked", tone: "text-danger" },
   "limit-reached": { label: "routineRun.status.limitReached", tone: "text-warning" },
-  paused: { label: "routineRun.status.paused", tone: "text-warning" },
   stopped: { label: "routineRun.status.stopped", tone: "text-ink-secondary" },
   failed: { label: "routineRun.status.failed", tone: "text-danger" },
 } satisfies Record<

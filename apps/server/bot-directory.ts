@@ -1,4 +1,5 @@
 import { isRecord } from "../../packages/shared/json.ts";
+import { boundedText } from "./bounded-text.ts";
 import { parseJson } from "./schema.ts";
 import type { ProjectProfile } from "./project-scout.ts";
 
@@ -64,21 +65,7 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
   const oversized = () => new Error("The bot directory response is too large");
   const announced = Number(response.headers.get("content-length") ?? 0);
   if (announced > maxBytes) throw oversized();
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw oversized();
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
+  return boundedText(response, maxBytes, oversized);
 }
 
 export async function fetchBotDirectory(fetcher: typeof fetch = fetch): Promise<DirectoryBot[]> {

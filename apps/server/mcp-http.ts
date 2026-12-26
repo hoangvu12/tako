@@ -3,6 +3,7 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Readable } from "node:stream";
 
+import { boundedText } from "./bounded-text.ts";
 import type { RemoteMcpSpec } from "./contracts.ts";
 
 export type McpHttpFailure = "network" | "status" | "protocol";
@@ -149,24 +150,6 @@ async function readSse(
   }
 }
 
-async function readBounded(response: Response, maxBytes = MAX_REMOTE_MCP_BYTES): Promise<string> {
-  const reader = response.body?.getReader();
-  if (!reader) return "";
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return text + decoder.decode();
-    bytes += value.byteLength;
-    if (bytes > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new McpHttpError("protocol", "response too large");
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-}
-
 function drain(response: Response): void {
   void response.body?.cancel().catch(() => {});
 }
@@ -299,7 +282,7 @@ export class RemoteMcpClient {
     const response = await this.post(this.target.url, frame, signal);
     const type = (response.headers.get("content-type") ?? "").toLowerCase();
     if (type.startsWith("application/json")) {
-      const parsed = parseMessage(await readBounded(response, this.maxBytes));
+      const parsed = parseMessage(await boundedText(response, this.maxBytes, () => new McpHttpError("protocol", "response too large")));
       this.deliverNotifications(parsed);
       const message = (Array.isArray(parsed) ? parsed : parsed ? [parsed] : []).find((entry) => entry.id === id);
       if (!message) throw new McpHttpError("protocol", "response did not answer the request");

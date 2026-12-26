@@ -81,10 +81,6 @@ export function createPassedOn({ link, helpers, store, movedOut, ownsChat, fromO
     underWay.set(input.callId, { to, readFile });
     try {
       return await link().call(to, designCall, input, { timeoutMs: CALL_MS });
-    } catch (error) {
-      const holder = device(to);
-      if (holder && error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(409, `${holder.name} runs an older version of Tako that has no Designs. It has to be updated there first.`);
-      throw error;
     } finally {
       underWay.delete(input.callId);
     }
