@@ -7,7 +7,6 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join, resolve, win32 } from "node:path";
-import { processAlive } from "./browser-processes.ts";
 
 export const PARTS_FILE = "parts.json";
 const READY_FILE = ".ready";
@@ -60,6 +59,8 @@ export function readPartsManifest(env: NodeJS.ProcessEnv = process.env): PartsMa
 
 /** Shared by every workspace of this app (Start fresh keeps them): beside its user data, not in a workspace. */
 export function partsRoot(env: NodeJS.ProcessEnv = process.env): string | null {
+  const explicit = env.TAKO_PARTS_DIR?.trim();
+  if (explicit) return resolve(explicit);
   const userData = env.TAKO_USER_DATA?.trim();
   return userData ? join(resolve(userData), "parts") : null;
 }
@@ -77,7 +78,7 @@ export function partInstalled(root: string, part: PartSpec): boolean {
 let cached: { key: string; manifest: PartsManifest | null } | null = null;
 /** For lookups on request paths: what this app declares for `name`, and where it lives once here. */
 export function declaredPart(name: PartName, env: NodeJS.ProcessEnv = process.env): { part: PartSpec; root: string; directory: string; installed: boolean } | null {
-  const key = `${env.TAKO_RESOURCES_PATH ?? ""}\0${env.TAKO_USER_DATA ?? ""}`;
+  const key = `${env.TAKO_RESOURCES_PATH ?? ""}\0${env.TAKO_PARTS_DIR ?? ""}\0${env.TAKO_USER_DATA ?? ""}`;
   if (cached?.key !== key) {
     let manifest: PartsManifest | null = null;
     try { manifest = readPartsManifest(env); } catch (error) { console.warn(`app parts: ${(error as Error).message}`); }
@@ -173,6 +174,7 @@ async function fetchPart(part: PartSpec, options: {
   signal: AbortSignal;
   alive: () => void;
   onProgress?: (progress: PartProgress) => void;
+  url?: string;
 }): Promise<string> {
   const directory = join(options.root, DOWNLOADS);
   await mkdir(directory, { recursive: true });
@@ -232,9 +234,9 @@ const run: Run = (file, args) => new Promise((done) => {
 });
 
 /** ditto keeps the signatures' extended attributes and the vendor's symlinks; Windows has bsdtar, Linux unzip. */
-export function extractCommand(archive: string, into: string, platform: NodeJS.Platform) {
+export function extractCommand(archive: string, into: string, platform: NodeJS.Platform = process.platform, systemRoot = process.env.SystemRoot ?? "C:\\Windows") {
   if (platform === "darwin") return { file: "/usr/bin/ditto", args: ["-x", "-k", archive, into] };
-  if (platform === "win32") return { file: win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"), args: ["-xf", archive, "-C", into] };
+  if (platform === "win32") return { file: win32.join(systemRoot, "System32", "tar.exe"), args: ["-xf", archive, "-C", into] };
   return { file: "unzip", args: ["-q", archive, "-d", into] };
 }
 
@@ -274,18 +276,20 @@ export async function verifyMacSignatures(directory: string, teamId: string | nu
 export async function installPart(part: PartSpec, archive: string, options: {
   root: string;
   platform?: NodeJS.Platform;
+  exec?: Run;
   check?: (directory: string) => void | Promise<void>;
 }): Promise<string> {
   const platform = options.platform ?? process.platform;
+  const exec = options.exec ?? run;
   const parent = join(options.root, part.name);
   await mkdir(parent, { recursive: true });
   const scratch = await mkdtemp(join(parent, ".unpack-"));
   const destination = partDirectory(options.root, part);
   try {
     const command = extractCommand(archive, scratch, platform);
-    const result = await run(command.file, command.args);
+    const result = await exec(command.file, command.args);
     if (result.code !== 0) throw new Error(`the ${part.name} part did not unpack: ${result.output.trim().split("\n").slice(-1)[0] ?? result.code}`);
-    if (platform === "darwin") await verifyMacSignatures(scratch, part.teamId);
+    if (platform === "darwin") await verifyMacSignatures(scratch, part.teamId, exec);
     await options.check?.(scratch);
     await writeFile(join(scratch, READY_FILE), `${part.id}\n`);
     if (existsSync(destination)) {
@@ -333,6 +337,7 @@ export function createPartsDownloader(options: {
   root: string;
   platform?: NodeJS.Platform;
   fetchImpl?: typeof fetch;
+  exec?: Run;
   check?: (part: PartSpec, directory: string) => void | Promise<void>;
   onChange?: (name: PartName, state: PartState) => void;
   log?: (line: string) => void;
@@ -377,7 +382,7 @@ export function createPartsDownloader(options: {
             onProgress: (progress) => { lock.touch(); last = progress; set(part.name, progress); },
           });
           directory = await installPart(part, archive, {
-            root: options.root, platform: options.platform,
+            root: options.root, platform: options.platform, exec: options.exec,
             check: options.check ? (dir) => options.check!(part, dir) : undefined,
           });
         } finally { await lock.release(); }
