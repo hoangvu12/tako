@@ -441,6 +441,7 @@ describe("harness HTTP API", () => {
 
       const stoppedTask = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Stopped parked wait" })).body.task;
       stoppedThreadId = stoppedTask.threadId;
+      expect((await isolatedApi("PATCH", `/api/bots/${botId}/tasks/${stoppedThreadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "park then stop this direct task", threadId: stoppedThreadId })).status).toBe(202);
       await expect.poll(async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === stoppedThreadId)?.activity,
