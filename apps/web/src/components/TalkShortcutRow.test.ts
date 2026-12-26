@@ -98,7 +98,6 @@ describe("TalkShortcutRow", () => {
     await show();
     bridge.set.mockImplementationOnce(() => new Promise<TalkShortcutState>((resolve) => { finish = resolve; }));
     await click(toggle());
-    // the switch shows the new position at once and stays live, but a second press waits for the first change
     expect(toggle().getAttribute("aria-checked")).toBe("false");
     expect(toggle().getAttribute("aria-busy")).toBe("true");
     await click(toggle());

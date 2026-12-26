@@ -10,7 +10,7 @@ import { Icon } from "../Icon";
 import { OfflineLine, OffWhen, OffWhileOffline } from "../OfflineDevice";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { TabBoundary } from "./TabBoundary";
-import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
+import { panelTabs, phoneApp } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
 import { feel, phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import { closesOnBack } from "@/mobile/Sheet";
@@ -34,8 +34,6 @@ function initialTarget(section: BotSettingsSection | null, link: PanelLink | nul
   return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };
 }
 
-const READ_OFFLINE: ReadonlySet<SimplePageId> = new Set(["routines", "threads"]);
-
 interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
 const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
@@ -44,7 +42,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
-  /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
   onClose: () => void;
 }) {
@@ -61,7 +58,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   });
   const [anchor, setAnchor] = useState<string | null>(() => (left ? null : initialTarget(linkedSection, link).anchor ?? null));
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingInstructions, setEditingInstructions] = useState(() => !left && Boolean(initialTarget(linkedSection, link).editInstructions));
   const bodyRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const page = stack.at(-1) ?? null;
@@ -74,10 +70,8 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     setStack(target.page ? [target.page] : []);
     setAnchor(target.anchor ?? null);
     setEditorOpen(false);
-    setEditingInstructions(Boolean(target.editInstructions));
     scrollTop();
   };
-  // only a tab picked from the tabs swaps in; coming back from a page, the list is simply there under the wipe
   const [tabSwapped, setTabSwapped] = useState(false);
   const openTab = (next: PanelTab) => {
     wakeSystemControls();
@@ -85,17 +79,14 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     setTabSwapped(true);
   };
   const openPage = (next: SimplePageId) => {
-    if (next === "settings") return go({ tab: "advanced" });
     wakeSystemControls();
     setStack((current) => [...current, next]);
     setEditorOpen(false);
-    setEditingInstructions(false);
     scrollTop();
   };
   const closeEditor = useCallback(() => {
     setEditorOpen(false);
     wakeSystemControls();
-    // The card held focus: hand it back to the avatar that opened it, before the card goes, not to the page body.
     editorRef.current?.querySelector<HTMLElement>("[data-panel-avatar]")?.focus();
   }, []);
   const phone = phoneApp();
@@ -107,7 +98,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     scrollTop();
   };
 
-  // A new link re-runs this even when it names the section already linked, so a repeated link lands there again.
   const followed = useRef(left);
   useEffect(() => {
     if (followed.current?.section === linkedSection && followed.current.link === link) return;
@@ -150,10 +140,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
-    const target = event.target as Partial<Element> | null;
-    const inDialog = typeof target?.closest === "function" ? target.closest('[role="dialog"], [role="alertdialog"]') : null;
-    // A dialog of its own (one this panel opened, perhaps portaled) owns its Escape; the settings dialog this panel
-    // sits in, and the avatar editor, do not.
+    const inDialog = (event.target as Element).closest('[role="dialog"], [role="alertdialog"]');
     const ownDialog = inDialog && !inDialog.contains(event.currentTarget) && inDialog !== editorRef.current && !editorRef.current?.contains(inDialog);
     if (ownDialog) return;
     if (editorOpen) closeEditor();
@@ -165,7 +152,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const backLabel = stack.length > 1 ? t(PAGES[stack[stack.length - 2]!].title, { name: bot.name }) : t(TAB_LABEL[tab]);
 
-  // a deeper page pushes in from the right, a shallower one slides back: Grok's wipe navigation
   const depth = stack.length;
   const nav = useRef({ depth, direction: 1 });
   if (nav.current.depth !== depth) nav.current = { depth, direction: depth > nav.current.depth ? 1 : -1 };
@@ -182,8 +168,8 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const tabContent = (
     <OffWhen off={bot.deviceOffline && tab !== "details"}>
-      {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
-      {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
+      {tab === "details" && <PanelDetailsTab bot={bot} />}
+      {tab === "computer" && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
       {tab === "designs" && <PanelDesignsTab bot={bot} />}
       {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
     </OffWhen>
@@ -206,7 +192,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
             editorOpen && (
               <>
                 <div className="fixed inset-0 z-20" aria-hidden="true" data-panel-scrim onClick={closeEditor} />
-                <PanelAvatarEditor bot={bot} activeState={derived.activeState} onPatch={derived.patch} onClose={closeEditor} />
+                <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
               </>
             )
           ) : (
@@ -232,7 +218,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
                   animate={{ opacity: 1, scale: 1, y: 0, transition: AVATAR_POP_IN }}
                   exit={{ opacity: 0, scale: 0.96, y: -6, pointerEvents: "none", transition: AVATAR_POP_OUT }}
                 >
-                  <PanelAvatarEditor bot={bot} activeState={derived.activeState} onPatch={derived.patch} onClose={closeEditor} />
+                  <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -297,20 +283,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
           {t(PAGES[page].title, { name: bot.name })}
         </span>
       </div>
-      {PAGES[page].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[page].intro, { name: bot.name })}</p>}
-      <OfflineLine name={bot.name} />
-      <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(page)}>
-        <div className="flex flex-col gap-3">
-          <PanelPageBody
-            page={page}
-            bot={bot}
-            derived={derived}
-            onOpen={openPage}
-            editingInstructions={editingInstructions}
-            onEditInstructions={setEditingInstructions}
-          />
-        </div>
-      </OffWhen>
+      {pageBody(page, bot, openPage)}
     </div>
   );
 
@@ -360,11 +333,8 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
               stack={stack}
               index={0}
               bot={bot}
-              derived={derived}
               onOpen={openPage}
               onPopTo={popTo}
-              editingInstructions={editingInstructions}
-              onEditInstructions={setEditingInstructions}
             />
           </>
         ) : reduced ? view(page === null ? tabsView : pageView) : (
@@ -377,15 +347,23 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   );
 }
 
-function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingInstructions, onEditInstructions }: {
+function pageBody(page: SimplePageId, bot: Bot, onOpen: (next: SimplePageId) => void) {
+  return (
+    <>
+      <OfflineLine name={bot.name} />
+      <OffWhen off={bot.deviceOffline && page !== "routines"}>
+        <div className="flex flex-col gap-3"><PanelPageBody page={page} bot={bot} onOpen={onOpen} /></div>
+      </OffWhen>
+    </>
+  );
+}
+
+function PhonePanelStack({ stack, index, bot, onOpen, onPopTo }: {
   stack: readonly SimplePageId[];
   index: number;
   bot: Bot;
-  derived: ReturnType<typeof useBotSettingsDerived>;
   onOpen: (next: SimplePageId) => void;
   onPopTo: (depth: number) => void;
-  editingInstructions: boolean;
-  onEditInstructions: (open: boolean) => void;
 }) {
   const current = stack[index] ?? null;
   const lastRef = useRef<SimplePageId | null>(null);
@@ -402,31 +380,15 @@ function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingI
     >
       <div {...botAccentScope(bot.color)} className="contents">
         <div data-panel-page-view={shown} className="px-4 pb-8 pt-2">
-          {PAGES[shown].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[shown].intro, { name: bot.name })}</p>}
-          <OfflineLine name={bot.name} />
-          <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(shown)}>
-            <div className="flex flex-col gap-3">
-              <PanelPageBody
-                page={shown}
-                bot={bot}
-                derived={derived}
-                onOpen={onOpen}
-                editingInstructions={editingInstructions}
-                onEditInstructions={onEditInstructions}
-              />
-            </div>
-          </OffWhen>
+          {pageBody(shown, bot, onOpen)}
         </div>
       </div>
       <PhonePanelStack
         stack={stack}
         index={index + 1}
         bot={bot}
-        derived={derived}
         onOpen={onOpen}
         onPopTo={onPopTo}
-        editingInstructions={editingInstructions}
-        onEditInstructions={onEditInstructions}
       />
     </SheetPush>
   );

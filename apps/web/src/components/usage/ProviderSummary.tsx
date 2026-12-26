@@ -19,7 +19,6 @@ const DRIVER_MARK: Record<EngineLimit["driver"], string> = {
   opencode: "opencodeGo",
 };
 
-/** "2d 4h", "3h 10m" or "12m" until a reset; null once it has passed or is unknown. */
 export function resetDistance(at: number | null, now: number): string | null {
   if (at === null || at <= now) return null;
   const minutes = Math.max(1, Math.floor((at - now) / 60_000));
@@ -29,7 +28,6 @@ export function resetDistance(at: number | null, now: number): string | null {
   return `${mins}m`;
 }
 
-/** A slim meter: neutral ink all the way, red only once the window is at its limit. */
 function Meter({ percent, out, label }: { percent: number; out: boolean; label: string }) {
   const reduce = useReducedMotion();
   const share = Math.min(100, Math.max(0, percent)) / 100;
@@ -51,18 +49,18 @@ function Share({ label, row, display }: { label: string; row: UsageRow; display:
   );
 }
 
-function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number; display: UsageDisplay }) {
+function ProviderCell({ limit, display }: { limit: EngineLimit; display: UsageDisplay }) {
   const rows = usageRows(limit);
   const lead = rows.find((row) => row.window === limit.window) ?? rows[0];
   if (!lead) return null;
   const rest = rows.filter((row) => row !== lead);
   const out = lead.tone === "out";
   const share = rowShare(lead, display);
-  const when = resetDistance(lead.resetsAt, now);
+  const when = resetDistance(lead.resetsAt, Date.now());
   return (
     <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-[9px] px-[var(--row-x,10px)] py-2.5">
       <div className="flex min-w-0 items-center gap-2">
-        <ProviderMark driverKind={DRIVER_MARK[limit.driver] ?? limit.driver} size={15} className="shrink-0" />
+        <ProviderMark driverKind={DRIVER_MARK[limit.driver]} size={15} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-ink">{limit.name}</span>
         <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{windowLabel(lead.window)}</span>
       </div>
@@ -89,14 +87,13 @@ function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number
   );
 }
 
-/** Each signed-in AI plan at a glance: its mark, the share of its deciding window used or left, when that resets. */
-export function ProviderSummary({ limits, now = Date.now() }: { limits: readonly EngineLimit[]; now?: number }) {
+export function ProviderSummary({ limits }: { limits: readonly EngineLimit[] }) {
   const display = useUsageDisplay();
   if (!limits.length) return null;
   return (
     <RowsCard label={t("usage.summary.title")} footnote={t("settings.usage.footnote")} data-settings-block="usage">
       <div data-usage-cards="" className={cn("grid gap-1", limits.length > 1 && "sm:grid-cols-2")}>
-        {limits.map((limit) => <ProviderCell key={limit.engine} limit={limit} now={now} display={display} />)}
+        {limits.map((limit) => <ProviderCell key={limit.engine} limit={limit} display={display} />)}
       </div>
     </RowsCard>
   );

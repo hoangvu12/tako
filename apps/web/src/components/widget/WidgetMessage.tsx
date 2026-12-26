@@ -7,6 +7,7 @@ import { phoneAppEnabled } from "@/lib/feature-flags";
 import { resolvedThreadTarget } from "@/lib/thread-target";
 import { openThread } from "@/state/thread-navigation";
 import { cn } from "@/lib/cn";
+import { randomUuid } from "@/lib/random-uuid";
 import { t } from "@/lib/i18n";
 import {
   PHONE_PAIRING_ACTION, widgetActions, widgetChoiceRuns, widgetFields, widgetInitialValues, widgetScope, widgetString, type WidgetField, type WidgetNode, type WidgetOther, type WidgetPayload,
@@ -18,10 +19,9 @@ import { plainBotBubble } from "../chat-bubble";
 import { WidgetBody } from "./WidgetBody";
 import { WIDGET_COMPACT_BELOW, widgetActionUrl, widgetThreadTarget, WidgetButton, WidgetFormProvider, WidgetGlyph, type WidgetForm } from "./WidgetControls";
 import { kids } from "./widget-style";
-import { newWidgetSendId, sendWidgetAction, type WidgetSendResult } from "./widget-send";
+import { sendWidgetAction, type WidgetSendResult } from "./widget-send";
 
 const WIDTH: Record<string, string> = { sm: "max-w-[360px]", md: "max-w-[440px]", lg: "max-w-[560px]", full: "max-w-[560px]" };
-/** Grok's card frame, the question card's: 24px corners, its 0.5px ring and the light skin's lift. */
 const SURFACE = `w-full overflow-hidden rounded-[24px] transition-opacity ${ASK_CARD_RING} ${ASK_CARD_LIFT}`;
 const SENT_MS = 1600;
 
@@ -39,12 +39,11 @@ function isEmpty(field: WidgetField, values: WidgetValues, other: WidgetOther): 
 
 export function WidgetMessage({ botId, threadId, message }: { botId: string; threadId?: string; message: Message }) {
   const payload = message.widget;
-  if (!payload?.root || typeof payload.root !== "object" || typeof payload.root.type !== "string") {
+  if (!payload?.root) {
     return message.text
       ? <div data-chat-bubble="simple" className={plainBotBubble()}>{message.text}</div>
       : null;
   }
-  // Replacing a widget renumbers node ids, so a new revision remounts the card.
   return <WidgetCard key={payload.rev ?? 0} botId={botId} threadId={threadId} messageId={message.id} payload={payload} />;
 }
 
@@ -53,10 +52,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const { state, dispatch, flushBotPatches } = useStore();
   const botColor = state.bots?.find((candidate) => candidate.id === botId)?.color;
   const [settledHere, setSettledHere] = useState<WidgetSettled>();
-  /**
-   * Once the row has spoken since this card's last press, only the row decides, whichever of the patch frame and the
-   * POST answer lands first.
-   */
   const [rowSpoke, setRowSpoke] = useState(false);
   if (payload.settled !== undefined && !rowSpoke) setRowSpoke(true);
   const settled = payload.settled ?? (rowSpoke ? undefined : settledHere);
@@ -72,7 +67,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       if (width > 0) setCompact(width < WIDGET_COMPACT_BELOW);
     };
     measure();
-    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
@@ -84,20 +78,11 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   const [problem, setProblem] = useState<{ text: string; field?: string }>();
   const [details, setDetails] = useState(false);
   const [imagesAllowed, setImagesAllowed] = useState(false);
-  /** A press that got no answer goes again under the same sendId, so the server counts it once. */
   const retry = useRef<{ key: string; sendId: string }>(undefined);
   const answering = useRef(false);
-  /** Set as the send starts, not on the next render: two presses in one tick are one press. */
   const sendingNow = useRef(false);
-  const mounted = useRef(true);
   const sentTimer = useRef<number>(undefined);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(sentTimer.current);
-    };
-  }, []);
+  useEffect(() => () => window.clearTimeout(sentTimer.current), []);
   useEffect(() => {
     if (!isSettled) return;
     setPending(undefined);
@@ -141,7 +126,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       if (typed.length) sendingOther = Object.fromEntries(typed.map((field) => [field.name, other[field.name]!]));
     }
     const key = `${ref}\n${JSON.stringify(sending ?? null)}\n${JSON.stringify(sendingOther ?? null)}`;
-    const sendId = retry.current?.key === key ? retry.current.sendId : newWidgetSendId();
+    const sendId = retry.current?.key === key ? retry.current.sendId : randomUuid();
     retry.current = { key, sendId };
     sendingNow.current = true;
     answering.current = entry.tone !== undefined;
@@ -150,12 +135,9 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
     setProblem(undefined);
     setSent(undefined);
     setPending(ref);
-    // Pending bot settings save before the press starts a turn; if that save fails, nothing is posted.
-    const saved: Promise<unknown> = Promise.resolve().then(() => flushBotPatches(botId));
     const unsaved = (): WidgetSendResult => ({ ok: false, refused: false });
-    void saved.then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
+    void flushBotPatches(botId).then(() => sendWidgetAction({ botId, threadId, messageId, ref, rev: payload.rev ?? 0, values: sending, other: sendingOther, sendId }), unsaved).then((result) => {
       sendingNow.current = false;
-      if (!mounted.current) return;
       if (!result.ok) {
         if (result.refused) retry.current = undefined;
         answering.current = false;
@@ -171,7 +153,7 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       setPending(undefined);
       setSent(ref);
       window.clearTimeout(sentTimer.current);
-      sentTimer.current = window.setTimeout(() => mounted.current && setSent(undefined), SENT_MS);
+      sentTimer.current = window.setTimeout(() => setSent(undefined), SENT_MS);
     });
   };
 
@@ -269,7 +251,6 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
   if (!settled) return card;
   const run = choices.get(settled.ref);
   if (run) {
-    // grok keeps an answered pick-one in place: its title greys and only the picked option stays
     return <AnsweredQuestion question={title ?? caption ?? name} answer={settled.label} letter={choiceLetter(run.indexOf(settled.ref))} color={botColor} own={false} />;
   }
   const detailsId = `${uid}-details`;

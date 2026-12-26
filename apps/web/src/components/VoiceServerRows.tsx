@@ -1,5 +1,3 @@
-// Settings > Voice rows that belong to the server the bots run on, not this device: what a call says while a bot
-// works, and whether the bots have a voice at all.
 import { useEffect, useId, useState } from "react";
 import { ExternalLink } from "../icons";
 import { SPOKEN_PROGRESS, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
@@ -24,12 +22,10 @@ const VOICE_KEYS: Partial<Record<NonNullable<VoiceStatus["provider"]>, KeyId>> =
   elevenlabs: "elevenlabs", fish: "fishAudio", gemini: "geminiTts", deepgram: "deepgram", cartesia: "cartesia", openai: "openai", xai: "xai",
 };
 
-/** True when the bots' server cannot speak at all: no key for its voice service, and no computer voice standing in. */
 export function botsHaveNoVoice(tts: ConfigStatus["tts"]): tts is VoiceStatus {
   return Boolean(tts && !tts.configured && !tts.standIn);
 }
 
-/** The key that gives the bots a voice: the one their service needs, else ElevenLabs, which the server then switches to. */
 export function botVoiceKey(tts: VoiceStatus): { id: KeyId; switchTo?: "elevenlabs" } {
   const id = tts.provider ? VOICE_KEYS[tts.provider] : "elevenlabs";
   return id ? { id } : { id: "elevenlabs", switchTo: "elevenlabs" };
@@ -45,10 +41,10 @@ export function SpokenProgressRow() {
   // an older server keeps no such setting, and its calls speak the human lines
   if (stored === undefined) return null;
   const save = async (value: string) => {
-    setPending(spokenProgressOf(value));
+    setPending(value);
     setError("");
     try {
-      const config: ConfigStatus = await api("/api/config", { method: "PATCH", body: JSON.stringify({ spokenProgress: spokenProgressOf(value) }) });
+      const config: ConfigStatus = await api("/api/config", { method: "PATCH", body: JSON.stringify({ spokenProgress: value }) });
       dispatch({ type: "configStatus", config });
     } catch (cause) {
       setPending(null);
@@ -71,12 +67,6 @@ export function SpokenProgressRow() {
 const INPUT = cn(textFieldCls, "min-w-[min(100%,12rem)] flex-1 font-mono text-[12px] placeholder:font-sans");
 const LINK = "ms-2.5 inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
-function useCallsSpeakWithoutKey(): boolean {
-  const builtInVoice = useLocalVoiceCall();
-  const deviceVoice = useDeviceVoiceAvailable();
-  return builtInVoice !== false || deviceVoice;
-}
-
 export function BotVoiceNotice() {
   const { state, dispatch } = useStore();
   const id = useId();
@@ -85,8 +75,9 @@ export function BotVoiceNotice() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const callsSpeakWithoutKey = useCallsSpeakWithoutKey();
-  if (!botsHaveNoVoice(tts) || callsSpeakWithoutKey) return null;
+  const builtInVoice = useLocalVoiceCall();
+  const deviceVoice = useDeviceVoiceAvailable();
+  if (!botsHaveNoVoice(tts) || builtInVoice !== false || deviceVoice) return null;
   const need = botVoiceKey(tts);
   const entry = keyEntry(need.id);
   const target = entry.target!;

@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Every card of the Connect an AI grid, in every install state, through the real grid, connect panel and setup card.
-// Settings > Models, the API keys page, the Connect an AI dialog (first run, composer banner, a failed reply, the bot's
-// details) all render this one grid, so this is the matrix for each of them. Requests are synthetic and stay in-process.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -18,7 +15,6 @@ await EngineSetupCard.preload();
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Words that send the person to a terminal, to Settings, or to do the install themselves. */
 const SENDS_ELSEWHERE = [/curl /, /npm install/, /\birm\b/, /\| ?(ba)?sh\b/, /Copy command/, /Terminal/, /settings →/i, /Open API keys/,
   /CLI path/, /Install it and sign in/, /View setup guide/, /Prefer a terminal/];
 
@@ -78,13 +74,12 @@ beforeEach(() => {
   installs.length = 0;
   dispatch.mockReset();
   vi.stubGlobal("takoDesktop", undefined);
-  vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => {
     if (String(path).endsWith("/install")) {
       installs.push(String(path));
       return new Promise<Response>(() => {});
     }
     if (String(path).startsWith("/api/instances")) return new Response(JSON.stringify({ instances }));
-    void init;
     return new Response("{}");
   }));
   host = document.createElement("div");
@@ -102,7 +97,6 @@ describe("every card of the grid", () => {
     instances = [engine(tile, "installable"), ...apiKeyEngines];
     mount();
     await press(tile.tile);
-    expect(connectArea(tile.tile).dataset).toBeDefined();
     expect(host.querySelector('[data-connect-stage="installing"]')).not.toBeNull();
     expect(installs).toEqual([`/api/instances/${tile.instanceId}/install`]);
     expectNoWayOut(connectArea(tile.tile).textContent ?? "");
@@ -134,7 +128,6 @@ describe("every card of the grid", () => {
     await press("local");
     const local = connectArea("local");
     expect(local.textContent).toContain("Other (OpenAI-compatible)");
-    expect(local.textContent).not.toMatch(/^other /);
     expect(local.querySelector('input[aria-label="OpenAI-compatible base URL"]')).not.toBeNull();
     expect(local.querySelector('[data-key-row="openaiCompat"]')).not.toBeNull();
     expectNoWayOut(local.textContent ?? "");

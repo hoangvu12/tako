@@ -28,7 +28,6 @@ describe("the send morph", () => {
     const { bubble, children } = morphFrames(base);
     const [bx, by, sx, sy] = translate(bubble[0]!.transform);
     const [kx, ky, ks] = translate(children[0]![0]!.transform);
-    // the child's screen corner: the bubble's corner plus its scaled local place
     expect(base.to.x + bx! + sx! * (base.children[0]!.x + kx!)).toBeCloseTo(base.textFrom.x, 3);
     expect(base.to.y + by! + sy! * (base.children[0]!.y + ky!)).toBeCloseTo(base.textFrom.y, 3);
     expect(sx! * ks!).toBeCloseTo(1, 5);
@@ -49,7 +48,6 @@ describe("the send morph", () => {
   });
 
   it("takes the glide out on the list's own clock, not the words': at every frame the column is where its spring has it", () => {
-    // the words ease in slowly while the list is nearly home already, as a send's rise and rows springs do at 150ms
     const slow = (t: number) => t * t, quick = (t: number) => Math.sqrt(t);
     const still = morphFrames({ ...base, ease: slow }).bubble;
     const gliding = morphFrames({ ...base, glide: 60, ease: slow, glideEase: quick }).bubble;
@@ -65,7 +63,6 @@ describe("the send morph", () => {
     const [, , sx, sy] = translate(bubble[0]!.transform);
     const radius = String(bubble[0]!.borderRadius);
     const [across, down] = radius.split(" / ").map((part) => part.split(" ").map(parseFloat));
-    // the pill's corner, half its height, undone by each axis's scale
     expect(across![0]! * sx!).toBeCloseTo(20, 2);
     expect(down![0]! * sy!).toBeCloseTo(20, 2);
   });

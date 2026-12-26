@@ -2,12 +2,11 @@ import type { AppSettingsSection } from "@/state/store";
 import { en, type LocaleKey } from "@/locales";
 import { activeLocale, t, tOptional } from "@/lib/i18n";
 import { SETTINGS_PANES, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
-import type { SimplePageId } from "./bot-panel/page-registry";
+import type { PageId } from "./bot-panel/page-registry";
 import type { IconName } from "./Icon";
 
 export type SettingsTarget = SettingsPane | AdvancedPage | AppSettingsSection;
 
-/** A search row that opens Settings where something lives: a pane by its rail name, or a setting by its row name. */
 export type SettingsCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; target: SettingsTarget };
 
 type SettingRow = { id: string; titleKey: LocaleKey; paneKey: LocaleKey; icon: IconName; target: SettingsTarget };
@@ -21,10 +20,9 @@ const SETTING_ROWS: readonly SettingRow[] = [
 ];
 const POINT_ROW: SettingRow = { id: "point", titleKey: "settings.point.title", paneKey: "settings.section.general", icon: "window-pointer-arrow", target: "general" };
 
-/** A search row that opens the open bot's side panel on one of its pages. */
-export type BotPageCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; page: SimplePageId };
+export type BotPageCommand = { id: string; name: string; detail: string; also?: string; icon: IconName; page: PageId };
 
-type BotPageRow = { page: SimplePageId; titleKey: LocaleKey; icon: IconName };
+type BotPageRow = { page: PageId; titleKey: LocaleKey; icon: IconName };
 
 const BOT_PAGE_ROWS: readonly BotPageRow[] = [
   { page: "routines", titleKey: "botPanel.ui.botSettingsSimpleRoutines", icon: "alarm-clock" },
@@ -32,8 +30,6 @@ const BOT_PAGE_ROWS: readonly BotPageRow[] = [
   { page: "library", titleKey: "botPanel.tab.library", icon: "book" },
 ];
 
-/** Other words people search for a pane or setting with: the active language's, and in another language the English
- * name and words as well, since people type either. */
 function searchWords(id: string, englishName: string): string | undefined {
   const key = `palette.also.${id}` as LocaleKey;
   const local = tOptional(key);

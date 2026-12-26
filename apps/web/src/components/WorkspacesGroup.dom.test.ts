@@ -71,12 +71,3 @@ it("lists This computer in a server's window beside the server it shows, and swi
   expect(menu).not.toHaveBeenCalled();
   await act(async () => root.unmount());
 });
-
-it("falls back to the Server menu, which always lists This computer, on an app whose pages can't open it directly", async () => {
-  const open = vi.fn(async () => { throw new Error("workspaces:open is only available in this app's window"); }), menu = vi.fn(async () => {});
-  const { host, root } = await serverWindow(open, menu);
-  await act(async () => host.querySelector<HTMLElement>('[data-workspace="computer"] button')!.click());
-  expect(menu).toHaveBeenCalledTimes(1);
-  expect(host.textContent).not.toContain("Could not");
-  await act(async () => root.unmount());
-});

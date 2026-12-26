@@ -1,12 +1,8 @@
-// Settings > Voice: which recognizer hears the person on this device, its key or program, the language, the microphone,
-// a short test, and the optional clean-up. Everything here is this device's own (prefs.ts, keys.ts), but for the rows
-// about the bots' server (VoiceServerRows.tsx); the desktop and web
-// Settings pane and the phone's settings sheet both draw this.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, CircleAlert, ExternalLink } from "../icons";
 import { VOICE_PROVIDERS, VOICE_PROVIDER_INFO, type VoiceProvider } from "../../../desktop/voice-catalog.mjs";
 import { openExternalLink } from "@/lib/app-links";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
 import { serverListeningReady } from "@/lib/speech";
@@ -27,7 +23,7 @@ import { SteadyLabel } from "./ui/SteadyLabel";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "./SettingsSelect";
-import { hearModelLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
+import { hearModelLabel, languageLabel, VoiceLocalModelRow } from "./VoiceLocalModelRow";
 import { BotVoiceNotice, SpokenProgressRow } from "./VoiceServerRows";
 
 type Engine = VoicePrefs["engine"];
@@ -49,8 +45,6 @@ export const VOICE_LANGUAGES = [
 
 const FIRST_SERVICES: ReadonlySet<VoiceProvider> = new Set(["local", "elevenlabs", "openai", "groq"]);
 
-/** The built-in recognizer, named for this device, then every service that can run here (and the chosen one, so the
- * menu always shows what is picked). */
 export function engineOptions(device: VoiceDevice, current: Engine): SettingsSelectOption[] {
   const services = VOICE_PROVIDERS.filter((provider) => providerRunsOn(provider, device) || provider === current);
   return [
@@ -62,13 +56,11 @@ export function engineOptions(device: VoiceDevice, current: Engine): SettingsSel
 export function engineNote(engine: ResolvedEngine, prefs: Pick<VoicePrefs, "engine">, device: VoiceDevice): string | null {
   if (engine.kind === "none") return t(device.providers ? "settings.voice.noRecognizer" : "settings.voice.noneHere");
   if (device.kind === "browser") return t("settings.voice.browserNote");
-  // a bare remote page has no speech services: say so even when the menu already shows the built-in one
   if (device.kind === "desktop" && !device.providers) return t("settings.voice.remoteNote");
   if (engine.kind !== "system" || prefs.engine === "system" || !engine.fellBack) return null;
   return t(engine.fellBack === "not-set-up" ? "settings.voice.fellBack" : "settings.voice.notHere", { service: VOICE_PROVIDER_INFO[prefs.engine].name });
 }
 
-/** The AI connections that can write a one-off line: available, able to write in the background, not blocked by policy. */
 export function cleanupConnections(instances: readonly InstanceInfo[]): InstanceInfo[] {
   return instances.filter((instance) => instance.snapshot.state === "available" && instance.capabilities?.backgroundText !== false);
 }
@@ -84,15 +76,6 @@ export function micStateFrom(raw: string | undefined): MicState {
   return "unknown";
 }
 
-function languageLabel(tag: string): string {
-  try {
-    return new Intl.DisplayNames([activeLocale()], { type: "language" }).of(tag) ?? tag;
-  } catch {
-    return tag;
-  }
-}
-
-/** The device voice runs on, read again when the desktop's capabilities arrive and when the phone registers itself. */
 function useVoiceDevice(): VoiceDevice {
   useDesktopCapabilities();
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
@@ -107,10 +90,10 @@ function useMicPermission(): { state: MicState | null; refresh: () => void } {
   useEffect(() => {
     let live = true;
     let status: PermissionStatus | null = null;
-    const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
-    if (!phoneVoice() && typeof desktop?.permStatus === "function") {
+    const desktop = window.takoDesktop;
+    if (!phoneVoice() && desktop) {
       desktop.permStatus().then((found) => { if (live) setState(micStateFrom(found.mic)); }, () => { if (live) setState("unknown"); });
-    } else if (typeof navigator !== "undefined" && navigator.permissions?.query) {
+    } else if (navigator.permissions?.query) {
       navigator.permissions.query({ name: "microphone" as PermissionName }).then((found) => {
         if (!live) return;
         status = found;
@@ -144,14 +127,13 @@ function Problem({ children }: { children: ReactNode }) {
   );
 }
 
-/** A path, an address or a model name: kept as typed, saved when the field is left or Enter is pressed. */
 function TextField({ title, hint, value, placeholder, mono = false, inputMode, onCommit, action }: {
   title: string;
   hint?: string;
   value: string;
   placeholder?: string;
   mono?: boolean;
-  inputMode?: "url" | "text";
+  inputMode?: "url";
   onCommit: (value: string) => void;
   action?: ReactNode;
 }) {
@@ -203,20 +185,13 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
   provider: VoiceProvider;
   saved: boolean;
   optional?: boolean;
-  /** opened from "Change key" on a saved key: it starts on the field, and closes when saved, removed or cancelled */
   onDone?: () => void;
 }) {
   const id = useId();
   const info = VOICE_PROVIDER_INFO[provider];
   const [draft, setDraft] = useState("");
-  const [replacing, setReplacingState] = useState(Boolean(onDone));
-  const setReplacing = (next: boolean) => {
-    setReplacingState(next);
-    if (!next) onDone?.();
-  };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const editing = !saved || replacing;
   const title = optional ? t("settings.voice.compatKey") : t("settings.voice.key", { service: info.name });
 
   const commit = async (value: string) => {
@@ -226,8 +201,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
     try {
       await saveVoiceKey(provider, value);
       setDraft("");
-      setReplacing(false);
-      if (!value) onDone?.();
+      onDone?.();
     } catch (cause) {
       setProblem(t("settings.voice.keyFailed", { reason: friendlyError(cause) }));
     } finally {
@@ -238,9 +212,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
   return (
     <div role="group" aria-labelledby={`${id}-title`} data-voice-key={provider} data-key-state={saved ? "saved" : "empty"} className={FIELD_ROW}>
       <div className="flex min-h-[18px] items-center gap-2">
-        {editing
-          ? <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
-          : <span id={`${id}-title`} className={`${TITLE} min-w-0 flex-1`}>{title}</span>}
+        <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
         {saved && (
           <span className="flex shrink-0 items-center gap-1 pe-2.5 text-[12px] leading-5 text-ink-secondary">
             <Check size={13} aria-hidden="true" className="text-success" />
@@ -249,43 +221,36 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
         )}
       </div>
       <p id={`${id}-hint`} className={HINT}>{t("settings.voice.keyHint")}</p>
-      {editing ? (
-        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void commit(draft); }}>
-          <input
-            id={`${id}-input`}
-            type="password"
-            dir="ltr"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            value={draft}
-            disabled={busy}
-            placeholder={info.placeholder || t("settings.voice.keyPlaceholder")}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && replacing) {
-                event.preventDefault();
-                event.stopPropagation();
-                setReplacing(false);
-                setDraft("");
-              }
-            }}
-            className={`${INPUT} min-w-[min(100%,12rem)] font-mono text-[12px] placeholder:font-sans`}
-          />
-          <span className="flex shrink-0 items-center gap-2">
-            <button type="submit" data-voice-key-save="" className="ui-button ui-button-primary" disabled={!draft.trim() || busy}>{t("settings.voice.save")}</button>
-            {replacing && <button type="button" className="ui-button" onClick={() => { setReplacing(false); setDraft(""); }}>{t("settings.voice.cancel")}</button>}
-            {replacing && onDone && <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>}
-          </span>
-        </form>
-      ) : (
-        <span className="flex items-center gap-2">
-          <button type="button" data-voice-key-replace="" className="ui-button" disabled={busy} onClick={() => setReplacing(true)}>{t("settings.voice.keyReplace")}</button>
-          <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>
+      <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void commit(draft); }}>
+        <input
+          id={`${id}-input`}
+          type="password"
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          value={draft}
+          disabled={busy}
+          placeholder={info.placeholder || t("settings.voice.keyPlaceholder")}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && onDone) {
+              event.preventDefault();
+              event.stopPropagation();
+              onDone();
+              setDraft("");
+            }
+          }}
+          className={`${INPUT} min-w-[min(100%,12rem)] font-mono text-[12px] placeholder:font-sans`}
+        />
+        <span className="flex shrink-0 items-center gap-2">
+          <button type="submit" data-voice-key-save="" className="ui-button ui-button-primary" disabled={!draft.trim() || busy}>{t("settings.voice.save")}</button>
+          {onDone && <button type="button" className="ui-button" onClick={() => { onDone(); setDraft(""); }}>{t("settings.voice.cancel")}</button>}
+          {onDone && <button type="button" data-voice-key-remove="" className="ui-button" disabled={busy} onClick={() => void commit("")}>{t("settings.voice.keyRemove")}</button>}
         </span>
-      )}
-      {editing && info.keyUrl && (
+      </form>
+      {info.keyUrl && (
         <button type="button" className={LINK} onClick={() => void openExternalLink(info.keyUrl)}>
           {t("settings.voice.getKey")}
           <ExternalLink size={11} aria-hidden="true" />
@@ -392,7 +357,6 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
 
 function MicrophoneRow({ device }: { device: VoiceDevice }) {
   const { state, refresh } = useMicPermission();
-  // an allowed (or unreadable) microphone needs nothing from the person, so it takes no row
   if (state !== "denied" && state !== "prompt") return null;
   const desktop = device.kind === "desktop" ? window.takoDesktop : undefined;
   const phoneSettings = device.kind === "phone" ? phoneVoice()?.openSettings : undefined;
@@ -414,7 +378,6 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   );
 }
 
-/** Three seconds through the engine in use, the words it heard shown under the row. Runs only when pressed. */
 function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; keys: KeyState; device: VoiceDevice; serverListens: boolean }) {
   const [listening, setListening] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: ReactNode } | null>(null);
@@ -520,7 +483,6 @@ export function VoiceInputSettings() {
   const keyed = service !== null && service !== "whisper-cpp" && keys[service] === true;
   const [changingKey, setChangingKey] = useState<VoiceProvider | null>(null);
   const changing = changingKey !== null && changingKey === service;
-  // a service's model is a choice of the engine, so it sits beside it once the service is ready to use
   const models = service !== "openai-compatible" && (keyed || service === "local") && info && info.models.length > 1 ? info.models : null;
   const languages = prefs.language && !(VOICE_LANGUAGES as readonly string[]).includes(prefs.language) ? [prefs.language, ...VOICE_LANGUAGES] : VOICE_LANGUAGES;
   const engineHint = keyed && !changing && info

@@ -20,7 +20,6 @@ type Props = Parameters<typeof VoicePicker>[0];
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  // Menus unmount at once with reduced motion, so a closed list is simply gone.
   document.documentElement.dataset.reducedMotion = "true";
   host = document.createElement("div");
   document.body.append(host);

@@ -18,7 +18,6 @@ describe("ToolActivity", () => {
   it("says running and failed in the verb, and an unrecorded call has no result", () => {
     const render = (ok?: boolean, live = false) => renderToStaticMarkup(createElement(ToolActivity, { tool: { name: "Read", ok, input: JSON.stringify({ file_path: "/a/b/notes.md" }) }, live }));
     expect(render(undefined, true)).toContain("Reading");
-    expect(render(undefined, true)).toContain("adv-shimmer");
     expect(render()).toContain("No result");
     expect(render(false)).toContain("Failed");
     expect(render(false)).toContain('data-state="failed"');

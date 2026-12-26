@@ -8,7 +8,7 @@ import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import type { ModelsProblem } from "../../../../packages/shared/models-problem";
 import { engineReady } from "@/components/EngineLibrary";
 import { aiTiles, type AiTileId } from "@/components/onboarding/funnel";
-import { connectsInApp, type ConnectInstance } from "@/components/onboarding/connect-flow";
+import { connectsInApp } from "@/components/onboarding/connect-flow";
 import { displayModelLabel, shortModelLabel } from "./model-friendly";
 import { starKey } from "./starred-models";
 import { choiceIsSelected, modelChoices, takesTypedModels, type ModelChoice } from "./model-choices";
@@ -405,14 +405,12 @@ export interface NotConnectedRow {
   state: "signIn" | "setUp" | "new";
 }
 
-const inApp = (instance: InstanceInfo) => connectsInApp(instance as unknown as ConnectInstance);
-
 /** The picker's Not connected rows: the providers listed here that wait for a sign-in or a setup, then the Connect an AI
  * cards that aren't connected yet; a card connected through another of its accounts has none. A local model lives in
  * the directory, not here. */
 export function notConnectedRows(instances: readonly InstanceInfo[], waiting: readonly MenuGroup[], shown: readonly MenuGroup[] = []): NotConnectedRow[] {
   const inPlace = shown.filter((group) => group.body.kind === "disconnected").map((group) => group.instance);
-  const tiles = aiTiles(instances, engineReady, inApp).filter((tile) => tile.id !== "local" && !tile.candidates.some((one) => inPlace.includes(one)));
+  const tiles = aiTiles(instances, engineReady, connectsInApp).filter((tile) => tile.id !== "local" && !tile.candidates.some((one) => inPlace.includes(one)));
   const rows: NotConnectedRow[] = [];
   for (const group of waiting) {
     const tile = tiles.find((one) => one.candidates.includes(group.instance));

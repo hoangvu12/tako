@@ -9,8 +9,6 @@ export interface SegmentedTab<V extends string> {
   label: ReactNode;
 }
 
-/** Grok's segmented tabs: 26px pills on the page, the chosen one filled at once (Grok draws no sliding fill). Given
- * `slide`, one fill glides under the chosen tab on that transition instead (null: it jumps, for reduced motion). */
 export function SegmentedTabs<V extends string>({ tabs, value, onChange, label, attr, className, slide }: {
   tabs: readonly SegmentedTab<V>[];
   value: V;
@@ -22,8 +20,6 @@ export function SegmentedTabs<V extends string>({ tabs, value, onChange, label, 
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const sliding = slide !== undefined;
-  // until the fill has measured its tab (a sheet still laying out, a font still loading) the chosen tab wears its own
-  // fill, so the first frame already shows it in place
   const [filled, setFilled] = useState(false);
   const plain = tabs.every((tab) => typeof tab.label === "string");
   const system = useSystemControl(listRef, plain ? { kind: "segmented", items: tabs.map((tab) => tab.label as string), selected: Math.max(0, tabs.findIndex((tab) => tab.value === value)), label } : null,
@@ -40,7 +36,6 @@ export function SegmentedTabs<V extends string>({ tabs, value, onChange, label, 
     listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
 
-  // the device's own segmented control is drawn in this room, and is what assistive technology meets
   if (system) return <div ref={listRef} aria-hidden="true" data-segmented-room="" className={cn("h-9 max-w-full", className)} style={{ width: tabs.length * 120 }} />;
   return (
     <div
@@ -74,8 +69,6 @@ export function SegmentedTabs<V extends string>({ tabs, value, onChange, label, 
   );
 }
 
-/** The chosen tab's fill, moved and stretched by transform only. Its corners are counter-scaled so the pill keeps its
- * round ends while it stretches between tabs of different widths. */
 function SlidingFill({ index, transition, shown, onPlaced }: { index: number; transition: Transition | null; shown: boolean; onPlaced: () => void }) {
   const base = useRef(0);
   const x = useMotionValue(0);

@@ -7,9 +7,10 @@ import type { MenuGroup, MenuModelRow, NotConnectedRow, SimpleMenu } from "@/lib
 import { modelBlurb } from "@/lib/model-friendly";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/onboarding";
 import { BotAvatar } from "./Avatar";
 import { InstanceProviderMark } from "./ProviderIcons";
-import { MENU_GUTTER, MENU_ICON, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_SEPARATOR, MENU_STROKE, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
+import { MENU_GUTTER, MENU_ICON, MENU_ITEM_SEPARATOR, MENU_LABEL, MENU_LINE, MENU_NOTE, MENU_ROW, MENU_STROKE, MENU_TRAILING, SIMPLE_MENU_META, SIMPLE_MENU_ROW } from "./menu-recipe";
 import { effortLabel } from "./ModelPicker";
 import { EffortMenu } from "./EffortMenu";
 import { SlidingPills } from "./ui/SlidingPills";
@@ -25,25 +26,18 @@ export interface SimpleMenuActions {
   onQuery: (query: string) => void;
   onPick: (instance: InstanceInfo, model: string, variant?: string) => void;
   onPickCurrent: () => void;
-  /** Stars or unstars a model, by its starKey. */
   onToggleStar?: (key: string) => void;
   onFollowBot: () => void;
   onToggle: (instance: InstanceInfo) => void;
-  /** Connects a provider that needs its sign-in again; left out where that can't be done from here. */
   onSetUp?: (instance: InstanceInfo) => void;
-  /** a disconnected AI's Reconnect; none for someone who can't connect AIs here */
   onReconnect?: (instance: InstanceInfo) => void;
   onCheckAgain: (instance: InstanceInfo) => void;
-  /** Opens the model directory (more providers, API keys, local models); left out where they live on another computer. */
   onMore?: () => void;
   onResetVariant?: () => void;
-  /** Disconnects a provider from its heading; left out where the person can't. */
   onDisconnect?: (instance: InstanceInfo, provider: string) => void;
-  /** Puts the listed AIs in a new order (instance ids, favourite first); left out where they can't be reordered. */
   onReorder?: (ids: string[]) => void;
 }
 
-/** This bot's model, or every bot's and the default for new ones. */
 export type PickerScope = "bot" | "all";
 
 export interface SimpleModelMenuProps extends SimpleMenuActions {
@@ -53,9 +47,7 @@ export interface SimpleModelMenuProps extends SimpleMenuActions {
   botModel: { label: string; title: string };
   thinking?: SimpleThinking | null;
   idPrefix: string;
-  /** The providers not connected here, under the connected ones; a press hands the row to Connect an AI. */
   notConnected?: { rows: readonly NotConnectedRow[]; onConnect: (row: NotConnectedRow) => void };
-  /** Whether a pick is for this bot or every bot; left out where there is no choice. */
   scope?: { value: PickerScope; onChange: (value: PickerScope) => void };
   waitingStarKey?: string | null;
 }
@@ -63,7 +55,6 @@ export interface SimpleModelMenuProps extends SimpleMenuActions {
 const Gutter = ({ children }: { children?: ReactNode }) => <span className={MENU_GUTTER}>{children}</span>;
 const Forward = () => <ChevronRight size={16} strokeWidth={MENU_STROKE} className={MENU_TRAILING} aria-hidden="true" />;
 
-/** A model's name and its secondary label, each on its own line so a long name never eats the label beside it. */
 function RowLines({ label, children }: { label: ReactNode; children?: ReactNode }) {
   return (
     <span data-simple-model-text className="flex min-w-0 flex-1 flex-col">
@@ -73,11 +64,9 @@ function RowLines({ label, children }: { label: ReactNode; children?: ReactNode 
   );
 }
 
-/** `provider` names the row's provider by its mark, where rows of several providers share a list. */
 function MenuModel({ instance, row, provider, waiting, onPick, onToggleStar, reorderable }: { waiting: boolean; instance: InstanceInfo; row: MenuModelRow; provider?: string; onPick: SimpleMenuActions["onPick"]; onToggleStar?: SimpleMenuActions["onToggleStar"]; reorderable?: boolean }) {
   const { option } = row;
   const reason = row.blocked ? t("model.orgBlocked") : undefined;
-  const name = row.label;
   return (
     <div data-model-row className="group/star relative">
       <button
@@ -108,7 +97,7 @@ function MenuModel({ instance, row, provider, waiting, onPick, onToggleStar, reo
           data-star-toggle
           tabIndex={-1}
           aria-pressed={row.starred}
-          aria-label={t(row.starred ? "model.picker.unstar" : "model.picker.star", { name })}
+          aria-label={t(row.starred ? "model.picker.unstar" : "model.picker.star", { name: row.label })}
           onClick={() => onToggleStar(row.star)}
           className={cn("absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none touch:size-8",
             row.starred ? "text-accent hover:text-accent" : "opacity-0 group-hover/star:opacity-100 group-focus-within/star:opacity-100 touch:opacity-100")}
@@ -125,7 +114,6 @@ function GroupBody({ group, props, reorderable }: { group: MenuGroup; props: Sim
   switch (body.kind) {
     case "setUp":
     case "signIn":
-      // listed under Not connected instead (SimpleMenu.connect)
       return null;
     case "disconnected": {
       const status = <>
@@ -234,11 +222,10 @@ function PillLabel({ children }: { children: ReactNode }) {
   );
 }
 
-/** One quiet row per provider that isn't connected: its mark, its name, why (when it was set up before) and Connect. */
 function NotConnected({ rows, onConnect, labelId }: { rows: readonly NotConnectedRow[]; onConnect: (row: NotConnectedRow) => void; labelId: string }) {
   return (
     <div role="group" aria-labelledby={labelId} data-picker-not-connected="" className="flex flex-col gap-0.5">
-      <div role="separator" className={MENU_SEPARATOR} />
+      <div role="separator" className={MENU_ITEM_SEPARATOR} />
       <div id={labelId} className={MENU_LABEL}>{t("model.picker.notConnected")}</div>
       {rows.map((row) => {
         const note = row.state === "signIn" ? t("model.picker.needsSignIn") : row.state === "setUp" ? t("model.picker.needsSetup") : null;
@@ -258,7 +245,6 @@ function NotConnected({ rows, onConnect, labelId }: { rows: readonly NotConnecte
   );
 }
 
-/** This bot, or every bot: two pills, the fill sliding to the chosen one, its meaning in the tooltip. */
 function Scope({ scope, labelId }: { scope: NonNullable<SimpleModelMenuProps["scope"]>; labelId: string }) {
   const choices: Array<{ value: PickerScope; label: string; hint: string }> = [
     { value: "bot", label: t("model.picker.thisBot"), hint: t("model.picker.thisBotHint") },
@@ -275,8 +261,7 @@ function Scope({ scope, labelId }: { scope: NonNullable<SimpleModelMenuProps["sc
 
 export function SimpleModelMenu(props: SimpleModelMenuProps) {
   const { menu, query, idPrefix } = props;
-  // starring opens the row in Starred; filtering by typing changes it at once
-  const still = Boolean(query) || reducedMotionNow();
+  const still = Boolean(query) || reducedMotion();
   const current = menu.current;
   const top = Boolean(current || menu.follow);
   const onRow = current && props.thinking && !("variants" in props.thinking) ? props.thinking : null;
@@ -347,7 +332,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               </RowLines>
             </button>
           )}
-          {top && (menu.starred.length > 0 || menu.recent.length > 0 || menu.groups.length > 0) && <div role="separator" className={MENU_SEPARATOR} />}
+          {top && (menu.starred.length > 0 || menu.recent.length > 0 || menu.groups.length > 0) && <div role="separator" className={MENU_ITEM_SEPARATOR} />}
 
           <AnimatePresence initial={false}>
             {menu.starred.length > 0 && (
@@ -432,7 +417,6 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
           {props.notConnected && props.notConnected.rows.length > 0 && (
             <NotConnected rows={props.notConnected.rows} onConnect={props.notConnected.onConnect} labelId={`${idPrefix}-not-connected`} />
           )}
-          {/* the way to more providers is the list's last row, so it scrolls with the rest instead of pinning the foot */}
           {props.onMore && (
             <button type="button" data-menu-row data-picker-more onClick={props.onMore} className={cn(MENU_ROW, "mt-1")}>
               <Gutter><Plus size={16} strokeWidth={MENU_STROKE} className={MENU_ICON} aria-hidden="true" /></Gutter>
@@ -459,8 +443,6 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
   );
 }
 
-/** A starred row (or the Starred group) opening by height on the layout spring, its contents fading in 60ms behind;
- * leaving, it folds away in 150ms. */
 function Unfold({ still, children }: { still: boolean; children: ReactNode }) {
   return (
     <MotionDiv
@@ -474,13 +456,6 @@ function Unfold({ still, children }: { still: boolean; children: ReactNode }) {
   );
 }
 
-/** the app's reduced-motion switch or the system's, read without a hook (the menu body is also drawn as a plain call) */
-function reducedMotionNow(): boolean {
-  if (typeof document === "undefined" || typeof window === "undefined") return false;
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 const REORDER_KEYS = "Alt+ArrowUp Alt+ArrowDown";
 const AI_DRAG_TYPE = "application/x-tako-ai";
 const SWAP = "transition-opacity motion-reduce:transition-none";
@@ -490,8 +465,6 @@ const DROP_LINES = "data-ai-dragging:opacity-40"
 
 type AiOrder = { groups: readonly MenuGroup[]; onReorder: (ids: string[]) => void; status: string };
 
-/** Dragging an AI's heading, or Alt+Up/Down on any of its rows, moves it in the list. The drag marks live in the DOM's
- * own attributes rather than state, as the menu body is also drawn as a plain call. */
 function aiDrag(order: AiOrder, id: string) {
   const ids = order.groups.map((group) => group.instance.instanceId);
   const clear = (from: Element) => {

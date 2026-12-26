@@ -1,4 +1,3 @@
-// The first-run funnel's frame (back, progress, a step that arrives piece by piece) and its hello.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { ChevronLeft } from "../../icons";
@@ -8,13 +7,9 @@ import { MAC_TRAFFIC_LIGHT_CLEAR_X, useDesktopCapabilities } from "../DesktopCap
 import { TourTeam } from "./TourTakos";
 
 export const PRIMARY = "ui-button ui-button-pill ui-button-lg ui-button-primary w-[288px] max-w-full font-normal tracking-[0.14px]";
-/** The quiet way past a step that still reads as a button: a soft fill, no outline. */
-export const SECONDARY = "ui-button ui-button-pill ui-button-lg w-[288px] max-w-full font-normal tracking-[0.14px]";
 export const QUIET = "min-h-11 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-/** A tonal choice: a soft fill, no outline, a deeper fill on hover and while chosen. */
 export const TILE = "rounded-2xl bg-ink/[0.035] transition-[background-color,transform] duration-150 ease-[ease] hover:bg-ink/[0.06] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:active:scale-100";
 
-/** Back, and how far along the setup is, over every step but the first. */
 export function FunnelBar({ at, count, onBack }: { at: number; count: number; onBack: (() => void) | null }) {
   // on macOS Back starts clear of the traffic lights, which sit over the window's top left corner (the rail beside the
   // page, when there is one, already holds them)
@@ -40,14 +35,11 @@ export function FunnelBar({ at, count, onBack }: { at: number; count: number; on
   );
 }
 
-// the funnel's own springs (motion brief 2026-11): the stretchy pill's two edges, the done fill, the page cascade
 const LEAD = { type: "spring", stiffness: 620, damping: 36 } as const;
 const TRAIL = { type: "spring", stiffness: 190, damping: 19 } as const;
 const SOFT = { type: "spring", stiffness: 260, damping: 24 } as const;
 const DOT = 12, GAP = 6, WIDE = 24;
 
-/** The progress drawn over the dots: the steps behind fill in, and the current one is an ink pill that stretches to its
- * new dot, the edge facing the move quick and the other catching up. Logical offsets, so it runs the right way in RTL. */
 export function ProgressInk({ at }: { at: number }) {
   const reduced = useReducedMotion() === true;
   const start = at * (DOT + GAP);
@@ -69,8 +61,6 @@ export function ProgressInk({ at }: { at: number }) {
   </>;
 }
 
-/** One piece of a step arriving: the art first, then the title, the line, what to do and the way on, 45ms apart, each
- * rising 12px out of a 4px blur on the enter spring. Under reduced motion they only fade. */
 export function useCascade() {
   const reduced = useReducedMotion() === true;
   return (index: number) => {
@@ -84,7 +74,6 @@ export function useCascade() {
   };
 }
 
-/** One step's page: a picture that explains it, the title, a short line, what to do, and the way on. */
 export function StepFrame({ art, title, sub, children, footer, wide = false }: {
   art?: ReactNode; title: ReactNode; sub?: ReactNode; children?: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {
@@ -95,7 +84,6 @@ export function StepFrame({ art, title, sub, children, footer, wide = false }: {
       <motion.h1 id="welcome-title" tabIndex={-1} className="text-balance text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink outline-none" {...rise(1)}>{title}</motion.h1>
       {sub && <motion.p className="mt-2 max-w-[420px] text-pretty text-[15px] leading-[22px] text-ink-secondary" {...rise(2)}>{sub}</motion.p>}
       {children && <motion.div className="mt-8 flex w-full flex-col items-center" {...rise(3)}>{children}</motion.div>}
-      {/* a step taller than the window keeps its way on in view, over the content scrolling under it */}
       {footer && <motion.div data-step-footer="" className="sticky bottom-0 z-[1] mt-4 flex w-full flex-col items-center gap-2 bg-app pb-6 pt-4" {...rise(4)}>{footer}</motion.div>}
     </div>
   );
@@ -108,7 +96,7 @@ export function WelcomeStep({ onStart }: { onStart: () => void }) {
         art={<TourTeam />}
         title={t("funnel.welcome.title")}
         sub={t("funnel.welcome.sub")}
-        footer={<button type="button" data-primary="" data-funnel-start="" autoFocus onClick={onStart} className={PRIMARY}>{t("funnel.welcome.start")}</button>}
+        footer={<button type="button" data-primary="" autoFocus onClick={onStart} className={PRIMARY}>{t("funnel.welcome.start")}</button>}
       />
     </div>
   );

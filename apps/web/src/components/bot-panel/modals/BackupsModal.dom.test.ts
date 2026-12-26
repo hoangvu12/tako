@@ -23,7 +23,7 @@ afterEach(() => { flushSync(() => root?.unmount()); document.body.innerHTML = ""
 function show(fallback?: Bot["fallback"]) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   const value = { state: { ...initialState, instances }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root!.render(createElement(BotEditorStore, { value, children: createElement(BackupsModal, { bot: { ...bot, fallback }, derived: { patch } as never, onClose: () => {} }) })));
+  flushSync(() => root!.render(createElement(BotEditorStore, { value, children: createElement(BackupsModal, { bot: { ...bot, fallback }, derived: { patch } as never }) })));
 }
 const listed = () => [...document.querySelectorAll("li")].map((row) => row.textContent);
 const press = (name: string) => flushSync(() => [...document.querySelectorAll<HTMLButtonElement>("button")]

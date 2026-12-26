@@ -28,7 +28,7 @@ export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
 
 function IntroConnectAi({ onClose }: { onClose: () => void }) {
   const { state } = useStore();
-  return <ConnectAiDialog tested={useWelcomeAi(state.instances, true)} onClose={onClose} />;
+  return <ConnectAiDialog tested={useWelcomeAi(state.instances)} onClose={onClose} />;
 }
 
 export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {

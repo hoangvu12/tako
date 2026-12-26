@@ -9,7 +9,6 @@ export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number, sta
   const pageRef = useRef(page);
   pageRef.current = page;
   const [view, setView] = useState(0);
-  // how the last page change went, so the new page slides in from the side it came from, as settings' panes do
   const [nav, setNav] = useState<"push" | "pop" | "swap" | null>(null);
   const nativeTrail = useNativeTrail<ConnectAppsPage>(useChrome(), (removed, remaining) => {
     setPage(removed[0]!);
@@ -24,7 +23,6 @@ export function useConnectAppsNav(requested: ConnectAppsPage, nonce: number, sta
     setPage(requested);
     setTrail([]);
     setNav(null);
-    // a new open of a mounted window is a new view; the mount itself keeps the layout its first frame drew
     if (opened.current.requested === requested && opened.current.nonce === nonce) return;
     opened.current = { requested, nonce };
     setView((count) => count + 1);

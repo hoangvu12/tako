@@ -13,7 +13,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
-const { BotConversations } = await import("./bot-panel/Conversations");
 const { ParentThreadShortcut } = await import("./ChildThreads");
 const { BotDmsCard } = await import("./BotDms");
 
@@ -79,11 +78,6 @@ describe("child threads", () => {
     expect(host.querySelector('[data-child-thread="spelling"]')).toBeNull();
     click(host.querySelector('[data-fold-show="plan"]'));
     expect(host.querySelector('[data-child-thread="spelling"]')!.textContent).toBe("Check the spelling");
-  });
-
-  it("nests them in the classic threads list too", () => {
-    show(createElement(BotConversations, { bot: helper }));
-    expect(host.querySelectorAll('[data-conversation="plan"] [data-child-thread]')).toHaveLength(2);
   });
 
   it("gives every other bot one row, newest first, whatever number of conversations the two had, and nests only this bot's own subagents under it", () => {

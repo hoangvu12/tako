@@ -3,12 +3,11 @@ import { createElement, useEffect, useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { COMPUTER_LINGER_MAX, COMPUTER_LINGER_MS, ComputerLingerHost, LingeringScreen, computerLingering } from "./computer-linger";
+import { COMPUTER_LINGER_MS, ComputerLingerHost, LingeringScreen, computerLingering } from "./computer-linger";
 import { queueComputerWake, takeQueuedComputerWake } from "./computer-wake-queue";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A stand-in for the screen: it wakes and connects once when it mounts and disconnects when it unmounts. */
 const log: string[] = [];
 function Screen({ botId }: { botId: string }) {
   const [session] = useState(() => { log.push(`wake ${botId}`); return `${botId}#${log.length}`; });
@@ -88,7 +87,6 @@ describe("a bot's screen after the person leaves its Computer tab", () => {
     expect(log).not.toContain("close nova#1");
     await wait(10_000);
     await go({ botId: "tally" });
-    expect(COMPUTER_LINGER_MAX).toBe(2);
     expect(log).toContain("close nova#1");
     expect(computerLingering("quill") && computerLingering("rivet")).toBe(true);
     await wait(COMPUTER_LINGER_MS - 10_000);

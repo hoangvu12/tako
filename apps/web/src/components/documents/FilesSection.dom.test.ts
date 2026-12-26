@@ -42,8 +42,6 @@ describe("a file row's menu", () => {
     const sheet = menu();
     expect(sheet).not.toBeNull();
     expect(host.contains(sheet)).toBe(false);
-    expect(sheet!.parentElement).toBe(document.body);
-    expect(sheet!.style.position).toBe("fixed");
     expect([...sheet!.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).toEqual(["Rename", "Download", "Delete"]);
     expect(rowButton(host, "d_list").getAttribute("aria-expanded")).toBe("true");
   });

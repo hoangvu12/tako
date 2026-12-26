@@ -3,7 +3,6 @@ import { Icon, type IconName } from "../Icon";
 
 export type NoticeTone = "info" | "warning" | "danger" | "success";
 
-/** calm by default: info and a heads-up share the quiet info mark; only an error is red */
 const PICTURE: Record<NoticeTone, { name: IconName; ink: string }> = {
   info: { name: "info", ink: "text-ink-secondary" },
   warning: { name: "info", ink: "text-ink-secondary" },

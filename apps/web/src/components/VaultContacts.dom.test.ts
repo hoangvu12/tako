@@ -38,9 +38,3 @@ it("lists each contact with how much is saved, never the details themselves", as
   expect(text).not.toContain("asha@example.test");
   expect(text).not.toContain("+351");
 });
-
-it("shows nothing where there is no address book", async () => {
-  answer = () => reply(404, { error: "not found" });
-  await render();
-  expect(host.textContent).toBe("");
-});

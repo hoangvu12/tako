@@ -45,7 +45,7 @@ export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unk
     .filter((bot) => !bot.hidden)
     .flatMap((bot) => sidebarBotActivityTasks(bot, queued, true)
       .map((task) => ({ ...task, botId: bot.id, botName: bot.name })));
-  return orderedSidebarThreads(flat, "").map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
+  return orderedSidebarThreads(flat).map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
 }
 
 export function attentionByOwner(entries: readonly AttentionThread[]): AttentionThread[] {

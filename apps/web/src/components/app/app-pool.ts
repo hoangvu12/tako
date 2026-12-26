@@ -1,12 +1,8 @@
-// When the pool is full, the frame seen least recently is torn down first and only then does the new one
-// mount, so the count of live frames never goes over.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export const APP_POOL_LIMITS = {
   live: 3,
-  /** A row this close to the viewport counts as visible (px). */
   marginPx: 300,
-  /** Only this many of a thread's newest app rows mount by themselves. */
   autoMountNewest: 20,
 } as const;
 
@@ -17,12 +13,10 @@ export interface AppPoolMember {
 interface Slot {
   member: AppPoolMember;
   visible: boolean;
-  /** When the row was last in view: now while it is, else when it left. */
   seenAt: number;
 }
 
 export interface AppPool {
-  /** Resolves once there is room, or false when the request was withdrawn. */
   acquire(key: string, member: AppPoolMember): Promise<boolean>;
   seen(key: string, visible: boolean): void;
   release(key: string): void;
@@ -34,12 +28,9 @@ export function createAppPool(options: { limit?: number; now?: () => number } = 
   const now = options.now ?? (() => Date.now());
   const slots = new Map<string, Slot>();
   const waiting: Array<{ key: string; member: AppPoolMember; resolve(granted: boolean): void }> = [];
-  /** Keys being torn down to make room: they still count. */
   const leaving = new Set<string>();
   const visibility = new Map<string, { visible: boolean; at: number }>();
 
-  /** The slot to give up: a row out of view, the one that left it longest
-   * ago; else the visible one that came into view first. */
   const victim = (except: ReadonlySet<string>): string | undefined => {
     let best: string | undefined;
     let bestScore = Infinity;
@@ -52,14 +43,12 @@ export function createAppPool(options: { limit?: number; now?: () => number } = 
   };
 
   const pump = () => {
-    // Grant while there is room. A frame being torn down still holds its slot.
     while (waiting.length && slots.size < limit) {
       const next = waiting.shift()!;
       const seen = visibility.get(next.key);
       slots.set(next.key, { member: next.member, visible: seen?.visible ?? true, seenAt: seen?.at ?? now() });
       next.resolve(true);
     }
-    // Make room: one teardown per waiting request not already covered by one.
     const asking = new Set(waiting.map((entry) => entry.key));
     for (let needed = waiting.length - leaving.size; needed > 0; needed -= 1) {
       const key = victim(asking);
@@ -105,7 +94,6 @@ export function createAppPool(options: { limit?: number; now?: () => number } = 
 
 export const appPool: AppPool = createAppPool();
 
-/** `auto` rows ask for a frame each time they come into view; the others only when the person asks (`open`). */
 export function useAppPoolSlot(args: {
   key: string;
   target: RefObject<HTMLElement | null>;
@@ -152,8 +140,6 @@ export function useAppPoolSlot(args: {
     const observer = new IntersectionObserver((entries) => {
       const visible = entries.some((entry) => entry.isIntersecting);
       pool.seen(key, visible);
-      // Ask on the way in only: a frame torn down while in view (the pool
-      // needed its slot) waits for the next time it is scrolled to.
       if (visible && !wasVisible && auto) open();
       wasVisible = visible;
     }, { rootMargin: `${APP_POOL_LIMITS.marginPx}px 0px` });

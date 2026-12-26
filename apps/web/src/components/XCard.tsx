@@ -11,7 +11,6 @@ import { AccountRow, FormField, SubmitRow } from "./connect-apps/detail-kit";
 import { Group } from "./connect-apps/window-parts";
 import { friendlyError } from "@/lib/plain-error";
 
-const TREG_URL = "https://treg.to";
 const TREG = keyEntry("treg").target!;
 
 export function XCard() {
@@ -22,22 +21,19 @@ export function XCard() {
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<string | null>(null);
-  const mounted = useRef(true);
   const saveAfterPaste = useRef(false);
   const ownConfigured = state.config?.treg?.configured === true;
-
-  useEffect(() => () => { mounted.current = false; }, []);
 
   const test = async () => {
     setBusy("test");
     setVerdict(null);
     try {
       const result = await request("/api/keys/test", { method: "POST", body: JSON.stringify({ provider: "treg" }) });
-      if (mounted.current) setVerdict(tregVerdict(result));
+      setVerdict(tregVerdict(result));
     } catch (cause) {
-      if (mounted.current) setVerdict(friendlyError(cause));
+      setVerdict(friendlyError(cause));
     } finally {
-      if (mounted.current) setBusy(null);
+      setBusy(null);
     }
   };
 
@@ -51,13 +47,12 @@ export function XCard() {
     setVerdict(null);
     try {
       await saveConfig(TREG.patch(value, !ownConfigured));
-      if (!mounted.current) return;
       setKey("");
       await test();
     } catch (cause) {
-      if (mounted.current) setError(friendlyError(cause));
+      setError(friendlyError(cause));
     } finally {
-      if (mounted.current) setBusy((current) => (current === "save" ? null : current));
+      setBusy((current) => (current === "save" ? null : current));
     }
   };
 
@@ -86,7 +81,7 @@ export function XCard() {
             <div className="ca-form">
               <FormField label={t("keys.treg.label")} type="password" placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"} help={t("apps.x.addKeyHelp")}
                 onChange={(event) => { setError(null); setKey(event.target.value); }} onPaste={() => { saveAfterPaste.current = true; }} />
-              <a href={TREG_URL} target="_blank" rel="noopener noreferrer" className="ca-link">{t("keys.treg.link")}</a>
+              <a href={TREG.href} target="_blank" rel="noopener noreferrer" className="ca-link">{t("keys.treg.link")}</a>
             </div>
             <SubmitRow problem={error} busy={busy === "save"} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
           </form>

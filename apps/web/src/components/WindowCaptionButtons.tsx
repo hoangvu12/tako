@@ -43,7 +43,6 @@ export function WindowCaptionButtons() {
     >
       <button
         type="button"
-        aria-label={t("window.minimize")}
         title={t("window.minimize")}
         className={captionButton}
         onClick={() => void controls.minimize()}
@@ -52,7 +51,6 @@ export function WindowCaptionButtons() {
       </button>
       <button
         type="button"
-        aria-label={maximized ? t("window.restore") : t("window.maximize")}
         title={maximized ? t("window.restore") : t("window.maximize")}
         className={captionButton}
         onClick={() => void controls.toggleMaximize()}
@@ -61,7 +59,6 @@ export function WindowCaptionButtons() {
       </button>
       <button
         type="button"
-        aria-label={t("window.close")}
         title={t("window.close")}
         className={cn(captionButton, "w-12 pe-2 hover:text-danger")}
         onClick={() => void controls.close()}

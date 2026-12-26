@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { setEmailGateDone } from "@/lib/email-gate";
-import { cn } from "@/lib/cn";
 import { chiefFor, chiefStepFits, createChiefPatch, myDefaultBot, stageIntro } from "@/lib/default-bot";
 import { completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId } from "@/lib/onboarding";
 import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/welcome-draft";
@@ -14,7 +13,7 @@ import { useNotesIntake } from "../NotesWaiting";
 import { WindowDragStrip } from "../DesktopCapabilities";
 import { AiStep } from "./AiStep";
 import { BringStatus } from "./BringStep";
-import { autoConnects, funnelSteps, nextStep, previousStep, type FunnelStep } from "./funnel";
+import { autoConnects, funnelSteps, nextStep, previousStep } from "./funnel";
 import { useFreeWarmup } from "./free-warmup";
 import { FunnelBar, WelcomeStep } from "./FunnelSteps";
 import { SkillsStep, useSkillsHere } from "./SkillsStep";
@@ -41,23 +40,21 @@ export function WelcomeFlow({
   onDone,
   replay = false,
   initialBeat,
-  embedded = false,
 }: {
   onDone: (botId: string | null) => void;
   replay?: boolean;
   initialBeat?: BeatId;
-  embedded?: boolean;
 }) {
   const { state, dispatch, refreshInstances } = useStore();
   const tako = myDefaultBot(state.bots);
-  const keepsDraft = !replay && !embedded;
+  const keepsDraft = !replay;
   const root = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
   const record = useRef(state.config?.onboarding);
   record.current = state.config?.onboarding;
 
-  const atNow = useRef<FunnelStep>("welcome");
-  const desktop = !embedded && localDesktopPage();
+  const atNow = useRef<BeatId>("welcome");
+  const desktop = localDesktopPage();
   const draft = useMemo(() => (keepsDraft ? readWelcomeDraft() : null), [keepsDraft]);
   useFreeWarmup(state.instances, desktop && !replay);
   const [notesLine, setNotesLine] = useState<string | null>(null);
@@ -71,7 +68,7 @@ export function WelcomeFlow({
   const stepsWith = (found: typeof skills) => funnelSteps({ aiFound: aiFound.current, skillsFound: found.length > 0 });
   const steps = stepsWith(skills);
 
-  const [at, setAt] = useState<FunnelStep>(() => resumeBeat(steps, saved));
+  const [at, setAt] = useState<BeatId>(() => resumeBeat(steps, saved));
   atNow.current = at;
   // the second click of a double click lands on the step it opened: it must not choose there
   const stepShownAt = useRef(0);
@@ -87,12 +84,11 @@ export function WelcomeFlow({
     if (keepsDraft && !finishing.current) saveWelcomeDraft({ beat: at });
   }, [at, keepsDraft]);
 
-  useEffect(() => (embedded ? undefined : showWelcome()), [embedded]);
+  useEffect(() => showWelcome(), []);
   useEffect(() => {
-    if (!replay && !embedded) void nameFromComputer(state.config, (config) => dispatch({ type: "configStatus", config }));
+    if (!replay) void nameFromComputer(state.config, (config) => dispatch({ type: "configStatus", config }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // each step's title takes focus, so a screen reader hears where it is
   useEffect(() => {
     const title = root.current?.querySelector<HTMLElement>("#welcome-title");
     const stepTookFocus = root.current?.querySelector(".place-step")?.contains(document.activeElement);
@@ -105,7 +101,7 @@ export function WelcomeFlow({
       if (finishing.current) return;
       finishing.current = true;
       setEmailGateDone("submitted");
-      if (!replay && !embedded) markWelcomeFinished();
+      if (!replay) markWelcomeFinished();
       if (keepsDraft) clearWelcomeDraft();
       onDone(botId);
       try {
@@ -115,15 +111,13 @@ export function WelcomeFlow({
       } catch {
       }
     },
-    [dispatch, onDone, replay, embedded, keepsDraft],
+    [dispatch, onDone, replay, keepsDraft],
   );
 
-  // where it fits, Tako becomes the Chief of Staff and greets in its chat, with no screen to ask
   const toChat = useCallback(() => {
     if (finishing.current) return;
     const chief = Boolean(tako && chiefStepFits(state.bots, tako));
     if (chief && tako) dispatch({ type: "updateBot", botId: tako.id, patch: createChiefPatch(tako, chiefFor(state.bots)) });
-    // Tako's first chat runs on the AI found here, where it would otherwise start on the free model
     const own = tested && tested.state !== "failed" ? tested.instance : null;
     const onFree = !tako?.modelSelection.instanceId || state.instances.some((instance) => instance.instanceId === tako.modelSelection.instanceId && freeFallback(instance));
     if (tako && own && onFree && !replay) dispatch({ type: "updateBot", botId: tako.id, patch: { modelSelection: { instanceId: own.instanceId, model: own.models.default } } });
@@ -132,8 +126,6 @@ export function WelcomeFlow({
     void finish(botId);
   }, [tako, state.bots, state.instances, tested, dispatch, finish, replay]);
 
-  // the AIs found here are marked as the person's own before the chat opens (in the background when the AI step was
-  // skipped), so the first send has an AI
   const markFound = useCallback(async () => {
     const picks = autoConnects(state.instances, engineReady, tested?.state === "failed" ? [tested.instance.instanceId] : []);
     if (!picks.length) return;
@@ -141,7 +133,7 @@ export function WelcomeFlow({
     await refreshInstances().catch(() => {});
   }, [state.instances, tested, refreshInstances]);
 
-  const go = useCallback((step: FunnelStep | null, direction: "next" | "back") => {
+  const go = useCallback((step: BeatId | null, direction: "next" | "back") => {
     if (!step) { if (direction === "next") void markFound().finally(toChat); return; }
     setFrom(direction);
     setAt(step);
@@ -151,7 +143,6 @@ export function WelcomeFlow({
 
   const placeSheet = usePlaceSetupOpen();
 
-  // notes from another AI pasted on any step come in from here too (the bring step takes them itself, and says so there)
   const takeNotes = useNotesIntake();
   const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
     const pasted = event.clipboardData.getData("text/plain");
@@ -198,15 +189,14 @@ export function WelcomeFlow({
       onPaste={onPaste}
       data-welcome={at}
       data-screen=""
-      className={cn("welcome-screen flex overflow-y-auto bg-app outline-none", embedded ? "relative h-full w-full" : "fixed inset-y-0 left-[var(--rail-beside,0px)] right-0 z-50")}
+      className={"welcome-screen flex overflow-y-auto bg-app outline-none fixed inset-y-0 left-[var(--rail-beside,0px)] right-0 z-50"}
     >
       {/* first, so the back button and every control after it stay clickable (styles.css) */}
-      {!embedded && <WindowDragStrip />}
+      <WindowDragStrip />
       {at !== "welcome" && steps.length > 1 && <FunnelBar at={index} count={steps.length} onBack={back ? () => go(back, "back") : null} />}
       <div key={at} data-from={from} className="place-step relative flex min-h-full w-full flex-col">
         {body}
       </div>
-      {/* notes pasted from another AI say how they came in */}
       <BringStatus line={notesLine} />
     </div>
   );

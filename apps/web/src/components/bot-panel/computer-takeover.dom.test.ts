@@ -69,7 +69,6 @@ describe("ComputerTab browser sign-in takeover on bots with a cloud desktop", ()
     f.signInFocus = { botId: "micro", messageId: "m1", url: "https://youtube.com/", site: "youtube.com", place: "browser", requestId: 1, consumed: false };
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).not.toBeNull();
-    // Stays on the browser even after LocalBrowserSection marks signInFocus consumed
     f.signInFocus = { ...f.signInFocus, consumed: true };
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).not.toBeNull();

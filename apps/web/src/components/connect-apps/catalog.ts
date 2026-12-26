@@ -38,13 +38,11 @@ const CATEGORY_WORDS: ReadonlyArray<[Category, RegExp]> = [
   ["productivity", /productiv|file|document|storage|project|task|note|office|automation|workflow|spreadsheet|form|survey|signature|time tracking|bookmark|collaborat|human resources|\bhr\b|recruit|contact|product management/],
 ];
 
-/** The Grok category a Tako catalog category belongs to, or null when none fits. */
 export function grokCategory(name: string): Category | null {
   const normalized = name.trim().toLowerCase().replace(/&/g, " and ");
   return CATEGORY_WORDS.find(([, words]) => words.test(normalized))?.[0] ?? null;
 }
 
-/** A catalog app's categories, or Other when none fits, so every app is listed under some category. */
 export function grokCategories(names: readonly string[] | undefined): Category[] {
   const found = [...new Set((names ?? []).flatMap((name) => grokCategory(name) ?? []))];
   return found.length ? found : ["other"];
@@ -52,19 +50,16 @@ export function grokCategories(names: readonly string[] | undefined): Category[]
 
 export type AppKind = "app" | "remote" | "native" | "hosted" | "logins" | "token" | "custom";
 
-/** Apps from a provider's catalog, as opposed to Tako's own cards. */
 export const fromCatalog = (entry: Pick<AppEntry, "kind">): boolean => entry.kind === "app" || entry.kind === "remote";
 
 export interface AppIcon {
   logo?: string | null;
   domain?: string | null;
   image?: string;
-  /** A bare mark set inside the tile instead of filling it. */
   padded?: boolean;
   glyph?: { name: IconName; paint: string };
 }
 
-/** One app the window lists, whichever system connects it. */
 export interface AppEntry {
   id: string;
   kind: AppKind;
@@ -73,10 +68,8 @@ export interface AppEntry {
   categories: Category[];
   icon: AppIcon;
   website?: string;
-  /** Words besides the label that find it. */
   keywords?: string;
   app?: string;
-  /** The same app's own MCP server, from the directory: another way in. */
   remote?: string;
   aliases?: string[];
   ownCardInOneClick?: boolean;
@@ -90,14 +83,12 @@ export function categoryCounts(entries: readonly AppEntry[]): Array<{ category: 
     .filter(({ count }) => count > 0);
 }
 
-/** The apps most people connect first, by any of their ids. */
 export const POPULAR_APPS = [
   "gmail", "googlecalendar", "googledrive", "slack", "github", "notion", "googledocs", "googlesheets",
   "outlook", "linear", "figma", "zoom", "dropbox", "jira", "hubspot", "asana", "trello", "discord",
   "bitwarden", "lastpass", "dashlane",
 ] as const;
 
-/** Where an app stands among the popular ones, or Infinity. */
 export function popularity(entry: Pick<AppEntry, "id" | "app" | "remote" | "aliases">): number {
   const ids = [entry.id, entry.app, entry.remote, ...(entry.aliases ?? [])].filter(Boolean).map((id) => id!.toLowerCase());
   const at = Math.min(...ids.map((id) => (POPULAR_APPS as readonly string[]).indexOf(id)).filter((index) => index >= 0));
@@ -109,14 +100,11 @@ export const byPopularity = (list: readonly AppEntry[]): AppEntry[] => list
   .sort((a, b) => a.rank - b.rank || a.index - b.index)
   .map(({ entry }) => entry);
 
-/** Tako's own apps lead their category, then the catalog's popular apps, then the rest in its order. */
 export function inCategory(entries: readonly AppEntry[], category: Category): AppEntry[] {
   const members = entries.filter((entry) => entry.categories.includes(category));
   return [...members.filter((entry) => !fromCatalog(entry)), ...byPopularity(members.filter(fromCatalog))];
 }
 
-/** How well `query` names `text`: 0 starts it, 1 starts a word, 2 is inside it, 3 is its letters in order, null misses.
- * `scattered: false` stops at 2: a long text holds almost any query's letters in order. */
 export function matchRank(text: string, query: string, scattered = true): number | null {
   const haystack = text.toLowerCase();
   const needle = query.trim().toLowerCase();

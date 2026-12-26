@@ -4,11 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
-/** The colour behind a Simple row, which the status dot on its avatar is ring-cut against. Hover sits three quarters of
- * the way to the selected fill, and neither fades: both change at once. */
 export function rowSurface(selected: boolean): string {
-  // grok's bot rows: clear, 6% ink under the pointer (instant, no fade) and 8% when chosen; --row is that colour laid on the
-  // panel, for the ring that cuts a badge out of the avatar
   return selected
     ? "bg-ink/[0.08] [--row:color-mix(in_srgb,var(--color-panel),var(--color-ink)_8%)]"
     : "bg-transparent [--row:var(--color-panel)] max-md:[--row:var(--color-app)] hover:bg-ink/[0.06] hover:[--row:color-mix(in_srgb,var(--color-panel),var(--color-ink)_6%)]";
@@ -31,7 +27,6 @@ export function AvatarMark({ mark }: { mark: RowMark }) {
   return <span aria-hidden="true" data-testid={testId} title={label()} className={cn("absolute bottom-0.5 right-0.5 size-2 rounded-full ring-2 ring-[var(--row)]", tone)} />;
 }
 
-/** What the row's markers show, said once for a screen reader; a waiting row's preview already says it. */
 export function RowStatusText({ working = false, unread }: { working?: boolean; unread: boolean }) {
   const text = [working ? t("chat.activity.working") : "", unread ? t("task.unread") : ""].filter(Boolean).join(", ");
   return text ? <span className="sr-only">{text}</span> : null;
