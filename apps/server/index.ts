@@ -2356,15 +2356,7 @@ async function previewSystemPrompt(bot: BotRecord) {
   const built = buildSystemPrompt(persona, bot.soul ?? "", [
     aboutYou(bot, { computer: computerPromptKind, browser: previewBrowser, routines: agentsMounted, apps: appsMounted, managedWrites: agentsMounted }),
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-    {
-      id: "setup",
-      label: "Setup",
-      text: setupSystemPrompt(agentsMounted && setupModeActive({ soul: bot.soul, description: bot.description, text: "" }), {
-        skills: skillAuthoringEnabled(cfg),
-        cwd: bot.cwd,
-        connectedApps: setupConnectedApps(bot, caps?.appsMcp === true, appsMounted),
-      }),
-    },
+    { id: "setup", label: "Setup", text: "" },
     { id: "shell", label: "Long-running commands", text: privateWorkspace ? LONG_COMMANDS_PROMPT : "" },
     { id: "computer", label: "Computer", text: computerPrompt(computerPromptKind, deviceInUse(bot.id, bot.threadId)) + (computerPromptKind === "vps" && !previewBrowser && agentsMounted ? vaultSays.logins : "") },
     { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
@@ -3562,9 +3554,11 @@ const QUIET_TURN_NEWS: ReadonlySet<Notification["kind"]> = new Set(["done", "tur
 
 let quietNow = (_kind: string) => false;
 function notify(notification: Notification | null, how?: { routine?: boolean }) {
-  if (notification && QUIET_TURN_NEWS.has(notification.kind) && quietTurnThreads.has(notification.threadId)) return;
-  if (notification && how?.routine && quietNow(notification.kind)) return;
-  const routed = notification && placeInbox.route(notification, how); if (routed) broadcast({ kind: "notify", notification: logNotification(routed), ...phoneFrame(routed), ...pushedFrame() });
+  if (!notification) return;
+  if (QUIET_TURN_NEWS.has(notification.kind) && quietTurnThreads.has(notification.threadId)) return;
+  if (how?.routine && quietNow(notification.kind)) return;
+  placeInbox.route(notification, how);
+  broadcast({ kind: "notify", notification: logNotification(notification), ...phoneFrame(notification), ...pushedFrame() });
 }
 
 
@@ -4454,7 +4448,7 @@ async function computerCallGate(internalCapability: InternalCapability, signal?:
         if (lazyClaim.claimed || lazyClaim.failed) continue;
         if (lazyClaim.retryReason) return { held: true, helpOpen: false, blockedReason: lazyClaimRetryText(lazyClaim) };
       }
-      held = { held: true, helpOpen: false, blockedReason: lazyClaim.pendingReason ?? CONTROL_BUSY };
+      held = { held: true, helpOpen: false, blockedReason: CONTROL_BUSY };
     } else {
       const computer = onDevice ? undefined : turnComputerResources.get(threadId);
       if (computer && computer.owner.generation === generation && !claimTurnResource(computer.owner, computer.resource)) {
@@ -6967,7 +6961,7 @@ async function beginTurn(
             canWorkOnCloud(cloudEngine(instance))) {
           vpsThreadStarted(bot.id, threadId);
           const vpsStart = vpsTurnStartPlan({ wants, autoStart: vpsDefaults().autoStart, autoStartVps: bot.autoStartVps ?? true, automationSource: opts?.automationSource, computerSelectionContinuation: opts?.computerSelectionContinuation });
-          computerLikely({ botId: bot.id, place: wants, ownComputer: true, enabled: vpsStart !== "check-running", personMessage: personLine ? resolvedImages.text : "", history: store.activePath(threadId), currentMessageId: userMessage.id });
+          computerLikely({ botId: bot.id, enabled: vpsStart !== "check-running", personMessage: personLine ? resolvedImages.text : "", history: store.activePath(threadId), currentMessageId: userMessage.id });
           const mounted = await mountBotVps(bot, resourceOwner, { start: vpsStart !== "check-running", now: vpsStart === "start-now",
             onClaimed: (vpsCapture) => {
               pinAutoSurface("cloud");
@@ -7058,15 +7052,11 @@ async function beginTurn(
         forgetTurnCheckpoint(threadId);
         if (before) turnCheckpoints.set(threadId, { botId: bot.id, cwd: checkpointCwd, hash: before, pin: dispatchClaimId });
       }
-      // One bot snapshot for the browser bearer, setupModeActive and the prompt's soul, so a soul saved mid-dispatch cannot split them.
+      // One bot snapshot for the browser bearer and the prompt's soul, so a soul saved mid-dispatch cannot split them.
       const liveBot = store.bot(bot.id);
       const setupMode =
         agentsMounted &&
-        setupModeActive({
-          soul: liveBot?.soul ?? bot.soul,
-          description: liveBot?.description ?? bot.description,
-          text: providerText,
-        });
+        setupModeActive(providerText);
       if (liveBot && instance.adapter.capabilities.emailMcp === true) { const mail = emailIntegration(botWithLimitsHere(liveBot.id, threadId) ?? liveBot, { threadId, generation: dispatchClaimId }); if (mail) integrations.email = mail; }
       if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: [undefined, deviceLink.id].includes(onlyComputer(bot.computer)?.id) ? plan.computer : "off", remoteComputer: Boolean(sharedComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), guest: guestConfined, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
       const mountedComputer = surfaceOfComputerKind(computerKind);
@@ -8149,8 +8139,8 @@ const webhooks = new WebhookManager({
     store.appendMessage(threadId, { role: "bot", kind: "text", text, webhookPost: true }, { kind: "webhook.post", key: `${endpointId}:${deliveryId}` });
     store.patchTask(botId, threadId, { unread: true });
   },
-  resolvePostThread: (trigger, forceNew) => {
-    if (!forceNew && trigger.resultsThreadId && store.taskByThread(trigger.botId, trigger.resultsThreadId)) return trigger.resultsThreadId;
+  resolvePostThread: (trigger) => {
+    if (trigger.resultsThreadId && store.taskByThread(trigger.botId, trigger.resultsThreadId)) return trigger.resultsThreadId;
     return store.createTask(trigger.botId, "Updates", false, undefined, undefined, undefined, undefined, undefined, false, true)?.threadId;
   } }); routineGone = (routineId) => { routineHost.events.forget(routineId); const linked = webhooks.forRoutine(routineId); if (linked) webhooks.remove(linked.id); };
 const webhookRequests = new WebhookRequestService({ store, webhooks, botName: (botId) => store.bot(botId)?.name ?? "the bot" });
@@ -8227,7 +8217,7 @@ function answerWithReachNow(threadId: string, row: Message): string | undefined 
   return job && asker?.threadId === threadId ? jobAnswerText(job, asker) : undefined;
 }
 // no autoApply: "Ask before contacting other bots" holds at Full access too (apps/server/peer-approval.ts)
-const approvalBus: ApprovalBus = { store, broadcast, notify };
+const approvalBus: ApprovalBus = { store, notify };
 
 const { quotaSwitch, harnessCardOutcome } = createQuotaSwitchHost({ ownCards: (requestId, behavior) => jobs.ownCards(requestId, behavior) || resolveAskFirst(requestId, behavior), store, coordinator, registry, turnStops, approvalBus, providerConfigs: () => instanceConfigs(cfg), checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover: limitTakeover,
   limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", language: threadLanguage, carryOn: (botId, threadId, note, request) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true, ...(request ? { origin: { kind: "user" as const, request } } : {}) }),

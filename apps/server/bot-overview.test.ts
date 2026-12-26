@@ -10,9 +10,7 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
       description: "Files bugs.",
       soul: "",
       computer: "off",
-      cloudBackend: undefined,
       cwd: undefined,
-      autoApprove: false,
       approvePeerComms: false,
       peers: [],
       composio: undefined,
@@ -68,25 +66,20 @@ describe("buildBotOverview", () => {
     expect(buildBotOverview(baseFacts()).wont).toEqual(WONT_ORDER.slice(1, -1));
   });
 
-  it("drops the first wont line when autoApprove is on", () => {
-    const overview = buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, autoApprove: true } }));
-    expect(overview.wont).toEqual(WONT_ORDER.slice(1));
-  });
-
-  it("uses the effective approval level rather than the legacy Auto bit", () => {
-    const bot = { ...baseFacts().bot, approvalMode: "full" as const, autoApprove: false };
+  it("drops the first wont line at Full access", () => {
+    const bot = { ...baseFacts().bot, approvalMode: "full" as const };
     expect(buildBotOverview(baseFacts({ bot })).wont).not.toContain(WONT_ORDER[0]);
     expect(buildBotOverview(baseFacts({ bot: { ...bot, approvalMode: "custom" } })).wont)
       .toContain("Command approvals follow the provider's custom configuration.");
   });
 
   it("does not promise duplicate profile approvals in Full Access, but keeps the person's ask before contacting other bots", () => {
-    const bot = { ...baseFacts().bot, peers: undefined, approvePeerComms: true, approvalMode: "full" as const, autoApprove: false };
+    const bot = { ...baseFacts().bot, peers: undefined, approvePeerComms: true, approvalMode: "full" as const };
     const full = buildBotOverview(baseFacts({ bot })).wont;
     expect(full).toContain("Asks before contacting other bots.");
     expect(full).not.toContain("Profile proposal cards require your approval.");
     for (const approvalMode of ["ask", "custom"] as const) {
-      const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode, autoApprove: true } })).wont;
+      const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode } })).wont;
       expect(reviewed).toContain("Asks before contacting other bots.");
       expect(reviewed).toContain("Profile proposal cards require your approval.");
     }

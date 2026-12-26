@@ -34,11 +34,9 @@ function harness() {
     cancelQueued: (id, message) => cancelled.push({ id, message }),
     pendingRuns: () => pending,
     post: (botId, threadId, text) => posted.push({ botId, threadId, text }),
-    resolvePostThread: (trigger, forceNew) => {
-      if (!forceNew) {
-        const existing = postThreads.get(trigger.id);
-        if (existing) return existing;
-      }
+    resolvePostThread: (trigger) => {
+      const existing = postThreads.get(trigger.id);
+      if (existing) return existing;
       const threadId = `post-thread-${postThreadCreations.length + 1}`;
       postThreads.set(trigger.id, threadId);
       postThreadCreations.push(threadId);
