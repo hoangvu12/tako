@@ -62,9 +62,11 @@ describe("pairing exchange", () => {
   it("one the computer never answers ends at the deadline with can't reach, for Try again", async () => {
     vi.useFakeTimers();
     try {
-      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+      const fetcher = vi.fn(() => new Promise<Response>(() => {}));
+      vi.stubGlobal("fetch", fetcher);
       const attempt = redeemPairing(payload, fakePlatform().platform);
       const outcome = expect(attempt).rejects.toMatchObject({ name: "PairError", code: "unreachable" });
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(LINK_DEADLINE_MS + 1);
       await outcome;
     } finally { vi.useRealTimers(); }
