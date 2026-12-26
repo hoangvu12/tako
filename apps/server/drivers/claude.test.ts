@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR, ensureDirs, instanceConfigs, NATIVE_DIR, type AppConfig } from "../config.ts";
-import { TurnAuthenticationRefusedError, type ProviderInstance } from "../contracts.ts";
+import { TurnAuthenticationRefusedError, type ProviderInstance, type SendTurnInput } from "../contracts.ts";
 import { modelProvider } from "../../../packages/shared/model-providers.ts";
 import { buildConnection } from "../model-providers.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
@@ -1411,6 +1411,180 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(sent[1]).toBe("two");
     expect(sent[2]).toContain("likes tea");
     expect(sent[2].endsWith("three")).toBe(true);
+  });
+
+  describe("notes a resumed session already holds", () => {
+    const NOTES = "Your memory:\nlikes tea";
+    const OTHER_NOTES = "Your memory:\nlikes coffee";
+    let prompts: string;
+    let session: string | undefined;
+    let spawnContractEffort: "high" | "low";
+
+    beforeEach(() => {
+      prompts = join(scratch, "held-prompts.jsonl");
+      process.env.FAKE_CLAUDE_PROMPTS = prompts;
+      session = undefined;
+      spawnContractEffort = "low";
+    });
+
+    const sentTexts = () => readFileSync(prompts, "utf8").trim().split("\n").map((line) => JSON.parse(line).message.content as string);
+    const endedTurn = async (text: string, turn: Partial<SendTurnInput> = {}) => {
+      const systemVolatile = turn.systemVolatile ?? NOTES;
+      const { turnId } = await instance.adapter.sendTurn({
+        threadId: "t-held", text, system: `You are Testy.\n\n${systemVolatile}`, systemStable: "You are Testy.", systemVolatile,
+        resumeCursor: session, ...turn,
+      });
+      const done = await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const started = recorder.events.findLast((e) => e.type === "session.started");
+      session = started?.type === "session.started" ? started.sessionId ?? undefined : session;
+      return done;
+    };
+    const inNewProcess = (text: string, turn: Partial<SendTurnInput> = {}) => {
+      spawnContractEffort = spawnContractEffort === "high" ? "low" : "high";
+      return endedTurn(text, { effort: spawnContractEffort, ...turn });
+    };
+
+    it("sends unchanged notes once, however often the process is replaced", async () => {
+      await create();
+      await endedTurn("one");
+      await inNewProcess("two");
+      await inNewProcess("three");
+      expect(sentTexts()).toEqual([expect.stringContaining("likes tea"), "two", "three"]);
+      expect(launchDumps(asks)).toHaveLength(3);
+    });
+
+    it("sends unchanged notes again when the turn tags a bot", async () => {
+      await create();
+      await endedTurn("one");
+      await inNewProcess("two", { mentionTurn: true });
+      expect(sentTexts()[1]).toContain("likes tea");
+    });
+
+    it("sends them again after the CLI compacted during a turn", async () => {
+      process.env.FAKE_CLAUDE_COMPACT = "1";
+      try {
+        await create();
+        await endedTurn("one");
+        await endedTurn("two");
+        await inNewProcess("three");
+      } finally {
+        delete process.env.FAKE_CLAUDE_COMPACT;
+      }
+      expect(sentTexts()).toEqual([expect.stringContaining("likes tea"), "two", expect.stringContaining("likes tea")]);
+    });
+
+    it("sends them again after the CLI compacted between turns", async () => {
+      await create("happy", { FAKE_CLAUDE_SCRIPT: JSON.stringify([
+        { text: "Done." }, { endTurn: true }, { waitMs: 50 },
+        { frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 190_000, post_tokens: 40_000 } } },
+      ]) });
+      await endedTurn("one");
+      await recorder.until((e) => e.type === "context.compaction");
+      await inNewProcess("two");
+      expect(sentTexts()[1]).toContain("likes tea");
+    });
+
+    it("sends them again after a compact turn", async () => {
+      await create();
+      await endedTurn("one");
+      await inNewProcess("", { compact: { focus: "" } });
+      await inNewProcess("three");
+      expect(sentTexts()[2]).toContain("likes tea");
+    });
+
+    it("sends them again when the turn that first carried them failed", async () => {
+      await create("resume-dies-after-init");
+      expect(await endedTurn("one", { resumeCursor: "known-session" })).toMatchObject({ ok: false });
+      process.env.FAKE_CLAUDE_MODE = "happy";
+      await inNewProcess("two");
+      expect(sentTexts()[1]).toContain("likes tea");
+    });
+
+    it("sends them again after a failed turn that carried other notes", async () => {
+      await create();
+      await endedTurn("one");
+      process.env.FAKE_CLAUDE_MODE = "resume-dies-after-init";
+      expect(await inNewProcess("two", { systemVolatile: OTHER_NOTES })).toMatchObject({ ok: false });
+      process.env.FAKE_CLAUDE_MODE = "happy";
+      await inNewProcess("three");
+      expect(sentTexts()[2]).toContain("likes tea");
+    });
+
+    it("sends them again after a failed turn whose process stays open", async () => {
+      const apiError = join(scratch, "api-error");
+      await create("happy", { FAKE_CLAUDE_API_ERROR_FILE: apiError });
+      await endedTurn("one");
+      writeFileSync(apiError, "API Error: 529 Overloaded.");
+      expect(await endedTurn("two", { systemVolatile: OTHER_NOTES })).toMatchObject({ ok: false });
+      unlinkSync(apiError);
+      await endedTurn("three", { systemVolatile: OTHER_NOTES });
+      expect(launchDumps(asks)).toHaveLength(1);
+      expect(sentTexts()[2]).toContain("likes coffee");
+    });
+
+    it("sends them to another session the CLI moved to by itself", async () => {
+      await create();
+      await endedTurn("one");
+      process.env.FAKE_CLAUDE_SCRIPT = JSON.stringify([
+        { frame: { type: "system", subtype: "init", session_id: "moved-session", permissionMode: "acceptEdits", tools: [] } }, { text: "Done." },
+      ]);
+      try {
+        await inNewProcess("two");
+      } finally {
+        delete process.env.FAKE_CLAUDE_SCRIPT;
+      }
+      expect(session).toBe("moved-session");
+      await inNewProcess("three");
+      expect(sentTexts()[2]).toContain("likes tea");
+    });
+
+    it("sends them again after a compaction reported by a process that is closing", async () => {
+      await create("happy", { FAKE_CLAUDE_MCP_FAILED: "agents" });
+      process.env.FAKE_CLAUDE_SCRIPT = JSON.stringify([
+        { text: "Done." }, { endTurn: true },
+        { frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 190_000, post_tokens: 40_000 } } },
+      ]);
+      try {
+        await endedTurn("one");
+      } finally {
+        delete process.env.FAKE_CLAUDE_SCRIPT;
+      }
+      await endedTurn("two");
+      await endedTurn("three");
+      expect(launchDumps(asks)).toHaveLength(3);
+      expect(sentTexts().slice(1).join("\n")).toContain("likes tea");
+    });
+
+    it("says that notes the session holds were cleared", async () => {
+      await create();
+      await endedTurn("one");
+      await inNewProcess("two", { systemVolatile: "" });
+      await inNewProcess("three", { systemVolatile: "" });
+      expect(sentTexts().slice(1)).toEqual([expect.stringMatching(/have been cleared[\s\S]*two$/), "three"]);
+    });
+
+    it("sends them to the fresh session that replaces a refused resume", async () => {
+      await create();
+      await endedTurn("one");
+      process.env.FAKE_CLAUDE_MODE = "stale-session";
+      expect(await inNewProcess("two", { recoveryText: "the conversation so far" })).toMatchObject({ ok: true });
+      expect(sentTexts().at(-1)).toContain("likes tea");
+      expect(sentTexts().at(-1)).toMatch(/the conversation so far$/);
+    });
+
+    it("sends them to the new session after a reset", async () => {
+      await create();
+      await endedTurn("one");
+      await endedTurn("two", { sessionReset: true });
+      expect(sentTexts()[1]).toContain("likes tea");
+    });
+
+    it("sends them when the turn resumes another session", async () => {
+      await create();
+      await endedTurn("one");
+      await endedTurn("two", { resumeCursor: "another-session" });
+      expect(sentTexts()[1]).toContain("likes tea");
+    });
   });
 
   it("still relaunches when the stable half of the prompt changes", async () => {
