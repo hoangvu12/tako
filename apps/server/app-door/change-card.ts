@@ -37,7 +37,7 @@ function appAction(call: AppCall, app: AppListing) {
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
   return async ({ bot, threadId, call, app, active }) => {
-    const held = requests.open({ threadId, timeoutMs: holdMs });
+    const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
     const spoken = language(threadId);
     const subtitle = shownInput(call, spoken);
     const card = store.appendMessage(threadId, {

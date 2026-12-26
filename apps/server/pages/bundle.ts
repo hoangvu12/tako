@@ -4,7 +4,6 @@ import { lstat, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { PAGE_FILE_EXTENSIONS, PAGE_MAX_BYTES, PAGE_MAX_FILES } from "../../../packages/shared/page-files.ts";
 import { guestWorkspaceToHost } from "../bot-attachment.ts";
-import { containedBy } from "../message-file.ts";
 import { VM_WORKSPACE_GUEST } from "../container-computer.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "../secret-folder.ts";
 
@@ -43,6 +42,10 @@ export class PageBundleError extends Error {
   }
 }
 
+const containedBy = (root: string, candidate: string) => {
+  const suffix = relative(root, candidate);
+  return suffix === "" || (suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix));
+};
 const servable = (name: string) => PAGE_FILE_EXTENSIONS.has(extname(name).slice(1).toLowerCase());
 const isHtml = (name: string) => /^\.html?$/i.test(extname(name));
 const isVideo = (name: string) => /^\.(?:mp4|webm|mov)$/i.test(extname(name));
@@ -82,13 +85,18 @@ async function locate(requested: string, roots: readonly string[]): Promise<{ ta
   throw new PageBundleError(`Nothing was found at ${trimmed}. Save the page in your working folder and pass its exact path.`, 404);
 }
 
+/** The canonical file or folder `requested` names inside `roots`: the key a page is remembered by. */
+export async function pageSource(requested: string, roots: readonly string[]): Promise<string> {
+  return (await locate(requested, roots)).target;
+}
+
 /** The page at `requested`: one .html file (published as index.html), or a folder with index.html at its top. */
-export async function readPageBundle(requested: string, roots: readonly string[]): Promise<PageBundle> {
+export async function readPageBundle(requested: string, roots: readonly string[], limits = { bytes: PAGE_MAX_BYTES, files: PAGE_MAX_FILES }, options: { videos?: boolean } = {}): Promise<PageBundle> {
   const { target, root } = await locate(requested, roots);
   const info = await stat(target);
   if (info.isFile()) {
     if (!isHtml(target)) throw new PageBundleError("A single file must be an .html page. For anything else, publish a folder with an index.html.");
-    if (info.size > PAGE_MAX_BYTES) throw new PageBundleError(`The page is ${info.size} bytes; a page can be at most ${PAGE_MAX_BYTES}.`, 413);
+    if (info.size > limits.bytes) throw new PageBundleError(`The page is ${info.size} bytes; a page can be at most ${limits.bytes}.`, 413);
     const data = await readFile(target);
     return { source: target, files: [{ path: "index.html", data }], bytes: data.byteLength, skipped: [] };
   }
@@ -109,16 +117,16 @@ export async function readPageBundle(requested: string, roots: readonly string[]
         continue;
       }
       if (!entry.isFile()) continue;
-      if (isVideo(name) && SEGMENT.test(name) && !name.endsWith(".")) {
-        if (files.length + Object.keys(videos).length >= PAGE_MAX_FILES) throw new PageBundleError(`The folder has more than ${PAGE_MAX_FILES} files a page can hold. Publish a smaller folder.`, 413);
+      if (options.videos && isVideo(name) && SEGMENT.test(name) && !name.endsWith(".")) {
+        if (files.length + Object.keys(videos).length >= limits.files) throw new PageBundleError(`The folder has more than ${limits.files} files a page can hold. Publish a smaller folder.`, 413);
         const identity = await stat(real, { bigint: true });
         videos[path] = { file: real, bytes: Number(identity.size), dev: String(identity.dev), ino: String(identity.ino), mtimeNs: String(identity.mtimeNs) };
         continue;
       }
       if (!servable(name) || !SEGMENT.test(name) || name.endsWith(".")) { skipped.push(path); continue; }
-      if (files.length >= PAGE_MAX_FILES) throw new PageBundleError(`The folder has more than ${PAGE_MAX_FILES} files a page can hold. Publish a smaller folder.`, 413);
+      if (files.length >= limits.files) throw new PageBundleError(`The folder has more than ${limits.files} files a page can hold. Publish a smaller folder.`, 413);
       bytes += entry.size;
-      if (bytes > PAGE_MAX_BYTES) throw new PageBundleError(`The folder's files come to more than ${PAGE_MAX_BYTES} bytes, a page's limit. Make the images smaller or leave some out.`, 413);
+      if (bytes > limits.bytes) throw new PageBundleError(`The folder's files come to more than ${limits.bytes} bytes, a page's limit. Make the images smaller or leave some out.`, 413);
       files.push({ path, data: await readFile(real) });
     }
   };
@@ -126,22 +134,21 @@ export async function readPageBundle(requested: string, roots: readonly string[]
   if (!files.some((file) => file.path === "index.html")) {
     throw new PageBundleError(`${basename(target)} has no index.html at its top. Name the main page index.html, then publish again.`);
   }
-  return { source: target, files, bytes, skipped, videos };
+  return { source: target, files, bytes, skipped, ...(options.videos ? { videos } : {}) };
 }
 
 /** The bot's own folders for a turn, and its Local VM's workspace on this computer when it has one. */
 export type BotFolders = () => Promise<{ roots: readonly string[]; vmWorkspace: string | null }>;
 
-async function inBotFolders(requested: string, folders: BotFolders): Promise<[path: string, roots: readonly string[]]> {
-  const { roots, vmWorkspace } = await folders();
-  return vmWorkspace ? [guestWorkspaceToHost(requested, VM_WORKSPACE_GUEST, vmWorkspace) ?? requested, [vmWorkspace, ...roots]] : [requested, roots];
-}
-
 /** A chat page's bundle, videos included: readPageBundle within a bot's own folders; a path inside its Local VM's workspace means the same file here. */
 export async function readBotPageBundle(requested: string, folders: BotFolders): Promise<PageBundle> {
-  return readPageBundle(...await inBotFolders(requested, folders));
+  const { roots, vmWorkspace } = await folders();
+  const path = vmWorkspace ? guestWorkspaceToHost(requested, VM_WORKSPACE_GUEST, vmWorkspace) ?? requested : requested;
+  return readPageBundle(path, vmWorkspace ? [vmWorkspace, ...roots] : roots, undefined, { videos: true });
 }
 
 export async function botFileSource(requested: string, folders: BotFolders): Promise<string> {
-  return (await locate(...await inBotFolders(requested, folders))).target;
+  const { roots, vmWorkspace } = await folders();
+  const path = vmWorkspace ? guestWorkspaceToHost(requested, VM_WORKSPACE_GUEST, vmWorkspace) ?? requested : requested;
+  return pageSource(path, vmWorkspace ? [vmWorkspace, ...roots] : roots);
 }

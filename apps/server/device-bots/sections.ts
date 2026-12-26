@@ -1,7 +1,7 @@
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { whyNotOnline } from "../device-link/link.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
-import { ids, parsed, type DeviceAnswer } from "./answers.ts";
+import { ids, type DeviceAnswer } from "./answers.ts";
 import type { DeviceName } from "./merge.ts";
 import type { Holders } from "./places.ts";
 
@@ -9,6 +9,7 @@ interface Placed { id: string; name: string; section?: string }
 type Json = Record<string, unknown>;
 const SECTIONS = "/api/sidebar-sections";
 const CHAT = "/api/bots?messages=0";
+const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
 const encoded = (body: object) => Buffer.from(JSON.stringify(body));
 const inSection = (section: string | undefined) => (section ? `in "${section}"` : "in no section");
 const ok = (answer: DeviceAnswer | null): answer is DeviceAnswer & { status: 200 | 201 } => answer !== null && answer.status < 300;
