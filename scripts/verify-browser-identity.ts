@@ -219,7 +219,8 @@ export async function verifyBrowserIdentity(options: BotBrowserOptions & { publi
       for (const site of options.publicPages ? PUBLIC_PAGES : []) {
         const started = Date.now();
         try {
-          await call("agent_browser_open", { url: site.url });
+          const opened = await call("agent_browser_open", { url: site.url });
+          if ((opened as { isError?: boolean }).isError) throw new Error(JSON.stringify(opened));
           await new Promise((done) => setTimeout(done, site.waitMs));
           const value = evalValue(await call("agent_browser_eval", { script: `JSON.stringify(${site.extract})` }));
           const screenshot = savedImage(await call("agent_browser_screenshot", {}).catch(() => null), join(options.out, site.name));
@@ -254,7 +255,7 @@ function printReadout(readout: IdentityReadout, verdicts: PublicVerdict[]): void
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { values } = parseArgs({ options: {
-    chrome: { type: "string" }, engine: { type: "string" }, out: { type: "string" }, public: { type: "boolean", default: false }, "session-prefix": { type: "string" },
+    chrome: { type: "string" }, engine: { type: "string" }, out: { type: "string" }, public: { type: "boolean", default: false },
   } });
   const engine = values.engine ?? resolveAgentBrowserBinary({ dataDir: DATA_DIR });
   if (!engine) throw new Error("No agent-browser found: pass --engine or set TAKO_AGENT_BROWSER_PATH.");
@@ -262,7 +263,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const chrome = values.chrome ?? (plan.kind === "chrome" ? plan.chrome.path : null);
   if (!chrome) throw new Error(`Tako would not start its own Chrome here (${plan.kind === "legacy" ? plan.reason : "Chrome for Testing is not downloaded yet"}); pass --chrome.`);
   const out = resolve(values.out ?? mkdtempSync(join(tmpdir(), "tako-browser-identity-")));
-  const { readout, public: verdicts } = await verifyBrowserIdentity({ engine, chrome, out, publicPages: values.public, sessionPrefix: values["session-prefix"], log: (line) => console.log(line) });
+  const { readout, public: verdicts } = await verifyBrowserIdentity({ engine, chrome, out, publicPages: values.public, log: (line) => console.log(line) });
   printReadout(readout, verdicts);
   console.log(`\nresults: ${out}`);
   process.exitCode = readout.checks.every((check) => check.pass) ? 0 : 1;
