@@ -23,7 +23,7 @@ type Engine = { instanceId: string; driverKind: string };
 export function limitBackupAllowed(from: Engine, to: Engine, toConfig?: Pick<InstanceConfig, "environment" | "access">): boolean {
   if (to.instanceId === from.instanceId) return false;
   if (to.driverKind !== from.driverKind || !SUBSCRIPTION_DRIVERS.has(from.driverKind)) return true;
-  return billsEachUse(toConfig);
+  return toConfig?.access === "api" || PAY_PER_USE_KEYS.some((key) => Boolean(toConfig?.environment?.[key]?.trim()));
 }
 
 /** An engine instance that bills each use (a pay-per-use key, as its access or in its environment) instead of drawing on
@@ -65,7 +65,7 @@ export interface LimitFailover {
   resetsAt: number | null;
   at: number;
   /** `from` was signed out, not limited: the conversation goes back once it is signed in again. "provider": `from`'s
-   * provider failed a turn before it did anything; it goes back at `resetsAt`, the end of that model's hold. */
+   * provider failed a turn before it did anything; it goes back on the next turn. */
   why?: "signed-out" | "provider";
 }
 

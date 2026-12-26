@@ -2,6 +2,7 @@
 // kept per server configuration, so an approval can read "Create a page in Notion" and a plain read need not ask.
 // Security: annotations are the server's own claims. A read-only claim only skips the ask when the tool's name has no
 // write word in it and the server doesn't also call it destructive; anything unsure keeps asking.
+import { isRecord } from "../../packages/shared/json.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { mcpServerConfigHash } from "./mcp-app-catalog.ts";
@@ -32,7 +33,6 @@ const WRITE_WORDS = new Set([
 ]);
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 export function toolHint(tool: unknown): [string, McpToolHint] | null {
   if (!isRecord(tool) || typeof tool.name !== "string" || !tool.name) return null;

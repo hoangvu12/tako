@@ -1,4 +1,5 @@
 import { offeredApps, REPLACED_BY_EMAIL, type AppEventWay, type AppListing, type ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import type { AppActions, AppFile } from "../app-actions/contract.ts";
 import type { DecisionRow } from "../decision-log.ts";
@@ -7,7 +8,7 @@ import { recordsText } from "../records-block.ts";
 import { needsNoAccount, USE_EMAIL } from "./account.ts";
 import type { ConnectCards, ConnectRequest } from "./connect-cards.ts";
 import { filePaths, type AppDoor, type AppRequest, type DoorBot, type DoorTurn } from "./door.ts";
-import { plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
+import { ACCOUNT, plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
 import { appRefusal } from "./rules.ts";
 
 export interface AppToolsDeps {
@@ -24,7 +25,6 @@ export interface AppToolsDeps {
 export type AppToolResult = { content: { type: "text"; text: string }[]; isError?: true };
 
 type Args = Record<string, unknown>;
-const isRecord = (value: unknown): value is Args => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
 const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -39,7 +39,6 @@ const TOLD: Record<AppEventWay, string> = {
 const FOUND_MAX = 20, NAME_MAX = 64, CARDS_MAX = 12, ACCOUNTS_WAIT_MS = 3_000;
 const APP = { type: "string", description: "The app's id, as find_app_actions gives it." };
 const ACTION = { type: "string", description: "The action's exact name." };
-const ACCOUNT = { type: "string", description: "Which account, by its name or address. Leave out for the usual one." };
 const INPUT = { type: "object", description: "The action's own fields.", additionalProperties: true };
 const entry = (name: string, description: string, properties: Args, required: string[], readOnlyHint: boolean) =>
   ({ name, description, inputSchema: { type: "object", properties, required, additionalProperties: false }, annotations: { readOnlyHint } });
@@ -214,5 +213,3 @@ export function createAppTools(deps: AppToolsDeps) {
     },
   };
 }
-
-export type AppTools = ReturnType<typeof createAppTools>;

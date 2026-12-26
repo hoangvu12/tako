@@ -14,8 +14,8 @@ export interface TriggerInfoHostDeps {
   webhooks: WebhookManager;
   webhookBase: () => string;
   timeZone: () => string;
-  bots?: () => readonly Bot[];
-  routineUsage?: () => UsageReportInput["rows"];
+  bots: () => readonly Bot[];
+  routineUsage: () => UsageReportInput["rows"];
 }
 
 export interface InternalTriggerContext {
@@ -42,7 +42,7 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
   function usageParts(bots: ReadonlySet<string>): UsageParts {
     const hooks = deps.webhooks.list().filter((hook) => bots.has(hook.botId));
     return {
-      rows: (deps.routineUsage?.() ?? []).filter((row) => bots.has(row.botId)),
+      rows: deps.routineUsage().filter((row) => bots.has(row.botId)),
       automations: [
         ...deps.routines().listRoutines().filter((routine) => bots.has(routine.botId))
           .map((routine) => ({ id: routine.id, name: routine.name, kind: "schedule" as const, ...(routine.schedule.type === "interval" ? { everyMinutes: routine.schedule.everyMinutes } : {}) })),
@@ -57,7 +57,7 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     if (!context.ownsThread(context.from.id, context.threadId)) return json(res, 403, { error: "source conversation does not belong to sender" });
     if (path === "/api/internal/trigger-usage") {
       if (context.guestDriven || context.outsideDriven()) return json(res, 403, { error: "Only the person's own conversation reads what automations used. Tell them to ask there." });
-      const bots = new Map([context.from, ...(deps.bots?.() ?? []).filter((bot) => bot.id !== context.from.id && canReach(context.from, bot))].map((bot) => [bot.id, bot.name]));
+      const bots = new Map([context.from, ...deps.bots().filter((bot) => bot.id !== context.from.id && canReach(context.from, bot))].map((bot) => [bot.id, bot.name]));
       const elsewhere = await context.usageElsewhere();
       const parts = [usageParts(new Set(bots.keys())), ...elsewhere.parts];
       for (const { id, name } of elsewhere.bots) bots.set(id, name);

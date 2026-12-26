@@ -110,10 +110,8 @@ export function writeStartupModelCache(instanceId: string, catalog: ModelCatalog
   if (!catalog.options.length) return;
   const path = startupModelCachePath(instanceId);
   if (!path) return;
-  const stored = catalogFrom(catalog);
-  if (!stored) return;
   mkdirSync(dirname(path), { recursive: true });
-  writeFileAtomic(path, JSON.stringify({ ...stored, checkedAt: read.checkedAt ?? (unconfirmed.has(catalog) ? 0 : Date.now()), build: read.build ?? buildStamp() }), { durable: false });
+  writeFileAtomic(path, JSON.stringify({ ...catalog, checkedAt: read.checkedAt ?? (unconfirmed.has(catalog) ? 0 : Date.now()), build: read.build ?? buildStamp() }), { durable: false });
 }
 
 export function clearStartupModelCache(instanceId: string): void {

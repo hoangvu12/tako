@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { z } from "zod";
 
 import { parseJson, type JsonValue } from "./schema.ts";
@@ -8,7 +9,6 @@ import { tailnetListener, type TailnetListener } from "./device-link/tailnet-lis
 
 export const MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
 const statusErrorSchema = z.object({ status: z.number().int().optional() });
-const serverAddressSchema = z.object({ port: z.number().int().min(1).max(65_535) });
 
 export interface WebhookIngress {
   server: Server;
@@ -119,6 +119,7 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
     if (!match) return json(res, 404, { error: "Unknown webhook endpoint" });
     if (req.method !== "POST") return json(res, 405, { error: "Webhooks accept POST requests" });
 
+    const seen = { contentType: header(req, "content-type"), eventName: eventName(req), deliveryId: deliveryId(req) };
     let release: (() => void) | undefined;
     try {
       release = claimRequest?.();
@@ -129,17 +130,13 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
       }
       // Reject bad capability URLs before buffering or parsing attacker input.
       if (!manager.authorize(match[1], secret)) {
-        manager.recordUnauthorized(match[1], {
-          contentType: header(req, "content-type"),
-          eventName: eventName(req),
-          deliveryId: deliveryId(req),
-        });
+        manager.recordUnauthorized(match[1], seen);
         return json(res, 401, { error: "Invalid webhook URL or secret" });
       }
       const bytes = await readRawBytes(req);
       const unsigned = manager.signatureProblem(match[1], bytes, req.headers);
       if (unsigned) {
-        manager.recordRejected(match[1], 401, unsigned, { contentType: header(req, "content-type"), eventName: eventName(req), deliveryId: deliveryId(req) });
+        manager.recordRejected(match[1], 401, unsigned, seen);
         return json(res, 401, { error: unsigned });
       }
       const raw = bytes.toString("utf8");
@@ -158,11 +155,7 @@ export function createWebhookIngressHandler(manager: WebhookManager, claimReques
       const status = parsedError.success ? parsedError.data.status ?? 500 : 500;
       const message = error instanceof Error ? error.message : String(error);
       if (status === 400 || status === 413) {
-        manager.recordRejected(match[1], status, message, {
-          contentType: header(req, "content-type"),
-          eventName: eventName(req),
-          deliveryId: deliveryId(req),
-        });
+        manager.recordRejected(match[1], status, message, seen);
       }
       return json(res, status, { error: message });
     } finally {
@@ -202,19 +195,13 @@ export async function listenWebhookIngress(
   };
   const server = createServer(IDLE_HTTP_SERVER, serve);
   await new Promise<void>((resolve, reject) => {
-    const onError = (error: Error) => reject(error);
-    server.once("error", onError);
+    server.once("error", reject);
     server.listen(options.port, host, () => {
-      server.off("error", onError);
+      server.off("error", reject);
       resolve();
     });
   });
-  const address = serverAddressSchema.safeParse(server.address());
-  if (!address.success) {
-    server.close();
-    throw new Error("Webhook receiver did not get a TCP address");
-  }
-  const { port } = address.data;
+  const { port } = server.address() as AddressInfo;
   const tailnet = tailnetListener("tako webhook receiver", port, serve, IDLE_HTTP_SERVER);
   return {
     server,

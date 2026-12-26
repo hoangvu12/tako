@@ -7,8 +7,7 @@ export function dismissQuestionCard(
   pending: Message | undefined,
   body: { dismiss?: unknown; message?: unknown },
 ): { status: number; body: Record<string, unknown> } | null {
-  if (!isPersistentQuestionCard(pending?.card) || !(body.dismiss === true || body.message === QUESTION_DISMISS_MESSAGE)) return null;
-  if (!pending?.card) return { status: 404, body: { error: "this question is no longer available" } };
+  if (!pending?.card || !isPersistentQuestionCard(pending.card) || !(body.dismiss === true || body.message === QUESTION_DISMISS_MESSAGE)) return null;
   if (pending.card.answered !== "answer" || pending.card.dismissed) {
     return { status: 409, body: { error: "answer this question before dismissing it" } };
   }

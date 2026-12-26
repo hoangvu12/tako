@@ -70,8 +70,7 @@ export function memoryFiles(botId: string): Array<{ path: string; text: string }
   const files: Array<{ path: string; text: string }> = [];
   const index = readMemoryFile(botId).text;
   if (index.trim()) files.push({ path: MEMORY_INDEX, text: index });
-  let overview;
-  try { overview = memoryOverview(botId); } catch { return files; }
+  const overview = memoryOverview(botId);
   for (const file of [...overview.topics, ...overview.logs]) {
     const doc = readMemoryDoc(botId, file.path);
     if (doc.exists && doc.text.trim()) files.push({ path: file.path, text: doc.text });
@@ -101,12 +100,10 @@ const mergeSchema = z.object({
   library: z.array(carriedFactSchema).max(20_000).optional(),
   profile: z.array(carriedFactSchema).max(5_000).optional(),
   about: z.object({ learned: z.array(learnedSchema).max(500), removed: z.array(z.string().max(400)).max(1_000) }).optional(),
-  // older computers still send department notes; they are accepted and dropped
-  teams: z.array(z.unknown()).max(200).optional(),
 });
 
 async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
-  const out = { files: 0, journal: 0, about: 0, library: 0, teams: 0, failed: [] as string[] };
+  const out = { files: 0, journal: 0, about: 0, library: 0, failed: [] as string[] };
   if (body.bot) {
     for (const file of body.files ?? []) {
       try {
@@ -137,9 +134,9 @@ export async function moveMemoryRoute(deps: MoveMemoryDeps, { req, res, path, me
   if (method === "GET") {
     const botId = url.searchParams.get("bot");
     const profile = deps.profileScope();
-    if (botId === null) json(res, 200, { v: 1, about: learnedState(), profile: profile ? libraryRows(profile) : [], teams: [] });
+    if (botId === null) json(res, 200, { v: 1, about: learnedState(), profile: profile ? libraryRows(profile) : [] });
     else if (!/^[\w-]{1,128}$/u.test(botId) || !deps.bot(botId)) json(res, 404, { error: "no such bot" });
-    else json(res, 200, { v: 1, files: memoryFiles(botId), journal: readMemoryJournal(botId, JOURNAL_ROWS).map(({ before: _before, ...entry }) => entry), library: libraryRows(botScope(botId)) });
+    else json(res, 200, { v: 1, files: memoryFiles(botId), journal: readMemoryJournal(botId, JOURNAL_ROWS), library: libraryRows(botScope(botId)) });
     return true;
   }
   if (method !== "POST") { json(res, 405, { error: "method not allowed" }); return true; }

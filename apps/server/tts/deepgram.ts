@@ -1,6 +1,6 @@
 // Deepgram Aura voices; TAKO_DEEPGRAM_API overrides the base URL in tests.
 import type { Audio, Voice } from "./elevenlabs.ts";
-import { readAudio, verifyWith, voiceRefusal, type VerifyResult } from "./http-audio.ts";
+import { speakWith, verifyWith, type VerifyResult } from "./http-audio.ts";
 
 const api = () => (process.env.TAKO_DEEPGRAM_API || "https://api.deepgram.com/v1").replace(/\/+$/, "");
 const VOICES: ReadonlyArray<[name: string, description: string]> = [
@@ -31,21 +31,8 @@ export function verifyKey(key: string): Promise<VerifyResult> {
 
 export async function synthesize(text: string, voiceId: string, key: string): Promise<Audio> {
   if (!isSupportedVoice(voiceId)) throw new Error("Pick a Deepgram voice from the voice list.");
-  let response: Response;
-  try {
-    response = await fetch(`${api()}/speak?model=${encodeURIComponent(voiceId)}`, {
-      method: "POST",
-      redirect: "error",
-      headers: { authorization: `Token ${key}`, "content-type": "application/json", accept: "audio/mpeg" },
-      body: JSON.stringify({ text }),
-      signal: AbortSignal.timeout(60_000),
-    });
-  } catch {
-    throw new Error("Couldn't reach Deepgram to generate speech: check your connection.");
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(voiceRefusal("Deepgram", response.status, "Check the Deepgram key in Settings."));
-  }
-  return readAudio(response, "Deepgram");
+  return speakWith("Deepgram", `${api()}/speak?model=${encodeURIComponent(voiceId)}`, {
+    headers: { authorization: `Token ${key}`, "content-type": "application/json", accept: "audio/mpeg" },
+    body: JSON.stringify({ text }),
+  });
 }

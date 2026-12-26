@@ -29,13 +29,13 @@ import { listReferenceFiles } from "../references.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 /** How many of each conversation's newest messages GET /api/transcripts sends when not asked for a number. */
-export const RECENT_PAGE = 50;
+const RECENT_PAGE = 50;
 const UPLOADED_NAME = /^[A-Za-z0-9-]+\.[A-Za-z0-9]{1,10}$/;
-export const DAMAGED_IMAGE = "The picture arrived damaged or isn't a PNG, JPEG, GIF or WebP. Send it again.";
+const DAMAGED_IMAGE = "The picture arrived damaged or isn't a PNG, JPEG, GIF or WebP. Send it again.";
 
 const ATTACHMENT_MAX_AGE_S = 365 * 24 * 60 * 60;
 
-export function attachmentCacheHeaders(name: string, mime: string, size: number) {
+function attachmentCacheHeaders(name: string, mime: string, size: number) {
   return {
     "content-type": mime,
     "cache-control": `private, max-age=${ATTACHMENT_MAX_AGE_S}, immutable`,
@@ -47,10 +47,9 @@ export function attachmentCacheHeaders(name: string, mime: string, size: number)
   };
 }
 
-export function etagMatches(header: string | string[] | undefined, etag: string): boolean {
-  const raw = Array.isArray(header) ? header.join(",") : header;
-  if (!raw) return false;
-  return raw.split(",").some((candidate) => {
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header.split(",").some((candidate) => {
     const value = candidate.trim();
     return value === "*" || value === etag || value === `W/${etag}`;
   });
@@ -109,14 +108,13 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
-      const shownBots = store.bots;
       const selective = url.searchParams.has("selected");
       const requested = url.searchParams.get("selected");
-      const selected = shownBots.some((bot) => bot.id === requested)
-        ? requested : shownBots[0]?.id;
+      const selected = store.bots.some((bot) => bot.id === requested)
+        ? requested : store.bots[0]?.id;
       const loadedThreads: string[] = [];
-      const wiredBots = wireBots(shownBots);
-      const botViews = shownBots.map((bot, index) => {
+      const wiredBots = wireBots(store.bots);
+      const botViews = store.bots.map((bot, index) => {
         const wired = wiredBots[index]!;
         const shown = { ...wired, tasks: wired.tasks ?? [] };
         const inGroup = wired.tasks?.some((task) => task.threadId === shown.threadId && task.chatGroup);
@@ -145,7 +143,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         botQueuedMessages: queued,
         sections: [...store.sections],
         computerControl: Object.fromEntries(
-          shownBots.map((bot) => {
+          store.bots.map((bot) => {
             const snapshot = botComputerControlSnapshot(bot.id);
             return [bot.id, { held: snapshot.held, helpReason: snapshot.helpReason, ...(snapshot.help ? { help: snapshot.help } : {}) }];
           }),
@@ -288,11 +286,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         if (!messageReferencesFile(messageText, href)) {
           return json(res, 403, { error: "that bot message does not link to this file" });
         }
-        const senderId = directBot?.id ?? message.from?.botId;
-        // Membership is not consulted: removing a bot must not break files it already shared.
-        if (!senderId) {
-          return json(res, 403, { error: "the file's bot author could not be verified" });
-        }
+        const senderId = directBot.id;
         const runThread = message.automation?.executionThreadId;
         const fromRun = runThread && store.botByThread(runThread)?.id === senderId ? messageFileRootsForThread(senderId, runThread) : [];
         roots = [...new Set([...messageFileRootsForThread(senderId, threadId), ...fromRun])];
@@ -369,14 +363,12 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         throw error;
       }
-      const rawType = Array.isArray(req.headers["content-type"]) ? req.headers["content-type"][0] : req.headers["content-type"];
+      const rawType = req.headers["content-type"];
       const mime = rawType?.split(";")[0]?.trim().toLowerCase();
       if (!mime || !extensionForMime(mime)) {
         return json(res, 400, { error: "content-type must be an image type" });
       }
-      const rawLength = Array.isArray(req.headers["content-length"])
-        ? req.headers["content-length"][0]
-        : req.headers["content-length"];
+      const rawLength = req.headers["content-length"];
       const declaredLength = rawLength === undefined ? undefined : Number(rawLength);
       if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength < 0)) {
         req.resume();
@@ -435,12 +427,8 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         return json(res, 400, { error: "name is required" });
       }
-      const rawType = Array.isArray(req.headers["content-type"])
-        ? req.headers["content-type"][0]
-        : req.headers["content-type"];
-      const rawLength = Array.isArray(req.headers["content-length"])
-        ? req.headers["content-length"][0]
-        : req.headers["content-length"];
+      const rawType = req.headers["content-type"];
+      const rawLength = req.headers["content-length"];
       const declaredLength = rawLength === undefined ? undefined : Number(rawLength);
       if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength < 0)) {
         req.resume();
@@ -497,8 +485,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         return res.end();
       }
       if (attachment.mime.startsWith("audio/")) {
-        const rawRange = Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range;
-        const range = parseAudioRange(rawRange, size);
+        const range = parseAudioRange(req.headers.range, size);
         if (range.kind === "unsatisfiable") {
           res.writeHead(416, { ...headers, "content-range": `bytes */${size}` });
           return res.end();

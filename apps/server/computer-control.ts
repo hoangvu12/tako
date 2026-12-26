@@ -32,7 +32,7 @@ const MAX_REASON_CHARS = 280;
 
 interface Entry {
   heldSinceMs: number | null;
-  pleas: Array<{ reason: string; ref: ComputerHelpRef; at?: number }>;
+  pleas: Array<{ reason: string; ref: ComputerHelpRef; at: number }>;
   /** Opaque workspace lease. It is deliberately absent from every snapshot. */
   controlLeaseId: string | null;
   heardAtMs: number | null;
@@ -142,7 +142,7 @@ export class ComputerControl {
 
   pleaHolds(botId: string, withinMs: number): boolean {
     const now = this.now();
-    return this.entries.get(botId)?.pleas.some((plea) => plea.at !== undefined && now - plea.at < withinMs) ?? false;
+    return this.entries.get(botId)?.pleas.some((plea) => now - plea.at < withinMs) ?? false;
   }
 
   settleHelp(messageId: string): string[] {

@@ -73,7 +73,6 @@ interface Turn {
   turnTotals?: TraceTokens;
   contextTokens?: number;
   contextWindow?: number;
-  flushed: boolean;
 }
 
 type Expectation = { node: string; resumed?: boolean };
@@ -91,10 +90,7 @@ const RECEIPT_SLACK_MS = 3_000;
 /** a turn the person stopped, however it ended: `stop_failed` is an ACP engine that did not confirm the Stop in time */
 const STOPPED = /interrupt|cancel|abort|stopp?ed|user_stop|stop_failed/i;
 
-const at = (event: RuntimeEvent): number => {
-  const parsed = Date.parse(event.createdAt);
-  return Number.isFinite(parsed) ? parsed : Date.now();
-};
+const at = (event: RuntimeEvent): number => Date.parse(event.createdAt);
 const bare = (name: string) => name.replace(TOOL_NAMESPACE, "");
 function appActionOrToolName(name: string, input: unknown): string {
   const used = usedAppAction(name, input);
@@ -167,7 +163,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     const turn: Turn = {
       threadId: event.threadId, turnId, provider: event.provider, startedAt,
       steps: [], openStep: null, stepByCall: new Map(), tools: new Map(), byItem: new Map(), openTools: new Set(), receipts: [],
-      sawTokens: false, flushed: false, lastEventAt: startedAt,
+      sawTokens: false, lastEventAt: startedAt,
     };
     const replaced = live.get(event.threadId);
     if (replaced) close(replaced, replaced.lastEventAt, "interrupted");
@@ -269,7 +265,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
   }
 
   function flush(turn: Turn, spans: SpanRecord[] = [...turn.steps, ...turn.tools.values()], now = true): void {
-    turn.flushed = true;
     appendSpans(options.dataDir, spans.map(({ itemId: _itemId, ...span }: SpanRecord & { itemId?: string }) => span as SpanRecord), now);
   }
 
@@ -328,7 +323,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
         break;
       case "runtime.error":
         turn.lastError = errorLine(event.message);
-        turn.lastErrorFull = { text: typeof event.message === "string" ? event.message.slice(0, 2000) : "", ...(event.errorCode ? { code: event.errorCode } : {}) };
+        turn.lastErrorFull = { text: event.message.slice(0, 2000), ...(event.errorCode ? { code: event.errorCode } : {}) };
         break;
       case "turn.completed":
         complete(turn, event);
@@ -367,7 +362,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       span.status = "error";
       if (served.error) span.error = served.error;
     }
-    if (turn.flushed) flush(turn, [span], false);
+    if (turn.endedAt !== undefined) flush(turn, [span], false);
   }
 
   function settle(threadId: string): TurnTraceFields | Record<string, never> {
@@ -446,9 +441,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       if (!parent.turnId) return;
       remember(nodeParents, node, parent);
       if (parentNode && !nodeTurns.has(parentNode)) remember(nodeTurns, parentNode, parent);
-    },
-    liveTurnOf(threadId: string): string | undefined {
-      return live.get(threadId)?.turnId;
     },
   };
 }

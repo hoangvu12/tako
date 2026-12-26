@@ -35,11 +35,6 @@ export function turnActivityAttributes(bot: { id: string; name: string; color: s
   return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, color: bot.color, body: mascotBodyOf(bot.mascotBody) };
 }
 
-/** The reply's first line, readable only with the private half of `key` (X25519, base64url). */
-function sealTurnLine(key: string, line: string): string {
-  return sealToPhone(key, line, TURN_LINE_SEAL);
-}
-
 /** `text` readable only with the private half of `key` (X25519, base64url), under `seal`'s salt and info. */
 export function sealToPhone(key: string, text: string, seal: { salt: string; info: string }): string {
   const ephemeral = generateKeyPairSync("x25519");
@@ -56,7 +51,6 @@ export function createTurnActivities(deps: {
   send(target: ActivityTarget, push: ActivityPush): Promise<PushOutcome>;
   startTargets(): Array<ActivityTarget & { deviceId: string }>;
   now?: () => number;
-  log?: (line: string) => void;
 }) {
   const now = deps.now ?? Date.now;
   const threads = new Map<string, Activity[]>();
@@ -74,7 +68,7 @@ export function createTurnActivities(deps: {
 
   function sealFor(activity: Activity, line: string): string | undefined {
     if (!line || !activity.key) return undefined;
-    try { return sealTurnLine(activity.key, line); } catch { return undefined; }
+    try { return sealToPhone(activity.key, line, TURN_LINE_SEAL); } catch { return undefined; }
   }
 
   function catchUp(threadId: string, activity: Activity) {

@@ -7,6 +7,7 @@
 //   checks handed it, to that thread's sender, once;
 // - what those reads return reaches it only as records;
 // - no browser, computer, phone or other tools are mounted, and nothing it says is captured into memory.
+import { isRecord } from "../../packages/shared/json.ts";
 import type { AppCall } from "../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import type { ProviderAdapter } from "./contracts.ts";
@@ -48,7 +49,6 @@ const READS: ReadonlySet<string> = new Set([
 const DRAFT = "gmail/gmail_create_draft";
 const REPLY_FIELDS: ReadonlySet<string> = new Set(["thread_id", "receiver", "subject", "body", "body_type"]);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 
 export interface ReadAndDraftDeps {

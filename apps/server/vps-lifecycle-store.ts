@@ -3,7 +3,6 @@ import { writeFileAtomic } from "./atomic.ts";
 import { validateVpsLifecycleState, type VpsLifecycleState } from "./vps-lifecycle.ts";
 
 export function createVpsLifecycleStore(file: string, environmentId: string) {
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(environmentId)) throw new Error("Invalid lifecycle workspace identity");
   return {
     load(): VpsLifecycleState | null {
       let fd: number;

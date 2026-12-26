@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { SecretOwner } from "./secret-vault.ts";
 
 import { HomeOffline } from "./home/vault.ts";
 import { SHAPED } from "./placeholder-guard.ts";
@@ -7,11 +8,6 @@ export const PLACEHOLDER_TTL_MS = 60 * 60 * 1000;
 export const UNKNOWN_SECRET = "unknown or expired secret";
 
 const ISSUED = /^⟦tako:[A-Z0-9_]{1,64}:([0-9a-f]{16})⟧$/u;
-
-export interface PlaceholderOwner {
-  botId: string;
-  threadId: string;
-}
 
 export type VaultSecret =
   | { kind: "secret"; label: string }
@@ -25,7 +21,7 @@ export interface SecretUse {
 
 export type Resolved<T> = { ok: true; value: T; used: SecretUse[] } | { ok: false; error: string };
 
-type Issued = { owner: PlaceholderOwner; secret: VaultSecret; shownName: string; expiresAt: number };
+type Issued = { owner: SecretOwner; secret: VaultSecret; shownName: string; expiresAt: number };
 
 export const hasPlaceholder = (text: string): boolean => text.includes("⟦tako:");
 
@@ -50,22 +46,22 @@ export function mapStrings(value: unknown, swap: (text: string) => string): unkn
 
 export class SecretPlaceholders {
   private readonly issued = new Map<string, Issued>();
-  private readonly read: (owner: PlaceholderOwner, secret: VaultSecret) => Promise<string | null>;
+  private readonly read: (owner: SecretOwner, secret: VaultSecret) => Promise<string | null>;
   private readonly now: () => number;
 
-  constructor(read: (owner: PlaceholderOwner, secret: VaultSecret) => Promise<string | null>, now: () => number = Date.now) {
+  constructor(read: (owner: SecretOwner, secret: VaultSecret) => Promise<string | null>, now: () => number = Date.now) {
     this.read = read;
     this.now = now;
   }
 
-  issue(owner: PlaceholderOwner, secret: VaultSecret, shownName: string): string {
+  issue(owner: SecretOwner, secret: VaultSecret, shownName: string): string {
     this.sweep();
     const code = randomBytes(8).toString("hex");
     this.issued.set(code, { owner: { ...owner }, secret, shownName, expiresAt: this.now() + PLACEHOLDER_TTL_MS });
     return `⟦tako:${placeholderName(secret.kind === "login" ? `${shownName} ${secret.field}` : shownName)}:${code}⟧`;
   }
 
-  async resolve<T>(input: T, owner: PlaceholderOwner, allowed: (path: readonly string[]) => boolean = () => true): Promise<Resolved<T>> {
+  async resolve<T>(input: T, owner: SecretOwner, allowed: (path: readonly string[]) => boolean = () => true): Promise<Resolved<T>> {
     this.sweep();
     const found = new Map<string, Issued>();
     let refusal: string | null = null;

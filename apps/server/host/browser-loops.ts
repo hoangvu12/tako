@@ -104,5 +104,3 @@ export function createBrowserLoops(deps: { stop(stop: BrowserStop): void }) {
     },
   };
 }
-
-export type BrowserLoops = ReturnType<typeof createBrowserLoops>;

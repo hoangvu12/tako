@@ -8,7 +8,7 @@ import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { staysBehindSchema, staysBehindText } from "../device-move/stays-behind.ts";
 import type { PlannedHome } from "../routes/home-plan.ts";
-import type { AgreedVersions, SharedDoc } from "./docs.ts";
+import { same, type AgreedVersions, type SharedDoc } from "./docs.ts";
 import { createSealer } from "./seal.ts";
 import type { HomeState } from "./vault.ts";
 
@@ -57,7 +57,6 @@ export function joinHomeAfresh(dataDir: string, thisDevice: string | undefined):
   if (home !== thisDevice) writeFileAtomicIfChanged(file, `${JSON.stringify(stateSchema.parse({ home, at, approval }), null, 2)}\n`);
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; synced?(): void; now?(): number }): { routes: RouteHandler; state(): HomeState; reachable(): boolean; versionOnHome(name: string): number | undefined; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean; soon(): void } {
   const { link, docs } = deps;
@@ -117,7 +116,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
   }
 
   async function become(previous: string | null): Promise<void> {
-    if (previous && previous !== link.id) {
+    if (previous) {
       const answer = await link.call(previous, homePull, { key: sealer.publicKey, versions: {} }, { timeoutMs: 15_000 }).catch(() => null);
       for (const doc of docs) {
         const sent = answer?.docs[doc.name];

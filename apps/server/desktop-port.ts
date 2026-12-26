@@ -1,5 +1,5 @@
 interface DesktopMessage { data?: object }
-interface DesktopPort {
+export interface DesktopPort {
   on(event: "message", listener: (event: DesktopMessage) => void): void;
   postMessage(message: object): void;
 }

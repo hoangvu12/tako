@@ -93,11 +93,10 @@ export function resumeNote(held: Pick<HeldTurn, "engineName" | "request">, list:
 
 const PROBE_TIMEOUT_MS = 30_000;
 
-export async function probeEngine(generate: ((prompt: string, options?: TextGenerationOptions) => Promise<string>) | undefined, model: string | undefined,
-  timeoutMs = PROBE_TIMEOUT_MS): Promise<boolean | null> {
+export async function probeEngine(generate: ((prompt: string, options?: TextGenerationOptions) => Promise<string>) | undefined, model: string | undefined): Promise<boolean | null> {
   if (!generate) return null;
   try {
-    await generate("Reply with the single word OK.", { ...(model ? { model } : {}), timeoutMs, signal: AbortSignal.timeout(timeoutMs) });
+    await generate("Reply with the single word OK.", { ...(model ? { model } : {}), timeoutMs: PROBE_TIMEOUT_MS, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     return true;
   } catch (error) {
     const reason = classifyError(error instanceof Error ? error : { text: String(error) }).reason;

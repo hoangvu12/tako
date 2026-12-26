@@ -22,11 +22,8 @@ export class RepeatDetector {
   private readonly maxKeysPerThread: number;
 
   constructor(opts: { thresholds: readonly number[]; maxKeysPerThread?: number }) {
-    this.thresholds = [...opts.thresholds].sort((a, b) => a - b);
+    this.thresholds = opts.thresholds;
     this.maxKeysPerThread = opts.maxKeysPerThread ?? 256;
-    if (!Number.isInteger(this.maxKeysPerThread) || this.maxKeysPerThread < 1) {
-      throw new Error("maxKeysPerThread must be a positive integer");
-    }
   }
 
   record(threadId: string, key: string): { count: number; threshold?: number } {
