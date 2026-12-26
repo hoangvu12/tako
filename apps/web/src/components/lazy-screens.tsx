@@ -3,7 +3,6 @@ import { lazyScreen } from "./lazy-screen";
 export { lazyScreen, type LazyScreen } from "./lazy-screen";
 export { BotSettingsDialog } from "./BotSettingsDialog";
 
-export const VoiceSetupDialog = lazyScreen("VoiceSetupDialog", async () => (await import("./VoiceSetupDialog")).VoiceSetupDialog);
 export const EngineSetupCard = lazyScreen("EngineSetup", async () => (await import("./EngineSetup")).EngineSetup);
 
 export const PhoneAppDialog = lazyScreen("PhoneAppDialog", async () => (await import("./PhoneAppDialog")).PhoneAppDialog);
