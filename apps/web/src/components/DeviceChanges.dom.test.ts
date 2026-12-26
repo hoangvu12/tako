@@ -296,7 +296,7 @@ it("lists the connected apps on whichever device a bot moves to, and only that d
 });
 
 it.each<[string, () => ReactNode, string]>([
-  ["the panel", () => createElement(BotRoutines, { bot: juniper }), "Routines are recurring tasks"],
+  ["the panel", () => createElement(BotRoutines, { bot: juniper }), "For example:"],
   ["the phone", () => createElement(RoutinesSheet, { sheet: { kind: "routines", botId: juniper.id }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]), "No routines yet"],
 ])("%s says the list didn't load when the one-time sends can't be read, and tries again", async (_where, screen, empty) => {
   answers["GET /api/waits"] = "down";

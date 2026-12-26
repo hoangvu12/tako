@@ -424,7 +424,7 @@ import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
 import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
-import { createMainBotRoutes, mainBotDeleteRefusal } from "./routes/main-bot.ts";
+import { createMainBotRoutes, mainBotRefusal } from "./routes/main-bot.ts";
 import { followMainBotChoice } from "./host/proactive-owner.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
 import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createApiKeys, type ApiKeysSealed } from "./host/api-keys.ts"; import { onAccountChoice, readAccountChoices, accountChoicesOrThrow, createAccountChoiceRoutes, forgetAccount } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
@@ -7806,7 +7806,7 @@ const teamSetupRequests = new TeamSetupRequestService({
   validateModel: validateModelProposal,
   driverCapabilities: driverCapabilitiesFor,
   deleteBot: async (botId, revalidate, request) => {
-    const refused = request && mainBotDeleteRefusal(store, botId);
+    const refused = request && mainBotRefusal(store, botId, "delete");
     if (refused) throw new TeamSetupError(refused, 409);
     const result = await deleteBotWithLifecycle(botId, revalidate, request);
     if (result.status >= 400) throw new TeamSetupError(result.body.error ?? "The bot could not be deleted", result.status);
@@ -9124,7 +9124,7 @@ ROUTES.push(createMainBotRoutes({
   store, chosen: chosenMainBotId, choose: chooseMainBot, homeIsElsewhere: () => homeElsewhere(home?.home() ?? null, deviceLink.id),
 }));
 ROUTES.push(createBotLifecycleRoutes({
-  mainBotDeleteRefusal: (botId) => mainBotDeleteRefusal(store, botId),
+  mainBotDeleteRefusal: (botId) => mainBotRefusal(store, botId, "delete"),
   stopOnThisDevice: () => stopOnDevices(({ deviceId }) => deviceId === deviceLink.id), deleteBotWithLifecycle,
 }));
 const skillImport = createSkillImport({ link: deviceLink }); const skillsChanged = () => broadcast({ kind: SKILLS_FRAME }); onAppSkillsChange(skillsChanged); startSkillFiles(deviceLink, skillsChanged); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, shared: () => Boolean(home?.home()), stagedSkillListing }));
