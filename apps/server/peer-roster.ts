@@ -10,14 +10,12 @@ export interface RosterMember extends Pick<DefaultBotFields, "defaultBot"> {
   hidden?: boolean;
   section?: string;
   chiefOfStaff?: boolean;
-  /** Unset: every visible bot; a list narrows to those ids; [] cuts the bot off from peers. */
   peers?: string[];
   activity?: BotActivity;
 }
 
 export const PEER_ACCESS_HELP = "Every bot can reach every other bot. A bot list_bots does not show is archived, so it cannot be reached. Never use computer control to get around this.";
 
-/** The sender's own peers list is the one reach limit a person sets, so only then does the help name a setting. */
 export function peerAccessHelp(from: Pick<RosterMember, "name" | "peers">): string {
   if (!Array.isArray(from.peers)) return PEER_ACCESS_HELP;
   const name = peerName(from.name) || "This bot";
@@ -49,7 +47,6 @@ export function canReach(from: RosterMember, target: RosterMember): boolean {
   return from.id !== target.id && !target.hidden && peerAllowed(from, target.id);
 }
 
-/** Why `from` cannot reach `target`, in words for the bot: null when it can. */
 export function reachRefusal(from: RosterMember, target: RosterMember): string | null {
   if (canReach(from, target)) return null;
   if (!peerAllowed(from, target.id)) {
@@ -67,7 +64,6 @@ const foldedName = (value: string) => value.replace(/^@/, "").replace(/\s+/g, " 
 // Models slug names they saw ("Reviewer 2" → "reviewer-2").
 const looseName = (value: string) => foldedName(value.replace(/[-_]+/g, " "));
 
-/** Whether `raw`, as a bot wrote it, means this teammate: its id, or its name however it was typed. */
 export function namesTeammate(target: Pick<RosterMember, "id" | "name">, raw: string): boolean {
   const wanted = raw.trim();
   return target.id === wanted || foldedName(target.name) === foldedName(wanted) || looseName(target.name) === looseName(wanted);

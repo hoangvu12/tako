@@ -13,7 +13,6 @@ describe("localVmUpdateNeed", () => {
     expect(localVmUpdateNeed(status({ imageMatches: false }), true)).toBe("recreate");
     expect(localVmUpdateNeed(status({ imageMatches: false, image: false }), false)).toBe("image");
     expect(localVmUpdateNeed(status({ container: "missing", image: false, imageMatches: false }), true)).toBe("image");
-    // Nothing to update: a current desktop, a person who never used the VM, a container Tako did not make, no runtime.
     expect(localVmUpdateNeed(status({}), true)).toBeNull();
     expect(localVmUpdateNeed(status({ container: "missing", image: false, imageMatches: false }), false)).toBeNull();
     expect(localVmUpdateNeed(status({ managed: false, imageMatches: false }), true)).toBeNull();
@@ -168,7 +167,6 @@ describe("VPS bot desktops update themselves", () => {
     expect(most).toBe(1);
     expect(updater.failedAt("broken")).toBe(0);
     expect(log.some((line) => line.includes("broken") && line.includes("the old one is kept"))).toBe(true);
-    // the busy one is updated once it is free; the failed one waits out its retry
     statuses.busy = { daemonUp: true, outdated: true };
     const free = createVpsDesktopUpdater({
       targets: () => [{ ownerId: "busy", label: "busy" }],

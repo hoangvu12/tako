@@ -1,6 +1,5 @@
 import type { Message } from "./store.ts";
 
-/** Drop png bytes from older screen frames so a long turn does not keep every capture in memory. */
 export function pruneScreenFrames(messages: Message[], keep = 4): Message[] {
   const pruned: Message[] = [];
   let seen = 0;

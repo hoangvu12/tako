@@ -1,6 +1,3 @@
-// Credential env names and the strippers that keep them out of child processes. Lives apart from
-// config.ts so the lists can grow (one name per engine) without that file growing with them.
-
 /** Workspace credential env names; spawned engine CLIs must never inherit them. */
 export const WORKSPACE_CREDENTIAL_ENV = [
   "XAI_API_KEY",

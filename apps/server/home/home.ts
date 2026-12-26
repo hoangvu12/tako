@@ -16,7 +16,6 @@ export const SYNC_MS = 2_000;
 export const REFUSED_AGAIN_MS = 60_000;
 
 const approvedLists = z.record(z.string(), staysBehindSchema);
-/** What the person agreed each device's main bot leaves behind when it goes to this Home, by device id. */
 export type ApprovedLists = z.infer<typeof approvedLists>;
 const approvalSchema = z.object({ at: z.number(), lists: approvedLists });
 type Approval = z.infer<typeof approvalSchema>;

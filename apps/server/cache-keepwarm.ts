@@ -54,7 +54,6 @@ export function fmtTokens(n: number): string {
   return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 }
 
-/** A ping that read the prefix and wrote only its own message. */
 export function pingWasWarm(read: number, write: number): boolean {
   return read > 0 && write < MAX_WRITE_RATIO * read;
 }
@@ -86,7 +85,6 @@ export function createCacheKeepWarm(deps: KeepWarmDeps) {
     if (disposed || w.paused || windows.get(w.target.threadId) !== w) return;
     const now = deps.now();
     if (now >= w.deadline) return end(w, null);
-    // A cold cache is never pinged: that would pay the re-write it avoids.
     const untilCold = w.lastRequestAt + CACHE_TTL_MS - now;
     if (untilCold <= 0) return end(w, null);
     const due = Math.max(1000, w.lastRequestAt + PING_AFTER_MS - now);
@@ -115,7 +113,6 @@ export function createCacheKeepWarm(deps: KeepWarmDeps) {
       result = { ok: false, reason: `the ping failed: ${error instanceof Error ? error.message : String(error)}` };
     }
     if (w.inflight === controller) w.inflight = null;
-    // Whatever happened to the window meanwhile, a ping that ran is booked.
     if (result.ok) {
       try { deps.book(w.target, result); } catch {}
     }

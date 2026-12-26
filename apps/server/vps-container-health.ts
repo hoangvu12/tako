@@ -1,4 +1,3 @@
-/** Runs one docker command (already aimed at the right host) with a hard deadline. */
 export type DockerCall = (args: string[], timeoutMs: number) => Promise<{ stdout: string }>;
 
 export const STOP_GRACE_SECONDS = 10;
@@ -91,7 +90,6 @@ export async function containerMemory(docker: DockerCall, containerId: string): 
   return parseContainerMemory(stdout.split("\n")[0] ?? "");
 }
 
-/** Above this share of its memory limit a shared computer opens no new bot screen: each one starts its own browser. */
 export const MEMORY_PRESSURE_FRACTION = 0.85;
 
 const gb = (value: number) => (value / 1024 ** 3).toFixed(1);
@@ -101,7 +99,6 @@ export function outOfMemoryText(memory: ContainerMemory): string {
     "It can start once another bot finishes, or restart the shared computer in Settings > Computer.";
 }
 
-/** Remembers each probe briefly: a burst of turns asks Docker once. A probe that fails reads as unknown, never as full. */
 export function createMemoryGate(ttlMs = 15_000, now = Date.now) {
   const seen = new Map<string, { at: number; memory: Promise<ContainerMemory | null> }>();
   return {

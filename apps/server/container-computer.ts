@@ -80,7 +80,6 @@ export function poolLocalVmTarget(seat: number): LocalVmTarget {
   };
 }
 
-/** Only provisioning creates this durable directory; idle shutdown keeps it. */
 export function localVmWorkspaceExists(target: LocalVmTarget): boolean {
   try {
     return lstatSync(target.workspaceDir, { throwIfNoEntry: false })?.isDirectory() === true;
@@ -174,7 +173,6 @@ export interface ContainerComputerStatus {
   started_at?: string | null;
   stopped_at?: string | null;
   keepsSignIns: boolean;
-  /** A stopped desktop whose only problem is that it is stopped. */
   resumable: boolean;
   create_supported: boolean;
   ready: boolean;
@@ -243,7 +241,6 @@ export function localVmWakeAction(status: ContainerComputerStatus): "run" | "sta
   return null;
 }
 
-/** Auto attaches without a person only when ready, startable or recreatable; anything else stays the person's call. */
 export function autoLocalVmAttachable(status: ContainerComputerStatus): boolean {
   return status.ready === true || localVmWakeAction(status) !== null;
 }
@@ -744,7 +741,6 @@ export async function containerComputerExists(
 
 export type ScreenshotCheck = { ok: boolean; mime: "image/png" | "image/jpeg" };
 
-/** A truncated base64 transfer must never become a "successful" preview frame. */
 export function wholeScreenshot(bytes: Buffer): ScreenshotCheck {
   if (bytes.length < 512) return { ok: false, mime: "image/png" };
   const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
@@ -811,7 +807,6 @@ export interface ContainerExecResult {
   stdout: string;
   stderr: string;
   timedOut: boolean;
-  /** set when the command did not finish on its own ("memory" and "killed" are not the time limit), with the box's limit when known */
   stopped?: ExecStop; memoryLimitBytes?: number;
 }
 
@@ -843,7 +838,6 @@ const defaultExecRunner: ContainerExecRunner = async (command, args, options) =>
   }
 };
 
-/** The limit is enforced inside the container, so a runaway process is really stopped. */
 export async function containerExec(
   target: LocalVmTarget,
   command: string,

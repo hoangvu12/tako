@@ -80,7 +80,6 @@ const shown = (value: unknown) => (typeof value === "string" ? redactSecretsInTe
 const rows = (value: unknown): Array<Record<string, unknown>> =>
   Array.isArray(value) ? value.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];
 
-/** A hint only: a missing or unreadable cache, or a layout this does not know, answers nothing. */
 function rosterBots(machine: SetupMachine): string[] {
   const folder = USER_DATA_FOLDERS.map((parts) => join(machine.home, ...parts, CACHE_FOLDER))
     .find((path) => machine.fs.lstat(path)?.isDirectory());

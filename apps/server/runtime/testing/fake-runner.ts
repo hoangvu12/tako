@@ -303,7 +303,6 @@ export class FakeRunner implements TurnRunner {
   }
 
   async #execute(a: Assignment, input: RunInput, signal: AbortSignal, script: Script, call: RunnerCall): Promise<RunResult> {
-    // An engine answers asynchronously: nothing settles inside the caller's stack frame.
     await Promise.resolve();
     const ctx: TurnContext = {
       a,

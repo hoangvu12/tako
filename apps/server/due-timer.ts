@@ -8,7 +8,6 @@ export interface DueTimer {
 
 export interface DueTimerOptions {
   run(): Promise<void> | void;
-  /** The earliest time anything is due, null when nothing is. */
   next(): number | null;
   now?: () => number;
   retryMs?: number;

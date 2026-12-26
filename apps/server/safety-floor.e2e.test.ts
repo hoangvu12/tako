@@ -82,8 +82,6 @@ it("denies a never-list command a grant would have allowed at a saved command, l
     const socket = await start(bot);
     const wipe = "rm -rf /";
 
-    // Off by default. A person answers the card and saves the command; the
-    // saved command then answers the next request, exactly as before.
     const first = await ask(socket, wipe);
     await expect.poll(async () => Boolean((await card(bot.threadId, first.id))?.commandAllowlist)).toBe(true);
     // The request reaches every connected client without its exact command:

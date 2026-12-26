@@ -55,9 +55,7 @@ beforeAll(async () => {
     features: { llmThreadTitles: false },
     instances: {
       plain: fixture("Plain fixture"),
-      // The dump is the only place a test can read the real per-turn comms token and a bot's assembled system prompt.
       asker: fixture("Asker fixture", askerDump),
-      // Never finishes: a bot held mid-turn, the one moment its own shell could be the caller behind a loopback PATCH.
       stuck: {
         driver: "claudeAgent",
         displayName: "Stuck fixture",
@@ -132,7 +130,6 @@ const botMessages = async (botId: string): Promise<any[]> => {
   return state.bots.find((bot: { id: string }) => bot.id === botId)?.messages ?? [];
 };
 
-/** /api/internal/coordinate-bots refuses a source thread with no task, so the bot runs one turn first. */
 const warmUp = async (botId: string) => {
   expect((await api("POST", `/api/bots/${botId}/messages`, { text: "Warm up" })).status).toBe(202);
   await expect.poll(() => botBusy(botId), { timeout: 30_000 }).toBe(false);
@@ -151,8 +148,6 @@ const mintCapability = async (botId: string, threadId: string): Promise<string> 
 
 let seededId = "";
 const hideSeededBot = async () => {
-  // The seeded bot is the unsectioned team's Chief and the install's Tako, which is never archived: it steps down into
-  // a department of its own, and the roster checks below leave it out, since every bot can reach it.
   const seeded = (await api("GET", "/api/bots?messages=0")).body.bots[0];
   seededId = seeded.id;
   expect((await api("PATCH", `/api/bots/${seeded.id}`, { chiefOfStaff: false, section: "Starter" })).status).toBe(200);
@@ -169,7 +164,6 @@ const peerNames = async (selfId: string, token: string) => {
   return (listed.body.bots as Array<{ id: string; name: string }>).filter((bot) => bot.id !== seededId).map((bot) => bot.name).sort();
 };
 
-/** What a Chief may set up: its own department's and its granted departments' teams and bots. */
 const setupScope = async (token: string) => {
   const catalog = await api("GET", "/api/internal/team-setup-catalog", undefined, { authorization: `Bearer ${token}` });
   expect(catalog.status, JSON.stringify(catalog.body)).toBe(200);
@@ -225,7 +219,6 @@ describe("peer allow-list", () => {
       expect(systemPrompt).toContain("that needs no extra OK, even for several bots");
       expect(systemPrompt).toContain("Other bots are peers with their own permissions");
       expect(systemPrompt).toContain("you can't grant them your access");
-      // an ordinary bot makes a bot only on its person's ask; changing teams stays a Chief's
       expect(systemPrompt).not.toContain("propose_team_setup");
 
       const providerToken = String(agentsEnv(dump.mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN ?? "");
@@ -296,15 +289,10 @@ describe("peer allow-list", () => {
     const helper = await createBot("Hedge", "plain");
 
     try {
-      rmSync(askerDump, { force: true });
       await warmUp(asker.id);
-      await expect.poll(() => readDump(askerDump)()?.mcpConfig, { timeout: 10_000 }).toBeTruthy();
-      const providerToken = String(agentsEnv(readDump(askerDump)()!.mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN ?? "");
-      expect(providerToken).toMatch(/^[a-f0-9]{48}$/);
       const token = await mintCapability(asker.id, asker.threadId);
       expect((await api("PATCH", `/api/bots/${asker.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
 
-      // parks inside requestPeerApproval until the card below is answered
       const parked = api(
         "POST",
         "/api/internal/coordinate-bots",

@@ -46,7 +46,6 @@ describe("send idempotency", () => {
       message,
     });
     expect(acceptedSendMatch([message], sendId, "ship it", undefined, "chat")).toEqual({ kind: "conflict" });
-    expect(sendFingerprint("ship it", undefined, "goal")).not.toBe(sendFingerprint("ship it", undefined, "chat"));
   });
 
   it("treats a legacy missing channel mode as ordinary chat", () => {

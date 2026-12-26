@@ -1,5 +1,3 @@
-// The bot's own words for its status line, from its set_status tool, however an engine spells or bridges the call. The
-// call itself is never a step: the bus logs it but delivers only the label it sets.
 import { SEND_MESSAGE_TOOL, STATUS_LABEL_MAX, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import { SERVER_PREFIXES, USE_TOOL } from "../drivers/agents-bridge.ts";
 import { REACT_TOOL } from "../drivers/agents-react-tool.ts";
@@ -20,7 +18,6 @@ function bareName(title: string | undefined): string {
   return prefix ? name.slice(prefix.length) : name;
 }
 
-/** A tool name, in any engine's spelling, that is the set_status tool itself. */
 export function isStatusToolName(title: string | undefined): boolean {
   return bareName(title) === STATUS_TOOL;
 }
@@ -34,7 +31,6 @@ function parsed(input: unknown): unknown {
   }
 }
 
-// A driver's preview may be cut short, so the fields are also read from the text as far as it goes.
 const NAME_FIELD = /"name"\s*:\s*"set_status"/;
 const STATUS_FIELD = /"status"\s*:\s*"((?:[^"\\]|\\.)*)/;
 
@@ -49,8 +45,6 @@ function statusField(args: unknown, input: unknown): string | undefined {
   }
 }
 
-/** A tool call's status text when the call is set_status (directly, or through the bridge's use_tool); `null` for any
- * other call. The text is undefined when the call names no readable status. */
 export function statusCallText(title: string | undefined, input: unknown): string | undefined | null {
   const name = bareName(title);
   const args = parsed(input);
@@ -96,8 +90,6 @@ export function endsTurn(title: string | undefined, input: unknown): boolean {
 
 const TRAILING = /[\s.,;:!?…]+$/u;
 
-/** The status line's label for what the bot said: no leading "is ", sentence case, no trailing punctuation or ellipsis,
- * redacted, and at most STATUS_LABEL_MAX characters, cut at a word. */
 export function statusLabel(text: string | undefined): string | undefined {
   if (typeof text !== "string") return undefined;
   let label = redactSecretsInText(text.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim())
@@ -122,9 +114,7 @@ export function sentEvent(base: Pick<RuntimeEvent, "provider" | "providerInstanc
 }
 
 export interface TurnStatusOptions {
-  /** Sends a label frame derived later than the call that asked for it. Without it no label is derived. */
   emit?: (frame: ProgressEvent) => void;
-  /** The language of the person a thread's derived labels are for. */
   language?: (threadId: string) => string | undefined;
   now?: () => number;
 }
@@ -135,13 +125,10 @@ interface Derived {
   site?: string;
   pages: Set<string>;
   browser: boolean;
-  /** When the bot last set its own label. */
   setAt?: number;
   timer?: ReturnType<typeof setTimeout>;
 }
 
-/** Each thread's label for its running turn, and its set_status calls, which no listener sees as a tool call. While the
- * bot sets no label, its tool calls give one (derived-status.ts), changing at most once every LABEL_HOLD_MS. */
 export class TurnStatus {
   private readonly labels = new Map<string, { turnId?: string; label: string }>();
   private readonly calls = new Map<string, Set<string>>();
@@ -154,8 +141,6 @@ export class TurnStatus {
     this.now = options.now ?? Date.now;
   }
 
-  /** True for a set_status call's start, update or end: the bus logs it and delivers nothing. A start that names a
-   * status also sets the turn's label and gives the frame that shows it. */
   take(event: RuntimeEvent): { frame?: ProgressEvent; message?: RuntimeEvent } | null {
     if (event.type === "item.started" && event.itemType === "tool") {
       const send = sendCall(event.title, event.input);
@@ -206,7 +191,6 @@ export class TurnStatus {
     } };
   }
 
-  /** A frame of the turn carries the label the bot set last. */
   stamp(event: ProgressEvent): ProgressEvent {
     if (event.label !== undefined) return event;
     const held = this.labels.get(event.threadId);
@@ -214,7 +198,6 @@ export class TurnStatus {
     return { ...event, label: held.label };
   }
 
-  /** A tool call starting: its label, when one can be said and the bot's own does not stand. */
   derive(event: Started): void {
     if (!this.options.emit || event.itemType !== "tool") return;
     const held = this.derivedFor(event.threadId, event.turnId);

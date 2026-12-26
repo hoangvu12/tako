@@ -347,7 +347,6 @@ function result(payload: unknown): DirectoryResult {
   return { content: [{ type: "text", text: JSON.stringify(payload) }] };
 }
 
-/** Not isError: a failed tool call ends the chat turn as failed, and these ran nothing. */
 function guidance(text: string): DirectoryResult {
   return { content: [{ type: "text", text }] };
 }
@@ -413,7 +412,6 @@ const COMPACTIONS = [
 
 export interface DirectoryContext {
   server: string;
-  /** A directory over several servers' tools, named in place of `server`. */
   servers?: readonly string[];
   title?: string;
   instructions?: string;

@@ -34,7 +34,6 @@ export interface StatusRouteDeps {
 
 type InstallDeps = Pick<StatusRouteDeps, "browserEngineInstall" | "browserEngineInstallError" | "broadcast" | "configStatus" | "browserPart">;
 
-/** Installs agent-browser and its Chrome for this data directory; one install at a time. */
 export function startBrowserEngineInstall({ browserEngineInstall, browserEngineInstallError, broadcast, configStatus, browserPart }: InstallDeps): void {
   // security: a packaged app runs only the browser its signed parts manifest pins, never one fetched another way
   if (browserPart?.pending()) { browserPart.retry(); return; }

@@ -46,7 +46,6 @@ export function foreignDataDir(path: string, dataDir: string): string | undefine
   }
 }
 
-/** A folder the person picked that a turn cannot use: gone, not a folder, or inside another data dir. */
 export function pickedFolderLost(path: string, dataDir: string): boolean {
   return !statSync(path, { throwIfNoEntry: false })?.isDirectory() || foreignDataDir(path, dataDir) !== undefined;
 }
@@ -79,7 +78,6 @@ export function settleChatFolder(input: { stored: string | null | undefined; bot
 
 type FolderHolder = { cwd?: string | null };
 
-/** Rebases every stored own-folder path onto this data dir; true when a record changed. */
 export function rebaseStoredFolders(records: ReadonlyArray<FolderHolder & { tasks?: FolderHolder[] }>, dataDir: string, isBot: IsBot): boolean {
   let changed = false;
   const fix = (holder: FolderHolder & { resumeCursors?: Record<string, unknown> }) => {

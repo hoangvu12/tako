@@ -80,7 +80,6 @@ async function applyIdentity(cdp: Cdp, sessionId: string, type: string, identity
 
 type LaunchSpec = { command: string; env?: Record<string, string | undefined> };
 
-/** One sidecar per browser session, attached again whenever the session's browser was started anew. */
 export class IdentitySidecars {
   private live = new Map<string, IdentitySidecar>();
   private attaching = new Map<string, Promise<void>>();

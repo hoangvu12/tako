@@ -18,7 +18,6 @@ export interface GateTarget { host: string; port: number }
 export interface GateOptions {
   /** Why a destination is refused by its name alone, or null; a name refused here is never looked up. */
   refuseName?(target: GateTarget): string | null;
-  /** Why the connection is refused, or null to connect to exactly these addresses. */
   decide(target: GateTarget, addresses: readonly ResolvedAddress[]): Promise<string | null>;
   onRefusal?(target: GateTarget, reason: string): void;
   resolve?(host: string): Promise<ResolvedAddress[]>;
@@ -41,7 +40,6 @@ export function credentialStoreFlags(platform: NodeJS.Platform = process.platfor
   return platform === "darwin" ? ["--use-mock-keychain", "--password-store=basic"] : platform === "linux" ? ["--password-store=basic"] : [];
 }
 
-/** How a whole Chrome goes through the gate on `port`. */
 export function gateChromeSettings(port: number, platform: NodeJS.Platform = process.platform): { proxy: string; bypass: string; args: string[] } {
   return {
     proxy: `socks5://127.0.0.1:${port}`,
@@ -88,12 +86,10 @@ const reply = (code: number) => Buffer.from([5, code, 0, 1, 0, 0, 0, 0, 0, 0]);
 // What a client may send before its tunnel opens; a TLS hello fits easily.
 const MAX_EARLY_BYTES = 64 * 1024;
 
-/** Answers and closes; whatever the client sent after its request is dropped, not left buffered. */
 function refuse(client: Socket, code: number): void {
   client.end(reply(code), () => client.destroy());
 }
 
-/** The CONNECT target in a complete SOCKS5 request, or "short" while more bytes are needed. */
 function readRequest(data: Buffer) {
   if (data.length < 5) return "short" as const;
   if (data[0] !== 5 || data[2] !== 0) return undefined;
@@ -109,7 +105,6 @@ function readRequest(data: Buffer) {
   return { command: data[1], host, port: data.readUInt16BE(end - 2), rest: data.subarray(end) };
 }
 
-/** Listens on an ephemeral loopback port until closed; a gate that is not running fails every connection. */
 export function openGate(options: GateOptions): Promise<EgressGate> {
   const resolve = options.resolve ?? resolveTarget;
   const sockets = new Set<Socket>();

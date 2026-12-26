@@ -1,5 +1,3 @@
-// How far an AI's install has got, measured, never guessed: bytes received of a known total while it downloads, then
-// "setup" while it unpacks and checks. An install that can't be measured reports nothing and the app shows elapsed time.
 import { lstat, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,13 +5,11 @@ import { join } from "node:path";
 export interface InstallProgress {
   phase: "download" | "setup";
   received: number;
-  /** null while the total is not known yet */
   total: number | null;
 }
 
 export type ProgressSink = (progress: InstallProgress) => void;
 
-/** The latest progress per instance, read by the app while its install request is open. */
 export class InstallProgressBoard {
   private byId = new Map<string, InstallProgress & { at: number }>();
   sink(id: string): ProgressSink {
@@ -44,7 +40,6 @@ export function downloadMeter(total: number | null, sink: ProgressSink | undefin
   };
 }
 
-/** Apparent size of every regular file under `dir` (links skipped); a file that vanishes mid-walk counts as nothing. */
 export async function treeBytes(dir: string): Promise<number> {
   let total = 0;
   let entries;
@@ -73,8 +68,6 @@ export function parseDryRun(output: string): Array<{ name: string; version: stri
 
 type Fetch = typeof fetch;
 
-/** The unpacked size of each package from the registry, summed; any size that can't be read makes the total unknown
- * rather than short. */
 export async function unpackedTotal(packages: ReadonlyArray<{ name: string; version: string }>, options: { registry?: string; fetchImpl?: Fetch; signal?: AbortSignal } = {}): Promise<number | null> {
   if (packages.length === 0 || packages.length > 400) return null;
   const registry = (options.registry ?? "https://registry.npmjs.org/").replace(/\/?$/, "/");
@@ -107,13 +100,10 @@ export async function unpackedTotal(packages: ReadonlyArray<{ name: string; vers
 }
 
 export interface FolderWatch {
-  /** npm finished writing: whatever comes next is setup. */
   setup(): void;
   stop(): void;
 }
 
-/** Watches `folder` grow from `baseline` toward a total that `total()` finds alongside the install. Until the total is
- * known nothing is reported; once the bytes reach it, the phase is setup. */
 export function watchFolder(folder: string, baseline: number, total: Promise<number | null>, sink: ProgressSink, intervalMs = 750, measure: (dir: string) => Promise<number> = treeBytes): FolderWatch {
   let known: number | null = null;
   let stopped = false;

@@ -158,7 +158,6 @@ const shownPart = (text: string, room: number, rest: string): { text: string; no
   ? { text, note: "" }
   : { text: text.slice(0, room), note: ` Only its first ${room.toLocaleString("en-US")} of ${text.length.toLocaleString("en-US")} characters are shown; ${rest}.` };
 
-/** The refs the person's lines of one turn carry, each once. */
 export function refsOfTurn(lines: ReadonlyArray<Pick<Message, "refs"> | undefined>): MessageRef[] {
   const seen = new Map<string, MessageRef>();
   for (const ref of lines.flatMap((line) => line?.refs ?? [])) seen.set(messageRefKey(ref), ref);
@@ -258,7 +257,6 @@ export async function listReferenceFiles(roots: readonly string[], query: string
     .map(({ path, name, folder }) => ({ path, name, folder }));
 }
 
-/** What @ may reach on this server: `sources` for one send, `fileRoots` for the picker's file list. */
 export function createReferences(deps: {
   store: Pick<Store, "botByThread" | "taskByThread" | "activePath">;
   documentsDir: string;
@@ -272,7 +270,6 @@ export function createReferences(deps: {
   const documents = new BotDocuments(deps.documentsDir);
   const fileRoots = (threadId: string, botIds: readonly string[]): string[] =>
     [...new Set(botIds.flatMap((botId) => deps.messageFileRoots(botId, threadId)))].filter((root) => root !== deps.attachmentsDir);
-  /** `files`: the sender is the server's owner or an admin. Security invariant: nobody else reaches the bot's folders. */
   const sources = (threadId: string, documentOwners: readonly string[], files: boolean): ReferenceSources => ({
     threadId, documentOwners,
     threadTitle: (id) => {
@@ -286,7 +283,6 @@ export function createReferences(deps: {
   });
   return {
     sources,
-    /** What the person sending as `auth` may point at. */
     forSend: (auth: RequestAuth, threadId: string, owners: readonly string[]) => sources(threadId, owners, deps.filesAllowed(auth)),
     /** The block for the refs `lines` carry, checked again now; files only when `sender` is no member. */
     turnContext: (threadId: string, owners: readonly string[], lines: ReadonlyArray<Pick<Message, "refs"> | undefined>, sender?: { member?: true }): Promise<string> => {

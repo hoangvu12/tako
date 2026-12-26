@@ -1,7 +1,6 @@
 import { passkeyWallIn, type PasskeyWall } from "../../../packages/shared/passkey-wall.ts";
 import { attachesToChrome } from "../browser-runtime.ts";
 
-/** Where the bot browses: `device` is the browser the person has open on one of their computers. */
 export type BrowserPlace = "cloud" | "desktop" | "server" | "device";
 
 const PROVIDER: Record<PasskeyWall, { name: string; apps: string; otherWay: string }> = {
@@ -17,7 +16,6 @@ export function passkeyNotice(wall: PasskeyWall, place: BrowserPlace): string {
 
 type Part = { type?: unknown; text?: unknown };
 
-/** A browser tool's answer, with the passkey notice added when the page it shows is a passkey step. */
 export function withPasskeyNotice(result: unknown, place: BrowserPlace): unknown {
   if (!result || typeof result !== "object" || !Array.isArray((result as { content?: unknown }).content)) return result;
   const content = (result as { content: Part[] }).content;

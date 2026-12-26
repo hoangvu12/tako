@@ -231,6 +231,5 @@ export function createTeamManifest(team: ExportableTeam, bots: ExportableBot[]):
       members,
     },
   };
-  // Export and import share the parser, so a file produced here meets the same limits as an untrusted one.
   return parseTeamManifest(manifest);
 }

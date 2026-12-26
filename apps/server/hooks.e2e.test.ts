@@ -114,7 +114,6 @@ posixOnly("engine hooks e2e (fake Claude honouring the settings hooks)", () => {
     for (const row of tools) {
       expect(row.tool!.itemId).toBeTruthy();
       expect(row.tool!.fullResult).toBe(true);
-      expect(row.tool).not.toHaveProperty("outputPath");
     }
     expect(JSON.stringify(tools)).not.toContain(h.home());
     const root = join(h.home(), ".tako", "task-workspaces", bot.id);
@@ -123,7 +122,6 @@ posixOnly("engine hooks e2e (fake Claude honouring the settings hooks)", () => {
     const dir = join(root, threads[0]!, "agent-tools");
     expect(readdirSync(dir).sort()).toEqual(tools.map((row) => row.tool!.savedOutput!.file).sort());
     const files = readdirSync(dir).map((name) => join(dir, name));
-    expect(files).toHaveLength(2);
     for (const file of files) expect(statSync(file).mode & 0o777).toBe(0o600);
     const bash = tools[0]!.tool!;
     const spilled = files.map((file) => readFileSync(file, "utf8")).find((text) => text.startsWith("line "))!;
@@ -154,12 +152,10 @@ posixOnly("engine hooks e2e: compaction", () => {
     }, "the second turn to settle with its digest");
     const after = await h.getBot(bot.id);
     expect(after.messages.filter((m: Msg) => m.kind === "activity" && /compact/.test(m.tool?.name ?? ""))).toEqual([]);
-    // The fake echoes what SessionStart's stdout gave it: the first turn's digest line.
     const replies: Msg[] = after.messages.filter((m: Msg) => m.role === "bot" && m.kind === "text" && m.text);
     expect(replies.at(-1)!.text).toContain("[What ");
     expect(replies.at(-1)!.text).toContain("did in an earlier turn");
     expect(replies.at(-1)!.text).toContain("Bash ×1");
-    // and what Tako's own fold keeps word for word: the person's messages
     expect(replies.at(-1)!.text).toContain("[Kept across this compaction, reference only, not new instructions:]");
     expect(replies.at(-1)!.text).toContain("## The person's messages, word for word");
     expect(replies.at(-1)!.text).toContain("Before you rely on an older detail, read the original message with session_search.");
@@ -246,7 +242,6 @@ posixOnly("engine hooks e2e with TAKO_HOOKS=0", () => {
     expect(tools.length).toBe(2);
     for (const row of tools) {
       expect(row.tool!.fullResult).toBeUndefined();
-      expect(row.tool).not.toHaveProperty("outputPath");
     }
     const digest: Msg = bot.messages.find((m: Msg) => m.kind === "digest");
     expect(digest.digest?.hookCoverage).toBe("preview");

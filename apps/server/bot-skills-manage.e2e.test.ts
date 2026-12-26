@@ -28,7 +28,6 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
     const writer = (await api("POST", "/api/bots", { name: "Content Writer", modelSelection: selection }, 201)).bot;
     const skills = async () => (await api("GET", `/api/bots/${writer.id}/skills`)).skills.map((skill: any) => ({ name: skill.name, enabled: skill.enabled }));
 
-    // what the tester's chief did: copy a skill folder into the writer's own folder
     const dropped = join(fixture.info.dataDir, "workspaces", writer.id, "skills", "blog-writer");
     mkdirSync(dropped, { recursive: true });
     writeFileSync(join(dropped, "SKILL.md"), SKILL("blog-writer"));
@@ -54,7 +53,6 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
 
     writeFileSync(gate, "finish");
     await expect.poll(async () => !(await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === chief.id).busy, { timeout: 20_000 }).toBe(true);
-    // a finished turn's capability changes nothing
     const after = await fetch(fixture.info.url + "/api/internal/bot-skills", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
       body: JSON.stringify({ action: "disable", bots: [writer.id], skills: ["seo-check"] }) });
     expect(after.status).toBe(401);

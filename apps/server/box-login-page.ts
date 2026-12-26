@@ -22,14 +22,12 @@ const LOAD_ANEW_MS = 15_000;
 type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
 export interface BoxLoginOptions {
-  /** Throws when the person took the computer back; asked before every keystroke and click. */
   guard?: () => void;
   fetch?: Fetch;
   connect?: (wsUrl: string) => Promise<CdpConnection>;
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** The DevTools socket of the Chromium behind a loopback relay, waiting for one that is still starting. */
 export async function boxChromeSocket(httpUrl: string, options: Pick<BoxLoginOptions, "fetch" | "sleep"> = {}): Promise<string> {
   const fetchJson = options.fetch ?? ((url, init) => fetch(url, init));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -105,7 +103,6 @@ async function attach(connection: CdpConnection, targetId: string): Promise<CdpS
 
 const FRONT = `JSON.stringify({ visible: document.visibilityState === "visible", focused: document.hasFocus() })`;
 
-/** The tab a person looking at the desktop sees: the focused window's, else the only one showing. */
 async function frontPage(connection: CdpConnection): Promise<{ target: TargetInfo; session: CdpSession; world: PageWorld } | { refusal: string }> {
   const { targetInfos } = await connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets");
   const pages = targetInfos.filter((target) => target.type === "page" && PAGE_URL.test(target.url));
@@ -145,7 +142,6 @@ const KEYS: Record<string, Params> = {
   Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" },
 };
 
-/** Its centre, once it is scrolled into view and is what a click there would hit. */
 const CLICK_POINT = (selector: string) => `(() => {
   const find = (sel, root) => {
     for (const el of root.children) {
@@ -165,7 +161,6 @@ const CLICK_POINT = (selector: string) => `(() => {
   return JSON.stringify({ found: true, x, y, hit: Boolean(hit && (hit === el || el.contains(hit))) });
 })()`;
 
-/** The front page of the Chromium a relay at `httpUrl` reaches, as fill_login's reads and typing. */
 export async function openBoxLoginPage(httpUrl: string, options: BoxLoginOptions = {}): Promise<BoxLoginPage | { refusal: string }> {
   const guard = options.guard ?? (() => undefined);
   const socket = await boxChromeSocket(httpUrl, options);

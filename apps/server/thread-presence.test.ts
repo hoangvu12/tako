@@ -11,7 +11,6 @@ describe("thread presence", () => {
     sawThread("opened", 1_000);
     personAsks.set("asked", 2_000);
     expect(heard).toEqual(["opened"]);
-    // An ask is still a sighting.
     expect(seenWithin("asked", 10, 2_005)).toBe(true);
     stop();
     sawThread("later");

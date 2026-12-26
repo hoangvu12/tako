@@ -41,7 +41,6 @@ const ownerOf = (auth: RequestAuth) => (auth.kind === "session" ? auth.session.i
 
 type RouteArgs = Parameters<RouteHandler>[0];
 
-/** The Computer tab's view of a bot's browser on this computer: open or not, and what it closed with. */
 async function recentRoute(deps: BrowserViewerRouteDeps, botId: string, index: string | undefined,
   { req, res, method, auth, json }: Pick<RouteArgs, "req" | "res" | "method" | "auth" | "json">) {
   res.setHeader("cache-control", "no-store");
@@ -60,7 +59,6 @@ async function recentRoute(deps: BrowserViewerRouteDeps, botId: string, index: s
   res.end(image);
 }
 
-/** The person closes a bot's browser from its Computer tab. */
 async function closeRoute(deps: BrowserViewerRouteDeps, botId: string,
   { req, res, method, auth, json }: Pick<RouteArgs, "req" | "res" | "method" | "auth" | "json">) {
   res.setHeader("cache-control", "no-store");

@@ -24,7 +24,6 @@ export function agentBrowserReleaseUrl(asset: AgentBrowserReleaseAsset): string 
   return `https://github.com/vercel-labs/agent-browser/releases/download/v${AGENT_BROWSER_VERSION}/${asset.asset}`;
 }
 
-/** The asset for this machine, or null where Vercel publishes none. */
 export function resolveAgentBrowserReleaseAsset(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,

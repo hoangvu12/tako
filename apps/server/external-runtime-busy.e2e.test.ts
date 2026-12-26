@@ -77,7 +77,6 @@ it.each(["already busy", "became busy during approval"])(
       if ("error" in outcome) throw outcome.error;
       const queued = outcome.value;
       expect(queued).toMatchObject({ rootId: expect.any(String), receipts: [{ botId: peer.id, outcome: "queued", requestId: expect.any(String) }] });
-      expect(queued.deprecation).toBeUndefined();
       expect(queued.text).toBeUndefined();
       const id: string = queued.receipts[0].requestId;
       evidence.push({ scenario, queued, sourceThread, peerThread });
@@ -90,7 +89,6 @@ it.each(["already busy", "became busy during approval"])(
       expect((await messages(sourceThread)).filter(message => message.role === "user")).toHaveLength(0);
       const early = await receipt(id);
       expect(early.assignment).toMatchObject({ id, botId: peer.id, status: "queued", mode: "consult", reply: "poll" });
-      expect(early.deprecation).toBeUndefined();
       evidence.push({ scenario, queued, early, beforeRelease: await sourceCards() });
 
       writeFileSync(gate, "release only the isolated provider");

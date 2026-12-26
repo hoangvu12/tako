@@ -60,10 +60,8 @@ describe("WebhookRequestService", () => {
     expect(message!.card).toMatchObject({ answered: "allow", autoApplied: true, dismissed: true, options: [], tool: "create_trigger",
       webhookRequest: { version: 1, botId: "bot-a", threadId: "thread-a", resultId: webhook!.id, operation: { action: "create" } } });
     expect(applied.summary).toBe("When another app sends something, Support follows: Draft a follow-up for the lead in the payload.");
-    // Neither the result nor the card carries the secret, and the file holds only its hash and a sealed copy.
     expect(JSON.stringify({ applied, card: message!.card })).not.toMatch(/whsec_/);
     expect(readFileSync(join(dir, "webhooks.json"), "utf8")).not.toMatch(/whsec_/);
-    // The address is kept: the bot that owns it and the person's Copy address read the same one, and it works.
     const kept = webhooks.currentSecret(webhook!.id, false)!;
     expect(kept.secret).toMatch(/^whsec_/);
     expect(webhooks.authorize(webhook!.endpointId, kept.secret!)).toBe(true);
@@ -113,7 +111,6 @@ describe("WebhookRequestService", () => {
     expect(service.undo({ botId: "bot-a", threadId: "thread-a", requestId: deleted.requestId })).toMatchObject({ state: "undone", action: "delete" });
     expect(webhooks.list()[0]).toMatchObject({ id: created.resultId, endpointId });
     expect(webhooks.authorize(endpointId, secret)).toBe(true);
-    // Each undo is once, and the receipt says so.
     expect(service.undo({ botId: "bot-a", threadId: "thread-a", requestId: deleted.requestId })).toEqual({ claimed: true, state: "already_undone" });
     expect(store.messagesFor("thread-a").filter((message) => message.card?.undone)).toHaveLength(3);
   });

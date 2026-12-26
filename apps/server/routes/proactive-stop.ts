@@ -1,5 +1,3 @@
-// Stop sending me these, on a message an automation sent unasked: the automation pauses and its name goes under Never in
-// the person's What to tell me about, so no bot sets the same thing up again. Only the owner or an admin.
 import { ownerOrAdmin } from "../request-auth.ts";
 import type { ProactiveRule } from "../host/proactive-prefs.ts";
 import { PASS, type RouteHandler } from "./table.ts";

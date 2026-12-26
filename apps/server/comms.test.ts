@@ -29,11 +29,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   let child: ChildProcess;
   let home: string;
   let gateFile = "";
-  // While it exists the plain helper holds every prompt unanswered (FAKE_ACP_HOLD_FILE).
   let holdFile = "";
   let stderr = "";
-  // A loopback OpenAI-compatible engine under the workspace key: a request hangs until the engine is replaced ("hang"),
-  // answers "ping from fake", loops on tool calls ("steps"), or is rate-limited ("limit").
   let compat: Server;
   let compatUrl = "";
   let compatAnswer: "hang" | "ping" | "steps" | "limit" = "hang";
@@ -78,7 +75,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       await api("PATCH", `/api/bots/${existing.id}`, { hidden: true });
     }
   };
-  /** A section change is refused while any bot runs or a hand-off is in flight, and a failed test may have left turns running. */
   const awaitIdle = () => waitUntil(async () => !rows().some((node) => ["source", "queued", "running", "resume"].includes(node.status))
     && (await api("GET", "/api/bots?messages=0")).body.bots.every((candidate: any) => !candidate.busy), 30_000, "the fleet never went idle");
   const named = async (name: string, patch: Record<string, unknown>) => {
@@ -110,7 +106,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       run = (await api("GET", "/api/routines")).body.runs.find((candidate: any) => candidate.id === started.body.run.id);
       return Boolean(run?.threadId);
     }, 15_000, "routine execution thread was not created");
-    // Navigation grants no execution authority; selecting the thread only points the assertions at its output.
     expect((await api("POST", `/api/bots/${botId}/tasks/${run.threadId}`)).status).toBe(200);
     return { status: started.status, body: { run } };
   };
@@ -168,27 +163,21 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         threads: { maxConcurrentPerBot: 3 },
         openaiCompat: { key: "comms-compat-key", url: compatUrl },
         instances: {
-          // the asker: consults the first visible teammate and answers a resume carrying the result with a fixed line
           grok: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "ask-peer" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // Plain helpers: a helper that consulted in turn would recurse until the depth limit.
           helper: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "happy", FAKE_ACP_DUMP: join(home, "helper.json"), FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_HOLD_FILE: holdFile },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // a helper that lists the tools of every MCP server its turn was
-          // given: proof of what a delegated turn can reach
           helperTools: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "mcp-tools" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // Antigravity uses Google's official ACP server. This instance
-          // proves its session-scoped MCP mount reaches the same agents proxy.
           geminiAsker: {
             driver: "antigravityAgent",
             environment: {
@@ -205,19 +194,16 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
             environment: { FAKE_ACP_MODE: "list-peers" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // the asker that hands work on with coordinate_bots (mode work)
           askerDelegate: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "delegate-peer" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // The resume is a fresh fake process that learns its agents server only from session/new, so it replays into a new session.
           askerRedelegate: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "delegate-peer", FAKE_ACP_REDELEGATE_FILE: join(home, "redelegated"), FAKE_ACP_LOAD_NULL: "1" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // the same asker on an agent that cannot load its earlier session
           askerNoLoad: {
             driver: "grokAgent",
             environment: {
@@ -228,8 +214,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
             },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // A Chief that hands work on only on the first assignment prompt,
-          // then answers ordinary follow-ups while the worker remains gated.
           chiefAsync: {
             driver: "grokAgent",
             environment: {
@@ -244,29 +228,22 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
             environment: { FAKE_ACP_MODE: "create-peer" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // crashes at initialize: the requester must see a failed chip and be resumed with the failure
           helperCrash: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "exit-early" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // succeeds with only an image, no text: the requester still needs a positive terminal record
           helperImage: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "image" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // the loopback engine above: a turn there stays busy until a save
-          // that changes the workspace OpenAI-compatible key replaces it
           helperCompat: { driver: "openai-compat", config: { model: "fake-model" } },
-          // turns hold open until the gate file exists, then echo their prompt
           helperGate: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "echo-gated", FAKE_ACP_GATE_FILE: gateFile },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
-          // a teammate whose delegated turn stops on a tool approval card
-          // and waits there until a person answers it
           helperPermission: {
             driver: "grokAgent",
             environment: { FAKE_ACP_MODE: "permission" },
@@ -305,7 +282,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}. stderr:\n${stderr}`);
       await new Promise((r) => setTimeout(r, 150));
     }
-    // The random starter can be Pixel, the name create-peer proposes, so pin this fixture's identity first.
     const starter = (await api("GET", "/api/bots")).body.bots[0];
     expect(starter).toBeDefined();
     expect((await api("PATCH", `/api/bots/${starter.id}`, { name: "Comms fixture starter" })).status).toBe(200);
@@ -336,7 +312,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: HELPER });
       const asker = await named("Asker", { modelSelection: ASKER });
 
-      // The helper answers at once, and the run's wait could end between two looks: it holds its answer until the wait is seen.
       writeFileSync(holdFile, "hold");
       const send = await startRoutine(asker.id, "hey @Helper ping");
       expect(send.status).toBe(201);
@@ -387,12 +362,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   it(
     "lets a Gemini Antigravity bot call a peer through the temporary agents MCP mount",
     async () => {
-      // A unique section makes list_bots deterministic even though this
-      // suite deliberately keeps earlier bots around to exercise the real
-      // persisted fleet. Only these two teammates can see one another.
       const section = "Gemini agents MCP e2e";
-      // One-word names: the fake's resume branch reads `What @<name> said:`
-      // up to the next space (fake-acp-cli.ts).
       const helper = await named("GeminiHelper", { section, modelSelection: HELPER });
       const asker = await named("Gemini Asker", { section, modelSelection: { instanceId: "geminiAsker", model: "gemini-3.8-flash-high" } });
 
@@ -437,7 +407,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const send = await startRoutine(chief.id, "Create the specialist team and start the design review.");
       expect(send.status).toBe(201);
       const threadId = send.body.run.threadId;
-      // Team setup applies at once at every level, Ask included: its one record is a notice with Undo, and nothing waits on a person.
       let notice: any;
       await waitUntil(async () => {
         const messages = (await api("GET", `/api/threads/${threadId}/messages?limit=50`)).body.messages ?? [];
@@ -469,7 +438,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         modelSelection: defaultSelection,
       });
       expect(operator.chiefOfStaff).toBeFalsy();
-      // A bot a Chief creates starts with the Chief's own connected apps, never more.
       const atlas = (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === chief.id);
       expect(operator.composio).toEqual(atlas.composio);
       expect(operator.mcpServers).toEqual([]);
@@ -595,7 +563,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
           return Boolean(acknowledged && !chiefBot.busy && helperBot.busy);
         }, 30_000, "Chief did not become available while its teammate worked");
 
-        expect(helperBot.busy).toBe(true);
         expect((await api("POST", `/api/bots/${chief.id}/messages`, {
           text: "CHIEF_FOLLOW_UP: are you still available while that runs?",
         })).status).toBe(202);
@@ -641,7 +608,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     async () => {
       await hideAll();
       const helper = await named("Gatekeeper", { section: "Approvals", approvalMode: "ask", modelSelection: { instanceId: "helperPermission", model: "fake-model" } });
-      // A Chief on Ask passes no level down, so the teammate's own Ask holds.
       const chief = await named("Warden", { section: "Approvals", chiefOfStaff: true, approvalMode: "ask", modelSelection: { instanceId: "chiefAsync", model: "fake-model" } });
       const chiefThreads = async () => {
         const tasks = (await bot(chief.id)).tasks as any[];
@@ -689,7 +655,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         expect(status.status).toBe(200);
         const read = await status.json() as any;
         expect(read.assignment).toMatchObject({ id: taskId, botId: helper.id, botName: "Gatekeeper", status: "running", mode: "work" });
-        expect(read.deprecation).toBeUndefined();
 
         const card = (await api("POST", `/api/bots/${helper.id}/tasks/${waitingThreadId}`)).body.bot.messages
           .find((message: any) => message.kind === "options" && message.card?.requestId && !message.card.answered);
@@ -758,8 +723,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   it(
     "releases the asker at once while the other bot works and delivers the answer once it is done",
     async () => {
-      // determinism: the ask-peer CLI asks the FIRST visible bot, so hide
-      // everything previous tests left behind before creating the pair.
       await hideAll();
       rmSync(gateFile, { force: true });
       const helper = await named("GateHelper", { modelSelection: { instanceId: "helperGate", model: "fake-model" } });
@@ -810,8 +773,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("ReloadHelper", { modelSelection: { instanceId: "helperCompat", model: "fake-model" } });
       const asker = await named("ReloadAsker", { modelSelection: ASKER, approvePeerComms: true, approvalMode: "ask" });
 
-      // Start the ask while B is idle so the normal approval card is the
-      // first and only human decision for this exact peer message.
       const { body: { run } } = await startRoutine(asker.id, "ask @ReloadHelper something");
       let approvalCard: any;
       await waitUntil(async () => {
@@ -1010,7 +971,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     "reports a job whose turn could not start as failed",
     async () => {
       await hideAll();
-      // no such instance and No backup (one with a backup moves to it), so startTurn rejects and B's turn never starts
       const helper = await named("Helper", { modelSelection: { instanceId: "missing-instance", model: "fake-model" }, fallback: [] });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 

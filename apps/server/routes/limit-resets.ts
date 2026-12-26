@@ -1,8 +1,3 @@
-// The engines' usage limits and the automations that wait for them to reset. All three need admin scope
-// (request-auth's default):
-//   GET  /api/limit-resets              each engine's limit: how full, when it resets, whether it refuses work
-//   POST /api/limit-resets/continue     {botId, threadId}: the stopped turn's "Continue when your limit resets"
-//   POST /api/limit-resets/after-reset  {routineId, engine}: move only that automation's next run past the reset
 import { AFTER_RESET_MS, type LimitResetSchedule } from "../../../packages/shared/limit-reset.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { LimitResetClock } from "../limit-resets.ts";

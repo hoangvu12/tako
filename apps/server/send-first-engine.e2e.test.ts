@@ -7,8 +7,6 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
-// The owner's "hi" to a bot with no AI chosen waited on every engine being read. It now starts on the first one found
-// working, giving one that comes first and is still being read at most a second, and the bot moves to that one after.
 it.each(["codex", "claude"] as const)("a first send with no AI chosen starts on the first working engine (%s slow)", async (SLOW) => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, undefined, ["codex"]);
   const { dataDir, url, logPath } = fixture.info;
@@ -54,13 +52,9 @@ it.each(["codex", "claude"] as const)("a first send with no AI chosen starts on 
     const chosen = await chosenNow();
     if (process.env.MEASURE_OUT) appendFileSync(process.env.MEASURE_OUT, JSON.stringify({ slow: SLOW, status: res.status, postMs, firstReplyMs: replyMs, chosen }) + "\n");
     expect(res.status).toBe(202);
-    // the slow engine is still held here: a send that waited on it would have answered nothing within the 30 s above,
-    // while the engine read's own deadline is a minute
     if (SLOW === "codex") {
       expect(chosen).toBe("claude");
     } else {
-      // Codex answers first; Claude, which comes first, gets a second and is still being read, so Codex takes the turn;
-      // once Claude's probes are done, the bot moves to Claude
       expect(chosen).toBe("codex");
       writeFileSync(gate, "go");
       await expect.poll(chosenNow, { timeout: 20_000, interval: 100 }).toBe("claude");

@@ -38,7 +38,6 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     writeFileSync(listFile, "fixture-only broken list");
     await expect(post("/api/teams/import", document)).rejects.toThrow();
     writeFileSync(listFile, list);
-    // the cursor is the live event stream's position, which any broadcast moves; the bots must not change
     const { cursor: _cursor, ...beforeState } = before;
     const { cursor: _afterCursor, ...rolledBack } = await request("/api/bots", {}, url);
     expect(rolledBack).toEqual(beforeState);

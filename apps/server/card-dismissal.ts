@@ -1,7 +1,6 @@
 import { isPersistentQuestionCard, QUESTION_DISMISS_MESSAGE } from "../../packages/shared/ask-question.ts";
 import type { Message, Store } from "./store.ts";
 
-/** Null when the respond does not close a question card. */
 export function dismissQuestionCard(
   store: Pick<Store, "patchMessage">,
   threadId: string,

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createCoordinator, type CoordinatorHost, type HandoffView } from "./coordinator.ts";
-import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 
@@ -27,7 +26,6 @@ describe("createCoordinator", () => {
     const dir = mkdtempSync(join(tmpdir(), "coordinator-"));
     try {
       const coordinator = createCoordinator({ dataDir: dir, host: fakeHost(), log: () => {} });
-      expect(coordinator).toBeInstanceOf(RuntimeCoordinator);
       const chief = { botId: "chief", threadId: "chief-chat" };
       coordinator.beginTurn({ id: "gen-1", address: chief, brief: "Ship it", level: "ask", origin: { kind: "user", request: "Ship it" } });
       const node = coordinator.enqueue(chief, "gen-1", undefined, { botId: "builder", threadId: "builder-work" }, "Build it");

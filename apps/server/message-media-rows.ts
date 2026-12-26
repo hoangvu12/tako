@@ -23,7 +23,6 @@ export async function visitMissingMediaRows(db: () => DatabaseSync, maxBlockMs: 
   }
 }
 
-/** Writes only `media`, so a concurrent edit to the rest of the row is never overwritten. */
 export function setMediaRow(db: DatabaseSync, threadId: string, messageId: string, media: NonNullable<Message["media"]>): void {
   db.prepare("UPDATE messages SET json = json_set(json, '$.media', json(?)) WHERE thread_id = ? AND id = ?").run(JSON.stringify(media), threadId, messageId);
 }

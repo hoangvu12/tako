@@ -1,5 +1,3 @@
-// GET /api/seal-key: the key a remote app seals a login, a 1Password token or an API key for (apps/server/sealed-fields.ts),
-// signed by this server's long-term identity. Only a public key: never a secret.
 import type { CardSealer } from "../card-seal.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

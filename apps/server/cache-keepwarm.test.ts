@@ -85,7 +85,6 @@ describe("cache keep-warm", () => {
     expect(h.pings).toEqual([T]);
     expect(h.booked).toEqual([WARM]);
     expect(h.keepWarm.status("t1")).toMatchObject({ state: "warm", last: { read: 154_000, write: 30, costUsd: 0.05 } });
-    // 3h window: pings at 50, 100 and 150 minutes, none at 200
     await h.advance(3 * 60 * MIN);
     expect(h.pings).toHaveLength(3);
     expect(h.keepWarm.status("t1")).toBeUndefined();

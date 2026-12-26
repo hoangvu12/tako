@@ -1,5 +1,3 @@
-// Purity is the contract: no IO, no store reads, no adapter calls. Callers gather state, call admit(), and apply the decision.
-
 import type { FollowUp } from "../../packages/shared/follow-up.ts";
 
 export type AdmissionSurface =
@@ -16,7 +14,6 @@ export type AdmissionRefusalCode = "busy" | "missing";
 
 export const DRAIN_COALESCE_WINDOW_MS = 120_000;
 
-/** The first item always drains, so an empty identity never strands a queue. */
 export function drainCoalesceHead<T>(
   items: readonly T[],
   identityOf: (item: T) => string,
@@ -81,8 +78,6 @@ export function admit(
 ): AdmissionDecision {
   switch (surface) {
     case "direct-busy": {
-      // Restart waits for the Stop it asks for; a chosen queue waits for the turn to end on every engine. An unchosen
-      // queue is a steer the engine cannot take now: the message shows at once and runs next.
       if (message.followUp === "restart") return { action: "queue", chose: "restart" };
       if (message.followUp === "queue") return { action: "queue", chose: "queue" };
       if (message.automationTurn) return { action: "queue" };
@@ -112,7 +107,6 @@ export function admit(
       return { action: "start" };
     }
     case "incident": {
-      // Never refused (a refused report is a lost one), never parked behind handed-on work, never steered.
       if (state.atCapacity || state.keysAway || state.threadBusy) {
         return { action: "queue", reason: queueReason(state) };
       }
