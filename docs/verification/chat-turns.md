@@ -120,9 +120,7 @@ routine run, a webhook run, a goal run, a Cloud guest's turn or a standing
 external runtime. There is no mailbox: a queued assignment is bounded by
 the runtime's queue clock (§6, 24 hours, `failed(expired)` and reported), its
 windows restart at boot, and nothing outside `apps/server/runtime/` holds hand-off
-state. The ledger the mailbox kept (`delegations.json`,
-`delegation-receipts.json`) is imported once at boot and renamed `*.migrated`
-(`apps/server/runtime/import-legacy.ts`). A routine run waiting on teammates is
+state. A routine run waiting on teammates is
 `waiting` while the runtime has outstanding assignments for its thread; the
 run's resume is a routine turn; a restart reruns a cut teammate turn once (§5)
 and keeps the run waiting instead of failing it. `assignment_status` reads an

@@ -2986,10 +2986,6 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
   dataDir: DATA_DIR,
   now: Date.now, wrote: handoffTicks.kick,
   log: line => console.error("coordinator:", line),
-  legacyThreads: {
-    standingThreadOf: botId => botMainThread(botId) ?? store.bot(botId)?.threadId,
-    botOfThread: threadId => store.botByThread(threadId)?.id,
-  },
   host: { holdReason: (node) => queuedStatus(node), statusReply: (requester, prompt, signal) => sideJobs.text("status-reply", requester)?.generateText(prompt, { signal, timeoutMs: STATUS_REPLY_TIMEOUT_MS }) ?? Promise.resolve(undefined),
     validate: (node, parent) => node.mode === "notify" && node.status !== "queued" ? undefined
       : handoffProblem(node, parent) ??
