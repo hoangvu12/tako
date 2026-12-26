@@ -1,23 +1,19 @@
 // The agents catalog's X and research tools and the internal route behind each. x_search reads X through free routes
-// first (apps/server/x-providers), so every bot whose research switch is on is shown it; the research tools are paid, from the
-// person's own treg balance or their Cloud plan's allowance, so they are shown only when research works for a held
-// credential (a plan's relay can have X without research); each route checks again before it spends.
+// first (apps/server/x-providers), so every bot whose research switch is on is shown it; the research tools are paid, from
+// the person's own treg balance, so they are shown only when research works; each route checks again before it spends.
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 import { recordsText } from "../records-block.ts";
 
-/** Each call's route, by the member name it goes by (x_search's actions are its members). */
 const RESEARCH_ROUTES: Readonly<Record<string, string>> = {
   x_search: "x/search", x_user_posts: "x/user-posts", x_post: "x/post", x_profile: "x/profile",
   research_search: "research/search", research_endpoint: "research/endpoint", research_call: "research/call",
   web_search_many: "research/web-search-many",
 };
 export const RESEARCH_TOOL_NAMES: ReadonlySet<string> = new Set(["x_search", "research_search", "research_endpoint", "research_call", "web_search_many"]);
-/** The ones that need only X: shown without research. */
 export const X_TOOL_NAMES: ReadonlySet<string> = new Set(["x_search"]);
 
-/** What each X read cannot go without, said before anything is spent. */
 const X_NEEDS: Readonly<Record<string, string>> = { x_search: "query", x_user_posts: "handle", x_post: "post", x_profile: "handle" };
 const X_ACTIONS = new Set(["search", "user_posts", "post", "profile"]);
 
@@ -52,15 +48,12 @@ function fencedAnswer(source: string, body: Json): string {
 
 const pageKey = (url: string) => url.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
 
-/** A batch's answers as short numbered lines, each page once: a page that answers several queries is listed under the
- * first and named by number after it. */
 export function searchResultsText(answers: readonly unknown[]): ToolCallResult {
   const seen = new Map<string, number>();
   const lines: string[] = [];
   let failed = 0;
   let found = 0;
   for (const answer of answers) {
-    if (!answer || typeof answer !== "object") continue;
     const { query, results, error, cost, cached } = answer as Json;
     lines.push(`## ${String(query ?? "")}${cached ? " (reused from a search minutes ago, no charge)" : typeof cost === "string" ? ` (${cost})` : ""}`);
     if (typeof error === "string") { failed += 1; lines.push(`Failed: ${error}`); continue; }
