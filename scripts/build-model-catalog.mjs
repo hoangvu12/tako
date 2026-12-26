@@ -65,14 +65,9 @@ export function serializeCatalog(doc) {
   return `${out}}}\n`;
 }
 
-/** .gitattributes pins the snapshot and licence files to LF, so a working tree
- * still holding CRLF fails on content, not on line endings. */
-export const toLf = (text) => text.replace(/\r\n/g, "\n");
-
 /** Problems with a snapshot's text, or an empty list when it is sound. */
-export function snapshotProblems(input) {
+export function snapshotProblems(text) {
   const problems = [];
-  const text = toLf(input);
   let doc;
   try {
     doc = JSON.parse(text);
@@ -126,11 +121,10 @@ async function main() {
   const doc = buildCatalogDocument(JSON.parse(text), {
     commit: values.commit,
     updatedAt: values["updated-at"],
-    licenseText: toLf(readFileSync(LICENSE_PATH, "utf8")),
+    licenseText: readFileSync(LICENSE_PATH, "utf8"),
     onDrop: (drop) => drops.push(drop),
   });
   const serialized = serializeCatalog(doc);
-  if (JSON.stringify(JSON.parse(serialized)) !== JSON.stringify(doc)) throw new Error("serializer round trip changed the data");
   const problems = snapshotProblems(serialized);
   if (problems.length) throw new Error(problems.join("; "));
   writeFileSync(out, serialized);

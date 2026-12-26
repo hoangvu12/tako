@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer as createNetServer } from "node:net";
 import { join } from "node:path";
@@ -158,7 +158,6 @@ export async function launchSmokeApp({ root, profile, env: extra = {}, log: prin
     evaluate: (expression) => cdp.evaluate(expression),
     async screenshot(file) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-      const { writeFileSync } = await import("node:fs");
       writeFileSync(file, Buffer.from(shot.data, "base64"));
       return file;
     },
