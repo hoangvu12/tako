@@ -159,9 +159,9 @@ function lineBeforeBotJobs(message: Message, botId: string): EventLine | null {
   const ref = message.threadRef, tool = message.tool;
   if (!ref || !tool) return null;
   const at = { time: message.at };
-  const thread: LineOpens = { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title };
-  if (ref.subagent || ref.botId === botId) return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: thread });
-  if (!message.handoff && !message.roomRequest) return line(SUBAGENT, tool.name, { opens: thread, ...(tool.ok === false ? { tone: "failed" as const } : {}) });
+  if (ref.subagent || ref.botId === botId) {
+    return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title } });
+  }
   const opens: LineOpens = { kind: "dm", withBotId: ref.botId, at };
   const from = message.from;
   if (message.roomRequest?.phase === "result" && from?.name) {
