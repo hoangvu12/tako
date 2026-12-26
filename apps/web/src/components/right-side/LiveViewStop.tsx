@@ -1,18 +1,18 @@
+import { useComputerAtWork } from "@/hooks/use-computer-card";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useStopPress } from "@/lib/stop-turn";
 import { currentTaskBot, useStore } from "@/state/store";
 import { StopSquare } from "../ComputerCard";
 import { rowButtonCls } from "../ui/GrokDialog";
 
-export function LiveViewStop({ botId }: { botId: string }) {
-  const { state, dispatch } = useStore();
-  const found = state.bots.find((one) => one.id === botId);
-  const bot = found && currentTaskBot(found);
-  const isStopping = Boolean(useStopPress(bot?.threadId));
+export function LiveViewStop({ botId, shows }: { botId: string; shows: "browser" | "computer" }) {
+  const { state } = useStore();
+  const bot = state.bots.find((one) => one.id === botId);
+  const work = useComputerAtWork(bot && currentTaskBot(bot).threadId);
+  const usesWhatShows = work !== null && (work.device !== null || work.surface === shows);
+  const isStopping = work?.state === "stopping";
   return (
-    <button type="button" data-live-view-stop="" disabled={isStopping} className={cn(rowButtonCls, "gap-1.5", !bot?.busy && "invisible")}
-      onClick={() => bot && dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId })}>
+    <button type="button" data-live-view-stop="" disabled={isStopping} onClick={work?.stop} className={cn(rowButtonCls, "gap-1.5", !usesWhatShows && "invisible")}>
       <StopSquare pulses={isStopping} />{t("chat.stop")}
     </button>
   );

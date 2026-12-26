@@ -97,7 +97,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
       </div>
       {bot && <PlusButton isFront={!front} />}
       <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
-        {(front?.kind === "browser" || front?.kind === "computer") && <LiveViewStop botId={front.botId} />}
+        {(front?.kind === "browser" || front?.kind === "computer") && <LiveViewStop botId={front.botId} shows={front.kind} />}
         <div className="flex w-9">
           {front?.kind === "bot" && bot && !bot.fromIndex && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
           {front && kindOf(front).expands(front) && (

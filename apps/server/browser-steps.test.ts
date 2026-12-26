@@ -192,6 +192,18 @@ describe("around every bot's browser call", () => {
     expect(pointed).toEqual([{ ...at, x: 482, y: 90, phase: "click" }, { ...at, x: 482, y: 90, phase: "move" }, { ...at, x: 12, y: 340, phase: "click" }]);
   });
 
+  it("points at a target below the visible page only once the press has scrolled it into view", async () => {
+    const { daemon, steps, run } = await setup();
+    const pointed: unknown[] = [];
+    steps.pointed = (_, pointer) => pointed.push(pointer);
+    daemon.boxes["@e9"] = { x: 400, y: 1900, width: 100, height: 40 };
+    await run("click", { selector: "@e9" }, () => {
+      expect(pointed).toEqual([]);
+      daemon.boxes["@e9"] = { x: 400, y: 340, width: 100, height: 40 };
+    });
+    expect(pointed).toEqual([{ x: 450, y: 360, phase: "click" }]);
+  });
+
   it("never reads a browser whose Chrome is not connected, so it never starts one", async () => {
     const { daemon, run } = await setup({ record: true });
     daemon.connected = false;

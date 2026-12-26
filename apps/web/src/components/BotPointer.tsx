@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { useBotPointer } from "@/lib/bot-pointer";
+import { TAKO_COLORS, type TakoColor } from "@/lib/mascot";
 import { letterbox } from "./browser/StreamSurface";
 import "./bot-pointer.css";
 
@@ -17,7 +18,7 @@ function fitOf(host: HTMLElement, pageWidth: number | undefined): Fit | null {
   return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / pageWidth };
 }
 
-export function BotPointer({ host, botId, pageWidth }: { host: RefObject<HTMLElement | null>; botId: string; pageWidth?: number }) {
+export function BotPointer({ host, botId, color, pageWidth }: { host: RefObject<HTMLElement | null>; botId: string; color: TakoColor; pageWidth?: number }) {
   const pointer = useBotPointer(botId, pageWidth === undefined ? "desktop" : "browser");
   const [fit, setFit] = useState<Fit | null>(null);
   const [idleSequence, setIdleSequence] = useState<number | null>(null);
@@ -50,7 +51,8 @@ export function BotPointer({ host, botId, pageWidth }: { host: RefObject<HTMLEle
     <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
       {pointer.phase === "click" && !isIdle && (
         <span key={pointer.sequence} className="absolute left-0 top-0" style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}>
-          <span className="bot-pointer-press -ml-5 -mt-5 block size-10 rounded-full border-2 border-[rgb(20_20_20/0.55)] shadow-[0_0_0_1px_rgb(250_250_250/0.5)]" />
+          <span className="bot-pointer-press -ml-5 -mt-5 block size-10 rounded-full border-[3px] shadow-[0_0_0_1.5px_rgb(250_250_250/0.9),0_0_0_2.5px_rgb(20_20_20/0.4)]"
+            style={{ borderColor: TAKO_COLORS[color], backgroundColor: `color-mix(in srgb, ${TAKO_COLORS[color]} 25%, transparent)` }} />
         </span>
       )}
       <div data-bot-pointer={pointer.phase} className="bot-pointer absolute left-0 top-0"

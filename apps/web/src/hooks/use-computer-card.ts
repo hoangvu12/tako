@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
 import { openWait } from "@/components/sidebar-preview";
@@ -42,6 +42,21 @@ export interface ComputerCard {
   work: ComputerAtWork | null;
 }
 
+const atWork = new Map<string, ComputerAtWork>();
+const watchers = new Set<() => void>();
+const watch = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+
+function publish(threadId: string, work: ComputerAtWork | null) {
+  if (work) atWork.set(threadId, work);
+  else if (!atWork.delete(threadId)) return;
+  for (const watcher of watchers) watcher();
+}
+
+/** The work the open chat of this thread shows in its computer card and pill, for a view outside that chat. */
+export function useComputerAtWork(threadId: string | undefined): ComputerAtWork | null {
+  return useSyncExternalStore(watch, () => (threadId && atWork.get(threadId)) || null, () => null);
+}
+
 function useLastWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[], goesOn: boolean | undefined): number {
   const last = useRef({ threadId, at: Infinity });
   if (last.current.threadId !== threadId) last.current = { threadId, at: Infinity };
@@ -80,11 +95,7 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const surface = toolSurfaceKind(newest?.tool?.name ?? "") ?? "computer";
   const words = newest && callView(newest.tool!, stepRuns);
 
-  return {
-    cardInPlaceOf: allowed?.id,
-    computerCardUnderId: allowed ? undefined : first?.id,
-    cardStands: Boolean(works),
-    work: works ? {
+  const work: ComputerAtWork | null = works ? {
       bot, device, surface, change, stepRuns,
       state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
       step: words && [words.verb, words.target].filter(Boolean).join(" "),
@@ -94,6 +105,13 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
         setFailedAt(null);
         dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId, onError: () => setFailedAt(newest.id) });
       },
-    } : null,
-  };
+    } : null;
+  const shown = useRef(work);
+  shown.current = work;
+  const { threadId } = bot;
+  useEffect(() => {
+    publish(threadId, shown.current);
+    return () => publish(threadId, null);
+  }, [threadId, work?.state, work?.surface, work?.device?.deviceId, work?.change]);
+  return { cardInPlaceOf: allowed?.id, computerCardUnderId: allowed ? undefined : first?.id, cardStands: Boolean(works), work };
 }
