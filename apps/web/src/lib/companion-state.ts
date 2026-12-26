@@ -2,7 +2,6 @@ export interface CompanionStateMutationEpoch {
   current: number;
 }
 
-/** Advanced before and after the IPC call, so snapshots taken before or during a mutation read as stale. */
 export const mutateCompanionBridgeState = async <State,>(
   epoch: CompanionStateMutationEpoch,
   mutate: () => Promise<State>,

@@ -7,14 +7,13 @@ let unsubscribe: (() => void) | null = null;
 
 function listen(): () => void {
   const changed = () => { for (const listener of listeners) listener(); };
-  const query = globalThis.window?.matchMedia?.(REDUCED_MOTION);
-  query?.addEventListener("change", changed);
-  const root = globalThis.document?.documentElement;
-  const appSetting = root && typeof MutationObserver === "function" ? new MutationObserver(changed) : null;
-  if (root) appSetting?.observe(root, { attributes: true, attributeFilter: ["data-reduced-motion"] });
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener("change", changed);
+  const appSetting = new MutationObserver(changed);
+  appSetting.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reduced-motion"] });
   return () => {
-    query?.removeEventListener("change", changed);
-    appSetting?.disconnect();
+    query.removeEventListener("change", changed);
+    appSetting.disconnect();
   };
 }
 

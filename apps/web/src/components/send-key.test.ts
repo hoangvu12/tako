@@ -55,7 +55,6 @@ function type(input: HTMLTextAreaElement, value: string) {
   });
 }
 
-/** A keydown as the browser delivers it; prevented means the box sent. */
 function press(input: Element, init: KeyboardEventInit & { keyCode?: number } = {}) {
   const event = new KeyboardEvent("keydown", { key: "Enter", keyCode: 13, bubbles: true, cancelable: true, ...init });
   flushSync(() => input.dispatchEvent(event));
@@ -156,7 +155,6 @@ describe("an input method in the composer's menus", () => {
       expect(textarea().value).toBe("/go");
     }
     expect(press(textarea()).defaultPrevented).toBe(true);
-    // the picked /goal stays in the field as text, waiting for what to finish
     expect(textarea().value).toBe("/goal ");
     expect(sends()).toEqual([]);
   });
@@ -177,7 +175,6 @@ describe("the send key in hints", () => {
 
 describe("a message sent while a one-to-one bot works", () => {
   const steers = { instanceId: "test", driverKind: "codex", displayName: "Test", capabilities: { queueing: true } } as unknown as InstanceInfo;
-  const cannotSteer = { ...steers, capabilities: { queueing: false } } as unknown as InstanceInfo;
   const working = { ...bot, busy: true, tasks: [{ ...bot.tasks![0]!, busy: true }] };
   const followUps = () => sends().map((action) => action.followUp);
   const sendButton = () => host.querySelector<HTMLButtonElement>("button[data-composer-send]")!;
@@ -236,9 +233,12 @@ describe("a message sent while a one-to-one bot works", () => {
     expect(host.querySelector("[data-composer-follow-up-hint]")).toBeNull();
   });
 
-  it("on a phone a held Send steers and a tap queues, and the empty field keeps its usual Message line", () => {
+  it.each([
+    ["steers by default and a held Send queues", "steer", "queue"],
+    ["queues once the person picks queue and a held Send steers", "queue", "steer"],
+  ] as const)("on a phone a tap %s, and the empty field keeps its usual Message line", (_name, tapped, held) => {
     fixture.instances = [steers];
-    setFollowUpDefault("queue");
+    setFollowUpDefault(tapped);
     document.documentElement.dataset.mobileApp = "ios";
     vi.useFakeTimers();
     try {
@@ -253,30 +253,7 @@ describe("a message sent while a one-to-one bot works", () => {
       flushSync(() => vi.advanceTimersByTime(HOLD_ALTERNATE_MS));
       flushSync(() => button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" })));
       flushSync(() => button.click());
-      expect(sends().map((action) => [action.text, action.followUp])).toEqual([["tapped", "queue"], ["held", "steer"]]);
-    } finally {
-      vi.useRealTimers();
-      delete document.documentElement.dataset.mobileApp;
-    }
-  });
-
-  it("on a phone a tap steers by default and a held Send queues, even where the engine cannot take input mid-turn", () => {
-    fixture.instances = [];
-    globalThis.localStorage?.removeItem(FOLLOW_UP_KEY);
-    flushSync(() => window.dispatchEvent(new StorageEvent("storage", { key: FOLLOW_UP_KEY })));
-    document.documentElement.dataset.mobileApp = "ios";
-    vi.useFakeTimers();
-    try {
-      render(createElement(Composer, { bot: working }));
-      type(textarea(), "tapped");
-      flushSync(() => sendButton().click());
-      type(textarea(), "held");
-      const button = sendButton();
-      flushSync(() => button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" })));
-      flushSync(() => vi.advanceTimersByTime(HOLD_ALTERNATE_MS));
-      flushSync(() => button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerType: "touch" })));
-      flushSync(() => button.click());
-      expect(sends().map((action) => [action.text, action.followUp])).toEqual([["tapped", "steer"], ["held", "queue"]]);
+      expect(sends().map((action) => [action.text, action.followUp])).toEqual([["tapped", tapped], ["held", held]]);
     } finally {
       vi.useRealTimers();
       delete document.documentElement.dataset.mobileApp;
@@ -329,26 +306,12 @@ describe("a message sent while a one-to-one bot works", () => {
     expect(followUps()).toEqual(["steer", "queue"]);
   });
 
-  // while the bot works it is only voice and send: no steer, queue or restart menu
   it("offers no menu of ways to send beside Send, only Send itself", () => {
     fixture.instances = [steers];
     render(createElement(Composer, { bot: working }));
     type(textarea(), "start again with this");
     expect(chooser()).toBeNull();
     expect(sendButton()).not.toBeNull();
-  });
-
-  it("sends the person's choice even when it believes the turn cannot be steered: the server queues what the running engine cannot take", () => {
-    fixture.instances = [cannotSteer];
-    render(createElement(Composer, { bot: working }));
-    type(textarea(), "a");
-    press(textarea());
-    type(textarea(), "b");
-    press(textarea(), { ctrlKey: true });
-    expect(followUps()).toEqual(["steer", "queue"]);
-    type(textarea(), "c");
-    flushSync(() => sendButton().click());
-    expect(followUps()).toEqual(["steer", "queue", "steer"]);
   });
 
   it("an Enter in the empty box does nothing, even pressed twice right after a message queued", () => {

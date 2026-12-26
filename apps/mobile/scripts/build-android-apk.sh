@@ -36,25 +36,15 @@ export TAKO_ANDROID_ABIS="${TAKO_ANDROID_ABIS:-arm64-v8a,armeabi-v7a}"
 out_dir="${TAKO_ANDROID_APK_OUT:-$HOME/Desktop/tako-android}"
 
 cd "$repo"
-echo "== web bundle"
-pnpm --filter @tako/mobile build
-echo "== release gate"
-node apps/mobile/scripts/release-gate.mjs
-echo "== cap sync android"
-tako_google_services "$mobile"
-(cd "$mobile" && npx cap sync android)
+tako_android_web "$mobile"
 echo "== gradle assembleRelease ($TAKO_ANDROID_VERSION_NAME, code $TAKO_ANDROID_VERSION_CODE, $TAKO_ANDROID_ABIS)"
 # the upload key must not sign this one: apksigner signs it with the release key below
 # kept light: two workers and a 2 GB heap, so the build never starves the machine it runs on
 (cd "$mobile/android" && env -u ANDROID_UPLOAD_KEYSTORE_PATH ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g \
   -q assembleRelease -PANDROID_UPLOAD_KEYSTORE_PATH=)
 
-built_dir="$mobile/android/app/build/outputs/apk/release"
-built=""
-for candidate in "$built_dir/app-release-unsigned.apk" "$built_dir/app-release.apk"; do
-  if [ -f "$candidate" ]; then built="$candidate"; break; fi
-done
-[ -n "$built" ] || { echo "error: gradle finished but no apk in $built_dir" >&2; exit 1; }
+built="$mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+[ -f "$built" ] || { echo "error: gradle finished but $built is missing" >&2; exit 1; }
 
 mkdir -p "$out_dir"
 apk="$out_dir/tako-$TAKO_ANDROID_VERSION_NAME.apk"

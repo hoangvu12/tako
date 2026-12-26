@@ -84,4 +84,9 @@ describe("shared sidebar density store", () => {
     await act(async () => preferences.setSidebarDensity("icons"));
     expect(sidebar.textContent).toBe("icons");
   });
+
+  it("opens the sidebar as it is when storage cannot be read", async () => {
+    vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    expect((await mount(await load())).textContent).toBe("comfortable");
+  });
 });

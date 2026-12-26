@@ -9,16 +9,11 @@ import { phoneApp } from "@/lib/store-app";
 import { preloadConnectedApps, useConnectedApps, type ConnectedAppsState } from "@/lib/connected-apps";
 import { offeredApps, type AppListing, type ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
-export type AppPhase =
-  | { kind: "checking" }
-  | { kind: "unchecked" }
-  | { kind: "connect" }
+type AppPhase =
   | { kind: "opening" }
-  | { kind: "waiting"; flow: AppSignInFlow }
+  | { kind: "waiting" }
   | { kind: "failed"; problem: string }
-  | { kind: "reconnect"; account: ConnectedAccount }
-  | { kind: "connected" }
-  | { kind: "included" };
+  | { kind: "reconnect"; account: ConnectedAccount };
 
 export interface AppConnections {
   listings: AppListing[] | null;
@@ -28,7 +23,7 @@ export interface AppConnections {
   flow: AppSignInFlow | null;
   accountsOf: (app: string) => ConnectedAccount[];
   isConnected: (app: string) => boolean;
-  phaseOf: (listing: AppListing) => AppPhase;
+  phaseOf: (listing: AppListing) => AppPhase | null;
   signIn: (request: AppSignInRequest) => void;
   cancel: () => void;
   reload: () => void;
@@ -40,19 +35,16 @@ export const needsNothing = (listing: AppListing) => listing.ways.some((way) => 
 export const connectsOnlyOnComputer = (listing: AppListing) => phoneApp() && keyWay(listing) !== undefined && signInWay(listing) === undefined;
 export const connectsInOneClick = (listing: AppListing) => signInWay(listing)?.fields.length === 0;
 
-export function appPhase(listing: AppListing, accounts: readonly ConnectedAccount[], state: ConnectedAppsState, flow: AppSignInFlow | null): AppPhase {
-  if (needsNothing(listing)) return { kind: "included" };
+function appPhase(listing: AppListing, accounts: readonly ConnectedAccount[], flow: AppSignInFlow | null): AppPhase | null {
+  if (needsNothing(listing)) return null;
   if (flow?.request.app === listing.id) {
     if (flow.step === "opening") return { kind: "opening" };
-    if (flow.step === "waiting" || flow.step === "finishing") return { kind: "waiting", flow };
+    if (flow.step === "waiting" || flow.step === "finishing") return { kind: "waiting" };
     if (flow.step === "failed") return { kind: "failed", problem: flow.problem ?? "" };
   }
   const stale = accounts.find((account) => account.needsReconnect);
-  if (accounts.some((account) => !account.needsReconnect)) return { kind: "connected" };
-  if (stale) return { kind: "reconnect", account: stale };
-  if (state === "unread") return { kind: "checking" };
-  if (state === "home-offline" || state === "failed") return { kind: "unchecked" };
-  return { kind: "connect" };
+  if (accounts.some((account) => !account.needsReconnect)) return null;
+  return stale ? { kind: "reconnect", account: stale } : null;
 }
 
 export function useAppConnections(): AppConnections {
@@ -90,7 +82,7 @@ export function useAppConnections(): AppConnections {
     ready: (listings !== null || listFailed) && state !== "unread",
     accountsOf,
     isConnected: (app) => accountsOf(app).some((account) => !account.needsReconnect),
-    phaseOf: (listing) => appPhase(listing, accountsOf(listing.id), state, flow),
+    phaseOf: (listing) => appPhase(listing, accountsOf(listing.id), flow),
     signIn: (request) => void startAppSignIn(request, device),
     cancel: cancelAppSignIn,
     reload,

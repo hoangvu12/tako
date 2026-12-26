@@ -16,7 +16,6 @@ type Derived = ReturnType<typeof useBotSettingsDerived>;
 
 export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const sub = useSubPage();
-  // the page on top: in Settings a sheet's pages stack under Settings' own, so the first of them is not always the one shown
   const at = sub.stack?.length ? sub.stack.at(-1)!.id : sub.at;
   const apps = useBotApps(bot);
   const selection = useToolSelection(bot, derived.engine?.driverKind);

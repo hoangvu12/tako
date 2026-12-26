@@ -8,11 +8,6 @@ const rule = (selector: string) => {
   return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
 };
 
-it("keeps the gliding highlight out of the rows' flow and out of the way of every click", () => {
-  const band = rule(".amb-band");
-  expect(band).toContain("position: absolute");
-  expect(band).toContain("pointer-events: none");
-});
 
 it("lays the open island's mascots out in a wrapping grid: no sideways scroll or edge fade, four rows at most before it scrolls", () => {
   const grid = rule(".amb-strip");

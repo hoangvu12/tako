@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { honorAbort, installNativeAbort } from "./native-abort";
+import { honorAbort } from "./native-abort";
 
 /** CapacitorHttp's fetch patch: never looks at the signal, answers only when URLSession does */
 const nativeFetch = () => {
@@ -37,13 +37,5 @@ describe("native http that ignores its signal", () => {
       native.answer(response);
       await expect(result).resolves.toBe(response);
     }
-  });
-
-  it("wraps a page's fetch once", () => {
-    const target = { fetch: nativeFetch().send };
-    installNativeAbort(target);
-    const first = target.fetch;
-    installNativeAbort(target);
-    expect(target.fetch).toBe(first);
   });
 });

@@ -5,17 +5,12 @@ import { APP_FRAME_LIMITS, createAppBridge, type AppBridgeAdapter, type AppHostC
  * attribute. */
 export const APP_FRAME_SANDBOX = "allow-scripts allow-forms";
 
-/** Focus that entered the frame within this long after a Tab press came
- * from the keyboard. */
 const TAB_ENTRY_MS = 1_000;
 /** How close to the frame the host last saw the pointer, for a frame in a
  * process of its own (px). */
 const NEAR_PX = 40;
 
 export interface AppEngagement {
-  /** The person is interacting with this frame now: focus entered it while
-   * the pointer was over it (or by Tab), has not left it, and the window
-   * has focus. */
   engaged(): boolean;
   dispose(): void;
 }
@@ -29,18 +24,15 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   const doc = iframe.ownerDocument;
   const win = doc.defaultView;
   let over = false;
-  /** Where this page last saw the pointer, in viewport coordinates; null
-   * once it left the window. */
   let last: { x: number; y: number } | null = null;
   let tabAt = -Infinity;
   let entered = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const now = () => Date.now();
   const check = () => {
     timer = undefined;
     if (doc.activeElement !== iframe) return;
     if (entered) return;
-    entered = over || near() || now() - tabAt <= TAB_ENTRY_MS;
+    entered = over || near() || Date.now() - tabAt <= TAB_ENTRY_MS;
   };
   const near = () => {
     if (!last) return false;
@@ -54,7 +46,7 @@ export function trackAppEngagement(iframe: HTMLIFrameElement): AppEngagement {
   };
   const onEnter = () => { over = true; };
   const onLeave = () => { over = false; };
-  const onKey = (event: KeyboardEvent) => { if (event.key === "Tab") tabAt = now(); };
+  const onKey = (event: KeyboardEvent) => { if (event.key === "Tab") tabAt = Date.now(); };
   const onMove = (event: PointerEvent) => { last = { x: event.clientX, y: event.clientY }; };
   const onGone = () => { last = null; };
   const onLeft = () => { entered = false; };
@@ -98,7 +90,6 @@ export interface AppFrameHostOptions {
   hostVersion: string;
   adapter: AppFrameAdapter;
   log?(params: unknown): void;
-  /** The frame fills its container and the page scrolls inside it: the size the View reports is ignored. */
   fill?: boolean;
 }
 
@@ -111,8 +102,6 @@ export interface AppFrameHost {
   /** The frame moves, running, to a hidden place to be torn down; a browser that cannot move a frame without
    * reloading it removes it at once. */
   retire(): void;
-  /** Remove now, without asking the View. */
-  destroy(): void;
 }
 
 const PARKED_ID = "tako-app-frames-leaving";
@@ -222,17 +211,9 @@ export function mountAppFrame(options: AppFrameHostOptions): AppFrameHost {
         destroy();
         return;
       }
-      try {
-        // keep its size, so the View does not reflow while it closes
-        iframe.style.width = `${Math.round(iframe.getBoundingClientRect().width) || 0}px`;
-        place.moveBefore(iframe, null);
-      } catch {
-        void bridge.teardown();
-        destroy();
-        return;
-      }
+      iframe.style.width = `${Math.round(iframe.getBoundingClientRect().width) || 0}px`;
+      place.moveBefore(iframe, null);
       void bridge.teardown().finally(destroy);
     },
-    destroy,
   };
 }

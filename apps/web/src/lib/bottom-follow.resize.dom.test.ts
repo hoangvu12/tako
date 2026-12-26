@@ -52,7 +52,6 @@ function mount(following: boolean) {
   return scroller;
 }
 
-/** what a resize of `el` tells the observers watching it */
 const resized = (el: Element) => { for (const w of watchers) if (w.watched.includes(el)) w.fire(el); };
 
 describe("a transcript resting at its end", () => {

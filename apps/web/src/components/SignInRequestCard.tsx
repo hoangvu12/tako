@@ -15,14 +15,13 @@ import { Icon } from "./Icon";
 import { SignInScreen, signInScreenPath } from "./SignInScreen";
 import { LoginForm } from "./LoginForm";
 import { friendlyError } from "@/lib/plain-error";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useSignInTakeover } from "./SignInTakeover";
 
 // Security: a saved login is encrypted on the server and filled by fill_login; neither the bot nor any screen ever gets
 // it back.
 
-/** Grok's titlebar names where the step happens. */
 const SOURCE = {
   browser: "signIn.source.browser",
   cloud: "botPanel.tab.computer",
@@ -45,15 +44,13 @@ type CardProps = {
   message: Message;
 };
 
-/** The card settling (answered, skipped, superseded) eases from its full height to its one-line row instead of jumping;
- * reduced motion fades the row in. */
 function useSettleMotion(settled: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const height = useRef(0);
   const was = useRef(settled);
   useLayoutEffect(() => {
     const node = box.current;
-    if (!node || typeof ResizeObserver !== "function") return;
+    if (!node) return;
     height.current = node.getBoundingClientRect().height;
     const watch = new ResizeObserver(([entry]) => { if (entry) height.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height; });
     watch.observe(node);
@@ -65,9 +62,9 @@ function useSettleMotion(settled: boolean) {
     was.current = settled;
     const from = height.current;
     const to = node.getBoundingClientRect().height;
-    if (typeof node.animate !== "function" || !from || Math.abs(from - to) < 1) return;
+    if (!from || Math.abs(from - to) < 1) return;
     const timing = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-    const motion = reducedMotion()
+    const motion = motionReduced()
       ? node.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       : node.animate([{ height: `${from}px`, opacity: 0.5, overflow: "clip" }, { height: `${to}px`, opacity: 1, overflow: "clip" }], timing);
     return () => motion.cancel();

@@ -1,11 +1,8 @@
-// The engines' usage limits as the app shows them: "Claude: 92% used · resets 3:40 PM", the calendar's reset markers,
-// and the automations due before a reset. One shared poll of /api/limit-resets feeds every place that shows them.
 import { lowerFirst } from "./lower-first";
 import { useEffect, useState } from "react";
 
-import { AFTER_RESET_MS, NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
+import { NEAR_LIMIT_PERCENT, nearLimit, type EngineLimit, type EngineLimitsReport, type LimitResetSchedule, type LimitWindowName, type LimitWindowUsage } from "../../../../packages/shared/limit-reset";
 import { t } from "@/lib/i18n";
-import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -14,7 +11,7 @@ import { useOtherDevice } from "@/lib/other-device";
 import { listenLiveFrames } from "@/lib/live-events";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 
-export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
+export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, type EngineLimit, type LimitResetSchedule } from "../../../../packages/shared/limit-reset";
 
 const POLL_MS = 60_000;
 const names = new Map<string, string>();
@@ -34,7 +31,6 @@ function limitsOf(deviceId: string): DeviceLimits {
 }
 const shownDevices = () => [...byDevice].filter(([, limits]) => limits.listeners.size > 0).map(([deviceId]) => deviceId);
 
-/** "Claude", "Codex", or the engine's own name; an engine the server has not named yet reads as its id, capitalised. */
 export function engineName(engine: string): string {
   return names.get(engine) ?? (engine.charAt(0).toUpperCase() + engine.slice(1));
 }
@@ -45,7 +41,6 @@ function displayName(engine: string, name: string | undefined): string {
   return KNOWN[engine] && (!name || name === engine) ? KNOWN[engine] : name || engine;
 }
 
-/** A server that predates limit resets answers without engines: that reads as none. */
 export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined, deviceId = THIS_DEVICE): void {
   const limits = limitsOf(deviceId);
   const report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
@@ -59,7 +54,6 @@ function readLimits(deviceId: string, request: () => Promise<EngineLimitsReport>
     .then((next) => { if (next) rememberLimits(next, deviceId); }, () => undefined);
 }
 
-/** A person's refresh always asks again; a background read joins the one already on its way. */
 export function loadLimits(refresh = false, deviceId = THIS_DEVICE): Promise<void> {
   const request = apiOf(deviceId);
   if (refresh) return readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets?refresh=1"));
@@ -97,14 +91,12 @@ export function useEngineLimits(): EngineLimit[] {
   return engines;
 }
 
-/** A clock time today, or a weekday and time further out. */
 export function resetTime(at: number, now = Date.now()): string {
   const date = new Date(at);
   const sameDay = date.toDateString() === new Date(now).toDateString();
   return date.toLocaleString([], sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
-/** "Claude: 92% used · resets 3:40 PM" (or "8% left"), or "Claude: at its limit · resets 3:40 PM"; a screen reader's copy joins with a comma. */
 export function limitLine(limit: EngineLimit, now = Date.now(), separator = " · ", display: UsageDisplay = "used"): string {
   const share = limit.blocked ? t("limits.atLimit", { engine: limit.name })
     : t(display === "left" ? "limits.left" : "limits.used", { engine: limit.name, percent: shownShare(limit.usedPercent ?? 0, display) });
@@ -112,13 +104,10 @@ export function limitLine(limit: EngineLimit, now = Date.now(), separator = " ·
   return limit.resetsAt !== null && limit.resetsAt > now ? `${share}${separator}${separator === " · " ? resets : lowerFirst(resets)}` : share;
 }
 
-export const nearLimitEngines = (engines: readonly EngineLimit[]) => engines.filter(nearLimit);
-
 export type UsageTone = "fine" | "near" | "out";
 
 export const USAGE_BARS = 4;
 
-/** An engine that reports usage; API keys and local models report none, and show nothing. */
 export const reportsUsage = (limit: EngineLimit | undefined): limit is EngineLimit => Boolean(limit && (limit.blocked || limit.usedPercent !== null));
 
 export function usageTone(limit: Pick<EngineLimit, "usedPercent" | "blocked">): UsageTone {
@@ -126,8 +115,6 @@ export function usageTone(limit: Pick<EngineLimit, "usedPercent" | "blocked">): 
   return nearLimit(limit) ? "near" : "fine";
 }
 
-/** Filled bars for the share of the deciding window left: none at the limit, one through the near-limit band, so a
- * single bar is always the warning one, and the room above that band in equal thirds: 2, 3, then 4 above 70% left. */
 export function usageBars(limit: Pick<EngineLimit, "usedPercent" | "blocked">): number {
   const tone = usageTone(limit);
   if (tone !== "fine") return tone === "near" ? 1 : 0;
@@ -139,7 +126,6 @@ export function usageBars(limit: Pick<EngineLimit, "usedPercent" | "blocked">): 
 
 export interface UsageRow {
   window: LimitWindowName;
-  /** Whole percent left, 0–100. */
   left: number;
   resetsAt: number | null;
   tone: UsageTone;
@@ -160,7 +146,6 @@ export function usageRows(limit: EngineLimit): UsageRow[] {
     ? { window: entry.window, left: 0, resetsAt: limit.resetsAt, tone: "out" } : usageRow(entry));
 }
 
-/** The whole percent a window's figure shows: the share used, or the share left. */
 export const rowShare = (row: Pick<UsageRow, "left">, display: UsageDisplay): number => (display === "left" ? row.left : 100 - row.left);
 
 export function windowLabel(window: LimitWindowName): string {
@@ -170,22 +155,6 @@ export function windowLabel(window: LimitWindowName): string {
   return t("usage.title");
 }
 
-export interface ResetMarker { engine: string; name: string; at: number }
-
-/** The calendar's markers: each engine's next known reset inside the range. */
-export function resetMarkers(engines: readonly EngineLimit[], from: number, to: number, now = Date.now()): ResetMarker[] {
-  return engines.flatMap((limit) => limit.resetsAt !== null && limit.resetsAt >= Math.max(from, now) && limit.resetsAt < to
-    ? [{ engine: limit.engine, name: limit.name, at: limit.resetsAt }] : []);
-}
-
-/** Schedules whose next run comes before `engine`'s reset, on a bot that works on that engine: "Move to after reset". */
-export function dueBeforeReset(routines: readonly Routine[], botEngine: (botId: string) => string | undefined, limit: EngineLimit, now = Date.now()): Routine[] {
-  if (limit.resetsAt === null || limit.resetsAt <= now) return [];
-  return routines.filter((routine) => routine.enabled && routine.schedule.type !== "limit_reset" && routine.nextRunAt !== null &&
-    routine.nextRunAt < limit.resetsAt! + AFTER_RESET_MS && botEngine(routine.botId) === limit.engine);
-}
-
-/** "When your Claude limit resets", or "Each time your Claude limit resets". */
 export function limitResetWhen(schedule: Pick<LimitResetSchedule, "engine" | "repeat">): string {
   return t(schedule.repeat === "every_reset" ? "automations.when.everyLimitReset" : "automations.when.limitReset", { engine: engineName(schedule.engine) });
 }

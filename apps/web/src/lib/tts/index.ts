@@ -21,23 +21,12 @@ interface SpeakOptions {
   messageId?: string;
 }
 
-/** One spoken reply, fed block by block: blocks come from the committed
- * splitter (`/api/tts/prepare`), the caller decides when each one is closed,
- * and `end` settles after the last queued block has played. */
 export interface SpeechStream {
-  /** Queue one utterance block; empty blocks are dropped. */
   push(block: string): void;
-  /** No further blocks; resolves when everything queued has played. */
   end(): Promise<void>;
-  /** Split text through the server's committed splitter; rejects like `speak`. */
   prepare(text: string): Promise<string[]>;
-  /** Adopt the completed reply's message id: the snapshot and the probe
-   * records carry it from here on. */
   identify(messageId: string | undefined): void;
-  /** Tear down this stream's audio, but only while it is still the speaker's
-   * current stream: a superseded stream must not silence its successor. */
   cancel(): void;
-  /** Surface a fatal error and kill the stream. */
   fail(error: string): void;
 }
 
@@ -55,7 +44,6 @@ export class Speaker {
   private objectUrl: string | null = null;
   private settlePlayback: ((finished: boolean) => void) | null = null;
   private request: AbortController | null = null;
-  /** Identity is the claim object, not the callback, so an older release cannot clear a newer claim. */
   private externalClaim: { pause: () => void } | null = null;
 
   subscribe(fn: (s: SpeechSnapshot) => void): () => void {
@@ -98,10 +86,7 @@ export class Speaker {
     this.stop();
     const claim = { pause };
     this.externalClaim = claim;
-    let released = false;
     return () => {
-      if (released) return;
-      released = true;
       if (this.externalClaim === claim) this.externalClaim = null;
     };
   }
@@ -145,16 +130,11 @@ export class Speaker {
       : this.networkStream(opts, live, controller);
   }
 
-  /** The completed frame's message id must reach the snapshot and the probe
-   * records, which read `opts.messageId` when they fire. */
   private adoptMessageId(opts: SpeakOptions, live: () => boolean, messageId: string | undefined): void {
     opts.messageId = messageId;
     if (live() && this.snapshot.status !== "idle") this.set({ ...this.snapshot, messageId });
   }
 
-  /** The system voice has no splitter round trip: one utterance per block, the
-   * whole text for a completed reply, so streaming degrades to speaking at the
-   * authoritative frame. */
   private localStream(opts: SpeakOptions, live: () => boolean, controller: AbortController): SpeechStream {
     let chain: Promise<void> = Promise.resolve();
     let closed = false;
@@ -245,7 +225,7 @@ export class Speaker {
           return;
         }
         this.set({ status: "speaking", botId: opts.botId, messageId: opts.messageId, caption: pending[at]! });
-        const played = await this.play(rendered.blob, live, opts.messageId, at);
+        const played = await this.play(rendered.blob, opts.messageId, at);
         if (!played || !live()) {
           if (live()) this.set({ ...IDLE, error: "The generated voice clip couldn't be played." });
           controller.abort();
@@ -259,8 +239,6 @@ export class Speaker {
       if (finished) return;
       wake?.();
       if (running || (!pending.length && !closed)) return;
-      // A microtask lets one batch of pushes fill the prefetch window before
-      // the first render starts, the way the whole-text path always did.
       running = true;
       void Promise.resolve().then(run).finally(() => {
         running = false;
@@ -354,9 +332,8 @@ export class Speaker {
     return res.blob();
   }
 
-  private play(blob: Blob, live: () => boolean, probeMessageId?: string, probeBlock?: number): Promise<boolean> {
+  private play(blob: Blob, messageId: string | undefined, block: number): Promise<boolean> {
     return new Promise((resolve) => {
-      if (!live()) return resolve(false);
       this.teardownAudio();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -369,9 +346,7 @@ export class Speaker {
         settled = true;
         audio.onended = null;
         audio.onerror = null;
-        if (probeMessageId !== undefined && probeBlock !== undefined) {
-          recordBlockTiming(probeMessageId, probeBlock, "audioEnd");
-        }
+        recordBlockTiming(messageId, block, "audioEnd");
         if (this.settlePlayback === done) this.settlePlayback = null;
         if (this.audio === audio) this.teardownAudio();
         resolve(ok);
@@ -380,11 +355,7 @@ export class Speaker {
       audio.onended = () => done(true);
       audio.onerror = () => done(false);
       audio.play().then(
-        () => {
-          if (probeMessageId !== undefined && probeBlock !== undefined) {
-            recordBlockTiming(probeMessageId, probeBlock, "audioStart");
-          }
-        },
+        () => recordBlockTiming(messageId, block, "audioStart"),
         () => done(false),
       );
     });

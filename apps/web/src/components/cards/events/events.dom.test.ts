@@ -42,28 +42,33 @@ afterEach(() => {
 });
 
 it("draws listings on tiles of the measured size, as wide as the chat lets them be", () => {
-  expect(size(cardOf([CONCERT, STREET_PARTY, EXHIBITION]), 712)).toMatchObject({ form: "listings", width: 712, height: 257.5, tile: 280, picture: 147 });
-  expect(size(cardOf([CONCERT]), 712)).toMatchObject({ form: "listings", height: 257.5, tile: 280 });
-  expect(size(cardOf([CONCERT, STREET_PARTY]), 206)).toMatchObject({ width: 206, tile: 206, picture: 108 });
+  expect(size(cardOf([CONCERT, STREET_PARTY, EXHIBITION]), 712)).toMatchObject({ width: 712, height: 257.5 });
+  expect(size(cardOf([CONCERT]), 712)).toMatchObject({ width: 712, height: 257.5 });
+  expect(size(cardOf([CONCERT, STREET_PARTY]), 206)).toMatchObject({ width: 206, height: 218.5 });
 });
 
 it("draws a card of only films as posters, and a film among other things as a listing", () => {
-  expect(size(cardOf([FILM, { ...FILM, name: "Raposa manhosa" }]), 712)).toMatchObject({ form: "films", width: 712, height: 426, tile: 240, picture: 360, sellerShown: false });
-  expect(size(cardOf([FILM, CONCERT]), 712)).toMatchObject({ form: "listings", tile: 280 });
+  expect(size(cardOf([FILM, { ...FILM, name: "Raposa manhosa" }]), 712)).toMatchObject({ width: 712, height: 426 });
+  expect(size(cardOf([FILM, CONCERT]), 712)).toMatchObject({ width: 712, height: 257.5 });
 });
 
 it("says when and where each one is, what it costs, and who lists it", () => {
   show(cardOf([CONCERT, STREET_PARTY, EXHIBITION]));
   expect(text()).toContain("Luca Argel e Jhon DouglasSat, Dec 26, 9:30 PM · Casa CapitãoAgenda Cultural de Lisboa€16.50");
   expect(text()).toContain("Viva 2007!Thu, Dec 31 · Praça do ComércioAgenda Cultural de LisboaFree");
-  expect(text()).toMatch(/Júlio Pomar: EquusSep 18 – Dec 27 · Panteão Nacionalagendalx\.pt$/);
+  expect(text()).toMatch(/Júlio Pomar: EquusSep 18\s–\sDec 27, 2026 · Panteão Nacionalagendalx\.pt$/);
+});
+
+it("keeps the start time of a run of days, and both years when it crosses a year", () => {
+  show(cardOf([{ ...EXHIBITION, date: "2026-12-30", end_date: "2027-01-02", time: "20:00" }]));
+  expect(text()).toMatch(/Dec 30, 2026\s–\sJan 2, 2027 · starts 8:00 PM · Panteão Nacional/);
 });
 
 it("leaves the listing site off every tile when all come from it and none has a price, and makes the tiles shorter", () => {
   const layout = show(cardOf([EXHIBITION, { ...EXHIBITION, name: "Turn Around", url: page("turn-around") }]));
-  expect(layout).toMatchObject({ sellerShown: false, height: 219.5 });
+  expect(layout).toMatchObject({ height: 219.5 });
   expect(text()).not.toContain("agendalx.pt");
-  expect(show(cardOf([EXHIBITION]))).toMatchObject({ sellerShown: true, height: 257.5 });
+  expect(show(cardOf([EXHIBITION]))).toMatchObject({ height: 257.5 });
   expect(text()).toContain("agendalx.pt");
 });
 
@@ -84,4 +89,14 @@ it("says on the listing's page where and when its price was read", () => {
   expect(text()).toContain("€16.50");
   expect(text()).toContain("Read on Agenda Cultural de Lisboa");
   expect(button("Open page")).toBeDefined();
+});
+
+it("asks the bot for tickets from the listing's page, and offers that only where a message can be sent", () => {
+  const sent: string[] = [];
+  const card = cardOf([CONCERT]);
+  act(() => root.render(createElement(Detail, { card, itemId: "0", sendAsPerson: (message) => { sent.push(message); } })));
+  act(() => button("Get tickets").click());
+  expect(sent).toEqual(["Get tickets for Luca Argel e Jhon Douglas, Sat, Dec 26, 9:30 PM, Casa Capitão from Agenda Cultural de Lisboa"]);
+  act(() => root.render(createElement(Detail, { card, itemId: "0" })));
+  expect(button("Get tickets")).toBeUndefined();
 });

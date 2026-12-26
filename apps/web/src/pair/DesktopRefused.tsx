@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { productName } from "../lib/brand";
 
-/** This computer's own server would not let the desktop window in, even after the key was handed over again. */
 export function DesktopRefused({ relaunch }: { relaunch?: () => Promise<boolean> }) {
   const [busy, setBusy] = useState(false);
   return (

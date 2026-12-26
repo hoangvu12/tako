@@ -19,7 +19,6 @@ const done: StartFreshView = { phase: "done", steps: pending.steps.map((step) =>
 function fakeBridge(runs: StartFreshView = partial) {
   const listeners: Array<(view: StartFreshView) => void> = [];
   return {
-    available: vi.fn(async () => true),
     preview: vi.fn(async () => pending),
     run: vi.fn(async (_typed: string) => runs),
     retry: vi.fn(async () => done),
@@ -108,7 +107,6 @@ describe("Start fresh", () => {
     expect(failed.dataset.status).toBe("failed");
     expect(failed.textContent).toContain("The keychain answered locked.");
     expect($("[data-start-fresh-step=local]")?.dataset.status).toBe("done");
-    // no close button, Escape and the scrim do nothing
     expect($("[aria-label=Close]")).toBeNull();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     act(() => { $("[data-modal-scrim]")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });

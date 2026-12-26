@@ -1,7 +1,6 @@
-// Settings > Voice, "On this computer": the chosen speech model's download, made only when the person asks for it.
 import { useEffect, useState } from "react";
 import { CircleAlert } from "../icons";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { formatBytes } from "@/lib/format-bytes";
 import { NO_HEARING, hearsLanguage, isHearModel, listHearModels, prepareHearModel, removeHearModel, type HearList, type HearModelId } from "@/lib/voice-input/local-hearing";
 import { NoteRow } from "./ListRows";
@@ -14,9 +13,9 @@ export function hearModelLabel(model: string): string {
   return isHearModel(model) ? t(`settings.voice.local.${model}`) : model;
 }
 
-function languageName(tag: string): string {
+export function languageLabel(tag: string): string {
   try {
-    return new Intl.DisplayNames([document.documentElement.lang || "en"], { type: "language" }).of(tag) ?? tag;
+    return new Intl.DisplayNames([activeLocale()], { type: "language" }).of(tag) ?? tag;
   } catch {
     return tag;
   }
@@ -79,7 +78,7 @@ export function VoiceLocalModelRow({ model, language }: { model: HearModelId; la
   const subtitle = state === "ready" ? t("settings.voice.local.ready")
     : state === "downloading" ? t("settings.voice.local.downloading", { percent: String(percent) })
       : t("settings.voice.local.missing", { size: formatBytes(found.bytes) });
-  const deaf = language && !hearsLanguage(found, language) ? languageName(language) : null;
+  const deaf = language && !hearsLanguage(found, language) ? languageLabel(language) : null;
 
   return (
     <>

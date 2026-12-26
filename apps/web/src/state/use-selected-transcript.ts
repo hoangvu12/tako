@@ -7,19 +7,14 @@ import { friendlyError } from "@/lib/plain-error";
 import { servePrefetch } from "./push-prefetch";
 import { visibleNotificationThread } from "./thread-navigation";
 
-/** How many of each conversation's newest messages the background reads bring. */
-export const BULK_PAGE = 50;
-/** How many conversations one background read asks for. */
-export const BULK_CHUNK = 20;
+const BULK_PAGE = 50;
+const BULK_CHUNK = 20;
 const BULK_RETRY_MS = 3_000;
-/** After this many failures the person is told, once; the reads keep trying, further apart, so a late server still lands. */
 const BULK_REPORT_AFTER = 3;
-/** Notification reads at once; a burst past this opens those chats the usual way. */
-export const PREFETCH_LIMIT = 4;
+const PREFETCH_LIMIT = 4;
 
-/** The wait before the next bulk read: 3 s, doubling, capped so a long outage costs one request every 30 s. */
 export function bulkRetryDelay(attempts: number): number {
-  return Math.min(30_000, BULK_RETRY_MS * 2 ** Math.max(0, Math.min(attempts - 1, 4)));
+  return Math.min(30_000, BULK_RETRY_MS * 2 ** (attempts - 1));
 }
 
 const needsPage = (owner: Bot | undefined) => Boolean(owner && (owner.transcriptLoaded === false || owner.transcriptStale));
@@ -30,13 +25,10 @@ const shownOrOpening = (state: Pick<AppState, "bots" | "activeView" | "selectedI
 const turnRunning = (state: Pick<AppState, "bots">, threadId: string) =>
   state.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId && task.busy));
 
-/** The conversations without a current transcript (none yet, or one held from before the last snapshot). */
 export function threadsNeedingPages(state: Pick<AppState, "bots">): string[] {
   return state.bots.filter(needsPage).map((owner) => owner.threadId).sort();
 }
 
-/** `threadIds` with the unread ones first (the chats a person opens next), then the most recently active, by their
- * newest task stamp or message. */
 export function recentFirst(state: Pick<AppState, "bots">, threadIds: readonly string[]): string[] {
   const at = new Map<string, number>();
   const unread = new Set<string>();
@@ -46,15 +38,13 @@ export function recentFirst(state: Pick<AppState, "bots">, threadIds: readonly s
     if (owner.unread && !owner.tasks?.some((task) => task.unread)) unread.add(owner.threadId);
     for (const task of owner.tasks ?? []) {
       note(task.threadId, task.updatedAt);
-      if ("unread" in task && task.unread) unread.add(task.threadId);
+      if (task.unread) unread.add(task.threadId);
     }
   }
   return [...threadIds].sort((a, b) => Number(unread.has(b)) - Number(unread.has(a)) || (at.get(b) ?? 0) - (at.get(a) ?? 0) || a.localeCompare(b));
 }
 
-/** The main threads a bot's chat opens to while another of its threads is current, that the cache does not hold current. */
-export function mainThreadsNeedingPages(bots: readonly Bot[], cache: Pick<TranscriptCache, "current"> | undefined): string[] {
-  if (!cache) return [];
+export function mainThreadsNeedingPages(bots: readonly Bot[], cache: Pick<TranscriptCache, "current">): string[] {
   return bots.flatMap((bot) => bot.mainThreadId && bot.mainThreadId !== bot.threadId && bot.tasks?.some((task) => task.threadId === bot.mainThreadId) &&
     !cache.current(bot.mainThreadId) ? [bot.mainThreadId] : []).sort();
 }
@@ -80,10 +70,7 @@ function useReadUntilCurrent(threadId: string | undefined, generation: AppState[
   }, [threadId, generation, finishedReads, read, dispatch]);
 }
 
-/** Loads every conversation without a current transcript in the background once the open chat shows, so any chat opens
- * with its messages already there: BULK_CHUNK of them per read, most recent first, one read at a time. The open one
- * reads its own page at once if the snapshot has not brought it, never waiting on a background read. */
-export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache?: TranscriptCache): () => void {
+export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache: TranscriptCache): () => void {
   const current = useRef(state);
   current.current = state;
   const epoch = useRef(0);
@@ -136,8 +123,6 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
   const sideMissing = !side?.deviceOffline && needsPage(side);
   useReadUntilCurrent(state.hydrated && sideMissing ? side?.threadId : undefined, state.transcriptGeneration, read, dispatch);
 
-  // a conversation already asked for in this snapshot's reads is not asked for again, and a failed read is tried again
-  // a moment later
   const asked = useRef({ epoch: -1, threads: new Set<string>() });
   const bulk = useRef<Promise<void> | null>(null);
   const [next, setNext] = useState(0);
@@ -155,7 +140,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     const chunk = wanted.slice(0, BULK_CHUNK);
     for (const threadId of chunk) asked.current.threads.add(threadId);
     const starts = new Map(chunk.flatMap((threadId) => { const start = fence(threadId); return start ? [[threadId, start] as const] : []; }));
-    const cachedAtStart = new Map(chunk.map((threadId) => [threadId, cache?.get(threadId)?.messages ?? []]));
+    const cachedAtStart = new Map(chunk.map((threadId) => [threadId, cache.get(threadId)?.messages ?? []]));
     const startedEpoch = epoch.current;
     const controller = new AbortController();
     const key = `${startedEpoch}:bulk:${chunk.join(",")}`;
@@ -169,7 +154,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
         for (const page of threads) {
           const start = starts.get(page.threadId);
           if (start) deliver(page.threadId, page, start);
-          else if (cache && Array.isArray(page.messages) && !current.current.bots.some((bot) => bot.threadId === page.threadId)) cache.confirm(page.threadId, page.messages, page.hasMore, page.activeLeafId, cachedAtStart.get(page.threadId));
+          else if (Array.isArray(page.messages) && !current.current.bots.some((bot) => bot.threadId === page.threadId)) cache.confirm(page.threadId, page.messages, page.hasMore, page.activeLeafId, cachedAtStart.get(page.threadId));
         }
       })
       .catch((error: unknown) => {
@@ -205,8 +190,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
       if (pending) { prefetching.current += 1; void pending.catch(() => {}).finally(settled); }
       return;
     }
-    // only a bot's other conversations open from the cache (switchTask)
-    if (!cache || cache.current(threadId) || !now.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId)) || turnRunning(now, threadId)) return;
+    if (cache.current(threadId) || !now.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId)) || turnRunning(now, threadId)) return;
     const key = `${startedEpoch}:${threadId}`;
     const entryAtStart = cache.get(threadId);
     const heldAtStart = entryAtStart?.messages ?? [];
@@ -216,7 +200,6 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
       .then((page) => {
         const later = current.current;
         if (!mounted.current || epoch.current !== startedEpoch || !Array.isArray(page.messages)) return;
-        // a chat opened, changed or still mid-turn since the read began is left to the read its open makes
         if (shownOrOpening(later, threadId) || cache.get(threadId) !== entryAtStart || turnRunning(later, threadId)) return;
         cache.prefetched(threadId, page, heldAtStart, (other) => shownOrOpening(current.current, other) || turnRunning(current.current, other));
       })

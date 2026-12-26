@@ -15,11 +15,6 @@ import { cancelUpload, dropUploadSource, endUpload, keepUploadSource, reportUplo
 
 type Placed = ImageAttachment | FileAttachment;
 
-/**
- * Sends the bytes behind a tile already in the draft and swaps in the saved attachment. A failure that a retry could fix
- * keeps the tile, marked failed, so it can be retried or removed; bytes the server turned away for good take the tile
- * off. Either way the error is rethrown for the notice.
- */
 export async function sendPlacedUpload(draftId: string, placed: Placed, file: File, threadId?: string): Promise<void> {
   const { id } = placed;
   const signal = startUpload(id, file.size);
@@ -32,7 +27,6 @@ export async function sendPlacedUpload(draftId: string, placed: Placed, file: Fi
       : await fileAttachmentFromFile(file, { ...transfer, id });
   } catch (error) {
     endUpload(id);
-    // removed while it uploaded
     if (signal.aborted) return;
     const gone = uploadTurnedAway(error);
     const shown = replaceDraftAttachment(draftId, id, gone ? null : { ...placed, uploading: false, failed: true });
@@ -56,7 +50,6 @@ export async function sendPlacedUpload(draftId: string, placed: Placed, file: Fi
   }
 }
 
-/** Sends a failed tile's file again; a tile with no file left to send is taken off instead. */
 export async function retryPlacedUpload(draftId: string, attachment: Attachment, threadId?: string): Promise<void> {
   if (attachment.kind === "paste" || !attachment.failed) return;
   const file = uploadSource(attachment.id);

@@ -10,7 +10,6 @@ const THEMES = [
   { choice: THEME_SKINS.dark, label: "settings.theme.dark" },
 ] as const satisfies readonly { choice: SkinChoice; label: string }[];
 
-/** the other looks, after Grok's three themes in the same select */
 const LOOKS = SKINS.filter((skin) => !THEMES.some((theme) => theme.choice === skin.id));
 
 export function useSkinChoice(): SkinChoice {
@@ -34,13 +33,11 @@ const SWATCHES: Record<string, readonly [ground: string, accent: string]> = {
   halloween: ["#110d16", "#ff7f1f"],
 };
 
-/** A look's ground and accent, split on the diagonal. */
 export function ThemeSwatch({ id }: { id: string }) {
   const [ground, accent] = SWATCHES[id] ?? SWATCHES.system!;
   return <span aria-hidden="true" data-theme-swatch={id} className="size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_0.5px_rgb(28_28_28/0.18)]" style={{ background: `linear-gradient(135deg, ${ground} 50%, ${accent} 50%)` }} />;
 }
 
-/** Grok's three themes, then the other looks, each with its swatch. */
 export const themeOptions = () => [
   ...THEMES.map((theme) => ({ value: theme.choice, label: t(theme.label), preview: <ThemeSwatch id={theme.choice} /> })),
   ...LOOKS.map((skin) => ({ value: skin.id, label: skin.name, preview: <ThemeSwatch id={skin.id} /> })),

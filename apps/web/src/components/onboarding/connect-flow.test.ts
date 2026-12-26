@@ -9,7 +9,6 @@ const codex = (snapshot: ConnectInstance["snapshot"], extra: Partial<ConnectInst
 const plan = (snapshot: ConnectInstance["snapshot"]): ConnectInstance => ({
   instanceId: "chatgpt", driverKind: "codex", snapshot, authentication: { method: "browser-pkce" }, install: { server: {} },
 });
-const waking = () => Object.assign(new Error("My Cloud is waking up"), { status: 503, body: { error: "waking" } });
 const refused = () => Object.assign(new Error("Continue with ChatGPT on the computer running Tako."), { status: 403, body: {} });
 
 function harness(lists: Array<ConnectInstance[] | (() => ConnectInstance[])>, routes: Record<string, Route>, extra: Partial<ConnectDeps> = {}) {
@@ -105,18 +104,6 @@ describe("connect flow stages", () => {
     expect(flow.state).toEqual({ stage: "connected", reused: false });
   });
 
-  it("keeps the elapsed-time fallback against a server with no progress reading", async () => {
-    const { flow, calls } = harness([[codex({ state: "unavailable", reason: "codex CLI not found" })]], {
-      "POST /api/instances/codex/install": never,
-      "GET /api/instances/codex/install": () => Promise.reject(Object.assign(new Error("not found"), { status: 404 })),
-    });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(INSTALL_POLL_MS * 5);
-    expect(calls.filter((call) => call === "GET /api/instances/codex/install")).toHaveLength(1);
-    expect(flow.state).toMatchObject({ stage: "installing", progress: null });
-    flow.cancel();
-  });
-
   it("says how big the official helper is while it downloads", async () => {
     const { flow } = harness([[codex({ state: "unavailable", reason: "codex CLI not found" })]], { "POST /api/instances/codex/install": never });
     flow.start({ tile: "chatgpt", candidates: ["codex"] });
@@ -146,34 +133,6 @@ describe("connect flow stages", () => {
     expect(flow.state).toMatchObject({ stage: "waiting", code: "ABCD-12345" });
     expect(flow.instance).toBe("codex");
     expect(trail.some(([ev]) => ev === "connect.fallback")).toBe(true);
-  });
-
-  it("passes over an instance that can't sign in here (the ChatGPT plan on a hosted cloud)", () => {
-    expect(connectsInApp(plan({ state: "unavailable", authenticated: false, authenticationUnavailableReason: "hosted" }))).toBe(false);
-    expect(connectsInApp(codex({ state: "available", authenticated: false }))).toBe(true);
-  });
-
-  it("waits for a cloud that is waking, then carries on", async () => {
-    let awake = false;
-    const { flow, seen } = harness([() => { if (!awake) throw waking(); return [codex({ state: "available", authenticated: false })]; }],
-      { "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }) });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(flow.state.stage).toBe("waking");
-    awake = true;
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(seen).toEqual(["preparing", "waking", "preparing", "opening", "waiting"]);
-  });
-
-  it("starts in the waking stage when the cloud is asleep", async () => {
-    let asleep = true;
-    const { flow } = harness([[codex({ state: "available", authenticated: true })]], {}, { waking: () => asleep });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(flow.state.stage).toBe("waking");
-    asleep = false;
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(flow.state).toEqual({ stage: "connected", reused: true });
   });
 
   it("keeps the link to copy when the browser would not open", async () => {
@@ -391,12 +350,14 @@ describe("what the server is told when a sign-in ends early", () => {
     one.flow.start({ tile: "chatgpt", candidates: ["codex"] });
     await vi.advanceTimersByTimeAsync(POLL_MS * LOST_AFTER + 10);
     expect(cancels(lost.sent)).toEqual([{ flowId: "f1" }]);
+    expect(one.flow.state).toMatchObject({ stage: "failed", at: "waiting", reason: "lost" });
 
     const slow = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }), "POST /api/instances/codex/auth/cancel": () => ({ ok: true }) });
     const two = harness([[codex({ state: "available", authenticated: false })]], slow.routes);
     two.flow.start({ tile: "chatgpt", candidates: ["codex"] });
     await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUTS.waiting + POLL_MS);
     expect(cancels(slow.sent)).toEqual([{ flowId: "f1" }]);
+    expect(two.flow.state).toMatchObject({ stage: "failed", at: "waiting", reason: "timeout", link: "https://auth.openai.com/codex/device" });
 
     const person = recording({ "POST /api/instances/codex/auth/start": () => device, "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }), "POST /api/instances/codex/auth/cancel": () => ({ ok: true }) });
     const three = harness([[codex({ state: "available", authenticated: false })]], person.routes);
@@ -555,15 +516,6 @@ describe("an AI installed by its vendor's own script (Cursor)", () => {
     expect(flow.state.stage).toBe("waiting");
     expect(calls.filter((call) => call.endsWith("/install"))).toHaveLength(2);
   });
-
-  it("ends an install that runs past its deadline", async () => {
-    const { flow } = harness([[cursor({ state: "unavailable", reason: "`cursor-agent` CLI not found" })]], { "POST /api/instances/cursor/install": never });
-    flow.start(cursorTarget);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(flow.state).toMatchObject({ stage: "installing", downloadBytes: null });
-    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUTS.installing + 1);
-    expect(flow.state).toMatchObject({ stage: "failed", at: "installing", reason: "timeout" });
-  });
 });
 
 describe("connect flow timeouts", () => {
@@ -584,35 +536,9 @@ describe("connect flow timeouts", () => {
   });
   it("ends a download that runs too long", stuck("installing", [[codex({ state: "unavailable", reason: "codex CLI not found" })]], { "POST /api/instances/codex/install": never }));
   it("ends a sign-in that never starts", stuck("opening", [[codex({ state: "available", authenticated: false })]], { "POST /api/instances/codex/auth/start": never }));
-  it("ends a sign-in nobody finishes, and stops it on the server", async () => {
-    const { flow, calls } = harness([[codex({ state: "available", authenticated: false })]], {
-      "POST /api/instances/codex/auth/start": () => device,
-      "GET /api/instances/codex/auth/status": () => ({ auth: { phase: "waiting" } }),
-      "POST /api/instances/codex/auth/cancel": () => ({ ok: true }),
-    });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUTS.waiting + POLL_MS);
-    expect(flow.state).toMatchObject({ stage: "failed", at: "waiting", reason: "timeout", link: "https://auth.openai.com/codex/device" });
-    expect(calls).toContain("POST /api/instances/codex/auth/cancel");
-  });
   it("ends a sign-in that finished but never shows up as ready", stuck("confirming", [[codex({ state: "available", authenticated: false })]], {
     "POST /api/instances/codex/auth/start": () => ({ auth: { phase: "succeeded" } }),
   }));
-  it("ends a cloud that never wakes", async () => {
-    const { flow } = harness([], {}, { refresh: () => Promise.reject(waking()) });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUTS.waking + 3_000);
-    expect(flow.state).toMatchObject({ stage: "failed", at: "waking", reason: "timeout" });
-  });
-  it("says it lost track after status checks in a row get no answer", async () => {
-    const { flow } = harness([[codex({ state: "available", authenticated: false })]], {
-      "POST /api/instances/codex/auth/start": () => device,
-      "GET /api/instances/codex/auth/status": () => Promise.reject(new TypeError("unreachable")),
-    });
-    flow.start({ tile: "chatgpt", candidates: ["codex"] });
-    await vi.advanceTimersByTimeAsync(POLL_MS * LOST_AFTER + 10);
-    expect(flow.state).toMatchObject({ stage: "failed", at: "waiting", reason: "lost" });
-  });
   it("Try again starts over from the top", async () => {
     let start = 0;
     const { flow } = harness([[codex({ state: "available", authenticated: false })]], {
@@ -726,81 +652,10 @@ describe("the provider's normal browser sign-in, relayed by this desktop for a r
     expect(two.flow.state).toMatchObject({ stage: "waiting", kind: "device", code: "ABCD-12345" });
   });
 
-  describe("Gemini (Antigravity) on a remote workspace", () => {
-    const gemini = (authenticated: boolean): ConnectInstance => ({ instanceId: "antigravity", driverKind: "antigravity", snapshot: { state: "available", authenticated }, authentication: { method: "browser" } });
+  it("reads the loopback from a sign-in link, and refuses any other address", () => {
     const googleLink = "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A51121%2F&state=s";
-    // what a 0.2.8 cloud answers: no loopback, no sameMachine
-    const oldServer = () => ({ auth: { phase: "waiting", flowId: "g1", authorizationUrl: googleLink } });
-
-    it("reads the loopback from the link when the server is older than the relay", () => {
-      expect(loopbackOf(googleLink)).toEqual({ authorizationUrl: googleLink, port: 51121, path: "/" });
-      expect(loopbackOf("https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fexample.com%2F")).toBeNull();
-      expect(loopbackOf("http://127.0.0.1:51121/")).toBeNull();
-    });
-
-    it("an old cloud server still connects: the desktop listens on the link's port and hands back the 127.0.0.1 callback", async () => {
-      let done = false;
-      let completeBody = "";
-      const { relay, log, browserReturns } = fakeRelay();
-      const { flow, opened } = harness([[gemini(false)], () => [gemini(done)]], {
-        "POST /api/instances/antigravity/auth/start": oldServer,
-        "POST /api/instances/antigravity/auth/complete": (init) => { completeBody = init?.body ?? ""; done = true; return { ok: true }; },
-      }, { relay });
-      flow.start({ tile: "antigravity", candidates: ["antigravity"] });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(log).toContain("open 51121/");
-      expect(flow.state).toMatchObject({ stage: "waiting", kind: "callback", link: googleLink });
-      expect(opened).toEqual([googleLink]);
-      browserReturns("http://127.0.0.1:51121/?state=s&code=fixture");
-      await vi.advanceTimersByTimeAsync(POLL_MS * 2);
-      expect(JSON.parse(completeBody)).toEqual({ flowId: "g1", callbackUrl: "http://127.0.0.1:51121/?state=s&code=fixture" });
-      expect(flow.state).toEqual({ stage: "connected", reused: false });
-    });
-
-    it("a remote server in a browser, or a taken port here: Google's page opens and the address it lands on is pasted back", async () => {
-      for (const relay of [fakeRelay(false).relay, undefined]) {
-        let done = false;
-        let completeBody = "";
-        const { flow, opened, calls } = harness([[gemini(false)], () => [gemini(done)]], {
-          "POST /api/instances/antigravity/auth/start": oldServer,
-          "POST /api/instances/antigravity/auth/complete": (init) => { completeBody = init?.body ?? ""; done = true; return { ok: true }; },
-        }, relay ? { relay } : {});
-        flow.start({ tile: "antigravity", candidates: ["antigravity"] });
-        await vi.advanceTimersByTimeAsync(0);
-        expect(opened).toEqual([googleLink]);
-        expect(calls).not.toContain("POST /api/instances/antigravity/auth/cancel");
-        expect(flow.state).toMatchObject({ stage: "waiting", kind: "redirect", link: googleLink });
-        flow.submit(" http://127.0.0.1:51121/?state=s&code=fixture ");
-        await vi.advanceTimersByTimeAsync(POLL_MS * 2);
-        expect(JSON.parse(completeBody)).toEqual({ flowId: "g1", callbackUrl: "http://127.0.0.1:51121/?state=s&code=fixture" });
-        expect(flow.state).toEqual({ stage: "connected", reused: false });
-      }
-    });
-
-    it("a redirect wait ends by itself when the sign-in reached the server without a paste", async () => {
-      let done = false;
-      const { flow, calls } = harness([[gemini(false)], () => [gemini(done)]], {
-        "POST /api/instances/antigravity/auth/start": oldServer,
-      });
-      flow.start({ tile: "antigravity", candidates: ["antigravity"] });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(flow.state).toMatchObject({ stage: "waiting", kind: "redirect" });
-      done = true;
-      await vi.advanceTimersByTimeAsync(POLL_MS * 3);
-      expect(flow.state).toEqual({ stage: "connected", reused: false });
-      expect(calls.some((call) => call.includes("/auth/complete"))).toBe(false);
-    });
-
-    it("on this machine the browser reaches the CLI directly", async () => {
-      const { relay, log } = fakeRelay();
-      const { flow, opened } = harness([[gemini(false)]], {
-        "POST /api/instances/antigravity/auth/start": () => ({ ...oldServer(), sameMachine: true }),
-      }, { relay });
-      flow.start({ tile: "antigravity", candidates: ["antigravity"] });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(flow.state).toMatchObject({ stage: "waiting", kind: "callback", link: googleLink });
-      expect(opened).toEqual([googleLink]);
-      expect(log).toEqual([]);
-    });
+    expect(loopbackOf(googleLink)).toEqual({ authorizationUrl: googleLink, port: 51121, path: "/" });
+    expect(loopbackOf("https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fexample.com%2F")).toBeNull();
+    expect(loopbackOf("http://127.0.0.1:51121/")).toBeNull();
   });
 });

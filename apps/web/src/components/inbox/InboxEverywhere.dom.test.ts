@@ -3,19 +3,18 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body?: any }>, answer: null as unknown, refusal: null as null | { status: number } }));
+const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body?: any }>, answer: null as unknown }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("../../state/api", () => ({
   api: vi.fn(async (path: string, init?: RequestInit) => {
     server.calls.push({ path, method: init?.method ?? "GET", ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
-    if (server.refusal) throw Object.assign(new Error("There is no inbox here."), server.refusal);
     return server.answer;
   }),
 }));
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { readInboxLine, setInboxView } from "@/state/inbox";
-import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
+import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,7 +34,6 @@ const news: InboxRow = {
   id: "line-n", kind: "message", tab: "info", unread: true, replies: true, at: AT - 2, from: { name: "Noa", botId: "noa" },
   origin: { botId: "noa", threadId: "noa-main", title: "Noa", messageId: "line-n" }, text: "The report is ready.",
 };
-const placeView = (rows: InboxRow[]): InboxView => ({ rows });
 
 let root: Root;
 const dispatch = vi.fn();
@@ -49,8 +47,7 @@ const click = (selector: string) => act(async () => { document.querySelector<HTM
 beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   server.calls.length = 0;
-  server.refusal = null;
-  server.answer = placeView([]);
+  server.answer = { rows: [] };
   dispatch.mockClear();
 });
 afterEach(() => {
@@ -58,13 +55,12 @@ afterEach(() => {
   readInboxLine(null);
   setInboxView(null);
   document.body.innerHTML = "";
-  vi.useRealTimers();
 });
 
 describe("a place's inbox in the panel", () => {
   const panel = async (rows: InboxRow[], bots: Bot[] = []) => {
-    server.answer = placeView(rows);
-    setInboxView(placeView(rows));
+    server.answer = { rows };
+    setInboxView({ rows });
     readInboxLine(null);
     await mount(createElement(InboxPanel), bots);
   };
@@ -97,8 +93,6 @@ describe("a place's inbox in the panel", () => {
         box.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); });
-      const send = [...document.querySelectorAll<HTMLElement>("[data-inbox-reading] form button")].find((button) => /send/i.test(button.getAttribute("aria-label") ?? button.textContent ?? ""));
-      if (!server.calls.some((call) => call.path === path)) await act(async () => { send?.click(); });
       expect(server.calls.find((call) => call.path === path), path).toMatchObject({ method: "POST", body: { text: "Thanks", threadId: "noa-main", replyToId: "line-n" } });
   });
 

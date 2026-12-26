@@ -4,10 +4,6 @@ import androidx.annotation.NonNull;
 import com.capacitorjs.plugins.pushnotifications.MessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
-/**
- * Data-only Tako pushes (data.tako = "1") are drawn by the app (PhoneNotifications) so they stack per conversation;
- * the rest, and the token, go through Capacitor's push plugin as before.
- */
 public class TakoMessagingService extends MessagingService {
 
     @Override

@@ -22,7 +22,6 @@ const isListed = (task: Task, bot: Pick<Bot, "threadId">) =>
 
 const recency = (task: Pick<Task, "updatedAt" | "createdAt">) => task.updatedAt ?? task.createdAt ?? 0;
 
-/** A bot's open conversations as its switcher lists them: the main one first, then the rest newest first. */
 export function botConversations(bot: Pick<Bot, "threadId" | "mainThreadId" | "tasks">): BotConversation[] {
   const main = botOpensTo(bot, false);
   return (bot.tasks ?? [])
@@ -49,15 +48,13 @@ export function setMainConversation(dispatch: Dispatch<Action>, botId: string, t
   dispatch({ type: "updateBot", botId, patch: { mainThreadChoice: threadId } });
 }
 
-/** From this many conversations the switcher and the panel list offer a search. */
 export const CONVERSATION_SEARCH_FROM = 6;
 
-/** The conversations whose name (as listed) or title holds every word of `query`. */
 export function filterConversations<C extends Pick<BotConversation, "main" | "title">>(conversations: readonly C[], query: string): C[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [...conversations];
   return conversations.filter((conversation) => {
-    const haystack = `${conversationLabel(conversation)} ${conversation.title ?? ""}`.toLocaleLowerCase();
+    const haystack = `${conversationLabel(conversation)} ${conversation.title}`.toLocaleLowerCase();
     return words.every((word) => haystack.includes(word));
   });
 }

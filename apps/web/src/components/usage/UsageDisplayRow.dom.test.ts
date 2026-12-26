@@ -35,7 +35,7 @@ function mount(limit: EngineLimit) {
   root = createRoot(container);
   flushSync(() => root!.render(createElement(Fragment, null,
     createElement(UsageDisplayRow),
-    createElement(ProviderSummary, { limits: [limit], now: NOW }),
+    createElement(ProviderSummary, { limits: [limit] }),
     createElement(UsageMeterRow, { engine: "claude" }),
     createElement(UsageBanner, { engine: "claude", onSeeUsage: () => {} }),
   )));
@@ -132,7 +132,7 @@ describe("show usage as", () => {
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    flushSync(() => root!.render(createElement(ProviderSummary, { limits: [cursor, antigravity], now: NOW })));
+    flushSync(() => root!.render(createElement(ProviderSummary, { limits: [cursor, antigravity] })));
     const cursorCard = container.querySelector("[data-usage-provider='cursor']")!;
     const agCard = container.querySelector("[data-usage-provider='antigravity']")!;
     expect(cursorCard.textContent).toContain("Cursor");

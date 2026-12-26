@@ -15,7 +15,6 @@ function check(where: string, what: string, ok: boolean, seen: unknown) {
 const VISIBLE = `(el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !el.closest("[aria-hidden=true], [inert]"); }`;
 const NAME = `(el) => (el.getAttribute("aria-label") || el.textContent || "").trim().toLowerCase()`;
 
-/** each message's bubble: whose, how long, its width as a share of the column, and how many lines it wraps to */
 const BUBBLES = `[...document.querySelectorAll("[data-mobile-chat] [data-message-row]")].map((row) => {
   const bubble = row.querySelector("[data-chat-bubble]");
   if (!bubble) return null;

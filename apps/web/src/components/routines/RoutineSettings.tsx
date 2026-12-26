@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 
 import { loadAppListings } from "@/lib/app-listings";
 import { appLabel } from "@/lib/app-tools";
-import { isDone, plainWhen } from "@/lib/automations";
-import { activeLocale, t } from "@/lib/i18n";
+import { dayName, isDone, plainWhen } from "@/lib/automations";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { clockText, probeLine } from "@/lib/routine-display";
@@ -30,7 +30,6 @@ const HALF_HOURS = Array.from({ length: 48 }, (_, half) => `${String(Math.floor(
 const LATEST_START = "23:00";
 const ALL_DAY = "all-day";
 
-const dayName = (day: number) => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: "long" });
 const times = (from: readonly string[], kept?: string) => [...new Set(kept ? [...from, kept] : from)].sort().map((time) => ({ value: time, label: clockText(time) }));
 
 type Schedule = Routine["schedule"];
@@ -75,7 +74,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
         <Row name="time" label={t("routines.inline.time")} error={saves.errors.when} stacks>
           {when.preset === "weekly" && (
             <SelectPill aria-label={t("routines.inline.day")} value={String(when.day)} className={selectCls}
-              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day) }))} onChange={(day) => changeWhen({ day: Number(day) })} />
+              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day, "long") }))} onChange={(day) => changeWhen({ day: Number(day) })} />
           )}
           {onlyOnce && <SavedDate label={t("routines.inline.date")} value={when.date} onSave={(date) => changeWhen({ date })} />}
           <SavedTime key={when.time} value={when.time} onSave={(time) => (time ? changeWhen({ time }) : saves.fail("when", t("routines.inline.error.time")))} />

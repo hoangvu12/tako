@@ -1,4 +1,3 @@
-// a wake asked for before the computer panel's code arrived: the panel takes it when it mounts, unless it went stale
 const STALE_MS = 15_000;
 // React may throw a first render away when a child suspends and run it again: the retry takes the same wake
 const RETAKE_MS = 2_000;

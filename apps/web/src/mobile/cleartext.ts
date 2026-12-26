@@ -20,7 +20,6 @@ export class CleartextRefused extends TypeError {
   }
 }
 
-/** `send`, refusing an http request to a host `cleartextAllowed` does not cover. */
 export function guardCleartext(send: typeof fetch, base: () => string): typeof fetch {
   return (input, init) => {
     let url: URL;
