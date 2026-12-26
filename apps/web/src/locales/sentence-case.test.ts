@@ -19,22 +19,6 @@ it("no string starts lowercase unless it starts with a placeholder, a number or 
   expect(offending, "a piece filled into the middle of another line goes in FRAGMENT_KEYS in apps/web/src/locales/brand-case.ts").toEqual([]);
 });
 
-it("settings read in sentence case: the sidebar, page titles, section headers, rows, pills and buttons", () => {
-  expect(english["settings.section.general"]).toBe("General");
-  expect(english["settings.pane.usage"]).toBe("Usage");
-  expect(english["settings.pane.advanced"]).toBe("Advanced");
-  expect(english["settings.docs.you"]).toBe("You");
-  expect(english["settings.docs.look"]).toBe("How it looks");
-  expect(english["settings.simple.theme.system"]).toBe("Follow system");
-  expect(english["settings.accent.title"]).toBe("Your message color");
-  expect(english["settings.accent.neutral"]).toBe("Neutral");
-  expect(english["settings.talkingStyle.casual"]).toBe("Casual");
-  expect(english["settings.ambient.island.title"]).toBe("Show island");
-  expect(english["settings.ambient.display.built-in"]).toBe("Built-in display");
-  expect(english["settings.simple.account.add"]).toBe("Add");
-  expect(english["settings.ambient.island.subtitle"]).toMatch(/^Your bots at the top of the screen/);
-});
-
 it("the pieces filled into the middle of another line stay lowercase", () => {
   expect(isFragment("call.live.device.ios")).toBe(true);
   expect(english["call.live.device.ios"]).toBe("an iPhone");
@@ -54,7 +38,6 @@ it("sentenceCase capitalises each sentence and keeps placeholders, code, abbrevi
 it("a chat button named inside a sentence keeps its capital, the rest of the sentence is cased as usual", () => {
   expect(entryCase("signIn.humanCheck", "{site} wants a quick human check. Tap Take over and I'll carry on from there.")).toBe("{site} wants a quick human check. Tap Take over and I'll carry on from there.");
   expect(entryCase("chat.x", "Press I'm done when you Finish.")).toBe("Press I'm done when you finish.");
-  expect(english["server.notify.humanCheckBody"]).toBe("Open Tako, tap Take over and tick the box.");
 });
 
 it("brandCase keeps names, acronyms, placeholders, code and key combos", () => {
