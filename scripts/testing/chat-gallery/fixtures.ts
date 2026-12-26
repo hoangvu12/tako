@@ -126,6 +126,7 @@ const systemNotes = (): Message[] => [
   appliedCard({ routineRequest: { requestId: "rd", botId: "b", threadId: "t", createdAt: 1, version: 1, reason: "",
     operation: { action: "delete", routineId: "r2", expectedUpdatedAt: 1 }, undo: { name: "Order a heat pad and massager" } } as never }),
   row("compaction", { compaction: { by: "person", summary: "", firstKeptId: "", foldedThroughId: "", tokensBefore: 0 } }),
+  row("compaction", { compaction: { by: "harness", awayHours: 7, summary: "", firstKeptId: "", foldedThroughId: "", tokensBefore: 0 } }),
   row("activity", { tool: { name: "recovery: Claude did not answer, so Codex took over.", ok: true } }),
   row("activity", { tool: { name: "notice: Hermes can't run Kimi K2 anymore, so this chat uses Hermes' default model. Pick another model to stop seeing this.", ok: true } }),
   row("activity", { tool: { name: "notice: Paused “Morning inbox sweep” after 3 runs failed the same way: the site asked for a code. Turn it back on once that is fixed.", ok: true } }),
