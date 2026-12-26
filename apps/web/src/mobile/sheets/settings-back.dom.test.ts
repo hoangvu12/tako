@@ -109,5 +109,10 @@ describe("Check the key, pressed on the phone under a take the service refused",
 
     await openSettings("voice");
     expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toContain(t("settings.voice.keyReplace"));
+    await vi.waitFor(async () => {
+      await settle();
+      expect(document.body.textContent).toContain("Claude Haiku 5.5");
+      expect(document.body.textContent).toContain("Nova-3");
+    });
   });
 });
