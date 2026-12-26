@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { CardKind } from "../../../../../packages/shared/cards/card";
 import type { CardOf } from "../../../../../packages/shared/cards";
+import type { TakoColor } from "../../../../../packages/shared/wire";
 
 export interface CardItem {
   id: string;
@@ -14,6 +15,7 @@ export interface ChatCardProps<Kind extends CardKind> {
   openItem(item: CardItem): boolean;
   /** Absent where the person cannot write. */
   sendAsPerson?(text: string): void;
+  botColor?: TakoColor;
 }
 
 /** In pixels. A kind may add what else it decided while measuring. */
