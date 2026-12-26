@@ -824,6 +824,8 @@ export interface SignInRequestCardData {
   reason?: string;
   /** Where the login has to happen: the place the asking turn worked in. */
   place: Surface;
+  /** With `place: "local"`: the person's computer whose browser shows the page. */
+  computer?: { deviceId: string; name: string };
   done?: boolean;
   cancelled?: boolean;
   /** A newer request for the same site in this conversation replaced this

@@ -64,7 +64,10 @@ said stop, a voice is stopped after its end, or what left the speaker does not f
 milliseconds the page says were heard, give or take 100. Those count all the sound that
 played, the near silence around speech too.
 `--ui DIR` takes a page that is already built, and `--service deepgram|gemini|elevenlabs`
-picks the service (Deepgram without it).
+picks the service (Deepgram without it). `--natural-voice DIR` has the person speak every
+line in a natural voice, Tako's own on this computer, whose files (about 205 MB) are
+downloaded to DIR when they are not there yet. Use it to check a talk-over against
+a real service, which may not take the robot voice for a person speaking.
 
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts

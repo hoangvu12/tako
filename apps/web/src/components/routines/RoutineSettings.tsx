@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 import { loadAppListings } from "@/lib/app-listings";
 import { appLabel } from "@/lib/app-tools";
-import { dayName, isDone, plainWhen } from "@/lib/automations";
+import { isDone, plainWhen } from "@/lib/automations";
+import { dayName } from "@/lib/schedule-label";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
