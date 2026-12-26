@@ -3,11 +3,8 @@ import { trail } from "../../trail.ts";
 
 export interface FreeRung { model: string; variant?: string }
 
-/** How long a failing free model is skipped. */
 export const FREE_RUNG_COOL_MS = 5 * 60_000;
-/** How long a free model that just answered is tried first. */
 export const FREE_RUNG_WARM_MS = 10 * 60_000;
-/** The lighter reasoning settings a fallback rung runs at, first one offered wins: a quicker first word. */
 const LIGHT_VARIANTS = ["low", "minimal"] as const;
 
 /** Zen's free limit (FreeUsageLimitError, HTTP 429): a daily request count per IP address that resets at midnight UTC.
@@ -17,7 +14,6 @@ const LIGHT_VARIANTS = ["low", "minimal"] as const;
 export const FREE_POOL_LIMIT = /FreeUsageLimitError|free usage limit/i;
 
 export type FreeFailure = "pool_limit" | "rate_limited" | "busy" | "timeout" | "empty" | "unavailable" | "error";
-/** How long a model its provider says it no longer serves is skipped. */
 export const FREE_RUNG_GONE_MS = 6 * 60 * 60_000;
 /** How long a model that answered the free limit is skipped. Shorter than the limit's day: a computer that moved to
  * another network has a fresh count, and one look costs a single fast refusal. */
@@ -38,21 +34,19 @@ export function lightVariant(variants: readonly { id: string }[] | undefined): s
   return LIGHT_VARIANTS.find((id) => variants?.some((variant) => variant.id === id));
 }
 
-/** The variant a model advertises: keep a supported choice, else its own default, else none. */
 export function advertisedVariant(variants: readonly { id: string }[] | undefined, preferred: string | undefined): string | undefined {
   if (preferred === undefined || !variants) return preferred;
   if (variants.some((variant) => variant.id === preferred)) return preferred;
   return variants.some((variant) => variant.id === "default") ? "default" : undefined;
 }
 
-/** Why a free model failed, from its error or the provider error OpenCode logged for it. */
-export function freeFailure(message: string, flags: { limit?: boolean; empty?: boolean; silent?: boolean } = {}): FreeFailure {
-  if (flags.limit || FREE_POOL_LIMIT.test(message)) return "pool_limit";
+export function freeFailure(message: string, flags: { empty?: boolean } = {}): FreeFailure {
+  if (FREE_POOL_LIMIT.test(message)) return "pool_limit";
   if (flags.empty) return "empty";
   if (/no longer (?:available|supported|served)|model (?:not found|does not exist)|unknown model|\b(?:404|410)\b/i.test(message)) return "unavailable";
   if (/\b429\b|rate.?limit|too many requests/i.test(message)) return "rate_limited";
   if (/\b5\d\d\b|overloaded|unavailable|capacity|busy|bad gateway|internal server error/i.test(message)) return "busy";
-  if (flags.silent || /time[sd]? ?out/i.test(message)) return "timeout";
+  if (/time[sd]? ?out/i.test(message)) return "timeout";
   return "error";
 }
 
@@ -62,12 +56,10 @@ export function coolFreeRung(model: string, reason: FreeFailure, now = Date.now(
   if (warm?.model === model) warm = null;
 }
 
-/** The model answered the free limit within its cool-down. */
 export function freeRungLimited(model: string, now = Date.now()): boolean {
   return freeRungCooling(model, now) && cooling.get(model)?.reason === "pool_limit";
 }
 
-/** Every rung answered the free limit within its cool-down: a call can only be refused again. */
 export function freeLadderLimited(ladder: readonly FreeRung[], now = Date.now()): boolean {
   return ladder.length > 0 && ladder.every((rung) => freeRungLimited(rung.model, now));
 }
@@ -97,9 +89,6 @@ export function warmFreeModel(now = Date.now()): FreeRung | null {
   return warm ? { model: warm.model, ...(warm.variant ? { variant: warm.variant } : {}) } : null;
 }
 
-/** The rungs a turn on `current` steps through: the turn's own model as asked, then the last model that answered, then
- * every other free model of `order` at its lighter reasoning setting. Cooling rungs go last, soonest-ready first, so they
- * are skipped while another rung is left yet a turn is never left with nothing to try. */
 export function freeLadder(current: FreeRung, order: readonly string[], models: ModelCatalog, now = Date.now()): FreeRung[] {
   const variantsOf = (model: string) => models.options.find((option) => option.id === model)?.variants;
   const seen = new Set<string>();
@@ -122,21 +111,21 @@ export function freeLadder(current: FreeRung, order: readonly string[], models: 
   return [...ready, ...cold];
 }
 
-/** For tests and a fresh sign-in. */
 export function resetFreeLadder(): void {
   cooling.clear();
   warm = null;
 }
 
+const ONE_SHOT_RUNGS = 3;
 const REFUSED: readonly FreeFailure[] = ["pool_limit", "rate_limited", "busy", "unavailable"];
 
 /** A one-shot call (a connection check, a background text) on free models: each rung is named, since an engine's own default
  * can be a model of a provider it has no access to (OpenCode 1.19 answers "Authentication required"), and a rung that
- * fails hands over to the next, up to `maxRungs` or the free limit every free model shares. */
-export async function freeOneShot<T>(ladder: readonly FreeRung[], run: (rung: FreeRung) => Promise<T>, signal: AbortSignal | undefined, name: string, maxRungs = 3): Promise<T> {
+ * fails hands over to the next, up to ONE_SHOT_RUNGS or the free limit every free model shares. */
+export async function freeOneShot<T>(ladder: readonly FreeRung[], run: (rung: FreeRung) => Promise<T>, signal: AbortSignal | undefined, name: string): Promise<T> {
   if (freeLadderLimited(ladder)) throw new Error(`${name}'s free models are at their free usage limit`);
   let failure: unknown = new Error(`${name} background call aborted`);
-  for (const rung of ladder.slice(0, maxRungs)) {
+  for (const rung of ladder.slice(0, ONE_SHOT_RUNGS)) {
     if (signal?.aborted) break;
     try {
       const answer = await run(rung);
