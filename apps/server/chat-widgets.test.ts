@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
 import { WIDGET_LIMITS, widgetActions, widgetToText, type WidgetNode, type WidgetPayload } from "../../packages/shared/widget.ts";
@@ -276,24 +275,11 @@ describe("update_widget", () => {
   });
 });
 
-describe("the legacy options card", () => {
-  const input = { title: "Possible match", subtitle: "Choose the next step", options: ["Ignore", "Draft"] };
-
-  it("still reaches createOptionsCard when the body has no tool", () => {
+describe("a card request that is not an object", () => {
+  it("is refused and posts nothing", () => {
     const fake = fakeStore();
-    const watcher = { id: WATCHER_OPTIONS_CARD_BOT_ID, name: "Watcher", color: "blue" as const };
-    expect(createAgentCard({ store: fake.store, bot: watcher, threadId: THREAD, input })).toEqual({ ok: true, messageId: "m1" });
-    expect(fake.appendMessage).toHaveBeenCalledWith(THREAD, {
-      role: "bot", kind: "options", from: { botId: WATCHER_OPTIONS_CARD_BOT_ID, name: "Watcher", color: "blue" }, card: input,
-    });
-  });
-
-  it("keeps its own refusals", () => {
-    const fake = fakeStore();
-    expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input }))
-      .toEqual({ ok: false, status: 403, error: "create_options_card is not enabled for this bot." });
     expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input: null }))
-      .toEqual({ ok: false, status: 403, error: "create_options_card is not enabled for this bot." });
+      .toEqual({ ok: false, status: 400, error: "Send an object that names its tool." });
     expect(fake.appendMessage).not.toHaveBeenCalled();
   });
 });

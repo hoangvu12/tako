@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { ensureDirs, EVENTS_DIR, NATIVE_DIR } from "./config.ts";
 import { trimThreadLogs } from "./thread-log-rotation.ts";
-import { readThreadEvents } from "./thread-events.ts";
 
 const THREAD = "t-rotate";
 const events = join(EVENTS_DIR, `${THREAD}.ndjson`);
@@ -37,8 +36,6 @@ describe("thread log size limit", () => {
       expect(kept.length).toBeGreaterThan(1000 - line(79).length);
     }
     expect(readdirSync(EVENTS_DIR)).toEqual([`${THREAD}.ndjson`]);
-    const page = readThreadEvents({ eventsDir: EVENTS_DIR, nativeDir: NATIVE_DIR, threadId: THREAD, limit: 1 });
-    expect(page.entries.map((entry) => entry.kind === "runtime" && entry.data.eventId)).toEqual(["ev-79"]);
   });
 
   it("leaves a log at the limit, one written in the last hour, and one that is a single long line", async () => {

@@ -66,27 +66,11 @@ export function cleanCatchUpMinutes(value: unknown): number | undefined {
   return value;
 }
 
-export function loadCatchUpMinutes(value: unknown): number | undefined {
+export function orElse<T>(clean: (value: unknown) => T, value: unknown, fallback: T): T {
   try {
-    return cleanCatchUpMinutes(value);
+    return clean(value);
   } catch {
-    return undefined;
-  }
-}
-
-export function loadTimeoutMinutes(value: unknown): number | undefined {
-  try {
-    return cleanTimeoutMinutes(value);
-  } catch {
-    return undefined;
-  }
-}
-
-export function loadAttachments(value: unknown): RoutineContextAttachment[] {
-  try {
-    return cleanAttachments(value);
-  } catch {
-    return [];
+    return fallback;
   }
 }
 

@@ -9,9 +9,7 @@ const answer = z.object({ status: z.number().int(), body: z.unknown() });
 
 export const nameHere = (link: Pick<DeviceLink, "devices">): string => link.devices().find((device) => device.self)?.name ?? "this device";
 
-export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId, into: botId.optional(), carriesSkills: z.literal(true).optional() }), z.object({}));
-
-export const updateFirst = (device: string): string => `Update Tako on ${device} first. Its version would lose some of what this bot has.`;
+export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId, into: botId.optional() }), z.object({}));
 
 export const PARCEL_UPLOAD = "parcel";
 

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { cleanRegenerable, diskNumbers, isAlmostFull, storageReport } from "./disk-clean.ts";
+import { cleanRegenerable, diskNumbers, storageReport } from "./disk-clean.ts";
 
 const roots: string[] = [];
 const HOUR = 3_600_000;
@@ -83,13 +83,10 @@ describe("storageReport", () => {
   });
 });
 
-describe("almost full", () => {
-  it("is 90% used or under 1 GiB free", () => {
+describe("disk numbers", () => {
+  it("reads a full disk as 100% used", () => {
     const GIB = 1024 ** 3, block = 4096, blocks = (20 * GIB) / block;
     const at = (usedShare: number) => diskNumbers({ blocks, bsize: block, bfree: Math.round(blocks * (1 - usedShare)), bavail: Math.round(blocks * (1 - usedShare)) });
-    expect(isAlmostFull(at(0.81))).toBe(false);
-    expect(isAlmostFull(at(0.9))).toBe(true);
     expect(at(1).usedPercent).toBe(100);
-    expect(isAlmostFull(diskNumbers({ blocks: 1000, bsize: block, bfree: 900, bavail: 900 }))).toBe(true);
   });
 });

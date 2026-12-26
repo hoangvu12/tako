@@ -15,7 +15,6 @@ export interface HandoffInput {
   turnId: string;
   model?: string;
   usage?: { input: number; output: number };
-  hasUsage?: boolean;
   failure?: string;
   toolCalls: number;
   messages: Array<{
@@ -50,7 +49,7 @@ export function writeTurnHandoff(input: HandoffInput, now = Date.now()): string 
     L.push(`- Turn: ${input.turnId}`);
     L.push(`- Model: ${input.model ?? "unknown"}`);
     L.push(`- Tool calls used: ${input.toolCalls}`);
-    if (input.hasUsage && input.usage) L.push(`- Tokens this turn: ${input.usage.input} in / ${input.usage.output} out`);
+    if (input.usage) L.push(`- Tokens this turn: ${input.usage.input} in / ${input.usage.output} out`);
     L.push(`- Stop reason: ${input.failure ?? "unknown"}`);
     L.push(`- Written at: ${new Date(now).toISOString()}`, "");
     L.push("## Original task (first user message)", "```");

@@ -18,7 +18,6 @@ export function agentsCatalogProfiles(): Record<string, Record<string, string>> 
     }
   }
   all["skills+voice+x"] = { ...all["skills+voice"]!, TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1" };
-  all["skills+voice+x+team"] = { ...all["skills+voice+x"]!, TAKO_TEAM_PEOPLE: "1" };
   all["default+legacy-switches"] = { ...all.default!, TAKO_OWN_THREAD_CREATION: "1", TAKO_EXTERNAL_RUNTIME: "1", TAKO_ACTIVE_WAITS: "0" };
   for (const name of ["default", "skills+voice"]) all[`${name}+tako`] = { ...all[name]!, TAKO_DEFAULT_BOT: "1" };
   all["default+no-computer-pick"] = { ...all.default!, TAKO_COMPUTER_SELECTION: "0" };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseBotPackage, renderBotPackageMarkdown } from "./bot-package.ts";
+import { parsePackageV1 } from "../../packages/shared/package-format.ts";
+import { renderBotPackageMarkdown } from "./bot-package.ts";
 import { memberFromAgent } from "./package-import.ts";
 
 const validPackage: any = {
@@ -60,14 +61,14 @@ describe("bot packages", () => {
         skills: { version: 1, entries: [portableSkill] },
       },
     };
-    const parsed = parseBotPackage(withSkill);
+    const parsed = parsePackageV1(withSkill);
     expect(parsed.package.agents[0]?.skills).toEqual(["source-check"]);
-    expect(parseBotPackage(renderBotPackageMarkdown(parsed)).package.skills?.entries).toEqual([portableSkill]);
-    expect(() => parseBotPackage({
+    expect(parsePackageV1(renderBotPackageMarkdown(parsed)).package.skills?.entries).toEqual([portableSkill]);
+    expect(() => parsePackageV1({
       ...withSkill,
       package: { ...withSkill.package, agents: [{ ...withSkill.package.agents[0], skills: ["missing"] }] },
     })).toThrow("unknown skill");
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...withSkill,
       package: { ...withSkill.package, skills: { version: 1, entries: [{ ...portableSkill, description: "Different" }] } },
     })).toThrow("does not match its description");
@@ -77,10 +78,10 @@ describe("bot packages", () => {
     const input = structuredClone(validPackage);
     const soul = "  Preserve precise instructions. 🐭\n";
     input.package.agents[0].soul = soul;
-    const parsed = parseBotPackage(renderBotPackageMarkdown(parseBotPackage(input)));
+    const parsed = parsePackageV1(renderBotPackageMarkdown(parsePackageV1(input)));
     expect(memberFromAgent(parsed.package.agents[0]).soul).toBe(soul);
     input.package.agents[0].soul = "🐭".repeat(6_001);
-    expect(() => parseBotPackage(input)).toThrow("24000 bytes");
+    expect(() => parsePackageV1(input)).toThrow("24000 bytes");
   });
   it.each([
     { name: "../escape" },
@@ -91,7 +92,7 @@ describe("bot packages", () => {
     { compatibility: "not the SKILL.md compatibility" },
     { instructions: "---\nname: source-check\ndescription: Check sources before writing.\n---\n" + "🐭".repeat(65_536) },
   ])("rejects invalid portable skill data: %j", (patch) => {
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...validPackage,
       package: { ...validPackage.package, agents: [{ ...validPackage.package.agents[0], skills: ["source-check"] }],
         skills: { version: 1, entries: [{ ...portableSkill, ...patch }] } },
@@ -101,12 +102,12 @@ describe("bot packages", () => {
   it("rejects duplicate, unassigned and excessive packaged skills", () => {
     const document = structuredClone(validPackage);
     document.package.skills = { version: 1, entries: [portableSkill] };
-    expect(() => parseBotPackage(document)).toThrow("not referenced");
+    expect(() => parsePackageV1(document)).toThrow("not referenced");
     document.package.agents[0].skills = ["source-check"];
     document.package.skills.entries.push(portableSkill);
-    expect(() => parseBotPackage(document)).toThrow("Duplicate skill");
+    expect(() => parsePackageV1(document)).toThrow("Duplicate skill");
     document.package.skills.entries = Array(21).fill(portableSkill);
-    expect(() => parseBotPackage(document)).toThrow();
+    expect(() => parsePackageV1(document)).toThrow();
   });
   it("refuses to render a skill bundle larger than the Markdown import limit", () => {
     const document = structuredClone(validPackage);
@@ -114,10 +115,10 @@ describe("bot packages", () => {
     document.package.skills = { version: 1, entries: document.package.agents[0].skills.map((name: string) => ({
       name, description: "Large fixture", instructions: `---\nname: ${name}\ndescription: Large fixture\n---\n${"a".repeat(210_000)}`,
     })) };
-    expect(() => renderBotPackageMarkdown(parseBotPackage(document))).toThrow("too large");
+    expect(() => renderBotPackageMarkdown(parsePackageV1(document))).toThrow("too large");
   });
   it("parses the complete portable structure and strips authority fields", () => {
-    const parsed = parseBotPackage(validPackage);
+    const parsed = parsePackageV1(validPackage);
     expect(parsed.package.agents[0]).not.toHaveProperty("approvalMode");
     expect(parsed.package.agents[0]).not.toHaveProperty("autoApprove");
     expect(memberFromAgent(parsed.package.agents[0]!)).toEqual({
@@ -130,12 +131,12 @@ describe("bot packages", () => {
   });
 
   it("round-trips one Chief-of-Staff-readable Markdown playbook", () => {
-    const markdown = renderBotPackageMarkdown(parseBotPackage(validPackage));
+    const markdown = renderBotPackageMarkdown(parsePackageV1(validPackage));
     expect(markdown).toContain("## Activation");
     expect(markdown).toContain("Give this file to your Chief of Staff");
     expect(markdown).not.toContain("autoApprove");
     expect(markdown).not.toContain("approvalMode");
-    expect(parseBotPackage(markdown).package).toMatchObject({
+    expect(parsePackageV1(markdown).package).toMatchObject({
       id: "research-desk",
       chiefOfStaff: "lead",
       agents: [{ key: "lead", name: "Ada" }],
@@ -158,8 +159,8 @@ describe("bot packages", () => {
       package: { ...validPackage.package, routines: [routine] },
     };
 
-    expect(parseBotPackage(document).package.routines?.[0]?.durationMinutes).toBe(5);
-    expect(() => parseBotPackage({
+    expect(parsePackageV1(document).package.routines?.[0]?.durationMinutes).toBe(5);
+    expect(() => parsePackageV1({
       ...document,
       package: {
         ...document.package,
@@ -177,12 +178,12 @@ describe("bot packages", () => {
         runOn: "here", schedule, durationMinutes: 30, enabledAfterInstall: false,
       }] },
     };
-    const parsed = parseBotPackage(document);
+    const parsed = parsePackageV1(document);
     const markdown = renderBotPackageMarkdown(parsed);
     expect(markdown).toContain("Monthly on day 1 at 9:00 India time");
-    expect(parseBotPackage(markdown).package.routines?.[0]).toMatchObject({ schedule, enabledAfterInstall: false });
+    expect(parsePackageV1(markdown).package.routines?.[0]).toMatchObject({ schedule, enabledAfterInstall: false });
     for (const invalid of [{ ...schedule, expression: "0 9 31 2 *" }, { ...schedule, timeZone: "Invalid/Zone" }]) {
-      expect(() => parseBotPackage({ ...document, package: { ...document.package,
+      expect(() => parsePackageV1({ ...document, package: { ...document.package,
         routines: [{ ...document.package.routines[0], schedule: invalid }],
       } })).toThrow();
     }
@@ -214,7 +215,7 @@ describe("bot packages", () => {
       },
     };
 
-    const parsed = parseBotPackage(document);
+    const parsed = parsePackageV1(document);
     expect(parsed.package.routines?.[0]?.schedule).toEqual({
       type: "interval",
       everyMinutes: 15,
@@ -228,10 +229,10 @@ describe("bot packages", () => {
     expect(renderBotPackageMarkdown(parsed)).toContain("Monday, Wednesday, Friday");
     expect(renderBotPackageMarkdown(parsed)).toContain("09:00–17:00");
     expect(renderBotPackageMarkdown(parsed)).toContain("**Run limit:** 20 minutes");
-    const written = (schedule: object) => renderBotPackageMarkdown(parseBotPackage({ ...document, package: { ...document.package, routines: [{ ...document.package.routines[0], schedule }] } } as Parameters<typeof parseBotPackage>[0]));
+    const written = (schedule: object) => renderBotPackageMarkdown(parsePackageV1({ ...document, package: { ...document.package, routines: [{ ...document.package.routines[0], schedule }] } } as Parameters<typeof parsePackageV1>[0]));
     expect(written({ type: "daily", time: "08:00", weekdays: [1, 2] })).toContain("08:00 on Monday, Tuesday");
     expect(written({ type: "once", at: Date.UTC(2026, 11, 24, 9) })).toContain("once at 2026-12-24T09:00:00.000Z");
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...document,
       package: {
         ...document.package,
@@ -245,7 +246,7 @@ describe("bot packages", () => {
         }],
       },
     })).toThrow();
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...document,
       package: {
         ...document.package,
@@ -258,7 +259,7 @@ describe("bot packages", () => {
         }],
       },
     })).toThrow(/unique weekdays/);
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...document,
       package: {
         ...document.package,
@@ -275,18 +276,18 @@ describe("bot packages", () => {
 
 
   it("rejects dangling agent, playbook, chief, and routine references", () => {
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...validPackage,
       package: { ...validPackage.package, chiefOfStaff: "missing" },
     })).toThrow("Unknown Chief of Staff");
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...validPackage,
       package: {
         ...validPackage.package,
         agents: [{ ...validPackage.package.agents[0], playbooks: ["missing"] }],
       },
     })).toThrow("unknown playbook");
-    expect(() => parseBotPackage({
+    expect(() => parsePackageV1({
       ...validPackage,
       package: { ...validPackage.package, routines: [{ key: "morning-brief", name: "Morning brief", agent: "missing", prompt: "Summarize the queue.", runOn: "here",
         schedule: { type: "daily", time: "09:00", weekdays: [1] }, durationMinutes: 5, enabledAfterInstall: false }] },

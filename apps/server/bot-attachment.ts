@@ -1,10 +1,10 @@
 // The source opens through the message-file route's hardened resolver (realpath containment, O_NOFOLLOW, size cap) and is
 // copied into the private store, so the chat never reaches into a bot's workspace or VM home afterwards.
 import { basename, join, posix } from "node:path";
+import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import {
   extensionForFileMime,
   extensionForMime,
-  FILE_MAX_BYTES,
   IMAGE_MAX_BYTES,
   SCRIPT_MAX_BYTES,
   saveFile,

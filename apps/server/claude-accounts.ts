@@ -5,7 +5,7 @@ import { z } from "zod";
 import { DATA_DIR, persistableInstanceConfigs, type AppConfig } from "./config.ts";
 import type { InstanceConfig, InstanceConfigMap } from "./contracts.ts";
 import { CLAUDE_ACCOUNT_ENV_KEYS, resolveClaudeConfigDir } from "./drivers/claude.ts";
-import { resolveCli } from "./procs.ts";
+import { resolveCliSpawn } from "./env-path.ts";
 
 const displayName = z.string().trim().min(1).max(80).refine((value) => !/\p{Cc}/u.test(value), "Name cannot contain control characters");
 const configDir = z.string().trim().max(4096).refine((value) => !/\p{Cc}/u.test(value), "Directory cannot contain control characters");
@@ -84,7 +84,7 @@ export function newClaudeAccount(cfg: AppConfig, body: z.infer<typeof createClau
 
 /** Copyable commands quote everything as data, wrapper arguments included; the subshell restores the caller's environment. */
 export function claudeSignInCommand(cli: string, directory: string, platform: NodeJS.Platform = process.platform): string {
-  const resolved = resolveCli(cli, ["auth", "login"]);
+  const resolved = resolveCliSpawn(cli, ["auth", "login"]);
   if (platform === "win32") {
     const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
     const keys = [...CLAUDE_ACCOUNT_ENV_KEYS, "CLAUDE_CONFIG_DIR"];

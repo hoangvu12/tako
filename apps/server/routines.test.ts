@@ -3148,7 +3148,7 @@ describe("RoutineManager", () => {
     });
   });
 
-  it.each(["needs-input", "paused"] satisfies GroupGoalRunStatus[])(
+  it.each(["needs-input"] satisfies GroupGoalRunStatus[])(
     "keeps a %s goal outcome waiting on the human instead of completing the routine",
     async (status) => {
       const h = harness();

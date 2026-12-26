@@ -1,11 +1,8 @@
 import { stringify as stringifyYaml } from "yaml";
 
-import type { JsonValue } from "./schema.ts";
-import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
+import { cronScheduleLabel, WEEKDAYS } from "../../packages/shared/cron-label.ts";
 import {
   BOTMRR_MARKDOWN_VERSION,
-  isPackageDocument,
-  parsePackageV1,
   utf8Bytes,
   type PackageDocumentV1,
 } from "../../packages/shared/package-format.ts";
@@ -18,29 +15,18 @@ export {
 
 const BOT_PACKAGE_MARKDOWN_MAX_BYTES = 1_000_000;
 
-export type ParsedBotPackage = PackageDocumentV1;
-export type BotPackageDefinition = ParsedBotPackage["package"];
+export type BotPackageDefinition = PackageDocumentV1["package"];
 export type BotPackagePlaybook = NonNullable<BotPackageDefinition["playbooks"]>[number];
 export type BotPackageSkill = NonNullable<BotPackageDefinition["skills"]>["entries"][number];
 
-export function isBotPackage(value: unknown): boolean {
-  return isPackageDocument(value);
-}
-
-/** Unknown fields are stripped, so ids, grants, credentials, paths, model selections and runtime state never cross the package boundary. */
-export function parseBotPackage(value: JsonValue | ParsedBotPackage): ParsedBotPackage {
-  return parsePackageV1(value);
-}
-
 const list = (values: string[]) => values.map((value) => `- ${value}`).join("\n");
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function intervalScheduleText(
   schedule: Extract<NonNullable<BotPackageDefinition["routines"]>[number]["schedule"], { type: "interval" }>,
 ): string {
   const restrictions = [
     schedule.weekdays?.length
-      ? `on ${schedule.weekdays.map((day) => WEEKDAY_NAMES[day]).join(", ")}`
+      ? `on ${schedule.weekdays.map((day) => WEEKDAYS[day]).join(", ")}`
       : null,
     schedule.window ? `during ${schedule.window.start}–${schedule.window.end}` : null,
     schedule.endsAt !== undefined ? `until ${new Date(schedule.endsAt).toISOString()}` : null,
@@ -50,7 +36,7 @@ function intervalScheduleText(
 }
 
 /** The body is complete enough for any Chief-of-Staff agent to run without Tako or a proprietary parser. */
-export function renderBotPackageMarkdown(document: ParsedBotPackage): string {
+export function renderBotPackageMarkdown(document: PackageDocumentV1): string {
   const pkg = document.package;
   const frontmatter = stringifyYaml({ botmrr: BOTMRR_MARKDOWN_VERSION, ...pkg }, { lineWidth: 0 }).trim();
   const agents = pkg.agents.map((agent) => [
@@ -64,7 +50,7 @@ export function renderBotPackageMarkdown(document: ParsedBotPackage): string {
     `**Owner:** \`${routine.agent}\`  `,
     `**Schedule:** ${
       routine.schedule.type === "daily"
-        ? `${routine.schedule.time} on ${routine.schedule.weekdays.map((day) => WEEKDAY_NAMES[day]).join(", ")}`
+        ? `${routine.schedule.time} on ${routine.schedule.weekdays.map((day) => WEEKDAYS[day]).join(", ")}`
         : routine.schedule.type === "cron"
           ? `${cronScheduleLabel(routine.schedule)} (\`${routine.schedule.expression}\`)`
         : routine.schedule.type === "interval"

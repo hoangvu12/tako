@@ -7,8 +7,6 @@ import type { DiskNumbers, StorageItem, StorageReport } from "../../packages/sha
 import { DISK_ROOM_FILE } from "./disk-room.ts";
 
 const GIB = 1024 ** 3;
-/** At or above this share used, or under FULL_FREE_BYTES free, a disk counts as almost full. */
-export const FULL_PERCENT = 90;
 export const FULL_FREE_BYTES = GIB;
 /** A temporary folder whose newest file is younger than this may still be in use. */
 const TEMP_MIN_AGE_MS = 6 * 60 * 60_000;
@@ -30,7 +28,6 @@ export function diskNumbers(stats: { blocks: number; bsize: number; bavail: numb
   const used = (stats.blocks - stats.bfree) * stats.bsize, usable = used + freeBytes;
   return { totalBytes, freeBytes, usedPercent: usable > 0 ? Math.min(100, Math.ceil((used / usable) * 100)) : 0 };
 }
-export const isAlmostFull = (disk: DiskNumbers) => disk.usedPercent >= FULL_PERCENT || disk.freeBytes < FULL_FREE_BYTES;
 
 async function plainDir(path: string): Promise<boolean> {
   try { return (await lstat(path)).isDirectory(); } catch { return false; }
@@ -128,7 +125,7 @@ export async function storageReport(dataDir: string): Promise<StorageReport> {
   const appBytes = Math.max(0, await measure(dataDir) - cleanableBytes);
   items.push({ kind: "app", bytes: appBytes, cleanable: false });
   items.sort((a, b) => b.bytes - a.bytes);
-  return { disk, system: null, almostFull: isAlmostFull(disk), items, cleanableBytes };
+  return { disk, system: null, items, cleanableBytes };
 }
 
 export async function cleanRegenerable(dataDir: string): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {

@@ -23,7 +23,6 @@ const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
 const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
   "overlap", "runOnStartup", "watch", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "probe", "chain"] as const;
-const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
 /** Prose that may name this computer's data folder. */
 const TEXTS = ["prompt", "description", "output", "error"] as const;
 export const MOVE_BOT_FIELDS: readonly string[] = Object.values(MOVE_BOT_PARTS).flat();
@@ -38,7 +37,7 @@ export interface MoveKindsDeps {
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const pick = (source: object, names: readonly string[]) => Object.fromEntries(names.filter((name) => (source as Record<string, unknown>)[name] !== undefined)
+export const pick = (source: object, names: readonly string[]) => Object.fromEntries(names.filter((name) => (source as Record<string, unknown>)[name] !== undefined)
   .map((name) => [name, structuredClone((source as Record<string, unknown>)[name])]));
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 /** One hash both servers agree on: a Windows computer's separators read as forward slashes. */
@@ -64,47 +63,26 @@ export function moveBotParts(bot: BotRecord, hash: (value: unknown) => string): 
     hash(names.length === 1 ? fields[names[0]!] : Object.fromEntries(names.map((name) => [name, fields[name]])))]));
 }
 
-export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?: Pick<BotRecord, "id">): CloudSendItem[] {
-  const items: CloudSendItem[] = [];
-  const add = (kind: MoveKind, id: string, label: string, parts: Record<string, string>, bot?: string) =>
-    items.push({ key: itemKey.moved(kind, id), kind, label: label.slice(0, 200), id, ...(bot ? { bot } : {}), parts });
+export function moveItems(deps: MoveKindsDeps, botId: string): CloudSendItem[] {
   const routines = deps.routines();
-  for (const routine of routines?.listRoutines() ?? []) {
-    if (!bots.has(routine.botId) || (only && (routine.botId !== only.id || routine.target !== "bot"))) continue;
-    add("routine", routine.id, routine.name, { def: definitionHash(routine, ROUTINE_FIELDS, deps.dataDir),
-      runs: hashOf(finishedRuns(routines!, routine.id).map((run) => run.id).sort()) }, routine.botId);
-  }
-  if (only) return items;
-  for (const botId of bots) {
-    const ledger = exportBotLedger(botId);
-    if (ledger) add("tracked-tasks", botId, deps.store.bot(botId)?.name ?? botId, { ledger: hashOf(ledger) });
-  }
-  for (const webhook of deps.webhooks()?.list() ?? []) {
-    if (bots.has(webhook.botId)) add("webhook", webhook.id, webhook.name, { def: definitionHash(webhook, WEBHOOK_FIELDS, deps.dataDir) }, webhook.botId);
-  }
-  return items;
+  return (routines?.listRoutines() ?? []).filter((routine) => routine.botId === botId && routine.target === "bot").map((routine) => ({
+    key: itemKey.moved("routine", routine.id), kind: "routine", label: routine.name.slice(0, 200), id: routine.id, bot: botId,
+    parts: { def: definitionHash(routine, ROUTINE_FIELDS, deps.dataDir), runs: hashOf(finishedRuns(routines!, routine.id).map((run) => run.id).sort()) },
+  }));
 }
 
-export function botHasRoutine(deps: Pick<MoveKindsDeps, "routines">, botId: string): boolean {
-  return (deps.routines()?.listRoutines() ?? []).some((routine) => routine.botId === botId);
+/** Each of the bot's routines here and whether it is on, for the switch that turns on there what was on here. */
+export function automationSwitches(deps: MoveKindsDeps, bot: string): Array<{ key: string; on: boolean }> {
+  return (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && routine.target === "bot").map((routine) => ({ key: itemKey.moved("routine", routine.id), on: routine.enabled }));
 }
 
-/** Each automation here and whether it is on, for the switch that turns on there what was on here; `bot`: that bot's
- * routines only. */
-export function automationSwitches(deps: MoveKindsDeps, bot?: string): Array<{ key: string; on: boolean }> {
-  if (bot !== undefined) return (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && routine.target === "bot").map((routine) => ({ key: itemKey.moved("routine", routine.id), on: routine.enabled }));
-  return [
-    ...(deps.routines()?.listRoutines() ?? []).map((routine) => ({ key: itemKey.moved("routine", routine.id), on: routine.enabled })),
-    ...(deps.webhooks()?.list() ?? []).map((webhook) => ({ key: itemKey.moved("webhook", webhook.id), on: webhook.enabled })),
-  ];
-}
-
-/** The finished runs of this server's routines, by id with their routine's; `bot`: that bot's routines' only. */
-export function routineRunIds(deps: MoveKindsDeps, bot?: string): Array<{ id: string; routine: string }> {
+/** The finished runs of the bot's routines, by id with their routine's. */
+export function routineRunIds(deps: MoveKindsDeps, bot: string): Array<{ id: string; routine: string }> {
   const routines = deps.routines();
-  const kept = bot === undefined ? null : new Set(routines?.listRoutines().filter((routine) => routine.botId === bot && routine.target === "bot").map((routine) => routine.id));
-  return routines ? routines.listRuns().filter((run) => FINISHED.has(run.status) && run.triggerSource !== "webhook" && (!kept || kept.has(run.routineId)))
-    .map((run) => ({ id: run.id, routine: run.routineId })).sort((a, b) => a.id.localeCompare(b.id)) : [];
+  if (!routines) return [];
+  const kept = new Set(routines.listRoutines().filter((routine) => routine.botId === bot && routine.target === "bot").map((routine) => routine.id));
+  return routines.listRuns().filter((run) => FINISHED.has(run.status) && run.triggerSource !== "webhook" && kept.has(run.routineId))
+    .map((run) => ({ id: run.id, routine: run.routineId })).sort((a, b) => a.id.localeCompare(b.id));
 }
 
 type Kind = MoveKind | "bot";

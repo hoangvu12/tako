@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { BOT_PARTS, EMPTY, PICTURE_PART, itemKey } from "../desktop/cloud-send-parts.mjs";
-import { botParts, cloudSendSummary, partHash, unused, type CloudSendSources } from "./cloud-send.ts";
+import { botParts, cloudSendSummary, partHash, type CloudSendSources } from "./cloud-send.ts";
 import { keptBotIds } from "./routes/bots-create.ts";
 import type { BotRecord } from "./store.ts";
 
@@ -13,7 +13,6 @@ const bot = (extra: Partial<BotRecord> = {}): BotRecord => ({
 const sources = (extra: Partial<CloudSendSources> = {}): CloudSendSources => ({
   appVersion: "0.1.117",
   bots: () => [bot()],
-  greetingOnly: () => false,
   picture: () => new Uint8Array([1, 2, 3]),
   ...extra,
 });
@@ -33,37 +32,18 @@ describe("what a server reports for Send to My Cloud", () => {
   });
 
   it("lists bots without their text or a picture's bytes", () => {
-    const summary = cloudSendSummary(sources({ bots: () => [bot({ avatarUrl: "/api/attachments/ember.png" })] }));
+    const summary = cloudSendSummary(sources({ bots: () => [bot({ avatarUrl: "/api/attachments/ember.png" })] }), "ember-0001");
     expect(summary.items.map((item) => item.key)).toEqual([itemKey.bot("ember-0001")]);
     const text = JSON.stringify(summary);
     for (const content of ["Be brief.", "AQID"]) expect(text).not.toContain(content);
-  });
-
-  it("leaves out a bot nobody has touched since it was made, so a fresh install's starter never lands beside My Cloud's own", () => {
-    const starter = bot({ soul: "" });
-    expect(unused(starter, () => true)).toBe(true);
-    expect(unused(starter, () => false)).toBe(false);
-    expect(unused({ ...starter, skillsOn: ["weekly-summary"] }, () => true)).toBe(false);
-    expect(unused(bot({ soul: "", title: "Research" }), () => true)).toBe(false);
-    expect(cloudSendSummary(sources({ bots: () => [starter], greetingOnly: () => true })).items.some((item) => item.kind === "bot")).toBe(false);
-  });
-
-  it("moves the starter once its memory holds notes, so notes brought in from other AI apps reach My Cloud", () => {
-    const starter = bot({ soul: "" });
-    const remembers = (botId: string) => botId === starter.id;
-    expect(unused(starter, () => true, undefined, remembers)).toBe(false);
-    const base = { bots: () => [starter], greetingOnly: () => true };
-    expect(cloudSendSummary(sources({ ...base, remembers }), { move: true }).items.some((item) => item.kind === "bot" && item.id === starter.id)).toBe(true);
-    expect(cloudSendSummary(sources({ ...base, remembers: () => false }), { move: true }).items.some((item) => item.kind === "bot")).toBe(false);
   });
 
   it("marks a move's bot the person wrote to, so only those make the move ask first", () => {
     const nova = bot({ soul: "Be brief." });
     const talked = (one: { id: string }) => one.id === nova.id;
     const bots = (summary: ReturnType<typeof cloudSendSummary>) => summary.items.filter((item) => item.kind === "bot");
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked }), { move: true }))[0]).toMatchObject({ talked: true });
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked: () => false }), { move: true }))[0]?.talked).toBeUndefined();
-    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked })))[0]?.talked, "a send's summary says nothing of it").toBeUndefined();
+    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked }), nova.id))[0]).toMatchObject({ talked: true });
+    expect(bots(cloudSendSummary(sources({ bots: () => [nova], talked: () => false }), nova.id))[0]?.talked).toBeUndefined();
   });
 });
 

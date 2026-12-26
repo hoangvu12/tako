@@ -1,13 +1,12 @@
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../../packages/shared/app.ts";
-import { parseOptionsCardInput, WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { parseShowUi } from "../../../packages/shared/ui-card.ts";
 import { parseWidgetInput, widgetAdvice } from "../../../packages/shared/widget.ts";
 
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-export const CARD_TOOL_NAMES: ReadonlySet<string> = new Set(["create_options_card", "show_widget", "show_ui", "show_html"]);
+export const CARD_TOOL_NAMES: ReadonlySet<string> = new Set(["show_widget", "show_ui", "show_html"]);
 
 const CARD_ROUTE = "/api/internal/options-card";
 
@@ -51,22 +50,7 @@ async function callUiTool(args: Json, context: ToolCallContext): Promise<ToolCal
 }
 
 export async function callCardTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
-  const { api, apiResponse } = context.client;
-  if (name === "create_options_card") {
-    if (context.botId !== WATCHER_OPTIONS_CARD_BOT_ID) {
-      return { text: "create_options_card is not enabled for this bot.", isError: true };
-    }
-    const parsed = parseOptionsCardInput(args);
-    if (!parsed.ok) return { text: parsed.error, isError: true };
-    const result = await api(CARD_ROUTE, {
-      method: "POST",
-      body: JSON.stringify(parsed.value),
-    });
-    return {
-      text: `Rendered the native options card in this Watcher thread (message ${String(result.messageId ?? "created")}). Wait for the person's click or custom response; the card itself authorizes no external action.`,
-    };
-  }
-
+  const { apiResponse } = context.client;
   if (name === "show_ui") return callUiTool(args, context);
   if (name === "show_html") return callAppTool(agentsCallMember(name, args) === "update_html" ? "update_html" : "show_html", args, context);
 

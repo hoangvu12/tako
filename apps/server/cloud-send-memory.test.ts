@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { memoryLines, mergeMemoryText, moveMemoryRoute } from "./cloud-send-memory.ts";
+import { mergeMemoryText, moveMemoryRoute } from "./cloud-send-memory.ts";
 import { DATA_DIR } from "./config.ts";
 import { adoptMemoryJournal, flushMemoryJournal, journalFile, readMemoryJournal, recordMemoryChange, type MemoryJournalEntry } from "./memory-journal.ts";
 import { adoptLearned, learnedState } from "./profile-learned.ts";
@@ -25,13 +25,6 @@ describe("a memory file merged into My Cloud's", () => {
     expect(mergeMemoryText("- 2026-10-01 · from chat · A.\n", `${front}- 2026-10-02 · from chat · B.\n`)).toBe(`${front}- 2026-10-01 · from chat · A.\n- 2026-10-02 · from chat · B.\n`);
   });
 
-  it("names the same pieces the same on both sides, which is what a move's check compares", () => {
-    const here = memoryLines(mine);
-    const there = new Set(memoryLines(mergeMemoryText(theirs, mine)));
-    expect(here.every((line) => there.has(line))).toBe(true);
-    expect(memoryLines(theirs).some((line) => !new Set(here).has(line))).toBe(true);
-    expect(new Set(memoryLines("- 09:10 · from chat · Sent the invoice.\n- 09:10 · from chat · Sent the invoice.\n")).size).toBe(1);
-  });
 });
 
 describe("what bots learned about the person", () => {
