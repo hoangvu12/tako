@@ -1,6 +1,7 @@
 import { serverVersion } from "../environment.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
-import { createChangelogReader, createUpdateChecker, installKind, type UpdateCheck } from "../update-check.ts";
+import { createChangelogReader, createUpdateChecker, installKind } from "../update-check.ts";
+import type { UpdateCheck } from "../../../packages/shared/server-update.ts";
 import { createSelfUpdater, selfUpdateBlocked } from "../self-update.ts";
 import { defaultUpdateProbes } from "../cli-update.ts";
 import type { WorkspaceBackupMaintenance } from "../workspace-backup-maintenance.ts";

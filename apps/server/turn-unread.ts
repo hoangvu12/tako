@@ -17,7 +17,7 @@ export function turnShows(path: readonly Row[], startedAt: number | undefined, r
 }
 
 function shownRow(row: Row): boolean {
-  if (row.role === "user" || row.reaction || row.autoSummary || row.tool?.newSession) return false;
+  if (row.reaction || row.autoSummary || row.tool?.newSession) return false;
   if (row.kind === "digest" || row.kind === "screen" || row.kind === "compacted") return false;
   if (row.kind === "activity") return !row.peerResume && failedTurnCause(row.tool?.name ?? "") !== null;
   if (row.kind === "text" && !row.attachments?.length) return (row.text ?? "").trim() !== "";

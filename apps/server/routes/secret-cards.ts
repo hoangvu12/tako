@@ -15,6 +15,7 @@ import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
+import { isJson } from "./logins.ts";
 
 export function secretAnswerRefusal(auth: RequestAuth): string | null {
   return auth.kind === "loopback" && auth.trust === "service" ? "A local service cannot enter a secret. Enter it in Tako." : null;
@@ -34,8 +35,7 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
     m = path.match(/^\/api\/bots\/([\w-]+)\/secret-cards\/([\w-]+)\/save$/);
     if (m && method === "POST") {
       // JSON only, so a form posted from another local page cannot save one.
-      const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase();
-      if (mediaType !== "application/json") return json(res, 415, { error: "content-type must be application/json" });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
       const raw = await readBody(req, SECRET_VALUE_MAX_BYTES * 4);
       const fields = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
       const threadId = String(fields.threadId ?? "");
@@ -80,11 +80,11 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
       if (!/^[\w-]{1,128}$/.test(authenticatedDeviceId)) {
         return json(res, 401, { error: "This paired phone could not be verified" });
       }
-      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      if (!isJson(req)) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const parsed = phoneSecretEnvelopeSchema.safeParse(await readBody(req, 16_384));
-      if (!parsed.success || (!isCredentialTargetId(parsed.data?.target) && parsed.data?.target !== CUSTOM_SECRET_TARGET)) {
+      if (!parsed.success || (!isCredentialTargetId(parsed.data.target) && parsed.data.target !== CUSTOM_SECRET_TARGET)) {
         return json(res, 400, { error: "The encrypted credential request is invalid" });
       }
       if (parsed.data.target === CUSTOM_SECRET_TARGET) {

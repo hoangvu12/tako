@@ -12,7 +12,7 @@ const THREAD_ID = /^[\w-]{1,128}$/u;
 
 export type TabRpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-export interface ListedTab { tabId: string; targetId: string; label: string | null; url: string; title: string; active: boolean }
+export interface ListedTab { targetId: string; label: string | null; url: string; title: string; active: boolean }
 
 export interface ClosedThreadTab { title: string; url: string; image: Buffer | null }
 
@@ -42,7 +42,7 @@ export function listedTabs(result: unknown): ListedTab[] | null {
   return tabs.flatMap((value) => {
     const tab = value as Record<string, unknown> | null;
     if (!tab || typeof tab.tabId !== "string" || typeof tab.targetId !== "string" || (tab.type !== undefined && tab.type !== "page")) return [];
-    return [{ tabId: tab.tabId, targetId: tab.targetId, label: typeof tab.label === "string" ? tab.label : null, url: typeof tab.url === "string" ? tab.url : "",
+    return [{ targetId: tab.targetId, label: typeof tab.label === "string" ? tab.label : null, url: typeof tab.url === "string" ? tab.url : "",
       title: typeof tab.title === "string" ? tab.title : "", active: tab.active === true }];
   });
 }

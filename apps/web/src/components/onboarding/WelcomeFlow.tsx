@@ -18,6 +18,7 @@ import { autoConnects, funnelSteps, nextStep, previousStep, type FunnelStep } fr
 import { useFreeWarmup } from "./free-warmup";
 import { FunnelBar, WelcomeStep } from "./FunnelSteps";
 import { SkillsStep, useSkillsHere } from "./SkillsStep";
+import { VoiceStep } from "./VoiceStep";
 import { useWelcomeAi } from "./welcome-ai";
 import { localDesktopPage } from "./WelcomeGate";
 import "../../styles/onboarding.css";
@@ -68,7 +69,9 @@ export function WelcomeFlow({
   const resumedPast = useRef(Boolean(saved && saved !== "welcome"));
   if (!resumedPast.current && atNow.current === "welcome") aiFound.current = Boolean(tested && tested.state !== "failed") && !replay;
   const { skills, looked } = useSkillsHere();
-  const stepsWith = (found: typeof skills) => funnelSteps({ aiFound: aiFound.current, skillsFound: found.length > 0 });
+  const voice = state.config?.voice;
+  const voiceMissing = useRef(voice !== undefined && !voice.callService && !voice.dictationService);
+  const stepsWith = (found: typeof skills) => funnelSteps({ aiFound: aiFound.current, voiceMissing: voiceMissing.current, skillsFound: found.length > 0 });
   const steps = stepsWith(skills);
 
   const [at, setAt] = useState<FunnelStep>(() => resumeBeat(steps, saved));
@@ -179,6 +182,9 @@ export function WelcomeFlow({
       break;
     case "ai":
       body = <AiStep tested={tested} onNext={() => void next()} />;
+      break;
+    case "voice":
+      body = <VoiceStep onNext={() => void next()} />;
       break;
     case "skills":
       body = <SkillsStep skills={skills} botId={(chiefFor(state.bots) ?? tako ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;

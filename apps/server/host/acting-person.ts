@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
-import { answeredByPerson } from "../cloud-owner-turns.ts";
+import { answeredByPerson, type Card } from "../cloud-owner-turns.ts";
 import type { WorkOrigin } from "../peer-provenance.ts";
 
 export const HANDED_PEOPLE_FILE = "handed-people.json";
@@ -19,7 +19,6 @@ const WORK = /^[\w-]{1,128}$/;
 const KEEP_MS = 30 * 24 * 60 * 60_000;
 const MAX_ENTRIES = 20_000;
 
-type Card = { answered?: string; answeredText?: string; dismissed?: boolean; autoApplied?: boolean; answeredBy?: { kind: string; person?: string } };
 export type ActingLine = {
   id: string; at: number; role: string; peerAsk?: unknown; steered?: boolean; relayed?: boolean; queueId?: string; sender?: { id?: string }; card?: Card;
 };

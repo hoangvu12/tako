@@ -8,7 +8,7 @@ import { PASS, type RouteHandler } from "./routes/table.ts";
 export const START_FRESH_MARKER = "start-fresh.pending";
 
 export function requestStartFresh(dataDir: string): void {
-  writeFileSync(join(dataDir, START_FRESH_MARKER), JSON.stringify({ v: 1, at: Date.now() }), { mode: 0o600 });
+  writeFileSync(join(dataDir, START_FRESH_MARKER), "", { mode: 0o600 });
 }
 
 export function applyPendingStartFresh(dataDir: string): boolean {

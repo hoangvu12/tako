@@ -153,7 +153,7 @@ export class TurnWatchdog {
       }
       if (parked(turn)) continue;
       const toolRuns = turn.runningToolTitles.size > 0;
-      const toolLimitMs = Math.max(this.opts.stallMs, this.opts.toolStallMs);
+      const toolLimitMs = this.opts.toolStallMs;
       if (toolRuns && turn.sentToolHeartbeat) {
         const heartbeatLimitMs = Math.min(HEARTBEAT_SILENCE_MS, toolLimitMs);
         if (at - turn.lastEventAt < heartbeatLimitMs) continue;

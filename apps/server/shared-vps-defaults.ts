@@ -1,6 +1,5 @@
 import type { AppConfig } from "./config.ts";
 import { vpsLifecyclePolicy } from "./vps-config.ts";
-export { vpsLifecyclePolicy } from "./vps-config.ts";
 
 export function vpsIdleTimeoutMinutes(cfg: AppConfig): 0 | 5 | 10 | 30 {
   return cfg.vps?.idleTimeoutMinutes || 10;

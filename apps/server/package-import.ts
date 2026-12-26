@@ -11,12 +11,12 @@ import type { PresetRegistry } from "./presets.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
 import { appSkills, keepOnlyAppSkills } from "./app-skills/list.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
-import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
+import type { BotRecord, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
 import { chiefTaken } from "../../packages/shared/one-chief.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../../packages/shared/package-format.ts";
-import type { ModelSelection } from "../../packages/shared/wire.ts";
+import type { ModelSelection, InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 
 export const NO_BOTS_MESSAGE = "This package has no bots. Add it from your organization's shelf, or update Tako.";
 export const NO_PRESETS_MESSAGE = "This file has no bots or preset bots to add. Its skills can be added from your organization's shelf.";
@@ -24,13 +24,12 @@ export const NO_PRESETS_MESSAGE = "This file has no bots or preset bots to add. 
 export type PackageImportErrorCode = "no_bots" | "invalid_package";
 
 export class PackageImportError extends Error {
-  readonly status: number;
+  readonly status = 400;
   readonly code: PackageImportErrorCode;
-  constructor(code: PackageImportErrorCode, message: string, status = 400) {
+  constructor(code: PackageImportErrorCode, message: string) {
     super(message);
     this.name = "PackageImportError";
     this.code = code;
-    this.status = status;
   }
 }
 

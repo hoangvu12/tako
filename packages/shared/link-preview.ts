@@ -19,6 +19,8 @@ export interface LinkProduct {
   photo: string | null;
   price: { amount: number; /** ISO 4217. */ currency: string } | null;
   rating: { /** Out of 5. */ value: number; count: number | null } | null;
+  /** The page says it cannot be bought now. */
+  soldOut: boolean;
 }
 
 export const LINK_PREVIEW_IMAGE_PATH = "/api/link-preview/image/";

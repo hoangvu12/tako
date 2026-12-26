@@ -1,7 +1,7 @@
 import type { LinkPreview } from "../link-preview.ts";
 import { isRecord } from "../json.ts";
-import type { CardBase, CardShape, Money, Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readSource, readText, withoutUndefined, withSource } from "./read.ts";
+import { siteOf, type CardBase, type CardShape, type Money, type Sourced } from "./card.ts";
+import { isGiven, moneyText, needed, readFields, readHttps, readList, readMoney, readText, readTime, withoutUndefined } from "./read.ts";
 
 /** What a page says about itself. Empty when it said nothing or could not be read. */
 export interface LinkPage {
@@ -25,8 +25,6 @@ export interface LinksCard extends CardBase<"links"> {
 
 const MAX_LINKS = 20;
 
-export const siteOf = (url: string): string => new URL(url).hostname.replace(/^www\./, "");
-
 export function pageOf({ title, image }: LinkPreview): LinkPage {
   return { ...(title ? { title } : {}), ...(image ? { picture: { src: image.src, ...(image.logo ? { logo: true as const } : {}) } } : {}) };
 }
@@ -40,7 +38,7 @@ function readLink(value: unknown, index: number, now: number): Link {
     id: String(index),
     url,
     note: readText(fields.note, `${at}.note`, 160),
-    price: withSource(price, price && readSource({ name: siteOf(url), url, read_at: fields.read_at }, at, now), `${at}.price`),
+    price: price && { ...price, source: { name: siteOf(url), url, readAt: isGiven(fields.read_at) ? readTime(fields.read_at, `${at}.read_at`) : now } },
   });
 }
 

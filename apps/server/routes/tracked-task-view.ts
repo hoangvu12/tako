@@ -21,7 +21,7 @@ export function createTrackedTaskViewRoutes(deps: TrackedTaskViewDeps): RouteHan
     }
     const finish = method === "POST" ? FINISH.exec(path) : null;
     if (!finish) return PASS;
-    const [, botId, key] = finish as unknown as [string, string, string];
+    const [, botId, key] = finish;
     const task = deps.livesHere(botId) ? trackedTask(botId, key) : undefined;
     if (!task) return json(res, 404, { error: "no such task" });
     if (task.status !== "review") return json(res, 409, { error: "only a task waiting for review can be finished", notForReview: true } satisfies NotForReview);

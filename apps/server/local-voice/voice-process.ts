@@ -38,15 +38,14 @@ function isNativeCrash(code: number | null, signal: NodeJS.Signals | null): bool
 
 /** ONNX Runtime 1.31.1 has taken down the whole harness on Windows and Linux while loading the voice's models, so it
  * runs in a child of its own; a crash there ends only the voice. */
-export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", idleMs, log = () => {} }: {
+export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice/voice-worker"), version = process.env.TAKO_APP_VERSION || "dev", log = () => {} }: {
   modelDir: string;
   entry?: string;
   version?: string;
-  idleMs?: number;
   log?: (line: string) => void;
 }): VoiceProcess {
   const configuredIdle = Number(process.env.TAKO_VOICE_IDLE_MS);
-  const idleTimeoutMs = idleMs ?? (Number.isFinite(configuredIdle) && configuredIdle >= 1_000 ? configuredIdle : DEFAULT_VOICE_IDLE_MS);
+  const idleTimeoutMs = Number.isFinite(configuredIdle) && configuredIdle >= 1_000 ? configuredIdle : DEFAULT_VOICE_IDLE_MS;
   const marker = path.join(modelDir, "runtime-crashed.json");
   let crashed = (() => {
     try {
@@ -81,7 +80,7 @@ export function createVoiceProcess({ modelDir, entry = resolveProxy("local-voice
 
   const armIdle = () => {
     clearIdle();
-    if (!child || child.pending.size > 0 || !Number.isFinite(idleTimeoutMs) || idleTimeoutMs <= 0) return;
+    if (!child || child.pending.size > 0) return;
     idleTimer = setTimeout(() => {
       idleTimer = null;
       if (child && child.pending.size === 0) void stopChild();

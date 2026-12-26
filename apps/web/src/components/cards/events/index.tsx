@@ -1,8 +1,8 @@
-import { Award, Calendar, ExternalLink, Film, Music, Star, type GlyphIcon } from "@/icons";
-import { openExternalLink } from "@/lib/app-links";
+import { Award, Calendar, Film, Music, Star, type GlyphIcon } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { EventCategory, EventListing } from "../../../../../../packages/shared/cards/events";
+import { OpenPage } from "../frame/Page";
 import { Photo } from "../frame/Photo";
 import { BOX_SURFACE, CardRoot } from "../frame/Shell";
 import { SiteLine } from "../frame/SiteLine";
@@ -95,7 +95,7 @@ function EventPage({ listing, sendAsPerson }: { listing: EventListing; sendAsPer
       {note && <p dir="auto" className="rounded-[16px] bg-ink/[0.06] px-4 py-3.5 text-[14px] leading-5">{note}</p>}
       <div className="flex flex-wrap gap-2">
         {sendAsPerson && <button type="button" onClick={() => sendAsPerson(ticketsMessage(listing))} className="ui-button ui-button-primary ui-button-pill ui-button-lg font-medium">{t("cards.events.getTickets")}</button>}
-        <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
+        <OpenPage url={url} />
       </div>
       {price && <SourceLine source={price.source} />}
     </article>

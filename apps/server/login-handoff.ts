@@ -58,7 +58,7 @@ function parse(raw: unknown): { requestId: string; what: Ask } | null {
   return null;
 }
 
-type HandoffStore = Pick<LoginStore, "changes" | "get" | "onePasswordToken" | "onePasswordGrants">;
+type HandoffStore = Pick<LoginStore, "get" | "onePasswordToken" | "onePasswordGrants">;
 type OnePasswordProblem = () => string | undefined;
 
 export const ONE_PASSWORD_DEAD_HERE = "1Password did not accept this computer's token, so it did not move. Connect 1Password again in Settings → Vault with a new service account token, and it moves by itself.";
@@ -73,8 +73,12 @@ export function answerLoginHandoff(store: HandoffStore, what: LoginHandoffWhat, 
   }
   const login = store.get(what.id);
   if (!login) return { ok: false, error: "This login is no longer saved on this computer." };
-  return { ok: true, login: { site: login.hosts[0] ?? login.site, exactHost: login.exactHost, username: login.username, password: login.password,
-    totp: login.totp ? totpAddress(login.totp) : null, bots: login.bots } };
+  return { ok: true, login: handedLogin(login) };
+}
+
+export function handedLogin(login: NonNullable<ReturnType<LoginStore["get"]>>): HandedLogin {
+  return { site: login.hosts[0] ?? login.site, exactHost: login.exactHost, username: login.username, password: login.password,
+    totp: login.totp ? totpAddress(login.totp) : null, bots: login.bots };
 }
 
 export function receiveLoginHandoff(raw: unknown, store: HandoffStore, post: (message: LoginHandoffResult) => boolean, onePasswordProblem?: OnePasswordProblem,

@@ -27,7 +27,8 @@ function filePath(): string {
   return join(DATA_DIR, "profile-learned.json");
 }
 
-function load(): LearnedFile {
+/** What this server learned about the person, and what the person removed, as another server takes them. */
+export function learnedState(): LearnedFile {
   try {
     const parsed = JSON.parse(readFileSync(filePath(), "utf8")) as Partial<LearnedFile>;
     const learned = Array.isArray(parsed.learned)
@@ -52,23 +53,17 @@ function lineIdentity(line: string): string {
   return factIdentity(line.replace(LEARNED_LINE, ""));
 }
 
-function appendAboutMe(aboutMe: string, lines: readonly string[], maxChars = 24_000): string | null {
+function appendAboutMe(aboutMe: string, lines: readonly string[]): string | null {
   if (!lines.length) return aboutMe;
   const base = aboutMe.replace(/\s+$/, "");
   const next = base ? `${base}\n${lines.join("\n")}` : lines.join("\n");
-  return next.length > maxChars ? null : next;
-}
-
-/** What this server learned about the person, and what the person removed, as another server takes them. */
-export function learnedState(): { learned: LearnedFact[]; removed: string[] } {
-  const { learned, removed } = load();
-  return { learned, removed };
+  return next.length > 24_000 ? null : next;
 }
 
 /** Another server's learned facts and removals: each fact neither removed here nor already in About me is added to it
  * once, and its removals are remembered here too. Null when About me has no room for them. */
 export function adoptLearned(facts: readonly LearnedFact[], removed: readonly string[], aboutMe: string): { aboutMe: string; added: number } | null {
-  const file = load();
+  const file = learnedState();
   const tombstones = new Set([...file.removed, ...removed]);
   const known = new Set([...file.learned.map((fact) => factIdentity(fact.text)), ...aboutMe.split("\n").map(lineIdentity)]);
   const held = new Set([...file.learned.map((fact) => fact.id), ...file.learned.map((fact) => factIdentity(fact.text))]);

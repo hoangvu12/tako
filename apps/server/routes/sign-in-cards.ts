@@ -1,6 +1,7 @@
 // POST /api/bots/<bot>/sign-in-cards/<message>/(done|cancel|save-login) with {threadId}, and GET .../save-login?threadId=
 // for where a login saved from the card would fill. A saved password goes into the encrypted store and no route ever
 // returns it; from any client but this computer's own app it arrives sealed for this card (apps/server/sealed-fields.ts).
+import { isJson } from "./logins.ts";
 import type { CardSealer } from "../card-seal.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
@@ -31,8 +32,7 @@ export function createSignInCardRoutes(deps: SignInCardRouteDeps): RouteHandler 
     if (method !== "POST") return PASS;
     if (m[3] === "save-login") {
       // JSON only, so a form posted from another local page cannot save one.
-      const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase();
-      if (mediaType !== "application/json") return json(res, 415, { error: "content-type must be application/json" });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
       const body = await readBody(req, 16_384);
       const raw = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
       const threadId = String(raw.threadId ?? "");

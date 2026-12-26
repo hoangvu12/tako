@@ -64,17 +64,17 @@ export function chatLines(path: readonly Message[]): ChatLine[] {
 const cost = (line: ChatLine) => line.text.length + 80;
 
 /** One stretch of a conversation within the page budget; null when the cursor's message is not in it. */
-export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget = CHAT_PAGE_CHARS, most = CHAT_PAGE_MESSAGES): ChatPage | null {
+export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget = CHAT_PAGE_CHARS): ChatPage | null {
   const indexOf = (id: string) => lines.findIndex((line) => line.messageId === id);
   let start: number;
   let end: number;
   const forward = (from: number, room: number): number => {
     let at = from;
     let spent = 0;
-    while (at < lines.length && at - from < most && (at === from || spent + cost(lines[at]!) <= room)) spent += cost(lines[at++]!);
+    while (at < lines.length && at - from < CHAT_PAGE_MESSAGES && (at === from || spent + cost(lines[at]!) <= room)) spent += cost(lines[at++]!);
     return at;
   };
-  const backward = (from: number, room: number, count = most): number => {
+  const backward = (from: number, room: number, count = CHAT_PAGE_MESSAGES): number => {
     let at = from;
     let spent = 0;
     while (at > 0 && from - at < count && (at === from || spent + cost(lines[at - 1]!) <= room)) spent += cost(lines[--at]!);
@@ -94,7 +94,7 @@ export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget 
   } else {
     const at = indexOf(cursor.around);
     if (at < 0) return null;
-    start = backward(at, budget / 2, Math.floor(most / 2));
+    start = backward(at, budget / 2, Math.floor(CHAT_PAGE_MESSAGES / 2));
     const spent = lines.slice(start, at).reduce((sum, line) => sum + cost(line), 0);
     end = forward(at, budget - spent);
   }

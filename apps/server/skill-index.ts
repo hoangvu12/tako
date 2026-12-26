@@ -34,9 +34,9 @@ function fittedDescriptions(entries: readonly IndexEntry[], budget: number): str
   return descriptions;
 }
 
-export function skillIndexBlock(heading: string, guidance: string, entries: readonly IndexEntry[], budget = DESCRIPTIONS_MAX_BYTES): string {
+export function skillIndexBlock(heading: string, guidance: string, entries: readonly IndexEntry[]): string {
   if (!entries.length) return "";
-  const descriptions = fittedDescriptions(entries, budget);
+  const descriptions = fittedDescriptions(entries, DESCRIPTIONS_MAX_BYTES);
   const lines = entries.map((entry, at) => [`- ${entry.name}:`, descriptions[at], entry.howToOpen].filter(Boolean).join(" "));
   return `\n\n${heading}:\n${lines.join("\n")}\n${guidance}`;
 }

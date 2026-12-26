@@ -4,7 +4,7 @@
 // Google's installed-app secret is not confidential (Google's OAuth docs), so a release may carry it.
 import { createHash, randomBytes } from "node:crypto";
 
-import { NATIVE_CLIENT_ENVS, NATIVE_CONNECTORS, type NativeConnector } from "../../../packages/shared/native-connectors.ts";
+import { NATIVE_CONNECTORS, type NativeConnector } from "../../../packages/shared/native-connectors.ts";
 
 export interface DeviceClient {
   clientId: string;
@@ -17,11 +17,7 @@ export type DeviceClients = Record<string, DeviceClient | null>;
 declare const TAKO_BUILD_DEVICE_CLIENTS: string | undefined;
 
 function built(): Record<string, string> {
-  try {
-    return typeof TAKO_BUILD_DEVICE_CLIENTS === "string" ? JSON.parse(TAKO_BUILD_DEVICE_CLIENTS) as Record<string, string> : {};
-  } catch {
-    return {};
-  }
+  return typeof TAKO_BUILD_DEVICE_CLIENTS === "string" ? JSON.parse(TAKO_BUILD_DEVICE_CLIENTS) as Record<string, string> : {};
 }
 
 export function deviceClients(env: NodeJS.ProcessEnv = process.env, baked: Record<string, string> = built(), connectors: readonly NativeConnector[] = NATIVE_CONNECTORS): DeviceClients {
@@ -33,8 +29,6 @@ export function deviceClients(env: NodeJS.ProcessEnv = process.env, baked: Recor
     return [one.id, ready ? { clientId, ...(clientSecret ? { clientSecret } : {}) } : null];
   }));
 }
-
-export { NATIVE_CLIENT_ENVS };
 
 export interface DeviceCode {
   deviceCode: string;

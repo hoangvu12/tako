@@ -29,32 +29,6 @@ export class ThreadStarters {
     return this.starters.get(threadId);
   }
 
-  threadsOf(person: string, limit: number): string[] {
-    const threads: string[] = [];
-    for (const [threadId, starter] of [...this.starters].reverse()) {
-      if (starter !== person) continue;
-      threads.push(threadId);
-      if (threads.length >= limit) break;
-    }
-    return threads;
-  }
-
-  people(): Set<string> {
-    return new Set(this.starters.values());
-  }
-
-  reassign(move: (person: string) => boolean, to: string): string[] {
-    if (!KEY.test(to)) return [];
-    const moved: string[] = [];
-    for (const [threadId, person] of this.starters) {
-      if (person === to || !move(person)) continue;
-      this.starters.set(threadId, to);
-      moved.push(threadId);
-    }
-    if (moved.length) writeFileAtomic(this.file, JSON.stringify(Object.fromEntries(this.starters)) + "\n", { mode: 0o600 });
-    return moved;
-  }
-
   set(threadId: string, person: string | undefined): void {
     if (!person || !KEY.test(person) || !THREAD.test(threadId) || this.starters.has(threadId)) return;
     this.starters.set(threadId, person);

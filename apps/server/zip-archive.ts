@@ -21,9 +21,9 @@ const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
 const MAX_EOCD_BYTES = 22 + 0xffff;
-const UNIX_TYPE_MASK = 0o170000;
-const UNIX_FILE = 0o100000;
-const UNIX_DIRECTORY = 0o040000;
+export const UNIX_TYPE_MASK = 0o170000;
+export const UNIX_FILE = 0o100000;
+export const UNIX_DIRECTORY = 0o040000;
 
 export async function readZipDirectory(path: string, maxEntries: number): Promise<ZipMember[]> {
   const handle = await open(path, "r");

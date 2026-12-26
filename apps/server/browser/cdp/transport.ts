@@ -102,10 +102,7 @@ export function webSocketTransport(url: string, { timeoutMs = 15_000 }: { timeou
         },
       });
     });
-    socket.addEventListener("message", (event) => {
-      const data: unknown = event.data;
-      listeners.message(typeof data === "string" ? data : Buffer.from(data as ArrayBuffer).toString("utf8"));
-    });
+    socket.addEventListener("message", (event) => listeners.message(event.data as string));
     socket.addEventListener("error", () => {
       clearTimeout(timer);
       reject(new Error(`Could not open a DevTools connection to ${new URL(url).host}.`));
@@ -127,16 +124,8 @@ export interface SentCommand {
 export function tracingTransport(inner: CdpTransport, record: (sent: SentCommand) => void): CdpTransport {
   return {
     send(message) {
-      try {
-        const parsed = JSON.parse(message) as { method?: unknown; sessionId?: unknown; params?: unknown };
-        if (typeof parsed.method === "string") {
-          record({
-            method: parsed.method,
-            sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : null,
-            params: parsed.params && typeof parsed.params === "object" ? parsed.params as Record<string, unknown> : {},
-          });
-        }
-      } catch {}
+      const { method, sessionId = null, params = {} } = JSON.parse(message) as Omit<SentCommand, "sessionId" | "params"> & Partial<SentCommand>;
+      record({ method, sessionId, params });
       inner.send(message);
     },
     onMessage: (listener) => inner.onMessage(listener),

@@ -7,6 +7,8 @@ export interface Source { name: string; url: string; readAt: number }
 
 export type Sourced<Fact> = Fact & { source: Source };
 
+export const siteOf = (url: string): string => new URL(url).hostname.replace(/^www\./, "");
+
 export interface Money { amount: number; /** ISO 4217, for example USD. */ currency: string }
 export interface Rating { /** Out of 5. */ value: number; count?: number }
 
@@ -19,11 +21,3 @@ export interface CardShape<Card extends CardBase<CardKind>, Asked = Card> {
 }
 
 export class CardRefusal extends Error {}
-
-export function notYet<Card extends CardBase<CardKind>>(kind: Card["kind"]): CardShape<Card> {
-  return {
-    fieldsHelp: `The ${kind} kind is not available yet. Answer in text.`,
-    parse: () => { throw new CardRefusal(`${kind}: nothing was shown.`); },
-    text: () => "",
-  };
-}

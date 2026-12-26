@@ -1,9 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { parseSkillMd, scanSkillText, withSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
+import { sha256Hex } from "../package-parts.ts";
 
 export interface SkillFile {
   path: string;
@@ -19,15 +20,13 @@ export interface SkillText {
 export const APP_SKILLS_DIR = join(DATA_DIR, "app-skills");
 const FILES_DIR = join(APP_SKILLS_DIR, "files");
 
-const sha256 = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
-
 const revisionOfHashes = (hashes: ReadonlyArray<{ path: string; sha256: string }>) =>
-  sha256([...hashes].sort((a, b) => (a.path < b.path ? -1 : 1)).map((file) => `${file.path}\0${file.sha256}\n`).join(""));
+  sha256Hex([...hashes].sort((a, b) => (a.path < b.path ? -1 : 1)).map((file) => `${file.path}\0${file.sha256}\n`).join(""));
 
-const hashWithoutName = (skillMd: string) => sha256(withSkillName(skillMd, ""));
+const hashWithoutName = (skillMd: string) => sha256Hex(withSkillName(skillMd, ""));
 
 export const revisionOf = (text: SkillText): string =>
-  revisionOfHashes([{ path: "SKILL.md", sha256: hashWithoutName(text.skillMd) }, ...text.files.map((file) => ({ path: file.path, sha256: sha256(file.content) }))]);
+  revisionOfHashes([{ path: "SKILL.md", sha256: hashWithoutName(text.skillMd) }, ...text.files.map((file) => ({ path: file.path, sha256: sha256Hex(file.content) }))]);
 
 /** README.md beside readme.md, or a file named as a folder: a disk that ignores case cannot hold both, so the first stays. */
 export function withDistinctPaths(text: SkillText): SkillText {
@@ -99,7 +98,7 @@ function revisionOnDisk(folder: string): string | null {
   const hashes = files.flatMap((file) => {
     const bytes = readFileNoFollow(file.full);
     if (!bytes || (file.path === "SKILL.md" && !isNamed(bytes.toString("utf8"), basename(folder)))) return [];
-    return [{ path: file.path, sha256: file.path === "SKILL.md" ? hashWithoutName(bytes.toString("utf8")) : sha256(bytes) }];
+    return [{ path: file.path, sha256: file.path === "SKILL.md" ? hashWithoutName(bytes.toString("utf8")) : sha256Hex(bytes) }];
   });
   if (hashes.length !== files.length) return null;
   const revision = revisionOfHashes(hashes);

@@ -18,7 +18,7 @@ const TURN_TEMP_MIN_BYTES = 4 * MIB;
 const CHECK_EVERY_MS = 250;
 
 export type DiskSpace = (path: string) => { totalBytes: number; freeBytes: number } | null;
-const statDisk: DiskSpace = (path) => {
+export const statDisk: DiskSpace = (path) => {
   try { const s = statfsSync(path); return { totalBytes: s.blocks * s.bsize, freeBytes: s.bavail * s.bsize }; } catch { return null; }
 };
 

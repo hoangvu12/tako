@@ -106,12 +106,11 @@ export async function tailscaleStatus(candidates = tailscaleCandidates()): Promi
 export async function tailscaleServe(
   status: TailscaleStatus,
   localPort: number,
-  httpsPort = 443,
 ): Promise<{ origin: string } | { failure: TailscaleFailure }> {
   if (!status.dnsName) return { failure: "no-magicdns" };
-  const result = await run(status.cli, ["serve", "--bg", `--https=${httpsPort}`, `http://127.0.0.1:${localPort}`], 20_000);
+  const result = await run(status.cli, ["serve", "--bg", "--https=443", `http://127.0.0.1:${localPort}`], 20_000);
   if (!result.ok) return { failure: classifyTailscaleStderr(result.stderr || result.stdout) };
-  return { origin: httpsPort === 443 ? `https://${status.dnsName}` : `https://${status.dnsName}:${httpsPort}` };
+  return { origin: `https://${status.dnsName}` };
 }
 
 /** 443 is where `tako serve --tailscale` puts the whole app, and Tailscale makes public by port, not by path. */
@@ -152,6 +151,6 @@ export async function closeFunnel(status: TailscaleStatus, localPort: number): P
   return !("failure" in after) && after.hooks !== localHooks(localPort);
 }
 
-export async function tailscaleServeOff(status: TailscaleStatus, httpsPort = 443): Promise<void> {
-  await run(status.cli, ["serve", `--https=${httpsPort}`, "off"], 10_000);
+export async function tailscaleServeOff(status: TailscaleStatus): Promise<void> {
+  await run(status.cli, ["serve", "--https=443", "off"], 10_000);
 }

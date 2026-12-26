@@ -10,9 +10,9 @@ import { serverLine } from "../server-lines.ts";
 import type { BotRecord, Store } from "../store.ts";
 
 const DAY = 24 * 60 * 60_000;
-export const ASK_AFTER_MS = 7 * DAY;
-export const PAUSE_AFTER_MS = 3 * DAY;
-export const STARTUP_GRACE_MS = 10 * 60_000;
+const ASK_AFTER_MS = 7 * DAY;
+const PAUSE_AFTER_MS = 3 * DAY;
+const STARTUP_GRACE_MS = 10 * 60_000;
 const SEEN_SAVED_EVERY_MS = 60 * 60_000;
 const ASK = "away-ask-", BACK = "away-back-";
 

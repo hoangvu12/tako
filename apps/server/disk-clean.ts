@@ -19,7 +19,7 @@ const TEMP_KEPT = new Set(["move-files", "agy"]);
 /** One-shot work folders the app makes in the system's temporary folder and removes itself; what a crash left behind
  *  goes. Never the edge's home, the SSH sockets, script checks, sign-ins or a turn's MCP and prompt files. */
 export const THROWAWAY_SYSTEM_TEMP = ["tako-document-", "tako-heif-", "tako-vps-file-", "tako-browser-state-", "tako-npm-plan-", "tako-install-",
-  "tako-update-", "tako-selftest-", "tako-cua-image-", "tako-say-", "tako-background-text-", "tako-codex-background-", "tako-claude-background-",
+  "tako-update-", "tako-selftest-", "tako-say-", "tako-background-text-", "tako-codex-background-", "tako-claude-background-",
   "tako-acp-models-", "tako-muse-models-", "tako-antigravity-verify-", "tako-calibrate-", "tako-closing-", "tako-browser-"] as const;
 const NEWEST_MAX_ENTRIES = 20_000;
 const WALK_MAX_ENTRIES = 400_000;
@@ -33,7 +33,6 @@ export const BROWSER_ROOT_CACHES = ["GrShaderCache", "ShaderCache", "GraphiteDaw
 export const BROWSER_PROFILE_CACHES = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Service Worker/CacheStorage", "Service Worker/ScriptCache"] as const;
 const CHROMIUM_PROFILE = /^(?:Default|Profile \d+|Guest Profile)$/;
 
-export type { DiskNumbers, StorageItem, StorageReport } from "../../packages/shared/storage-api.ts";
 type StorageKind = StorageItem["kind"];
 export interface CleanPlan {
   dataDir: string;
@@ -149,14 +148,8 @@ async function cleanable(plan: CleanPlan): Promise<Array<{ kind: Target["kind"];
   return groups.filter((group) => group.paths.length > 0);
 }
 
-export async function storageReport(plan: CleanPlan, options: { system?: boolean } = {}): Promise<StorageReport> {
+export async function storageReport(plan: CleanPlan): Promise<StorageReport> {
   const disk = diskNumbers(await statfs(plan.dataDir));
-  let system: DiskNumbers | null = null;
-  if (options.system) {
-    const root = await statfs("/").catch(() => null);
-    const numbers = root ? diskNumbers(root) : null;
-    if (numbers && numbers.totalBytes !== disk.totalBytes) system = numbers;
-  }
   const byKind = new Map<StorageKind, number>();
   const data = resolve(plan.dataDir);
   let insideData = 0;
@@ -183,7 +176,7 @@ export async function storageReport(plan: CleanPlan, options: { system?: boolean
   }
   const folders = items.filter((item) => item.kind === "folder").sort((a, b) => b.bytes - a.bytes).slice(0, TOP_FOLDERS);
   const shown = [...items.filter((item) => item.kind !== "folder"), ...folders].sort((a, b) => b.bytes - a.bytes);
-  return { disk, system, almostFull: isAlmostFull(disk) || (system !== null && isAlmostFull(system)), items: shown, cleanableBytes };
+  return { disk, system: null, almostFull: isAlmostFull(disk), items: shown, cleanableBytes };
 }
 
 export async function cleanRegenerable(plan: CleanPlan): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {

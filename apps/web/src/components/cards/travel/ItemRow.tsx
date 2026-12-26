@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "@/icons";
 import { Box } from "../frame/Shell";
-
-export const ITEM_ROW = { height: 120, photo: 120, narrowPhoto: 80, narrowUnder: 400 };
-
-export const itemRowPhoto = (width: number): number => width < ITEM_ROW.narrowUnder ? ITEM_ROW.narrowPhoto : ITEM_ROW.photo;
+import { ITEM_ROW } from "./rows";
 
 export function ItemRow({ onOpen, photo, title, price, line, status }: { onOpen: () => void; photo: ReactNode; title: string; price?: ReactNode; line?: string; status?: string }) {
   return (

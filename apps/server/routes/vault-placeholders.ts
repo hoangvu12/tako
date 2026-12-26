@@ -1,5 +1,5 @@
 import type { createVaultPlaceholders } from "../host/vault-placeholders.ts";
-import type { PlaceholderOwner } from "../secret-placeholders.ts";
+import type { SecretOwner } from "../secret-vault.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 export const USE_SECRET_PATH = "/api/internal/use-secret";
@@ -7,7 +7,7 @@ export const SECRET_RUN_PATH = "/api/internal/secret-run";
 
 export function createVaultPlaceholderRoutes(deps: {
   placeholders: Pick<ReturnType<typeof createVaultPlaceholders>, "use" | "run">;
-  owner: PlaceholderOwner;
+  owner: SecretOwner;
   readBody(): ReturnType<RouteContext["readBody"]>;
 }): RouteHandler {
   return async ({ res, path, method, json }) => {
