@@ -73,7 +73,7 @@ test("Remove from list: main forgets a server it listed, never this computer or 
 
 test("a server's page gets the rail's narrow bridge; a circle and ＋ open only from the person's click", async () => {
   const page = pageWithPreload(VPS);
-  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "look", "color", "recolor", "remove", "makeHome", "onChanged", "onSwitching", "handLook", "takeLook", "arrived"]);
+  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "places", "open", "add", "look", "color", "recolor", "remove", "onChanged", "onSwitching", "handLook", "takeLook", "arrived"]);
   await page.bridge.workspaces.places();
   await assert.rejects(page.bridge.workspaces.open("a"), /Choose a place/);
   await assert.rejects(page.bridge.workspaces.add("link"), /Choose what to add/);

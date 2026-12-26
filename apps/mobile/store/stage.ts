@@ -25,7 +25,10 @@ const CONNECTED: Record<string, object> = {
   "/api/connectors/accounts": { accounts: ["gmail", "googlecalendar", "googledrive", "notion", "github"].map((app, index) => ({ id: `${index}`.padStart(16, "0"), app, label: "Work", way: "sign-in", connectedAt: 1 })) },
 };
 
-function stopAll() { for (const child of children) child.kill("SIGTERM"); }
+function stopAll() {
+  for (const child of children) child.kill("SIGTERM");
+  rmSync(work, { recursive: true, force: true });
+}
 process.once("exit", stopAll);
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => { stopAll(); process.exit(1); });
 

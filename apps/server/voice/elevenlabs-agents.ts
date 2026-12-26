@@ -210,17 +210,29 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
+  const stillThere = async (agentId: string): Promise<boolean> => {
+    try {
+      await facts(agentId);
+      return true;
+    } catch (error) {
+      return refusalIn(error).reason !== "gone";
+    }
+  };
+
   const state = async (): Promise<ElevenLabsAgentState> => {
-    const now = saved(), used = agentInUse(now), takoAgent = Boolean(now.elevenLabsTako);
-    if (!used) return { agent: null, takoAgent };
+    const now = saved(), used = agentInUse(now), made = now.elevenLabsTako;
+    const takoUnused = async () => Boolean(made) && await stillThere(made!.agentId);
+    if (!used) return { agent: null, takoAgent: await takoUnused() };
     const { whose, id } = used;
     const known = whose === "tako" ? AGENT_NAME : now.elevenLabsOwn!.name;
+    let found: AgentFacts;
     try {
-      const found = await facts(id);
-      return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, ...(whose === "tako" && !isUpToDate(found) ? { outdated: true } : {}), takoAgent };
+      found = await facts(id);
     } catch (error) {
-      return { agent: { whose, id, name: known }, check: refusalIn(error), takoAgent };
+      const check = refusalIn(error);
+      return { agent: { whose, id, name: known }, check, takoAgent: whose === "tako" ? check.reason !== "gone" : await takoUnused() };
     }
+    return { agent: { whose, id, name: found.name || known }, check: found.needs.length ? notReady(found.needs) : { ok: true }, ...(whose === "tako" && !isUpToDate(found) ? { outdated: true } : {}), takoAgent: whose === "tako" || await takoUnused() };
   };
 
   return {

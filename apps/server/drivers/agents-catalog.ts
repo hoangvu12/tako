@@ -1,4 +1,3 @@
-// The agents tool catalog and which tools a turn sees: definitions only, no environment, no calls.
 import { PEER_MESSAGE_MAX } from "../peer-brief.ts";
 import { CREDENTIAL_TARGETS, LOGIN_CREDENTIAL } from "../../../packages/shared/credential-request.ts";
 import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
@@ -838,13 +837,11 @@ const TOOL_DEFINITIONS = [
 const SKILL_TOOL_NAMES = new Set(["skills_list", "skill_manage"]);
 export const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory_update", "recall_memory"]);
 // Never advertised when sharing is off: a model shown a tool it cannot use spends turns finding out.
-const VOICE_TOOL_NAMES = new Set(["send_voice_note"]);
 // create_bot and list_team_library are every bot's: the harness lets one that is not a Chief make a bot only on its person's own ask
 const CHIEF_ONLY_TOOL_NAMES = new Set([
   "list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread",
 ]);
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
-const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
 export function availableTools(profile: CatalogProfile) {
   return withOfferedPlaces(profile, catalogTools(profile)).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description) }));
@@ -859,7 +856,7 @@ export function fullInputSchema(name: string): unknown {
 
 function catalogTools(profile: CatalogProfile) {
   const BOT_SCOPED_TOOLS = withDeviceOption(profile, withWorkerThreadTools(TOOL_DEFINITIONS)).filter((tool) =>
-    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_NAMES.has(tool.name)) &&
+    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || tool.name !== "create_options_card") &&
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
@@ -871,7 +868,7 @@ function catalogTools(profile: CatalogProfile) {
     : BOT_SCOPED_TOOLS.filter((tool) => !SKILL_TOOL_NAMES.has(tool.name));
   const VOICE_READY_TOOLS = profile.voiceNotes
     ? AUTHORING_TOOLS
-    : AUTHORING_TOOLS.filter((tool) => !VOICE_TOOL_NAMES.has(tool.name));
+    : AUTHORING_TOOLS.filter((tool) => tool.name !== "send_voice_note");
   const RESEARCH_READY_TOOLS = VOICE_READY_TOOLS.filter((tool) => !RESEARCH_TOOL_NAMES.has(tool.name) ||
     (profile.xResearch === true && (profile.research === true || X_TOOL_NAMES.has(tool.name))));
   const ROLE_TOOLS = profile.chief

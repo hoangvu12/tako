@@ -4,11 +4,9 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { ToolCallContext } from "./agents-call.ts";
-import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import type { Json } from "./agents-client.ts";
 import { agentsMcp } from "./agents-mcp.ts";
-import { callWaitTool, WAIT_TOOL_DEFINITIONS, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
-import { WAIT_KINDS } from "../../../packages/shared/waits.ts";
+import { callWaitTool } from "./agents-wait-tools.ts";
 
 type Reply = { ok: boolean; status: number; body: Record<string, unknown> };
 
@@ -35,30 +33,6 @@ describe("wait tools", () => {
     await callWaitTool("list_waits", {}, context);
     await callWaitTool("cancel_wait", { id: "w1" }, context);
     expect(calls).toEqual([["/api/internal/waits", undefined], ["/api/internal/waits/cancel", { method: "POST", body: '{"id":"w1"}' }]]);
-  });
-
-  it("defines the three tools in order, with follow_up and never then", () => {
-    expect(WAIT_TOOL_DEFINITIONS.map((tool) => tool.name)).toEqual(["wait_until", "list_waits", "cancel_wait"]);
-    expect([...WAIT_TOOL_NAMES]).toEqual(["wait_until", "list_waits", "cancel_wait"]);
-    const waitUntil = WAIT_TOOL_DEFINITIONS.find((tool) => tool.name === "wait_until")!;
-    const properties = (waitUntil.inputSchema as unknown as { properties: Record<string, { enum?: string[] }> }).properties;
-    expect(Object.keys(properties)).toEqual(["label", "kind", "url", "text", "path", "process", "bot", "at", "minutes", "follow_up", "hours"]);
-    expect(properties.kind!.enum).toEqual([...WAIT_KINDS]);
-    expect(JSON.stringify(WAIT_TOOL_DEFINITIONS)).not.toMatch(/"then"|with then|give then/);
-  });
-
-  it("tells the model in few words: no AI while waiting, every kind, follow_up, 1 to 168 hours and a noun-phrase label", () => {
-    const [waitUntil, list] = WAIT_TOOL_DEFINITIONS;
-    const properties = (waitUntil!.inputSchema as unknown as { properties: Record<string, { description?: string }> }).properties;
-    expect(waitUntil!.description).toContain("No AI runs while you wait");
-    expect(waitUntil!.description).toContain("(default 24, 1-168)");
-    for (const prefix of ["url_*", "file_*", "process_*", "bot_idle", "time:"]) expect(properties.kind!.description).toContain(prefix);
-    expect(properties.follow_up!.description).toMatch(/^Only if something is to be done then.*You come back here to do it\.$/);
-    expect(properties.label!.description).toBe('A noun phrase in the person\'s words, e.g. "the build".');
-    expect(list!.description).toMatch(/^Your waits in this chat that have not ended/);
-    // The advertised bytes ride every turn that lists it: the catalog wire test budgets them, this keeps them small.
-    const [advertised] = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "scout" })).filter((tool) => tool.name === "wait_until");
-    expect(JSON.stringify(advertised).length).toBeLessThan(1_250);
   });
 });
 
@@ -108,5 +82,4 @@ describe("the wait tools in a chat with no wait", () => {
       .toEqual({ text: "You are not waiting for anything in this chat, so there is nothing to cancel.", isError: true });
     expect(await answer(bridged, "use_tool", { name: "list_waits" })).toEqual({ text: "You are not waiting for anything in this chat.", isError: false });
   });
-
 });

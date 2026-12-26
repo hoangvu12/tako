@@ -51,19 +51,12 @@ const CLAUDE_LIMIT_NAMES: Record<string, string> = {
 
 const isOneModelsWeeklyWindow = (window: string | null | undefined): boolean => window === "seven_day_overage_included" || /^seven_day_(?!overage)[a-z]+$/.test(window ?? "");
 
-/** The reset to hold the whole engine until: only a window every model shares refuses the account, so a credits refusal
- * or one model's weekly window leaves the engine free for its other models. */
-export function claudeEngineReset(limit: ClaudeLimit | null | undefined): { limitResetsAt: number } | undefined {
-  if (!limit?.resetsAt || limit.credits || isOneModelsWeeklyWindow(limit.window)) return undefined;
-  return { limitResetsAt: limit.resetsAt * 1000 };
-}
-
 /** The runtime error's facts for a usage limit: what it refuses, and when that resets when Claude said. A model's own
  * window resets that model alone; extra usage credits name only the billing period's end, which is no countdown. */
 export function claudeLimitFacts(limit: ClaudeLimit | null | undefined): { limit: "engine" | "model" | "credits"; limitResetsAt?: number } {
   if (limit?.credits) return { limit: "credits" };
   if (isOneModelsWeeklyWindow(limit?.window)) return { limit: "model", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
-  return { limit: "engine", ...claudeEngineReset(limit) };
+  return { limit: "engine", ...(limit?.resetsAt ? { limitResetsAt: limit.resetsAt * 1000 } : {}) };
 }
 
 export function claudeLimitMessage(limit: ClaudeLimit | null, said?: string, now = Date.now(), timeZone = hostTimeZone()): string {
