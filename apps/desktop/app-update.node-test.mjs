@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, newer, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, newer, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
 import { keys, manifest, privateKey, sha } from "./fixtures/signed-manifest.mjs";
 
 const IDLE = { ready: null, available: null, progress: null, checking: false, failed: false, retrying: false, blocked: null, manual: null };
 const noWait = { wait: async () => {} };
-const POLICY = "https://policy.test/update-policy.json";
 
 /** a Response for `body`, honouring a Range header like GitHub and tako.example do */
 function served(body, init = {}) {
@@ -52,7 +51,7 @@ function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buff
     },
     installer: { prepare: async (file, v) => { w.prepared.push({ file, v, bytes: readFileSync(file) }); await prepare(); }, install: () => { w.installed += 1; } },
     quiet: async () => w.quiet, fallback: { check: async () => { w.told += 1; return null; } }, onState: (s) => w.states.push(s), onFailed: (m, info) => w.failures.push({ m, ...info }),
-    timers: { setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; }, clearTimeout: () => {} }, policySources: [POLICY], ...options,
+    timers: { setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; }, clearTimeout: () => {} }, ...options,
   });
   return w;
 }
@@ -76,61 +75,6 @@ test("a newer signed release is downloaded, checked against the signed sums, and
   assert.deepEqual(w.updater.state(), { ...IDLE, ready: "1.1.0", available: "1.1.0" });
   assert.equal(w.told, 0);
   done(w);
-});
-
-function policyDoc(policy, key = privateKey) {
-  const body = JSON.stringify(policy);
-  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "update-policy", name: "update-policy", version: String(policy.serial), sha256: sha(body), signedAt: 1 })).toString("base64url")}`;
-  return JSON.stringify({ body, signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` });
-}
-
-test("the signed update policy holds a paused, blocked or staged version back, and a newer policy lets it in", async () => {
-  const paused = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }) } });
-  assert.equal(await paused.updater.check(), null);
-  assert.equal(paused.prepared.length, 0);
-  assert.equal(paused.told, 0);
-  paused.routes.set(POLICY, policyDoc({ serial: 3, floor: null, blocked: [] }));
-  assert.equal(await paused.updater.check(), "1.1.0");
-  done(paused);
-
-  const forged = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }, generateKeyPairSync("ed25519").privateKey) } });
-  assert.equal(await forged.updater.check(), "1.1.0", "a policy no pinned key signed holds nothing back");
-  done(forged);
-
-  const staged = (bucket) => world({ extra: { [POLICY]: policyDoc({ serial: 1, floor: null, blocked: [], rollout: { "1.1.0": 20 } }) }, options: { bucket: () => bucket } });
-  const inside = staged(19), outside = staged(20);
-  assert.equal(await inside.updater.check(), "1.1.0");
-  assert.equal(await outside.updater.check(), null);
-  done(inside); done(outside);
-
-  const linked = (server) => world({ extra: { [POLICY]: policyDoc({ serial: 1, floor: null, blocked: [], rollout: { "1.1.0": 20 } }) }, options: { bucket: () => 80, serverRuns: () => server } });
-  const runsIt = linked("1.1.0"), runsNewer = linked("1.2.0"), runsOlder = linked("1.0.0"), none = linked(null);
-  assert.equal(await runsIt.updater.check(), "1.1.0", "the own server already runs it");
-  assert.equal(await runsNewer.updater.check(), "1.1.0");
-  assert.equal(await runsOlder.updater.check(), null);
-  assert.equal(await none.updater.check(), null);
-  done(runsIt); done(runsNewer); done(runsOlder); done(none);
-  const pausedLinked = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }) }, options: { serverRuns: () => "1.1.0" } });
-  assert.equal(await pausedLinked.updater.check(), null, "a pause still holds");
-  done(pausedLinked);
-});
-
-test("a policy that pauses after the download keeps the quiet restart from happening", async () => {
-  const w = world();
-  await w.updater.check();
-  w.routes.set(POLICY, policyDoc({ serial: 5, floor: null, blocked: [], paused: true }));
-  await w.updater.check();
-  w.quiet = true;
-  await w.timers.shift()();
-  assert.equal(w.installed, 0);
-  done(w);
-});
-
-test("an install keeps its rollout bucket", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tako-bucket-")), file = join(dir, "b.json");
-  assert.equal(storedBucket(file, () => 0.42), 42);
-  assert.equal(storedBucket(file, () => 0.99), 42);
-  rmSync(dir, { recursive: true, force: true });
 });
 
 test("it restarts into the update only at a quiet moment, or when the person asks", async () => {
@@ -479,7 +423,7 @@ test("the first check comes soon after launch, and a wake checks again soon", as
   done(w);
 });
 
-test("justUpdated says so once, for a newer version, and never on a first run unless this updater installed it", () => {
+test("justUpdated says so once, for a newer version, and never on a first run", () => {
   const memory = (version) => { const m = { saved: version === undefined ? undefined : { version }, read: () => { if (!m.saved) throw new Error("ENOENT"); return m.saved; }, write: (v) => { m.saved = v; } }; return m; };
   const older = memory("0.2.12");
   assert.equal(justUpdated(older, "0.2.13"), true);
@@ -488,7 +432,6 @@ test("justUpdated says so once, for a newer version, and never on a first run un
   const fresh = memory();
   assert.equal(justUpdated(fresh, "0.2.13"), false);
   assert.deepEqual(fresh.saved, { version: "0.2.13" });
-  assert.equal(justUpdated(memory(), "0.2.13", () => true), true);
 });
 
 test("Squirrel.Mac gets the verified zip from a feed on 127.0.0.1 at an unguessable path, closed once it unpacked", async () => {

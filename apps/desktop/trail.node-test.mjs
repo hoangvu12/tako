@@ -79,7 +79,6 @@ test("the export scrubber takes out emails, names, IPs, home paths and the perso
   assert.equal(out.path, "/api/bots/b_1/computer/control");
   assert.deepEqual(out.list, ["direct", "«ip»"]);
   assert.match(out.host, /^h-[0-9a-f]{10}$/);
-  // the same server hashes the same way, so one export still follows it
   assert.ok(out.msg.includes(scrubForExport({ ev: "x", host: "vps.siddz.example" }, { salt: "s" }).host));
   assert.match(out.msg, /~\/Desktop\/code\/tako\/electron\/main\.mjs/);
 });
