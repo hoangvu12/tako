@@ -11,7 +11,6 @@ import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { EXIT, HeadlessError } from "../apps/server/headless/args.ts";
 import { runHeadlessCommand } from "../apps/server/headless/main.ts";
 import type { handleToolCall, request } from "./mcp-server.ts";
-import { launchUi, runControlTakoUi } from "./testing/control-tako-ui.ts";
 import { fixtureSealingKeyFile, removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { nodeOnlyFolder } from "../apps/server/testing/engine-free-path.ts";
 import { hostTimeout } from "../apps/server/testing/host-timeout.ts";
@@ -106,7 +105,7 @@ export async function runControlTako(
   const [command = "help", ...args] = argv;
   if (command === "help" || command === "--help" || command === "-h") return HELP;
   if (command === "launch") throw new ControlTakoError("launch is available only from the executable CLI");
-  if (command === "ui") return runControlTakoUi(args);
+  if (command === "ui") return (await import("./testing/control-tako-ui.ts")).runControlTakoUi(args);
   return runHeadlessCommand(argv, {
     env: dependencies.env ?? process.env,
     ...(dependencies.callTool ? { callTool: dependencies.callTool } : {}),
@@ -486,7 +485,7 @@ async function main() {
   const command = process.argv[2] ?? "help";
   if (command === "ui" && process.argv[3] === "launch") {
     requireForegroundTerminal("ui launch");
-    await launchUi(process.argv.slice(4));
+    await (await import("./testing/control-tako-ui.ts")).launchUi(process.argv.slice(4));
     return;
   }
   if (command === "launch") {
