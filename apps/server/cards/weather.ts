@@ -114,7 +114,7 @@ const metPosition = ({ lat, lon }: Position): string[][] => [["lat", lat.toFixed
 
 export async function fillWeather(asked: WeatherAsked, help: FillHelp): Promise<WeatherCard> {
   const { place: askedFor, timeZone, sentAt } = asked;
-  const found = await findPlace(help, askedFor, hoursFromUtc(offsetIn(timeZone, sentAt)));
+  const found = await findPlace(help, askedFor, hoursFromUtc(offsetIn(timeZone, sentAt)), "en");
   if (!found) throw new CardRefusal(`place: "${askedFor}" was not found where the clock runs on ${timeZone}. Name the town with its country and give that town's own time_zone, or answer in text.`);
   const position = metPosition(found.position);
   const url = new URL(FORECAST);
