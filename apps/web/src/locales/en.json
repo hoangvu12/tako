@@ -7851,7 +7851,7 @@
   "voice.every.words.remove": "Remove {word}",
   "voice.every.words.full": "That's {count} words, the most Tako keeps. Remove one to add another.",
   "voice.every.words.long": "A name or word can be {count} letters at most.",
-  "voice.every.words.deepgramCost": "Deepgram charges {price} more a minute for dictation with words.",
+  "voice.every.words.deepgramCost": "Adds {price} a minute to Deepgram dictation.",
   "voice.every.noEffect.calls": "No effect on {service} calls.",
   "voice.every.noEffect.dictation": "No effect on {service} dictation.",
   "voice.every.noEffect.localCalls": "No effect on calls with the voice on this computer.",

@@ -319,7 +319,7 @@ describe("the settings for every service", () => {
     await press(row().querySelector("[data-voice-words-edit]")!);
     await type(row().querySelector<HTMLInputElement>("[data-voice-words-box] input")!, "Marlow");
     await press(row().querySelector("[data-voice-words-edit]")!);
-    expect(says(row())).toBe("Names and words to get right. Deepgram charges $0.0013 more a minute for dictation with words.");
+    expect(says(row())).toBe("Names and words to get right. Adds $0.0013 a minute to Deepgram dictation.");
     await choose("voice-dictation", "OpenAI");
     expect(says(row())).toBe("Names and words to get right.");
   });

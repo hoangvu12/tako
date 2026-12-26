@@ -94,6 +94,7 @@ const DEEPGRAM_ANSWERS_WITH = [
 ].map(([provider, id, name]) => ({ provider, id, name }));
 const deepgramNoLongerLists = new Set<string>();
 const deepgramModelList = createServer((req, res) => {
+  if (req.url === "/v1/auth/token") return answer(res, 200, {});
   if (req.url !== "/v1/agent/settings/think/models") return answer(res, 404, {});
   answer(res, 200, { models: DEEPGRAM_ANSWERS_WITH.filter(({ id }) => !deepgramNoLongerLists.has(id)) });
 });
@@ -870,12 +871,13 @@ try {
       ["deepgram, dictation not in use", "deepgram, as saved"], ["deepgram, as saved", "deepgram, answering list open"], ["deepgram, as saved", "deepgram, another model picked"],
       ["deepgram, as saved", "deepgram, saved model dropped"], ["deepgram, as saved", "deepgram, picked again"],
       ["voice page, no words", "voice page, Deepgram in use"], ["voice page, Deepgram in use", "voice page, words being filled in", true],
-      ["voice page, Grok in use", "voice page, OpenAI in use"], ["voice page, Grok in use", "voice page, Deepgram in use, three services"],
+      ["voice page, Grok in use", "voice page, Deepgram in use, three services"],
       ["gemini, not in use", "gemini, in use"], ["gemini, in use", "gemini, list not read"], ["gemini, in use", "gemini, list read again"],
       ["elevenlabs, key saved", "elevenlabs, Tako's agent in use"], ["elevenlabs, Tako's agent in use", "elevenlabs, own agent in use"],
     ];
     const moves: Record<string, unknown> = {};
     report.optionsMoves = moves;
+    report.optionsMovesWhereANoteTakesASecondLine = { "voice page, Grok in use -> voice page, OpenAI in use": moved("voice page, Grok in use", "voice page, OpenAI in use") };
     for (const [from, to, underTheWordsBox] of pairs) {
       const compared = Object.keys(optionsPlaces[from]!).filter((what) => what in optionsPlaces[to]!).length;
       moves[`${from} -> ${to}`] = { compared, moved: moved(from, to, underTheWordsBox) };
