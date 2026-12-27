@@ -1,6 +1,6 @@
 import type { WireMessage } from "../../../packages/shared/wire.ts";
 import { questionTheyConfirmed, readOutsideContent, typedHere } from "../memory-trust.ts";
-import type { Routine, RoutineRun } from "../routines.ts";
+import type { RoutineRun } from "../routines.ts";
 import { TAKO_SCRIPT_TOOL } from "../drivers/agents-script-tool.ts";
 import type { AroundTheStep, DecidingTurn } from "./decide.ts";
 
@@ -9,7 +9,7 @@ const isScript = (name = "") => name.endsWith(TAKO_SCRIPT_TOOL);
 export interface AroundDeps {
   path(threadId: string): readonly WireMessage[];
   activeRun(threadId: string): Pick<RoutineRun, "routineId" | "triggerSource"> | null;
-  routine(id: string): Pick<Routine, "prompt"> | undefined;
+  savedInstructions(automationId: string): string | undefined;
   wordsPassedOn(turn: DecidingTurn): readonly { text: string }[];
   outsideDriven(threadId: string): boolean;
 }
@@ -18,7 +18,7 @@ export function createAroundTheStep(deps: AroundDeps): (turn: DecidingTurn) => A
   const whoAsked = (turn: DecidingTurn): Omit<AroundTheStep, "readOutsideTextSincePersonWrote"> => {
     const run = deps.activeRun(turn.threadId);
     if (run) {
-      const task = deps.routine(run.routineId)?.prompt;
+      const task = deps.savedInstructions(run.routineId);
       return { startedBy: run.triggerSource === "webhook" ? "outside event" : "routine", personWordsOldestFirst: task ? [task] : [] };
     }
     const path = deps.path(turn.threadId), { words, newestIsTheirs } = typedHere(path);

@@ -3635,7 +3635,7 @@ const permissions = createDecide({
   reviewer: sideJobs.permissionReviewer,
   around: createAroundTheStep({
     path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
-    routine: (id) => routines?.listRoutines().find((routine) => routine.id === id),
+    savedInstructions: (id) => routines?.listRoutines().find((routine) => routine.id === id)?.prompt ?? webhooks.instructions(id),
     wordsPassedOn: ({ threadId, generation = "", handoffId }) => personWordsFor({ threadId, generation, handoffId: handoffId ?? coordinator.active().find((node) => node.threadId === threadId && node.status === "running")?.id }, passOnToFollowUp),
   }),
   rows: (threadId) => store.activePath(threadId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),

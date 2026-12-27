@@ -6,7 +6,7 @@ import { createAroundTheStep } from "./around-the-step.ts";
 const typed = (text: string, more: Partial<WireMessage> = {}) => ({ id: text, role: "user", kind: "text", at: 1, text, ...more }) as WireMessage;
 const TURN = { bot: { id: "b1", name: "Scout" }, threadId: "t1", level: "auto" } as const;
 const around = (path: WireMessage[], passedOn: { text: string }[] = []) =>
-  createAroundTheStep({ path: () => path, activeRun: () => null, routine: () => undefined, wordsPassedOn: () => passedOn, outsideDriven: () => false })(TURN);
+  createAroundTheStep({ path: () => path, activeRun: () => null, savedInstructions: () => undefined, wordsPassedOn: () => passedOn, outsideDriven: () => false })(TURN);
 
 it("tells the second AI what the person typed in this chat, oldest first, and nothing others wrote", () => {
   expect(around([
