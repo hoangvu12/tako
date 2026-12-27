@@ -10,6 +10,7 @@ import { shopping } from "../../../packages/shared/cards/shopping";
 import { CARD_SAMPLES } from "./cards";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
 import { ANSWERED_LOOK_SCENARIOS } from "./answered-looks";
+import { PERMISSION_LOOK_SCENARIOS } from "./permission-looks";
 import { CONNECT_CARD_SCENARIOS } from "./connect-card-samples";
 import { tripsCard } from "./design-samples";
 import { DRAFT_SCENARIOS } from "./draft-samples";
@@ -417,4 +418,4 @@ const CARD_SCENARIOS = CARD_SAMPLES.map(({ kind, cards }): GalleryScenario => ({
   ],
 }));
 
-export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...JOB_OFFER_SCENARIOS, ...ADVANCED_SCENARIOS, ...CONNECT_CARD_SCENARIOS, ...ANSWERED_LOOK_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));
+export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...JOB_OFFER_SCENARIOS, ...ADVANCED_SCENARIOS, ...CONNECT_CARD_SCENARIOS, ...ANSWERED_LOOK_SCENARIOS, ...PERMISSION_LOOK_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));

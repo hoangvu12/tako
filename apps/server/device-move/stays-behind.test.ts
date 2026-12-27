@@ -10,12 +10,12 @@ const FRESH = {
 
 it("counts no settings of the person's own on a main bot nobody changed", () => {
   expect(hasOwnSettings(FRESH, null, {})).toBe(false);
-  expect(hasOwnSettings({ ...FRESH, readsOtherChats: true, alwaysAllow: [] }, null, {})).toBe(false);
+  expect(hasOwnSettings({ ...FRESH, readsOtherChats: true }, null, {})).toBe(false);
 });
 
 it.each([
   { readsOtherChats: false }, { limitMode: "ask" }, { notifications: false }, { memoryEnabled: false }, { composio: false }, { voiceNotes: false },
-  { xResearch: true }, { fallback: [] }, { connectorTools: {} }, { cacheKeepWarm: false }, { alwaysAllow: ["Bash"] },
+  { xResearch: true }, { fallback: [] }, { connectorTools: {} }, { cacheKeepWarm: false },
   { approvalMode: "ask" }, { section: "Garden" }, { pinned: true },
 ] as Array<Partial<BotRecord>>)("counts %o as a setting of the person's own", (setting) => {
   expect(hasOwnSettings({ ...FRESH, ...setting }, null, {})).toBe(true);

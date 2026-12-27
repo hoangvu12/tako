@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,16 +11,19 @@ import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "tako-second-ai-")), answers = join(folder, "answers.json"), checks = join(folder, "checks.jsonl");
-const secondAi = (decision: "allow" | "ask", why: string) => writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why, rule: null }) }));
+const secondAi = (decision: "allow" | "ask", why: string, rule: string | null = null) => writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why, rule }) }));
 const questions = () => existsSync(checks) ? readFileSync(checks, "utf8").trim().split("\n").filter((line) => line.includes("personWords")) : [];
+const owner = randomBytes(32).toString("base64url"), realFetch = globalThis.fetch;
 const sockets: Socket[] = [], mounts: McpConnection[] = [];
 let fixture: VerificationServer;
 
 beforeAll(async () => {
   secondAi("ask", "Nobody asked for this.");
-  fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
+  globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
+  fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner });
 }, 60_000);
 afterAll(async () => {
+  globalThis.fetch = realFetch;
   for (const socket of sockets) socket.destroy();
   await Promise.all(mounts.map((mount) => mount.close()));
   await fixture?.close();
@@ -50,7 +53,7 @@ async function turnOf(approvalMode: string, more: Record<string, unknown> = {}) 
       await expect.poll(async () => (await cards()).some((card) => !card.answered), { timeout: 15_000 }).toBe(true);
       return (await cards()).find((card) => !card.answered);
     },
-    respond: (requestId: string, behavior: "allow" | "deny") => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior }),
+    respond: (requestId: string, behavior: "allow" | "deny", more: { saveRule?: true } = {}) => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior, ...more }),
     engineAsks: async (tool: string, input: Record<string, unknown>) => {
       const socket = connect(dump.askSocket);
       sockets.push(socket);
@@ -290,4 +293,25 @@ it("logs a command's card that is shown without the second AI, after the person'
   expect(questions()).toHaveLength(before);
   await expect.poll(async () => (await rows()).filter((row: any) => row.requestId === again.requestId), { timeout: 5_000 })
     .toMatchObject([{ decision: "card-shown", source: "no-grant", tool: "Bash" }]);
+}, 60_000);
+
+it("saves the rule the second AI offers on Always allow, shows it to the next check, and takes it back on Undo", async () => {
+  const RULE = "Deleting old logs needs no question.";
+  const turn = await turnOf("auto");
+  secondAi("ask", "Nobody asked to delete these.", RULE);
+  const first = await turn.engineAsks("Bash", { command: "rm -r logs/2025" }), card = await turn.waiting();
+  expect(card).toMatchObject({ stoppedBy: "second-ai", ruleOffer: RULE });
+  await turn.respond(card.requestId, "allow", { saveRule: true });
+  expect(await first.answer).toMatchObject({ behavior: "allow" });
+  expect((await turn.cards())[0].ruleSaved).toEqual({ rule: RULE });
+  expect((await api("GET", "/api/config")).permissions.rules).toEqual({ askFirst: [], neverAsk: [RULE] });
+
+  secondAi("allow", "Your rule covers it.");
+  await (await turn.engineAsks("Bash", { command: "rm -r logs/2024" })).answer;
+  expect(questions().at(-1)).toContain(RULE);
+
+  expect((await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false })).rules.neverAsk).toEqual([]);
+  expect((await turn.cards())[0].ruleSaved).toEqual({ rule: RULE, undone: true });
+  await (await turn.engineAsks("Bash", { command: "rm -r logs/2023" })).answer;
+  expect(questions().at(-1)).not.toContain(RULE);
 }, 60_000);

@@ -173,7 +173,6 @@ it("recovers once on the same thread with its history and permissions, leaving t
     const task = after.tasks.find((entry: any) => entry.threadId === threadId);
     expect(task).toMatchObject({ modelSelection: backup, busy: false });
     expect(task.approvalMode).toBe(beforeTask.approvalMode);
-    expect(task.alwaysAllow).toEqual(beforeTask.alwaysAllow);
     expect(after.modelSelection).toEqual(primary);
     expect(after.approvalMode).toBe(before.approvalMode);
     expect(after.tasks.find((entry: any) => entry.threadId === sibling.threadId).modelSelection).toEqual(primary);

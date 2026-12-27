@@ -1,7 +1,6 @@
 import type { LineVia, ResolvedSender } from "../../../packages/shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { resolvePeerComms } from "../peer-approval.ts";
 import { connectedOnly } from "../default-model-selection.ts";
 import { createQuotaSwitch, type QuotaRequest, type QuotaSwitchDeps } from "../quota-switch.ts";
 import type { BotRecord, Message } from "../store.ts";
@@ -42,7 +41,7 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
 
   async function harnessCardOutcome(threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", message: unknown, always = false): Promise<string | undefined> {
     if (!store.messagesFor(threadId).some(candidate => candidate.card?.requestId === requestId)) return undefined;
-    if (resolvePeerComms(requestId, behavior) || resolveYourComputerAsk(requestId, behavior, always) || deps.ownCards(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
+    if (resolveYourComputerAsk(requestId, behavior, always) || deps.ownCards(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
     return await quotaSwitch.answer(threadId, requestId, behavior, message) ?? undefined;
   }
 

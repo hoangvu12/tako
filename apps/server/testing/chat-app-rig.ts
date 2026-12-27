@@ -43,7 +43,7 @@ export function chatAppRig(options: { env: NodeJS.ProcessEnv; hostDeps?: Partial
     store.patchMessage(threadId, row.id, { card: { ...row.card!, answered: behavior, ...(message ? { answeredText: message } : {}) } });
   };
   const emailCards = createEmailCards({
-    store, dataDir, outboundCounts: { record: () => {} } as never, cannotStartNow: () => false, startTurn: async () => {},
+    store, dataDir, cannotStartNow: () => false, startTurn: async () => {},
     send: async (email) => { emailsSent.push(email); return state.mail; },
   });
   const askCards = createAskCards({

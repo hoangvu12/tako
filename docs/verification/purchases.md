@@ -5,9 +5,12 @@ A purchase (an order, a booking, a subscription, a payment, money sent) waits on
 connected app, its browser or a computer. At Full access the browser and the
 computer press Pay without asking. An app call that buys is refused until the
 person confirmed a `confirm_purchase` summary in that conversation, which lets
-one such call through. An email a bot sends through Gmail, Outlook or a mailbox connected by address and password shows
-as a **Send this email?** card with its recipients, subject and whole text, which
-the person can edit before **Send email**.
+one such call through. Below Full access an email a bot sends through Gmail,
+Outlook or a mailbox connected by address and password shows as a **Send this
+email?** card with its recipients, subject and whole text, which the person can
+edit before **Send email**; on Auto the second AI may let it through when a Never
+ask rule covers it or the person gave the exact words and who gets them. At Full
+access it goes out.
 
 ## Run
 
@@ -54,13 +57,11 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
   message, and still posts the card as a record.
 - `apps/server/outbound-hold.test.ts`: an app tool that buys is refused, with no card,
   until the person confirmed an order summary in that conversation, at Full
-  access and under a daily allowance; one confirmation (or a recorded "without
+  access and when the second AI would allow it; one confirmation (or a recorded "without
   asking" one) lets exactly one such call through within ten minutes, a
   cancelled one none; an email from the person's own mailbox waits on the same
-  review card, named by its address, and goes out as edited; an email at Full access with no
-  sending rule waits on its review card, and goes out as the person edited it;
-  edits with an address that is not one send nothing; a daily allowance the
-  person set still sends on its own.
+  review card below Full access, named by its address, and goes out as edited;
+  at Full access an email and a 26th send in a row go out with no card.
 - `apps/web/src/components/ReviewCards.dom.test.ts`: the cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same
   chat): the whole order with Cancel and Confirm purchase and no Always allow;

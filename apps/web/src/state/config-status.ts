@@ -93,6 +93,7 @@ export interface ConfigStatus {
   spokenProgress?: import("../../../../packages/shared/spoken-progress").SpokenProgress;
   /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
   voiceInput?: import("../../../../packages/shared/voice-input-sync").SyncedVoiceInput | null;
+  permissions?: { rules: import("../../../../packages/shared/permission-rules").PermissionRules };
   /** Opt-in flags. Absent means off. */
   features?: { skillAuthoring: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; };
   /** First-run progress: whether the welcome tour was finished and which
@@ -158,6 +159,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
     references: frame.references,
+    permissions: frame.permissions,
     defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };

@@ -31,6 +31,7 @@ export const KEEP_PHRASES: readonly string[] = [
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
   "1Password", "Harrow Studio", "“Shop”", "“Use computer”", "“All computers”", "Google Meet", "Microsoft Teams",
   "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
+  "apply with Auto", "Never ask rules", "Ask first rule",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */
@@ -76,7 +77,7 @@ export function brandCase(text: string): string {
 /** the pieces the app fills into the middle of another line ("on a live call from {device}", "your {list}", "turn {name} {state}");
  * they stay lowercase so the line around them reads as one sentence. Everything else starts with a capital. */
 const FRAGMENT_KEYS = new RegExp(`^(${[
-  "chat\\.line\\.(skills?Named|skillsCounted|everyBot)", "appSkills\\.folder",
+  "chat\\.line\\.(skills?Named|skillsCounted|everyBot)", "appSkills\\.folder", "permCard\\.askFirstRule",
   "approval\\.voice\\.action\\w+", "helperIntro\\.followup\\.(botsNone|botOne|bots|routinesNone|routineOne|routines|more)",
   "call\\.live\\.device\\.\\w+", "mcp\\.state\\.(on|off)",
   "mobile\\.connection\\.your(Cloud|Computer)", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",

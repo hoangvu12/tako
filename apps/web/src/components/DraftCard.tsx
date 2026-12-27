@@ -8,9 +8,9 @@ import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import { formatAppBytes } from "./app/AppChrome";
 import { Unasked } from "./AnsweredBar";
+import { PausedByRule, WaitsUntil } from "./PermissionCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
 import { appLogo } from "./connect-apps/logos";
-import { EmailApprovalMenu } from "./EmailApprovalMenu";
 import type { Pending } from "./PendingApproval";
 import { draftEdits, draftKey, draftOf, EmailProblemLine, messageDraftEdits, messageDraftOf, sendOutcome, useEmailDraft, type EmailDraft } from "./ReviewCards";
 
@@ -145,10 +145,11 @@ export function DraftCard({ pending, threadId, bot, tag }: { pending: Pending; t
   const title = t(email ? "emailReview.title" : messageReview!.post ? "messageReview.postTitle" : "messageReview.title");
   return (
     <div role="group" aria-label={title} data-ask-card="draft" className={cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
-      <CardTitlebar icon={<AppMark card={card} />} label={appName(card)} trailing={waits && bot ? <EmailApprovalMenu bot={bot} /> : undefined} />
+      <CardTitlebar icon={<AppMark card={card} />} label={appName(card)} trailing={card.waitsUntil ? <WaitsUntil at={card.waitsUntil} /> : undefined} />
       <div className="px-4 pt-2">
         {!(draft && email && !email.reply) && <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{placeOf(card)}</p>}
         {notesOf(card)}
+        {card.askFirstRule && <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary"><PausedByRule rule={card.askFirstRule} /></p>}
         {draft && email && <EmailAddressFields email={email} draft={draft} setDraft={setDraft} />}
       </div>
       <div aria-hidden="true" className="mx-4 mt-2 h-px bg-edge" />

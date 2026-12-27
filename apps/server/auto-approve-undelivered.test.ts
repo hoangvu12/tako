@@ -5,8 +5,6 @@ import { undeliveredApprovalTool } from "./auto-approve.ts";
 describe("undeliveredApprovalTool", () => {
   it("names the grant the provider refused", () => {
     expect(undeliveredApprovalTool("rejected", "full-access")).toEqual({ name: "The provider rejected this action despite “Just do it”.", ok: false });
-    expect(undeliveredApprovalTool("rejected", "command-allowlist")).toEqual({ name: "The provider rejected this action despite the saved command permission.", ok: false });
-    expect(undeliveredApprovalTool("rejected", "tool-allowlist")).toEqual({ name: "The provider rejected this action despite the saved tool permission.", ok: false });
     expect(undeliveredApprovalTool("rejected", "second-ai").name).toBe("The provider rejected this action despite the second AI’s yes.");
   });
 

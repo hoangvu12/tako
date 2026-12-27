@@ -28,7 +28,6 @@ export function restoredWorkspaceConfig(portable: unknown, destination: unknown)
 
 export function excludedWorkspaceAuthPath(path: string): boolean {
   if (inSecretFolder(path)) return true;
-  if (/^command-allowlist\.json(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   if (/^mcp-oauth\.json(?:\.key)?(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Pasted app tokens and native sign-ins, and their key, stay with the installation that connected them.
   if (/^(?:app-tokens\.json\.enc|app-tokens-key)(?:$|\.unreadable-\d+$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;

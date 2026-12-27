@@ -36,7 +36,7 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
   const nodes = new Map<string, HandoffView>();
   const node = (over: Partial<HandoffView>): HandoffView => {
     const made = { id: "as_1", rootId: "root", parentId: "root", threadId: "work", botId: "dachs", job: true, requester: { kind: "bot_turn", botId: "fuchs", threadId: "inbox" }, text: "Fix it", createdAt: 1_000,
-      status: "waiting", result: "", reported: false, executions: 1, approvalGranted: false, kind: "work", restarts: 0, mode: "work", reply: "resume", ...over } as HandoffView;
+      status: "waiting", result: "", reported: false, executions: 1, kind: "work", restarts: 0, mode: "work", reply: "resume", ...over } as HandoffView;
     nodes.set(made.id, made);
     return made;
   };

@@ -24,7 +24,7 @@ export interface JobFilesDeps {
   fetch(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">;
 }
 
-export const nameOfFile = (file: BotAttachment): string => ("name" in file && file.name) || basename(file.path);
+const nameOfFile = (file: BotAttachment): string => ("name" in file && file.name) || basename(file.path);
 export const jobFile = (file: BotAttachment): JobFile => ({ stored: basename(file.path), name: nameOfFile(file), ...(file.kind === "image" ? { image: true } : {}) });
 
 const shownFiles = (row: Message): ShownFile[] => (row.attachments ?? []).filter((file) => file.kind !== "audio");

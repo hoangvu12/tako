@@ -196,7 +196,7 @@ export class Runtime {
       reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.files ? { files: req.files } : {}), ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
-      ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}), ...(req.approved !== undefined ? { approved: req.approved } : {}),
+      ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}),
       version: 1,
     };
     if (!parent) node.rootId = node.id;

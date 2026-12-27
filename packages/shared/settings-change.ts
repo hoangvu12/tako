@@ -1,8 +1,6 @@
 import { appSetting, type AppSetting, type SettingLabel } from "./app-settings-list.ts";
 import { onlyComputer } from "./computers.ts";
 
-export const SETTINGS_ALLOW_KEY = "tako:settings";
-
 export interface SettingChange {
   setting: string;
   owner?: { id: string; name: string };

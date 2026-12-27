@@ -35,7 +35,7 @@ const setting = (rows: SettingChange[], card: Partial<OptionCardData> = {}): Par
 });
 const purchase = (card: Partial<OptionCardData>): Partial<OptionCardData> => ({ title: "Confirm purchase", tool: "confirm_purchase", purchase: ORDER, ...card });
 const command = (card: Partial<OptionCardData>): Partial<OptionCardData> => ({
-  title: "Run a command", subtitle: "pnpm test --filter payouts", tool: "Bash", commandAllowlist: { command: "pnpm test --filter payouts", cwd: "/home/alex/projects/payouts", providerInstanceId: "claude" }, ...card,
+  title: "Run a command", subtitle: "pnpm test --filter payouts", tool: "Bash", exactCommand: { command: "pnpm test --filter payouts", cwd: "/home/alex/projects/payouts" }, ...card,
 });
 const notion = (card: Partial<OptionCardData>): Partial<OptionCardData> => ({
   title: "Approval needed", tool: "notion/create_page", actionKind: "app-change", appAction: { app: "Notion", action: "Create page", target: "Launch plan" },
@@ -111,11 +111,10 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
     id: "step", title: "A command, file change or web step that asked: allowed once, denied, ran out",
     messages: () => chat("step", "Run the payouts tests.", [
       command({ answered: "allow" }),
-      command({ answered: "allow", allowedFor: "always" }),
       command({ answered: "allow", allowedFor: "session" }),
       command({ answered: "deny" }),
       command({ answered: "deny", dismissed: true, expired: true }),
-      { title: "Desk PC", subtitle: "git pull --ff-only", tool: RUN_COMMAND_TOOL, answered: "allow", commandAllowlist: { command: "git pull --ff-only", cwd: "C:\\Users\\alex\\projects\\payouts", providerInstanceId: "claude" } },
+      { title: "Desk PC", subtitle: "git pull --ff-only", tool: RUN_COMMAND_TOOL, answered: "allow", exactCommand: { command: "git pull --ff-only", cwd: "C:\\Users\\alex\\projects\\payouts" } },
       { title: "Write a file", subtitle: "/home/alex/projects/payouts/report.md", tool: "Write", answered: "allow" },
       { title: "Fetch a web page", subtitle: "https://status.example.com/payouts", tool: "WebFetch", answered: "deny" },
     ]),

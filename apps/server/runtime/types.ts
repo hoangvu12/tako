@@ -183,8 +183,6 @@ export interface Assignment {
   carrying?: string[];
   helpers?: Helper[];
   changes?: Change[];
-  /** A peer-review card allowed this before it was sent. */
-  approved?: boolean;
   version: 1;
 }
 
@@ -244,7 +242,6 @@ export interface EnqueueRequest {
   levels: { own: Level; chief?: Level };
   /** The assignee's engine, for the level cap. */
   driverKind?: string;
-  approved?: boolean;
 }
 
 export type EnqueueResult =

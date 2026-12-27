@@ -3,7 +3,6 @@ import { isVoiceSpeed, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voi
 import { callVoicesSchema } from "../voice/config.ts";
 import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
-import { normalizeOutboundPolicy, reviewsEmail } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { allowsMoreComputers, onlyComputer } from "../../../packages/shared/computers.ts";
@@ -20,9 +19,7 @@ import type { ProviderRegistry } from "../harness/registry.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
-import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
-import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
+import { pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
 import { mainBotRefusal } from "./main-bot.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
@@ -230,19 +227,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           if (!scopes) return json(res, 400, { error: "connectorScopes must be { apps: { <toolkit>: read | write } } or null" });
           patch.connectorScopes = scopes;
         }
-      }
-      if ((body.outbound !== undefined || body.emailReview !== undefined) && !madeByPerson(auth, deps.desktopManaged) && !fromBrowser(req)) {
-        return json(res, 403, { error: "Only the person changes how a bot sends, in the app or on a paired device, under the bot's Permissions." });
-      }
-      if (body.emailReview !== undefined) {
-        if (typeof body.emailReview !== "boolean") return json(res, 400, { error: "emailReview must be true or false" });
-        patch.emailReview = body.emailReview;
-      }
-      if (body.outbound !== undefined) {
-        const policy = normalizeOutboundPolicy(body.outbound);
-        if (!policy) return json(res, 400, { error: "outbound must be { policy: ask | allow, dailyCap: 1..1000 }" });
-        patch.outbound = policy;
-        if (existingBot && patch.emailReview === undefined) patch.emailReview = reviewsEmail(existingBot);
       }
       if (body.composio !== undefined) {
         if (typeof body.composio !== "boolean") return json(res, 400, { error: "composio must be true or false" });
@@ -493,12 +477,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           return json(res, 400, { error: "Every thread's provider must support this approval level" });
         }
       }
-      if (body.approvePeerComms !== undefined) {
-        if (typeof body.approvePeerComms !== "boolean") {
-          return json(res, 400, { error: "approvePeerComms must be true or false" });
-        }
-        patch.approvePeerComms = body.approvePeerComms;
-      }
       // null: every bot; an array (even empty) is the explicit wiring. Narrowing is free;
       // widening needs acknowledgePeerScope, since any loopback caller (a bot with Bash) gets admin.
       if (body.peers !== undefined) {
@@ -522,13 +500,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           });
         }
         patch.peers = nextPeers;
-      }
-      if (body.alwaysAllow !== undefined) {
-        if (!Array.isArray(body.alwaysAllow) || body.alwaysAllow.some((t: unknown) => typeof t !== "string")) {
-          return json(res, 400, { error: "alwaysAllow must be a list of tool keys" });
-        }
-        if (body.alwaysAllow.includes(SETTINGS_ALLOW_KEY) && !existingBot?.alwaysAllow?.includes(SETTINGS_ALLOW_KEY) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS });
-        patch.alwaysAllow = [...new Set(body.alwaysAllow as string[])].slice(0, 200);
       }
       if (existingBot && requestedComputer !== undefined && destinationOf(requestedComputer) !== undefined) {
         const askedInThread = auth.kind === "loopback" ? auth.askedInThread : undefined;

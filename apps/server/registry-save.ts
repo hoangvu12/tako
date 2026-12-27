@@ -43,7 +43,7 @@ function restore(target: object, saved: object): void {
   Object.assign(target, saved);
 }
 
-const PERMISSION_FIELDS = ["approvalMode", "autoApprove", "alwaysAllow"] as const;
+const PERMISSION_FIELDS = ["approvalMode", "autoApprove"] as const;
 
 export const touchesPermissions = (patch: TaskPatch): boolean => PERMISSION_FIELDS.some((key) => Object.hasOwn(patch, key));
 
@@ -51,8 +51,6 @@ export const touchesPermissions = (patch: TaskPatch): boolean => PERMISSION_FIEL
 export function keptRevocation(before: ApprovalFields, after: ApprovalFields, patch: TaskPatch): TaskPatch | undefined {
   const fields = PERMISSION_FIELDS.filter((key) => Object.hasOwn(patch, key));
   if (!fields.length) return undefined;
-  const allowed = before.alwaysAllow ?? [];
   if (approvalModeWidens(approvalModeFor(before), approvalModeFor(after))) return undefined;
-  if ((after.alwaysAllow ?? []).some((key) => !allowed.includes(key))) return undefined;
   return structuredClone(Object.fromEntries(fields.map((key) => [key, patch[key]])));
 }

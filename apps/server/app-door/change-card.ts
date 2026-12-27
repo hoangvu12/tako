@@ -42,26 +42,26 @@ function appAction(call: AppCall, app: AppListing) {
     : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: call.app.effect === "read", destructive: call.app.effect === "delete" }, toolCallFacts(input));
 }
 
-export type RecordUnasked = (input: { threadId: string; call: AppCall; app: AppListing }) => void;
+export type RecordUnasked = (input: { threadId: string; call: AppCall; app: AppListing; underRule?: string }) => void;
 
 export function createUnaskedRecord({ store, language }: Pick<ChangeCardDeps, "store" | "language">): RecordUnasked {
-  return ({ threadId, call, app }) => {
+  return ({ threadId, call, app, underRule }) => {
     const spoken = language(threadId), messageReview = messageReviewOf([call]);
     store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(messageReview ? { messageReview } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(messageReview ? { messageReview } : {}), ...(underRule ? { underRule } : {}) },
     });
   };
 }
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
   return async ({ bot, threadId, call, app, active, script, stopped, shown: cardShown }) => {
-    const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
+    const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: stopped?.rule?.waitsUntil ? stopped.rule.waitsUntil - Date.now() : holdMs });
     const spoken = language(threadId);
     const first = shownInput(call, spoken), subtitle = `${first}${script ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
     const card = store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held, ...stopped.rule } : {}) },
     });
     cardShown?.(card.id);
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };

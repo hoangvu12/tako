@@ -61,7 +61,7 @@ export const titledCard = (card: OptionCardData | undefined) => Boolean(card?.te
 export function allowLabel(card: OptionCardData | undefined): LocaleKey {
   if (card?.computer) return "approval.action.allowChat";
   if (card?.script) return "approval.action.allowScript";
-  return card?.settingsChange && !card.allowKey ? "ambient.allow" : "approval.action.allowOnce";
+  return card?.settingsChange ? "ambient.allow" : "approval.action.allowOnce";
 }
 
 export function approvalCardOutcome(card: OptionCardData): string | undefined {
@@ -237,7 +237,7 @@ export function SettledChangeEvent({ message, threadId }: { message: Message; th
   if (!showsSettledChange(card)) return null;
   const change = settledSettings(card);
   const settled = { threadId, requestId: card.requestId!, undone: card.undone === true };
-  if (change) return card.autoApplied ? <SettingsChangedLine change={change} {...settled} /> : <SettingsAnsweredBar change={change} {...settled} answer={card.allowedFor === "always" ? "always" : "allowed"} />;
+  if (change) return card.autoApplied ? <SettingsChangedLine change={change} {...settled} /> : <SettingsAnsweredBar change={change} {...settled} answer="allowed" />;
   if (card.teamSetupRequest?.deletion) return <DeletedBotBar name={card.teamSetupRequest.deletion.name} />;
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
@@ -285,8 +285,8 @@ export function ApprovalCard({
   const expired = card.expired === true || staleRoutineCard(card);
   if (settled || expired) {
     return card.settingsChange
-      ? <SettingsAnsweredBar change={card.settingsChange} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} answer={expired ? "expired" : settled !== "allow" ? "denied" : card.allowedFor === "always" ? "always" : "allowed"} />
-      : <AnsweredBar card={expired ? { ...card, expired: true } : card} botName={bot?.name ?? t("approval.someone")}
+      ? <SettingsAnsweredBar change={card.settingsChange} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} answer={expired ? "expired" : settled === "allow" ? "allowed" : "denied"} />
+      : <AnsweredBar card={expired ? { ...card, expired: true } : card} botName={bot?.name ?? t("approval.someone")} threadId={threadId}
           allowedWords={card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || titledCard(card) ? approvalCardOutcome(card) : undefined} />;
   }
   const isRoutineRequest = Boolean(card.routineRequest);

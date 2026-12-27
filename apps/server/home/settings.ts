@@ -23,7 +23,7 @@ const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED
   "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
 export const SHARED_SETTINGS = [
   "mainBotId",
-  "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "safetyFloor",
+  "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "safetyFloor", "permissions.rules",
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",

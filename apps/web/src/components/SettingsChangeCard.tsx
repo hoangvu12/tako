@@ -149,15 +149,15 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
   );
 }
 
-export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer }: Settled & { answer: "allowed" | "always" | "denied" | "expired" }) {
+export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer }: Settled & { answer: "allowed" | "denied" | "expired" }) {
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
   const said = changedSettingsWords(change, words);
-  const allowed = answer === "allowed" || answer === "always";
+  const allowed = answer === "allowed";
   return (
     <div data-settings-change="" className="flex w-full max-w-[560px] flex-col gap-1">
       <CardSettledRow icon={<SlidersHorizontal size={12} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
-        summary={`${t(answer === "always" ? "chat.bar.alwaysAllowed" : allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
+        summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
         action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} />
       {error && <div role="alert" className="px-4 text-[12px] leading-4 text-warning">{error}</div>}

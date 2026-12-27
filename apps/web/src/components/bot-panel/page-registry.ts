@@ -14,7 +14,7 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
 
 export type PageId =
   | "settings"
-  | "setup" | "model" | "instructions" | "approvals" | "always" | "routines"
+  | "setup" | "model" | "instructions" | "approvals" | "routines"
   | "memory"
   | "folder" | "android"
   | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks"
@@ -52,7 +52,6 @@ export const PAGES: Record<PageId, PageMeta> = {
   mcp: { title: "connectors.tab.mcp", home: "details" },
   tools: { title: "botPanel.ui.botAccessToolsTitle", home: "details" },
   webhooks: { title: "botPanel.page.webhooks", home: "details" },
-  always: { title: "botPanel.page.always", home: "details" },
   overview: { title: "botPanel.page.overview", home: "details" },
   prompt: { title: "botPanel.page.prompt", home: "details" },
   history: { title: "botPanel.page.history", home: "details" },

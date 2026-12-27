@@ -4,7 +4,7 @@
 import type { SkillSwitches } from "./app-skills.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
-import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
+import type { CardRuleField } from "./permission-rules.ts";
 import type { TurnDigest } from "./digest.ts";
 import type { CompactedField, TaskCompactionFields } from "./compaction.ts"; import type { WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "./bot-work.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
@@ -174,7 +174,6 @@ export interface WireTask extends TaskCompactionFields {
   followsBotModel?: boolean; /** This conversation's own backups, in order; absent: its bot's, empty: No backup. */ fallback?: Array<{ instanceId: string; model: string }>;
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
-  alwaysAllow?: string[];
   unread?: boolean;
   /** The newest message on screen the last time the person read this
    * conversation. The New divider goes after it. */
@@ -329,8 +328,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   autoApprove?: boolean;
   /** Canonical approval level. Missing resolves through autoApprove. */
   approvalMode?: ApprovalMode;
-  /** Tools this bot may always use without asking. */
-  alwaysAllow?: string[];
   /** Speak this bot's replies aloud as they settle, without being asked. */
   speakReplies?: boolean;
   /** How replies are shaped. Absent = "default". */
@@ -365,8 +362,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   pinnedMessageId?: string;
   /** The person's one Chief of Staff, who oversees and coordinates all their bots. */
   chiefOfStaff?: boolean;
-  /** Pause for human approval before this bot talks to a peer. */
-  approvePeerComms?: boolean;
   /** Bot ids this bot is allowed to contact. */
   peers?: string[];
   /** Whether this bot may use the workspace's connected apps. */
@@ -376,9 +371,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
    * none. Grants never travel in shareable exports. */
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
-  outbound?: { policy: "ask" | "allow"; dailyCap: number };
-  /** Whether each of this bot's emails waits for the person. Absent: they do, unless `outbound.policy` is "allow". */
-  emailReview?: boolean;
   /** Backups for a limited, signed-out or failing AI, in order. Absent: automatic; empty: No backup (patch null: automatic). */
   fallback?: Array<{ instanceId: string; model: string }>;
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and
@@ -686,7 +678,7 @@ export function nextOpenThread<T extends OpenThreadCandidate>(tasks: readonly T[
   return [listed, open, own].map((candidates) => orderedThreadList(candidates)[0]).find((task) => task !== undefined);
 }
 
-export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailCardField, MessageCardField, ScriptListCardField {
+export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailCardField, MessageCardField, ScriptListCardField, CardRuleField {
   /** calls: one per outbound call the card covers, in subtitle order. purchase: it buys, books, subscribes or moves money. */
   outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; declined?: true };
   /** @deprecated team memory is retired; only older messages carry this. */
@@ -723,16 +715,14 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   stopped?: boolean;
   /** Catalog key for held when it is one of the fixed notes. */
   heldCode?: string;
-  /** the narrow grant "always allow" remembers for a harness-native card. */
-  allowKey?: string;
   /** allowSession: the provider remembers an allow for its session; allowTask: the rest of the task's outside-content asks. */
   allowSession?: boolean; allowTask?: boolean;
-  /** The wider yes the person picked on this card: for good, for the engine's session, or for the rest of the task. Absent after a plain yes. */
-  allowedFor?: "always" | "session" | "task";
+  /** The wider yes the person picked on this card: for the engine's session, or for the rest of the task. Absent after a plain yes. */
+  allowedFor?: "session" | "task";
   /** The bot this card's action deleted, written once it is gone. */
   deletedBot?: { name: string };
-  /** Exact native command offered for an owner/admin to remember. */
-  commandAllowlist?: CommandAllowlistCandidate;
+  /** The whole command and its folder, as the engine named them. */
+  exactCommand?: { command: string; cwd: string };
   /** Local actions never share remembered grants with cloud/tool approvals. */
   /** The bot's change applied without a person (a change to the bot itself,
    * or Full access): clients show a one-line receipt with Undo instead of

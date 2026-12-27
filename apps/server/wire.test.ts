@@ -17,7 +17,6 @@ const fullTask: TaskRecord = {
   modelSelection: { instanceId: "claude", model: "m", effort: "high" },
   approvalMode: "ask",
   autoApprove: true,
-  alwaysAllow: ["tool"],
   unread: true,
   rewound: true,
   pinnedMessageId: "msg-1",
@@ -35,7 +34,7 @@ describe("shared wire model", () => {
   it("toWireTask emits exactly the WireTask key set and never the server-private fields", () => {
     const wire = toWireTask(fullTask, botModel);
     expect(Object.keys(wire).sort()).toEqual([
-      "activity", "alwaysAllow", "approvalMode", "archivedAt", "autoApprove",
+      "activity", "approvalMode", "archivedAt", "autoApprove",
       "busy", "closedBy", "createdAt", "cwd", "followsBotModel", "modelSelection", "openedBy",
       "pinnedMessageId", "projectId", "rewound", "routineRunId", "surface",
       "threadId", "title", "unread", "usage",

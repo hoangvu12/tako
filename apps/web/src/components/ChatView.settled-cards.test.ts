@@ -106,12 +106,12 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).toContain("Run a command");
   });
 
-  it("leaves a bar for a message a bot sent through an app without asking, which says so when opened", async () => {
+  it("leaves a bar for a message a bot sent through an app without asking, which opens to what went out", async () => {
     await draw(transcript([card("sent", { title: "Approval needed", subtitle: JSON.stringify({ channel: "#launch", text: "Kettles land Friday." }), options: [], requestId: "s1", requestType: "permission", tool: "slack/send_channel_message",
       actionKind: "app-send", appAction: { app: "Slack", action: "Send channel message", target: "#launch" }, answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]));
     expect(shown()).toContain("SlackSent · #launch");
     await press("Sent");
-    for (const part of ["Send channel message", "Kettles land Friday.", "Sent without asking first, as your rules allow"]) expect(shown()).toContain(part);
+    for (const part of ["Send channel message", "Kettles land Friday."]) expect(shown()).toContain(part);
   });
 
   it("says a setting a bot changed without asking in one grey line, which opens to old and new and takes it back with Undo", async () => {
@@ -163,9 +163,7 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).toContain("NotionExpired · Delete page: Roadmap");
   });
 
-  it("says how far a yes reached: once, for the session, or always", async () => {
-    await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "always" })]));
-    expect(shown()).toContain("CommandAlways allowed · ls ~/Desktop");
+  it("says how far a yes reached: for the session or for the task", async () => {
     await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "session" })]));
     expect(shown()).toContain("CommandAllowed for this session · ls ~/Desktop");
     await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "task" })]));
@@ -222,7 +220,7 @@ describe("a settled card in a simple chat", () => {
   });
 
   it("leaves a chat's own folder out of an opened command", async () => {
-    const ran = (cwd: string) => ({ ...permission, answered: "allow", commandAllowlist: { command: "ls ~/Desktop", cwd, providerInstanceId: "test" } });
+    const ran = (cwd: string) => ({ ...permission, answered: "allow", exactCommand: { command: "ls ~/Desktop", cwd } });
     await draw(transcript([card("ran", ran("/data/threads/a2e05e61-a85f-4f61-a695-72669b0811b3") as NonNullable<Message["card"]>)]));
     await press("Allowed once");
     expect(shown()).not.toContain("a2e05e61");
@@ -256,8 +254,6 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("askedSetting", { ...asked, answered: "allow", dismissed: true, settingsChange: { rows, byBotId: "pepper", applied: true } })]));
     expect(shown()).toContain(`SettingsAllowed · ${t("chat.line.settingChangedOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     expect(button("Undo")).toBeDefined();
-    await draw(transcript([card("askedSetting", { ...asked, answered: "allow", dismissed: true, allowedFor: "always", settingsChange: { rows, byBotId: "pepper", applied: true } })]));
-    expect(shown()).toContain(`SettingsAlways allowed · ${t("chat.line.settingChangedOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     await draw(transcript([card("askedSetting", { ...asked, answered: "deny", settingsChange: { rows, byBotId: "pepper" } })]));
     expect(shown()).toContain(`SettingsDenied · ${t("chat.line.settingChangeOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     expect(button("Undo")).toBeUndefined();

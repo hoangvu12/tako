@@ -681,20 +681,6 @@ describe("Runtime: host-named roots and request marks", () => {
     expect(fresh.rootId).toBe(fresh.id);
   });
 
-  it("copies approved onto the row and keeps it through the store", async () => {
-    const w = world();
-    const root = w.runtime.begin(beginReq({ id: "gen-2" }));
-    const marked = ok(w.runtime.enqueue(toBot("builder", root.id, undefined, { approved: true })));
-    expect(marked).toMatchObject({ approved: true });
-    expect(w.store.get(marked.id)).toMatchObject({ approved: true });
-    const plain = ok(w.runtime.enqueue(toBot("tester", root.id)));
-    expect(plain.approved).toBeUndefined();
-    expect("approved" in w.store.get(plain.id)!).toBe(false);
-    w.runtime.tick(); await flush();
-    expect(w.store.get(marked.id)).toMatchObject({ status: "completed", approved: true });
-    invariants(w);
-  });
-
   it("ends a root the host's watchdog stopped as stalled, any other failed root as a provider error", () => {
     const w = world();
     w.runtime.begin(beginReq({ id: "gen-3" }));

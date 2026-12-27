@@ -60,7 +60,7 @@ const KINDS: Record<string, Kind> = {
   "a form": { ask: { card: form } as never, path: /respond$/, answer: async () => {
     await type(TYPED); await press("Day"); await type("Monday"); await submit();
   } },
-  "an approval": { ask: { card: approval } as never, path: /respond$/, answer: () => press("Allow once") },
+  "an approval": { ask: { card: approval } as never, path: /respond$/, answer: () => press("Allow") },
 };
 const CHAT_KINDS: Record<string, Kind> = {
   ...KINDS,

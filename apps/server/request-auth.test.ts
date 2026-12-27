@@ -236,7 +236,7 @@ describe("scopes", () => {
   it("lets a bot's maker without the admin scope say who it is and how it looks, never what it may do or whom it directs", () => {
     const profile = { name: "Scout", title: "Trips", soul: "Plans trips.", color: "teal", avatarCrop: "square", voice: "alloy", modelSelection: { instanceId: "claude", model: "m" } };
     expect(adminOnlyBotSetting(profile)).toBeNull();
-    for (const field of ["approvalMode", "autoApprove", "alwaysAllow", "chiefOfStaff", "managedSections", "computer", "cwd", "peers", "approvePeerComms",
+    for (const field of ["approvalMode", "autoApprove", "chiefOfStaff", "managedSections", "computer", "cwd", "peers",
       "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "preset", "defaultBot", "installedPackage"]) {
       expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
     }
@@ -627,7 +627,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     ["POST", "/api/instances"], ["GET", "/api/instances"], ["POST", "/api/mcp-servers"],
     ["POST", "/api/keys/test"], ["GET", "/api/usage"], ["GET", "/api/decisions"],
     ["POST", "/api/settings/custom-domain"], ["POST", "/api/workspace-backup/export"],
-    ["POST", "/api/bots/bot-1/messages"], ["POST", "/api/bots/bot-1/respond"], ["POST", "/api/bots/bot-1/always-allow"],
+    ["POST", "/api/bots/bot-1/messages"], ["POST", "/api/bots/bot-1/respond"],
     ["POST", "/api/threads/thread-1/undo"], ["POST", "/api/routines"], ["GET", "/api/events"],
   ];
 

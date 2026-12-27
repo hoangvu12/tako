@@ -8,7 +8,6 @@ describe("parseBotProfilePatch (strict: the paired boundary)", () => {
       "autoApprove",
       "approvalMode",
       "autoReview",
-      "alwaysAllow",
       "computer",
       "cwd",
       "composio",

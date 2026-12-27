@@ -34,16 +34,13 @@ const showQuestion = () => show(createElement(PendingApprovalPanel, {
 }));
 const buttons = () => [...document.querySelectorAll("button")];
 
-it.each([
-  ["with nothing beside it", undefined, ["Deny", "Allow"]],
-  ["beside an answer for every later change", "tako:settings", ["Always allow settings", "Deny", "Allow once"]],
-])("says yes to a changed setting, which stays changed, %s", async (_what, allowKey, answers) => {
+it("says yes to a changed setting, which stays changed", async () => {
   const card = {
-    title: "Change Use computer", subtitle: "Use computer: Off to All computers", options: ["Allow once", "Deny"], requestId: "r2", requestType: "permission" as const, tool: "tako_action", allowKey,
+    title: "Change Use computer", subtitle: "Use computer: Off to All computers", options: ["Allow once", "Deny"], requestId: "r2", requestType: "permission" as const, tool: "tako_action",
     settingsChange: { rows: [{ setting: "computer", from: "off", to: undefined }], byBotId: "nova" },
   };
   await show(createElement(PendingApprovalActions, { pending: pendingApprovals([{ ...question(), card }])[0]!, bot: { id: "nova", name: "Nova" } as Bot, threadId: "t1", part: "primary", onCancelTurn: () => {} }));
-  expect(buttons().map((button) => button.textContent)).toEqual(answers);
+  expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Allow"]);
 });
 
 describe("the question whether a bot may use one of the person's computers", () => {

@@ -171,7 +171,7 @@ describe("MCP tool execution", () => {
         messages: [{
           id: "m1", at: 123, role: "bot", kind: "screen", png: "base64-pixels",
           tool: { name: "Browser", ok: false, spoken: "browser failed", setup: true, raw: "drop" },
-          card: { title: "Run command?", requestId: "secret-request", allowKey: "Bash:git", answered: false },
+          card: { title: "Run command?", requestId: "secret-request", answered: false },
         }],
         hasMore: true,
       };
@@ -183,7 +183,6 @@ describe("MCP tool execution", () => {
       tool: { name: "Browser", ok: false, spoken: "browser failed", setup: true },
     });
     expect(result.messages[0]).not.toHaveProperty("png");
-    expect(result.messages[0].card).not.toHaveProperty("allowKey");
     expect(result.messages[0].card).not.toHaveProperty("requestId");
     expect(result.hasMore).toBe(true);
   });
@@ -253,7 +252,7 @@ describe("MCP tool execution", () => {
           bot: {
             id: "bot-1", name: "Mira", threadId: "task-2",
             tasks: [{ threadId: "task-2", title: "Fresh", cwd: "/private/project" }],
-            messages: [{ png: "pixels", card: { allowKey: "Shell:rm" } }],
+            messages: [{ png: "pixels", card: { requestId: "r1" } }],
             resumeCursors: { codex: "session" },
           },
         };
@@ -371,8 +370,7 @@ describe("MCP tool execution", () => {
             name: "Mira",
             threadId: "task-1",
             tasks: [{ threadId: "task-1", cwd: "/secret/work", resumeCursors: { codex: "native-session" } }],
-            messages: [{ png: "pixels", card: { allowKey: "Bash:git" } }],
-            alwaysAllow: ["Bash:git"],
+            messages: [{ png: "pixels", card: { requestId: "r1" } }],
             resumeCursors: { codex: "native-session" },
           },
         };
@@ -553,12 +551,11 @@ describe("waiting on a conversation's job", () => {
 
   it("reads what the transcript shows: an open card, or a dispatch that failed after the last message", async () => {
     const card = server({ fleet: bot({ activity: "waiting-on-you" }),
-      tail: [{ id: "m1", at: 1, role: "bot", kind: "options", card: { title: "Approve?", requestId: "private", allowKey: "Bash:git" } }],
+      tail: [{ id: "m1", at: 1, role: "bot", kind: "options", card: { title: "Approve?", requestId: "private" } }],
       jobs: [{ state: "completed", version: "v1" }] });
     const waited: any = await handleToolCall("wait_for_conversation", { bot_id: "bot-1", timeout_seconds: 1 }, card.fetcher);
     expect(waited.status).toBe("needs-user");
     expect(waited.messages[0].card).not.toHaveProperty("requestId");
-    expect(waited.messages[0].card).not.toHaveProperty("allowKey");
     const failure = [
       { id: "u1", at: 1, role: "user", kind: "text", text: "Start" },
       { id: "e1", at: 2, role: "bot", kind: "activity", tool: { name: "error: provider failed to start", ok: false } },

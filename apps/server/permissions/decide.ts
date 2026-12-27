@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { sendDecline, sendKey, type SendDecline, type SendRow } from "../../../packages/shared/declined-sends.ts";
+import type { CardRuleField, PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { serverLine } from "../server-lines.ts";
 import type { PermissionReviewer } from "../side-jobs.ts";
@@ -16,6 +17,8 @@ export interface DecidingTurn {
   handoffId?: string;
   level: ApprovalMode;
   live?(): boolean;
+  /** How long the call that carries a card really waits for the person; null when the card waits until it is answered. */
+  cardWaitMs?: number | null;
 }
 
 export interface Step {
@@ -33,12 +36,14 @@ export interface Step {
 export interface StepCard {
   outcome: "card";
   held?: string;
+  rule?: StoppedRule;
   send: { key: string };
   allowed(): void;
   logged?: true;
 }
 
-export type StepDecision = { outcome: "level decides" } | { outcome: "go" } | { outcome: "refused"; text: string } | StepCard;
+export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
+export type StepDecision = { outcome: "level decides" } | { outcome: "go"; underRule?: string } | { outcome: "refused"; text: string } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "personWordsOldestFirst" | "botQuestionTheyConfirmed" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
@@ -48,6 +53,8 @@ export interface DecideDeps {
   reviewer(botId: string): PermissionReviewer | null;
   around(turn: DecidingTurn): AroundTheStep;
   rows(threadId: string): readonly AnsweredRow[];
+  rules(): PermissionRules;
+  now?(): number;
   language(threadId: string): string | undefined;
   log(row: Omit<DecisionRow, "at">): void;
   limitMs?: number;
@@ -56,6 +63,7 @@ export interface DecideDeps {
 const DECLINED_STEP = "Tako did not do this: the person already said no to this exact step in this chat. Do not try it again or do the same thing another way; tell them it was not done, unless they ask you for it again.";
 
 const STOPPED_STEP = "Tako did not do this: the turn was stopped.";
+export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
 const PRESSES: ReadonlySet<ActionKind> = new Set<ActionKind>(["browser-commit", "computer-commit"]);
 
 const placeOf = ({ target, account, identity, click }: Step) => ({ target, account, identity, click });
@@ -69,7 +77,7 @@ function declinedSince(rows: readonly AnsweredRow[], key: string) {
 export function createDecide(deps: DecideDeps) {
   const allowedInTurn = new Map<string, Set<string>>();
 
-  const decide: Decide = async ({ level, live = () => true, ...turn }, step) => {
+  const decide: Decide = async ({ level, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }, step) => {
     if (level !== "auto") return { outcome: "level decides" };
     const { asks, what } = ACTION_KINDS[step.kind];
     if (asks === "never") return { outcome: "go" };
@@ -81,7 +89,9 @@ export function createDecide(deps: DecideDeps) {
     allowedInTurn.set(threadId, allowed);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
-    const card = (held?: string): StepCard => ({ outcome: "card", ...(held ? { held } : {}), send: { key }, allowed: () => { if (!PRESSES.has(step.kind)) allowed.add(sameStep); } });
+    const around = deps.around({ level, ...turn });
+    const waits = around.startedBy === "person" || cardWaitMs === null ? {} : { waitsUntil: (deps.now ?? Date.now)() + Math.min(cardWaitMs, UNATTENDED_CARD_WAIT_MS) };
+    const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => { if (!PRESSES.has(step.kind)) allowed.add(sameStep); } });
     const refuse = (rule: string, text: string): StepDecision => {
       log("auto-denied", rule);
       return { outcome: "refused", text };
@@ -91,28 +101,38 @@ export function createDecide(deps: DecideDeps) {
     const before = decline();
     if (before === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (before === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
-    if (asks !== "checked") return card();
-    if (allowed.has(sameStep)) return { outcome: "go" };
+    const drafted = step.kind === "message";
+    if (asks !== "checked" && !drafted) return card();
+    if (!drafted && allowed.has(sameStep)) return { outcome: "go" };
 
+    const rules = deps.rules(), spoken = deps.language(threadId);
     const result = await checkStep(deps.reviewer(bot.id), {
-      ...deps.around({ level, ...turn }),
-      askFirstRules: [],
-      neverAskRules: [],
-      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}) },
+      ...around,
+      askFirstRules: rules.askFirst,
+      neverAskRules: rules.neverAsk,
+      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}) },
     }, deps.limitMs);
     if (!live()) return refuse("stopped", STOPPED_STEP);
     if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (result.outcome === "allow") {
-      if (!PRESSES.has(step.kind)) allowed.add(sameStep);
-      log("auto-approved", "allowed", result.why);
-      return { outcome: "go" };
+      if (!PRESSES.has(step.kind) && !drafted) allowed.add(sameStep);
+      log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
+      return { outcome: "go", ...(result.underRule ? { underRule: result.underRule } : {}) };
+    }
+    if (result.outcome === "ask" && result.askFirstRule) {
+      log("card-shown", "ask-first-rule", result.askFirstRule);
+      return { ...card(serverLine(spoken, "server.approval.yourRule", { rule: result.askFirstRule }), { stoppedBy: "your-rule", askFirstRule: result.askFirstRule }), logged: true };
+    }
+    if (drafted) {
+      log("card-shown", result.outcome === "ask" ? "draft" : result.cause, result.outcome === "ask" ? result.why : result.detail);
+      return card();
     }
     if (result.outcome === "ask") {
       log("card-shown", "stopped", result.why);
-      return { ...card(serverLine(deps.language(threadId), "server.approval.stopped", { why: result.why })), logged: true };
+      return { ...card(serverLine(spoken, "server.approval.stopped", { why: result.why }), { stoppedBy: "second-ai", ...(result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : {}) }), logged: true };
     }
     log("card-shown", result.cause, result.detail);
-    return { ...card(serverLine(deps.language(threadId), "server.approval.unchecked")), logged: true };
+    return { ...card(serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" }), logged: true };
   };
 
   const declined = ({ level, threadId }: Pick<DecidingTurn, "level" | "threadId">, step: Step): SendDecline | undefined =>

@@ -7,8 +7,7 @@ the provider's own permission modes, passed through, and a native tool request
 that reaches you is one the provider left for you. On Decide for me the
 provider asks Tako about each step, and Tako's second AI decides (see
 below). At the other levels Tako only answers from an explicit grant: Full
-Access, a saved exact command or MCP read-shaped tool, an app tool that only
-reads, or a bot reading its own files. In Full Access, Tako also applies its own configuration tools
+Access, an app tool that only reads, or a bot reading its own files. In Full Access, Tako also applies its own configuration tools
 without another approval.
 
 **A bot reading its own files never asks**, at any level: its standing
@@ -180,17 +179,6 @@ native session, so their driver keeps the allow for that bot, that exact tool
 and that exact server (as launched: a changed command, URL or credential is
 another server, and a bridge into a VM or a cloud desktop is new each turn) for the
 rest of the conversation, in memory until the server restarts.
-
-For a read-shaped tool from a configured custom MCP server, the card also
-offers **Always allow**. This is an explicit standing grant for that exact bot,
-provider instance, MCP server, tool name, and current server configuration. A
-different tool still asks; editing the server command, URL, headers, or
-credentials invalidates the grant. It is not offered for create/update/delete
-tools, computer control, a sandbox change, an unconfigured server, or a guest's
-turn. A custom MCP server controls its own tool names, so only remember tools
-from a server you trust. The grant applies to the bot's current and future
-conversations, including newly delegated work. Saved entries are visible and
-revocable in the bot's Access settings.
 
 The harness's own agents tools (coordinating teammates, threads, memory) never
 ask on Claude, Codex or API models: Tako authorizes each of those

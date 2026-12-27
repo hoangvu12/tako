@@ -1,0 +1,82 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { setLocale } from "@/lib/i18n";
+import { editRuleNext } from "@/lib/permission-card";
+import { BotEditorStore, initialState } from "@/state/store";
+import { typeInto } from "@/testing/type-into";
+import type { PermissionRules } from "../../../../packages/shared/permission-rules";
+import { PhoneRuleLists } from "../mobile/sheets/PermissionRuleLists";
+import { RuleLists } from "./PermissionRuleLists";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let saved: Array<Record<string, string>>;
+beforeEach(() => {
+  setLocale("en");
+  saved = [];
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+    if (String(input) === "/api/permission-rules") saved.push({ method: String(init?.method), ...JSON.parse(String(init?.body)) as Record<string, string> });
+    return Response.json({ ok: true, rules: { askFirst: [], neverAsk: [] } });
+  }));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); });
+
+const lists = [["desktop", RuleLists], ["phone", PhoneRuleLists]] as const;
+const show = (Lists: (typeof lists)[number][1], rules: PermissionRules) => act(async () => root.render(createElement(BotEditorStore, {
+  value: { state: { ...initialState, config: { ...initialState.config, permissions: { rules } } as typeof initialState.config }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
+  children: createElement(Lists),
+})));
+const list = (name: string) => document.querySelector(`[data-permission-rules="${name}"]`)!.closest("section")!;
+const button = (within: Element, label: string) => [...within.querySelectorAll("button")].find((one) => one.textContent === label || one.getAttribute("aria-label")?.startsWith(label))!;
+const press = (within: Element, label: string) => act(async () => { button(within, label).click(); });
+const type = (within: Element, words: string) => act(async () => { typeInto(within.querySelector("input")!, words); });
+
+it.each(lists)("starts with both lists empty, each with only Add rule (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: [], neverAsk: [] });
+  expect(list("askFirst").textContent).toMatch(/^(Rules)?Ask firstAdd rule$/u);
+  expect(list("neverAsk").textContent).toBe("Never askAdd rule");
+});
+
+it.each(lists)("adds a rule typed in place to its own list (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: ["Deleting things"], neverAsk: [] });
+  await press(list("neverAsk"), "Add rule");
+  await type(list("neverAsk"), "Replying to Sam");
+  await press(list("neverAsk"), "Save rule");
+  expect(saved).toEqual([{ method: "POST", list: "neverAsk", rule: "Replying to Sam" }]);
+});
+
+it.each(lists)("saves nothing when the cross is pressed (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: [], neverAsk: [] });
+  await press(list("askFirst"), "Add rule");
+  await type(list("askFirst"), "Paying");
+  await press(list("askFirst"), "Cancel");
+  expect(saved).toEqual([]);
+  expect(list("askFirst").querySelector("input")).toBeNull();
+});
+
+it.each(lists)("sends only the one rule it changes or removes, so a rule added on another device stays (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: ["Deleting things", "Paying"], neverAsk: [] });
+  await press(list("askFirst"), "Edit rule");
+  await type(list("askFirst"), "Deleting files");
+  await press(list("askFirst"), "Save rule");
+  await press(list("askFirst"), "Remove rule");
+  expect(saved).toEqual([{ method: "PATCH", list: "askFirst", from: "Deleting things", to: "Deleting files" }, { method: "PATCH", list: "askFirst", from: "Deleting things", to: "" }]);
+});
+
+it.each(lists)("takes no 21st rule and says why (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: Array.from({ length: 20 }, (_, index) => `Rule ${index + 1}`), neverAsk: [] });
+  expect(button(list("askFirst"), "Add rule").disabled).toBe(true);
+  expect(list("askFirst").textContent).toContain("This list holds 20 rules. Remove one to add another.");
+  expect(button(list("neverAsk"), "Add rule").disabled).toBe(false);
+});
+
+it.each(lists)("opens the rule a card asked to edit (%s)", async (_, Lists) => {
+  editRuleNext("Replying to Sam");
+  await show(Lists, { askFirst: [], neverAsk: ["Replying to Sam"] });
+  expect(list("neverAsk").querySelector("input")?.value).toBe("Replying to Sam");
+});

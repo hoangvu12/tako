@@ -8,6 +8,12 @@ describe("new-bot templates", () => {
     expect(parseStoredConfig(structuredClone(saved)).newBotDefaults?.profile).toEqual({ color: "plum", look: "plain", approvalMode: "full" });
     expect(resolveBotCreationDefaults(newBotDefaultsSchema.parse(saved.newBotDefaults), {}).profile).toMatchObject({ color: "plum", look: "plain" });
   });
+  it("reads settings saved with the removed always-allowed tools and peer approval, keeping everything else in the file", () => {
+    const saved = { threads: { maxConcurrentPerBot: 7 }, newBotDefaults: { profile: { color: "plum", approvalMode: "auto", alwaysAllow: ["Bash", "provider-tool:x"], approvePeerComms: true }, memory: {}, skills: [], routines: [] } };
+    const read = parseStoredConfig(structuredClone(saved));
+    expect(read.newBotDefaults?.profile).toEqual({ color: "plum", approvalMode: "auto" });
+    expect(read.threads).toEqual(saved.threads);
+  });
   it("takes off or one computer's id as a new bot's computers, refuses a place name, and reads one saved earlier as unset", () => {
     for (const computer of ["off", "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f", "0a1b2c3d4e5f"]) {
       expect(parseConfigPatch({ newBotDefaults: { profile: { computer } } }).newBotDefaults?.profile, computer).toEqual({ computer });

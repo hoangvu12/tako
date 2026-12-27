@@ -50,3 +50,22 @@ and Gmail; pass its `catalogDir` as `TAKO_APP_CATALOG_DIR`.
   neither the card nor the question log.
 - **Another level:** at Ask, Accept edits, Just do it and Custom the question log
   stays empty.
+- **Your rules:** Settings, Permissions. Add a rule to **Ask first** and one to
+  **Never ask**, then a second without reloading: both stay, in the open page
+  and in another window. On a phone-wide window the same lists are under
+  Settings, Permissions.
+- **Always allow:** answer the stand-in second AI with
+  `{"decision":"ask","why":"…","rule":"Sharing files by link from Google Drive"}`.
+  On the card, the arrow beside **Allow once**, **Always allow**: the rule shows
+  before it is saved. **Allow** runs the step, the bar reads "Added to your Never
+  ask rules" with **Undo** and **Edit rule**, and the rule is in Settings.
+  **Undo** takes it out again; a rule that was in the list before has no Undo.
+- **Ask first:** with an Ask first rule saved, answer
+  `{"decision":"allow","why":"…","matchedRule":"<the rule, word for word>"}`. A
+  card with "Paused by your Ask first rule", **Not now** and **Allow**, and no
+  arrow.
+- **Expired:** a card in work the person did not start carries "Waits until".
+  To see it run out quickly, start the server with a short hold
+  (`createOutboundHold({ holdMs })` in a test, or wait out a browser step, about
+  two minutes). The bar reads "Expired"; **Always allow next time** shows the
+  rule first and saves it with **Always allow**.

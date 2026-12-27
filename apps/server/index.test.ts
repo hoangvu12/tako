@@ -595,7 +595,6 @@ beforeAll(async () => {
             options: ["Allow", "Deny"],
             requestId: "stranded-request",
             tool: "Bash",
-            allowKey: "Bash:rm",
           },
         },
       ],
@@ -620,7 +619,6 @@ beforeAll(async () => {
             options: ["Allow", "Deny"],
             requestId: "cancel-request",
             tool: "Bash",
-            allowKey: "Bash:rm",
           },
         },
         {
@@ -2761,7 +2759,6 @@ describe("harness HTTP API", () => {
       color: "purple",
       mascotExpression: "focused",
       autoApprove: true,
-      alwaysAllow: ["Bash:git"],
     });
     await api("PATCH", `/api/bots/${second.id}`, {
       name: "Scout",
@@ -2783,13 +2780,13 @@ describe("harness HTTP API", () => {
       expect.objectContaining({ key: "mira", name: "Mira", title: "Project Lead", appearance: { color: "purple", mascotExpression: "focused", mascotBody: first.mascotBody, look: first.look, takoBody: first.takoBody } }),
       expect.objectContaining({ key: "scout", name: "Scout", title: "Researcher", appearance: { color: "cyan", mascotBody: second.mascotBody, look: second.look, takoBody: second.takoBody } }),
     ]));
-    expect(JSON.stringify(exported.body)).not.toMatch(/Archived|autoApprove|alwaysAllow|modelSelection|threadId/);
+    expect(JSON.stringify(exported.body)).not.toMatch(/Archived|autoApprove|modelSelection|threadId/);
     const markdownExport = await api("POST", "/api/teams/export", { name: "Field Team", format: "package" });
     expect(markdownExport.status).toBe(200);
     expect(markdownExport.body).toMatchObject({ name: "Field Team", members: visibleNames.length });
     expect(markdownExport.body.markdown).toContain("## Activation");
     expect(markdownExport.body.markdown).toContain("Give this file to your Chief of Staff");
-    expect(markdownExport.body.markdown).not.toMatch(/Archived|autoApprove|alwaysAllow|modelSelection|threadId/);
+    expect(markdownExport.body.markdown).not.toMatch(/Archived|autoApprove|modelSelection|threadId/);
     expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My Tako Team");
     expect((await api("POST", "/api/teams/export", [])).status).toBe(400);
 
@@ -2810,7 +2807,6 @@ describe("harness HTTP API", () => {
         expect(namesBefore.has(name.toLowerCase())).toBe(false);
       }
       expect(imported.body.bots.every((bot: { id: string }) => ![first.id, second.id].includes(bot.id))).toBe(true);
-      expect(imported.body.bots[0]).not.toHaveProperty("alwaysAllow");
       expect(imported.body.bots.every((bot: { messages: unknown[] }) => bot.messages.length === 0)).toBe(true);
       expect(imported.body.bots.every((bot: { composio?: boolean }) => bot.composio === false)).toBe(true);
 
@@ -3065,8 +3061,6 @@ describe("harness HTTP API", () => {
       name: "Mira",
       title: "Project Lead",
       autoApprove: true,
-      alwaysAllow: ["Bash:git"],
-      approvePeerComms: true,
       chiefOfStaff: true,
       composio: true,
       computer: "off",
@@ -3090,9 +3084,7 @@ describe("harness HTTP API", () => {
             id: trusted.id,
             threadId: trusted.threadId,
             autoApprove: true,
-                  alwaysAllow: ["Bash"],
             chiefOfStaff: true,
-            approvePeerComms: false,
             composio: true,
             computer: "off",
             cloudBackend: "vps",
@@ -3110,9 +3102,7 @@ describe("harness HTTP API", () => {
     expect(impostor.threadId).not.toBe(trusted.threadId);
     expect(impostor.name).toBe("Mira 2");
     expect(impostor.autoApprove).toBeUndefined();
-    expect(impostor.alwaysAllow).toBeUndefined();
     expect(impostor.chiefOfStaff).toBeUndefined();
-    expect(impostor.approvePeerComms).toBeUndefined();
     expect(impostor.composio).toBe(false);
     expect(impostor.computer).toBeUndefined();
     expect(impostor.cloudBackend).toBe("vps");
@@ -3125,8 +3115,6 @@ describe("harness HTTP API", () => {
       title: "Project Lead",
       threadId: trusted.threadId,
       autoApprove: true,
-      alwaysAllow: ["Bash:git"],
-      approvePeerComms: true,
       chiefOfStaff: true,
       composio: true,
       computer: "off",
@@ -4184,13 +4172,11 @@ describe("harness HTTP API", () => {
 
       expect((await api("PATCH", `/api/bots/${bot.id}`, { applyToAllThreads: true })).status).toBe(400);
       expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto", applyToAllThreads: "yes" })).status).toBe(400);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { alwaysAllow: ["Read"] })).status).toBe(200);
       for (const mode of ["auto", "edits", "ask", "full"] as const) {
         const team = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: mode, applyToAllThreads: true });
         expect(team.status, mode).toBe(200);
         expect(team.body.bot, mode).toMatchObject({ approvalMode: mode, autoApprove: mode === "auto" });
         expect(levels(team.body.bot), mode).toEqual([mode, mode, mode]);
-        expect(team.body.bot.alwaysAllow, mode).toEqual(mode === "full" ? [] : ["Read"]);
         const saved = (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id);
         expect(levels(saved), mode).toEqual([mode, mode, mode]);
         if (mode === "edits") expect(await permissionModeOf(bot.id, opened[0]!)).toBe("acceptEdits");
@@ -5259,7 +5245,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("on Auto cards what the second AI couldn't check and remembers an exact configured MCP read", async () => {
+  it("on Auto cards what the second AI couldn't check", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Quill" })).body.bot;
     const conns: Socket[] = [];
     try {
@@ -5301,7 +5287,7 @@ describe("harness HTTP API", () => {
         conn.write(JSON.stringify({ t: "ask", id, tool, input: { command, ...extra }, permission_suggestions }) + "\n");
         return answered;
       };
-      type Msg = { kind: string; tool?: { name: string }; card?: { title: string; subtitle: string; requestId?: string; held?: string; heldCode?: string; allowKey?: string; allowSession?: boolean; answered?: string } };
+      type Msg = { kind: string; tool?: { name: string }; card?: { title: string; subtitle: string; requestId?: string; held?: string; heldCode?: string; allowSession?: boolean; answered?: string } };
       const messages = async (): Promise<Msg[]> =>
         (await api("GET", "/api/bots?messages=40")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id).messages;
 
@@ -5310,11 +5296,11 @@ describe("harness HTTP API", () => {
         .then(async () => (await messages()).find((m) => m.card?.subtitle === "sort -o notes.md notes.md")!.card!);
       expect(card.title).toBe("Approval needed");
       expect(card.held).toBe("The second AI couldn't check this, so it asks you.");
-      expect(card.allowKey).toBeUndefined();
-      expect(card.allowSession).toBe(true);
+      expect(card.allowSession).toBeUndefined();
       expect((await messages()).some((m) => m.tool?.name.startsWith("auto-approved"))).toBe(false);
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: card.requestId, behavior: "allow", always: true })).status).toBe(200);
-      await expect(first).resolves.toMatchObject({ behavior: "allow", always: true });
+      await expect(first).resolves.toMatchObject({ behavior: "allow" });
+      await expect(first).resolves.not.toMatchObject({ always: true });
 
       const second = raise("ask-mkdir", "mkdir memory");
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "mkdir memory")?.card?.title).toBe("Approval needed");
@@ -5327,25 +5313,15 @@ describe("harness HTTP API", () => {
       const firstLinear = raise("ask-linear-list-1", "list KAT issues", { team: "KAT" }, "mcp__linear__list_issues");
       const linearCard = await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "list KAT issues")?.card).toBeTruthy()
         .then(async () => (await messages()).find((m) => m.card?.subtitle === "list KAT issues")!.card!);
-      expect(linearCard.allowKey).toMatch(/^provider-tool:claude:linear:list_issues:/);
-      expect((await api("POST", `/api/bots/${bot.id}/always-allow`, {
-        threadId: bot.threadId,
-        allowKey: linearCard.allowKey,
-      })).status).toBe(200);
       expect((await api("POST", `/api/bots/${bot.id}/respond`, {
         requestId: linearCard.requestId,
         behavior: "allow",
       })).status).toBe(200);
       await expect(firstLinear).resolves.toMatchObject({ behavior: "allow" });
 
-      const repeatedLinear = raise("ask-linear-list-2", "list KAT issues again", { team: "KAT" }, "mcp__linear__list_issues");
-      await expect(repeatedLinear).resolves.toMatchObject({ behavior: "allow" });
-      expect((await messages()).find((m) => m.card?.subtitle === "list KAT issues again")).toBeUndefined();
-
       const linearWrite = raise("ask-linear-create", "create KAT issue", { team: "KAT" }, "mcp__linear__create_issue");
       await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "create KAT issue")?.card?.title).toBe("Approval needed");
       const writeCard = (await messages()).find((m) => m.card?.subtitle === "create KAT issue")!.card!;
-      expect(writeCard.allowKey).toBeUndefined();
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: writeCard.requestId, behavior: "deny" })).status).toBe(200);
       await expect(linearWrite).resolves.toMatchObject({ behavior: "deny" });
 
@@ -5357,10 +5333,6 @@ describe("harness HTTP API", () => {
       const once = await widen;
       expect(once).toMatchObject({ behavior: "allow" });
       expect(once).not.toHaveProperty("always");
-
-      const nextTask = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Later work" });
-      expect(nextTask.status).toBe(201);
-      expect(nextTask.body.task.alwaysAllow).toContain(linearCard.allowKey);
     } finally {
       for (const conn of conns) conn.destroy();
       await api("POST", `/api/bots/${bot.id}/interrupt`);

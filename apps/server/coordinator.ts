@@ -26,7 +26,6 @@ export interface HandoffView {
   executions: number;
   startedAt?: number;
   lastProgressAt?: number;
-  approvalGranted: boolean;
   origin?: WorkOrigin;
   passedOn?: PassedOnMessage[];
   restarts: number;
@@ -81,7 +80,6 @@ export interface HandoffOptions {
   title?: string;
   mode?: Mode;
   reply?: Reply;
-  approvalGranted?: boolean;
   redoOf?: string;
   folder?: JobFolder;
   passedOn?: PassedOnMessage[];

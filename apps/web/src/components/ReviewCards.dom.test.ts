@@ -176,16 +176,6 @@ describe("an email that waits in the conversation", () => {
     act(() => root.render(createElement(ApprovalCard, { message: waiting({ answered: "unavailable", dismissed: true }) })));
     expect(container.textContent).toContain("No longer available, not sent");
   });
-
-  it("offers this bot's review switch in its menu, and changing it leaves this email waiting", () => {
-    const button = draw(waiting());
-    act(() => button("Needs approval")!.click());
-    const choices = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    expect(choices().map((one) => one.getAttribute("aria-checked"))).toEqual(["true", "false"]);
-    expect(choices()[1]!.textContent).toContain("Don't review Pepper's emails");
-    act(() => choices()[1]!.click());
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "updateBot", botId: "b1", patch: { emailReview: false } }]);
-  });
 });
 
 describe("what an email card shows beside its text", () => {

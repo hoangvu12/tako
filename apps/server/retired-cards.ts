@@ -1,10 +1,8 @@
-// Cards of features that are gone (lending a computer to a Cloud: its "turn on your computer" asks and its lifts) may
-// still sit open in old conversations. Nothing answers them any more, so they are closed at startup.
 import { optionCardsForTools, threadsWithSuggestion } from "./message-db.ts";
 import type { Store } from "./store.ts";
 
 const RETIRED_SUGGESTION = { kind: "helperKey", text: "Want me to sort your email? Add a Jev key or an OpenRouter key for decisions." };
-const RETIRED_TOOLS = ["turn_on_your_computer", "lending_lift"];
+const RETIRED_TOOLS = ["turn_on_your_computer", "lending_lift", "ask_bot", "delegate_bot"];
 
 export function dismissRetiredCards(store: Store): number {
   let dismissed = 0;

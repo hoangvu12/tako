@@ -11,7 +11,7 @@ const reply = (threadId: string, text: string, at = 10): Message => ({ id: `${th
 
 const bot = (extra: Partial<Bot> = {}): Bot => ({
   id: "pepper", threadId: "main", name: "Pepper", title: "", description: "", notifications: true, color: "green",
-  unread: false, busy: false, modelSelection: { instanceId: "claude", model: "m" }, approvalMode: "ask", alwaysAllow: [],
+  unread: false, busy: false, modelSelection: { instanceId: "claude", model: "m" }, approvalMode: "ask",
   messages: [intro], activeLeafId: intro.id,
   tasks: [
     { threadId: "main", title: "Main", createdAt: 1, activity: "idle", busy: false, unread: false, modelSelection: { instanceId: "claude", model: "m" }, approvalMode: "ask" },

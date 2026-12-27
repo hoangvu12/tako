@@ -4,11 +4,10 @@ import { trailForAction } from "./trail-actions";
 
 const fields = (action: Action) => trailForAction(action)?.fields;
 
-it("says which bot an always answer covers, and that it was always", () => {
+it("says that an answer was for always", () => {
   const decision = { type: "decideRequest", threadId: "t1", requestId: "r1", behavior: "allow" } as const;
-  expect(fields({ ...decision, alwaysAllow: { botId: "b1", key: "shell" } })).toMatchObject({ bot: "b1", scope: "always" });
   expect(fields({ ...decision, always: true })).toMatchObject({ scope: "always" });
-  expect(fields({ ...decision, rememberCommand: true })).toMatchObject({ scope: "always" });
+  expect(fields({ ...decision, saveRule: true })).toMatchObject({ scope: "always" });
   expect(fields(decision)).toMatchObject({ scope: "once" });
 });
 

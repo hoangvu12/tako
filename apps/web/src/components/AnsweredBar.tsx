@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ASK_FIRST_CARDS, RUN_COMMAND_TOOL, TAKO_ACTION_CARD } from "../../../../packages/shared/ask-first";
 import { cardKind, type ToolKind } from "../../../../packages/shared/kinds-of";
 import { Check, FileText, Globe, Send, ShieldCheck, SquareTerminal } from "../icons";
@@ -7,17 +7,22 @@ import { appToolWords } from "@/lib/app-tools";
 import { useThisDevice } from "@/lib/devices";
 import { t, tFromServer } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
+import { cn } from "@/lib/cn";
+import { openSettings } from "@/lib/open-settings";
+import { editRuleNext, saveCardRule } from "@/lib/permission-card";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { LocaleKey } from "@/locales";
-import type { OptionCardData } from "@/state/store";
-import { CardSettledRow, type AskSettledTone } from "./AskCard";
+import { useStore, type OptionCardData } from "@/state/store";
+import { CARD_BUTTON_MD, cardPrimary, cardSecondary, CardSettledRow, cardTertiary, type AskSettledTone } from "./AskCard";
 import { BotAvatar } from "./Avatar";
 import { appLogo } from "./connect-apps/logos";
 import { Icon } from "./Icon";
 import { RevealedText } from "./RevealedText";
 import { sendOutcome } from "./ReviewCards";
 import { ServiceTile } from "./ServiceIcon";
+import { UndoSlot } from "./UndoSlot";
 
-interface Bar {
+export interface Bar {
   icon: ReactNode;
   label: string;
   what: string;
@@ -60,6 +65,15 @@ function fieldsOf(text: string): [string, string][] | null {
   }
 }
 
+function messageIn(text: string): string | undefined {
+  try {
+    const input = JSON.parse(text) as Record<string, unknown> | null;
+    return [input?.body, input?.text, input?.message].find((words): words is string => typeof words === "string" && words.trim().length > 0);
+  } catch {
+    return undefined;
+  }
+}
+
 function Asked({ text }: { text: string }) {
   const fields = fieldsOf(text);
   if (!fields) return text.trim() ? <Exact text={text} /> : null;
@@ -85,6 +99,30 @@ export function Unasked({ words }: { words: string }) {
   );
 }
 
+function EditRule({ rule, className }: { rule: string; className?: string }) {
+  const { dispatch } = useStore();
+  return (
+    <button type="button" data-edit-rule="" onClick={() => { editRuleNext(rule); dispatch(openSettings("permissions")); }} className={cn(cardSecondary(CARD_BUTTON_MD), "shrink-0", className)}>
+      {t("permCard.editRule")}
+    </button>
+  );
+}
+
+function RuleLine({ title, rule, editOnBar = false }: { title: string; rule: string; editOnBar?: boolean }) {
+  return (
+    <div data-under-rule="" className="mt-3 flex items-end gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
+          <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 break-words">{title}</span>
+        </p>
+        <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
+      </div>
+      <EditRule rule={rule} className={editOnBar ? "sm:hidden" : undefined} />
+    </div>
+  );
+}
+
 function AppLogo({ logo }: { logo: NonNullable<ReturnType<typeof appLogo>> }) {
   return <img src={logo.src} alt="" draggable={false} width={logo.padded ? 14 : 22} height={logo.padded ? 14 : 22} className="max-w-none shrink-0 object-contain" />;
 }
@@ -101,8 +139,11 @@ function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
   const { app, domain, action, target } = card.appAction!;
   const logo = appLogo(app);
   const left = kind === "app-send" || kind === "message" ? "sent" : kind === "app-delete" ? "deleted" : undefined;
-  const named = target ? t("chat.bar.actionOn", { action, target }) : action;
+  const asked = card.script?.first ?? card.subtitle;
+  const shortFacts = target ? "" : (fieldsOf(asked) ?? []).filter(([, value]) => value.length <= 40).slice(0, 3).map(([field, value]) => `${field} ${value}`).join(", ");
+  const named = target || shortFacts ? t("chat.bar.actionOn", { action, target: target ?? shortFacts }) : action;
   const did = allowed ? whatHappened(card, app, left) : undefined, done = did?.tone === "done";
+  const message = left === "sent" ? messageIn(asked) : undefined;
   return {
     icon: logo ? <AppLogo logo={logo} /> : <ServiceTile size={20} card={{ label: app, domain: domain ?? null, padded: true }} />,
     label: app,
@@ -112,8 +153,9 @@ function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
     detail: (
       <>
         {done && target && <p>{action}</p>}
-        <Asked text={card.script?.first ?? card.subtitle} />
-        {done && card.autoApplied && <Unasked words={t(left === "sent" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
+        {message ? <p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{message}</p> : <Asked text={asked} />}
+        {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} />
+          : done && card.autoApplied && <Unasked words={t(left === "sent" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
       </>
     ),
   };
@@ -150,8 +192,8 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
     };
   }
   if (kind === "command" || kind === "remote-command") {
-    const command = card.commandAllowlist?.command ?? text;
-    const folder = card.commandAllowlist?.cwd ? folderOf(card.commandAllowlist.cwd) : "", computer = card.tool === RUN_COMMAND_TOOL ? card.title : here;
+    const command = card.exactCommand?.command ?? text;
+    const folder = card.exactCommand?.cwd ? folderOf(card.exactCommand.cwd) : "", computer = card.tool === RUN_COMMAND_TOOL ? card.title : here;
     const where = folder && computer ? t("chat.bar.inFolderOn", { folder, computer }) : folder ? t("chat.bar.inFolder", { folder }) : computer ? t("chat.bar.onComputer", { computer }) : "";
     return { icon: <SquareTerminal size={12} />, label: t("chat.bar.command"), what: firstLineOf(command), title: t("approval.tool.runCommand"), detail: <>{where && <p>{where}</p>}<Exact text={command} /></> };
   }
@@ -164,7 +206,7 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
   return { icon: <ShieldCheck size={12} />, label: t(own ? "chat.bar.action" : "chat.bar.tool"), what, title: what, detail: text.trim() ? <Exact text={text} /> : undefined };
 }
 
-const ALLOWED_FOR = { always: "chat.bar.alwaysAllowed", session: "chat.bar.allowedSession", task: "chat.bar.allowedTask" } as const;
+const ALLOWED_FOR = { session: "chat.bar.allowedSession", task: "chat.bar.allowedTask" } as const;
 
 function proposalBar(card: OptionCardData): Bar {
   const text = card.subtitle ?? "", held = tFromServer(card.heldCode, card.held);
@@ -183,23 +225,64 @@ function proposalBar(card: OptionCardData): Bar {
 const isProposal = (card: OptionCardData): boolean =>
   Boolean(card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || card.teamSetupRequest || card.mcpRequest);
 
-export function AnsweredBar({ card, botName, allowedWords }: { card: OptionCardData; botName: string; allowedWords?: string }) {
+export function barFor(card: OptionCardData, botName: string, allowed: boolean, here = ""): Bar {
+  const kind = cardKind(card);
+  return isProposal(card) ? proposalBar(card) : card.appAction ? appBar(card, kind, allowed) : card.outboundRequest ? sendBar(card, allowed) : stepBar(card, kind, botName, here);
+}
+
+function RuleToSave({ rule, busy, onSave, onCancel }: { rule: string; busy: boolean; onSave: () => void; onCancel: () => void }) {
+  return (
+    <div data-rule-to-save="">
+      <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
+        <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
+        {t("permCard.always.adding")}
+      </p>
+      <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{rule}</p>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={cardTertiary(CARD_BUTTON_MD)}>{t("approval.action.cancel")}</button>
+        <button type="button" data-save-rule="" disabled={busy} onClick={onSave} className={cardPrimary(CARD_BUTTON_MD)}>{t("approval.action.alwaysAllow")}</button>
+      </div>
+    </div>
+  );
+}
+
+export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: OptionCardData; botName: string; allowedWords?: string; threadId?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [showsRule, setShowsRule] = useState(false);
   const expired = card.expired === true;
   const allowed = card.answered === "allow" && !expired;
-  const kind = cardKind(card), proposal = isProposal(card);
+  const proposal = isProposal(card);
   const elsewhere = useOtherDevice(), here = useThisDevice();
-  const bar = proposal ? proposalBar(card) : card.appAction ? appBar(card, kind, allowed) : card.outboundRequest ? sendBar(card, allowed) : stepBar(card, kind, botName, elsewhere?.name ?? here?.name ?? "");
+  const bar = barFor(card, botName, allowed, elsewhere?.name ?? here?.name ?? "");
+  const { ruleSaved } = card;
+  const saved = ruleSaved && !ruleSaved.undone ? ruleSaved.rule : undefined;
   const answered = bar.did?.words ?? (expired ? t("chat.bar.expired")
     : !allowed ? t(proposal ? "approval.status.cancelled" : "approval.status.denied")
     : card.computer ? t(card.computer.answer === "always" ? "chat.bar.alwaysAllowed" : "chat.bar.allowedChat")
     : card.allowedFor ? t(ALLOWED_FOR[card.allowedFor])
     : allowedWords ?? (card.script || proposal ? t("approval.status.allowed") : t("chat.bar.allowedOnce")));
-  const tone = bar.did?.tone ?? (allowed ? "done" : expired ? "expired" : "closed");
+  const tone = bar.did?.tone ?? (allowed || saved ? "done" : expired ? "expired" : "closed");
   const via = card.answeredBy?.via;
   const how = via ? t(via === "call" ? "approval.status.byVoice" : "approval.status.byReaction") : "";
+  const person = useOwnerOrAdmin() !== false;
+  const place = person && threadId && card.requestId ? { threadId, requestId: card.requestId } : undefined;
+  const change = (save: boolean) => {
+    if (!place) return;
+    setBusy(true);
+    void saveCardRule(place.threadId, place.requestId, save).catch(() => {}).finally(() => { setBusy(false); setShowsRule(false); });
+  };
+  const offer = place && expired && !ruleSaved ? card.ruleOffer : undefined;
+  const nextTime = (className?: string) => offer && !showsRule
+    ? <button type="button" data-always-next-time="" onClick={() => setShowsRule(true)} className={cn(cardSecondary(CARD_BUTTON_MD), className)}>{t("permCard.alwaysNextTime")}</button> : undefined;
+  const undo = place && ruleSaved && !ruleSaved.wasThere
+    ? <UndoSlot undone={ruleSaved.undone === true} undoing={busy} onUndo={() => change(false)} className="text-[13px] leading-[18px]" /> : undefined;
+  const summary = saved ? [saved] : [answered, bar.what, how];
   return (
-    <CardSettledRow key={tone} icon={bar.icon} label={bar.label} tone={tone} ariaLabel={`${bar.label}: ${answered}`}
-      summary={[answered, bar.what, how].filter(Boolean).join(" · ")} title={bar.title} detail={bar.detail} />
+    <CardSettledRow key={tone} icon={bar.icon} label={saved ? t("permCard.ruleSaved") : bar.label} tone={tone} ariaLabel={`${bar.label}: ${saved ? t("permCard.ruleSaved") : answered}`}
+      summary={summary.filter(Boolean).join(" · ")} title={bar.title}
+      detail={saved ? <>{bar.detail}<RuleLine title={t("permCard.ruleSaved")} rule={saved} editOnBar={Boolean(undo)} /></> : expired && !card.computer ? <><p>{t("permCard.didnt", { name: botName })}</p>{bar.detail}{offer && !showsRule && <div className="mt-3 flex justify-end sm:hidden">{nextTime()}</div>}</> : bar.detail}
+      action={undo ? <span className="flex items-center gap-1">{undo}{saved && <EditRule rule={saved} className="max-sm:hidden" />}</span> : nextTime("max-sm:hidden")}
+      below={offer && showsRule ? <RuleToSave rule={offer} busy={busy} onSave={() => change(true)} onCancel={() => setShowsRule(false)} /> : undefined} />
   );
 }
 

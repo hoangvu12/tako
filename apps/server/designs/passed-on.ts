@@ -23,7 +23,7 @@ const askSchema = z.object({ ask: z.object({ tool: z.literal(TAKO_ACTION_CARD), 
 const designCall = linkRoute("design-call",
   z.object({
     callId: z.string().min(1), botId: z.string().min(1), helper: z.string().min(1), threadId: z.string().min(1),
-    body: z.record(z.string(), z.unknown()), asked: z.enum(["allow", "deny", "allowed-by-full-access", "always-allowed", "allowed-by-second-ai"]).optional(),
+    body: z.record(z.string(), z.unknown()), asked: z.enum(["allow", "deny", "allowed-by-full-access", "allowed-by-second-ai"]).optional(),
   }),
   z.union([answerSchema, askSchema]));
 

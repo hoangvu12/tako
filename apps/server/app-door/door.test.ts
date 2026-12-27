@@ -11,7 +11,6 @@ import type { AccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { HomeOffline } from "../home/vault.ts";
-import { OutboundCounts } from "../outbound-counts.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, type OutboundHoldDeps } from "../outbound-hold.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
 import { createDecide } from "../permissions/decide.ts";
@@ -30,7 +29,7 @@ afterEach(async () => {
   }
 });
 
-interface Card { id: string; requestId: string; held?: string; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string } }
+interface Card { id: string; requestId: string; held?: string; autoApplied?: true; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string } }
 interface Setup {
   bot?: Partial<DoorBot>;
   accounts?: ConnectedAccount[];
@@ -68,7 +67,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     patchMessage: (_thread: string, id: string, patch: object) => { Object.assign(rows.find((row) => row.id === id)!, patch); return null; },
     setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
   };
-  const hold = createOutboundHold({ emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, outboundCounts: new OutboundCounts(join(dataDir, "counts.json")), holdMs: 200, notify: () => {} });
+  const hold = createOutboundHold({ emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, holdMs: 200, notify: () => {} });
   const run = { access: "read-and-draft", threadId: "t1", checkKey: "k1" } as RoutineRun;
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
   const fence = createReadAndDraft({
@@ -78,7 +77,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ personWordsOldestFirst: ["Tidy my notes."], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, language: () => language, log: decide, limitMs: 200,
+    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), language: () => language, log: decide, limitMs: 200,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, level }, step),
@@ -98,6 +97,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
 
 const says = (decision: "allow" | "ask", why: string) => () => ({ decision, why });
 const text = (answer: DoorAnswer) => answer.ok ? "" : answer.text;
+const questions = (cards: Card[]) => cards.filter((card) => !card.autoApplied);
 const RAW_GET = { method: "GET", path: "/v1/things" }, RAW_POST = { method: "POST", path: "/v1/things" };
 
 describe("a bot's own limits", () => {
@@ -173,14 +173,18 @@ describe("a bot on Auto", () => {
     expect(ran()).toEqual(["notes/addNote", "notes/addNote"]);
   });
 
-  it("reads without asking the second AI, which does not hear of an email either: that always waits for the person", async () => {
-    const { call, cards, checks, waiting, ran } = world({ level: "auto", secondAi: says("allow", "Fine.") });
-    await call("notes", "find_note");
-    expect(cards).toEqual([]);
-    await call("gmail", "gmail_send_email", { receiver: ["a@example.com"], subject: "Hi", body: "Hello" });
-    expect(waiting).toHaveLength(1);
-    expect(ran()).toEqual(["notes/find_note"]);
-    expect(checks).toEqual([]);
+  it("reads without asking the second AI, and lets it decide whether an email goes out or waits as a draft", async () => {
+    const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" };
+    const drafted = world({ level: "auto", secondAi: says("ask", "You gave no words for it.") });
+    await drafted.call("notes", "find_note");
+    expect([drafted.cards, drafted.checks]).toEqual([[], []]);
+    expect(await drafted.call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: false, waits: true });
+    expect(drafted.waiting).toHaveLength(1);
+    expect(drafted.ran()).toEqual(["notes/find_note"]);
+    expect(drafted.checks).toHaveLength(1);
+    const sent = world({ level: "auto", secondAi: says("allow", "You gave the words and the address.") });
+    expect(await sent.call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: true });
+    expect([sent.waiting, questions(sent.cards), sent.ran()]).toEqual([[], [], ["gmail/gmail_send_email"]]);
   });
 
   it("shows a stopped change or call to someone on a card with the reason, and does it on Allow", async () => {
@@ -274,48 +278,48 @@ describe("what waits for the person", () => {
     expect(ran()).toEqual(["notes/addNote", "notes/custom_api_call", "notes/delete_note"]);
   });
 
-  it("a raw GET asks below Full access, and at Full access one that sends counts as a send", async () => {
+  it("a raw GET asks below Full access; one that sends asks as a send there and goes at Full access", async () => {
     const asks = world({ person: () => "deny" });
     expect(await asks.call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: false });
     expect(asks.cards).toHaveLength(1);
     const sends = [["slack", "/chat.postMessage"], ["phone", "/sendMessage"], ["phone", "/sendmessage?to=1"], ["phone", "/repl%79"], ["phone", "/v1/get/42/reply"]] as const;
     for (const [app, path] of sends) {
-      const full = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } }, person: () => "deny" });
-      expect(await full.call(app, "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: false });
-      expect(full.cards.map((card) => card.title), path).toEqual(["Send on your behalf?"]);
-      expect(full.ran(), path).toEqual([]);
+      const below = world({ person: () => "deny" });
+      expect(await below.call(app, "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: false });
+      expect(below.cards.map((card) => card.title), path).toEqual(["Send on your behalf?"]);
+      expect(below.ran(), path).toEqual([]);
+      const full = world({ full: true, person: () => "deny" });
+      expect(await full.call(app, "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: true });
+      expect(questions(full.cards), path).toEqual([]);
     }
-    const reads = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } } });
+    const reads = world({ full: true });
     for (const path of ["/v1/posts/7/comments", "/v3/senders", "/v1/things?q=send+message"]) expect(await reads.call("notes", "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: true });
     expect(reads.cards).toEqual([]);
-    const allowed = world({ full: true, bot: { outbound: { policy: "allow", dailyCap: 5 } }, person: () => "deny" });
-    expect(await allowed.call("slack", "custom_api_call", { method: "POST", path: "/chat.postMessage" })).toMatchObject({ ok: false });
-    expect(allowed.cards.map((card) => card.appAction?.action)).toEqual(["Make a change"]);
+    const changes = world({ full: true, person: () => "deny" });
+    expect(await changes.call("slack", "custom_api_call", { method: "POST", path: "/chat.postMessage" })).toMatchObject({ ok: false });
+    expect(changes.cards.map((card) => card.appAction?.action)).toEqual(["Make a change"]);
   });
 
-  it("a mail waits also at Full access, unless the person lets the bot send on its own and turned reviewing off", async () => {
-    const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" }, outbound = { policy: "allow" as const, dailyCap: 5 };
-    const free = world({ bot: { outbound, emailReview: false }, full: true });
+  it("a mail waits as a draft below Full access and goes out at Full access", async () => {
+    const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" };
+    const free = world({ full: true });
     expect(await free.call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: true });
-    expect(await free.call("gmail", "custom_api_call", { method: "POST", path: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false, waits: true });
-    expect(free.waiting).toMatchObject([{ review: null }]);
-    for (const bot of [{}, { outbound, emailReview: true }]) {
-      const { call, waiting, ran } = world({ bot, full: true });
-      expect(await call("gmail", "gmail_send_email", mail)).toEqual({ ok: false, waits: true, text: "It waits for the person." });
-      expect(await call("gmail", "custom_api_call", { method: "POST", path: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false, waits: true });
-      expect(waiting).toMatchObject([{ review: { from: "me@example.com", to: ["a@example.com"], subject: "Hi", body: "Hello" } }, { review: null }]);
-      expect(ran()).toEqual([]);
-    }
+    expect([free.waiting, questions(free.cards), free.ran()]).toEqual([[], [], ["gmail/gmail_send_email"]]);
+    const { call, waiting, ran } = world();
+    expect(await call("gmail", "gmail_send_email", mail)).toEqual({ ok: false, waits: true, text: "It waits for the person." });
+    expect(await call("gmail", "custom_api_call", { method: "POST", path: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false, waits: true });
+    expect(waiting).toMatchObject([{ review: { from: "me@example.com", to: ["a@example.com"], subject: "Hi", body: "Hello" } }, { review: null }]);
+    expect(ran()).toEqual([]);
   });
 
   it("a saved draft shows the text that goes out, and can't be read past the bot's limits", async () => {
     const draft = { id: "d1", message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: "a@example.com" }, { name: "Subject", value: "Plan" }], body: { data: Buffer.from("See you there").toString("base64url") } } } };
     const answer = (): AppRunResult => ({ ok: true, output: draft, files: [] });
-    const { call, waiting, ran } = world({ full: true, answer });
+    const { call, waiting, ran } = world({ answer });
     expect(await call("gmail", "gmail_send_draft", { draft_id: "d1" })).toMatchObject({ ok: false, waits: true });
     expect(waiting).toMatchObject([{ review: { app: "Gmail", from: "me@example.com", to: ["a@example.com"], subject: "Plan", body: "See you there", draft: true } }]);
     expect(ran()).toEqual(["gmail/gmail_get_draft"]);
-    const limited = world({ full: true, answer, bot: { connectorTools: { gmail: { tools: ["gmail_send_draft"] } } } });
+    const limited = world({ answer, bot: { connectorTools: { gmail: { tools: ["gmail_send_draft"] } } } });
     await limited.call("gmail", "gmail_send_draft", { draft_id: "d1" });
     expect(limited.waiting).toMatchObject([{ review: null }]);
     expect(limited.ran()).toEqual([]);
@@ -334,16 +338,16 @@ describe("what waits for the person", () => {
   });
 
   it("a send whose name doesn't say so waits for the person too", async () => {
-    const { call, cards } = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } }, person: () => "deny" });
+    const { call, cards } = world({ person: () => "deny" });
     expect(await call("phone", "makePhoneCall", { to: "+1" })).toMatchObject({ ok: false });
     expect(cards.map((card) => card.title)).toEqual(["Send on your behalf?"]);
   });
 
-  it("a message counts against the day's limit at Full access and asks below it", async () => {
-    const full = world({ full: true, bot: { outbound: { policy: "allow", dailyCap: 1 } } });
-    expect(await full.call("slack", "send_channel_message", { text: "one" })).toMatchObject({ ok: true });
-    expect(text(await full.call("slack", "send_channel_message", { text: "two" }))).toContain("daily limit of 1");
-    expect(full.ran()).toHaveLength(1);
+  it("a message goes out at Full access however many were sent that day, and asks below it", async () => {
+    const full = world({ full: true });
+    for (let sent = 0; sent < 26; sent++) expect(await full.call("slack", "send_channel_message", { text: `number ${sent}` })).toMatchObject({ ok: true });
+    expect(full.ran()).toHaveLength(26);
+    expect(questions(full.cards)).toEqual([]);
     const asks = world({ person: () => "deny" });
     expect(await asks.call("slack", "send_channel_message", { text: "one" })).toMatchObject({ ok: false });
     expect(asks.cards.map((card) => card.title)).toEqual(["Send on your behalf?"]);
@@ -363,10 +367,10 @@ describe("what waits for the person", () => {
   });
 
   it("a meeting with other people on it is a send", async () => {
-    const { call, cards } = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } }, person: () => "deny" });
-    expect(await call("googlecalendar", "google_calendar_create_event", { title: "Lunch" })).toMatchObject({ ok: true });
+    const { call, cards } = world({ person: () => "deny" });
     expect(await call("googlecalendar", "google_calendar_create_event", { title: "Lunch", attendees: ["a@example.com"] })).toMatchObject({ ok: false });
-    expect(cards).toHaveLength(1);
+    expect(await call("googlecalendar", "google_calendar_create_event", { title: "Lunch" })).toMatchObject({ ok: false });
+    expect(cards.map((card) => card.title === "Send on your behalf?")).toEqual([true, false]);
   });
 
   it("a purchase needs its confirmed summary at every level, and a yes to something else is not one", async () => {

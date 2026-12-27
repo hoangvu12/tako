@@ -6,3 +6,5 @@ export const APPS_PROXY_TIMEOUT_MS = 595_000;
 export const APPS_TOOL_TIMEOUT_SECONDS = APPS_PROXY_TIMEOUT_MS / 1_000 + 10;
 /** Everything the harness does for one call fits in this, so its answer reaches the proxy before the proxy gives up. */
 export const HARNESS_CALL_BUDGET_MS = 120_000;
+export const SCREEN_CARD_WAIT_MS = HARNESS_CALL_BUDGET_MS - 10_000;
+export const OWN_TOOL_CARD_WAIT_MS = 14 * 60_000;

@@ -96,7 +96,7 @@ describe("threads follow their bot's model", () => {
     const asks = store.createTask(bot.id, "Ask on Claude")!;
     const same = store.createTask(bot.id, "Full on the same engine")!;
     const untouched = store.createTask(bot.id, "Not listed")!;
-    store.switchTaskModel(bot.id, full.threadId, sonnet, false, false, { approvalMode: "full", autoApprove: false, alwaysAllow: ["Bash"] });
+    store.switchTaskModel(bot.id, full.threadId, sonnet, false, false, { approvalMode: "full", autoApprove: false });
     store.switchTaskModel(bot.id, asks.threadId, sonnet, false, false, { approvalMode: "ask" });
     store.switchTaskModel(bot.id, same.threadId, { ...codex, effort: "high" }, false, false, { approvalMode: "full" });
     store.switchTaskModel(bot.id, untouched.threadId, opus, false, false);
@@ -106,7 +106,7 @@ describe("threads follow their bot's model", () => {
       return { rewound: true };
     });
     expect(moved.sort()).toEqual([full.threadId, asks.threadId, same.threadId].sort());
-    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full", alwaysAllow: ["Bash"], rewound: true });
+    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full", rewound: true });
     expect(store.taskByThread(bot.id, full.threadId)?.modelSelection).toBeUndefined();
     expect(store.taskByThread(bot.id, asks.threadId)).toMatchObject({ approvalMode: "ask" });
     expect(store.taskByThread(bot.id, same.threadId)).toMatchObject({ approvalMode: "full" });
@@ -122,11 +122,11 @@ describe("threads follow their bot's model", () => {
     const store = open();
     const bot = store.createBot();
     const full = store.createTask(bot.id, "Full")!;
-    store.patchTask(bot.id, full.threadId, { approvalMode: "full", autoApprove: false, alwaysAllow: ["Bash"] });
+    store.patchTask(bot.id, full.threadId, { approvalMode: "full", autoApprove: false });
     store.patchBot(bot.id, { modelSelection: opus });
-    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full", alwaysAllow: ["Bash"] });
+    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full" });
     store.patchBot(bot.id, { modelSelection: codex });
-    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full", alwaysAllow: ["Bash"] });
+    expect(store.taskByThread(bot.id, full.threadId)).toMatchObject({ approvalMode: "full" });
     expect(open().taskByThread(bot.id, full.threadId)?.approvalMode).toBe("full");
 
     const other = store.createTask(bot.id, "Full again")!;

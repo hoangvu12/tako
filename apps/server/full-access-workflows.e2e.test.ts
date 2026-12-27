@@ -101,7 +101,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
   try {
     const chief = (await cli("new-bot", "--name", "Clive", "--section", "Operations")).bot;
     // Ask before contacting other bots holds at Full access too, so it is off for this Chief to hand work on unasked
-    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvePeerComms: false });
+    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
     const ask = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Ask sibling" }, 201)).task;
     const peer = (await cli("new-bot", "--name", "Ada", "--section", "Operations")).bot;
     // Ada's own level is an explicit Ask, so the Chief's Full has something to raise.
@@ -158,7 +158,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
       expect(entry.response.result.content[0].text).not.toContain("End this turn and wait");
     }
     const updatedChief = (await bots()).find(bot => bot.id === chief.id);
-    expect(updatedChief).toMatchObject({ title: "Monthly reporting Chief", description: "Coordinates monthly fixture reports", soul: "Report only verified fixture results.", approvalMode: "full", approvePeerComms: false });
+    expect(updatedChief).toMatchObject({ title: "Monthly reporting Chief", description: "Coordinates monthly fixture reports", soul: "Report only verified fixture results.", approvalMode: "full" });
     const createdTheo = created.evidence.find((item: any) => item.step?.tool === "create_bot");
     expect(createdTheo.response.result.content[0].text).toMatch(/^Created @Theo in Operations/);
     expect((await bots()).find(bot => bot.name === "Theo")).toMatchObject({ section: "Operations", title: "Totals checker",

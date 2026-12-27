@@ -5,6 +5,7 @@ import type { WireEvent } from "./bot-work.ts";
 import type { AppEffect } from "./connected-apps.ts";
 import type { EmailToolName } from "./email.ts";
 import { messageReviewOf } from "./message-review.ts";
+import type { CardRuleField } from "./permission-rules.ts";
 import { nameIsCommand } from "./tool-name.ts";
 import type { OptionCardData, WireMessage } from "./wire.ts";
 
@@ -328,8 +329,8 @@ export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {
 
 type DetailOfACard =
   | "title" | "subtitle" | "options" | "requestType" | "answered" | "answeredText" | "dismissed" | "answeredBy" | "decider" | "requestId" | "tool"
-  | "actionKind" | "held" | "expired" | "stopped" | "heldCode" | "allowKey" | "script" | "allowSession" | "allowTask" | "allowedFor" | "deletedBot" | "autoApplied" | "undone"
-  | "fixedOptions" | "send" | "waits" | "revision" | "emailProblem" | "sendResult";
+  | "actionKind" | "held" | "expired" | "stopped" | "heldCode" | "script" | "allowSession" | "allowTask" | "allowedFor" | "deletedBot" | "autoApplied" | "undone"
+  | "fixedOptions" | "send" | "waits" | "revision" | "emailProblem" | "sendResult" | keyof CardRuleField;
 
 type CardKinds = { readonly [Field in Exclude<keyof OptionCardData, DetailOfACard>]-?: ActionKind | ((value: NonNullable<OptionCardData[Field]>) => ActionKind) };
 
@@ -351,7 +352,7 @@ export const CARD_KINDS: CardKinds = {
   mcpRequest: "access-setting",
   teamSetupRequest: ({ deletion }) => deletion ? "delete-bot" : "make-bot",
   teamMemoryRequest: "own-memory",
-  commandAllowlist: "command",
+  exactCommand: "command",
   appAction: "app-change",
   questionRequest: "your-words",
   quotaSwitch: "your-words",

@@ -33,8 +33,7 @@ of a real provider's planning quality or authentication.
 - Immediate tool results say the change was applied. No unanswered review
   card or extra setup continuation appears, and new specialists start at the
   default level, Full access.
-- Real peer coordination succeeds. With `approvePeerComms` enabled the person
-  is asked first even at Full access; unrelated setup continuations are not
+- Real peer coordination succeeds; unrelated setup continuations are not
   expected.
 - An explicit Ask sibling retains four pending reviews even though the bot
   default is Full. Conversely, an explicit Full thread applies its profile
@@ -42,10 +41,9 @@ of a real provider's planning quality or authentication.
 - An expired turn token is refused, and Full does not authorize changes to
   an existing bot outside the Chief's team scope.
 
-Connected-app sends follow **Sending on your behalf** at Full access:
-**Ask every time** waits for consent and **Allow a daily amount** consumes
-the configured cap. The [Gmail and outbound fixture](gmail-drafts.md) verifies
-both policies, opaque execution, delegation and changes before dispatch.
+Connected-app sends go out without a card at Full access. The
+[Gmail and outbound fixture](gmail-drafts.md) verifies that, opaque
+execution, delegation and changes before dispatch.
 
 ## Evidence and limits
 

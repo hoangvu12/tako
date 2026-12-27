@@ -17,8 +17,6 @@ const api = (path: string, init?: { method: string; body: unknown }) => evaluate
 
 await visible("Message Pepper");
 const info = JSON.parse(readFileSync(handle, "utf8")) as { botId: string; home: string; logPath: string };
-const rulesPath = `/api/bots/${info.botId}/command-allowlist`;
-assert.equal((await api(rulesPath)).body.rules.length, 0, "run this recipe against a fresh UI fixture");
 assert.equal((await api(`/api/bots/${info.botId}`, { method: "PATCH", body: { approvalMode: "ask" } })).status, 200);
 
 const dump = join(info.home, "fake-claude-dump.json");
@@ -50,30 +48,22 @@ const marks = await evaluate("[...document.querySelectorAll('[data-ask-card=appr
 assert.deepEqual(marks, ["U+2066", "U+2069", "U+200B"]);
 const rawShown = await evaluate("[...document.querySelectorAll('[data-ask-card=approval], [data-approval-row]')].some((e) => /[\\u2066\\u2069\\u200b]/.test(e.textContent))");
 assert.equal(rawShown, false, "no hidden character reaches the card's text");
-assert.ok(!/Always allow this (?:command|session)/.test(tree), "a disguised command is never offered a saved rule or a session grant");
+assert.ok(!/Always allow this session/.test(tree), "a disguised command is never offered a session grant");
 const threadId = (await api("/api/bots")).body.bots.find((bot: { id: string }) => bot.id === info.botId).threadId as string;
 const card = (await api(`/api/threads/${threadId}/messages?limit=50`)).body.messages
   .find((message: { card?: { requestId?: string } }) => message.card?.requestId === id)?.card;
 assert.ok(card, "the server holds the card");
-assert.equal(card.commandAllowlist, undefined, "the server gave the card no rule to remember");
+assert.equal(card.exactCommand, undefined, "the server gave the card no command with hidden characters to show");
 assert.equal(card.allowSession, undefined, "the server gave the card no session grant");
 await screenshot("approval-card");
-console.log("PASS the approval card marks each hidden character by name, warns with the count, and offers no saved rule");
+console.log("PASS the approval card marks each hidden character by name, warns with the count, and offers no session grant");
 
 const allow = await evaluate("[...document.querySelectorAll('[data-ask-card=approval] button')].map((b) => b.textContent.trim())");
 assert.ok(Array.isArray(allow) && allow.includes("Allow once"), `answers: ${JSON.stringify(allow)}`);
 await ui("click", "--name", "Allow once");
 assert.equal((await reply).behavior, "allow");
 socket.destroy();
-assert.equal((await api(rulesPath)).body.rules.length, 0);
-console.log("PASS Allow runs it once through the real permission socket and saves no rule");
-
-const refused = await api(rulesPath, { method: "POST", body: { command: "git status\u200b --short", cwd: (await api(rulesPath)).body.context.cwd,
-  providerInstanceId: (await api(rulesPath)).body.context.providerInstanceId } });
-assert.equal(refused.status, 400);
-assert.match(refused.body.error, /hidden characters cannot be saved/);
-assert.equal((await api(rulesPath)).body.rules.length, 0);
-console.log("PASS the allowlist API refuses a hand-entered command with a hidden character, saying why");
+console.log("PASS Allow runs it once through the real permission socket");
 
 const consoleResult = await ui("console");
 assert.deepEqual((consoleResult.messages as Array<{ type: string }>).filter((message) => message.type === "error"), [], "renderer console has no errors");

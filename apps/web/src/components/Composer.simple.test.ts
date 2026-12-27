@@ -255,7 +255,6 @@ describe("the Simple composer in a bot chat", () => {
     click(chip.closest("button"));
     const level = popover()!;
     expect(level.textContent).toContain("Ask me first");
-    expect(level.textContent).toContain("Command allowlist");
     expect(level.querySelector('[data-menu-key="approval:full"] .gi-check')).not.toBeNull();
     click(level.querySelector('[data-menu-key="approval:ask"]'));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateTask", botId: "atlas", threadId: "atlas-thread", patch: { approvalMode: "ask" } });

@@ -36,7 +36,6 @@ export interface StaysBehindDeps {
   jobs(botId: string): readonly string[];
   messengers(botId: string): readonly MessengerPlatform[];
   toolServers(): Record<string, unknown>;
-  commands(botId: string): readonly string[];
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   heldTurns(botId: string): ReadonlyArray<Pick<HeldTurn, "engine" | "engineName" | "request">>;
   laterRuns(botId: string): readonly string[];
@@ -60,11 +59,11 @@ type OwnSetting = "on unless turned off" | "off or empty at first" | "unset at f
 const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   notifications: "on unless turned off", readsOtherChats: "on unless turned off", memoryEnabled: "on unless turned off", voiceNotes: "on unless turned off",
   composio: "on unless turned off", helperModel: "on unless turned off",
-  title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first", alwaysAllow: "off or empty at first", projects: "off or empty at first",
-  speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", approvePeerComms: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
+  title: "off or empty at first", description: "off or empty at first", avatarUrl: "off or empty at first", modelChosen: "off or empty at first", projects: "off or empty at first",
+  speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", mcpServersOff: "unset at first", fallback: "unset at first", peers: "unset at first",
-  outbound: "unset at first", emailReview: "unset at first", limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
+  limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
   look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first", approvalMode: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start",
   createdAt: "there from the start",
@@ -122,7 +121,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
   whole("computer", chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && surface === "local"));
-  named("command", deps.commands(bot.id));
   whole("customAccess", [bot, ...chats].some(({ approvalMode }) => approvalMode === "custom"));
   return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
 }
@@ -157,7 +155,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   signInFile: "server.moves.stays.signInFile",
   link: "server.moves.stays.link",
   computer: "server.moves.stays.computer",
-  command: "server.moves.stays.command",
   customAccess: "server.moves.stays.customAccess",
   instructions: "server.moves.stays.instructions",
   skill: "server.moves.stays.skill",

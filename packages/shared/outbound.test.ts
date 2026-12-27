@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { OUTBOUND_DEFAULT_CAP, effectiveOutboundPolicy, isOutboundTool, isReadOnlyTool, normalizeOutboundPolicy } from "./outbound.ts";
+import { isOutboundTool, isReadOnlyTool } from "./outbound.ts";
 
 describe("isOutboundTool", () => {
   it("flags tools that send, reply, post, publish, invite, share, or move money", () => {
@@ -81,29 +81,5 @@ describe("isReadOnlyTool", () => {
       "mcp__notion__notion-update-page",
       "Bash",
     ]) expect(isReadOnlyTool(name), name).toBe(false);
-  });
-});
-
-describe("normalizeOutboundPolicy", () => {
-  it("accepts ask and allow with a whole-number daily cap", () => {
-    expect(normalizeOutboundPolicy({ policy: "ask" })).toEqual({ policy: "ask", dailyCap: OUTBOUND_DEFAULT_CAP });
-    expect(normalizeOutboundPolicy({ policy: "allow", dailyCap: 10 })).toEqual({ policy: "allow", dailyCap: 10 });
-  });
-
-  it("refuses anything else", () => {
-    expect(normalizeOutboundPolicy({ policy: "yes" })).toBeNull();
-    expect(normalizeOutboundPolicy({ policy: "allow", dailyCap: 0 })).toBeNull();
-    expect(normalizeOutboundPolicy({ policy: "allow", dailyCap: 2.5 })).toBeNull();
-    expect(normalizeOutboundPolicy({ policy: "allow", dailyCap: 100_000 })).toBeNull();
-    expect(normalizeOutboundPolicy("allow")).toBeNull();
-    expect(normalizeOutboundPolicy(null)).toBeNull();
-  });
-});
-
-describe("effectiveOutboundPolicy", () => {
-  it("reads a Full access bot with no rule of its own as sending up to the default cap, as the harness does", () => {
-    expect(effectiveOutboundPolicy(undefined, true)).toEqual({ policy: "allow", dailyCap: OUTBOUND_DEFAULT_CAP });
-    expect(effectiveOutboundPolicy(undefined, false)).toEqual({ policy: "ask", dailyCap: OUTBOUND_DEFAULT_CAP });
-    expect(effectiveOutboundPolicy({ policy: "ask", dailyCap: 3 }, true)).toEqual({ policy: "ask", dailyCap: 3 });
   });
 });

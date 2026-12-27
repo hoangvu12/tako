@@ -5,11 +5,11 @@ export const BOT_PARTS = Object.freeze({
   soul: ["soul"],
   look: ["color", "mascotExpression", "mascotBody", "look", "takoBody", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"],
   model: ["modelSelection"],
-  access: ["approvalMode", "alwaysAllow"],
+  access: ["approvalMode"],
   voice: ["speakReplies", "replyStyle", "voice", "voiceNotes"],
-  tools: ["browser", "composio", "connectorTools", "connectorScopes", "outbound", "emailReview", "xResearch", "mcpServers", "toolScope"],
+  tools: ["browser", "composio", "connectorTools", "connectorScopes", "xResearch", "mcpServers", "toolScope"],
   memory: ["memoryEnabled"],
-  team: ["section", "approvePeerComms", "peers"],
+  team: ["section", "peers"],
   habits: ["notifications", "parkDirectMessages", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
 });
 export const MOVE_BOT_PARTS = Object.freeze({

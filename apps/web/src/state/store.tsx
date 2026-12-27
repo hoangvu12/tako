@@ -15,6 +15,7 @@ import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import type { CardRuleField } from "../../../../packages/shared/permission-rules";
 import type { BotMovedTo, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop, onBotRow } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
@@ -99,7 +100,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { TakoColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "actionKind" | "allowedFor" | "deletedBot" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange" | "jobOffer" | "scriptList" | "script"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "actionKind" | "allowedFor" | "deletedBot" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange" | "jobOffer" | "scriptList" | "script" | keyof CardRuleField> {
   title: string;
   subtitle: string;
   options: string[];
@@ -117,9 +118,8 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "a
   held?: string;
   expired?: boolean;
   heldCode?: string;
-  allowKey?: string;
   allowSession?: boolean;
-  commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
+  exactCommand?: { command: string; cwd: string };
   autoApplied?: boolean;
   undone?: boolean;
   routineRequest?: RoutineRequestCardData;
@@ -207,7 +207,6 @@ export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallba
   followsBotModel?: boolean;
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
-  alwaysAllow?: string[];
   activity?: Bot["activity"];
   busy?: boolean;
   turnStartedAt?: number;
@@ -247,7 +246,7 @@ export interface TaskUsage {
   context?: { tokens?: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -282,7 +281,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   cwd?: string;
   autoApprove?: boolean;
   approvalMode?: ApprovalMode;
-  alwaysAllow?: string[];
   speakReplies?: boolean;
   replyStyle?: import("../../../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
@@ -297,12 +295,10 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   section?: string;
   pinnedMessageId?: string;
   chiefOfStaff?: boolean;
-  approvePeerComms?: boolean;
   peers?: string[];
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
-  outbound?: { policy: "ask" | "allow"; dailyCap: number };
   fallback?: Array<{ instanceId: string; model: string }>;
   limitMode?: WireBot["limitMode"];
   threadsUse?: WireBot["threadsUse"];
@@ -351,7 +347,6 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
     modelSelection: task.modelSelection ?? bot.modelSelection,
     approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
     autoApprove: task.autoApprove ?? bot.autoApprove,
-    alwaysAllow: task.alwaysAllow ?? bot.alwaysAllow,
     activity: task.activity ?? bot.activity,
     busy: task.busy ?? (task.activity ? task.activity === "working" || task.activity === "waiting-on-you" : bot.busy),
     unread: task.unread ?? bot.unread,
@@ -376,7 +371,7 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMod
 
 function taskPatchFields(patch: TaskUpdatePatch): Partial<Task> {
   const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, resetApprovalToAsk, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
-  return { ...fields, ...(resetApprovalToAsk ? { approvalMode: "ask", autoApprove: false, alwaysAllow: [] } : {}),
+  return { ...fields, ...(resetApprovalToAsk ? { approvalMode: "ask", autoApprove: false } : {}),
     ...(projectId === undefined ? {} : { projectId: projectId ?? undefined }),
     ...(archivedAt === undefined ? {} : { archivedAt: archivedAt ?? undefined }),
     ...(snoozedUntil === undefined ? {} : { snoozedUntil: snoozedUntil ?? undefined }),
@@ -401,7 +396,7 @@ const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId" | "permissions"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -605,9 +600,8 @@ export type Action =
       behavior: "allow" | "deny" | "answer";
       message?: string; typedYes?: string;
       reviewedSha256?: string;
-      alwaysAllow?: { botId: string; key: string };
       always?: boolean;
-      rememberCommand?: boolean; revision?: number; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
+      saveRule?: boolean; revision?: number; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
       onError?: AnswerNotSent;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
@@ -1994,12 +1988,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return bot ? [bot] : [];
         }
         if (action.type === "decideRequest") {
-          const bots = executionBotsForThread(action.threadId);
-          if (!action.alwaysAllow || bots.some((bot) => bot.id === action.alwaysAllow?.botId)) {
-            return bots;
-          }
-          const grantBot = stateRef.current.bots.find((bot) => bot.id === action.alwaysAllow?.botId);
-          return grantBot ? [...bots, grantBot] : bots;
+          return executionBotsForThread(action.threadId);
         }
         if (action.type === "runRoutine") {
           const routine = stateRef.current.routines.find((candidate) => candidate.id === action.routineId);
@@ -2189,25 +2178,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 message: action.message, typedYes: action.typedYes,
                 reviewedSha256: action.reviewedSha256,
                 always: action.always,
-                rememberCommand: action.rememberCommand, edits: action.edits, revision: action.revision,
+                saveRule: action.saveRule, edits: action.edits, revision: action.revision,
               }),
             });
           void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)
             .then(async () => {
-              if (action.alwaysAllow) {
-                const bot = stateRef.current.bots.find((candidate) => candidate.id === action.alwaysAllow?.botId);
-                const owner = bot?.tasks?.some((task) => task.threadId === action.threadId);
-                const next = [...new Set([...(bot ? currentTaskBot(bot, action.threadId).alwaysAllow ?? [] : []), action.alwaysAllow.key])];
-                // Save the grant BEFORE releasing the bot: it may ask again within milliseconds.
-                try {
-                  await api(owner ? `/api/bots/${action.alwaysAllow.botId}/always-allow` : `/api/bots/${action.alwaysAllow.botId}`, {
-                    method: owner ? "POST" : "PATCH",
-                    body: JSON.stringify(owner ? { threadId: action.threadId, allowKey: action.alwaysAllow.key } : { alwaysAllow: next }),
-                  });
-                } catch (error) {
-                  showError(error);
-                }
-              }
               const response = await respond();
               if (response?.outcome === "unavailable") action.onError?.(t("ask.unavailable"), () => showError(new Error(t("ask.unavailable"))));
               else if (response?.settlementPending && typeof response.message === "string") {

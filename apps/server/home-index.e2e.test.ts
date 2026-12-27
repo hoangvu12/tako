@@ -97,7 +97,7 @@ describe("the Index on Home", () => {
     const row = (await linkCall(desktopD, serverA, "index-read", { after: 0, waitMs: 0 })).body.bots.find((one: { id: string }) => one.id === scout.id);
     expect(row).toMatchObject({ name: "Ranger", owner: laptopC.id });
     for (const setting of ["description", "soul", "approvalMode", "voiceNotes", "playbooks"]) expect(row, setting).not.toHaveProperty(setting);
-    for (const task of row.tasks) for (const setting of ["approvalMode", "modelSelection", "alwaysAllow", "usage"]) expect(task, setting).not.toHaveProperty(setting);
+    for (const task of row.tasks) for (const setting of ["approvalMode", "modelSelection", "usage"]) expect(task, setting).not.toHaveProperty(setting);
 
     expect(await listed(desktopD, scout.id)).not.toHaveProperty("description");
     const opened = await api(desktopD, "GET", `/api/bots/${scout.id}`);

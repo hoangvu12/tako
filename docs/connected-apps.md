@@ -133,8 +133,8 @@ workspace's default access level. A bot a person creates has no limits.
 
 ## Sending on your behalf
 
-A mail, a message, a post, a meeting with other people in it: a call that reaches someone follows the bot's **Permissions → Sending on
-your behalf** setting at every access level. **Ask every time** shows a card for each one. **Allow a daily amount** lets them through up to the day's limit.
-At Full access a bot without a rule of its own sends without asking, up to 25 a day. Mails still
-show their review card unless the person turned that off. Reading and drafting don't count. A purchase needs its own
+A mail, a message, a post, a meeting with other people in it: a call that reaches someone asks first below Full access. A mail shows as a
+draft the person can edit, a message shows its text. On Auto the second AI decides: it lets a send through when one of the person's
+Never ask rules covers it or when they gave the exact words and who gets them, and shows the card otherwise. At Full access a bot sends
+without asking, with no daily limit. Reading and drafting never ask. A purchase needs its own
 confirmation at every level, and a raw API call that changes something asks at every level.

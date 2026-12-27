@@ -104,7 +104,7 @@ export function CardSourceIcon({ children }: { children: ReactNode }) {
   );
 }
 
-export function CardSettledRow({ icon, label, summary, tone = "done", title, detail, action, ariaLabel }: {
+export function CardSettledRow({ icon, label, summary, tone = "done", title, detail, action, below, ariaLabel }: {
   icon: ReactNode;
   label: ReactNode;
   summary: ReactNode;
@@ -112,6 +112,7 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
   title?: ReactNode;
   detail?: ReactNode;
   action?: ReactNode;
+  below?: ReactNode;
   ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(tone === "failed");
@@ -147,6 +148,7 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
           {detail && <div className="break-words text-[14px] leading-5 text-ink-secondary">{detail}</div>}
         </div>
       )}
+      {below && <div className="px-5 pb-4">{below}</div>}
     </div>
   );
 }

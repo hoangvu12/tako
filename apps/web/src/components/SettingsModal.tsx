@@ -27,6 +27,7 @@ import { MarkedLabelContext } from "./settings-spot";
 import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type AdvancedPage, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
+import { PermissionsPane } from "./PermissionsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, targetPages } from "./SettingsBots";
@@ -36,7 +37,7 @@ import "../styles/settings.css";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
-  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "bots"] },
+  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["permissions", "computer", "texting", "vault", "models", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
@@ -218,6 +219,7 @@ export function SettingsModal() {
       case "voice": return <VoiceInputSettings />;
       case "texting": return <TextingPane remoteAccess={remoteAccess} />;
       case "computer": return <ComputerPane remoteAccess={remoteAccess} />;
+      case "permissions": return <PermissionsPane />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane />;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;

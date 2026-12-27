@@ -1,12 +1,13 @@
 # Gmail draft creation, send approval and revision
 
-In the bot's Permissions settings, choose **Ask every time** under
-**Sending on your behalf**. Connected-app sends require consent at every
-access level, including Full access, regardless of the prompt's language.
-An Allow applies to the pending call, not later sends. **Allow a daily amount**
-instead authorizes automatic sends up to the configured cap, including at
-Full access. Reading and drafting never consume the allowance. Opaque app
-code execution needs consent because its effects cannot be counted.
+At Full access a connected-app send goes out without a card and without a daily
+limit. Below Full access a send asks first: an email shows as a draft card the
+person can edit, a message shows its text, anything else shows **Send on your
+behalf?**. On Auto the second AI decides, and lets a send through only under a
+Never ask rule or when the person gave the exact words and who gets them. An
+Allow applies to the pending call, not later sends, and a send the person
+declined stays declined in that chat until they write again. Reading and
+drafting never ask.
 
 Run the isolated server and bridge regressions:
 
@@ -18,22 +19,19 @@ The trust-controls fixture launches disposable verification servers and points
 it at a list of apps whose packages only pass each action on to the test
 (`apps/server/testing/fake-apps.ts`). It verifies:
 
-- Ask every time holds Gmail sends, replies, forwards, Slack sends and
-  direct API calls at Full access. Denial leaves the app untouched; approval releases only that call.
-- Spanish, Hindi, French, Japanese and English requests need consent before
-  the first send, with no draft write or request-wording classification.
-- The daily allowance permits sends at Full access, consumes the cap, and
-  refuses further sends after it is exhausted. Explicit draft-and-send
-  requests follow the same policy. Sending a draft after a draft write also
-  uses the configured policy.
+- Below Full access a Gmail send, a Slack message and a direct API call that
+  sends each wait on a card. Denial leaves the app untouched and refuses the
+  same send again without a new card; approval releases only that call.
+- At Full access 27 messages and an email go out in a row with no card.
 - The draft tools create one reply draft and update its existing ID while
   retaining the Gmail thread. Repeated creation for the same thread within
   the originating request is refused, including after delegation and resuming.
   Independent requests must still check existing drafts before creating one.
-- Delegated and resumed Full-access turns respect each bot's outbound policy.
-- Switching from an allowance to Ask every time while session metadata is
-  pending refuses dispatch. Fresh scope checks run before draft reservations,
-  so a scope refusal does not consume a creation attempt.
+- A saved draft sent below Full access shows the text read from the mailbox,
+  and comes back to its card when that text changed in Gmail meanwhile.
+- Fresh scope checks run before draft reservations, so a scope refusal does
+  not consume a creation attempt, and a scope or turn that ended after the
+  person's yes sends nothing.
 
 The door tests verify that an app a bot may only read offers it no draft tools,
 and that a saved draft shows its text before it goes out. The fixture retains its server log and a
@@ -42,8 +40,7 @@ directory. Evidence records API requests, responses and provider calls; the
 disposable application data is removed on completion.
 
 These checks prove relay enforcement and draft-tool argument mapping. They do
-not verify Gmail rendering, the package's reply headers or a model's ability
-to follow natural-language drafting instructions. The relay does not classify
-request wording. A daily allowance authorizes automatic sends; use Ask every
-time when each send needs review. Draft revisions use the existing draft ID,
-not a language-based prohibition on creating drafts.
+not verify Gmail rendering, the package's reply headers, a real second AI's
+judgement or a model's ability to follow natural-language drafting
+instructions. Draft revisions use the existing draft ID, not a language-based
+prohibition on creating drafts.

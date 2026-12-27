@@ -11,7 +11,6 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
       soul: "",
       computer: "off",
       cwd: undefined,
-      approvePeerComms: false,
       peers: [],
       composio: undefined,
       browser: undefined,
@@ -77,14 +76,12 @@ describe("buildBotOverview", () => {
       .toContain("Command approvals follow the provider's custom configuration.");
   });
 
-  it("does not promise duplicate profile approvals in Full Access, but keeps the person's ask before contacting other bots", () => {
-    const bot = { ...baseFacts().bot, peers: undefined, approvePeerComms: true, approvalMode: "full" as const };
+  it("does not promise duplicate profile approvals in Full Access", () => {
+    const bot = { ...baseFacts().bot, peers: undefined, approvalMode: "full" as const };
     const full = buildBotOverview(baseFacts({ bot })).wont;
-    expect(full).toContain("Asks before contacting other bots.");
     expect(full).not.toContain("Profile proposal cards require your approval.");
     for (const approvalMode of ["ask", "custom"] as const) {
       const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode } })).wont;
-      expect(reviewed).toContain("Asks before contacting other bots.");
       expect(reviewed).toContain("Profile proposal cards require your approval.");
     }
     expect(buildBotOverview(baseFacts({ bot: { ...bot, peers: [] } })).wont)
@@ -238,7 +235,7 @@ describe("buildBotOverview", () => {
 
   it("picks a computer automatically and stays reachable by default when computer/peers are unset", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, computer: undefined, peers: undefined, approvePeerComms: false },
+      bot: { ...baseFacts().bot, computer: undefined, peers: undefined },
     });
     const overview = buildBotOverview(facts);
     expect(overview.reaches).toContain("May use all of the person's computers.");

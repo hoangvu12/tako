@@ -68,7 +68,7 @@ export function view(a: Assignment): HandoffView {
   const node: HandoffView = {
     id: a.id, rootId: a.rootId, threadId: a.assignee.destination.threadId, botId: a.assignee.botId, job: isJob(a), requester: a.requester,
     text: a.brief, createdAt: a.createdAt, status, result: a.result, reported: a.reportedAt !== undefined, executions: a.executions,
-    lastProgressAt: a.lastActivityAt, approvalGranted: a.approved ?? false, restarts: a.restarts,
+    lastProgressAt: a.lastActivityAt, restarts: a.restarts,
     mode: a.mode, reply: a.reply, level: a.level, helpers: helping(a).map(({ threadId, title }) => ({ threadId, title })),
     unfinishedNewsIds: [...(a.changes ?? []).filter(change => !change.read), ...helperResults(a)].map(({ id }) => id),
   };
@@ -166,7 +166,6 @@ export class RuntimeCoordinator implements Coordinator {
   enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress & { device?: string }, text: string,
     options: HandoffOptions = {}): HandoffView {
     this.ready();
-    const { approvalGranted = false } = options;
     const mode = options.mode ?? "work";
     const parent = parentId ? this.store.get(parentId) : this.store.get(generation);
     if (!parent || parent.status !== "running") throw new Error(PARENT_NOT_ACTIVE);
@@ -194,7 +193,6 @@ export class RuntimeCoordinator implements Coordinator {
       ...(options.outputSchema ? { outputSchema: options.outputSchema } : {}),
       levels: { own: level.level, ...(level.chief !== undefined ? { chief: level.chief } : {}) },
       ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
-      approved: approvalGranted,
     });
     if (!result.ok) throw new Error(result.reason);
     return view(result.assignment);

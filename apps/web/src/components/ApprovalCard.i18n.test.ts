@@ -33,7 +33,6 @@ function commandApproval(answered?: "allow" | "deny"): { message: Message; pendi
       message,
       requestId: "approval-request",
       tool: "Bash",
-      allowKey: "Bash:pnpm test",
       detail: "pnpm test",
     },
   };
@@ -104,9 +103,7 @@ describe("German approval cards", () => {
     ));
 
     expect(markup).toContain("Ablehnen");
-    expect(markup).toContain("Immer erlauben");
     expect(markup).toContain("Einmal erlauben");
-    expect(markup).toContain("Bei Mochi nicht mehr nach Bash:pnpm test fragen");
   });
 });
 

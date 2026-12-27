@@ -1,7 +1,5 @@
 // Nothing here decides whether an action is safe: each level is the provider's own permission mode passed through, and a
-// request reaching this process is one the provider left for a person. The app's own grants are Full access, the person's
-// exact saved commands and remembered MCP read tools, app tools that only read, and a bot's plain reads of its own files
-// at every level (own-file-reads.ts); on Auto the rest goes to permissions/decide.ts. A bot's question always reaches a human.
+// request reaching this process is one the provider left for a person. A bot's question always reaches a human.
 
 import { supportsApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { autoApprovalChip } from "../../packages/shared/auto-approval.ts";
@@ -67,8 +65,6 @@ function bareToolName(tool: string): string {
 
 export type AutoVerdictSource =
   | "full-access"
-  | "command-allowlist"
-  | "tool-allowlist"
   | "second-ai"
   | "own-files"
   | "read-only"
@@ -91,10 +87,6 @@ export function autoVerdict(
     requiresExplicitApproval?: boolean;
     serverAsksPerson?: boolean;
     needsCardAfterDecline?: boolean;
-    /** Exact bot/provider/folder/command match against the person's saved rules. */
-    commandAllowed?: boolean;
-    /** Exact provider/server/tool/config match against a person's saved MCP read grant. */
-    toolAllowed?: boolean;
     /** The request only reads the bot's own files: its SOUL.md, skills, memory and conversation folders. */
     ownFilesRead?: boolean;
     /** An app tool that only reads (mcp-tool-hints.ts readsOnly): reading never asks below Full. */
@@ -110,8 +102,6 @@ export function autoVerdict(
   if (context?.serverAsksPerson) return { approve: null, source: "explicit-approval-block" };
   if (context?.requiresExplicitApproval) return { approve: null, source: mode === "auto" ? "second-ai" : "explicit-approval-block" };
   if (isOutboundTool(tool)) return { approve: null, source: "outbound-guard" };
-  if (context?.commandAllowed) return { approve: autoApprovalChip(tool, "saved command"), source: "command-allowlist" };
-  if (context?.toolAllowed) return { approve: autoApprovalChip(tool, "always allowed"), source: "tool-allowlist" };
   if (context?.ownFilesRead) return { approve: autoApprovalChip(tool, "its own files"), source: "own-files" };
   if (context?.readOnly && mode !== "custom") return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
   if (mode === "auto") return { approve: null, source: "second-ai" };
@@ -124,9 +114,7 @@ export function undeliveredApprovalTool(
   source: AutoVerdictSource,
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnRow("could not deliver approval to the provider; retry the task after reconnecting.");
-  const grant = source === "command-allowlist" ? "the saved command permission"
-    : source === "tool-allowlist" ? "the saved tool permission"
-      : source === "second-ai" ? "the second AI’s yes" : "“Just do it”";
+  const grant = source === "second-ai" ? "the second AI’s yes" : "“Just do it”";
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 

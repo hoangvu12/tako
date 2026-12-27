@@ -236,7 +236,6 @@ describe("tako_action", () => {
     const calls: Array<[action: string, input: Record<string, unknown>, answers: RegExp]> = [
       ["bot.soul-discard-file", { id: clerk.id, expectedRevision: revision, fileText: "Something else." }, /SOUL\.md changed since you read it/],
       ["bot.history-rollback", { botId: clerk.id, id: rows.find((row) => row.field === "soul")!.id, expectedRevision: revision }, /done\./],
-      ["bot.command-allowlist-add", { id: clerk.id, command: "ls", cwd: "/tmp", providerInstanceId: "claude" }, /done\./],
       ["bot.create", { name: "Ada", soul: "Be brief." }, /done\./],
       ["section.set-members", { section: "Desk", addBotIds: [clerk.id] }, /done\./],
       ["webhook.create", { name: "Parcels", prompt: "Track it.", botId: clerk.id, maxPendingRuns: 7 }, /"prompt":"Track it\."[\s\S]*"maxPendingRuns":7/],

@@ -47,7 +47,6 @@ describe("what the app may do", () => {
     ["DELETE", "/api/bots/bot_123/queue/queue_1"],
     ["POST", "/api/bots/bot_123/queue/queue_1/steer"],
     ["POST", "/api/bots/bot_123/read"],
-    ["POST", "/api/bots/bot_123/always-allow"],
     ["POST", "/api/bots/bot_123/messages/msg_2/edit"],
     ["GET", "/api/bots/bot_123/overview"],
     ["GET", "/api/bots/bot_123/mcp-servers"],

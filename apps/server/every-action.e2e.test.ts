@@ -61,11 +61,10 @@ const telegram = { platform: "telegram" };
 const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<Input>)>> = {
   "bot.set-model": ({ model }) => ({ modelSelection: model }), "thread.set-model": ({ model }) => ({ modelSelection: model }),
   "bot.set-cloud-backend": { cloudBackend: "vps" }, "bot.set-helper-model": { helperModel: true }, "bot.set-reply-style": { replyStyle: "default" },
-  "bot.set-connector-tools": { connectorTools: {} }, "bot.set-always-allow": { alwaysAllow: [] }, "bot.set-computer": { computer: null },
+  "bot.set-connector-tools": { connectorTools: {} }, "bot.set-computer": { computer: null },
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
   "bot.set-approval-mode": { approvalMode: "ask" },
-  "bot.command-allowlist-add": { command: "ls", cwd: "/tmp", providerInstanceId: "claude" },
   "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
   "bot.soul-discard-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
   "bot.history-rollback": async ({ bot }) => {

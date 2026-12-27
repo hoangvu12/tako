@@ -47,7 +47,6 @@ describe("package export", () => {
           cwd: "/private/path",
           approvalMode: "full",
           autoApprove: true,
-          alwaysAllow: ["everything"],
           installedPackage: {
             id: "source",
             name: "Source",
@@ -153,7 +152,7 @@ describe("package export", () => {
         agents: [{ skills: ["source-check"] }],
       },
     });
-    expect(JSON.stringify(exported)).not.toMatch(/private-id|private-thread|private-engine|secret-model|secret-session|private\/path|private-attachment|approvalMode|autoApprove|alwaysAllow|connectorTools|nextRunAt/);
+    expect(JSON.stringify(exported)).not.toMatch(/private-id|private-thread|private-engine|secret-model|secret-session|private\/path|private-attachment|approvalMode|autoApprove|connectorTools|nextRunAt/);
   });
 
   it.each([

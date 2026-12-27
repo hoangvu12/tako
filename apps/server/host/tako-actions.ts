@@ -10,7 +10,7 @@ import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reac
 import type { ScriptListItem, ScriptListWhat } from "../../../packages/shared/script-list.ts";
 import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
 import type { OptionCardData, WireBot, WireMessage } from "../../../packages/shared/wire.ts";
-import { SETTINGS_ALLOW_KEY, type SettingChange, type SettingsChange } from "../../../packages/shared/settings-change.ts";
+import type { SettingChange, SettingsChange } from "../../../packages/shared/settings-change.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
@@ -54,7 +54,6 @@ const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer
 const HELD_FOR_THE_END = "Queued, not done yet: the person sees it on one card when the script finishes.";
 const COUNTED_AS: Readonly<Record<string, ScriptListWhat>> = { "memory.forget": "facts", "memory.forget-many": "facts", "bot.delete": "bots", "thread.delete": "chats" };
 const LISTS_FACTS_IN: Readonly<Record<string, string>> = { "memory.forget-many": "ids" };
-const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
 const FACT_CHARS = 120;
 const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
 
@@ -113,7 +112,6 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (action.personOnly) return { status: 403, error: `${action.title} is the person's to do, never a bot's. Tell them it is in ${doneInWords(action.personOnly.doneIn, readerOf(ctx))}.` };
     const input = action.input.safeParse(call.input);
     if (!input.success) return { status: 400, error: `${action.id} input: ${z.prettifyError(input.error).slice(0, 600)}` };
-    if (JSON.stringify(input.data).includes(SETTINGS_ALLOW_KEY)) return { status: 403, error: OWN_PERMISSION };
     const device = call.device === undefined ? undefined : deps.device(call.device);
     if (call.device !== undefined && !device) return { status: 404, error: `No device "${call.device}": list them with the device.list Action.` };
     const refused = refusal(action.writesInstructions(input.data));
@@ -243,7 +241,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted, input: calls.map(({ action, input, device }) => ({ action: action.id, ...input, ...(device ? { on: device.name } : {}) })),
       ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, widensComputers]) }),
-      ...(leavesBehind || widensComputers ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
+      ...(leavesBehind || widensComputers ? { evenWithFullAccess: true } : {}),
       ...(widensComputers ? { onlyThePerson: true } : {}),
     };
     if (mustAsk && !goesOnAfterwards && ctx.holdForScriptEnd?.(request, calls.map((call, index) => heldSetting(ctx, call, perCall[index]!)))) {

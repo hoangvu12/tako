@@ -46,27 +46,27 @@ describe("independent bot task state", () => {
     const bot = store.createBot({}, { seedMessages: false });
     store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
     const first = bot.threadId;
-    store.patchTask(bot.id, first, { approvalMode: "ask", autoApprove: false, alwaysAllow: ["Read"] });
+    store.patchTask(bot.id, first, { approvalMode: "ask", autoApprove: false });
     const model = store.projectBotForTask(bot.id, first)?.modelSelection;
     store.appendMessage(first, { role: "user", kind: "text", text: "Keep this conversation" });
     const history = store.messagesFor(first);
     const sibling = store.createTask(bot.id, "Sibling", false)!;
-    store.patchBot(bot.id, { approvalMode: "auto", autoApprove: true, alwaysAllow: ["Read", "Bash"] });
-    expect(store.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: ["Read"] });
+    store.patchBot(bot.id, { approvalMode: "auto", autoApprove: true });
+    expect(store.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "ask", autoApprove: false });
     expect(store.projectBotForTask(bot.id, first)?.modelSelection).toEqual(model);
-    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask", alwaysAllow: [] });
+    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask" });
 
     const refreshed = store.refreshTaskPermissions(bot.id, first);
-    expect(refreshed).toMatchObject({ approvalMode: "auto", autoApprove: true, alwaysAllow: ["Read", "Bash"] });
+    expect(refreshed).toMatchObject({ approvalMode: "auto", autoApprove: true });
     expect(store.projectBotForTask(bot.id, first)?.modelSelection).toEqual(model);
-    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
-    expect(store.bot(bot.id)).toMatchObject({ approvalMode: "auto", autoApprove: true, alwaysAllow: ["Read", "Bash"] });
+    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask", autoApprove: false });
+    expect(store.bot(bot.id)).toMatchObject({ approvalMode: "auto", autoApprove: true });
     expect(store.messagesFor(first)).toEqual(history);
     expect(store.refreshTaskPermissions(bot.id, "missing")).toBeNull();
 
     const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "auto", autoApprove: true, alwaysAllow: ["Read", "Bash"] });
-    expect(reloaded.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask", alwaysAllow: [] });
+    expect(reloaded.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "auto", autoApprove: true });
+    expect(reloaded.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask" });
     expect(reloaded.messagesFor(first)).toEqual(history);
 
     reloaded.patchBot(bot.id, {
@@ -75,7 +75,7 @@ describe("independent bot task state", () => {
     });
     expect(approvalModeFor(reloaded.bot(bot.id)!)).toBe("ask");
     const caughtUp = reloaded.refreshTaskPermissions(bot.id, sibling.threadId);
-    expect(caughtUp).toMatchObject({ approvalMode: "full", autoApprove: false, alwaysAllow: ["Read", "Bash"] });
+    expect(caughtUp).toMatchObject({ approvalMode: "full", autoApprove: false });
     expect(reloaded.taskByThread(bot.id, first)?.approvalMode).toBe("auto");
     expect(reloaded.bot(bot.id)?.approvalMode).toBe("full");
   });
@@ -208,7 +208,6 @@ describe("independent bot task state", () => {
       modelSelection: { instanceId: "codex", model: "first", effort: "high" },
       approvalMode: "auto",
       autoApprove: true,
-      alwaysAllow: ["Bash:git"],
       rewound: true,
       pinnedMessageId: "first-pin",
     });
@@ -217,12 +216,10 @@ describe("independent bot task state", () => {
     store.patchBot(bot.id, {
       modelSelection: { instanceId: "claude", model: "second-default" },
       approvalMode: "ask",
-      alwaysAllow: ["Read"],
     });
     const second = store.createTask(bot.id)!;
     expect(second).toMatchObject({
       approvalMode: "ask",
-      alwaysAllow: ["Read"],
       resumeCursors: {},
     });
     expect(second.modelSelection).toBeUndefined();
@@ -231,7 +228,7 @@ describe("independent bot task state", () => {
     expect(bot.pinnedMessageId).toBeUndefined();
     store.setResumeCursor(bot.id, "claude", "second-session");
     store.patchTask(bot.id, second.threadId, { pinnedMessageId: "second-pin" });
-    store.patchBot(bot.id, { modelSelection: selection(), alwaysAllow: ["Other"] });
+    store.patchBot(bot.id, { modelSelection: selection() });
     const detached = store.createTask(bot.id, "Background", false)!;
     expect(bot.threadId).toBe(second.threadId);
 
@@ -245,11 +242,9 @@ describe("independent bot task state", () => {
     expect(store.projectBotForTask(bot.id, first)).toMatchObject({
       modelSelection: { instanceId: "codex", model: "first", effort: "high" },
       approvalMode: "auto",
-      alwaysAllow: ["Bash:git"],
     });
     expect(store.projectBotForTask(bot.id, second.threadId)).toMatchObject({
       modelSelection: selection(),
-      alwaysAllow: ["Read"],
     });
     store.deleteTask(bot.id, detached.threadId);
     store.deleteTask(bot.id, first);
@@ -259,7 +254,6 @@ describe("independent bot task state", () => {
     expect(reloaded.projectBotForTask(bot.id, second.threadId)).toMatchObject({
       modelSelection: selection(),
       approvalMode: "ask",
-      alwaysAllow: ["Read"],
       resumeCursors: { claude: "second-session" },
       pinnedMessageId: "second-pin",
     });
@@ -271,23 +265,18 @@ describe("independent bot task state", () => {
     const bot = store.createBot();
     const task = store.activeTask(bot.id)!;
     const modelSelection: ModelSelection = { instanceId: "codex", model: "task" };
-    const alwaysAllow = ["Read"];
     store.patchTask(bot.id, task.threadId, {
-      modelSelection, alwaysAllow, resumeCursors: { codex: { session: "original" } },
+      modelSelection, resumeCursors: { codex: { session: "original" } },
       threadId: "replacement", activity: "working", busy: true,
     } as TaskPatch);
     modelSelection.model = "caller-mutated";
-    alwaysAllow.push("Bash");
     expect(task.modelSelection?.model).toBe("task");
-    expect(task.alwaysAllow).toEqual(["Read"]);
     expect(task.threadId).toBe(bot.threadId);
     expect(task.busy).toBe(false);
     const projected = store.projectBotForTask(bot.id, task.threadId)!;
     projected.modelSelection.model = "snapshot-mutated";
-    projected.alwaysAllow!.push("Write");
     (projected.resumeCursors.codex as { session: string }).session = "snapshot-mutated";
     expect(task.modelSelection?.model).toBe("task");
-    expect(task.alwaysAllow).toEqual(["Read"]);
     expect(task.resumeCursors).toEqual({ codex: { session: "original" } });
     expect(store.projectBotForTask(bot.id, "missing")).toBeNull();
     expect(store.patchTask(bot.id, "missing", { unread: true })).toBeNull();

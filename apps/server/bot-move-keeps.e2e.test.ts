@@ -97,10 +97,10 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     const asked = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
     expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "wait", names: ["the export"] }] } });
     expect(await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual({ staysBehind: asked.body.staysBehind, confirm: asked.body.confirm });
-    await ok(laptopC, "POST", `/api/bots/${bot.id}/command-allowlist`, { command: "make deploy", cwd: scratch, providerInstanceId: "claude" });
+    await ok(laptopC, "PATCH", `/api/bots/${bot.id}`, { cwd: scratch });
     const again = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id, confirm: asked.body.confirm });
     expect(again.status).toBe(409);
-    expect((again.body as DeviceMovePlan).staysBehind).toEqual([...asked.body.staysBehind, { kind: "command", names: ["make deploy"] }]);
+    expect((again.body as DeviceMovePlan).staysBehind).toEqual([...asked.body.staysBehind, { kind: "folder", names: [scratch] }]);
     expect(await moveOf(laptopC, bot)).toBeNull();
     expect((await waitsOn(laptopC, bot)).map((wait) => wait.label).sort()).toEqual(["lunch", "the export"]);
     expect(await recordOn(desktopF, bot)).toBeUndefined();
@@ -162,19 +162,15 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     await ok(laptopC, "PATCH", "/api/mcp/servers/herons", { enabled: true });
     const toolServerOn = async () => ((await ok(laptopC, "GET", "/api/mcp/servers")).servers as any[]).find((server) => server.name === "herons")?.enabled;
     expect(await toolServerOn()).toBe(true);
-    const commands = async () => ((await ok(laptopC, "GET", `/api/bots/${bot.id}/command-allowlist`)).rules as any[]).map((rule) => rule.command);
-    await ok(laptopC, "POST", `/api/bots/${bot.id}/command-allowlist`, { command: "make deploy", cwd: scratch, providerInstanceId: "claude" });
-    expect(await commands()).toEqual(["make deploy"]);
 
     const plan = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
-    expect(plan.staysBehind).toEqual([{ kind: "toolServer", names: ["herons"] }, { kind: "command", names: ["make deploy"] }]);
+    expect(plan.staysBehind).toEqual([{ kind: "toolServer", names: ["herons"] }]);
     await moved(bot, laptopC, desktopF, plan.confirm);
     expect(await toolServerOn()).toBe(false);
     await expect.poll(engines, { timeout: 10_000, interval: 250 }).toEqual([]);
 
     await moved(bot, desktopF, laptopC);
     expect(await toolServerOn()).toBe(false);
-    expect(await commands()).toEqual([]);
   }, 240_000);
 
   it("a bot with full access cannot confirm what stays behind: the person sees the list and answers", async () => {

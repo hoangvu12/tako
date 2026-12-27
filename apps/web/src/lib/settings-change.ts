@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { InstanceInfo } from "@/state/store";
 import type { OptionCardData } from "../../../../packages/shared/wire";
-import { isLongSetting, SETTINGS_ALLOW_KEY, settingInTitle, settingLabel, settingValue, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
+import { isLongSetting, settingInTitle, settingLabel, settingValue, type SettingChange, type SettingsChange, type SettingWords } from "../../../../packages/shared/settings-change";
 import { localeChoices } from "@/locales";
 import { t } from "./i18n";
 import { lowerFirst } from "./lower-first";
@@ -42,8 +42,6 @@ export function changedSettingsWords(change: SettingsChange, words: SettingWords
   if (rows.length === 1) return t(noneWorked ? "chat.line.settingNotChangedFor" : applied ? "chat.line.settingChangedFor" : "chat.line.settingChangeFor", { setting, name: first.owner.name });
   return t(noneWorked ? "chat.line.settingNotChangedOn" : applied ? "chat.line.settingChangedOn" : "chat.line.settingChangeOn", { setting, count: rows.length });
 }
-
-export const allowedName = (key: string): string => key === SETTINGS_ALLOW_KEY ? t("settingsCard.allowed") : key;
 
 export function settledSettings(card: Pick<OptionCardData, "settingsChange" | "profileRequest" | "modelRequest" | "autoApplied">): SettingsChange | undefined {
   if (card.settingsChange) return card.settingsChange;

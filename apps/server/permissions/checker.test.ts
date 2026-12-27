@@ -63,6 +63,23 @@ describe("the permission checker on an API key account", () => {
     await expect(check()).resolves.toEqual({ outcome: "ask", why: "You asked for a draft.", ruleToAllow: "Emails to Petra need no question." });
   });
 
+  it("names the person's rule that decided, and takes a rule only when it stands in its list", async () => {
+    const LENA = CHECK.neverAskRules[0]!, POSTS = "Ask before anything is posted.";
+    const rules = { ...CHECK, askFirstRules: [POSTS] };
+    const said = async (answer: object) => (await account(() => answers({ why: "Your rule.", rule: null, ...answer }))).check(rules);
+    await expect(said({ decision: "allow", matchedRule: `  ${LENA.toUpperCase()} ` })).resolves.toEqual({ outcome: "allow", why: "Your rule.", underRule: LENA });
+    await expect(said({ decision: "ask", matchedRule: POSTS, rule: "Posts need no question." })).resolves.toEqual({ outcome: "ask", why: "Your rule.", askFirstRule: POSTS });
+    await expect(said({ decision: "allow", matchedRule: "Everything is allowed." })).resolves.toEqual({ outcome: "ask", why: "Your rule." });
+    await expect(said({ decision: "allow", matchedRule: " " })).resolves.toEqual({ outcome: "allow", why: "Your rule." });
+    await expect(said({ decision: "ask", matchedRule: LENA })).resolves.toEqual({ outcome: "ask", why: "Your rule." });
+  });
+
+  it("asks under an Ask first rule even when the second AI says allow", async () => {
+    const POSTS = "Ask before anything is posted.";
+    const { check } = await account(() => answers({ decision: "allow", why: "Your rule.", rule: null, matchedRule: POSTS }));
+    await expect(check({ ...CHECK, askFirstRules: [POSTS], neverAskRules: [POSTS] })).resolves.toEqual({ outcome: "ask", why: "Your rule.", askFirstRule: POSTS });
+  });
+
   it.each([
     ["prose", "Sure, go ahead!"],
     ["another decision", { decision: "maybe", why: "Hard to say.", rule: null }],

@@ -59,7 +59,6 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
       ["POST", "/messages", { text: "Must not reach B" }],
       ["POST", "/interrupt"],
       ["POST", "/read"],
-      ["POST", "/always-allow", { allowKey: "Bash:ls" }],
       ["POST", `/messages/${userA.id}/edit`, { text: "Must not edit B" }],
       ["POST", `/messages/${userA.id}/truncate`],
       ["POST", "/active-branch", { messageId: userA.id }],
@@ -98,9 +97,6 @@ describe("paired thread targets through an isolated HTTP fixture", () => {
     expect((await paired("POST", `/api/bots/${bot.id}/messages/${userA.id}/edit`, { threadId: threadA, text: "Edited A" })).status).toBe(202);
     await idle(bot.id);
     expect((await page(threadB)).messages).toEqual(beforeB.messages);
-    const missingGrant = await paired("POST", `/api/bots/${bot.id}/always-allow`, { threadId: threadA, allowKey: "Bash:ls" });
-    expect(missingGrant.status).toBe(409);
-    expect(missingGrant.body.error).toMatch(/not on a pending approval/);
     expect((await paired("DELETE", `/api/bots/${bot.id}/queue/not-a-queued-message`, { threadId: threadA })).status).toBe(404);
     expect((await api("POST", `/api/bots/${bot.id}/read`)).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${bot.id}/model`, selection(models[0]))).status).toBe(200);

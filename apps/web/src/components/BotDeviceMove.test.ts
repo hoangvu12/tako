@@ -64,15 +64,14 @@ it("does not move when the person cancels, and passes on any other refusal", asy
   await expect(moveBotToDevice(KESTREL, DESK, askConfirm)).rejects.toThrow("Kestrel is moving to laptop-c.");
 });
 
-it("puts what stops working before what is set up again on the new device, and counts commands instead of listing them", async () => {
-  server([409, { error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "folder", names: ["/srv/kites"] }, { kind: "command", names: ["make deploy", "make test"] }] }]);
+it("puts what stops working before what is set up again on the new device, ", async () => {
+  server([409, { error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "folder", names: ["/srv/kites"] }] }]);
   const moving = moveBotToDevice(KESTREL, DESK, askConfirm);
   await settle();
   const shown = dialog()!.textContent!;
-  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "/srv/kites", "Allowed commands2"].map((text) => shown.indexOf(text));
+  const order = ["Stops working", "Sales form", "Set up again on desktop-f", "/srv/kites"].map((text) => shown.indexOf(text));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order).not.toContain(-1);
-  expect(shown).not.toContain("make deploy");
   await press("Cancel");
   await moving;
 });

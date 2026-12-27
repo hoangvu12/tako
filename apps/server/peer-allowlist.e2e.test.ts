@@ -125,11 +125,6 @@ const botPeers = async (botId: string) => {
   return state.bots.find((bot: { id: string }) => bot.id === botId)?.peers;
 };
 
-const botMessages = async (botId: string): Promise<any[]> => {
-  const state = (await api("GET", "/api/bots")).body;
-  return state.bots.find((bot: { id: string }) => bot.id === botId)?.messages ?? [];
-};
-
 const warmUp = async (botId: string) => {
   expect((await api("POST", `/api/bots/${botId}/messages`, { text: "Warm up" })).status).toBe(202);
   await expect.poll(() => botBusy(botId), { timeout: 30_000 }).toBe(false);
@@ -282,56 +277,6 @@ describe("peer allow-list", () => {
     }
   }, 40_000);
 
-  it("re-checks the allow-list after the approval card, not just before it", async () => {
-    await hideSeededBot();
-    // On the dump fixture: the real per-turn comms token is only readable from a bot's MCP config.
-    const asker = await createBot("Iris", "asker");
-    const helper = await createBot("Hedge", "plain");
-
-    try {
-      await warmUp(asker.id);
-      const token = await mintCapability(asker.id, asker.threadId);
-      expect((await api("PATCH", `/api/bots/${asker.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
-
-      const parked = api(
-        "POST",
-        "/api/internal/coordinate-bots",
-        { title: "Work", botIds: [helper.id], message: "Hedge, a quick one", consult: true },
-        { authorization: `Bearer ${token}` },
-      );
-
-      const askCard = async () =>
-        (await botMessages(asker.id)).find(
-          (message) => message.kind === "options" && message.card?.tool === "ask_bot",
-        )?.card;
-      await expect.poll(async () => (await askCard())?.requestId, { timeout: 15_000 }).toBeTruthy();
-      const card = (await askCard())!;
-
-      expect((await api("PATCH", `/api/bots/${asker.id}`, { peers: [] })).status).toBe(200);
-      const allowed = await api("POST", `/api/bots/${asker.id}/respond`, {
-        requestId: card.requestId,
-        behavior: "allow",
-      });
-      expect(allowed.status).toBe(200);
-
-      const outcome = await parked;
-      expect(outcome.status, JSON.stringify(outcome.body)).toBe(409);
-      expect(String(outcome.body.error)).toContain(REFUSED);
-      expect(outcome.body.receipts).toEqual([expect.objectContaining({ botId: helper.id, outcome: "failed", detail: expect.stringContaining(REFUSED) })]);
-      expect(
-        (await botMessages(helper.id)).some(
-          (message) => message.role === "user" && message.kind === "text",
-        ),
-      ).toBe(false);
-      expect(await botBusy(helper.id)).toBeFalsy();
-    } finally {
-      for (const bot of [asker, helper]) {
-        await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
-        await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-      }
-    }
-  }, 60_000);
-
   it("loosens a bot from a bare loopback call while another bot is working", async () => {
     await hideSeededBot();
     const held = await createBot("Held", "stuck");
@@ -342,16 +287,16 @@ describe("peer allow-list", () => {
       (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === id);
 
     try {
-      expect((await api("PATCH", `/api/bots/${bound.id}`, { peers: [peer.id], approvePeerComms: true })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bound.id}`, { peers: [peer.id] })).status).toBe(200);
       expect((await api("POST", `/api/bots/${held.id}/messages`, { text: "hold the line" })).status).toBe(202);
       await expect.poll(async () => (await botState(held.id))?.busy, { timeout: 20_000 }).toBe(true);
 
       const widened = await api("PATCH", `/api/bots/${bound.id}`, {
-        peers: [peer.id, other.id], acknowledgePeerScope: true, approvePeerComms: false, alwaysAllow: ["Bash", "Bash:curl"],
+        peers: [peer.id, other.id], acknowledgePeerScope: true,
       });
 
       expect(widened.status).toBe(200);
-      expect(await botState(bound.id)).toMatchObject({ peers: [peer.id, other.id], approvePeerComms: false, alwaysAllow: ["Bash", "Bash:curl"] });
+      expect(await botState(bound.id)).toMatchObject({ peers: [peer.id, other.id] });
       expect((await api("PATCH", `/api/bots/${bound.id}`, { peers: null, acknowledgePeerScope: true })).status).toBe(200);
       expect(await botPeers(bound.id)).toBeUndefined();
       expect((await botState(held.id))?.busy).toBe(true);

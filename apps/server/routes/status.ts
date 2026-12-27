@@ -1,24 +1,19 @@
-import { DEFAULT_OUTBOUND_POLICY } from "../../../packages/shared/outbound.ts";
 import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";
 import { DATA_DIR, instanceConfigs, type AppConfig } from "../config.ts";
 import { readDecisions } from "../decision-log.ts";
 import { noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
-import type { OutboundCounts } from "../outbound-counts.ts";
 import { loadPlanUsage, planAccountsFromInstances } from "../plan-usage.ts";
 import { tregProviderApi } from "../service-credentials.ts";
 import { PROVIDER_KEY_KINDS, providerBaseUrl, type ProviderKeyKind } from "../provider-key-check.ts";
 import { verifyProviderKey } from "../key-check.ts";
 import { checkTregKey } from "../research.ts";
-import type { Store } from "../store.ts";
 import type { ConfigStatus } from "./config.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface StatusRouteDeps {
-  store: Pick<Store, "bot">;
   cfg: AppConfig;
-  outboundCounts: Pick<OutboundCounts, "today">;
   staticDir: string | null;
   configStatus(): ConfigStatus;
   broadcast(payload: Record<string, unknown>): void;
@@ -64,11 +59,10 @@ const MODEL_ID = /^[\w./:@+-]{1,200}$/;
 
 export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
   const {
-    store, cfg, outboundCounts, staticDir: STATIC_DIR,
+    cfg, staticDir: STATIC_DIR,
     browserEngineInstall,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
-    let m: RegExpMatchArray | null = null;
     // The packaged app's port fallback: the forked child proves it is ours by echoing its pid.
     if (method === "GET" && path === "/api/health") {
       return json(res, 200, { app: "tako", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
@@ -158,12 +152,6 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
       return json(res, 200, { decisions: readDecisions(DATA_DIR, parsedLimit ?? 200) });
     }
 
-    m = path.match(/^\/api\/bots\/([\w-]+)\/outbound$/);
-    if (m && method === "GET") {
-      const bot = store.bot(m[1]);
-      if (!bot) return json(res, 404, { error: "no such bot" });
-      return json(res, 200, { policy: bot.outbound ?? DEFAULT_OUTBOUND_POLICY, today: outboundCounts.today(bot.id) });
-    }
     return PASS;
   };
 }

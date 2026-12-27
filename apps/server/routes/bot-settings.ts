@@ -1,15 +1,11 @@
 import { approvalModeFor, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
-import type { CommandAllowlistResponse } from "../../../packages/shared/command-allowlist.ts";
-import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
-import { HIDDEN_COMMAND_REFUSAL, commandAllowlistCandidate, hasHiddenCommand, type CommandAllowlistStore } from "../command-allowlist.ts";
 import type { ModelSelection } from "../contracts.ts";
 import type { createApprovalModeSupport } from "../harness-capabilities.ts";
-import type { ProviderRegistry } from "../harness/registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import { pressedByPerson, type RequestAuth } from "../request-auth.ts";
+import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord, Store } from "../store.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -17,16 +13,10 @@ import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { sawThread } from "../thread-presence.ts";
 import { readThreadNotifications } from "./notifications.ts";
 
-export const ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS = "Only the person switches on \"Always allow settings\", on the card.";
 
 export interface BotSettingsRouteDeps {
-  desktopManaged: boolean;
   store: Store;
-  registry: Pick<ProviderRegistry, "get">;
-  commandAllowlist: Pick<CommandAllowlistStore, "add" | "remove">;
-  commandAllowlistDrivers: ReadonlySet<string>;
   supportsApprovalMode: ReturnType<typeof createApprovalModeSupport>;
-  directTurnBots: { get(threadId: string): BotRecord | undefined };
   broadcast(payload: Record<string, unknown>): void;
   wireBot(bot: BotRecord): WireBot;
   storedAvatarExists(avatarUrl: string): boolean;
@@ -35,23 +25,18 @@ export interface BotSettingsRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   readCursor(threadId: string): { lastReadMessageId?: string };
-  canManageCommandAllowlist(auth: RequestAuth): boolean;
-  commandAllowlistResponse(bot: BotRecord): CommandAllowlistResponse;
-  cardAnswerRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null;
   /** A person opened this conversation (its Needs you lines are done). */
   threadRead?(auth: RequestAuth, threadId: string): void;
 }
 
 export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandler {
   const {
-    store, registry, commandAllowlist,
-    commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS,
-    supportsApprovalMode, directTurnBots, broadcast, wireBot, storedAvatarExists,
+    store,
+    supportsApprovalMode, broadcast, wireBot, storedAvatarExists,
     requestedTaskBot, threadBusy, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
-    canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
-  return async ({ req, res, url, path, method, auth, json, readBody }) => {
+  return async ({ req, res, path, method, auth, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     m = path.match(/^\/api\/bots\/([\w-]+)\/profile$/);
@@ -116,65 +101,6 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       if (changed) store.patchTask(current.id, current.threadId, { unread: false, ...cursor });
       readThreadNotifications(current.threadId, broadcast, auth);
       return json(res, 200, { bot: wireBot(store.bot(current.id)!) });
-    }
-    m = path.match(/^\/api\/bots\/([\w-]+)\/command-allowlist(?:\/([\w-]+))?$/);
-    if (m && ["GET", "POST", "DELETE"].includes(method)) {
-      if (!canManageCommandAllowlist(auth)) return json(res, 403, { error: "Only the owner or an admin can manage command permissions." });
-      const bot = requestedTaskBot(m[1], url.searchParams.get("threadId") ?? undefined);
-      if (method === "GET" && !m[2]) return json(res, 200, commandAllowlistResponse(bot));
-      if (method === "POST" && !m[2]) {
-        const body = await readBody(req);
-        const candidate = commandAllowlistCandidate(body);
-        if (!candidate) {
-          return json(res, 400, { error: hasHiddenCommand(body) ? HIDDEN_COMMAND_REFUSAL : "Enter an exact command without secret values, an absolute working folder, and a provider." });
-        }
-        const instance = registry.get(candidate.providerInstanceId);
-        if (!instance || !COMMAND_ALLOWLIST_DRIVERS.has(instance.driverKind)) {
-          return json(res, 400, { error: "This provider does not supply structured command approvals." });
-        }
-        commandAllowlist.add(bot.id, candidate);
-        return json(res, 200, commandAllowlistResponse(bot));
-      }
-      if (method === "DELETE" && m[2]) {
-        commandAllowlist.remove(bot.id, m[2]);
-        return json(res, 200, commandAllowlistResponse(bot));
-      }
-      return json(res, 405, { error: "Unsupported command allowlist operation" });
-    }
-    m = path.match(/^\/api\/bots\/([\w-]+)\/always-allow$/);
-    if (m && method === "POST") {
-      const body = await readBody(req);
-      requirePinnedClientThread(m[1], body?.threadId);
-      const allowKey = typeof body.allowKey === "string" ? body.allowKey : "";
-      const bot = requestedTaskBot(m[1], body.threadId);
-      if (!allowKey) return json(res, 400, { error: "allowKey required" });
-      if (allowKey === SETTINGS_ALLOW_KEY && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS });
-      const pending = store.messagesFor(bot.threadId).find((message) =>
-        message.card?.requestId &&
-        !message.card.answered &&
-        message.card.dismissed !== true &&
-        message.card.allowKey === allowKey
-      );
-      if (!pending) {
-        return json(res, 409, { error: "that grant is not on a pending approval for this bot" });
-      }
-      // A standing grant is an approval: only those who may approve the card may remember it.
-      const refusal = cardAnswerRefusal(auth, bot.threadId, pending.card!.requestId!, "allow");
-      if (refusal) return json(res, 403, { error: refusal });
-      store.patchMessage(bot.threadId, pending.id, { card: { ...pending.card!, allowedFor: "always" } });
-      const savedBot = store.bot(bot.id)!;
-      store.patchBot(bot.id, {
-        alwaysAllow: [...new Set([...(savedBot.alwaysAllow ?? []), allowKey])].slice(0, 200),
-      });
-      store.patchTask(bot.id, bot.threadId, {
-        alwaysAllow: [...new Set([...(bot.alwaysAllow ?? []), allowKey])].slice(0, 200),
-      });
-      const live = directTurnBots.get(bot.threadId);
-      if (live) live.alwaysAllow = [...new Set([...(live.alwaysAllow ?? []), allowKey])].slice(0, 200);
-      const updated = store.bot(bot.id)!;
-      const visible = wireBot(updated);
-      broadcast({ kind: "bot", bot: visible });
-      return json(res, 200, { bot: visible });
     }
     return PASS;
   };

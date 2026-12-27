@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ListChecks } from "../icons";
+import { Check, ChevronDown } from "../icons";
 
 import { approvalModeFor, type ApprovalMode } from "../../../../packages/shared/approval-mode";
 import { cn } from "@/lib/cn";
@@ -21,7 +21,6 @@ export function ApprovalModeSelector({
   onSelect,
   busy = false,
   trustedModesAvailable = true,
-  onManageCommandAllowlist,
 }: {
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
@@ -30,7 +29,6 @@ export function ApprovalModeSelector({
   onSelect: (mode: ApprovalMode) => void;
   busy?: boolean;
   trustedModesAvailable?: boolean;
-  onManageCommandAllowlist?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const motion = useMenuMotion(open);
@@ -65,21 +63,6 @@ export function ApprovalModeSelector({
   }, [open]);
 
   const CurrentIcon = current.Icon;
-  const allowlistAction = onManageCommandAllowlist && (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        setOpen(false);
-        triggerRef.current?.focus();
-        onManageCommandAllowlist();
-      }}
-      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover"
-    >
-      <ListChecks size={16} className="shrink-0 text-ink-secondary" />
-      {t("commandAllowlist.title")}
-    </button>
-  );
   return (
     <div className="relative flex w-full items-center" ref={wrapperRef}>
       <button
@@ -147,7 +130,6 @@ export function ApprovalModeSelector({
                       </span>
                     </span>
                   </button>
-                  {option.mode === "full" && allowlistAction}
                 </Fragment>
               );
             })}

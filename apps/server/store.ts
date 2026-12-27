@@ -11,7 +11,6 @@ import { FILE_SECTIONS, type SectionList } from "./section-context.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import { deleteBotTrackedTasks } from "./tracked-tasks.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
-import { peerAllowKey, type PeerAction } from "./peer-approval-key.ts";
 import { rebaseStoredFolders } from "./own-folders.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR } from "./config.ts";
 import * as mdb from "./message-db.ts";
@@ -82,10 +81,10 @@ export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask
   return surfaceSource === "auto" && wire.surface !== undefined ? { ...wire, surfaceAuto: true } : wire;
 }
 
-const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
+const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false };
 
 const TASK_PATCH_FIELDS = [
-  "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove", "alwaysAllow",
+  "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
   "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "chatGroup", "outside", "compactIdle", "cacheExpiresAt", "usage", "lastContextModel",
 ] as const satisfies readonly (keyof TaskRecord)[];
@@ -298,34 +297,6 @@ export class Store {
         continue;
       }
       b.chiefOfStaff = false;
-      botsMigrated = true;
-    }
-    // A legacy ask_bot:@Name grant converts only when the name is unique; an ambiguous one stays inert.
-    for (const b of this.bots) {
-      if (!b.alwaysAllow?.length) continue;
-      let changed = false;
-      const migrated = b.alwaysAllow.map((key) => {
-        const match = key.match(/^(ask_bot|delegate_bot):@(.+)$/);
-        if (!match) return key;
-        const candidates = this.bots.filter((candidate) => candidate.name === match[2]);
-        if (candidates.length !== 1) return key;
-        changed = true;
-        return peerAllowKey(match[1] as PeerAction, candidates[0]!.id);
-      });
-      if (changed) {
-        b.alwaysAllow = [...new Set(migrated)];
-        botsMigrated = true;
-      }
-    }
-    // Recover only app-issued provider-tool grants into bot defaults, never task/session grants such as shell commands.
-    for (const b of this.bots) {
-      const taskProviderGrants = (b.tasks ?? []).flatMap((task) =>
-        (task.alwaysAllow ?? []).filter((key) => key.startsWith("provider-tool:")),
-      );
-      if (!taskProviderGrants.length) continue;
-      const migrated = [...new Set([...(b.alwaysAllow ?? []), ...taskProviderGrants])].slice(0, 200);
-      if (JSON.stringify(migrated) === JSON.stringify(b.alwaysAllow ?? [])) continue;
-      b.alwaysAllow = migrated;
       botsMigrated = true;
     }
     for (const b of this.bots) {
@@ -962,7 +933,7 @@ export class Store {
         next = { id: operation.botId, threadId: operation.threadId, name: operation.fields.name,
           title: "", description: "", soul: "", notifications: true, color: rotationColor(nextBots.length), unread: false,
           resumeCursors: {}, createdAt, ...operation.fields, modelSelection,
-          autoApprove: false, approvePeerComms: false,
+          autoApprove: false,
           tasks: [{ threadId: operation.threadId, title: UNTITLED_THREAD, createdAt, updatedAt: createdAt, resumeCursors: {},
             unread: false, activity: "idle", busy: false }],
         };
@@ -1010,7 +981,6 @@ export class Store {
       ...task,
       approvalMode: approvalModeFor(this.projectBotForTask(bot.id, task.threadId)!),
       autoApprove: task.autoApprove ?? bot.autoApprove,
-      alwaysAllow: structuredClone(task.alwaysAllow ?? bot.alwaysAllow ?? []),
       ...(task.modelSelection === undefined && this.switchNeedsAsk(bot.id, task.threadId, bot.modelSelection, next) ? structuredClone(ASK_NOW) : {}),
     }));
   }
@@ -1542,7 +1512,7 @@ export class Store {
   setAllThreadApprovalMode(botId: string, mode: Exclude<ApprovalMode, "custom">): BotRecord | null {
     const bot = this.bot(botId);
     if (!bot) return null;
-    const patch = { approvalMode: mode, autoApprove: mode === "auto", ...(mode === "full" ? { alwaysAllow: [] } : {}) };
+    const patch = { approvalMode: mode, autoApprove: mode === "auto" };
     this.commitBotChange(bot, "the threads' permissions", () => {
       for (const task of bot.tasks ?? []) Object.assign(task, structuredClone(patch));
       Object.assign(bot, patch, { approvalGrant: undefined });
@@ -1557,11 +1527,9 @@ export class Store {
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
     const mode = approvalModeFor({ ...bot, approvalGrant: undefined });
-    const alwaysAllow = structuredClone(bot.alwaysAllow ?? []);
     const autoApprove = mode === "auto";
-    const sameAllow = JSON.stringify(task.alwaysAllow ?? []) === JSON.stringify(alwaysAllow);
-    if (task.approvalMode === mode && task.autoApprove === autoApprove && sameAllow) return task;
-    return this.patchTask(botId, threadId, { approvalMode: mode, autoApprove, alwaysAllow });
+    if (task.approvalMode === mode && task.autoApprove === autoApprove) return task;
+    return this.patchTask(botId, threadId, { approvalMode: mode, autoApprove });
   }
 
   private mirrorActiveTask(bot: BotRecord, task: TaskRecord) {
@@ -1614,7 +1582,6 @@ export class Store {
       ...(modelSelection && !sameModelSelection(modelSelection, bot.modelSelection) ? { modelSelection: structuredClone(modelSelection) } : {}),
       approvalMode: approvalMode ?? approvalModeFor(bot),
       autoApprove: approvalMode ? approvalMode === "auto" : Boolean(bot.autoApprove),
-      alwaysAllow: approvalMode ? [] : [...(bot.alwaysAllow ?? [])],
       unread: false,
       activity: "idle",
       busy: false,

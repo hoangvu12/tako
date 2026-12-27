@@ -39,14 +39,12 @@ const APPROVAL_RANK: Record<ApprovalMode, number> = { ask: 0, edits: 1, auto: 2,
 export interface ApprovalFields {
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
-  alwaysAllow?: string[];
 }
 
 export function threadApproval(thread: ApprovalFields, bot: ApprovalFields): ApprovalFields {
   return {
     approvalMode: thread.approvalMode ?? (thread.autoApprove === undefined ? bot.approvalMode : undefined),
     autoApprove: thread.autoApprove ?? bot.autoApprove,
-    alwaysAllow: structuredClone(thread.alwaysAllow ?? bot.alwaysAllow),
   };
 }
 

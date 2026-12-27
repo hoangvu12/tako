@@ -128,12 +128,12 @@ describe("independent bot threads", () => {
   const bot: Bot = {
     id: "thread-bot", threadId: "first", name: "Milo", title: "Helper", description: "",
     notifications: true, color: "green", unread: true, busy: true, activity: "waiting-on-you",
-    modelSelection: { instanceId: "default", model: "default-model" }, approvalMode: "ask", alwaysAllow: [],
+    modelSelection: { instanceId: "default", model: "default-model" }, approvalMode: "ask",
     messages: [{ id: "first-message", role: "user", kind: "text", text: "First conversation", at: 1 }],
     activeLeafId: "first-message",
     tasks: [
       { threadId: "first", title: "First", createdAt: 1, activity: "idle", busy: false, unread: false,
-        modelSelection: { instanceId: "codex", model: "thread-model", effort: "high" }, approvalMode: "auto", alwaysAllow: ["Read"] },
+        modelSelection: { instanceId: "codex", model: "thread-model", effort: "high" }, approvalMode: "auto" },
       { threadId: "second", title: "Second", createdAt: 2, activity: "waiting-on-you", busy: true, unread: true,
         modelSelection: { instanceId: "claude", model: "other-model" }, approvalMode: "ask", turnStartedAt: 5_000 },
     ],
@@ -142,7 +142,7 @@ describe("independent bot threads", () => {
 
   it("keeps the profile aggregate while projecting the selected thread's model, permissions and idle composer", () => {
     const current = currentTaskBot(bot);
-    expect(current).toMatchObject({ busy: false, activity: "idle", unread: false, approvalMode: "auto", alwaysAllow: ["Read"] });
+    expect(current).toMatchObject({ busy: false, activity: "idle", unread: false, approvalMode: "auto" });
     expect(current.modelSelection).toEqual(bot.tasks?.[0]?.modelSelection);
     expect(bot.busy).toBe(true);
     expect(currentTaskBot(bot, "second")).toMatchObject({ busy: true, activity: "waiting-on-you", approvalMode: "ask", turnStartedAt: 5_000 });

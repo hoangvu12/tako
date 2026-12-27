@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, Check, Images, ListChecks, MousePointer2, Paperclip, Plus, Target, X } from "../icons";
+import { Camera, Check, Images, MousePointer2, Paperclip, Plus, Target, X } from "../icons";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import {
   approvalModeOptions,
@@ -69,28 +69,19 @@ function approvalMenu(choice: ApprovalChoice) {
   return {
     current,
     note: localOnly ? t("approvalMode.customLocalOnlyDot") : choice.busy ? t("approvalMode.whileWorking") : undefined,
-    items: [
-      ...approvalModeOptionsFor(choice.driverKind, trusted).map((option): SidebarMenuItem => {
-        const Icon = option.Icon;
-        return {
-          key: `approval:${option.mode}`,
-          label: option.label,
-          note: option.description,
-          icon: <Icon size={16} />,
-          active: option.mode === mode,
-          trailing: option.mode === mode ? check : undefined,
-          disabled: localOnly,
-          onSelect: () => choice.onSelect(option.mode),
-        };
-      }),
-      ...(choice.onManageCommandAllowlist ? [{
-        key: "approval:allowlist",
-        separatorBefore: true,
-        label: t("commandAllowlist.title"),
-        icon: <ListChecks size={16} />,
-        onSelect: choice.onManageCommandAllowlist,
-      } satisfies SidebarMenuItem] : []),
-    ],
+    items: approvalModeOptionsFor(choice.driverKind, trusted).map((option): SidebarMenuItem => {
+      const Icon = option.Icon;
+      return {
+        key: `approval:${option.mode}`,
+        label: option.label,
+        note: option.description,
+        icon: <Icon size={16} />,
+        active: option.mode === mode,
+        trailing: option.mode === mode ? check : undefined,
+        disabled: localOnly,
+        onSelect: () => choice.onSelect(option.mode),
+      };
+    }),
   };
 }
 

@@ -26,6 +26,7 @@ if (!enabled) console.log("skipping the chat gallery: set TAKO_UI_E2E=1 for isol
 // "min" is the desktop window's smallest size (apps/desktop/window-state.cjs MIN_BOUNDS)
 const ALL_VIEWPORTS = [
   { id: "desktop", width: 1100, height: 900, touch: false },
+  { id: "window", width: 1706, height: 1010, touch: false },
   { id: "min", width: 768, height: 520, touch: false },
   { id: "phone", width: 390, height: 844, touch: true },
 ] as const;
@@ -33,6 +34,7 @@ const VIEWPORT_IDS = (process.env.TAKO_GALLERY_VIEWPORTS ?? "desktop,phone").spl
 const VIEWPORTS = ALL_VIEWPORTS.filter((one) => VIEWPORT_IDS.includes(one.id));
 const SKINS = (process.env.TAKO_GALLERY_SKINS ?? "grok,grok-dark,midnight,atelier,pop").split(",");
 const ONLY = process.env.TAKO_GALLERY_ONLY?.split(",");
+const SCALE = Number(process.env.TAKO_GALLERY_SCALE ?? 1);
 const MODES = (process.env.TAKO_GALLERY_MODES ?? "still,arrive,churn").split(",");
 const [PART, PARTS] = (process.env.TAKO_GALLERY_PART || "1/1").split("/").map(Number) as [number, number];
 
@@ -99,7 +101,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
       // a phone is touched: pointer-coarse sizes apply. Touch emulation swaps the pointer for good, and phones come last.
       if (viewport.touch && !lane.touch) { await request("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 }); lane.touch = true; }
       lane.current = shot;
-      await request("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: viewport.touch });
+      await request("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: viewport.height, deviceScaleFactor: SCALE, mobile: viewport.touch });
       await request("Page.navigate", { url: `${previewUrl}?scenario=${scenario.id}&skin=${skin}${mode === "arrive" ? "&arrive=1" : mode === "churn" ? "&churn=1" : ""}` });
       // arrivals are checked while they land too: each step's rows must already sit clear of one another
       const during: LayoutIssue[] = [];
@@ -113,7 +115,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
       await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 600)))`);
       // the whole transcript in one frame: the window grows to the transcript's height
       const tall = await evaluate(`(() => { const s = document.querySelector('.glass-scroller'); return s ? Math.ceil(s.scrollHeight + (innerHeight - s.clientHeight)) : innerHeight; })()`);
-      await request("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: Math.min(Math.max(viewport.height, tall), 12_000), deviceScaleFactor: 1, mobile: viewport.touch });
+      await request("Emulation.setDeviceMetricsOverride", { width: viewport.width, height: Math.min(Math.max(viewport.height, tall), 12_000), deviceScaleFactor: SCALE, mobile: viewport.touch });
       await evaluate(`new Promise((done) => setTimeout(done, 400))`);
       const issues: LayoutIssue[] = await evaluate(`window.__galleryAudit({ touch: ${viewport.touch}, focus: ${skin === SKINS[0]} })`);
       const { data } = await request("Page.captureScreenshot", { format: "png" });

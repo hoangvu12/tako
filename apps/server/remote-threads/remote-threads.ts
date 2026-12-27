@@ -404,7 +404,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const approvalMode = own ? narrowerApprovalMode(approvalModeFor(own), input.approvalMode) : input.approvalMode;
     const task: TaskRecord | null = own ? store.createTask(own.id, input.title, false, undefined, undefined, undefined, picked.selection, undefined, false, true) : {
       threadId: newId(), title: threadTitleFrom(input.title), createdAt, updatedAt: createdAt, resumeCursors: {}, modelSelection: picked.selection,
-      approvalMode, autoApprove: approvalMode === "auto", alwaysAllow: [], unread: false, activity: "idle", busy: false,
+      approvalMode, autoApprove: approvalMode === "auto", unread: false, activity: "idle", busy: false,
     };
     if (!task) throw new DeviceLinkError(409, "That bot is no longer on its device.");
     const record: HostedRemoteThread = {

@@ -161,7 +161,7 @@ posixOnly("authorization decisions are logged", () => {
       expect(row!.threadId).toBeTruthy();
       expect(row!.requestId).toBe(card.card.requestId);
       expect(card.card.held).toBe("The second AI couldn't check this, so it asks you.");
-      expect(card.card.allowSession).toBe(true);
+      expect(card.card.allowSession).toBeUndefined();
     },
     60_000,
   );

@@ -20,7 +20,7 @@ runner it checks that nothing is applied, and stops there.
 pnpm exec vp test run apps/server/safety-floor.test.ts apps/server/safety-floor-gate.test.ts apps/server/auto-approve-undelivered.test.ts
 pnpm exec vp test run apps/server/drivers/openai-chat-safety-floor.test.ts apps/server/drivers/self-answer-safety-floor.test.ts
 pnpm exec vp test run apps/server/safety-floor.e2e.test.ts
-pnpm exec vp test run apps/server/auto-approve.test.ts apps/server/command-allowlist.e2e.test.ts
+pnpm exec vp test run apps/server/auto-approve.test.ts
 ```
 
 ## What it checks
@@ -72,11 +72,8 @@ pnpm exec vp test run apps/server/auto-approve.test.ts apps/server/command-allow
   line, and it denies them.
 - `apps/server/safety-floor.e2e.test.ts` launches the real server in an isolated
   home with the fake Claude CLI parked, and raises Bash requests through its
-  actual permission socket. A saved command answers `rm -rf /` while the
-  floor is off; after `PUT /api/config` switches it on, the same request is
-  denied, the transcript carries the notice and `/api/decisions` the row; an
-  unsaved never-list command still reaches a card and the person's Allow
-  stands. It then restarts that fixture with only `TAKO_SAFETY_FLOOR=1`, gives
+  actual permission socket. After `PUT /api/config` switches the floor on, a
+  never-list command still reaches a card and the person's Allow stands. It then restarts that fixture with only `TAKO_SAFETY_FLOOR=1`, gives
   the bot Full access, and checks that Full is denied the never-list command
   and still answers an ordinary one. `/api/config` reports the switch at each
   step. The first request is also read off the `/api/events` stream, where it

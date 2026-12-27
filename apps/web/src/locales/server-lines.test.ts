@@ -378,7 +378,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
   ],
   "teammates": [
     ["apps/server/host/delegated-level.ts", "… : handed on by  … ,  … a Chief of Staff on  …"],
-    ["apps/server/peer-approval.ts", "@ …  wants to  …  @ … "],
     ["apps/server/store.ts", "needs your input"],
     ["apps/server/store.ts", "reached its turn limit"],
   ],
@@ -434,15 +433,12 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/computer-wait.ts", "Computer still busy after  …  … . Parked: it continues automatically"],
   ],
   "questions, approvals and setup cards": [
-    ["apps/server/auto-approve.ts", "the saved command permission"],
-    ["apps/server/auto-approve.ts", "the saved tool permission"],
     ["apps/server/auto-approve.ts", "the second AI’s yes"],
     ["apps/server/auto-approve.ts", "“Just do it”"],
     ["apps/server/auto-approve.ts", "The provider rejected this action despite  … ."],
     ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you."],
     ["apps/server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],
     ["apps/server/host/ask-cards.ts", "Your bot has a question"],
-    ["apps/server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],
     ["apps/server/index.ts", "Couldn't deliver that answer: the request is no longer open, so the a"],
     ["apps/server/index.ts", "Approval needed"],
     ["apps/server/index.ts", "Your bot has a question"],

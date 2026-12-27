@@ -63,16 +63,13 @@ const question: Message = {
 };
 
 describe("a bot's cards answer in grok's ink", () => {
-  it("paints Allow once in ink like grok, while Deny is bare text and Always allow a quiet fill", () => {
+  it("paints Allow once in ink like grok, while Deny is bare text", () => {
     const html = approval({ id: "scout", name: "Scout", color: "pink" } as Bot);
     expectInk(button(html, t("approval.action.allowOnce")));
     const deny = button(html, t("approval.action.deny"));
     expectPlain(deny);
     expect(classes(deny)).toEqual(expect.arrayContaining(["text-ink-secondary", "enabled:hover:bg-ink/[0.06]"]));
     expect(classes(deny).some((name) => name.includes("danger"))).toBe(false);
-    const always = button(html, t("approval.action.alwaysAllow"));
-    expectPlain(always);
-    expect(classes(always)).toContain("bg-(--card-fill)");
     expect(classes(button(approval(), t("approval.action.allowOnce")))).toContain("ui-button-primary");
   });
 

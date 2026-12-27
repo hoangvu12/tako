@@ -282,8 +282,8 @@ describe("the sidecar in front of an unmodified harness", () => {
     const ids = async () => ((await device("GET", "/api/bots")).body.bots as Array<{ id: string }>).map((bot) => bot.id);
     const before = await ids();
     const settings: Array<[string, unknown]> = [
-      ["approvalMode", "full"], ["approvalMode", "ask"], ["alwaysAllow", ["Bash(*)"]], ["chiefOfStaff", true], ["computer", "local"],
-      ["cwd", "/"], ["peers", []], ["approvePeerComms", false], ["mcpServers", ["github"]], ["browserProfile", "guest"],
+      ["approvalMode", "full"], ["approvalMode", "ask"], ["chiefOfStaff", true], ["computer", "local"],
+      ["cwd", "/"], ["peers", []], ["mcpServers", ["github"]], ["browserProfile", "guest"],
       ["toolScope", { allow: ["native:*"] }], ["composio", true], ["browser", true],
     ];
     const fields: Array<[string, unknown]> = [
@@ -369,18 +369,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     expect(after.some((bot: { id: string }) => bot.id === id)).toBe(true);
     expect((await device("GET", "/api/bot-defaults")).status).toBe(404);
     expect((await device("PATCH", `/api/bots/${id}`, { body: { soul: "not permitted" } })).status).toBe(403);
-  });
-
-  it("only remembers an always-allow key carried by a pending card", async () => {
-    const { body } = await device("GET", "/api/bots");
-    const bot = body.bots[0];
-    const attempt = await device("POST", `/api/bots/${bot.id}/always-allow`, {
-      body: { allowKey: "Bash" },
-    });
-    expect(attempt.status).toBe(409);
-
-    const refreshed = await device("GET", "/api/bots");
-    expect(refreshed.body.bots.find((candidate: any) => candidate.id === bot.id).alwaysAllow ?? []).not.toContain("Bash");
   });
 
   it("streams events through, terminated and scrubbed, keeping the resume cursor", async () => {

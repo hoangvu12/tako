@@ -42,7 +42,6 @@ export interface OverviewFacts {
     | "computer"
     | "cwd"
     | "approvalMode"
-    | "approvePeerComms"
     | "peers"
     | "composio"
     | "connectorTools"
@@ -214,7 +213,6 @@ function wontLines(facts: OverviewFacts): string[] {
   if (mode === "ask") lines.push("Command approvals use Ask mode; saved permissions and provider rules still apply.");
   if (mode === "custom") lines.push("Command approvals follow the provider's custom configuration.");
   if (facts.bot.peers?.length === 0) lines.push("Cannot initiate contact with other bots.");
-  else if (facts.bot.approvePeerComms) lines.push("Asks before contacting other bots.");
   if (!couldUseApps(facts) || (facts.connectedApps.authoritative && facts.connectedApps.services.length === 0)) {
     lines.push("Has no connected apps.");
   }

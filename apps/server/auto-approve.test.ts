@@ -33,35 +33,9 @@ describe("Full access delivery", () => {
 });
 
 describe("autoVerdict", () => {
-  it("never uses a saved command grant to silently send on the person's behalf", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "mcp__apps__gmail_send_email", { commandAllowed: true })).toEqual({ approve: null, source: "outbound-guard" });
-    }
-    expect(autoVerdict("full", "GMAIL_SEND_EMAIL").source).toBe("full-access");
-  });
   it("leaves a send the person declined before to them, also at Full access", () => {
     for (const mode of ["ask", "edits", "auto", "custom", "full"] as const) {
-      expect(autoVerdict(mode, "message_person", { needsCardAfterDecline: true, commandAllowed: true, toolAllowed: true }).approve, mode).toBeNull();
-    }
-  });
-  it("applies an explicit exact command grant without changing Full or answering questions/elevations", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "Bash", { commandAllowed: true }).source).toBe("command-allowlist");
-      expect(autoVerdict(mode, "Bash", { commandAllowed: true }).approve).toBeTruthy();
-      expect(autoVerdict(mode, "Bash", { commandAllowed: true, requiresExplicitApproval: true }).approve).toBeNull();
-      expect(autoVerdict(mode, "AskUserQuestion", { commandAllowed: true }).approve).toBeNull();
-    }
-    expect(autoVerdict("full", "Bash", { commandAllowed: true, requiresExplicitApproval: true }).source).toBe("full-access");
-  });
-  it("applies an exact saved MCP read grant without bypassing outbound or sandbox guards", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "mcp__linear__list_issues", { toolAllowed: true })).toEqual({
-        approve: "approved mcp__linear__list_issues (always allowed)",
-        source: "tool-allowlist",
-      });
-      expect(autoVerdict(mode, "mcp__linear__list_issues", { toolAllowed: true, requiresExplicitApproval: true }).approve).toBeNull();
-      expect(autoVerdict(mode, "mcp__linear__create_comment", { toolAllowed: true }).approve).toBeNull();
-      expect(autoVerdict(mode, "AskUserQuestion", { toolAllowed: true }).approve).toBeNull();
+      expect(autoVerdict(mode, "message_person", { needsCardAfterDecline: true }).approve, mode).toBeNull();
     }
   });
   it("answers only for Full access, and then answers everything", () => {
@@ -91,7 +65,7 @@ describe("autoVerdict", () => {
       expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
         .toEqual({ approve: null, source: "explicit-approval-block" });
     }
-    expect(autoVerdict("auto", "shell", { requiresExplicitApproval: true, commandAllowed: true })).toEqual({ approve: null, source: "second-ai" });
+    expect(autoVerdict("auto", "shell", { requiresExplicitApproval: true })).toEqual({ approve: null, source: "second-ai" });
   });
 
   it("leaves an added server's own question to the person on every level but Full", () => {

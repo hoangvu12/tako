@@ -4,7 +4,6 @@ import { DECLINED_BEFORE, sendDecline, sendKey, type SendDecline } from "../../p
 import { emailText, mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
 import type { ConnectorCall, SendResult } from "../../packages/shared/outbound.ts";
-import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP, reviewsEmail } from "../../packages/shared/outbound.ts";
 import type { Notification } from "../../packages/shared/notification.ts";
 import { isPurchaseTool, type PurchaseSummary } from "../../packages/shared/purchase.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
@@ -16,7 +15,6 @@ import type { StepDecision } from "./permissions/decide.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { HeldCall } from "./script-lists.ts";
-import type { OutboundCounts } from "./outbound-counts.ts";
 import type { OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
 import type { BotRecord, Store } from "./store.ts";
@@ -25,19 +23,18 @@ import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
 export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 * 60_000;
 
-export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "outbound" | "emailReview" | "avatarUrl" | "notifications">;
+export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications">;
 
 export interface OutboundHoldDeps {
   store: Pick<Store, "appendMessage" | "bot" | "messagesFor" | "patchMessage" | "setTaskActivity" | "taskByThread">;
   dataDir: string;
   outboundRequests: OutboundRequestService;
-  outboundCounts: OutboundCounts;
   emailCards: Pick<EmailCards, "ask">;
   holdMs: number;
   notify: (notification: Notification | null) => void;
 }
 
-export type OutboundHoldAnswer = { ok: true; approved: boolean; approvedCardId?: string } | { ok: false; text: string; waits?: true };
+export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string } | { ok: false; text: string; waits?: true };
 
 export interface EmailCardDetails {
   files: Attachment[];
@@ -71,14 +68,6 @@ function sendingOf(calls: ConnectorCall[], nonSendingCalls = 0): Sending {
   return message ? { kind: "message", message } : { kind: "send" };
 }
 
-function outboundDailyCap(bot: OutboundHoldBot, fullAccess: boolean, opaque: boolean, sending: Sending): { cap: number; fullAccess: boolean } | null {
-  if (sending.kind === "purchase" || sending.kind === "email-with-other-calls") return null;
-  if (sending.kind === "email" && (!sending.review || reviewsEmail(bot))) return null;
-  if (fullAccess && bot.outbound === undefined) return { cap: OUTBOUND_DEFAULT_CAP, fullAccess: true };
-  const policy = bot.outbound ?? DEFAULT_OUTBOUND_POLICY;
-  return policy.policy === "allow" && !opaque ? { cap: policy.dailyCap, fullAccess: false } : null;
-}
-
 export function purchaseText(summary: PurchaseSummary): string {
   const items = summary.items.map((item) => `${item.quantity} × ${item.name}${item.price ? ` (${item.price})` : ""}`);
   return [summary.merchant, ...items, `Total ${summary.total}${summary.shipping ? `, shipping ${summary.shipping}` : ""}`,
@@ -90,26 +79,23 @@ function messageText(message: MessageReview): string {
   return `${message.to ? `To ${message.to}\n\n` : ""}${message.text}`;
 }
 
-type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send" | "held"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
+type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send" | "held" | "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
 type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
-  /** A send spends the day's allowance (Full access with no rule of its own, or "allow") or waits on the "Send on your behalf?" card. `fullAccess`: the turn runs at Full access. */
-  hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; active: () => boolean;
+  hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; fullAccess: boolean; active: () => boolean;
     nonSendingCalls?: number;
     attachments?: Attachment[];
     holdForScriptEnd?: (call: HeldCall) => void;
     step?: { declined?: SendDecline; decide(): Promise<StepDecision> };
     emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
-  /** At dispatch time: a send with an allowance reserves against its cap; otherwise the hold must have been approved. Throws the refusal text. */
-  reserve(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; approved: boolean }): void;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
   /** The "Confirm purchase" card for a purchase the bot makes in its browser; it waits for the person's tap. */
   confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; active: () => boolean }): Promise<OutboundHoldAnswer>;
 }
 
 export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
-  const { store, outboundRequests, outboundCounts, notify } = deps;
+  const { store, outboundRequests, notify } = deps;
   const DATA_DIR = deps.dataDir;
   const { holdMs } = deps;
   const purchasePasses = new Map<string, number>();
@@ -120,7 +106,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   async function askOnCard(bot: OutboundHoldBot, threadId: string, tool: string, summary: string, active: () => boolean, input: CardInput): Promise<Asked> {
-    const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: holdMs });
+    const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: input.waitsUntil ? input.waitsUntil - Date.now() : holdMs });
     const card = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
@@ -165,7 +151,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -184,25 +170,15 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         const confirmed = until !== undefined && until > Date.now();
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool,
           decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
-        return confirmed ? { ok: true, approved: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
+        return confirmed ? { ok: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
-      const allowance = declines.includes("needs-new-card") ? null : outboundDailyCap(currentSender, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
-      const capNote = (count: number, full: boolean) =>
-        `Tako did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
-      if (allowance) {
-        let today: number;
-        try { today = outboundCounts.today(currentSender.id); }
-        catch { return refuseOutbound("Tako did not send this: the daily allowance could not be read. Nothing was sent."); }
-        if (today + outboundCalls.length > allowance.cap) {
-          appendDecision(DATA_DIR, {
-            threadId, botId: currentSender.id, botName: currentSender.name,
-            tool: outboundTool, summary, decision: "auto-denied", source: "outbound", rule: `${allowance.fullAccess ? "full-access-cap" : "daily-cap"}:${allowance.cap}`,
-          });
-          return refuseOutbound(capNote(allowance.cap, allowance.fullAccess));
-        }
-        return { ok: true, approved: false };
-      }
+      if (fullAccess && !declines.includes("needs-new-card")) return { ok: true };
+      const decided = step && !holdForScriptEnd ? await step.decide() : undefined;
+      if (decided && !active()) return refuseOutbound(TURN_ENDED);
+      if (decided?.outcome === "go") return { ok: true, ...(decided.underRule ? { underRule: decided.underRule } : {}) };
+      if (decided?.outcome === "refused") return refuseOutbound(decided.text);
+      const stopped = decided?.outcome === "card" ? decided : undefined;
       if (ask.kind === "email") {
         const { files, ownMailbox, reviewOverrides, savedDraft, inReplyToId } = await emailDetails?.() ?? { files: [] };
         if (!active()) return refuseOutbound(TURN_ENDED);
@@ -212,22 +188,17 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
           holdForScriptEnd({ kind: "send", what: "emails", ...(app && !ownMailbox ? { app } : {}), ...(sized?.to.length ? { email: { to: sized.to.join(", "), subject: sized.subject } } : {}), title: `Send an email from ${ownMailbox ?? app ?? outboundTool}`, text: sized ? emailText(sized) : outboundCard(outboundCalls, Infinity).summary, call: outboundCalls[0]!, mail: { review: sized, ownMailbox, inReplyToId }, files });
           return QUEUED_SEND;
         }
-        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId }) };
+        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId, ...(stopped?.rule?.askFirstRule ? { askFirstRule: stopped.rule.askFirstRule } : {}) }) };
       }
       if (holdForScriptEnd) {
         const [title, text] = ask.kind === "message" ? [`${ask.message.post ? "Post" : "Send a message"} with ${app ?? outboundTool}`, messageText(ask.message)] : [`Use ${[app, calls[0]!.label].filter(Boolean).join(": ")}`, outboundCard(outboundCalls, Infinity).summary];
         holdForScriptEnd({ kind: "send", what: ask.kind === "message" ? "messages" : "changes", ...(app ? { app } : {}), ...(ask.kind === "message" && ask.message.to ? { name: ask.message.to } : {}), title, text, call: outboundCalls[0]!, files: attachments });
         return QUEUED_SEND;
       }
-      const decided = ask.kind === "send" && step ? await step.decide() : undefined;
-      if (decided && !active()) return refuseOutbound(TURN_ENDED);
-      if (decided?.outcome === "go") return { ok: true, approved: true };
-      if (decided?.outcome === "refused") return refuseOutbound(decided.text);
-      const stopped = decided?.outcome === "card" ? decided : undefined;
       const outboundRequest = { tool: outboundTool, app, calls };
       const card: CardInput = ask.kind === "message"
-        ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest }
-        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest, ...(stopped?.held ? { held: stopped.held } : {}) };
+        ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest, ...stopped?.rule }
+        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest, ...(stopped?.held ? { held: stopped.held } : {}), ...stopped?.rule };
       const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: stopped?.send ?? { key: sent } });
       if (!asked.ok) return refuseOutbound(asked.text);
       stopped?.allowed();
@@ -244,26 +215,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       }
       if (!active()) return notSent(TURN_ENDED);
       patchCard(threadId, asked.messageId, { sendResult: { state: "sending" } });
-      return { ok: true, approved: true, approvedCardId: asked.messageId };
+      return { ok: true, approvedCardId: asked.messageId };
     },
     showSendResult(threadId, cardId, result) {
       if (cardId) patchCard(threadId, cardId, { sendResult: result });
-    },
-    reserve({ bot: fresh, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, approved: outboundApproved }) {
-      const refuseDispatch: (text: string) => never = (text) => {
-        throw new Error(text);
-      };
-      const allowance = outboundDailyCap(fresh, fullAccess, opaque, sendingOf(outboundCalls));
-      if (allowance && !outboundApproved) {
-        let reserved: number | null;
-        try { reserved = outboundCounts.reserve(fresh.id, outboundCalls.length, allowance.cap); }
-        catch { refuseDispatch("The daily allowance could not be saved. Nothing was sent."); }
-        if (reserved === null) refuseDispatch("This bot has reached its daily outbound limit. Nothing was sent.");
-        appendDecision(DATA_DIR, { threadId, botId: fresh.id, botName: fresh.name,
-          tool: outboundTool, decision: "auto-approved", source: "outbound", rule: `${allowance.fullAccess ? "full-access" : "daily-allowance"}:${reserved}/${allowance.cap}` });
-      } else if (!outboundApproved) {
-        refuseDispatch("The outbound policy changed. Ask for approval again before sending.");
-      }
     },
     async confirmPurchase({ bot, threadId, summary, active }) {
       const text = purchaseText(summary);
@@ -272,23 +227,17 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       });
       if (!asked.ok) return { ok: false, text: asked.text };
       purchasePasses.set(threadId, Date.now() + PURCHASE_PASS_MS);
-      return { ok: true, approved: true };
+      return { ok: true };
     },
   };
 }
 
-export type OwnEmailAnswer = { ok: true; asked: boolean } | { ok: false; text: string; waits?: true };
+export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string } | { ok: false; text: string; waits?: true };
 
-export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
+export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; decide?: () => Promise<StepDecision>; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
   const { bot, active, mail, holdForScriptEnd, ...rest } = input;
   if (!bot) return { ok: false, text: "This bot no longer exists." };
-  const send = { bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], opaque: false, fullAccess: rest.fullAccess };
-  const answer = await hold.hold({ ...send, emailDetails: async () => mail, active, holdForScriptEnd });
+  const answer = await hold.hold({ bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], fullAccess: rest.fullAccess, ...(rest.decide ? { step: { decide: rest.decide } } : {}), emailDetails: async () => mail, active, holdForScriptEnd });
   if (!answer.ok) return answer;
-  try {
-    hold.reserve({ ...send, approved: answer.approved });
-  } catch (error) {
-    return { ok: false, text: error instanceof Error ? error.message : String(error) };
-  }
-  return { ok: true, asked: Boolean(answer.approvedCardId) };
+  return { ok: true, asked: Boolean(answer.approvedCardId), ...(answer.underRule ? { underRule: answer.underRule } : {}) };
 }

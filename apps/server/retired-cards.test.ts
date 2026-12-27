@@ -6,7 +6,6 @@ import { YOUR_COMPUTER_TOOL } from "../../packages/shared/your-computer.ts";
 import { DATA_DIR } from "./config.ts";
 import { dismissStaleAskFirstCards } from "./ask-first.ts";
 import { closeMessageDb } from "./message-db.ts";
-import { dismissStalePeerCards } from "./peer-approval.ts";
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
 import { Store } from "./store.ts";
 import { dismissStaleYourComputerCards } from "./your-computer-consent.ts";
@@ -43,7 +42,6 @@ it("closes every card a previous run left open, the expired and the unnumbered o
     store.appendMessage(threadId, { role: "bot", kind: "options", card: { title: "May I?", subtitle: "", options: ["Allow", "Deny"], tool, ...more } }).id;
   const left = [
     ask("ask_bot", { requestId: "peer" }),
-    ask("ask_bot", { requestId: "peer-expired", expired: true }),
     ask(YOUR_COMPUTER_TOOL, { requestId: "computer", dismissed: false }),
     ask(ASK_FIRST_CARDS[0], { requestId: "first", expired: true }),
     ask("lending_lift"),
@@ -58,7 +56,7 @@ it("closes every card a previous run left open, the expired and the unnumbered o
   const cards = (ids: string[]) => store.messagesFor(threadId).filter((row) => ids.includes(row.id)).map((row) => row.card);
   const before = structuredClone(cards(settled));
 
-  const closed = dismissStalePeerCards({ store, notify: () => {} }) + dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
+  const closed = dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
 
   expect(closed).toBe(left.length);
   expect(cards(left)).toEqual(left.map(() => expect.objectContaining({ answered: "deny", dismissed: true })));

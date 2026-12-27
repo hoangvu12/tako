@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { agentBrowser, sessionEnv, type UiHandle } from "./control-tako-ui.ts";
 import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
-import { clickByName, openBotSheet, refWithin, settled, sheetPage } from "./grok-nav.ts";
+import { clickByName, openBotSheet, settled, sheetPage } from "./grok-nav.ts";
 
 const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], logo: "", actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
 const WORK: ConnectedAccount = { id: "acc_1", app: "gmail", label: "Work", way: "sign-in", connectedAt: 1 };
@@ -16,27 +16,17 @@ const APP_ANSWERS = {
   "**/api/connectors/apps": [GMAIL],
   "**/api/connectors/apps/gmail/actions": GMAIL_ACTIONS,
 };
-interface SavedBot { id: string; name: string; modelSelection: { instanceId: string; model: string }; outbound?: unknown; connectorScopes?: unknown; fallback?: unknown }
+interface SavedBot { id: string; name: string; modelSelection: { instanceId: string; model: string }; connectorScopes?: unknown; fallback?: unknown }
 
 describe("trust controls in the real renderer", () => {
   let launched: LaunchedUi | undefined;
   afterAll(async () => { await launched?.close(); });
 
-  (UI_E2E_ENABLED ? it : it.skip)("saves outbound limits, app limits and backup AIs from the bot's settings pages", async () => {
+  (UI_E2E_ENABLED ? it : it.skip)("saves app limits and backup AIs from the bot's settings pages", async () => {
     launched = await startUi([], { launchMs: 300_000 });
     const { info, ui, evaluate, snapshot } = launched;
 
     const click = (name: string) => ui("click", "--name", name);
-    const type = async (name: string, text: string) => {
-      await evaluate(`(() => {
-        const input = [...document.querySelectorAll('input')].find(el => el.getAttribute('aria-label') === ${JSON.stringify(name)});
-        if (!input) throw new Error('No input to clear');
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        return true;
-      })()`);
-      await ui("type", "--ref", await refWithin(ui, `dialog ${JSON.stringify(name)}`, name, "spinbutton"), "--text", text);
-    };
     const page = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out])')";
     const openRow = async (name: string) => {
       const row = `${page}?.querySelector('[data-sheet-row=${JSON.stringify(name)}]')`;
@@ -60,18 +50,6 @@ describe("trust controls in the real renderer", () => {
     await browser("reload");
 
     await openBotSheet(ui, "Pepper", "permissions");
-    // Sending on your behalf is a menu on its row
-    await clickByName(ui, "Sending on your behalf", "combobox");
-    await clickByName(ui, "Allow a daily amount", "option");
-    // the daily amount is a row that opens a small form
-    await ui("eval", "--js", "document.querySelector('[data-settings-sheet] [data-sheet-row=per-day]').click(); true");
-    await type("Per day", "7");
-    await clickByName(ui, "Save", "button");
-    await expect.poll(async () => (await saved()).outbound, { timeout: 10_000 }).toEqual({ policy: "allow", dailyCap: 7 });
-    await clickByName(ui, "Sending on your behalf", "combobox");
-    await clickByName(ui, "Ask every time", "option");
-    await expect.poll(async () => (await saved()).outbound, { timeout: 10_000 }).toEqual({ policy: "ask", dailyCap: 7 });
-
     await sheetPage(ui, "tools");
     // Which apps opens the app limits as a page of the sheet; each app's access is a menu on its row
     await openRow("app-limits");

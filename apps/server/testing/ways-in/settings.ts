@@ -34,6 +34,7 @@ export function settingsActionsChange<One extends Pick<Action, "input" | "path" 
 export const SETTING_ANSWERS = answers(
   [person({ place: "connections" }, "goes with a key the person types"), ["setting.anthropic.url"]],
   [person({ place: "voice" }, "goes with a key the person types"), ["setting.voice.ownServerModel", "setting.voice.ownServerUrl"]],
+  [person({ place: "permissions" }, "the person's own rules, which they edit on the page; a bot proposes one on a card with permissions.propose-rule"), ["setting.permissions.rules"]],
   [action("main-bot.set"), ["setting.mainBotId"]],
   [action("live.settings"), each(`
     setting.voice.callService

@@ -142,7 +142,7 @@ describe("in the conversation of two bots", () => {
   it("names the bot that asks for an OK once, above its card", async () => {
     transcripts["juno-dm"] = [...transcripts["juno-dm"]!, { ...transcripts["juno-drafts"]!.at(-1)!, id: "ok-to-delete", at: transcripts["juno-dm"]!.at(-1)!.at + 1000 }];
     const card = await rowOf(await openFromLine(false), "ok-to-delete");
-    expect(card.textContent).toMatch(/^JunoWants to run a command/);
+    expect(card.textContent).toMatch(/^JunoCommandAllow Juno to run a command\?/);
   });
 
   it("says when some messages couldn't be loaded, and loads them on Retry", async () => {

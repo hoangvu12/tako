@@ -132,7 +132,7 @@ it("carries a bot with something in every field of its record, its chats and its
     openedBy: { botId: friend.id, name: "Finch", delegationId: "work-1", kind: "work", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
     pinned: true, pinnedMessageId: "m1", snoozedUntil: AT + 40 * 86_400_000, projectId: "garden", unread: true, lastReadMessageId: "m2", rewound: true, link: "https://example.com/beds", linkAuto: true,
     parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, chatGroup: { app: "telegram", chatId: "-100200" },
-    modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], approvalMode: "ask", autoApprove: false, alwaysAllow: ["read_file"],
+    modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], approvalMode: "ask", autoApprove: false,
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
     compactIdle: false, setupRequest: { at: AT },
   };
@@ -142,9 +142,9 @@ it("carries a bot with something in every field of its record, its chats and its
     name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
-    cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voices: { deepgram: "aura-2-apollo-en" }, voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
+    cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voices: { deepgram: "aura-2-apollo-en" }, voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
     xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
-    composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
+    composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
     installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, engineSkills: false, skillsOff: ["garden-rules"], threadsUse: "bot",
     projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
@@ -338,7 +338,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   write(laptopC, bot.id, "skills/digging/SKILL.md", "---\nname: digging\ndescription: How to dig.\n---\n\nDig.\n");
   put(`memory-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, path: "MEMORY.md", actor: "person", via: "editor", before: null, after: "Basil likes sun." })}\n`);
   write(laptopC, bot.id, "MEMORY.md", "Basil likes sun.");
-  put("command-allowlist.json", JSON.stringify({ version: 1, rules: [{ id: "00000000-0000-4000-8000-000000000001", botId: bot.id, command: "make seeds", cwd: "/srv/garden", providerInstanceId: "claude" }] }));
   put("profile-learned.json", JSON.stringify({ learned: [{ id: "l1", text: "Likes tea", line: "- 2026-11-02 \u00b7 learned by Linnet \u00b7 Likes tea", botId: bot.id, botName: "Linnet", at: AT }], removed: [] }));
   writeFileSync(join(laptopC.dataDir, "memory-journal", `${bot.id}.rotated.ndjson.gz`), gzipSync("an earlier change\n"));
   const design = tripsDesign(bot.id), designs = new DesignStore(join(laptopC.dataDir, "designs")), designFiles = new KeptFiles(join(laptopC.dataDir, "designs"));
@@ -377,7 +376,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
   const goingAlong = places.filter((place) => BOT_PLACES[place]!.startsWith("goes along"));
   expect(goingAlong).toEqual(expect.arrayContaining(["workspaces/<bot>", "bots/<bot>", "bot-documents/<bot>", "designs/<bot>", "box-uploads/<bot>", "messages.db messages", "waits.json", "spend-caps.json", "connector-accounts.json", "messages.db tracked_tasks", "routines.json", "messages.db library_files"]));
   const { staysBehind } = await ok(laptopC, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
-  expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "browserSteps", "command"]);
+  expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "browserSteps"]);
 
   const left = broughtAlong(laptopC, bot.id, chats);
   expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db library_ledger", "messages.db tracked_task_links"]);

@@ -76,7 +76,6 @@ describe("team manifests", () => {
             description: " Checks the evidence ",
             appearance: { color: "green" },
             modelSelection: { instanceId: "private-machine" },
-            alwaysAllow: ["everything"],
           },
         ],
         room: {
@@ -149,9 +148,7 @@ describe("team manifests", () => {
             threadId: "thread-1",
             approvalMode: "full",
             autoApprove: true,
-            alwaysAllow: ["Bash"],
             chiefOfStaff: true,
-            approvePeerComms: false,
             composio: true,
             computer: "off",
             cloudBackend: "vps",

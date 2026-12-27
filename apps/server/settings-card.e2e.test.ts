@@ -14,7 +14,7 @@ const mountSchema = z.object({ mcpConfig: z.object({ mcpServers: z.object({
   agents: z.object({ url: z.string(), headers: z.record(z.string(), z.string()) }),
 }) }) });
 
-type Card = { title: string; subtitle: string; requestId: string; allowKey?: string; answered?: string; undone?: boolean; settingsChange?: SettingsChange };
+type Card = { title: string; subtitle: string; requestId: string; answered?: string; undone?: boolean; settingsChange?: SettingsChange };
 
 const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 const dumps = mkdtempSync(join(tmpdir(), "settings-card-"));
@@ -84,11 +84,7 @@ it("asks about several settings on one card, changes them all, and Undo puts eve
   const refusal = act({ changes });
   const refused = await asked();
   expect(rowsOf(refused)).toEqual(wanted);
-  for (const [path, body] of [
-    [`/api/threads/${bot.threadId}/respond`, { requestId: refused.requestId, behavior: "allow" }],
-    [`/api/bots/${bot.id}/always-allow`, { allowKey: "tako:settings", threadId: bot.threadId }],
-  ] as const) expect((await send("POST", path, body, false)).status, path).toBe(403);
-  expect((await send("PATCH", `/api/bots/${bot.id}`, { alwaysAllow: ["tako:settings"] }, false)).status).toBe(403);
+  expect((await send("POST", `/api/threads/${bot.threadId}/respond`, { requestId: refused.requestId, behavior: "allow" }, false)).status).toBe(403);
   expect(await now()).toEqual(before);
   await answer(refused, "deny");
   expect(await refusal).toContain("did not allow this");
@@ -203,7 +199,7 @@ it("gives a bot it makes no more computers than it may use itself", async () => 
   await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
 }, 60_000);
 
-it("is answered by the person only: a routine's run and a bot handed work can't press it or switch on Always allow settings", async () => {
+it("is answered by the person only: a routine's run and a bot handed work can't press it", async () => {
   const { bot: helper } = await api<{ bot: { id: string } }>("POST", "/api/bots", { name: "Helper" });
   const turnOf = async (mine: (env: Record<string, string>) => boolean): Promise<McpConnection> => {
     let mount: McpMount | undefined;
@@ -233,14 +229,11 @@ it("is answered by the person only: a routine's run and a bot handed work can't 
     const answered = { requestId: card.requestId, behavior: "allow" };
     expect(await attempt("card.respond", { id: bot.threadId, ...answered })).toContain("the person's to do");
     expect(await attempt("card.respond-bot", { id: bot.id, threadId: bot.threadId, ...answered })).toContain("the person's to do");
-    expect(await attempt("bot.always-allow", { id: bot.id, allowKey: "tako:settings" })).toContain("the person's to do");
-    expect(await attempt("bot.set-always-allow", { id: bot.id, alwaysAllow: ["tako:settings"] })).toContain("A bot never switches on");
   }
   const handedOnChange = await handedOn.request("tools/call", { name: "tako_action", arguments: appsOff() });
   expect(handedOnChange.result!.content![0]!.text).toContain("Another bot handed you this work");
   expect((await openCard())?.requestId).toBe(card.requestId);
   expect(await now()).toEqual(before);
-  expect((await ofBot()).alwaysAllow ?? []).not.toContain("tako:settings");
   await answer(card, "deny");
   await waiting;
 }, 90_000);
@@ -310,51 +303,6 @@ it("leaves a card with Undo for a theme it changed without asking", async () => 
   await undo(card);
   const { prefs } = await api<{ prefs: Record<string, { value: string | null }> }>("GET", "/api/settings-sync/ui");
   expect(prefs["tako-skin"]?.value ?? null).toBeNull();
-}, 60_000);
-
-it("stops asking after Always allow settings, still asks to delete a bot, remove a key, buy or widen itself, and asks again once the entry is gone", async () => {
-  expect(await act({ action: "bot.set-always-allow", input: { id: bot.id, alwaysAllow: ["tako:settings"] } })).toContain("A bot never switches on");
-  expect(await act({ action: "bot.always-allow", input: { id: bot.id, allowKey: "tako:settings" } })).toContain("the person's to do");
-
-  const first = act(appsOff());
-  const card = await asked();
-  await api("POST", `/api/bots/${bot.id}/always-allow`, { allowKey: card.allowKey, threadId: bot.threadId });
-  await answer(card, "allow");
-  await first;
-  expect((await cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", allowedFor: "always" });
-
-  await act({ action: "bot.set-composio", input: { id: bot.id, composio: true } });
-  expect(await ofBot()).toMatchObject({ composio: true });
-  const left = (await cards()).at(-1)!;
-  expect(left.requestId).not.toBe(card.requestId);
-  expect(rowsOf(left)).toEqual([["bot.composio", false, true]]);
-
-  const other = (await api<{ bot: { id: string } }>("POST", "/api/bots", { name: "Spare" })).bot;
-  for (const call of [
-    { action: "bot.delete", input: { id: other.id } },
-    { action: "config.remove-key", input: { openai: { key: "" } } },
-    { action: "bot.set-reads-other-chats", input: { id: bot.id, readsOtherChats: false } },
-    { action: "bot.set-connector-scopes", input: { id: bot.id, connectorScopes: { apps: { gmail: "write" } } } },
-    { action: "config.set-new-bot-defaults", input: { newBotDefaults: { profile: { approvalMode: "full" } } } },
-  ]) {
-    const waiting = act(call);
-    const own = await asked();
-    expect(own.allowKey).toBeUndefined();
-    await answer(own, "deny");
-    expect(await waiting).toContain("did not allow this");
-  }
-
-  const buying = tool("confirm_purchase", { summary: { merchant: "Acme Kitchen", items: [{ name: "Kettle", quantity: 1 }], total: "$40.00" } });
-  const purchase = await asked();
-  expect(purchase.title).toContain("purchase");
-  await answer(purchase, "deny");
-  expect(await buying).not.toContain("The person confirmed");
-
-  await api("PATCH", `/api/bots/${bot.id}`, { alwaysAllow: [] });
-  const again = act(appsOff());
-  await answer(await asked(), "deny");
-  await again;
-  expect(await ofBot()).toMatchObject({ composio: true });
 }, 60_000);
 
 it("names the bot a bot deleted on the card that asked, once it is gone", async () => {

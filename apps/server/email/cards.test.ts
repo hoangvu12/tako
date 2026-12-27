@@ -42,11 +42,9 @@ function place() {
   } as unknown as EmailCardsDeps["store"];
   const sent: Array<{ email: CardEmail; files: MailFile[] }> = [];
   const turns: string[] = [];
-  const counted: string[] = [];
   const state = { busy: false, outcome: { outcome: "sent" } as MailOutcome | Promise<MailOutcome> };
   const start = () => createEmailCards({
     store, dataDir: dir,
-    outboundCounts: { record: (botId) => { counted.push(botId); return counted.length; } },
     send: async (email, files) => { sent.push({ email, files }); return state.outcome; },
     cannotStartNow: () => state.busy,
     startTurn: async (_botId, threadId) => { turns.push(threadId); },
@@ -56,7 +54,7 @@ function place() {
   const tap = (cards: ReturnType<typeof start>, behavior: "allow" | "deny" | "answer", more: { edits?: unknown; revision?: number } = {}, index = 0) =>
     cards.answer({ threadId: rows[index]!.threadId, requestId: card(index).requestId!, behavior, revision: card(index).revision, ...more });
   const settled = () => vi.advanceTimersByTimeAsync(1_000);
-  return { rows, sent, turns, counted, state, start, ask, card, tap, settled, change: (event: Parameters<typeof changed>[0]) => changed(event) };
+  return { rows, sent, turns, state, start, ask, card, tap, settled, change: (event: Parameters<typeof changed>[0]) => changed(event) };
 }
 
 describe("an email that waits on its card", () => {
@@ -70,7 +68,6 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(at.sent).toMatchObject([{ email: { call: call() } }]);
     expect(at.card()).toMatchObject({ answered: "allow", sendResult: { state: "sent" } });
-    expect(at.counted).toEqual(["b1"]);
     expect(at.turns).toEqual(["t1"]);
     expect(cards.takeNews("t1")).toMatch(/The person sent your email to ana@example\.com \("Friday"\), as you wrote it/);
     cards.onTurnEnd("t1", true);
@@ -198,7 +195,7 @@ describe("an email that waits on its card", () => {
     expect(at.card()).toMatchObject({ emailProblem: { kind: "failed", reason: "Mailbox full." } });
     expect(at.card().answered).toBeUndefined();
     expect(at.card().sendResult).toBeUndefined();
-    expect([at.counted, at.turns]).toEqual([[], []]);
+    expect(at.turns).toEqual([]);
     at.state.outcome = { outcome: "sent", refused: ["ana@example.com"] };
     at.tap(cards, "allow");
     await at.settled();

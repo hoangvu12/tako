@@ -4,7 +4,7 @@ import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, savePictureOutput, saveToolOutput } from "./tool-output.ts";
@@ -46,12 +46,11 @@ import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdic
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
 import { createDecide, type StepCard } from "./permissions/decide.ts";
 import { browserStep, computerStep, engineStep, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS } from "../../packages/shared/action-kinds.ts";
+import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
 import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
 import { createStepGate } from "./permissions/step-gate.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
-import { CommandAllowlistStore, commandAllowlistCandidate } from "./command-allowlist.ts";
-import { providerMcpTool, providerToolAllowKey } from "./provider-tool-allow.ts";
-import type { CommandAllowlistCandidate, CommandAllowlistResponse } from "../../packages/shared/command-allowlist.ts";
+import { providerMcpTool } from "./provider-tool-allow.ts";
 import { claudeAccountInfo } from "./claude-accounts.ts";
 import {
   BrowserCleanupCoordinator,
@@ -73,7 +72,7 @@ import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback } from "./quick-model-fallback.ts";
 import { settleChatFolder } from "./own-folders.ts";
 import { createPersonStop } from "./host/person-stop.ts"; import { queuedWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
-import { RUN_APPROVAL_WAIT_MS } from "./routine-waits.ts"; import { createRunApprovals } from "./host/run-approvals.ts"; import { createAwayGuard } from "./host/away-guard.ts"; import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
+import { ENGINE_APPROVAL_WAIT_MS, RUN_APPROVAL_WAIT_MS } from "./routine-waits.ts"; import { OWN_TOOL_CARD_WAIT_MS, SCREEN_CARD_WAIT_MS } from "./harness-budget.ts"; import { createRunApprovals } from "./host/run-approvals.ts"; import { createAwayGuard } from "./host/away-guard.ts"; import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
 import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { mcpAppCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { emailChangeIn, emailError, emailText } from "./email/tools.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { lastWroteFrom } from "./messengers/bridge.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
 import { SharedComputers, sharedComputerOwner, type SharedComputer } from "./shared-computer.ts";
@@ -209,7 +208,6 @@ import { rankAis } from "../../packages/shared/ai-ranking.ts"; import type { Pro
 import { connectedOnly, freeBackupOverConnected, leavesFreeBackup, readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceIcon } from "./provider-icon.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import { moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
-import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, closeUnansweredPeerApproval, dismissStalePeerCards, peerApprovalFailure, peerReviewRequired as peerReviewNeeded, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { createAwayJobs } from "./host/away-jobs.ts";
 import { createBotJobs, type JobTurn as RequestingTurn } from "./host/bot-jobs.ts"; import { worksInBotChat } from "./host/opened-from.ts";
 import { createJobFiles } from "./host/job-files.ts"; import { threadMail } from "../web/src/lib/peer-message.ts"; import { createJobLines, type JobLines, jobTitle, receivedJobText } from "./host/job-lines.ts";
@@ -363,7 +361,6 @@ import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.t
 import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
-import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 import { createEmailCards, type EmailCards, type EmailCardsDeps } from "./email/cards.ts"; import type { WaitingCardsDeps } from "./waiting-cards.ts"; import { sendThroughApp } from "./email/app-mail.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerScreens } from "./computers/step-kind.ts"; import { seeTabsOrSayWhyNot } from "./browser/open-browser/tab-addresses.ts"; import { browserPages } from "./browser/step-kind.ts"; import { computerPurchases, purchaseGate } from "./purchase-gate.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { GROUP_ENGINE_REFUSAL, GROUP_ALLOWED_PARTS, GROUP_REFUSAL, GROUP_ALLOWED_TOOLS, groupRouteRefused } from "./group-fence.ts"; import type { MessengerPlatform } from "../../packages/shared/messengers.ts";
@@ -527,7 +524,7 @@ const ENVIRONMENT_ID = loadEnvironmentId(DATA_DIR);
 const sessions = new SessionRegistry({ file: join(DATA_DIR, "sessions.json") });
 startServerTrail({ dataDir: DATA_DIR, src: "server" });
 const appLanguage = (): string | undefined => cfg.language; const personLanguages = createPersonLanguages({ dataDir: DATA_DIR, configured: appLanguage }); const threadLanguage = (threadId: string): string | undefined => personLanguages.forLine(threadStarters.get(threadId) ?? threadPersonKey(threadId)); setConversationLanguage(threadLanguage);
-const threadStarters = new ThreadStarters(join(DATA_DIR, "thread-starters.json")), commandAllowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
+const threadStarters = new ThreadStarters(join(DATA_DIR, "thread-starters.json"));
 // Every saved login value is scrubbed from whatever a bot or a transcript can read.
 const logins = new LoginStore({ dataDir: DATA_DIR });
 const emailService = createEmailService({ dataDir: DATA_DIR }); addHeldSecretScrubber((text) => emailService.scrub(text));
@@ -691,30 +688,6 @@ function cardAnswerRefusal(auth: RequestAuth, threadId: string, requestId: strin
   if (auth.scopes.includes("admin")) return null;
   return store.messagesFor(threadId).some(message => message.card?.requestId === requestId && message.card.teamMemoryRequest)
     ? "Only a device with full access can review shared team memory." : null;
-}
-
-function canManageCommandAllowlist(auth: RequestAuth): boolean {
-  return auth.kind === "loopback" ? auth.trust !== "service" : auth.scopes.includes("admin");
-}
-
-const COMMAND_ALLOWLIST_DRIVERS = new Set([
-  "claudeAgent", "codex", "antigravityAgent", "grokAgent", "opencodeGo", "kimiAgent",
-  "droidAgent", "cursorAgent", "qwenAgent", "geminiAgent", "hermesAgent", "customAcp",
-]);
-
-function commandAllowlistResponse(bot: BotRecord): CommandAllowlistResponse {
-  const instance = registry.get(bot.modelSelection.instanceId);
-  const task = store.taskByThread(bot.id, bot.threadId);
-  let cwd = task?.cwd !== undefined ? task.cwd : bot.cwd ?? join(realpathSync(DATA_DIR), "task-workspaces", bot.id, bot.threadId);
-  if (cwd && existsSync(cwd)) cwd = realpathSync(cwd);
-  return {
-    rules: commandAllowlist.list(bot.id),
-    supported: COMMAND_ALLOWLIST_DRIVERS.has(instance?.driverKind ?? ""),
-    context: {
-      providerInstanceId: bot.modelSelection.instanceId,
-      cwd,
-    },
-  };
 }
 
 function decisionActorFor(auth: RequestAuth): DecisionActor {
@@ -2173,7 +2146,7 @@ const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => (routines?.isActiveThread(threadId) ? routines.runForThread(threadId) ?? undefined : undefined), language: conversationLanguage });
 const skillsHost = createAppSkillsHost({ store, engineSkillsIn: (bot, threadId, driverKind) => !lockedThread(threadId) && !openedThread(threadId) && usesEngineSkills(bot, driverKind), bundled: () => bundledSkills, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
 const { listBotSkills } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectedApps: () => appsHost.connectedApps(), connectorSync: () => connectorSyncRef, vaultSecrets: () => savedSecrets.movable() });
-const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id, threadId) => botWithLimitsHere(id, threadId), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), ...createMessengerChats({ store, mainThread: botMainThread, threadBusy, accept: acceptDirectSend, typedAnswer: (...line) => askCards.typed(...line), typedOverHeldCards, answerWaitingCard: (input) => answerWaitingCard(input), respond: respondToCard }), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, clear: clearConversation, toolRefusal: (botId, threadId) => lockedThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => lockedThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
+const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full", decide: () => permissions.decide({ bot: store.bot(botId)!, threadId: send.threadId, generation: directTurnGenerationByThread.get(send.threadId), level: sourceApprovalMode(botId, send.threadId), cardWaitMs: null }, { kind: "message", tool: send.call.slug, input: send.call.arguments }) }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id, threadId) => botWithLimitsHere(id, threadId), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), ...createMessengerChats({ store, mainThread: botMainThread, threadBusy, accept: acceptDirectSend, typedAnswer: (...line) => askCards.typed(...line), typedOverHeldCards, answerWaitingCard: (input) => answerWaitingCard(input), respond: respondToCard }), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, clear: clearConversation, toolRefusal: (botId, threadId) => lockedThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => lockedThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
 const sharedComputers = new SharedComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
 {
@@ -2358,7 +2331,6 @@ async function botOverview(bot: BotRecord): Promise<BotOverview> {
       computer: bot.computer,
       cwd: bot.cwd,
       approvalMode: approvalModeForTurn(bot),
-      approvePeerComms: bot.approvePeerComms,
       peers: bot.peers,
       composio: bot.composio,
       connectorTools: bot.connectorTools,
@@ -2738,7 +2710,7 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
       store.patchBot(botId, { approvalGrant: { requestId, mode, phase: "prepared", threadId: target.threadId, threadOnly: true } });
     } else {
       if (clearsOwnGrant) clearGrant(existing);
-      store.patchTask(botId, target.threadId, { approvalMode: mode, autoApprove: mode === "auto", alwaysAllow: [] });
+      store.patchTask(botId, target.threadId, { approvalMode: mode, autoApprove: mode === "auto" });
     }
     respond({ ok: true, bot: wireTrustedApprovalBot(store.bot(botId)!) });
     return true;
@@ -2946,8 +2918,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = new Runtim
   log: line => console.error("coordinator:", line),
   host: { holdReason: (node) => queuedStatus(node), statusReply: (requester, prompt, signal) => sideJobs.text("status-reply", requester)?.generateText(prompt, { signal, timeoutMs: STATUS_REPLY_TIMEOUT_MS }) ?? Promise.resolve(undefined),
     validate: (node, parent) => node.mode === "notify" && node.status !== "queued" ? undefined
-      : handoffProblem(node, parent) ??
-      (parent && peerReviewNeeded(store.bot(parent.botId) ?? {}) && !node.approvalGranted ? "Sender now requires peer approval; submit a new approved request" : undefined),
+      : handoffProblem(node, parent),
     busy: n => {
       const seat = parkedSeats.get(n.id);
       return Boolean(seat && !turnResources.free(seat)) || !canAdmitDirectTurn(n.botId, n.threadId) || remoteThreads.personas.ownerOffline(n.threadId);
@@ -3118,15 +3089,12 @@ store.onChange((change) => {
       break;
     case "bot.left":
       sentThreads.delete(change.botId);
-      try { commandAllowlist.clear(change.botId); }
-      catch { console.error("[command-allowlist] Could not remove the saved rules of a bot that left."); }
       mcpServersHost.botLeft(change.botId);
       broadcast({ kind: "bot.left", botId: change.botId });
       break;
     case "bot.deleted":
       sentThreads.delete(change.botId);
-      try { commandAllowlist.clear(change.botId); mcpServersHost.botDeleted(change.botId); }
-      catch { console.error("[command-allowlist] Could not remove deleted bot's saved rules."); }
+      mcpServersHost.botDeleted(change.botId);
       broadcast({ kind: "bot.deleted", botId: change.botId });
       break;
   }
@@ -3311,16 +3279,6 @@ onSteeredQueueChange(() => broadcast({ kind: "bot.queued", queues: publicBotQueu
 const toolMessageByItem = new Map<string, string>();
 const askMessageByRequest = new Map<string, string>();
 const unansweredApprovals = new UnansweredApprovals();
-// Only native, live permission metadata becomes a remembered grant, never an imported transcript or display summary.
-const pendingCommandRules = new Map<string, { botId: string; candidate: CommandAllowlistCandidate }>();
-
-function commandRememberRefusal(auth: RequestAuth, threadId: string, requestId: string, behavior: string): string | null {
-  if (!canManageCommandAllowlist(auth)) return "Only the owner or an admin can save bot-wide command permissions.";
-  if (behavior !== "allow" || !pendingCommandRules.has(`${threadId}:${requestId}`)) {
-    return "This live request does not contain a command that can be saved. Allow it once instead.";
-  }
-  return null;
-}
 
 /** `unavailable` is fail-closed: the action never ran. */
 async function answerRequest(
@@ -3331,7 +3289,7 @@ async function answerRequest(
   message?: string,
   decidedFor?: { id: string; name: string },
   always?: boolean,
-  rememberCommand?: boolean, engineMessage?: string,
+  engineMessage?: string,
 ): Promise<RequestOutcome> {
   // Snapshot the card BEFORE delivering: delivery synchronously consumes the askMessageByRequest entry.
   const thread = store.messagesFor(threadId);
@@ -3340,7 +3298,6 @@ async function answerRequest(
     ? thread.find((m) => m.id === cardMessageId)
     : thread.find((m) => m.card?.requestId === requestId);
   const card = cardMessage?.card;
-  const remembered = rememberCommand ? pendingCommandRules.get(`${threadId}:${requestId}`) : undefined;
   // The live turn owns this question, as it owns Stop and steer.
   const instance = runningTurnEngines.get(threadId) ?? registry.get(instanceId);
   let outcome: RequestOutcome = "unavailable";
@@ -3350,16 +3307,6 @@ async function answerRequest(
       outcome = await instance.adapter.respondToRequest(threadId, requestId, { behavior, message: engineMessage ?? message, always: always && behavior === "allow" && card?.allowSession === true });
     } catch {
       outcome = "unavailable";
-    }
-  }
-  if (remembered && outcome === "allowed-once" && behavior === "allow" && store.bot(remembered.botId)) {
-    // Persist only after the provider accepted this exact live request.
-    try {
-      commandAllowlist.add(remembered.botId, remembered.candidate);
-    } catch {
-      store.appendMessage(threadId, { role: "bot", kind: "activity", tool: {
-        name: "Command allowed once, but its allowlist rule could not be saved. Try again from the permissions menu.", ok: false,
-      } });
     }
   }
   if (outcome === "answered" && behavior === "answer" && message && cardMessage) {
@@ -3431,10 +3378,10 @@ async function respondToCard(input: {
   if (away) return "error" in away.body ? { ok: false, status: away.status, error: away.body.error } : { ok: true };
   let result: CardRespondResult = { ok: true };
   await answeringCardAs(auth, threadId, requestId, async () => {
-    if (via === undefined || reactedToComputer ? await harnessCardOutcome(threadId, requestId, behavior, message) : card && resolvePeerComms(requestId, behavior)) return;
+    if ((via === undefined || reactedToComputer) && await harnessCardOutcome(threadId, requestId, behavior, message)) return;
     const outcome = await answerRequest(
       threadId, botForThread(bot.id, threadId)?.modelSelection.instanceId ?? "", requestId, behavior, message,
-      { id: bot.id, name: bot.name }, undefined, undefined, engineMessage,
+      { id: bot.id, name: bot.name }, undefined, engineMessage,
     );
     if (outcome === "unavailable" && isPersistentQuestionCard(card) && behavior === "answer" && cardMessage) {
       const answer = message?.trim() ?? "";
@@ -3459,9 +3406,7 @@ async function respondToCard(input: {
 }
 
 function closeOpenApprovals(threadId: string): void {
-  for (const key of pendingCommandRules.keys()) if (key.startsWith(`${threadId}:`)) pendingCommandRules.delete(key);
-  // Resolve peer approvals' in-memory promises first; patching their cards alone leaves the queue waiting.
-  cancelPeerApprovalsForThread(threadId); cancelYourComputerAsks(threadId);
+  cancelYourComputerAsks(threadId);
   for (const message of store.messagesFor(threadId)) {
     const card = message.card;
     if (!card?.requestId || card.answered || card.dismissed) continue;
@@ -3632,8 +3577,13 @@ const sideJobs = createSideJobs({
 });
 
 const handoffOf = ({ threadId, handoffId }: { threadId: string; handoffId?: string }) => handoffId ?? coordinator.active().find((node) => node.threadId === threadId && node.status === "running")?.id;
+const savedRules: SavedRules = {
+  read: () => rulesOf(cfg.permissions?.rules),
+  save: (rules) => { saveConfig({ permissions: { rules } }); cfg.permissions = { ...cfg.permissions, rules }; broadcast({ kind: "config", ...configStatus() }); },
+};
+const cardRules = createCardRules({ saved: savedRules, store });
 const permissions = createDecide({
-  reviewer: sideJobs.permissionReviewer,
+  reviewer: sideJobs.permissionReviewer, rules: savedRules.read,
   around: createAroundTheStep({
     path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
     savedInstructions: (id) => routines?.listRoutines().find((routine) => routine.id === id)?.prompt ?? webhooks.instructions(id),
@@ -3647,11 +3597,13 @@ const permissions = createDecide({
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
 const stepGate = createStepGate({ decide: permissions.decide, showCard: ({ bot, threadId }, card, ended) => askFirst(approvalBus, store.bot(bot.id)!, threadId, card, ended) });
+const engineApprovalWaitMs = new Map<string, number>();
 const decidingTurn = (capability: InternalCapability) => {
   const { botId, threadId, generation, handoffId, depth } = capability;
   const bot = store.bot(botId)!;
-  return { bot, threadId, generation, handoffId, level: lockedThread(threadId) ? "ask" as const : liveApprovalMode(bot, threadId, depth > 0), live: () => internalCapabilityIsActive(capability) };
+  return { bot, threadId, generation, handoffId, level: lockedThread(threadId) ? "ask" as const : liveApprovalMode(bot, threadId, depth > 0), live: () => internalCapabilityIsActive(capability), cardWaitMs: OWN_TOOL_CARD_WAIT_MS };
 };
+const screenTurn = (capability: InternalCapability) => ({ ...decidingTurn(capability), cardWaitMs: SCREEN_CARD_WAIT_MS });
 
 const vaultContacts = createVaultContacts({ dataDir: DATA_DIR });
 const libraryMemoryWriters = {
@@ -3772,7 +3724,7 @@ const compactionRows = createCompactionRows({
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
 });
 compactionRows.stopLeftRunning(runningCompactionMessages());
-const logDecided = ({ asked, ...row }: ActionDecision) => asked !== "allowed-by-second-ai" && appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : asked === "always-allowed" ? "tool-allowlist" : "level" });
+const logDecided = ({ asked, ...row }: ActionDecision) => asked !== "allowed-by-second-ai" && appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : "level" });
 const designs = createDesigns({
   dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),
   stopped: (threadId, turnId) => personStops.stopped(threadId, turnId),
@@ -5190,7 +5142,6 @@ bus.subscribe((event: RuntimeEvent) => {
     case "request.opened": {
       // A structured ask is a question whatever channel carried it, and no approval mode answers a question for the person (at Full access one nobody is there for is not asked).
       const permission = event.requestType === "permission" && !event.questions?.length;
-      // The provider's own mode already ran; only Full access, an exact saved command or an exact remembered MCP read tool answers here.
       if (bot && proactive.fence.answers(event, bot, pushMessage)) break; const decline = permission && event.sendKey ? sendDecline(store.activePath(event.threadId), event.sendKey) : undefined; if (decline === "refused-until-person-writes" && bot && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, "deny", DECLINED_BEFORE); break; }
       const unattended = permission && bot && event.requestId ? isUnattended(bot.id, event.threadId) : false;
       const inChatAppGroup = lockedThread(event.threadId);
@@ -5199,19 +5150,10 @@ bus.subscribe((event: RuntimeEvent) => {
         : ownApprovalMode(bot);
       const notAsked = !permission && bot && event.requestId ? questionRouting.notAsked({ botId: bot.id, threadId: event.threadId, level: effectiveApprovalMode, question: event.summary, asked: event }) : undefined;
       if (notAsked !== undefined && bot && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, "answer", notAsked); pushMessage({ role: "bot", kind: "activity", tool: { name: serverLine(personLanguages.forLine(undefined), "server.questions.notAsked", { question: event.summary.slice(0, 160) }), ok: true } }); break; }
-      // Shell descriptors are distinct from computer/MCP permissions: a local desktop must not disable an exact shell grant.
-      const command = permission && bot && event.requestId && !event.requiresExplicitApproval && event.command && !inChatAppGroup
-        ? commandAllowlistCandidate({ ...event.command, providerInstanceId: event.providerInstanceId ?? bot.modelSelection.instanceId })
-        : null;
-      // Bound to provider and server config, so a switch or edit invalidates the grant; built-in or spoofed server names never get a durable key.
-      const providerInstanceId = bot ? event.providerInstanceId ?? bot.modelSelection.instanceId : "";
       const providerTool = permission && bot && event.requestId && !event.requiresExplicitApproval && !inChatAppGroup
         ? providerMcpTool(event.tool)
         : null;
       const configuredMcp = providerTool && bot ? engineMcpServers(bot)[providerTool.server] : undefined;
-      const toolAllowKey = configuredMcp === undefined
-        ? null
-        : providerToolAllowKey(providerInstanceId, event.tool, configuredMcp);
       const appTool = permission && bot ? providerMcpTool(event.tool) : null;
       const appSpec = appTool && bot ? engineMcpServers(bot)[appTool.server] : undefined;
       const app = appTool && appSpec ? connectedAppOf(appTool.server, appSpec) : undefined;
@@ -5221,8 +5163,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const verdict = permission && bot && event.requestId
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval, serverAsksPerson: event.serverAsksPerson, needsCardAfterDecline: decline === "needs-new-card",
-          commandAllowed: Boolean(command && commandAllowlist.matches(bot.id, command)),
-          toolAllowed: Boolean(toolAllowKey && bot.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !inChatAppGroup && readsOwnFiles(DATA_DIR, bot.id, event),
+          ownFilesRead: !inChatAppGroup && readsOwnFiles(DATA_DIR, bot.id, event),
           readOnly: readOnly || commandOnlyReads,
         }))
         : null;
@@ -5263,7 +5204,6 @@ bus.subscribe((event: RuntimeEvent) => {
               summary,
               decision: "auto-approved",
               source: verdict.source,
-              rule: verdict.source === "tool-allowlist" ? toolAllowKey ?? undefined : undefined,
             });
           })().catch(() => {
             // Never crash or manufacture a new permission request after the provider took our answer.
@@ -5290,17 +5230,16 @@ bus.subscribe((event: RuntimeEvent) => {
             questionRequest: questions
               ? { version: 1, questions, ...(event.origin === "output" ? { origin: "output" as const } : {}) }
               : undefined,
-            commandAllowlist: command ?? undefined,
-            allowKey: toolAllowKey ?? undefined,
-            allowSession: permission && event.allowSession && !event.requiresExplicitApproval && !inChatAppGroup && !hasHiddenCharacters(event.command?.command ?? "") ? true : undefined,
+            exactCommand: permission && event.command && !hasHiddenCharacters(event.command.command) ? event.command : undefined,
+            allowSession: permission && event.allowSession && effectiveApprovalMode !== "auto" && !event.requiresExplicitApproval && !inChatAppGroup && !hasHiddenCharacters(event.command?.command ?? "") ? true : undefined,
             held: stopped?.held ?? approvalHeldReason(heldContext) ?? (permission && inChatAppGroup && routineRun ? ROUTINE_FROM_BEFORE : undefined),
             heldCode: approvalHeldNote(heldContext),
             ...(permission && (event.sendKey || stopped) ? { send: { key: event.sendKey ?? stopped!.send.key } } : {}),
+            ...stopped?.rule,
           },
         });
         if (event.requestId) { askMessageByRequest.set(`${event.threadId}:${event.requestId}`, message.id); if (!permission && bot) askCards.askedAgain(event.threadId, event.requestId); }
         if (stopped && event.requestId) stoppedSteps.set(`${event.threadId}:${event.requestId}`, stopped);
-        if (command && bot && event.requestId) pendingCommandRules.set(`${event.threadId}:${event.requestId}`, { botId: bot.id, candidate: command });
         if (!stopped?.logged) appendDecision(DATA_DIR, {
           threadId: event.threadId,
           requestId: event.requestId,
@@ -5334,7 +5273,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const allowed = (): AutoVerdict => heldAtSafetyFloor(event, { approve: event.tool, source: "second-ai" });
       if (event.ownServer || isOwnTool(event.tool) || (toolKind(event.tool) === "file-change" && changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input))) { answerOrShowCard(allowed()); break; }
       stepsBeingChecked.add(checking);
-      void permissions.decide({ bot, threadId, generation, level: effectiveApprovalMode }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
+      void permissions.decide({ bot, threadId, generation, level: effectiveApprovalMode, cardWaitMs: engineApprovalWaitMs.get(threadId) ?? ENGINE_APPROVAL_WAIT_MS }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
         if (!stepsBeingChecked.delete(checking) || shouldIgnoreProviderEvent(event) || directTurnGenerationByThread.get(threadId) !== generation) return;
         if (decided.outcome === "refused") void answerRequest(threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, requestId, "deny", decided.text);
         else if (decided.outcome === "card") answerOrShowCard(verdict, decided);
@@ -5347,7 +5286,6 @@ bus.subscribe((event: RuntimeEvent) => {
       const stopped = stoppedSteps.get(`${event.threadId}:${event.requestId}`);
       stoppedSteps.delete(`${event.threadId}:${event.requestId}`);
       if (event.behavior === "allow" && event.source === "user") stopped?.allowed();
-      if (event.requestId) pendingCommandRules.delete(`${event.threadId}:${event.requestId}`);
       if (event.requestId) turnActivityToPhones(event.threadId, { type: "resolved", requestId: event.requestId });
       if (bot && turnWaitedOnPerson(store.taskByThread(bot.id, event.threadId))) {
         store.setTaskActivity(bot.id, event.threadId, "working");
@@ -6254,7 +6192,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
   asksNothing: (turn) => decidingTurn(turn).level === "full",
-  stopped: (turn, sorted, { name, args }, signal) => stepGate(decidingTurn(turn), browserStep(sorted, name, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun }),
+  stopped: (turn, sorted, { name, args }, signal) => stepGate(screenTurn(turn), browserStep(sorted, name, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun }),
   onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {
     const remote = turnVpsTargets.get(turn.threadId);
@@ -7163,6 +7101,9 @@ async function beginTurn(
       let held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); if (held?.scope === "engine" && rateLimits.until(instanceId) !== null) { if (!await rateLimits.waitOut(instanceId, () => directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId) && !directRequestOwners.get(threadId)?.stopped)) throw new DirectTurnSetupCancelled("turn stopped while its AI waited out a rate limit"); held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); } // a limit or a sign-out already known: straight to an AI that can carry on, with the reset only when one was named; a turn nobody can hold (a card's continuation, a teammate's ask, an introduction, a routine's run) waits out a rate limit here instead
       if (held) throw held.scope === "signed-out" ? new TurnAuthenticationRefusedError(`signed-out-${randomUUID()}`, `${engineName(instanceId)} is signed out.`, true) : new TurnUsageLimitRefusedError(`limit-${randomUUID()}`, held.scope === "provider" ? `${engineName(instanceId)} did not answer a few minutes ago.` : rateLimits.until(instanceId) !== null ? `${engineName(instanceId)} hit a rate limit.` : `${engineName(instanceId)} is at its usage limit.`, held.resetsAt, held.scope, true);
       const turnNotes = turnBeats.note(threadId);
+      const approvalWaitMs = activeRoutineRunForThread(threadId) && (opts?.automationSource !== undefined || opts?.commsDepth || opts?.cardContinuation) ? RUN_APPROVAL_WAIT_MS : undefined;
+      if (approvalWaitMs) engineApprovalWaitMs.set(threadId, approvalWaitMs);
+      else engineApprovalWaitMs.delete(threadId);
       const turnInput = (context: typeof dispatchContext): Parameters<typeof instance.adapter.sendTurn>[0] => ({
         threadId,
         botId: bot.id,
@@ -7171,7 +7112,7 @@ async function beginTurn(
         images: context.images,
         approvalMode: liveApprovalMode(bot, threadId, commsDepth > 0),
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
-        ...(activeRoutineRunForThread(threadId) && (opts?.automationSource !== undefined || opts?.commsDepth || opts?.cardContinuation) ? { approvalWaitMs: RUN_APPROVAL_WAIT_MS } : {}),
+        ...(approvalWaitMs ? { approvalWaitMs } : {}),
         toolScope,
         ...(inChatAppGroup ? { guestConfined: true, confinedWhy: GROUP_REFUSAL } : {}),
         model,
@@ -7471,7 +7412,7 @@ async function stopBotForEmergencyApprovalDowngrade(botId: string): Promise<void
   if (!bot) return;
   for (const task of store.tasks(botId)) {
     if (task.approvalMode === "full" || task.approvalMode === "custom") {
-      store.patchTask(botId, task.threadId, { approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
+      store.patchTask(botId, task.threadId, { approvalMode: "ask", autoApprove: false });
     }
   }
   const directStop = interruptAllDirectThreads(botId);
@@ -7749,7 +7690,6 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
           stopScreenPoller(bot.id);
           activeVpsThreads.delete(bot.id);
           lastReply.delete(bot.threadId);
-          cancelPeerApprovalsFor(bot.id);
           computerControl.forget(bot.id);
           computerControlRevision.delete(bot.id);
           // Re-check the reviewed receipt at the final durable mutation, so a concurrent profile edit cannot be erased under a stale approval.
@@ -7803,14 +7743,13 @@ const validateModelProposal = (selection: ModelSelection, current?: BotRecord): 
   return null;
 };
 const outboundRequests = new OutboundRequestService();
-const outboundCounts = new OutboundCounts(join(DATA_DIR, "outbound-counts.json"));
 const waitingCardTurns: Pick<WaitingCardsDeps, "startTurn" | "cannotStartNow"> = {
   startTurn: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true }),
   cannotStartNow: (botId, threadId) => personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId),
 };
 const sendEmail: EmailCardsDeps["send"] = (email, files) => email.call.app ? sendThroughApp(appsHost, email, files) : emailHost.sendApproved(email, files);
-const emailCards = createEmailCards({ store, dataDir: DATA_DIR, outboundCounts, send: sendEmail, ...waitingCardTurns });
-const scriptLists = createScriptLists({ store, dataDir: DATA_DIR, notify, run: (by, call) => call.kind === "action" ? takoActions.runHeld(OWNER, by, call) : call.kind === "mail" ? runHeldMail(emailHost, by, call) : runHeldAppCall({ apps: appsHost, sendEmail, outboundCounts }, by, call), ...waitingCardTurns });
+const emailCards = createEmailCards({ store, dataDir: DATA_DIR, send: sendEmail, ...waitingCardTurns });
+const scriptLists = createScriptLists({ store, dataDir: DATA_DIR, notify, run: (by, call) => call.kind === "action" ? takoActions.runHeld(OWNER, by, call) : call.kind === "mail" ? runHeldMail(emailHost, by, call) : runHeldAppCall({ apps: appsHost, sendEmail }, by, call), ...waitingCardTurns });
 function showHeldCalls(bot: BotRecord, threadId: string, calls: HeldCall[], script: ScriptWords): string {
   const [only, ...more] = calls;
   return only?.kind === "send" && only.mail && !more.length
@@ -7823,11 +7762,11 @@ bus.subscribe((event: RuntimeEvent) => {
   scriptLists.onTurnEnd(event.threadId, event.ok);
 });
 const answerWaitingCard: EmailCards["answer"] = (input) => scriptLists.answer(input) ?? emailCards.answer(input);
-const outboundHold = createOutboundHold({ store, emailCards, dataDir: DATA_DIR, outboundRequests, outboundCounts, holdMs: OUTBOUND_HOLD_MS, notify });
+const outboundHold = createOutboundHold({ store, emailCards, dataDir: DATA_DIR, outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify });
 const appsHost = createAppsHost({
   dataDir: DATA_DIR, harnessUrl: `http://127.0.0.1:${PORT}`, actions: appActions, accounts: appAccounts, store, hold: outboundHold, requests: outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify,
   decide: (row) => appendDecision(DATA_DIR, row), bot: botWithLimitsHere, fullAccess: (botId, threadId) => sourceApprovalMode(botId, threadId) === "full",
-  decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, generation: directTurnGenerationByThread.get(threadId), level: sourceApprovalMode(bot.id, threadId) }, step), declinedStep: (bot, threadId, step) => permissions.declined({ threadId, level: sourceApprovalMode(bot.id, threadId) }, step),
+  decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, generation: directTurnGenerationByThread.get(threadId), level: sourceApprovalMode(bot.id, threadId), cardWaitMs: OUTBOUND_HOLD_MS }, step), declinedStep: (bot, threadId, step) => permissions.declined({ threadId, level: sourceApprovalMode(bot.id, threadId) }, step),
   testRun: (threadId) => routineGuard.dryRun(routines?.runForThread(threadId) ?? null), unattended: proactive.fence,
   attachableFolders: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
   language: (threadId) => threadLanguage(threadId), waitingThreads: threadsWithOpenCards, resume: maybeResumeConnectors,
@@ -7839,7 +7778,7 @@ const xRouter = createServerXRouter({ dataDir: DATA_DIR, askPerson: (input) => x
 function typedOverHeldCards(threadId: string): void { outboundRequests.replied(threadId); xAccountCards.replied(threadId); runApprovals.typedOver(threadId); routines?.personWrote(threadId); awayGuard.seen(); }
 
 const runApprovals = createRunApprovals({ store, runs: () => routines?.listRuns() ?? [],
-  closeOwnAsk: (requestId, why) => closeUnansweredPeerApproval(requestId) || resolveYourComputerAsk(requestId, "deny") || closeUnansweredAskFirst(requestId, why),
+  closeOwnAsk: (requestId, why) => resolveYourComputerAsk(requestId, "deny") || closeUnansweredAskFirst(requestId, why),
   denyEngineAsk: (threadId, requestId, message) => { void runningTurnEngines.get(threadId)?.adapter.respondToRequest(threadId, requestId, { behavior: "deny", message }).catch(() => {}); } });
 
 function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", edits?: unknown, revision?: unknown): boolean {
@@ -8214,8 +8153,7 @@ function answerWithReachNow(threadId: string, row: Message): string | undefined 
   const job = row.jobPart && coordinator.node(row.jobPart.id), asker = job?.parentId ? coordinator.node(job.parentId) : undefined;
   return job && asker?.threadId === threadId ? jobAnswerText(job, asker) : undefined;
 }
-// no autoApply: "Ask before contacting other bots" holds at Full access too (apps/server/peer-approval.ts)
-const approvalBus: ApprovalBus = { store, notify };
+const approvalBus = { store, notify };
 
 const { quotaSwitch, harnessCardOutcome } = createQuotaSwitchHost({ ownCards: (requestId, behavior) => jobs.ownCards(requestId, behavior) || resolveAskFirst(requestId, behavior), store, coordinator, registry, turnStops, providerConfigs: () => instanceConfigs(cfg), checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover: limitTakeover,
   limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", language: threadLanguage, carryOn: (botId, threadId, note, request) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true, ...(request ? { origin: { kind: "user" as const, request } } : {}) }),
@@ -8224,7 +8162,7 @@ const { quotaSwitch, harnessCardOutcome } = createQuotaSwitchHost({ ownCards: (r
 // Peer approvals live only in memory: settle every peer card still open on disk, or it locks the composer forever.
 {
   removeRetiredSuggestions(store);
-  const stale = dismissStalePeerCards(approvalBus) + dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
+  const stale = dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
   if (stale) console.log(`approvals: dismissed ${stale} card(s) left by a previous run`);
 }
 
@@ -8822,6 +8760,7 @@ function configStatus() {
     openrouter: keyStatus(cfg.openrouter?.key),
     decisions: { retentionDays: decisionRetentionDays(cfg.decisions?.retentionDays) },
     safetyFloor: { enabled: safetyFloorOn() },
+    permissions: { rules: savedRules.read() },
     openaiCompat: { ...keyStatus(cfg.openaiCompat?.key), url: cfg.openaiCompat?.url ?? "" },
     vps: { ...vpsDefaults(), configured: Boolean(vpsSshAlias(cfg)), anyBot: Boolean(vpsSshAlias(cfg)) || anyBotGetsHost(), sshAlias: vpsSshAlias(cfg) ?? "" },
     opencodeGo: { ...keyStatus(cfg.opencodeGo?.apiKey), providerKeys: Object.keys(openCodeProviderKeys(cfg)) },
@@ -9084,7 +9023,7 @@ function chatBetweenBots(threadId: string): boolean {
 }
 function usesOwnEngineSetup(bot: BotRecord, threadId: string, driverKind: string): boolean { return openedThread(threadId) && supportsWorkspaceFiles(driverKind) && (remoteThreads.personas.of(threadId) ?? bot).threadsUse !== "bot"; }
 function openedThread(threadId: string): boolean { const owner = store.botByThread(threadId); const task = owner && store.taskByThread(owner.id, threadId); return Boolean(owner && task && openedOnItself(owner, task)) || remoteThreads.hostedDepth(threadId) !== undefined; }
-const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), webAddresses: () => ({ ports: [...staticOwnPorts("desktop")], hosts: [...[savedCustomDomain(), FALLBACK_PUBLIC_URL, WEBHOOK_PUBLIC_URL].flatMap((url) => url && URL.canParse(url) ? new URL(url).host : []), ...sessions.openedAt()] }), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), toolServers: () => cfg.mcpServers ?? {}, commands: (id) => commandAllowlist.list(id).map((rule) => rule.command), enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, waitingEmails: emailCards.waitingOf, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, computerRefusal: (...asked) => remoteThreads.whyNotOn(...asked), desktopManaged: DESKTOP_MANAGED, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ sawBusy: (botId) => botWaits.noteBotBusy(botId), movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
+const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), webAddresses: () => ({ ports: [...staticOwnPorts("desktop")], hosts: [...[savedCustomDomain(), FALLBACK_PUBLIC_URL, WEBHOOK_PUBLIC_URL].flatMap((url) => url && URL.canParse(url) ? new URL(url).host : []), ...sessions.openedAt()] }), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), toolServers: () => cfg.mcpServers ?? {}, enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, waitingEmails: emailCards.waitingOf, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, computerRefusal: (...asked) => remoteThreads.whyNotOn(...asked), desktopManaged: DESKTOP_MANAGED, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ sawBusy: (botId) => botWaits.noteBotBusy(botId), movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
   hostedHere: { botOf: (threadId) => remoteThreads.hostedFor(threadId), hosts: (botId) => remoteThreads.hosts(botId), threads: () => remoteThreads.hostedBots().flatMap((bot) => (wireBot(bot).tasks ?? []).filter((task) => remoteThreads.hostedFor(task.threadId)).map((task) => ({ botId: bot.id, task }))) }, localBot: (id) => { const bot = store.bot(id); return bot ? wireBot(bot) : null; }, movedOut,
   automations: { queues: publicBotQueuedMessages, ids: (kind) => kind === "routine" ? routines?.routineIds() ?? [] : (kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, ownerNow: (botId) => deviceBots.index.lastRead()?.bots.find((row) => row.id === botId)?.owner, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, threadStart, mcp: (bot, threadId) => signedInMcp(engineMcpServers(mcpServersHost.withoutOwnMcpServers(withThreadMcp(bot, threadId))), mcpOAuth), computerRefusal: (...asked) => computers.threadComputers.refusal(...asked), desktopManaged: DESKTOP_MANAGED, staysHere: (name) => { const added = cfg.mcpServers?.[name]; return added ? !("url" in (added as object)) : mcpServersHost.addedOrOwnServer(name) !== undefined; }, returned: (threadId) => trackedTasks.returned(threadId), sourceApprovalMode, outside: outsideDrivenThread, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
@@ -9111,7 +9050,7 @@ const atCheckoutInBrowser = async (turn: InternalCapability, signal: AbortSignal
   return unread === null ? browserPages.atCheckout(browserSession) : { unread };
 };
 const computerStepRefusal = async (turn: InternalCapability, args: Record<string, unknown>, signal: AbortSignal) => {
-  const deciding = decidingTurn(turn);
+  const deciding = screenTurn(turn);
   if (deciding.level === "full") return null;
   const sorted = await computerScreens.sort(turn.threadId, args, () => atCheckoutInBrowser(turn, signal));
   if ("unread" in sorted) return sorted.unread;
@@ -9131,6 +9070,7 @@ const computerTools = createComputerTools<InternalCapability>({
   used: (turn, _name, _args, result) => { computerPurchases.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
 });
 const secretRefusal = (error: Error & { status?: number }): ToolResult => { if (error.status !== 400) throw error; return { content: [{ type: "text", text: error.message }], isError: true }; };
+ROUTES.push(createPermissionRulesRoute({ rules: cardRules, person: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED) }));
 ROUTES.push(createComputerUseRoutes({ view: deviceControl.view, change: deviceControl.change, inUse: deviceComputers.inUse, picture: pictureForCard, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const threadDepthHere = (threadId: string) => threadDepth(threadId, (id) => { const owner = store.botByThread(id); const task = owner && store.taskByThread(owner.id, id); return task?.parent?.threadId ?? task?.openedBy?.threadId; }, remoteThreads.hostedDepth);
 const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hostedBots, lines: openedLines, wentQuiet: handoffTicks.kick, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { messageId, ok, result }, accepted, origin) => {
@@ -9148,14 +9088,6 @@ const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jo
     if (!bot) return `No bot with id "${botId}": call list_bots and copy the exact id from the result`;
     return bot.hidden ? `The bot with id "${botId}" is no longer available: call list_bots for the ones you can reach` : localHandoffProblem({ botId, threadId: bot.threadId }, from);
   },
-  approval: async (from, threadId, botIds, message, files, consult) => {
-    if (!peerReviewNeeded(from)) return { granted: false };
-    const verdicts = await Promise.all(botIds.map((id) => requestPeerApproval(approvalBus, from, teammateWho(id)!, message, consult ? "ask_bot" : "delegate_bot", threadId, files)));
-    const blocked = verdicts.flatMap((verdict, index) => verdict === "allow" ? [] : [{ botId: botIds[index]!, ...peerApprovalFailure(verdict) }]);
-    if (!blocked.length) return { granted: true };
-    return { refused: { status: 403, body: { approvals: blocked, error: blocked.every((failure) => failure.approvalOutcome === "deny") ? "Denied by user; no work sent."
-      : `${blocked.map((failure) => failure.error).join("; ")}; no work sent.` } } };
-  },
   answersForPerson: (turn, botId, threadId) => { const target = store.bot(botId); return Boolean(target && !turn.external && personBehind.actsForPerson(turn.bot, turn.threadId) && canReach(turn.bot, target) && threadReadable(threadId)); },
   ownFolder: (cwd) => sharedProjectFolder(cwd, DATA_DIR), startedFor: (half, askingThreadId) => { if (!threadStarters.get(half.threadId)) threadStarters.set(half.threadId, threadPersonKey(askingThreadId)); } });
 openBotJobs = jobLines.openJobs;
@@ -9168,7 +9100,8 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   routines: () => routines, automationTurn: automationTurnIn,
   desktopManaged: DESKTOP_MANAGED, DirectSendRefused,
   acceptDirectSend, directSendRefusal, startTurn, usageTriggerFor, messageSender, resolveAccessRequest: (threadId, requestId, behavior, message) => xAccountCards.resolve(threadId, requestId, behavior, message) ?? awayGuard.resolve(threadId, requestId, message),
-  moveOffGoneModel: goneModel.move, cardAnswerRefusal, commandRememberRefusal, requestBehavior, requestedTaskBot, botForThread, threadBusy,
+  moveOffGoneModel: goneModel.move, cardAnswerRefusal, offersRule: cardRules.offersRule, saveRuleFromCard: (threadId, requestId) => { cardRules.saveFromCard(threadId, requestId, "a yes"); },
+  saveRuleRefusal: (auth, req, behavior) => (behavior !== "allow" ? "A rule is saved only with a yes." : pressedByPerson(auth, req, DESKTOP_MANAGED) ? null : "Only the person saves a rule from a card."), requestBehavior, requestedTaskBot, botForThread, threadBusy,
   runningTurnInstance, engineSteersImages, resolveReplyTarget,
   turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
   resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
@@ -9212,11 +9145,10 @@ ROUTES.push(createBotCreateRoutes({
   personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id),
 }));
 ROUTES.push(createBotSettingsRoutes({
-  desktopManaged: DESKTOP_MANAGED,
-  store, registry, commandAllowlist, commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS,
-  supportsApprovalMode, directTurnBots, broadcast, wireBot, storedAvatarExists,
+  store,
+  supportsApprovalMode, broadcast, wireBot, storedAvatarExists,
   requestedTaskBot, threadBusy, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
-  canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal, threadRead: placeInbox.seen,
+  threadRead: placeInbox.seen,
 }));
 ROUTES.push(createBotOrderRoutes({ store }));
 ROUTES.push(createBotPatchRoutes({
@@ -9469,7 +9401,7 @@ ROUTES.push(createComputerRoutes({
   claimManagedVpsMutation, restartManagedVpsComputer,
 }));
 ROUTES.push(createStatusRoutes({
-  store, cfg, outboundCounts,
+  cfg,
   staticDir: STATIC_DIR,
   configStatus, broadcast,
   browserEngineInstall: browserInstallDeps.browserEngineInstall,
@@ -9968,8 +9900,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       endBotChange = await movingBots.beginTurnRequest(internalSender.id, { req, method });
       if (workerWriteRefused(method, path) && openedThread(internalCapability.threadId)) return json(res, 403, { error: WORKER_WRITE_REFUSAL });
       const scriptRun = scriptRunOf(req.headers), allowedWithoutAsking = (request: AskFirstRequest) =>
-        !request.evenWithFullAccess && liveApprovalMode(internalSender, internalCapability.threadId, internalCapability.depth > 0) === "full" ? "allowed-by-full-access"
-          : request.allowKey && store.bot(internalSender.id)?.alwaysAllow?.includes(request.allowKey) ? "always-allowed" : undefined;
+        !request.evenWithFullAccess && liveApprovalMode(internalSender, internalCapability.threadId, internalCapability.depth > 0) === "full" ? "allowed-by-full-access" : undefined;
       const askedStep = ({ kind, tool, subject: target, change, input, identity }: AskFirstRequest) => ({ kind, tool, target, input: input === undefined ? change : { inWords: change, arguments: input }, identity });
       const holdForScriptEnd = scriptRun && ((request: AskFirstRequest, calls: HeldCall[]) => {
         if (allowedWithoutAsking(request) || permissions.declined(decidingTurn(internalCapability), askedStep(request)) === "refused-until-person-writes") return false;
@@ -9986,12 +9917,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (allowed) return allowed;
         const showCard = (card: AskFirstCardRequest) => askFirst(approvalBus, internalSender, internalCapability.threadId, card, ended.signal);
         const { input: _input, identity: _identity, onlyThePerson, ...card } = request;
-        if (onlyThePerson || scriptRun?.hasAnswerFor(request.oncePerScript)) return scriptRun ? scriptRun.ask(card, showCard) : showCard(card);
+        if (onlyThePerson) return scriptRun ? scriptRun.ask(card, showCard) : showCard(card);
         const deciding = permissions.decide(decidingTurn(internalCapability), askedStep(request));
         const decided = await (scriptRun ? scriptRun.whileCardIsOpen(deciding) : deciding);
+        const ownRule = decided.outcome === "card" && decided.rule?.stoppedBy === "your-rule";
+        if (scriptRun?.hasAnswerFor(request.oncePerScript) && !ownRule) return scriptRun.ask(card, showCard);
         if (decided.outcome === "go") return "allowed-by-second-ai";
         if (decided.outcome === "refused") return "deny";
-        const asked = decided.outcome === "card" ? { ...card, held: decided.held, send: decided.send } : card;
+        const asked = decided.outcome === "card" ? { ...card, held: decided.held, send: decided.send, rule: decided.rule, ...(ownRule ? { oncePerScript: undefined } : {}) } : card;
         const answer = await (scriptRun ? scriptRun.ask(asked, showCard) : showCard(asked));
         if (answer === "allow" && decided.outcome === "card") decided.allowed();
         return answer;

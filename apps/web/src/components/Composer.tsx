@@ -486,7 +486,7 @@ export const Composer = memo(function Composer({
     const timeout = window.setTimeout(() => setSteering(false), 20_000);
     return () => window.clearTimeout(timeout);
   }, [busy, pendingCount, steering]);
-  const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(bot);
+  const { choice: approvalChoice } = useThreadApproval(bot);
   const uploadImage = useCallback(async (file: File): Promise<Attachment | null> => {
     const optimistic = optimisticImageAttachment(file);
     if (!optimistic) return null;
@@ -984,7 +984,6 @@ export const Composer = memo(function Composer({
         </div>
       </div>
       <div className="pointer-events-auto">
-      {approvalDialogs}
       </div>
     </div>
   );

@@ -75,32 +75,28 @@ describe("bots.json save failures", () => {
 
   it("keeps a revoked approval live when its save fails, and never applies an unsaved widening", () => {
     const { store, bot, second } = storeWithTwoThreads();
-    store.patchTask(bot.id, second.threadId, { approvalMode: "full", autoApprove: false, alwaysAllow: ["tool-a"] });
+    store.patchTask(bot.id, second.threadId, { approvalMode: "full", autoApprove: false });
     failNextSave(store);
 
-    expect(() => store.patchTask(bot.id, second.threadId, { approvalMode: "ask", autoApprove: false, alwaysAllow: [] })).toThrow(RegistrySaveError);
-    expect(second).toMatchObject({ approvalMode: "ask", alwaysAllow: [] });
+    expect(() => store.patchTask(bot.id, second.threadId, { approvalMode: "ask", autoApprove: false })).toThrow(RegistrySaveError);
+    expect(second).toMatchObject({ approvalMode: "ask" });
     expect(new Store(selection).taskByThread(bot.id, second.threadId)).toMatchObject({ approvalMode: "full" });
 
     failNextSave(store);
     expect(() => store.patchTask(bot.id, second.threadId, { approvalMode: "full" })).toThrow(RegistrySaveError);
     expect(second.approvalMode).toBe("ask");
-    failNextSave(store);
-    expect(() => store.patchTask(bot.id, second.threadId, { alwaysAllow: ["tool-b"] })).toThrow(RegistrySaveError);
-    expect(second.alwaysAllow).toEqual([]);
   });
 
   it("keeps a revocation of permissions a thread inherits from its bot", () => {
     const { store, bot, second } = storeWithTwoThreads();
-    store.patchBot(bot.id, { approvalMode: "full", alwaysAllow: ["tool-a", "tool-b"] });
+    store.patchBot(bot.id, { approvalMode: "full" });
     delete second.approvalMode;
     delete second.autoApprove;
-    delete second.alwaysAllow;
     failNextSave(store);
 
-    expect(() => store.patchTask(bot.id, second.threadId, { approvalMode: "auto", alwaysAllow: ["tool-a"] })).toThrow(RegistrySaveError);
-    expect(second).toMatchObject({ approvalMode: "auto", alwaysAllow: ["tool-a"] });
-    expect(store.projectBotForTask(bot.id, second.threadId)).toMatchObject({ approvalMode: "auto", alwaysAllow: ["tool-a"] });
+    expect(() => store.patchTask(bot.id, second.threadId, { approvalMode: "auto" })).toThrow(RegistrySaveError);
+    expect(second).toMatchObject({ approvalMode: "auto" });
+    expect(store.projectBotForTask(bot.id, second.threadId)).toMatchObject({ approvalMode: "auto" });
   });
 
   it("keeps a thread and its conversation when its deletion cannot be saved, and deletes both on retry", () => {

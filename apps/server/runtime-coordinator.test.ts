@@ -96,9 +96,9 @@ const begun = (w: World, source: ConversationAddress, generation: string, source
 };
 
 const send = (w: World, source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress, text: string,
-  opts: { approved?: boolean; sourceText?: string } = {}) => {
+  opts: { sourceText?: string } = {}) => {
   if (!parentId) begun(w, source, generation, opts.sourceText);
-  return { node: w.coordinator.enqueue(source, generation, parentId, target, text, { approvalGranted: opts.approved ?? false }) };
+  return { node: w.coordinator.enqueue(source, generation, parentId, target, text) };
 };
 
 const ended = (w: World, generation: string, ok = true) =>
@@ -116,14 +116,14 @@ const row = (patch: Partial<Assignment>): Assignment => ({ ...base, ...patch });
 
 describe("view: an Assignment as the legacy node", () => {
   it("projects the plain fields: ids, address, whose job it is, text = brief, times, counts", () => {
-    expect(view(row({ startedAt: 1_500, executions: 2, restarts: 1, restart: "rerun", result: "half done", reportedAt: 3_000, approved: true }))).toEqual({
+    expect(view(row({ startedAt: 1_500, executions: 2, restarts: 1, restart: "rerun", result: "half done", reportedAt: 3_000 }))).toEqual({
       id: "as_1", rootId: "gen-1", parentId: "gen-1", threadId: "builder-work", botId: "builder", job: true, requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" }, text: "Build it",
       createdAt: 1_000, status: "queued", result: "half done", reported: true, executions: 2, startedAt: 1_500, lastProgressAt: 2_000,
-      approvalGranted: true, origin: { kind: "user", request: "Ship the CSV export" }, restarts: 1, restart: "rerun",
+      origin: { kind: "user", request: "Ship the CSV export" }, restarts: 1, restart: "rerun",
       mode: "work", reply: "resume", level: "ask", helpers: [], unfinishedNewsIds: [],
     });
     const plain = view(base);
-    expect(plain).toMatchObject({ reported: false, approvalGranted: false, restarts: 0, lastProgressAt: 2_000 });
+    expect(plain).toMatchObject({ reported: false, restarts: 0, lastProgressAt: 2_000 });
     for (const absent of ["startedAt", "restart"]) expect(absent in plain).toBe(false);
   });
 
@@ -183,9 +183,9 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     w.host.levels.builder = { level: "edits", driverKind: "claudeAgent" };
     w.host.levels.chief = { level: "edits" };
     w.host.chiefs.add("chief-chat");
-    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it", { approved: true });
+    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
     expect(node).toMatchObject({ status: "queued", rootId: "gen-1", parentId: "gen-1", botId: "builder", threadId: "builder-work", job: true,
-      text: "Build it", approvalGranted: true, reported: false, executions: 0, origin: userOrigin });
+      text: "Build it", reported: false, executions: 0, origin: userOrigin });
     expect(w.coordinator.has("gen-1")).toBe(true);
     expect(w.coordinator.node("gen-1")).toMatchObject({ id: "gen-1", rootId: "gen-1", status: "source", botId: "chief", threadId: "chief-chat",
       text: "Ship the CSV export", origin: userOrigin, executions: 1 });

@@ -16,7 +16,6 @@ import { BotAvatar } from "./Avatar";
 import { outboundSummary } from "@/lib/approval-summary";
 import { reviewedSkillSha256 } from "../../../../packages/shared/skill-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { EmailApprovalMenu } from "./EmailApprovalMenu";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
 import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
@@ -26,6 +25,8 @@ import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
 import { ScriptCard } from "./ScriptCard";
+import { PermissionCardActions, PermissionCardPanel } from "./PermissionCard";
+import { isStepCard } from "@/lib/permission-card";
 
 interface ApprovalLabels {
   [tool: string]: LocaleKey;
@@ -35,10 +36,8 @@ export interface Pending {
   message: Message;
   requestId: string;
   tool: string;
-  allowKey?: string;
   allowSession?: boolean;
   allowTask?: boolean;
-  commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
   detail: string;
   held?: string;
   heldCode?: string;
@@ -79,10 +78,8 @@ export function openApproval(m: Message): Pending | undefined {
       message: m,
       requestId: m.card!.requestId!,
       tool: m.card!.tool!,
-      allowKey: m.card!.allowKey,
       allowSession: m.card!.allowSession,
       allowTask: m.card!.allowTask,
-      commandAllowlist: m.card!.commandAllowlist,
       detail: m.card!.subtitle,
       held: m.card!.held,
       heldCode: m.card!.heldCode,
@@ -160,7 +157,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const card = pending.message.card;
   const outbound = card ? outboundSummary(card) : undefined;
   const ask = yourComputerAsk(card, botName ?? t("approval.someone"));
-  const detail = (pending.commandAllowlist?.command ?? pending.detail).trim();
+  const detail = pending.detail.trim();
   if (card?.purchase) return { line: t("purchase.title"), detail: "" };
   if (card?.outboundRequest?.purchase) return { line: t("purchase.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
@@ -199,6 +196,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const [openFor, setOpenFor] = useState<string>();
   const { card } = pending.message;
   if (card?.script) return <ScriptCard key={pending.requestId} card={card} script={card.script} asker={bot} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
+  if (isStepCard(card)) return <PermissionCardPanel key={pending.requestId} pending={pending} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
   const open = openFor === pending.requestId;
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const purchase = pending.message.card?.purchase;
@@ -217,7 +215,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
-  const hasMore = Boolean(hidden || skill || more || (waits && bot));
+  const hasMore = Boolean(hidden || skill || more);
   const titled = !askerNamedAbove || hasMore;
   return (
     <div
@@ -234,7 +232,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       data-ask-card="approval"
     >
       {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? <>
-        {waits && bot && <EmailApprovalMenu bot={bot} />}
         {(hidden || skill || more) && (
           <button
             type="button"
@@ -321,15 +318,13 @@ export function PendingApprovalActions({
   const isProfileRequest = isProfileApproval(pending);
   const titled = titledCard(pending.message.card);
   const durableRequest = isRoutineRequest || isSkillRequest || isProfileRequest || titled;
-  const canRememberCommand = ownerOrAdmin === true && !durableRequest && !pending.allowKey && Boolean(pending.commandAllowlist);
   const reviewedSha256 = pending.message.card?.skillRequest
     ? reviewedSkillSha256(pending.message.card.skillRequest)
     : undefined;
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
-  const settings = Boolean(pending.message.card?.settingsChange);
-  const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) =>
+  const decide = (behavior: "allow" | "deny", always = false) =>
     dispatch({
       type: "decideRequest",
       threadId,
@@ -337,9 +332,7 @@ export function PendingApprovalActions({
       behavior,
       message: behavior === "deny" ? "Denied by the user." : undefined,
       reviewedSha256: behavior === "allow" ? reviewedSha256 : undefined,
-      alwaysAllow: always && bot && pending.allowKey ? { botId: bot.id, key: pending.allowKey } : undefined,
-      always: always && !pending.allowKey && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
-      rememberCommand: rememberCommand || undefined,
+      always: always && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
     });
@@ -348,17 +341,12 @@ export function PendingApprovalActions({
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
   const always = (durableRequest && !(titled && pending.allowTask)) || purchase || (computer && ownerOrAdmin === false) ? null
     : computer ? { name: t("approval.action.alwaysAllow"), hint: t("approval.computer.alwaysHint"), run: () => decide("allow", true) }
-    : bot && pending.allowKey && settings
-      ? { name: t("settingsCard.always"), hint: t("settingsCard.alwaysHint", { name: bot.name }), run: () => decide("allow", true) }
-    : bot && pending.allowKey
-      ? { name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
-      : canRememberCommand && pending.commandAllowlist
-        ? { name: t("approval.action.alwaysAllowCommand"), hint: t("approval.action.alwaysAllowCommandHint", { cwd: pending.commandAllowlist.cwd }), run: () => decide("allow", false, true) }
-        : !pending.allowKey && pending.allowTask
-          ? { name: t("approval.action.allowTask"), hint: t("approval.action.allowTaskHint"), run: () => decide("allow", true) }
-        : !pending.allowKey && pending.allowSession
-          ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
-          : null;
+    : pending.allowTask
+      ? { name: t("approval.action.allowTask"), hint: t("approval.action.allowTaskHint"), run: () => decide("allow", true) }
+      : pending.allowSession
+        ? { name: t("approval.action.alwaysAllowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
+        : null;
+  if (part === "primary" && isStepCard(pending.message.card)) return <PermissionCardActions pending={pending} threadId={threadId} bot={bot} tag={tag} allowAll={allowAll} arrowSpace={arrowSpace} />;
   if (part === "more") return durableRequest ? null : (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" onClick={onCancelTurn} className={cardTertiary(CARD_BUTTON_MD)}>
@@ -372,9 +360,9 @@ export function PendingApprovalActions({
       onClick={always.run}
       aria-label={always.name}
       title={always.hint}
-      className={settings ? cn(cardTertiary(CARD_BUTTON_MD), "-ms-3.5 me-auto") : cardSecondary(CARD_BUTTON_MD)}
+      className={cardSecondary(CARD_BUTTON_MD)}
     >
-      {settings ? always.name : pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
+      {always.name}
     </button>
   );
   return (

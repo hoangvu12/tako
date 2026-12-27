@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
+import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -36,6 +36,7 @@ import { NamePage } from "./NamePage";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
+import { PermissionsPage } from "./PermissionsPage";
 import type { SheetPageProps } from "./registry";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 
@@ -63,7 +64,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
   return { title, subtitle };
 }
 
-const SETTINGS_PAGES = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "vault", "updates", "whatsNew", "advanced"] as const;
+const SETTINGS_PAGES = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "permissions", "vault", "updates", "whatsNew", "advanced"] as const;
 
 type SettingsPage =
   | (typeof SETTINGS_PAGES)[number]
@@ -115,6 +116,7 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
       }} onCancel={pop} />
     : page === "updates" ? <UpdatesPage onClose={pop} />
     : page === "advanced" ? <AdvancedPage onClose={pop} />
+    : page === "permissions" ? <PermissionsPage onClose={pop} />
     : page === "whatsNew" ? <WhatsNewPage onClose={pop} />
     : page === "voice" ? <VoicePage onClose={pop} />
     : null;
@@ -220,6 +222,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.bots")}>
+        <SettingsRow icon={<ShieldCheck />} label={t("settings.pane.permissions")} onClick={() => push("permissions")} />
         <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
         <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
         <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />

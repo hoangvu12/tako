@@ -1,23 +1,31 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import "../server-line-packs.ts";
 import { createDecide, type DecideDeps, type Step } from "./decide.ts";
 
 const COMMAND: Step = { kind: "remote-command", tool: "run_command", input: { command: "rm old.log" }, target: "Laptop" };
 type Row = ReturnType<DecideDeps["rows"]>[number];
 
-function onAuto({ answer = async () => "allow", level = "auto", limitMs }: { answer?: () => Promise<"allow" | "ask">; level?: ApprovalMode; limitMs?: number } = {}) {
+type Answer = "allow" | "ask" | { decision: "allow" | "ask"; rule?: string; matchedRule?: string };
+const NOON = Date.UTC(2026, 11, 27, 12);
+
+function onAuto({ answer = async () => "allow", level = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; level?: ApprovalMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
   const rows: Row[] = [], asked: string[] = [];
   const { decide, turnEnded } = createDecide({
-    reviewer: () => ({ model: "fake", review: async (question) => { asked.push(JSON.stringify(question)); return JSON.stringify({ decision: await answer(), why: "Nobody asked for it." }); } }),
-    around: () => ({ personWordsOldestFirst: ["Clean up."], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows, language: () => undefined, log: () => {}, limitMs,
+    reviewer: () => ({ model: "fake", review: async (question) => {
+      asked.push(JSON.stringify(question));
+      const answered = await answer();
+      return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
+    } }),
+    around: () => ({ personWordsOldestFirst: ["Clean up."], startedBy, readOutsideTextSincePersonWrote: false }),
+    rows: () => rows, rules: () => rules, now: () => NOON, language: () => undefined, log: () => {}, limitMs,
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", level };
   return {
     asked, turnEnded,
-    step: (step: Step = COMMAND, live?: () => boolean) => decide({ ...turn, live }, step),
+    step: (step: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, step),
     answered: (send: { key: string; declined?: true }, answer: "allow" | "deny") => { rows.push({ role: "bot", kind: "options", card: { send, answered: answer } }); },
     wrote: () => { rows.push({ role: "user", kind: "text", text: "Again please." }); },
   };
@@ -114,4 +122,76 @@ it("asks the person when the second AI does not answer in time or breaks", async
   for (const answer of [() => new Promise<never>(() => {}), () => Promise.reject(new Error("overloaded"))]) {
     expect(await onAuto({ answer, limitMs: 20 }).step()).toMatchObject({ outcome: "card", held: "The second AI couldn't check this, so it asks you." });
   }
+});
+
+describe("the person's own rules", () => {
+  const PETRA = "Emails to Petra need no question.", LOGS = "Ask before anything is deleted on the Laptop.";
+  const rules = { askFirst: [LOGS], neverAsk: [PETRA] };
+  const read = (asked: string) => JSON.parse((JSON.parse(asked) as { question: string }).question) as unknown;
+
+  it("puts both lists, as saved right now, into what the second AI reads", async () => {
+    const auto = onAuto({ rules });
+    await auto.step();
+    expect(read(auto.asked[0]!)).toMatchObject({ askFirstRules: [LOGS], neverAskRules: [PETRA] });
+    rules.neverAsk.pop();
+    await auto.step({ ...COMMAND, target: "Desktop" });
+    expect(read(auto.asked[1]!)).toMatchObject({ neverAskRules: [] });
+    rules.neverAsk.push(PETRA);
+  });
+
+  it("goes without a question under a Never ask rule and says which", async () => {
+    const auto = onAuto({ rules, answer: async () => ({ decision: "allow", matchedRule: PETRA }) });
+    expect(await auto.step()).toEqual({ outcome: "go", underRule: PETRA });
+  });
+
+  it("stops for an Ask first rule, names it and offers no rule to allow it", async () => {
+    const auto = onAuto({ rules, answer: async () => ({ decision: "ask", matchedRule: LOGS, rule: "Deleting logs needs no question." }) });
+    expect(await auto.step()).toMatchObject({ outcome: "card", held: `Paused by your Ask first rule: ${LOGS}`, rule: { stoppedBy: "your-rule", askFirstRule: LOGS } });
+  });
+
+  it("asks when the same words stand in both lists, even if the second AI would allow", async () => {
+    const auto = onAuto({ rules: { askFirst: [PETRA], neverAsk: [PETRA] }, answer: async () => ({ decision: "allow", matchedRule: PETRA }) });
+    expect(await auto.step()).toMatchObject({ outcome: "card", rule: { stoppedBy: "your-rule", askFirstRule: PETRA } });
+  });
+
+  it("offers the second AI's rule on the card when it stops a step, and none when it could not check", async () => {
+    const stopped = onAuto({ answer: async () => ({ decision: "ask", rule: "Deleting logs on the Laptop needs no question." }) });
+    expect(await stopped.step()).toMatchObject({ rule: { stoppedBy: "second-ai", ruleOffer: "Deleting logs on the Laptop needs no question." } });
+    const broken = onAuto({ answer: () => Promise.reject(new Error("overloaded")) });
+    expect(await broken.step()).toMatchObject({ rule: { stoppedBy: "unchecked" } });
+    expect(await broken.step()).not.toHaveProperty("rule.ruleOffer");
+  });
+
+  it("asks the person when the second AI allows under a rule that is in neither list", async () => {
+    const auto = onAuto({ rules, answer: async () => ({ decision: "allow", matchedRule: "Anything goes." }) });
+    expect(await auto.step()).toMatchObject({ outcome: "card", rule: { stoppedBy: "second-ai" } });
+  });
+});
+
+describe("a message that goes out as written", () => {
+  const EMAIL: Step = { kind: "message", tool: "send_email", input: { to: "petra@example.com", body: "See you at nine." } };
+
+  it("shows the draft unless the second AI finds the exact words and recipient, or a rule, in what the person said", async () => {
+    expect(await onAuto({ answer: async () => "ask" }).step(EMAIL)).toEqual({ outcome: "card", send: expect.anything(), allowed: expect.any(Function) });
+    expect(await onAuto({ answer: async () => "allow" }).step(EMAIL)).toEqual({ outcome: "go" });
+    expect(await onAuto({ answer: () => Promise.reject(new Error("overloaded")) }).step(EMAIL)).toMatchObject({ outcome: "card" });
+  });
+
+  it("checks every message anew, also the same one twice in a turn", async () => {
+    const auto = onAuto();
+    await auto.step(EMAIL); await auto.step(EMAIL);
+    expect(auto.asked).toHaveLength(2);
+  });
+});
+
+it("gives a card half an hour when nobody started the work in person, and no limit otherwise", async () => {
+  expect(await onAuto({ startedBy: "routine", answer: async () => "ask" }).step()).toMatchObject({ rule: { waitsUntil: NOON + 30 * 60_000 } });
+  expect(await onAuto({ answer: async () => "ask" }).step()).not.toHaveProperty("rule.waitsUntil");
+});
+
+it("promises no longer a wait than the call that carries the card has", async () => {
+  const routine = onAuto({ startedBy: "routine", answer: async () => "ask" });
+  expect(await routine.step(COMMAND, undefined, 110_000)).toMatchObject({ rule: { waitsUntil: NOON + 110_000 } });
+  expect(await routine.step(COMMAND, undefined, 45 * 60_000)).toMatchObject({ rule: { waitsUntil: NOON + 30 * 60_000 } });
+  expect(await routine.step(COMMAND, undefined, null)).not.toHaveProperty("rule.waitsUntil");
 });

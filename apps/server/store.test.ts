@@ -20,7 +20,6 @@ import {
 } from "./memory-journal.ts";
 import type { ModelSelection } from "./contracts.ts";
 import * as mdb from "./message-db.ts";
-import { peerAllowKey } from "./peer-approval-key.ts";
 import { Store, toWireTask, type BotRecord } from "./store.ts";
 import { messagePages } from "./host/message-pages.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";
@@ -420,7 +419,7 @@ describe("Store", () => {
   it("commits a confirmed model switch once, moving followers safely and rolling back failed writes", () => {
     const store = new Store(selection, undefined, (instanceId) => ({ claude: "claudeAgent", codex: "codex" })[instanceId]);
     const bot = store.createBot();
-    store.patchBot(bot.id, { approvalMode: "full", alwaysAllow: ["old-tool"] });
+    store.patchBot(bot.id, { approvalMode: "full" });
     const first = store.activeTask(bot.id)!;
     const sibling = store.createTask(bot.id)!;
     const picked = store.createTask(bot.id)!;
@@ -430,23 +429,22 @@ describe("Store", () => {
     const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots");
     store.switchTaskModel(bot.id, first.threadId, next, false, true);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(store.projectBotForTask(bot.id, first.threadId)).toMatchObject({ modelSelection: next, approvalMode: "ask", alwaysAllow: [] });
+    expect(store.projectBotForTask(bot.id, first.threadId)).toMatchObject({ modelSelection: next, approvalMode: "ask" });
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
-    expect(sibling).toMatchObject({ approvalMode: "full", alwaysAllow: ["old-tool"] });
+    expect(sibling).toMatchObject({ approvalMode: "full" });
     expect(sibling.modelSelection).toBeUndefined();
     delete sibling.approvalMode;
     delete sibling.autoApprove;
-    delete sibling.alwaysAllow;
     save.mockImplementationOnce(() => { throw new Error("disk full"); });
     expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("Couldn't save the thread's AI");
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
     expect(sibling.modelSelection).toBeUndefined();
     store.switchTaskModel(bot.id, first.threadId, next, true, true);
-    expect(bot).toMatchObject({ modelSelection: next, approvalMode: "ask", alwaysAllow: [] });
+    expect(bot).toMatchObject({ modelSelection: next, approvalMode: "ask" });
     expect(first.modelSelection).toBeUndefined();
-    expect(sibling).toMatchObject({ approvalMode: "full", alwaysAllow: ["old-tool"] });
+    expect(sibling).toMatchObject({ approvalMode: "full" });
     expect(store.projectBotForTask(bot.id, sibling.threadId)?.modelSelection).toEqual(next);
-    expect(picked).toMatchObject({ modelSelection: opus, approvalMode: "full", alwaysAllow: ["old-tool"] });
+    expect(picked).toMatchObject({ modelSelection: opus, approvalMode: "full" });
     const reloaded = new Store(selection);
     expect(reloaded.bot(bot.id)).toMatchObject({ modelSelection: next, approvalMode: "ask" });
     expect(reloaded.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "full" });
@@ -728,17 +726,17 @@ describe("Store", () => {
   it("creates explicitly scoped tasks atomically without inheriting remembered grants or changing siblings", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.patchBot(bot.id, { approvalMode: "full", autoApprove: false, alwaysAllow: ["old-tool"] });
+    store.patchBot(bot.id, { approvalMode: "full", autoApprove: false });
     const old = store.activeTask(bot.id)!;
     const before = structuredClone(old);
     const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots");
     const ask = store.createTask(bot.id, "Explicit Ask", true, undefined, undefined, "ask")!;
     expect(save).toHaveBeenCalledTimes(1);
-    expect(ask).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
+    expect(ask).toMatchObject({ approvalMode: "ask", autoApprove: false });
     const full = store.createTask(bot.id, "Authorized Full", true, undefined, undefined, "full")!;
-    expect(full).toMatchObject({ approvalMode: "full", autoApprove: false, alwaysAllow: [] });
+    expect(full).toMatchObject({ approvalMode: "full", autoApprove: false });
     expect(old).toEqual(before);
-    expect(bot).toMatchObject({ approvalMode: "full", autoApprove: false, alwaysAllow: ["old-tool"] });
+    expect(bot).toMatchObject({ approvalMode: "full", autoApprove: false });
   });
 
   it("writes per-turn marks (usage, unread) to bots.json once a second at most, not once per turn", () => {
@@ -1000,57 +998,6 @@ describe("Store", () => {
     expect(reloaded.bot(absent.id)?.cloudBackend).toBe("vps");
     const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);
-  });
-
-  it("migrates unambiguous legacy peer grants without guessing duplicate names", () => {
-    const store = new Store(selection);
-    const requester = store.createBot();
-    const helper = store.patchBot(store.createBot().id, { name: "Helper" })!;
-    store.patchBot(store.createBot().id, { name: "Twin" });
-    store.patchBot(store.createBot().id, { name: "Twin" });
-    store.patchBot(requester.id, {
-      alwaysAllow: ["ask_bot:@Helper", "delegate_bot:@Twin", "Bash:git status"],
-    });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(requester.id)?.alwaysAllow).toEqual([
-      peerAllowKey("ask_bot", helper.id),
-      "delegate_bot:@Twin",
-      "Bash:git status",
-    ]);
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
-    expect(persisted.find((bot) => bot.id === requester.id)?.alwaysAllow).toEqual(
-      reloaded.bot(requester.id)?.alwaysAllow,
-    );
-  });
-
-  it("promotes task-only provider tool grants to the bot default", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const first = store.activeTask(bot.id)!;
-    const second = store.createTask(bot.id)!;
-    store.patchTask(bot.id, first.threadId, {
-      alwaysAllow: ["provider-tool:claude:linear:list_issues:config-one", "Bash:git status"],
-    });
-    store.patchTask(bot.id, second.threadId, {
-      alwaysAllow: ["provider-tool:claude:linear:list_comments:config-one"],
-    });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.alwaysAllow).toEqual([
-      "provider-tool:claude:linear:list_comments:config-one",
-      "provider-tool:claude:linear:list_issues:config-one",
-    ]);
-    expect(reloaded.createTask(bot.id)?.alwaysAllow).toEqual([
-      "provider-tool:claude:linear:list_comments:config-one",
-      "provider-tool:claude:linear:list_issues:config-one",
-    ]);
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
-    expect(persisted.find((candidate) => candidate.id === bot.id)?.alwaysAllow).toEqual(
-      reloaded.bot(bot.id)?.alwaysAllow,
-    );
   });
 
   it("persists a bot's effort level across a restart, defaulting to unset", () => {
@@ -2353,7 +2300,7 @@ describe("soul", () => {
       connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] }, slack: { tools: "*" } },
       connectorScopes: { apps: { gmail: "read", slack: "write" } } });
     expect(grantsOf(new Store(selection).bot("helper")!)).toEqual(grantsOf(helper));
-    expect(helper).toMatchObject({ autoApprove: false, approvePeerComms: false });
+    expect(helper).toMatchObject({ autoApprove: false });
     chief.connectorScopes!.apps.gmail = "write";
     (chief.connectorTools!.gmail.tools as string[]).push("GMAIL_SEND_EMAIL");
     expect(helper.connectorScopes?.apps.gmail, "a copy, not the Chief's own record").toBe("read");
@@ -2430,9 +2377,9 @@ describe("soul", () => {
     const chief = store.createBot({ name: "Clive", section: "Operations" });
     const bot = store.createBot({ name: "Patch", section: "Operations" });
     store.patchBot(chief.id, { chiefOfStaff: true });
-    store.patchBot(bot.id, { approvalMode: "edits", autoApprove: false, alwaysAllow: ["Read"] });
+    store.patchBot(bot.id, { approvalMode: "edits", autoApprove: false });
     const task = bot.tasks![0];
-    delete task.modelSelection; delete task.approvalMode; delete task.autoApprove; delete task.alwaysAllow;
+    delete task.modelSelection; delete task.approvalMode; delete task.autoApprove;
     const name = "T".repeat(60);
     const request: TeamSetupRequest = { version: 1, requestId: "setup-reload", botId: chief.id, threadId: chief.threadId,
       reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [name], operations: [
@@ -2449,7 +2396,7 @@ describe("soul", () => {
     expect(reloaded.bot(chief.id)).not.toHaveProperty("managedSections");
     expect(reloaded.bot(chief.id)?.lastTeamSetupReceipt?.requestId).toBe(request.requestId);
     expect(reloaded.bot(bot.id)).toMatchObject({ section: name, modelSelection: { instanceId: "codex", model: "fixture" } });
-    expect(reloaded.bot(bot.id)?.tasks?.[0]).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
+    expect(reloaded.bot(bot.id)?.tasks?.[0]).toMatchObject({ approvalMode: "ask", autoApprove: false });
     expect(reloaded.bot(bot.id)?.tasks?.[0].modelSelection).toBeUndefined();
     expect(reloaded.projectBotForTask(bot.id, bot.threadId)?.modelSelection).toEqual({ instanceId: "codex", model: "fixture" });
     expect(() => reloaded.applyTeamSetup({ ...request, requestId: "too-long", newTeams: ["X".repeat(61)] })).toThrow(/scope/);

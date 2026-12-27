@@ -98,47 +98,12 @@ describe("PermissionsSection parts", () => {
     flushSync(() => root.render(createElement(BotEditorStore, {
       value: { state: { ...initialState, bots: [base] }, dispatch,
         flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
-      children: createElement(PermissionsSection, { bot: base, derived, parts: ["approval", "outbound"] }),
+      children: createElement(PermissionsSection, { bot: base, derived, parts: ["approval"] }),
     })));
     expect(host.textContent).toContain("Approval level");
-    expect(host.textContent).toContain("Sending on your behalf");
     expect(host.textContent).not.toContain("Chief of staff");
-    expect(host.textContent).not.toContain("Ask me before contacting other bots");
     render(base);
     expect(host.textContent).toContain("Chief of staff");
-    expect(host.textContent).toContain("Ask me before contacting other bots");
-  });
-});
-
-describe("sending on the person's behalf", () => {
-  it("never shows Ask every time for a Just do it bot that sends up to the default cap without asking", () => {
-    const derived = (approvalMode: string) => ({
-      patch: vi.fn(), engine: { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" },
-      canCoordinate: true, approvalMode, trustedModesAvailable: false, sectionName: "general", currentChief: undefined,
-    }) as unknown as Derived;
-    const shown = (approvalMode: string, bot: Bot) => {
-      flushSync(() => root.render(createElement(BotEditorStore, {
-        value: { state: { ...initialState, bots: [bot] }, dispatch,
-          flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
-        children: createElement(PermissionsSection, { bot, derived: derived(approvalMode), parts: ["outbound"] }),
-      })));
-      return host.querySelector('button[aria-pressed="true"]')?.textContent;
-    };
-    expect(shown("full", { ...base, outbound: undefined })).toContain(t("permissions.outbound.allow"));
-    expect(shown("ask", { ...base, outbound: undefined })).toContain(t("permissions.outbound.ask"));
-    expect(shown("full", { ...base, outbound: { policy: "ask", dailyCap: 25 } })).toContain(t("permissions.outbound.ask"));
-  });
-
-  it("shows whether email waits for review, and turns it off and on", () => {
-    const review = () => host.querySelector<HTMLButtonElement>('button[aria-label="Review email before sending"]')!;
-    render(base);
-    expect(review().getAttribute("aria-checked")).toBe("true");
-    flushSync(() => review().click());
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "pepper", patch: { emailReview: false } });
-    render({ ...base, outbound: { policy: "allow", dailyCap: 25 } });
-    expect(review().getAttribute("aria-checked"), "an allowance from before the switch").toBe("false");
-    flushSync(() => review().click());
-    expect(dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "pepper", patch: { emailReview: true } });
   });
 });
 

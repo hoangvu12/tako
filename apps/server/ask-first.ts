@@ -3,13 +3,15 @@ import { ASK_FIRST_CARDS, type AskFirstCard } from "../../packages/shared/ask-fi
 import type { SettingsChange } from "../../packages/shared/settings-change.ts";
 import type { ScriptWords } from "../../packages/shared/script-list.ts";
 import { newId } from "./contracts.ts";
+import type { StoppedRule } from "./permissions/decide.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
 import type { BotRecord, Store } from "./store.ts";
+import { APPROVAL_NOT_ANSWERED } from "./routine-waits.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
 export type AskFirstAnswer = "allow" | "deny";
-export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "always-allowed" | "allowed-by-second-ai";
+export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "allowed-by-second-ai";
 export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 
 export class CardNotAnswered extends Error {
@@ -30,13 +32,12 @@ export interface AskFirstRequest {
   identity?: string;
   evenWithFullAccess?: true;
   onlyThePerson?: true;
-  allowKey?: string;
   oncePerScript?: string;
   requestId?: string;
   settingsChange?: SettingsChange;
 }
 
-export type AskFirstCardRequest = Omit<AskFirstRequest, "input" | "identity"> & { script?: ScriptWords; held?: string; send?: { key: string } };
+export type AskFirstCardRequest = Omit<AskFirstRequest, "input" | "identity"> & { script?: ScriptWords; held?: string; send?: { key: string }; rule?: StoppedRule };
 
 interface Pending {
   threadId: string;
@@ -49,9 +50,9 @@ interface Pending {
 
 const pending = new Map<string, Pending>();
 
-function settle(entry: Pending, answer: AskFirstAnswer, source: "user" | "system"): void {
+function settle(entry: Pending, answer: AskFirstAnswer, source: "user" | "system" | "timeout"): void {
   const card = entry.store.messagesFor(entry.threadId).find((message) => message.id === entry.messageId)?.card;
-  if (card && !card.answered) entry.store.patchMessage(entry.threadId, entry.messageId, { card: { ...card, answered: answer, dismissed: source !== "user", ...(card.send && answer === "deny" && source === "user" ? { send: { ...card.send, declined: true as const } } : {}) } });
+  if (card && !card.answered) entry.store.patchMessage(entry.threadId, entry.messageId, { card: { ...card, answered: answer, dismissed: source !== "user", ...(source === "timeout" ? { expired: true } : {}), ...(card.send && answer === "deny" && source === "user" ? { send: { ...card.send, declined: true as const } } : {}) } });
   const task = entry.store.projectBotForTask(entry.botId, entry.threadId);
   if (turnWaitedOnPerson(task)) entry.store.setTaskActivity(task.id, entry.threadId, "working");
 }
@@ -70,7 +71,7 @@ export function askFirst(
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}), ...(ask.held ? { held: ask.held } : {}), ...(ask.send ? { send: ask.send } : {}) },
+      card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}), ...(ask.held ? { held: ask.held } : {}), ...(ask.send ? { send: ask.send } : {}), ...ask.rule },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve, reject };
     pending.set(requestId, entry);
@@ -79,6 +80,11 @@ export function askFirst(
       settle(entry, "deny", "system");
       resolve("deny");
     }, { once: true });
+    if (ask.rule?.waitsUntil) setTimeout(() => {
+      if (!pending.delete(requestId)) return;
+      settle(entry, "deny", "timeout");
+      reject(new CardNotAnswered(APPROVAL_NOT_ANSWERED));
+    }, ask.rule.waitsUntil - Date.now()).unref();
     const task = store.projectBotForTask(bot.id, threadId);
     if (task?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     bus.notify?.(buildNotification("approval", bot, threadId, `${ask.subject}: ${ask.change}`, {

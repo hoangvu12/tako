@@ -6,7 +6,6 @@ import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import { HELD_NOTE } from "../auto-approve.ts";
 import { appendDecision } from "../decision-log.ts";
-import type { OutboundCounts } from "../outbound-counts.ts";
 import { outboundCard } from "../outbound-requests.ts";
 import { serverLine } from "../server-lines.ts";
 import type { BotRecord } from "../store.ts";
@@ -31,7 +30,6 @@ export interface CardEmail extends WaitingCard {
 }
 
 export interface EmailCardsDeps extends WaitingCardsDeps {
-  outboundCounts: Pick<OutboundCounts, "record">;
   send(email: CardEmail, files: MailFile[]): Promise<MailOutcome>;
 }
 
@@ -90,7 +88,6 @@ export function createEmailCards(deps: EmailCardsDeps) {
   const unsureNews = (email: CardEmail) => `The person sent your email${addressed(email)}, but nothing confirmed that it went out. It may have. Do not send it again; ask the person to look in their Sent folder.`;
 
   function went(email: CardEmail, sendResult: NonNullable<OptionCardData["sendResult"]>, text: string): void {
-    try { deps.outboundCounts.record(email.botId); } catch (error) { console.warn("Email: the day's count could not be saved:", error); }
     settle(email, { sendResult }, { text, wakes: true });
   }
 
@@ -98,8 +95,8 @@ export function createEmailCards(deps: EmailCardsDeps) {
     waitingOf: (botId: string): string[] => emails.all().filter((email) => email.botId === botId && email.state === "waiting")
       .map(({ review, call }) => review?.subject || review?.to.join(", ") || (outboundCard([call]).app ?? call.slug)),
 
-    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string }): string {
-      const { bot, threadId, call, review, files, ownMailbox, inReplyToId } = input;
+    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string; askFirstRule?: string }): string {
+      const { bot, threadId, call, review, files, ownMailbox, inReplyToId, askFirstRule } = input;
       const key = sendKey([call]);
       const waiting = emails.all().filter((email) => email.botId === bot.id && email.state !== "settled");
       if (waiting.some((email) => email.threadId === threadId && store.messagesFor(threadId).find((message) => message.id === email.messageId)?.card?.send?.key === key)) return ALREADY_WAITS;
@@ -111,6 +108,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
         title: serverLine(undefined, "server.emailReview.title"), subtitle, options: ["Send email", "Don't send"], ...(review ? { email: review } : {}),
         waits: true, revision: 1, requestId, tool: call.slug, actionKind: "message", outboundRequest: { tool: call.slug, app, calls }, send: { key },
         held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound",
+        ...(askFirstRule ? { stoppedBy: "your-rule" as const, askFirstRule } : {}),
       }, (messageId) => ({ requestId, botId: bot.id, threadId, messageId, call: structuredClone(call), review, files, ...(ownMailbox ? { ownMailbox } : {}), ...(inReplyToId ? { inReplyToId } : {}), revision: 1, edited: false, state: "waiting" }));
       appendDecision(deps.dataDir, { threadId, requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle, decision: "card-shown", source: "outbound" });
       return EMAIL_WAITS;

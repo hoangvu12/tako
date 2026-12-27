@@ -54,8 +54,8 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
   secret opening the pairing route and nothing else, and the start-up choice.
 - `apps/server/card-answerers.e2e.test.ts` boots a server with the fake ACP
   engine asking permission every turn: under `TAKO_LOOPBACK_TRUST=service` a
-  session-less caller cannot approve (or use the bot-scoped route or
-  always-allow) but can decline. Each answer's decision row and card name who
+  session-less caller cannot approve (or use the bot-scoped route)
+  but can decline. Each answer's decision row and card name who
   answered.
 - `apps/server/cli-service-trust.e2e.test.ts` runs the real `tako serve`
   with `TAKO_LOOPBACK_TRUST=service`: it prints a pairing code and keeps

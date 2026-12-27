@@ -88,7 +88,6 @@ const assignmentSchema = z.object({
   changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), inTurn: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
   stoppedBy: stoppedBySchema.optional(),
   stopNotTold: z.literal(true).optional(),
-  approved: z.boolean().optional(),
   version: z.literal(1),
 });
 

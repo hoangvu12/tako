@@ -39,7 +39,7 @@ function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: r
         {shown.map((item) => (
           <li key={item.kind} className="grid grid-cols-[8.5rem_1fr] gap-x-3">
             <span className="text-ink">{t(`server.moves.stays.${item.kind}`)}</span>
-            {item.names.length > 0 && <span className="[overflow-wrap:anywhere]">{item.kind === "command" ? item.names.length : names.format(item.names)}</span>}
+            {item.names.length > 0 && <span className="[overflow-wrap:anywhere]">{names.format(item.names)}</span>}
           </li>
         ))}
       </ul>

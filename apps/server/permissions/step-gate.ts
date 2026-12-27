@@ -22,7 +22,7 @@ export function createStepGate(deps: { decide: Decide; showCard(turn: DecidingTu
     if (decided.outcome === "refused") return decided.text;
     if (insteadOfCard && decided.outcome !== "go") return insteadOfCard;
     if (decided.outcome !== "card") return null;
-    const ask = () => deps.showCard(turn, { ...card, kind: step.kind, held: decided.held, send: decided.send }, signal);
+    const ask = () => deps.showCard(turn, { ...card, kind: step.kind, held: decided.held, send: decided.send, rule: decided.rule }, signal);
     const answer = await (script ? script.askOnce(undefined, ask, (said) => said === "deny") : ask()).catch(whyNotAnswered);
     if (answer === "deny") return NOT_ALLOWED;
     if (answer !== "allow") return answer.message;
