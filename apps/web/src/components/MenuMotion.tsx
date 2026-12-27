@@ -37,6 +37,13 @@ export function useMenuMotion(open: boolean): MenuMotion {
   };
 }
 
+export function useRoomHeldFromFirstWait(shown: boolean, isWaiting: boolean): boolean {
+  const [held, setHeld] = useState(false);
+  const holds = shown && (held || isWaiting);
+  if (holds !== held) setHeld(holds);
+  return holds;
+}
+
 export function useHeldMenuMotion<T>(value: T | null): MenuMotion & { value: T | null } {
   const motion = useMenuMotion(value != null);
   const held = useRef<T | null>(value);

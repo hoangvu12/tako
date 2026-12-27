@@ -19,7 +19,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/use-slash-skills", () => ({
   useSlashSkills: (_botId: string | undefined, _threadId: string, active: boolean) =>
-    ({ skills: active ? [{ name: "standup", description: "Writes the weekly standup note." }] : [], failed: skillsFailed, askAgain: async () => { skillsFailed = false; } }),
+    ({ skills: active ? [{ name: "standup", description: "Writes the weekly standup note." }] : [], isWaiting: false, failed: skillsFailed, askAgain: async () => { skillsFailed = false; } }),
 }));
 
 import { Composer } from "./Composer";

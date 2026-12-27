@@ -5,9 +5,10 @@ import { t } from "@/lib/i18n";
 import type { ComposerSlashCommand } from "@/lib/composer-commands";
 import type { MenuMotion } from "./MenuMotion";
 
-export function SlashCommandMenu({ listRef, motion, commands, highlight, onPick, onHighlight }: {
+export function SlashCommandMenu({ listRef, motion, holdsRoom, commands, highlight, onPick, onHighlight }: {
   listRef: RefObject<HTMLDivElement | null>;
   motion: MenuMotion;
+  holdsRoom: boolean;
   commands: ComposerSlashCommand[];
   highlight: number;
   onPick: (command: ComposerSlashCommand) => void;
@@ -21,7 +22,7 @@ export function SlashCommandMenu({ listRef, motion, commands, highlight, onPick,
       ref={listRef}
       role="listbox"
       aria-label={t("composer.commands.aria")}
-      className={cn("popover-surface absolute bottom-full start-2 z-20 mb-2 max-h-80 w-80 max-w-[calc(100%-1rem)] origin-bottom-left overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-[0.5px] border-transparent p-1.5", motion.className)} {...motion.exitProps}
+      className={cn("popover-surface absolute bottom-full start-2 z-20 mb-2 max-h-80 w-80 max-w-[calc(100%-1rem)] origin-bottom-left overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-[0.5px] border-transparent p-1.5", holdsRoom && "min-h-80", motion.className)} {...motion.exitProps}
     >
       <div className="px-2 pb-1 pt-0.5 text-[12px] font-medium tracking-[0.01em] text-ink-tertiary">
         {t("composer.commands.title")}

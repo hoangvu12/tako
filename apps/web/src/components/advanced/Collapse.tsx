@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { motionReduced } from "@/lib/ghost-exit";
 
 export function Collapse({ open, id, className, children }: { open: boolean; id: string; className?: string; children: ReactNode }) {
   const [mounted, setMounted] = useState(open);
@@ -21,7 +22,7 @@ export function Collapse({ open, id, className, children }: { open: boolean; id:
   }, []);
   return (
     <div id={id} className="adv-collapse" data-open={open ? "" : undefined} data-animate={animate ? "" : undefined}
-      style={{ height: open ? (height ?? "auto") : 0 }} inert={!open} aria-hidden={open ? undefined : true}>
+      style={{ height: open ? (motionReduced() ? "auto" : height ?? "auto") : 0 }} inert={!open} aria-hidden={open ? undefined : true}>
       <div ref={inner} className={className ? `adv-collapse-inner ${className}` : "adv-collapse-inner"}>{(open || mounted) && children}</div>
     </div>
   );

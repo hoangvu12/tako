@@ -8,7 +8,7 @@ import { useStore, visibleMessages, currentTaskBot, type Bot, type InstanceInfo,
 import { cn } from "@/lib/cn";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneOffline } from "@/mobile/network";
-import { useMenuMotion } from "./MenuMotion";
+import { useMenuMotion, useRoomHeldFromFirstWait } from "./MenuMotion";
 import { ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
 import { imeComposing, sendKeyLabel, sendsMessage, useSendKey } from "@/lib/send-key";
@@ -318,7 +318,7 @@ export const Composer = memo(function Composer({
 
   const slash = composerSlashTrigger(text, caret);
   const locale = activeLocale();
-  const { skills: slashSkills, failed: slashSkillsFailed, askAgain: askForSlashSkills } = useSlashSkills(bot, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
+  const { skills: slashSkills, isWaiting: waitsForSlashSkills, failed: slashSkillsFailed, askAgain: askForSlashSkills } = useSlashSkills(bot, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
   const canLearn = skillAuthoringEnabled(state.config) && supportsAgents(state.instances, bot);
   // the other AI tools' skills wait behind one More row for each / typed
   const [slashMoreAt, setSlashMoreAt] = useState<number | null>(null);
@@ -366,17 +366,20 @@ export const Composer = memo(function Composer({
     return { end: found.end, color: botCommandText(bot?.color ?? "green"), hint: found.hint && hintKey ? t(hintKey) : null };
   }, [text, builtInCommands, bot?.color, locale]);
 
-  const mention = mentionQueryAt(text, caret); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
+  const mention = mentionQueryAt(text, caret); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate, isWaitingForFiles, filesFailed, askForFiles } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt) return [];
     const pool: MentionChoice[] = state.bots
           .filter((member) => member.id !== bot?.id && !member.hidden && !member.sidebarHidden)
           .map((member) => ({ id: member.id, name: member.name, bot: member }));
-    return [...mentionChoicesForQuery(pool, mention.query), ...refRows];
-  }, [mention, dismissedAt, state.bots, bot?.id, refRows]);
+    const rows = [...mentionChoicesForQuery(pool, mention.query), ...refRows];
+    return filesFailed && !mention.query ? [...rows, { id: "retry-files", name: t("documents.error.list"), retriesFiles: true as const }] : rows;
+  }, [mention, dismissedAt, state.bots, bot?.id, refRows, filesFailed, locale]);
   const mentionPickerOpen = candidates.length > 0;
   const commandMotion = useMenuMotion(commandPickerOpen);
   const mentionMotion = useMenuMotion(mentionPickerOpen);
+  const commandsHoldRoom = useRoomHeldFromFirstWait(commandMotion.shown, waitsForSlashSkills) && (waitsForSlashSkills || !slash?.query);
+  const mentionsHoldRoom = useRoomHeldFromFirstWait(mentionMotion.shown, isWaitingForFiles) && (isWaitingForFiles || !mention?.query);
 
   useEffect(
     () => setHighlight(0),
@@ -404,6 +407,7 @@ export const Composer = memo(function Composer({
 
   const pickMention = (peer: MentionChoice) => {
     if (!mention) return;
+    if (peer.retriesFiles) { void askForFiles(); return; }
     const after = text.slice(caret);
     const next = `${text.slice(0, mention.start)}@${peer.name} ${after}`;
     if (peer.ref) refPicks.pick(peer.ref.value); else picks.pick(peer); editText(next);
@@ -797,9 +801,9 @@ export const Composer = memo(function Composer({
         {keyGate.warning(send)}
         <ComposerFailedSends sends={failedSends} onRetry={retryFailedSend} onEdit={editFailedSend} onDismiss={(failed) => forgetFailedComposerSend(draftId, failed.id)} />
         <ComposerMarksNotSent draftId={draftId} />
-        <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
+        <SlashCommandMenu listRef={commandListRef} motion={commandMotion} holdsRoom={commandsHoldRoom} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
-        <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}
+        <MentionMenu listRef={mentionListRef} motion={mentionMotion} holdsRoom={mentionsHoldRoom} choices={candidates} highlight={highlight}
           onPick={pickMention} onHighlight={(index) => { enterGate.moved(); setHighlight(index); }} />
         {approval && <ApprovalDock approval={shownApproval} threadId={threadId} bot={bot} onCancelTurn={interruptTurn} />}
         <PointedChips threadId={threadId} />{bot && <SetupRequestChip bot={bot} threadId={threadId} />}

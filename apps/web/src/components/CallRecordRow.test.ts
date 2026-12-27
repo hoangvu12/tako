@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Message } from "@/state/store";
 import type { CallTurn } from "../../../../packages/shared/voice-call";
+import { publishMissedFrames } from "@/lib/live-events";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { CallRecordRow } from "./CallRecordRow";
 
 const at = 1_700_000_000_000;
@@ -33,6 +35,7 @@ const press = (label: string) => {
 const draw = (message: Message) => flushSync(() => root.render(createElement(CallRecordRow, { message, botName: "Pepper", threadId: "thread-1" })));
 
 beforeEach(() => {
+  forgetAnswers();
   asked = [];
   words = () => json({ turns: SAID });
   vi.stubGlobal("fetch", async (path: string) => {
@@ -82,6 +85,28 @@ describe("a finished call in the chat", () => {
     press("Open the call: Call with Pepper");
     expect(text()).toContain("Morning! What do you need?");
     expect(asked).toHaveLength(1);
+  });
+
+  it("has the words at once after another chat was open in between, and asks nothing", async () => {
+    draw(row());
+    press("Open the call: Call with Pepper");
+    await vi.waitFor(() => expect(text()).toContain("Morning! What do you need?"));
+    flushSync(() => root.render(null));
+    draw(row());
+    press("Open the call: Call with Pepper");
+    expect(text()).toContain("Morning! What do you need?");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("keeps the words on screen when reading them again after missed events fails", async () => {
+    draw(row());
+    press("Open the call: Call with Pepper");
+    await vi.waitFor(() => expect(text()).toContain("Morning! What do you need?"));
+    words = () => json({ error: "no" }, 500);
+    publishMissedFrames();
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(text()).toContain("Morning! What do you need?");
   });
 
   it("says so when nobody spoke", async () => {

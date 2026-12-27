@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { File, FileText, MessageSquare } from "../icons";
+import { File, FileText, MessageSquare, RefreshCw } from "../icons";
 import type { Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,7 +8,7 @@ import { ComposerMenuRow } from "./ComposerMenuRow";
 import { LazyMenuAvatar } from "./LazyMenuAvatar";
 import type { MenuMotion } from "./MenuMotion";
 
-export type MentionChoice = { id: string; name: string; bot?: Bot; ref?: RefChoice };
+export type MentionChoice = { id: string; name: string; bot?: Bot; ref?: RefChoice; retriesFiles?: true };
 
 const SECTION_TITLE = { made: "composer.mention.made", chats: "composer.mention.chats", files: "composer.mention.files" } as const;
 
@@ -23,9 +23,10 @@ function RefGlyph({ choice }: { choice: RefChoice }) {
 
 const refKind = (choice: RefChoice) => t(choice.value.kind === "document" ? "composer.mention.document" : choice.value.kind === "thread" ? "composer.mention.chat" : "composer.mention.file");
 
-export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHighlight }: {
+export function MentionMenu({ listRef, motion, holdsRoom, choices, highlight, onPick, onHighlight }: {
   listRef: RefObject<HTMLDivElement | null>;
   motion: MenuMotion;
+  holdsRoom: boolean;
   choices: MentionChoice[];
   highlight: number;
   onPick: (choice: MentionChoice) => void;
@@ -39,7 +40,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
       ref={listRef}
       role="listbox"
       aria-label={t("composer.mention.aria")}
-      className={cn("popover-surface absolute bottom-full start-2 z-20 mb-2 max-h-72 w-72 origin-bottom-left overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-[0.5px] border-transparent p-1.5", motion.className)} {...motion.exitProps}
+      className={cn("popover-surface absolute bottom-full start-2 z-20 mb-2 max-h-72 w-72 origin-bottom-left overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-[0.5px] border-transparent p-1.5", holdsRoom && "min-h-72", motion.className)} {...motion.exitProps}
     >
       {choices.map((choice, i) => {
         const section: RefSection | undefined = choice.ref?.section;
@@ -73,10 +74,10 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
                 size={24}
                 animated={i === highlight}
               />
-            ) : null}
+            ) : choice.retriesFiles ? <span className="flex size-6 items-center justify-center text-ink-secondary"><RefreshCw size={14} aria-hidden="true" /></span> : null}
             name={choice.name}
-            description={(choice.ref ? choice.ref.detail : description) || undefined}
-            kind={choice.ref ? refKind(choice.ref) : t("composer.mention.agent")}
+            description={(choice.retriesFiles ? t("common.tryAgain") : choice.ref ? choice.ref.detail : description) || undefined}
+            kind={choice.retriesFiles ? "" : choice.ref ? refKind(choice.ref) : t("composer.mention.agent")}
           />
         )];
       })}

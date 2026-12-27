@@ -5,11 +5,11 @@ import { formatCallDuration } from "../../../../packages/shared/live-call";
 import type { CallTurn } from "../../../../packages/shared/voice-call";
 import { t } from "@/lib/i18n";
 import { reducedMotion } from "@/lib/onboarding";
-import { api, type Message } from "@/state/store";
+import { useCallWords } from "@/state/server-data/finished-in-chat";
+import type { Shown } from "@/state/server-data/use-read";
+import type { Message } from "@/state/store";
 import { CallLines } from "./voice/call/CallLines";
 import "./voice/call/call.css";
-
-type Words = "loading" | "failed" | readonly CallTurn[];
 
 export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriving = false }: {
   message: Message;
@@ -20,18 +20,8 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
 }) {
   const [stage, setStage] = useState<"line" | "opening" | "open" | "closing">("line");
   const [wasOpened, setWasOpened] = useState(false);
-  const [words, setWords] = useState<Words>("loading");
   const call = message.call;
-  const callId = call?.callId;
-  const wanted = stage !== "line" && words === "loading";
-
-  useEffect(() => {
-    if (!wanted || !callId) return;
-    let current = true;
-    api<{ turns: CallTurn[] }>(`/api/voice/call/${encodeURIComponent(callId)}/words?threadId=${encodeURIComponent(threadId)}`)
-      .then(({ turns }) => { if (current) setWords(turns); }, () => { if (current) setWords("failed"); });
-    return () => { current = false; };
-  }, [wanted, callId, threadId]);
+  const words = useCallWords(stage === "line" ? undefined : call?.callId, threadId);
 
   useEffect(() => {
     if (stage !== "opening") return;
@@ -83,8 +73,8 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
       </div>
       <div className="call-card" data-open={stage === "open" ? "" : undefined} onTransitionEnd={(event) => { if (event.target === event.currentTarget && stage === "closing") setStage("line"); }}>
         <div className="min-h-0 overflow-hidden">
-          <div className="border-t-[0.5px] border-ink/10">
-            <CallWords words={words} bubbleStyle={bubbleStyle} onRetry={() => setWords("loading")} />
+          <div className="h-[222px] border-t-[0.5px] border-ink/10 [&>p]:h-full">
+            <CallWords words={words} bubbleStyle={bubbleStyle} />
           </div>
         </div>
       </div>
@@ -92,15 +82,13 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
   );
 }
 
-function CallWords({ words, bubbleStyle, onRetry }: { words: Words; bubbleStyle?: CSSProperties; onRetry: () => void }) {
-  if (words === "loading") return <div className="h-14" aria-busy="true" />;
-  if (words === "failed") {
-    return (
-      <p role="alert" className="flex h-14 items-center justify-center gap-2 text-[12px] leading-4 text-ink-secondary">
-        {t("voice.call.wordsFailed")}
-        <button type="button" onClick={onRetry} className="rounded font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("call.trouble.tryAgain")}</button>
-      </p>
-    );
-  }
-  return <CallLines lines={words} bubbleStyle={bubbleStyle} />;
+function CallWords({ words: { value, failed, askAgain }, bubbleStyle }: { words: Shown<{ turns: CallTurn[] }>; bubbleStyle?: CSSProperties }) {
+  if (value) return <CallLines lines={value.turns} bubbleStyle={bubbleStyle} />;
+  if (!failed) return <div className="h-full" aria-busy="true" />;
+  return (
+    <p role="alert" className="flex items-center justify-center gap-2 text-[12px] leading-4 text-ink-secondary">
+      {t("voice.call.wordsFailed")}
+      <button type="button" onClick={() => void askAgain()} className="rounded font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("call.trouble.tryAgain")}</button>
+    </p>
+  );
 }

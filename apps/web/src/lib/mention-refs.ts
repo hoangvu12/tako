@@ -1,5 +1,5 @@
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { api } from "@/state/api";
+import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useReferenceFiles } from "@/state/server-data/reference-files";
 import { StoreContext, type Message } from "@/state/store";
 import type { ThreadRefCandidate } from "./thread-refs";
 import { refPicksFor } from "./mention-picks";
@@ -16,7 +16,6 @@ export interface RefChoice {
 const MADE_SHOWN = 4;
 const CHATS_SHOWN = 3;
 const FILES_SHOWN = 4;
-const FILES_DELAY_MS = 150;
 
 const matches = (label: string, query: string) => !query || label.toLowerCase().includes(query);
 
@@ -58,22 +57,6 @@ export function refChoices({ query, made, threads, threadId, files }: {
   ];
 }
 
-export function useReferenceFiles(threadId: string, query: string | null): ReferenceFile[] {
-  const [answer, setAnswer] = useState<{ key: string; files: ReferenceFile[] }>({ key: "", files: [] });
-  const key = query === null ? "" : `${threadId}\n${query.trim()}`;
-  useEffect(() => {
-    if (query === null || !threadId) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api<{ files?: ReferenceFile[] }>(`/api/threads/${encodeURIComponent(threadId)}/reference-files?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal })
-        .then((found) => setAnswer({ key, files: Array.isArray(found.files) ? found.files : [] }))
-        .catch(() => { if (!controller.signal.aborted) setAnswer({ key, files: [] }); });
-    }, FILES_DELAY_MS);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [key]);
-  return query === null || !answer.key.startsWith(`${threadId}\n`) ? [] : answer.files;
-}
-
 type Request = { threadId: string; ref: MessageRef; at: number };
 let request: Request | null = null;
 const listeners = new Set<() => void>();
@@ -101,7 +84,7 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
   const labels = picks.labels();
   const made = useMemo(() => madeInChat(messages ?? []), [messages]);
   const searching = offered.refs && query !== null && !queryAfterTag(query, [...names, ...labels, ...made.map((one) => one.value.label)]) ? query : null;
-  const files = useReferenceFiles(threadId, offered.files ? searching : null);
+  const { files, isWaiting, failed, askAgain } = useReferenceFiles(threadId, offered.files ? searching : null);
   const choices = useMemo(() => searching === null ? [] : refChoices({ query: searching, made, threads, threadId, files })
     .map((ref) => ({ id: `ref:${messageRefKey(ref.value)}`, name: ref.value.label, ref })), [searching, made, threads, threadId, files]);
   const gate = useRef<EnterGate>({ moved: false, rowsWhenTyped: false });
@@ -110,7 +93,7 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
     moved: () => { gate.current = { ...gate.current, moved: true }; },
     takes: (choice: { ref?: RefChoice } | undefined) => enterTakesRow(choice, gate.current),
   }), []);
-  return { picks, labels, choices, enterGate };
+  return { picks, labels, choices, enterGate, isWaitingForFiles: isWaiting, filesFailed: failed, askForFiles: askAgain };
 }
 
 type EnterGate = { moved: boolean; rowsWhenTyped: boolean };

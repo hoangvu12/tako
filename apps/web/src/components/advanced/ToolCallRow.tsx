@@ -10,7 +10,8 @@ import { placeLabelKey, type Place } from "@/lib/place";
 import type { MessageAttachmentContext } from "../AttachmentPreview";
 import { PlaceIcon } from "../PlaceIcon";
 import { Collapse } from "./Collapse";
-import { LineStats, ToolCallBody, useFullOutput, type SavedOutput } from "./ToolCallBody";
+import { LineStats, ToolCallBody, type SavedOutput } from "./ToolCallBody";
+import { useWholeToolOutput } from "@/state/server-data/finished-in-chat";
 import { SiteIcon, SiteStack } from "./Sources";
 import "./advanced.css";
 
@@ -47,7 +48,9 @@ export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onC
 }) {
   const [picked, setPicked] = useState<boolean | null>(null);
   const open = picked ?? Boolean(liveTail?.length);
-  const full = useFullOutput(open && clipped ? source : undefined, view.output);
+  const wanted = open && clipped ? source : undefined;
+  const whole = useWholeToolOutput(wanted, view.output);
+  const full = wanted ? whole : null;
   const lastTail = useRef<readonly string[] | undefined>(undefined);
   if (liveTail?.length) lastTail.current = liveTail;
   const shownTail = picked === null ? lastTail.current : liveTail;

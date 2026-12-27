@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, Copy } from "../../icons";
-import { api } from "@/state/api";
+import type { Shown } from "@/state/server-data/use-read";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, t } from "@/lib/i18n";
 import { resultLines, type CallView, type DiffLine } from "@/lib/tool-call-view";
-import type { MessageAttachmentContext } from "../AttachmentPreview";
 import { SourceList } from "./Sources";
 
 const TAIL_LINES = 6;
@@ -14,19 +13,22 @@ const DIFF_LIMIT = 160;
 
 export type SavedOutput = { bytes: number; lines: number; cut: boolean };
 
-export function ToolCallBody({ view, full, saved, liveTail, frozen = false }: { view: CallView; full: FullOutput; saved?: SavedOutput; liveTail?: readonly string[]; frozen?: boolean }) {
-  const output = full.output ?? view.output;
+export function ToolCallBody({ view, full, saved, liveTail, frozen = false }: { view: CallView; full: Shown<string> | null; saved?: SavedOutput; liveTail?: readonly string[]; frozen?: boolean }) {
+  const output = full?.value ?? view.output;
+  const isWaiting = full !== null && full.value === null && !full.failed;
+  const isStartOnly = full !== null && full.value === null && full.failed;
   const shown = { ...view, output, ...(output !== view.output && (view.kind === "search" || view.kind === "list" || view.kind === "web") ? { results: resultLines(output) } : {}) };
-  const partial = full.state === "loading" || full.state === "failed" || Boolean(saved && output && saved.lines > output.replace(/\n+$/, "").split("\n").length);
+  const partial = isWaiting || isStartOnly || Boolean(saved && output && saved.lines > output.replace(/\n+$/, "").split("\n").length);
   return (
-    <div className="adv-body" data-tool-body={view.kind}>
+    <div className="adv-body" data-tool-body={view.kind} aria-busy={isWaiting || undefined}>
       {view.kind === "command" ? <TerminalBlock partial={partial} view={liveTail?.length && (frozen || !output) ? { ...shown, output: liveTail.join("\n") } : shown} />
         : view.diff?.length ? <DiffBlock view={shown} />
         : view.kind === "web" && view.sources?.length ? <div className="adv-block"><SourceList sources={view.sources} /></div>
         : view.kind === "read" ? <TextBlock label={view.path} text={output} empty={emptyLine(view)} />
         : (view.kind === "search" || view.kind === "list" || view.kind === "web") && shown.results ? <ResultList results={shown.results} />
         : <InputOutput view={shown} />}
-      {(full.state === "loading" || full.state === "failed") && <p className="adv-hint" role="status">{t(full.state === "loading" ? "toolDetail.loadingFull" : "toolDetail.partial")}</p>}
+      {isWaiting && <p className="sr-only" role="status">{t("toolDetail.loadingFull")}</p>}
+      {isStartOnly && <p className="adv-hint" role="status">{t("toolDetail.partial")} <button type="button" onClick={() => void full.askAgain()} className="font-medium text-ink underline-offset-2 hover:underline">{t("common.tryAgain")}</button></p>}
       {saved && <p className="adv-hint" data-testid="tool-saved-output">{t(saved.cut ? "toolDetail.savedCut" : "toolDetail.saved", { bytes: count(saved.bytes), lines: count(saved.lines) })}</p>}
     </div>
   );
@@ -154,24 +156,4 @@ function InputOutput({ view }: { view: CallView }) {
       <p className="adv-hint adv-io-hint">{t("toolDetail.previewHint")}</p>
     </div>
   );
-}
-
-export type FullOutput = { state: "idle" | "loading" | "done" | "failed"; output?: string };
-
-export function useFullOutput(source: MessageAttachmentContext | undefined, preview: string | undefined): FullOutput {
-  const url = source && `/api/threads/${encodeURIComponent(source.threadId)}/messages/${encodeURIComponent(source.messageId)}/tool`;
-  const key = url && `${url}#${preview?.length ?? 0}`;
-  const [full, setFull] = useState<FullOutput & { key?: string }>({ state: "idle" });
-  const have = full.key === key && full.state === "done";
-  useEffect(() => {
-    if (!url || have) return;
-    let current = true;
-    const abort = new AbortController();
-    setFull({ state: "loading", key });
-    api<{ output: string }>(url, { signal: abort.signal })
-      .then((body) => { if (current) setFull({ state: "done", key, output: body.output }); })
-      .catch(() => { if (current) setFull({ state: "failed", key }); });
-    return () => { current = false; abort.abort(); };
-  }, [url, key, have]);
-  return full.key === key ? full : { state: "idle" };
 }
