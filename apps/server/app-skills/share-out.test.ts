@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import type { BotRecord } from "../store.ts";
-import { botsWithSkills, giveSkill, switchedOn } from "../testing/app-skills.ts";
+import { botsWithSkills, giveSkill, skillMd, switchedOn } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
-import { ownSkills, removeOwnSkill, type OwnSkill } from "./own-skills.ts";
+import { ownSkills, removeOwnSkill, replaceOwnSkill, type OwnSkill } from "./own-skills.ts";
 import { shareOutSkills } from "./share-out.ts";
 
 const FILE = join(APP_SKILLS_DIR, "skills.json");
@@ -79,6 +79,24 @@ it("a first start cut off before the old list is gone costs no skill a bot wrote
   giveSkill(nova, "written-since");
   update();
   expect(has(nova)).toEqual(["travel", "written-since"]);
+  expect(existsSync(FILE)).toBe(false);
+});
+
+it("an old list that comes back after it was shared out changes nothing a bot holds, and brings back nothing it removed", () => {
+  const main = newBot({ defaultBot: {} }), nova = newBot(switches(["id-travel", "id-minutes", "id-house"]));
+  const list = [savedSkill("travel"), savedSkill("minutes"), savedSkill("house"), savedSkill("unused")];
+  savedList(list);
+  update();
+  giveSkill(nova, "written-since");
+  removeOwnSkill(nova.id, "minutes");
+  expect(replaceOwnSkill(nova.id, "house", { skillMd: skillMd("house", "Better rules."), files: [] })).not.toHaveProperty("error");
+  const held = () => [main, nova].map((bot) => ownSkills(bot.id));
+  const before = held();
+  savedList([...list, savedSkill("new-on-the-list")]);
+  update();
+  expect(has(main)).toEqual(["new-on-the-list (off)", "unused (off)"]);
+  removeOwnSkill(main.id, "new-on-the-list");
+  expect(held()).toEqual(before);
   expect(existsSync(FILE)).toBe(false);
 });
 

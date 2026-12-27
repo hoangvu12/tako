@@ -68,7 +68,7 @@ export const onOwnSkillsChange = (listener: () => void): void => { changes.on("c
 export type Refused = { error: string };
 const isRefused = (value: unknown): value is Refused => typeof value === "object" && value !== null && "error" in value;
 
-export function saveOwnSkills(botId: string, list: List): void {
+function saveOwnSkills(botId: string, list: List): void {
   mkdirSync(join(LISTS_DIR, botId), { recursive: true, mode: 0o700 });
   writeFileAtomic(listFile(botId), `${JSON.stringify(list, null, 2)}\n`, { mode: 0o600 });
 }
@@ -240,6 +240,15 @@ export const carriedSkills = (botId: string): CarriedSkill[] => ownSkills(botId)
 export function takeInSkills(botId: string, carried: readonly CarriedSkill[]): void {
   const taken = change(botId, (list) => {
     for (const { text, ...skill } of carried) keepSkillFiles(place(list, skill).skill, text);
+  });
+  if (isRefused(taken)) throw new Error(taken.error);
+}
+
+export function takeInSkillsNeverHeld(botId: string, { skills, earlier }: List): void {
+  const taken = change(botId, (list) => {
+    const held = new Set([...list.skills, ...list.earlier.map((one) => one.skill)].map((skill) => skill.revision));
+    for (const skill of skills) if (!held.has(skill.revision)) place(list, skill);
+    list.earlier.unshift(...earlier.filter(({ skill }) => !held.has(skill.revision)));
   });
   if (isRefused(taken)) throw new Error(taken.error);
 }

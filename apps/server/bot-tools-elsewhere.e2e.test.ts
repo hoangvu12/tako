@@ -109,7 +109,7 @@ it("lists and marks read a notification of a bot on another device", async () =>
 
 it("starts a thread on another device with the skill, the folder and the task it was given, and says which tool server stayed behind", async () => {
   const text = "---\nname: packing-list\ndescription: Packs a bag the way this person does.\n---\nRoll the shirts first.\n";
-  expect((await api(home, "POST", `bots/${helper.id}/skill-template`, { name: "packing-list", description: "Packs a bag the way this person does.", source: "test", text, enabled: true })).status).toBe(201);
+  expect((await api(home, "POST", `bots/${planner.id}/skill-template`, { name: "packing-list", description: "Packs a bag the way this person does.", source: "test", text, enabled: true })).status).toBe(201);
   expect((await api(home, "POST", "mcp/servers", { name: "desknotes", command: process.execPath, args: ["--version"] })).status).toBe(201);
   const { project } = await api(home, "POST", `bots/${planner.id}/projects`, { name: "Trips" });
   script(laptop, planner, "PACK-THE-BAG", "Packed.", [{ tool: "read_skill", arguments: { name: "packing-list" } }]);

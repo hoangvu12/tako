@@ -126,6 +126,16 @@ describe("a settled card in a simple chat", () => {
     expect([...document.querySelectorAll("[data-undo-slot] > :not([aria-hidden])")].map((one) => one.textContent)).toEqual(["Undone"]);
   });
 
+  it("says whether a bot turned the AI app's skills on or off", async () => {
+    const said = async (to: boolean) => {
+      const settingsChange = { rows: [{ setting: "bot.engineSkills", owner: { id: "nova", name: "Nova" }, from: !to, to }], byBotId: "pepper", applied: true as const };
+      await draw(transcript([card("skills", { title: "", subtitle: "", options: [], requestId: "set3", requestType: "permission" as const, tool: "tako_settings", answered: "allow", dismissed: true, autoApplied: true, settingsChange })]));
+      return shown();
+    };
+    expect(await said(false)).toContain("Turned off the AI app's skills for Nova");
+    expect(await said(true)).toContain("Turned on the AI app's skills for Nova");
+  });
+
   it("makes a setting that asked first a bar with the answer, and Undo only when it was allowed", async () => {
     const rows = ["Nova", "Quill"].map((name) => ({ setting: "bot.replyStyle", owner: { id: name, name }, from: "default", to: "conversational" }));
     const asked = { title: "", subtitle: "", options: [], requestId: "set2", requestType: "permission" as const, tool: "tako_settings" };

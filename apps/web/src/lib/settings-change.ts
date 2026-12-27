@@ -37,6 +37,7 @@ export function changedSettingsWords(change: SettingsChange, words: SettingWords
   if (instructions) return t("chat.line.instructionsUpdated", { name: instructions.owner!.name });
   if (!first?.owner || (rows.length > 1 && !changedOnManyBots(rows))) return settingsTitle(change, words);
   const setting = settingLabel(first, words);
+  if (rows.length === 1 && typeof first.to === "boolean" && settingInTitle(first, words)) return t("chat.line.forBot", { line: settingsTitle({ ...change, rows }, words), name: first.owner.name });
   if (rows.length === 1) return t(applied ? "chat.line.settingChangedFor" : "chat.line.settingChangeFor", { setting, name: first.owner.name });
   return t(applied ? "chat.line.settingChangedOn" : "chat.line.settingChangeOn", { setting, count: rows.length });
 }
