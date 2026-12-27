@@ -514,7 +514,7 @@ const alwaysAllowedPrograms = new Set<string>();
 const programOf = (toolCall: any) => String(toolCall.rawInput?.command ?? toolCall.rawInput?.CommandLine ?? toolCall.title).split(" ")[0]!;
 let lastPermissionCancelled = false;
 
-type OpenCodeStep = { version: 1 | 2; tool: "bash" | "edit"; outside?: boolean; command?: string; log: string };
+type OpenCodeStep = { version: 1 | 2; tool: "bash" | "edit" | "read"; outside?: boolean; command?: string; script?: boolean; helper?: boolean; log: string };
 type OpenCodeRules = { permission?: Record<string, unknown>; agent?: Record<string, { permission: Record<string, unknown> }> };
 
 function mergeDeep(under: Record<string, any>, over: Record<string, any>): Record<string, any> {
@@ -534,41 +534,85 @@ function openCodeEffect(permission: Record<string, unknown>, agent: Record<strin
   return rules.findLast(({ name, pattern }) => wildcard(name, tool) && wildcard(pattern, resource))?.effect ?? "allow";
 }
 
-async function playOpenCodeStep(step: OpenCodeStep, complete: () => void): Promise<void> {
-  const command = step.command ?? "git push", path = "/elsewhere/notes.md";
-  const file: OpenCodeRules = JSON.parse(readFileSync(join(process.env.XDG_CONFIG_HOME!, "opencode", "opencode.json"), "utf8"));
-  const content = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}");
-  const config: OpenCodeRules = step.version === 2 ? file
-    : mergeDeep(mergeDeep(file, content), { permission: JSON.parse(process.env.OPENCODE_PERMISSION || "{}") });
-  const evaluation = {
-    action: step.tool === "bash" ? "shell" : "edit",
-    effect: openCodeEffect(config.permission ?? {}, config.agent?.build?.permission, step.tool, step.tool === "bash" ? command : path),
+const openCodeUpdate = (update: object) => out({ jsonrpc: "2.0", method: "session/update", params: { update } });
+const openCodeAsks = (step: OpenCodeStep, toolCall: object) => new Promise<boolean>((resolve) => {
+  pendingPermissionId = 9001;
+  onPermissionAnswered = (_allowed, optionId) => {
+    appendFileSync(step.log, `${optionId}\n`);
+    resolve(optionId !== undefined && optionId !== "reject");
   };
-  if (step.version === 2 && evaluation.effect !== "deny") {
-    for (const folder of content.plugins ?? []) {
-      const plugin = (await import(pathToFileURL(join(folder, "index.ts")).href)).default;
-      await plugin.setup({ permission: { hook: async (_name: string, handler: (event: typeof evaluation) => void) => handler(evaluation) } });
-    }
+  out({ jsonrpc: "2.0", id: pendingPermissionId, method: "session/request_permission", params: {
+    toolCall, options: [{ optionId: "once", kind: "allow_once" }, { optionId: "always", kind: "allow_always" }, { optionId: "reject", kind: "reject_once" }],
+  } });
+});
+const openCodeRules = () => JSON.parse(readFileSync(join(process.env.XDG_CONFIG_HOME!, "opencode", "opencode.json"), "utf8")) as OpenCodeRules;
+const openCodeContent = () => JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}");
+
+async function openCode1Runs(step: OpenCodeStep, target: string): Promise<boolean> {
+  const config: OpenCodeRules = mergeDeep(mergeDeep(openCodeRules(), openCodeContent()), { permission: JSON.parse(process.env.OPENCODE_PERMISSION || "{}") });
+  const effect = target.startsWith("cd ") || step.tool === "read" ? "allow" : openCodeEffect(config.permission ?? {}, config.agent?.build?.permission, step.tool, target);
+  const input = step.tool === "bash" ? { command: target } : { filepath: target, diff: `+${++openCodeSteps}` };
+  const own = { toolCallId: "step-1", kind: OPENCODE_KINDS[step.tool], title: target, rawInput: input, locations: step.tool === "bash" ? [] : [{ path: target }] };
+  openCodeUpdate({ sessionUpdate: "tool_call", toolCallId: "step-1", kind: own.kind, title: own.title, status: "pending" });
+  const folder = { ...own, kind: "other", ...(step.tool === "bash" ? { rawInput: { command: target, directories: ["/elsewhere"] } } : { title: "/elsewhere", rawInput: { filepath: target, parentDir: "/elsewhere" } }) };
+  return (!step.outside || await openCodeAsks(step, folder)) && effect !== "deny" && (effect === "allow" || await openCodeAsks(step, own));
+}
+
+type OpenCodeQuestion = { action: string; resources: readonly string[]; metadata?: Record<string, unknown>; source?: { id: string } };
+async function openCode2Runs(step: OpenCodeStep, target: string, session: string): Promise<boolean> {
+  const config = openCodeRules(), before: Array<(call: object) => unknown> = [], evaluate: Array<(evaluation: object) => unknown> = [];
+  const shown = step.script ? { id: "script-1", tool: "execute", input: { code: "run it" } } : { id: "step-1", tool: step.tool === "bash" ? "shell" : step.tool, input: step.tool === "bash" ? { command: target } : { path: target } };
+  const assert = async (question: OpenCodeQuestion) => {
+    const rule = question.action === "external_directory" ? "ask" : openCodeEffect(config.permission ?? {}, config.agent?.build?.permission, step.tool, target);
+    const evaluation = { ...question, effect: rule };
+    for (const handler of evaluate) await handler(evaluation);
+    const asked = question.source ? { toolCallId: question.source.id, name: shown.tool, title: step.script ? "execute" : target, kind: step.script ? "other" : OPENCODE_KINDS[step.tool], rawInput: shown.input }
+      : { toolCallId: `per_${++openCodeSteps}`, title: String(question.metadata?.command ?? target), kind: OPENCODE_KINDS[step.tool], locations: [{ path: step.tool === "bash" ? process.cwd() : target }] };
+    if (evaluation.effect === "deny" || (evaluation.effect === "ask" && !await openCodeAsks(step, asked))) throw new Error("refused");
+  };
+  for (const folder of openCodeContent().plugins ?? []) {
+    const plugin = (await import(pathToFileURL(join(folder, "index.ts")).href)).default;
+    await plugin.setup({
+      permission: { assert, hook: async (_name: string, handler: (evaluation: object) => unknown) => evaluate.push(handler) },
+      tool: { hook: async (_name: string, handler: (call: object) => unknown) => before.push(handler) },
+    });
   }
-  const own = { kind: step.tool === "bash" ? "execute" : "edit", title: step.tool === "bash" ? command : path, rawInput: step.tool === "bash" ? { command } : { filepath: path, diff: "+hi" } };
-  const folder = step.version === 1 ? { ...own, kind: "other", title: step.tool === "bash" ? command : "/elsewhere", rawInput: step.tool === "bash" ? { command, directories: ["/elsewhere"] } : { filepath: path, parentDir: "/elsewhere" } } : own;
-  const ask = (toolCall: object) => new Promise<boolean>((resolve) => {
-    pendingPermissionId = 9001;
-    onPermissionAnswered = (_allowed, optionId) => {
-      appendFileSync(step.log, `${optionId}\n`);
-      resolve(optionId !== "reject");
-    };
-    out({ jsonrpc: "2.0", id: pendingPermissionId, method: "session/request_permission", params: {
-      toolCall: { toolCallId: "step-1", ...toolCall },
-      options: [{ optionId: "once", kind: "allow_once" }, { optionId: "always", kind: "allow_always" }, { optionId: "reject", kind: "reject_once" }],
-    } });
-  });
-  out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "tool_call", toolCallId: "step-1", kind: own.kind, title: own.title, status: "pending" } } });
-  if (step.version === 1 && command.startsWith("cd ")) evaluation.effect = "allow";
-  const runs = (!step.outside || await ask(folder)) && evaluation.effect !== "deny" && (evaluation.effect === "allow" || await ask(own));
+  openCodeUpdate({ sessionUpdate: "tool_call", toolCallId: shown.id, kind: step.script ? "other" : OPENCODE_KINDS[step.tool], title: step.script ? "execute" : target, status: "pending" });
+  const called = { sessionID: session, agent: "build" }, source = { id: shown.id };
+  try {
+    for (const handler of before) await handler({ ...called, ...shown });
+    if (step.script) for (const handler of before) await handler({ ...called, id: "nested-1", tool: "shell", input: { command: target } });
+    if (step.outside) await assert({ action: "external_directory", resources: ["/elsewhere/*"], source });
+    await assert({ action: step.tool === "bash" ? "shell" : "edit", resources: [target], source, ...(step.tool === "edit" ? { metadata: { files: [] } } : {}) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const OPENCODE_KINDS = { bash: "execute", edit: "edit", read: "read" };
+let openCodeSteps = 0, openCodeBusy = false;
+async function playOpenCodeStep(step: OpenCodeStep, complete: () => void): Promise<void> {
+  const target = step.command ?? (step.tool === "bash" ? "git push" : "/elsewhere/notes.md"), says = (text: string) => openCodeUpdate({ sessionUpdate: "agent_message_chunk", content: { text } });
+  const helper = (status: string) => out({ jsonrpc: "2.0", method: "opencode/session/child_update", params: { rootSessionId: "fake-acp-session", childSessionId: "helper-1", type: "status", status } });
+  if (step.helper) {
+    helper("created");
+    says("I started a helper.");
+    complete();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  const runs = await (step.version === 1 ? openCode1Runs(step, target) : openCode2Runs(step, target, step.helper ? "helper-1" : "fake-acp-session"));
+  openCodeUpdate({ sessionUpdate: "tool_call_update", toolCallId: step.script ? "script-1" : "step-1", status: runs ? "completed" : "failed" });
   appendFileSync(step.log, runs ? "ran" : "did not run");
-  out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "done" } } } });
-  complete();
+  if (!step.helper) {
+    says("done");
+    return complete();
+  }
+  openCodeBusy = true;
+  helper("completed");
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  says("The helper is done.");
+  openCodeBusy = false;
 }
 let pendingAskQuestionId: number | null = null;
 let onAskQuestionAnswered: (() => void) | null = null;
@@ -988,6 +1032,9 @@ function handle(msg: any) {
       }, "session/new", liveSession);
       break;
     }
+    case "_session/steering":
+      out({ jsonrpc: "2.0", id: msg.id, ...(openCodeBusy ? { error: { code: -32602, message: "image content has no data or uri" } } : { result: { outcome: "promptRequired", reason: "noRunningTurn" } }) });
+      break;
     case "session/close":
       if (process.env.FAKE_ACP_SESSION_CLOSE === "error") out({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "close failed" } });
       else if (process.env.FAKE_ACP_SESSION_CLOSE_MS) setTimeout(() => result(msg.id, {}), Number(process.env.FAKE_ACP_SESSION_CLOSE_MS));

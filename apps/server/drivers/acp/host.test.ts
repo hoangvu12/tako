@@ -66,6 +66,16 @@ describe("one ACP process for several threads", () => {
     expect(h.refused.map((msg) => msg.id)).toEqual([8]);
   });
 
+  it("gives a thread what its helpers' sessions report", async () => {
+    const h = hostWith("shared");
+    h.link("a", "s-a");
+    h.link("b", "s-b");
+    h.say({ jsonrpc: "2.0", method: "opencode/session/child_update", params: { rootSessionId: "s-b", childSessionId: "helper", type: "status", status: "created" } });
+    await flush();
+    expect(h.heard.get("a")!).toEqual([]);
+    expect(h.heard.get("b")!.map((msg) => msg.params.childSessionId)).toEqual(["helper"]);
+  });
+
   it("answers each request to the thread that asked, and fails only that thread's requests when it leaves", async () => {
     const h = hostWith("shared");
     const a = h.link("a", "s-a");

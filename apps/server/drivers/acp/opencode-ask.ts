@@ -7,6 +7,13 @@ import { editOpenCodeConfigContent } from "./opencode-typed-model.ts";
 
 type Rules = Record<string, unknown>;
 
+/** OpenCode 2 leaves the input out of a question with no tool call behind it: the title is then the
+ * whole command and the location its folder: https://github.com/sst/opencode/blob/v2.6.7/packages/cli/src/acp/permission.ts
+ * https://github.com/sst/opencode/blob/v2.6.7/packages/cli/src/acp/tool.ts */
+export const openCodeQuestion = (toolCall: any): any => toolCall.kind === "execute" && !toolCall.rawInput
+  ? { ...toolCall, rawInput: { command: toolCall.title, cwd: toolCall.locations?.[0]?.path } }
+  : toolCall;
+
 const covers = (pattern: string, tool: string): boolean =>
   new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".")}$`).test(tool);
 

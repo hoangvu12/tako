@@ -279,12 +279,12 @@ every time. The checks and their reasons are in the decision log.
 
 | Provider | Ask | Auto-accept edits | Auto | Full access |
 | --- | --- | --- | --- | --- |
-| Codex | Each command and file change asks first through a `PreToolUse` hook; `on-request` approvals, `workspace-write` sandbox | not offered | same as Ask; the second AI decides | `never` approvals, `danger-full-access` sandbox |
+| Codex | Each command and file change asks first through a `PreToolUse` hook, and a yes also covers the retry of a command the sandbox refused; `on-request` approvals, `workspace-write` sandbox | not offered | same as Ask; the second AI decides | `never` approvals, `danger-full-access` sandbox |
 | Claude | Native `default` | Native `acceptEdits` | same as Ask; the second AI decides | Native `bypassPermissions` |
 | Cursor | Native default | not offered | same as Ask; the second AI decides | Native `--force` |
 | Antigravity | Native `default` | Native `auto_edit` | same as Ask; the second AI decides | Native `yolo` plus automatic approval of remaining tool-permission requests |
 | Grok Build | Native `default` | Native `acceptEdits` | same as Ask; the second AI decides | Native `bypassPermissions` plus automatic approval of remaining tool-permission requests |
-| OpenCode | Commands and file changes ask; reading, searching and web pages run. OpenCode 1 starts no helpers of its own, because their questions never reach Tako | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
+| OpenCode | Commands and file changes ask; reading, searching and web pages run. OpenCode 1 starts no helpers of its own, because their questions never reach Tako. OpenCode 2 asks for its helpers and for each command in its scripts too, and the turn stays open until its helpers are done | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
 | Qwen Code | Native `default` | Native `--approval-mode auto-edit` | same as Ask; the second AI decides | `--yolo`, plus automatic approval of remaining ACP permission requests |
 | Gemini CLI | Native `default` | Native `--approval-mode auto_edit` | same as Ask; the second AI decides | `--yolo`, plus automatic approval of remaining ACP permission requests |
 | Cline | `--auto-approve false`, you review | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |

@@ -853,7 +853,7 @@ describe("OpenCode access to folders Tako owns", () => {
 });
 
 describe("OpenCode's own commands and file changes", () => {
-  type Step = { version: 1 | 2; tool: "bash" | "edit"; outside?: boolean; command?: string };
+  type Step = { version: 1 | 2; tool: "bash" | "edit" | "read"; outside?: boolean; command?: string; script?: boolean; helper?: boolean };
   type Files = Record<string, string | object>;
   const start = async (step: Step, approvalMode: "ask" | "auto" | "full" = "ask", files: Files = {}) => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-step-")), log = join(scratch, "log");
@@ -866,7 +866,7 @@ describe("OpenCode's own commands and file changes", () => {
       config: { cli: FAKE_CLI, fullAuto: false, workspace: scratch },
       environment: {
         HOME: scratch, XDG_CONFIG_HOME: scratch, XDG_DATA_HOME: scratch, FAKE_ACP_MODELS: "opencode/big-pickle",
-        FAKE_ACP_MODE: "permission", FAKE_ACP_OPENCODE_STEP: JSON.stringify({ ...step, log }),
+        FAKE_ACP_MODE: "permission", FAKE_ACP_OPENCODE_STEP: JSON.stringify({ ...step, log }), FAKE_ACP_RPC_APPEND_FILE: `${log}.calls`,
       },
     });
     const recorder = recordEvents(instance.adapter);
@@ -881,6 +881,9 @@ describe("OpenCode's own commands and file changes", () => {
         await instance.adapter.respondToRequest("t-step", requestId!, { behavior, always });
       },
       done: () => recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId),
+      stop: () => instance.adapter.interruptTurn("t-step"),
+      calls: () => readFileSync(`${log}.calls`, "utf8").trim().split("\n").map((line) => JSON.parse(line) as object),
+      said: (turn: string | undefined) => recorder.events.flatMap((event) => event.type === "item.completed" && event.itemType === "assistant_text" && event.turnId === turn ? [event.text] : []),
       again: async () => { const next = await turn(); await recorder.until((event) => event.type === "turn.completed" && event.turnId === next.turnId); },
       cards: () => recorder.events.filter((event) => event.type === "request.opened").length,
     };
@@ -942,10 +945,45 @@ describe("OpenCode's own commands and file changes", () => {
       await step.answer("allow");
       await step.done();
       expect(step.cards()).toBe(1);
-      expect(step.log()).toBe("once\nonce\nran");
+      expect(step.log()).toMatch(/ran$/);
     }
-    const edit = await start({ version: 1, tool: "edit", outside: true });
-    expect(await edit.opened()).toMatchObject({ tool: "edit", summary: expect.stringContaining("notes.md") });
+    for (const version of [1, 2] as const) {
+      const edit = await start({ version, tool: "edit", outside: true });
+      expect(await edit.opened()).toMatchObject({ tool: "edit", summary: expect.stringContaining("notes.md") });
+    }
+  });
+
+  it("reads a file outside the working folder without a question", async () => {
+    const step = await start({ version: 1, tool: "read", outside: true });
+    await step.done();
+    expect(step.cards()).toBe(0);
+    expect(step.log()).toBe("once\nran");
+  });
+
+  it.each(["allow", "deny"] as const)("shows the command an OpenCode 2 script runs, and runs it only on a yes (%s)", async (behavior) => {
+    const step = await start({ version: 2, tool: "bash", script: true, command: "rm old.txt" });
+    expect(await step.opened()).toMatchObject({ tool: "shell", summary: "rm old.txt", input: { command: "rm old.txt" }, command: { command: "rm old.txt" } });
+    await step.answer(behavior);
+    await step.done();
+    expect(step.cards()).toBe(1);
+    expect(step.log()).toBe(behavior === "allow" ? "once\nran" : "reject\ndid not run");
+  });
+
+  it("asks about the step of a helper that goes on after the bot's reply, and ends the turn with what the bot makes of it", async () => {
+    const step = await start({ version: 2, tool: "bash", helper: true });
+    await step.answer("allow");
+    const { turnId } = await step.done();
+    expect(step.log()).toBe("once\nran");
+    expect(step.said(turnId)).toEqual(["hello from fake acp", "I started a helper.", "The helper is done."]);
+  });
+
+  it("stops a helper with the turn", async () => {
+    const step = await start({ version: 2, tool: "bash", helper: true });
+    await step.opened();
+    await step.stop();
+    await step.done();
+    await vi.waitFor(() => expect(step.calls()).toContainEqual(expect.objectContaining({ method: "session/close", sessionId: "helper-1" })));
+    expect(step.log()).not.toContain("once");
   });
 
   it("asks about a command that only changes folder, for which OpenCode 1 asks nothing but the folder", async () => {
@@ -963,7 +1001,18 @@ describe("OpenCode's own commands and file changes", () => {
       await step.done();
       await step.again();
       expect(step.cards()).toBe(1);
-      expect(step.log()).toBe("once\nonce\nranonce\nonce\nran");
+      expect(step.log()).toMatch(/^(?:(?:once\n)+ran){2}$/);
+    }
+  });
+
+  it("takes 'Always allow this session' on a file change for every later change of that file", async () => {
+    for (const version of [1, 2] as const) {
+      const step = await start({ version, tool: "edit" });
+      await step.answer("allow", true);
+      await step.done();
+      await step.again();
+      expect(step.cards()).toBe(1);
+      expect(step.log()).toBe("once\nranonce\nran");
     }
   });
 

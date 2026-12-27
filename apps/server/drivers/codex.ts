@@ -70,7 +70,7 @@ import { codexImageInputs } from "./codex-images.ts";
 import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-native-log.ts";
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
-import { answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
+import { AllowedSteps, answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
 import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
@@ -622,7 +622,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       };
 
       const asks = new Map<string, CodexAsk>();
-      const allowedSteps = new Set<string>();
+      const allowedSteps = new AllowedSteps();
       let stopAskingSteps = () => {};
       const sensitiveResponseIds = new Set<number>();
       const rpcPending = new Map<number, {
@@ -1031,7 +1031,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           input: toolDetailPreview(item.type === "commandExecution" ? { command: item.command, cwd: item.cwd } : item.type === "mcpToolCall" || item.type === "dynamicToolCall" ? (runs ? item.arguments?.arguments ?? {} : item.arguments) : item.type === "fileChange" ? item.changes : item.query),
         });
       };
-      const toolCompleted = (item: any, subagentId?: string) => emit({
+      const toolCompleted = (item: any, subagentId?: string) => { allowedSteps.ended(item); emit({
         ...base(threadId, turnId),
         ...(subagentId ? { subagentId } : {}),
         type: "item.completed",
@@ -1039,7 +1039,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         itemId: item.id,
         ok: item.status !== "failed" && item.status !== "declined",
         output: toolDetailPreview(item.type === "commandExecution" ? { output: item.aggregatedOutput, exitCode: item.exitCode } : item.type === "mcpToolCall" ? item.error ?? item.result : item.type === "fileChange" ? item.changes : item.type === "dynamicToolCall" ? item.contentItems : item.action),
-      });
+      }); };
       const subagentActivity = (item: any) => {
         const id = typeof item.agentThreadId === "string" ? item.agentThreadId : undefined;
         if (!id) return;

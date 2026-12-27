@@ -11,7 +11,8 @@ import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
-import { askBeforeOpenCodeSteps } from "./opencode-ask.ts";
+import { HELPER_UPDATES } from "./helper-sessions.ts";
+import { askBeforeOpenCodeSteps, openCodeQuestion } from "./opencode-ask.ts";
 import { opencodeConfigDir, ownOpenCodeConfig } from "./opencode-own-config.ts";
 import { openCodeCommand } from "./opencode-pick.ts";
 import { createAcpDriver, type AccountErrorCode, type AcpConfig, type AcpSupport } from "./core.ts";
@@ -726,6 +727,9 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess: Map<string, bool
   credentialEnv: ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV],
   selectModel: { configId: "model" },
   asksTwicePerToolCall: true,
+  permissionToolCall: openCodeQuestion,
+  helpersOutliveReply: true,
+  clientCapabilitiesMeta: { [HELPER_UPDATES]: true },
   allowAlwaysOutlivesSession: true,
   fallbackModel: (sessionConfig, catalogDefault) => {
     const offered = offeredModels(sessionConfig, "model");

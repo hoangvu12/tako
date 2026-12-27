@@ -258,7 +258,7 @@ export class AcpHost {
   #route(msg: any): AcpLink | null {
     const only = this.links.size === 1 ? this.links.values().next().value! : null;
     if (msg.id !== undefined && msg.method === undefined) return this.#pending.get(msg.id)?.link ?? only;
-    const sessionId = msg.params?.sessionId;
+    const sessionId = msg.params?.sessionId ?? msg.params?.rootSessionId;
     if (typeof sessionId === "string") {
       for (const link of this.links) if (link.sessionId === sessionId) return link;
       // A shared process never hands one session's traffic to another thread, such as a closed session's late update.

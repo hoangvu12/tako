@@ -200,9 +200,12 @@ describe("CodexDriver turns (fake app-server)", () => {
     });
 
     it("does not make a file change after a no, and says which files it is about", async () => {
-      const outcome = await step("step-no", { tool_name: "apply_patch", command: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Add File: b.ts\n+hi\n*** End Patch\n" }, { approvalMode: "auto" });
+      const outcome = await step("step-no", { tool_name: "apply_patch", command: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n  *** Add File: b.ts\n+hi\n*** End Patch\n" }, { approvalMode: "auto" });
       const ask = await opened();
-      expect(ask).toMatchObject({ requestType: "permission", tool: "edit", summary: "src/a.ts, b.ts", input: { command: expect.stringContaining("+hi") } });
+      expect(ask).toMatchObject({ requestType: "permission", tool: "edit", summary: "src/a.ts, b.ts", input: {
+        command: expect.stringContaining("+hi"),
+        changes: [{ path: expect.stringMatching(/^(?:\/|[A-Z]:\\).*src[\\/]a\.ts$/i) }, { path: expect.stringMatching(/^(?:\/|[A-Z]:\\).*b\.ts$/i) }],
+      } });
       await instance.adapter.respondToRequest("step-no", ask.requestId, { behavior: "deny", message: "Not that file" });
       await done();
       expect(outcome()).toBe("Not that file");
@@ -230,6 +233,17 @@ describe("CodexDriver turns (fake app-server)", () => {
       await done();
       expect(outcome()).toBe("ran");
       expect(recorder.events.filter((event) => event.type === "request.opened")).toHaveLength(1);
+    });
+
+    it.each([
+      ["once for a command the sandbox refused at first", "Command denied by sandbox", 1],
+      ["again for a command that failed on its own", "fatal: no remote", 2],
+    ])("asks %s", async (_what, failure, cards) => {
+      const outcome = await step("step-again", { ...push, failsWith: [failure] }, { approvalWaitMs: 1_000 });
+      await instance.adapter.respondToRequest("step-again", (await opened()).requestId, { behavior: "allow" });
+      await done();
+      expect(outcome().startsWith("ran\nran")).toBe(cards === 1);
+      expect(recorder.events.filter((event) => event.type === "request.opened")).toHaveLength(cards);
     });
 
     it("asks nothing with full access", async () => {

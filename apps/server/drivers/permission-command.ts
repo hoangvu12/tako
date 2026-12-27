@@ -60,21 +60,29 @@ export function acpShellRequest(isShellCommand: boolean, rawInput: unknown, laun
   return { command: isShellCommand ? acpPermissionCommand(rawInput, launchCwd) : undefined, commandLine: lines.size ? [...lines].join("\n") : undefined };
 }
 
-/** An ACP permission request's exact operation, for the driver's own session allow; null for a generic title with no input. */
-export function acpSessionOperationKey(toolCall: any): string | null {
+function changedFileKeys(toolCall: any): string[] {
+  return [...toolCall.locations ?? [], ...toolCall.content ?? []].flatMap(({ path }: { path?: unknown }) => typeof path === "string" ? [JSON.stringify({ kind: "edit", path })] : []);
+}
+
+export function sessionAllowKeys(toolCall: any, kind: string): string[] {
+  const files = kind === "edit" ? changedFileKeys(toolCall) : [];
+  return files.length ? files : exactOperationKeys(toolCall);
+}
+
+function exactOperationKeys(toolCall: any): string[] {
   const rawInput = toolCall?.rawInput;
   const hasInput = rawInput && typeof rawInput === "object" && Object.keys(rawInput).length > 0;
-  if (!hasInput) return null;
+  if (!hasInput) return [];
   const stable = (value: unknown): unknown =>
     Array.isArray(value)
       ? value.map(stable)
       : value && typeof value === "object"
         ? Object.fromEntries(Object.keys(value as Record<string, unknown>).sort().map((key) => [key, stable((value as Record<string, unknown>)[key])]))
         : value;
-  return JSON.stringify(stable({
+  return [JSON.stringify(stable({
     kind: toolCall?.kind,
     title: toolCall?.title,
     input: rawInput,
     locations: toolCall?.locations,
-  }));
+  }))];
 }

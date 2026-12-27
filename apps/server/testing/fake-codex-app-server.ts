@@ -90,7 +90,7 @@ function fakeCodexHooks(params: { threadId?: string }) {
   return { data: [{ cwd: process.cwd(), hooks, warnings: [], errors: [] }] };
 }
 
-function runFakeCodexStep(step: { tool_name: string; command: string }, ran: string, confirm?: () => Promise<boolean>): Promise<void> {
+function runFakeCodexStep(step: { tool_name: string; command: string }, ran: string, confirm?: () => Promise<boolean>, id = "step-1"): Promise<void> {
   return new Promise((resolve) => {
     const run = async () => {
       if (!confirm || await confirm()) appendFileSync(ran, "ran\n");
@@ -110,7 +110,7 @@ function runFakeCodexStep(step: { tool_name: string; command: string }, ran: str
       appendFileSync(ran, `${reason}\n`);
       resolve();
     });
-    hook.stdin.end(JSON.stringify({ session_id: "codex-thread-1", tool_name: step.tool_name, tool_use_id: "step-1", cwd: process.cwd(), tool_input: { command: step.command } }));
+    hook.stdin.end(JSON.stringify({ session_id: "codex-thread-1", tool_name: step.tool_name, tool_use_id: id, cwd: process.cwd(), tool_input: { command: step.command } }));
   });
 }
 
@@ -1224,7 +1224,14 @@ process.stdin.on("data", (chunk) => {
             stepConfirmed = resolve;
             out({ jsonrpc: "2.0", id: 400, method: "item/commandExecution/requestApproval", params: { threadId: "codex-thread-1", itemId: "step-1", command: step.command, cwd: process.cwd() } });
           });
-          void runFakeCodexStep(step, process.env.FAKE_CODEX_STEP_LOG!, step.escalated ? confirm : undefined).then(finishTurn);
+          const ran = process.env.FAKE_CODEX_STEP_LOG!;
+          void runFakeCodexStep(step, ran, step.escalated ? confirm : undefined).then(async () => {
+            for (const [index, aggregatedOutput] of (step.failsWith ?? []).entries()) {
+              notify("item/completed", { item: { id: `step-${index + 1}`, type: "commandExecution", command: step.command, status: "failed", exitCode: 1, aggregatedOutput } });
+              await runFakeCodexStep(step, ran, undefined, `step-${index + 2}`);
+            }
+            finishTurn();
+          });
         } else if (process.env.FAKE_CODEX_COMMAND_GATE) {
           void waitForGate(process.env.FAKE_CODEX_COMMAND_GATE, 10 * 60_000).then(() => finishTurn());
         } else {

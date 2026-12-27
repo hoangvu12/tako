@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -1080,7 +1080,8 @@ describe("PiDriver turns (fake CLI)", () => {
 
   it.each([
     [{ tool: "bash", input: { command: "git push" } }, { tool: "shell", summary: "git push", commandLine: "git push", command: { command: "git push", cwd: process.cwd() } }],
-    [{ tool: "write", input: { path: "src/app.ts", content: "x" } }, { tool: "edit", summary: "src/app.ts" }],
+    [{ tool: "write", input: { path: "src/app.ts", content: "x" } }, { tool: "edit", summary: "src/app.ts", input: { path: resolve("src/app.ts"), content: "x" } }],
+    [{ tool: "edit", input: { path: "~/notes.md" } }, { tool: "edit", summary: "~/notes.md" }],
     [{ tool: "deploy", input: { to: "live" } }, { tool: "deploy", summary: '{"to":"live"}' }],
   ])("asks about Pi's own step %j like any engine's, and passes the answer back", async (step, asked) => {
     const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-step-")), "dump.jsonl");

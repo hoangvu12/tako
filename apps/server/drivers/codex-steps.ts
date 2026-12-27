@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
 import { DATA_DIR } from "../config.ts";
 import { newId } from "../contracts.ts";
@@ -121,30 +121,54 @@ export async function codexStepHook(): Promise<CodexStepHook> {
   };
 }
 
-const changedFiles = (patch: string) => [...patch.matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm)].map(([, file]) => file).join(", ");
+/** Codex takes a file line with spaces around it too (codex-cli 0.180.0):
+ * https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/apply-patch/src/streaming_parser.rs */
+const changedFiles = (patch: string) => [...patch.matchAll(/^\s*\*\*\* (?:(?:Add|Update|Delete) File|Move to): ([^\n]+)/gm)].map(([, file]) => file!.trim());
+
+/** https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/tools/runtimes/unified_exec/launch.rs#L87 */
+const SANDBOX_REFUSAL = "Command denied by sandbox";
+
+export class AllowedSteps {
+  readonly #steps = new Map<string, string>();
+  readonly #refusedBySandbox = new Set<string>();
+
+  has(id: string): boolean { return this.#steps.has(id); }
+  allow(step: HookPayload): void { this.#steps.set(step.tool_use_id, sameStep(step)); }
+  ended(item: { id: string; aggregatedOutput?: unknown }): void {
+    const step = this.#steps.get(item.id);
+    if (step && String(item.aggregatedOutput).startsWith(SANDBOX_REFUSAL)) this.#refusedBySandbox.add(step);
+  }
+  takeRetryAfterSandboxRefusal(step: HookPayload): boolean { return this.#refusedBySandbox.delete(sameStep(step)); }
+}
+
+const sameStep = ({ tool_name, tool_input, cwd }: HookPayload): string => JSON.stringify([tool_name, tool_input.command, cwd]);
 
 export function answerStepsDuringTurn(codexThreadId: string, turn: {
-  asks: Map<string, CodexAsk>; allowed: Set<string>; waitMs: number; emit(event: StepEvent): void;
+  asks: Map<string, CodexAsk>; allowed: AllowedSteps; waitMs: number; emit(event: StepEvent): void;
 }): () => void {
-  const ask: AskStep = (step, hookGone) => new Promise((resolve) => {
+  const ask: AskStep = (step, hookGone) => new Promise((answer) => {
+    if (turn.allowed.takeRetryAfterSandboxRefusal(step)) {
+      turn.allowed.allow(step);
+      return answer({ allow: true });
+    }
     const requestId = newId();
     const finish = (behavior: "allow" | "deny" | "answer", message?: string, source: "user" | "timeout" | "system" = "user") => {
       if (!turn.asks.delete(requestId)) return;
       clearTimeout(timer);
-      if (behavior === "allow") turn.allowed.add(step.tool_use_id);
-      resolve(behavior === "allow" ? { allow: true } : { allow: false, reason: message?.trim() || STEP_REFUSED });
+      if (behavior === "allow") turn.allowed.allow(step);
+      answer(behavior === "allow" ? { allow: true } : { allow: false, reason: message?.trim() || STEP_REFUSED });
       turn.emit({ type: "request.resolved", requestId, behavior, source });
     };
     const timer = setTimeout(() => finish("deny", DENY_TIMEOUT_NOTE, "timeout"), turn.waitMs);
     timer.unref();
     hookGone.addEventListener("abort", () => finish("deny", undefined, "system"));
     turn.asks.set(requestId, finish);
-    const { command } = step.tool_input, patch = step.tool_name === "apply_patch";
+    const { command } = step.tool_input, patch = step.tool_name === "apply_patch", files = patch ? changedFiles(command) : [];
     turn.emit({
       type: "request.opened", requestId, requestType: "permission",
       tool: patch ? "edit" : "shell",
-      summary: patch ? changedFiles(command) || "edit" : command,
-      input: step.tool_input,
+      summary: patch ? files.join(", ") || "edit" : command,
+      input: patch && step.cwd ? { ...step.tool_input, changes: files.map((file) => ({ path: resolve(step.cwd!, file) })) } : step.tool_input,
       ...shellRequest(patch ? undefined : command, step.cwd),
     });
   });

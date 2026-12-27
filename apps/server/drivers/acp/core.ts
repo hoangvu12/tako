@@ -20,6 +20,7 @@ import { takesPluginCopies } from "../../app-skills/plugin-copies.ts";
 import { closedOrKilled, describeSpawnFailure, killCliTree, spawnCli } from "../../procs.ts";
 import { runAcpOneShot } from "./background-text.ts";
 import { observeBackground, waitForWake, wakesLater } from "./background-wait.ts";
+import { botIsIdle, helperRunning, helperUpdate, stopHelpers, waitForHelpers } from "./helper-sessions.ts";
 import { sanitizeAcpToolMessage } from "./tool-log.ts";
 import { createSystemHarnessStreamFilter, stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
 import {
@@ -57,7 +58,7 @@ import { supportsApprovalMode } from "../../../../packages/shared/approval-mode.
 import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../../packages/shared/ask-question.ts";
 
 import { appendNative } from "../native.ts";
-import { acpSessionOperationKey, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { safetyFloorOn } from "../../safety-floor-gate.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
+import { sessionAllowKeys, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { safetyFloorOn } from "../../safety-floor-gate.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
 import { openQuestionRequest, questionRequestFor, type AcpQuestionRequest } from "./question-requests.ts";
 import { commandSummary, toolDetailPreview } from "../../tool-summary.ts";
 import { namesDesktopTool } from "../../computers/device-control/desktop-tools.ts";
@@ -147,6 +148,8 @@ export interface AcpSupport {
   sessionScopedApproval?: boolean;
   /** The prompt can end while work the agent waits on runs, the agent then waking itself (Antigravity 1.5): the turn waits. */
   backgroundWakes?: boolean;
+  helpersOutliveReply?: boolean;
+  permissionToolCall?(toolCall: any): any;
   /** A turn the engine fails with JSON-RPC -32603 or a non-standard failing stop reason before any reply, step, tool
    * or question reached the person runs once more on a new process, unseen; a second failure shows as usual. */
   retryUntouchedFailureOnce?: boolean;
@@ -562,6 +565,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         current.acknowledge();
         current.stopQuietWatch?.();
         current.backgroundWait?.stop();
+        stopHelpers(current, session.acp);
         if (current.interruptTimer) clearTimeout(current.interruptTimer);
         for (const finish of current.asks.values()) finish("cancel", "system");
         session.acp.failAll(new Error("turn settled"));
@@ -719,7 +723,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               message: `${support.displayName} offered no "${want}" permission option: cancelling the request instead of guessing`,
             });
 
-          const toolCall = params.toolCall ?? {};
+          const toolCall = support.permissionToolCall?.(params.toolCall ?? {}) ?? params.toolCall ?? {};
           const isQuestion = String(toolCall.toolCallId ?? "").startsWith("interaction_");
           const { commandLine } = acpShellRequest(false, toolCall.rawInput, undefined);
           if (current.turnConfig.fullAuto && current.turn.approvalMode === undefined && !isQuestion && answersAlone(commandLine)) {
@@ -733,16 +737,16 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           }
           const stepKind = support.asksTwicePerToolCall ? current.stepKindByToolCallId.get(toolCall.toolCallId) : undefined;
           const kind = stepKind ?? String(toolCall.kind ?? "");
-          const editFolderQuestion = stepKind === "edit" && toolCall.kind === "other";
+          const folderOfStep = stepKind !== undefined && stepKind !== "execute" && toolCall.kind === "other";
           const allowed = optionFor("allow");
-          if (stepKind && allowed && (editFolderQuestion || current.allowedToolCallIds.has(toolCall.toolCallId))) {
+          if (stepKind && allowed && (folderOfStep || current.allowedToolCallIds.has(toolCall.toolCallId))) {
             return send({ jsonrpc: "2.0", id: msg.id, result: { outcome: { outcome: "selected", optionId: allowed } } });
           }
           const tool = kind === "execute" ? "shell" : kind === "edit" ? "edit" : kind || "tool";
           // Security: one allow_always on a tool-directory call_tool would pre-approve every tool on that server.
           const { rawSummary, sendKey, isDirectoryCall } = acpDirectoryPermission(toolCall, tool, current.directoryServers, isQuestion);
-          const operationKey = isQuestion || isDirectoryCall ? null : acpSessionOperationKey(toolCall);
-          if (operationKey && answersAlone(commandLine) && sessionAllows.get(threadId)?.has(operationKey)) {
+          const operationKeys = isQuestion || isDirectoryCall ? [] : sessionAllowKeys(toolCall, kind);
+          if (operationKeys.length && answersAlone(commandLine) && operationKeys.every((key) => sessionAllows.get(threadId)?.has(key))) {
             const allow = optionFor("allow");
             if (allow) {
               if (stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);
@@ -782,9 +786,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 ? named.length === 1 && typeof named[0].optionId === "string" ? named[0].optionId : null
                 : agentRemembers ?? optionFor(want);
             if (want === "allow" && optionId && stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);
-            if (forSession && !agentRemembers && optionId && operationKey) {
+            if (forSession && !agentRemembers && optionId) {
               const remembered = sessionAllows.get(threadId) ?? new Set<string>();
-              remembered.add(operationKey);
+              for (const key of operationKeys) remembered.add(key);
               sessionAllows.set(threadId, remembered);
             }
             if (behavior !== "cancel" && !optionId) {
@@ -836,8 +840,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
 
         const handleNotification = (msg: any) => {
           // Vendor side-channels (grok's `_x.ai/*`) are only teed to the native log.
-          if (msg.method !== "session/update") return;
-          const p = msg.params ?? {};
+          const ofHelper = support.helpersOutliveReply ? helperUpdate(session.current, msg) : undefined;
+          if (msg.method !== "session/update" && !ofHelper) return;
+          const p = ofHelper ? { update: ofHelper } : msg.params ?? {};
           if (p._meta?.isReplay === true) return;
           const current = session.current;
           if (support.modelVariants && p.update?.sessionUpdate === "config_option_update") {
@@ -934,6 +939,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           const progress = acpToolProgress(u);
           for (const live of [progress, acpToolOutput(u)]) if (live) emit({ ...base(threadId, current.turnId), ...live });
           if (support.backgroundWakes) observeBackground(current, u, progress);
+          else current.backgroundWait?.observe(u.sessionUpdate);
         };
 
         const session: AcpSession = {
@@ -1169,6 +1175,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           runningTools: new Set(),
           stepKindByToolCallId: new Map(),
           allowedToolCallIds: new Set(),
+          helperStateBySessionId: new Map(),
           unkeyedToolIds: [],
           endedToolIds: new Set(),
           lookupTools: new Set(),
@@ -1561,6 +1568,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               throw Object.assign(new Error(`${support.displayName}'s free model ${freeModel} stopped: ${said}`), { acpFirstReplyStall: true, acpFreeFailure: freeFailure(said) });
             }
             const settleEnded = () => settle(threadId, session, true, null);
+            if (reason === "end_turn" && !state.stopped && waitForHelpers(current, () => botIsIdle(session.acp, sessionId), settleEnded)) return;
             if (reason === "end_turn") { if (!support.backgroundWakes || state.stopped || !waitForWake(current, (live) => emit({ ...base(threadId, turnId), ...live }), settleEnded)) settleEnded(); }
             else if (reason === "cancelled" || state.stopped) settle(threadId, session, true, "cancelled");
             else if (reason !== "max_tokens" && reason !== "max_turn_requests" && reason !== "refusal" && retriedQuietly(`stop_${String(reason ?? "none").slice(0, 30)}`)) return;
@@ -1808,7 +1816,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           },
           sendTurn,
           interruptTurn: async (threadId) => active.get(threadId)?.interrupt(),
-          ...(support.backgroundWakes ? { backgroundRunning: (threadId: string) => { const current = sessions.get(threadId)?.current; return current != null && wakesLater(current); } } : {}),
+          ...(support.backgroundWakes || support.helpersOutliveReply ? { backgroundRunning: (threadId: string) => { const current = sessions.get(threadId)?.current; return current != null && (helperRunning(current) || wakesLater(current)); } } : {}),
           respondToRequest: async (threadId, requestId, decision) => {
             const turn = active.get(threadId);
             const finish = turn?.asks.get(requestId);

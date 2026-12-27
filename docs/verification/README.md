@@ -71,6 +71,7 @@ Use only mapped, tested commands:
 - [Gmail draft creation, send approval and revision](gmail-drafts.md)
 - [Purchases and email review](purchases.md)
 - [The second AI on Auto](second-ai.md)
+- [Real engines with a fake model](real-engines.md)
 - [Exact command allowlist UI and saved rules](command-allowlist.md)
 - [The safety floor: a never-list no grant can allow](safety-floor.md)
 - [Peer approval denial, expiry, and cancellation](peer-approvals.md)
