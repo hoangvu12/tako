@@ -67,6 +67,11 @@ describe("the purchase card", () => {
     for (const part of ["Order at Acme Kitchen", "2 ×", "Electric kettle", "Shipping", "$5.00", "Visa •••• 4242", "1 Main St, Springfield", "Arrives Fri, Nov 21", "Bought without asking first, as you said"]) expect(container.textContent).toContain(part);
   });
 
+  it("says Confirmed, not Bought, until the purchase is known to have gone through", () => {
+    act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "allow" }) })));
+    expect(container.textContent).toBe("Acme KitchenConfirmed · $85.00");
+  });
+
   it("says that nothing was bought after a no and when nobody answered in time", () => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ purchase, answered: "deny" }) })));
     expect(container.textContent).toBe("Acme KitchenCancelled, nothing was bought");
@@ -160,6 +165,10 @@ describe("an email that waits in the conversation", () => {
     expect(button("Send email")).toBeDefined();
     draw(waiting({ email: undefined, subtitle: "body: Hello; tracking: on", answered: "allow", sendResult: { state: "unknown" } }));
     expect(container.textContent).toContain("Not sure it was sent. Check Email");
+    draw(waiting({ email: undefined, subtitle: "body: Hello; tracking: on", answered: "deny" }));
+    expect(container.textContent).not.toContain("body: Hello; tracking: on");
+    act(() => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    expect(container.textContent).toContain("body: Hello; tracking: on");
   });
 
   it("reads as no longer available once its email is gone", () => {

@@ -19,7 +19,7 @@ import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { EventRow } from "./EventRow";
 import { ServiceTile } from "./ServiceIcon";
-import { openConnectApps } from "./connect-apps/open";
+import { MCP_SERVERS_ID, openConnectApps } from "./connect-apps/open";
 import { Icon } from "./Icon";
 import { LoaderCircle } from "../icons";
 import { ConnectorCardWindow } from "./ConnectorCardWindow";
@@ -119,7 +119,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   if (gone) return null;
 
-  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" }, elsewhere ?? undefined);
+  const openApp = () => openConnectApps({ kind: "detail", id: isMcp ? MCP_SERVERS_ID : connector.slug, forBot: connector.status !== "connected" }, elsewhere ?? undefined);
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 

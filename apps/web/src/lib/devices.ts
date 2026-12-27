@@ -25,11 +25,13 @@ export function useDevices(): DevicesView | null {
 }
 
 /** Which device this is stays the same while the app is open, so it is asked once. */
-export function useThisDeviceId(): string | undefined {
+export function useThisDevice(): WireDevice | undefined {
   const view = useSyncExternalStore(subscribe, read, read);
   useEffect(() => { if (!read()) ask(); }, []);
-  return view?.devices.find(({ self }) => self)?.id;
+  return view?.devices.find(({ self }) => self);
 }
+
+export const useThisDeviceId = (): string | undefined => useThisDevice()?.id;
 
 export const hasWatchableScreen = (device: WireDevice): boolean => device.platform === "win32";
 

@@ -83,9 +83,10 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
   {
     id: "app-left", title: "Sent or deleted through a connected app without a card first",
     messages: () => chat("left", "Tell the launch channel, then delete the old plan.", [
-      { title: "Approval needed", tool: "slack/send_channel_message", actionKind: "app-send", answered: "allow", autoApplied: true, appAction: { app: "Slack", action: "Send channel message", target: "#launch" },
-        subtitle: JSON.stringify({ channel: "#launch", workspace: "Acme", text: "Heads up: the kettle shipment lands Friday after 2pm." }) },
-      { title: "Approval needed", tool: "notion/delete_page", actionKind: "app-delete", answered: "allow", autoApplied: true, appAction: { app: "Notion", action: "Delete page", target: "Old launch plan" },
+      { title: "Approval needed", tool: "slack/slack_post_message", actionKind: "message", answered: "allow", autoApplied: true, sendResult: { state: "sent" }, appAction: { app: "Slack", action: "Post message", target: "#launch" },
+        messageReview: { app: "Slack", to: "#launch", account: "Harrow Studio", text: "Heads up: the kettle shipment lands Friday after 2pm." },
+        subtitle: JSON.stringify({ channel: "#launch", text: "Heads up: the kettle shipment lands Friday after 2pm." }) },
+      { title: "Approval needed", tool: "notion/delete_page", actionKind: "app-delete", answered: "allow", autoApplied: true, sendResult: { state: "sent" }, appAction: { app: "Notion", action: "Delete page", target: "Old launch plan" },
         subtitle: JSON.stringify({ page: "Old launch plan" }) },
     ]),
   },
@@ -110,6 +111,8 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
     id: "step", title: "A command, file change or web step that asked: allowed once, denied, ran out",
     messages: () => chat("step", "Run the payouts tests.", [
       command({ answered: "allow" }),
+      command({ answered: "allow", allowedFor: "always" }),
+      command({ answered: "allow", allowedFor: "session" }),
       command({ answered: "deny" }),
       command({ answered: "deny", dismissed: true, expired: true }),
       { title: "Desk PC", subtitle: "git pull --ff-only", tool: RUN_COMMAND_TOOL, answered: "allow", commandAllowlist: { command: "git pull --ff-only", cwd: "C:\\Users\\alex\\projects\\payouts", providerInstanceId: "claude" } },
@@ -119,7 +122,11 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
   },
   {
     id: "app-step", title: "A step in a connected app that asked: allowed once, denied",
-    messages: () => chat("app-step", "Write the launch plan into Notion.", [notion({ answered: "allow" }), notion({ answered: "deny" })]),
+    messages: () => chat("app-step", "Write the launch plan into Notion.", [
+      notion({ answered: "allow" }), notion({ answered: "deny" }), notion({ answered: "unavailable", dismissed: true, expired: true }),
+      notion({ answered: "allow", actionKind: "app-delete", appAction: { app: "Notion", action: "Delete page", target: "Launch plan" }, sendResult: { state: "sent" } }),
+      notion({ answered: "allow", actionKind: "app-delete", appAction: { app: "Notion", action: "Delete page", target: "Launch plan" }, sendResult: { state: "failed" } }),
+    ]),
   },
   {
     id: "computer", title: "May the bot use your computer: for this chat, always, denied",
@@ -135,8 +142,18 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
     ]),
   },
   {
+    id: "proposals", title: "Asking cards that were full cards after the answer: routine, skill, profile, bot, tool server",
+    messages: () => chat("proposals", "Never mind all of that.", [
+      { ...routine({ answered: "deny", dismissed: false }), routineRequest: { ...routine({}).routineRequest!, suggested: undefined }, subtitle: "Morning launch brief\nEvery weekday at 9:00 AM" },
+      { tool: "stage_skill", answered: "deny", subtitle: "Update skill launch-checklist", skillRequest: { version: 1, requestId: "s", botId: NOVA.id, threadId: "t", stagedId: "st", action: "update", name: "launch-checklist", gist: "", warnings: [], createdAt: 1 } },
+      { tool: "update_profile", answered: "deny", subtitle: "Title: Launch lead", profileRequest: { version: 1, requestId: "p", botId: NOVA.id, threadId: "t", targetBotId: NOVA.id, targetName: "Nova", createdAt: 1, reason: "", changes: { title: "Launch lead" }, before: { title: "" }, expectedRevision: "r" } },
+      { tool: "delete_bot", title: "Delete Draft helper", answered: "deny", subtitle: "Draft helper and its chats would be deleted.", teamSetupRequest: { version: 1, requestId: "d", botId: NOVA.id, threadId: "t", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], deletion: { botId: "old", name: "Draft helper", expectedRevision: "r" } } as never },
+      { tool: "add_mcp_server", title: "Add Linear", answered: "allow", subtitle: "https://mcp.linear.app/sse", mcpRequest: {} as never },
+    ]),
+  },
+  {
     id: "routine", title: "A suggested routine: added, dismissed",
-    messages: () => chat("routine", "Thanks, that helped.", [routine({ answered: "allow" }), routine({ answered: "deny" })]),
+    messages: () => chat("routine", "Thanks, that helped.", [routine({ answered: "allow" }), routine({ answered: "deny" }), routine({ answered: "unavailable" })]),
   },
 ];
 

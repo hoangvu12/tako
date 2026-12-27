@@ -4,7 +4,9 @@ import { cardKind, type ToolKind } from "../../../../packages/shared/kinds-of";
 import { Check, FileText, Globe, Send, ShieldCheck, SquareTerminal } from "../icons";
 import { outboundApp, outboundCalls, outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
-import { t } from "@/lib/i18n";
+import { useThisDevice } from "@/lib/devices";
+import { t, tFromServer } from "@/lib/i18n";
+import { useOtherDevice } from "@/lib/other-device";
 import type { LocaleKey } from "@/locales";
 import type { OptionCardData } from "@/state/store";
 import { CardSettledRow, type AskSettledTone } from "./AskCard";
@@ -26,7 +28,12 @@ interface Bar {
 
 const firstLineOf = (text: string): string => text.trim().split("\n", 1)[0] ?? "";
 
-const folderOf = (path: string): string => path.replace(/[\\/]+$/u, "").split(/[\\/]/u).at(-1) ?? "";
+const CHAT_FOLDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+function folderOf(path: string): string {
+  const name = path.replace(/[\\/]+$/u, "").split(/[\\/]/u).at(-1) ?? "";
+  return CHAT_FOLDER.test(name) ? "" : name;
+}
 
 function Exact({ text }: { text: string }) {
   return (
@@ -69,7 +76,7 @@ function Asked({ text }: { text: string }) {
   );
 }
 
-function Unasked({ words }: { words: string }) {
+export function Unasked({ words }: { words: string }) {
   return (
     <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-[18px]">
       <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
@@ -82,22 +89,31 @@ function AppLogo({ logo }: { logo: NonNullable<ReturnType<typeof appLogo>> }) {
   return <img src={logo.src} alt="" draggable={false} width={logo.padded ? 14 : 22} height={logo.padded ? 14 : 22} className="max-w-none shrink-0 object-contain" />;
 }
 
+function whatHappened(card: OptionCardData, app: string, left: "sent" | "deleted" | undefined): Bar["did"] {
+  const state = card.sendResult?.state;
+  if (state === "sent") return left ? { words: t(left === "sent" ? "emailReview.sent" : "chat.bar.deleted"), tone: "done" } : undefined;
+  if (state === "failed") return { words: t(left === "sent" ? "emailReview.failed" : "chat.bar.didNotWork"), tone: "failed" };
+  if (state === "unknown") return { words: t(left === "sent" ? "emailReview.unknown" : "chat.bar.checkApp", { app }), tone: "failed" };
+  return undefined;
+}
+
 function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
   const { app, domain, action, target } = card.appAction!;
   const logo = appLogo(app);
-  const left = kind === "app-send" || kind === "app-delete" ? kind : undefined;
+  const left = kind === "app-send" || kind === "message" ? "sent" : kind === "app-delete" ? "deleted" : undefined;
   const named = target ? t("chat.bar.actionOn", { action, target }) : action;
+  const did = allowed ? whatHappened(card, app, left) : undefined, done = did?.tone === "done";
   return {
     icon: logo ? <AppLogo logo={logo} /> : <ServiceTile size={20} card={{ label: app, domain: domain ?? null, padded: true }} />,
     label: app,
-    what: left && allowed ? target ?? action : named,
-    ...(left && allowed ? { did: { words: t(left === "app-send" ? "emailReview.sent" : "chat.bar.deleted"), tone: "done" as const } } : {}),
-    title: left && allowed && target ? target : action,
+    what: done ? target ?? action : named,
+    ...(did ? { did } : {}),
+    title: done && target ? target : action,
     detail: (
       <>
-        {left && allowed && target && <p>{action}</p>}
-        <Asked text={card.subtitle} />
-        {left && card.autoApplied && <Unasked words={t(left === "app-send" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
+        {done && target && <p>{action}</p>}
+        <Asked text={card.script?.first ?? card.subtitle} />
+        {done && card.autoApplied && <Unasked words={t(left === "sent" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
       </>
     ),
   };
@@ -124,17 +140,18 @@ const STEP_TITLE: Partial<Record<string, LocaleKey>> = {
   delete: "approval.tool.deleteFile", WebFetch: "approval.tool.fetchWebPage", fetch: "approval.tool.fetchWebPage", WebSearch: "approval.tool.searchWeb",
 };
 
-function stepBar(card: OptionCardData, kind: ToolKind, botName: string): Bar {
+function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: string): Bar {
   const text = card.subtitle ?? "";
   if (card.computer) {
+    const said = { name: botName, computer: card.computer.name }, used = card.answered === "allow" && !card.expired;
     return {
       icon: <Icon name="display" size={12} />, label: card.computer.name, what: t("chat.bar.usesThisComputer", { name: botName }),
-      title: t("chat.bar.usesComputer", { name: botName, computer: card.computer.name }), detail: t("chat.bar.usesComputerDetail", { name: botName }),
+      title: t(used ? "chat.bar.usesComputer" : "approval.computer.line", said), detail: t(used ? "chat.bar.usesComputerDetail" : "chat.bar.computerNotUsed", said),
     };
   }
   if (kind === "command" || kind === "remote-command") {
     const command = card.commandAllowlist?.command ?? text;
-    const folder = card.commandAllowlist?.cwd ? folderOf(card.commandAllowlist.cwd) : "", computer = card.tool === RUN_COMMAND_TOOL ? card.title : "";
+    const folder = card.commandAllowlist?.cwd ? folderOf(card.commandAllowlist.cwd) : "", computer = card.tool === RUN_COMMAND_TOOL ? card.title : here;
     const where = folder && computer ? t("chat.bar.inFolderOn", { folder, computer }) : folder ? t("chat.bar.inFolder", { folder }) : computer ? t("chat.bar.onComputer", { computer }) : "";
     return { icon: <SquareTerminal size={12} />, label: t("chat.bar.command"), what: firstLineOf(command), title: t("approval.tool.runCommand"), detail: <>{where && <p>{where}</p>}<Exact text={command} /></> };
   }
@@ -147,19 +164,41 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string): Bar {
   return { icon: <ShieldCheck size={12} />, label: t(own ? "chat.bar.action" : "chat.bar.tool"), what, title: what, detail: text.trim() ? <Exact text={text} /> : undefined };
 }
 
-export function AnsweredBar({ card, botName }: { card: OptionCardData; botName: string }) {
+const ALLOWED_FOR = { always: "chat.bar.alwaysAllowed", session: "chat.bar.allowedSession", task: "chat.bar.allowedTask" } as const;
+
+function proposalBar(card: OptionCardData): Bar {
+  const text = card.subtitle ?? "", held = tFromServer(card.heldCode, card.held);
+  const detail = text.trim() || held ? <>{text.trim() && <Exact text={text} />}{held && <p className="mt-2 text-[13px] leading-[18px] text-warning">{held}</p>}</> : undefined;
+  const routine = card.routineRequest?.operation, deleted = card.teamSetupRequest?.deletion;
+  const [icon, label, name] = routine ? [<Icon name="clock" size={12} />, t("side.tab.routine"), routine.action === "create" ? routine.routine.name : ""]
+    : card.skillRequest ? [<ShieldCheck size={12} />, t("composer.command.skillTag"), card.skillRequest.name]
+    : card.profileRequest ? [<ShieldCheck size={12} />, t("settings.profile.title"), card.profileRequest.targetName]
+    : card.modelRequest ? [<ShieldCheck size={12} />, t("settings.title"), card.modelRequest.targetName]
+    : card.mcpRequest ? [<ShieldCheck size={12} />, t("connectApps.mcpServer"), card.title]
+    : [<ShieldCheck size={12} />, t("botPanel.section.bot"), deleted?.name ?? card.title];
+  const what = name || firstLineOf(text) || card.title;
+  return { icon, label, what, title: what, detail };
+}
+
+const isProposal = (card: OptionCardData): boolean =>
+  Boolean(card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || card.teamSetupRequest || card.mcpRequest);
+
+export function AnsweredBar({ card, botName, allowedWords }: { card: OptionCardData; botName: string; allowedWords?: string }) {
   const expired = card.expired === true;
   const allowed = card.answered === "allow" && !expired;
-  const kind = cardKind(card);
-  const bar = card.appAction ? appBar(card, kind, allowed) : card.outboundRequest ? sendBar(card, allowed) : stepBar(card, kind, botName);
+  const kind = cardKind(card), proposal = isProposal(card);
+  const elsewhere = useOtherDevice(), here = useThisDevice();
+  const bar = proposal ? proposalBar(card) : card.appAction ? appBar(card, kind, allowed) : card.outboundRequest ? sendBar(card, allowed) : stepBar(card, kind, botName, elsewhere?.name ?? here?.name ?? "");
   const answered = bar.did?.words ?? (expired ? t("chat.bar.expired")
-    : !allowed ? t("approval.status.denied")
+    : !allowed ? t(proposal ? "approval.status.cancelled" : "approval.status.denied")
     : card.computer ? t(card.computer.answer === "always" ? "chat.bar.alwaysAllowed" : "chat.bar.allowedChat")
-    : card.script ? t("approval.status.allowed") : t("chat.bar.allowedOnce"));
+    : card.allowedFor ? t(ALLOWED_FOR[card.allowedFor])
+    : allowedWords ?? (card.script || proposal ? t("approval.status.allowed") : t("chat.bar.allowedOnce")));
+  const tone = bar.did?.tone ?? (allowed ? "done" : expired ? "expired" : "closed");
   const via = card.answeredBy?.via;
   const how = via ? t(via === "call" ? "approval.status.byVoice" : "approval.status.byReaction") : "";
   return (
-    <CardSettledRow icon={bar.icon} label={bar.label} tone={bar.did?.tone ?? (allowed ? "done" : expired ? "expired" : "closed")} ariaLabel={`${bar.label}: ${answered}`}
+    <CardSettledRow key={tone} icon={bar.icon} label={bar.label} tone={tone} ariaLabel={`${bar.label}: ${answered}`}
       summary={[answered, bar.what, how].filter(Boolean).join(" · ")} title={bar.title} detail={bar.detail} />
   );
 }

@@ -247,7 +247,18 @@ describe("what waits for the person", () => {
     expect(text(await no.call("notes", "delete_note"))).toContain("said no");
     const nobody = world({ person: () => null });
     expect(text(await nobody.call("notes", "delete_note"))).toContain("nobody answered");
+    expect(nobody.rows[0]!.card).toMatchObject({ answered: "unavailable", expired: true });
+    expect(no.rows[0]!.card).not.toHaveProperty("expired");
     expect([...no.ran(), ...nobody.ran()]).toEqual([]);
+  });
+
+  it("a change the person allowed says on its card whether the app did it", async () => {
+    const done = world();
+    expect(await done.call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: true });
+    expect(done.rows[0]!.card).toMatchObject({ sendResult: { state: "sent" } });
+    const refused = world({ answer: () => ({ ok: false, why: "not-allowed", message: "no", status: 403 }) });
+    expect(await refused.call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: false });
+    expect(refused.rows[0]!.card).toMatchObject({ sendResult: { state: "failed" } });
   });
 
   it("at Full access a change runs, a delete leaves an answered record of itself in the chat, and a raw call that isn't a read still asks", async () => {
@@ -256,7 +267,7 @@ describe("what waits for the person", () => {
     expect(await call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
     expect(cards).toEqual([]);
     expect(await call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: true });
-    expect(cards.splice(0)).toEqual([expect.objectContaining({ tool: "notes/delete_note", actionKind: "app-delete", appAction: expect.objectContaining({ app: "Notes" }), subtitle: expect.stringContaining("n1"), options: [], answered: "allow", autoApplied: true })]);
+    expect(cards.splice(0)).toEqual([expect.objectContaining({ tool: "notes/delete_note", actionKind: "app-delete", appAction: expect.objectContaining({ app: "Notes" }), subtitle: expect.stringContaining("n1"), options: [], answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]);
     expect(await call("notes", "custom_api_call", RAW_POST)).toMatchObject({ ok: false });
     expect(await call("notes", "custom_api_call", { path: "/v1/things" })).toMatchObject({ ok: false });
     expect(cards.map((card) => card.appAction)).toEqual([{ app: "Notes", action: "Make a change", target: "/v1/things" }, expect.objectContaining({ app: "Notes" })]);
@@ -336,6 +347,12 @@ describe("what waits for the person", () => {
     const asks = world({ person: () => "deny" });
     expect(await asks.call("slack", "send_channel_message", { text: "one" })).toMatchObject({ ok: false });
     expect(asks.cards.map((card) => card.title)).toEqual(["Send on your behalf?"]);
+  });
+
+  it("a message that goes out at Full access without asking leaves an answered record of itself in the chat", async () => {
+    const { call, cards } = world({ full: true });
+    expect(await call("slack", "slack_post_message", { channel: "launch", text: "Kettles land Friday." })).toMatchObject({ ok: true });
+    expect(cards).toEqual([expect.objectContaining({ tool: "slack/slack_post_message", actionKind: "message", subtitle: expect.stringContaining("Kettles land Friday."), options: [], answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]);
   });
 
   it("a message the person said no to is refused the second time without asking", async () => {

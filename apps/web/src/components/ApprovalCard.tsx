@@ -1,4 +1,4 @@
-import { Check, ShieldCheck, X } from "../icons";
+import { ShieldCheck } from "../icons";
 import type { Bot, Message, OptionCardData } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
@@ -161,7 +161,7 @@ const canBeUndone = ({ did, undo }: SkillsChange) => did in SKILLS_LINE && undo.
 function skillsLine({ did, skills, bots }: SkillsChange): EventLine {
   const counted = skills.length > SKILLS_NAMED;
   const which = counted ? t("chat.line.skillsCounted", { count: skills.length }) : skills.length > 1 ? t("chat.line.skillsNamed", { names: listOf(skills) }) : t("chat.line.skillNamed", { name: skills[0]! });
-  const line = quiet(glyph("skills"), t(SKILLS_LINE[did], { skills: which }), counted ? listOf(skills) : undefined);
+  const line = quiet(glyph("code"), t(SKILLS_LINE[did], { skills: which }), counted ? listOf(skills) : undefined);
   return forBot(line, bots?.length ? { name: listOf(bots) } : undefined);
 }
 
@@ -181,7 +181,7 @@ export function appliedLines(card: OptionCardData): EventLine[] {
   const skill = card.skillRequest;
   if (skill) {
     const key = skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
-    return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
+    return [{ ...quiet(glyph("code"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
   if (card.skillsChange) return canBeUndone(card.skillsChange) ? [skillsLine(card.skillsChange)] : [];
   const setup = card.teamSetupRequest;
@@ -237,7 +237,7 @@ export function SettledChangeEvent({ message, threadId }: { message: Message; th
   if (!showsSettledChange(card)) return null;
   const change = settledSettings(card);
   const settled = { threadId, requestId: card.requestId!, undone: card.undone === true };
-  if (change) return card.autoApplied ? <SettingsChangedLine change={change} {...settled} /> : <SettingsAnsweredBar change={change} {...settled} answer="allowed" />;
+  if (change) return card.autoApplied ? <SettingsChangedLine change={change} {...settled} /> : <SettingsAnsweredBar change={change} {...settled} answer={card.allowedFor === "always" ? "always" : "allowed"} />;
   if (card.teamSetupRequest?.deletion) return <DeletedBotBar name={card.teamSetupRequest.deletion.name} />;
   return <AppliedChangeLine card={card} threadId={threadId} />;
 }
@@ -279,11 +279,16 @@ export function ApprovalCard({
   if (!card) return null;
   if (showsReviewRecord(card)) return card.scriptList && card.script ? <ScriptRecord card={card} items={card.scriptList.items} script={card.script} name={bot?.name ?? t("approval.someone")} /> : isDraftCard(card) ? <DraftRecord card={card} /> : card.purchase ? <PurchaseRecord card={card} /> : <ReviewRecord card={card} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
+  if (card.deletedBot) return <DeletedBotBar name={card.deletedBot.name} />;
   if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;
   const settled = card.answered;
   const expired = card.expired === true || staleRoutineCard(card);
-  const via = card.answeredBy?.via;
-  const byVoice = via ? <span className="text-ink-tertiary">· {t(via === "call" ? "approval.status.byVoice" : "approval.status.byReaction")}</span> : null;
+  if (settled || expired) {
+    return card.settingsChange
+      ? <SettingsAnsweredBar change={card.settingsChange} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} answer={expired ? "expired" : settled !== "allow" ? "denied" : card.allowedFor === "always" ? "always" : "allowed"} />
+      : <AnsweredBar card={expired ? { ...card, expired: true } : card} botName={bot?.name ?? t("approval.someone")}
+          allowedWords={card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || titledCard(card) ? approvalCardOutcome(card) : undefined} />;
+  }
   const isRoutineRequest = Boolean(card.routineRequest);
   const isSkillRequest = Boolean(card.skillRequest);
   const isProfileRequest = Boolean(card.profileRequest);
@@ -291,7 +296,6 @@ export function ApprovalCard({
   const routineAction = card.routineRequest?.operation.action;
   const skillAction = card.skillRequest?.action;
   const heldNote = tFromServer(card.heldCode, card.held);
-  const outcome = approvalCardOutcome(card);
   const outbound = outboundSummary(card);
   const displayTool = isRoutineRequest
     ? routineAction === "create" ? "schedule_routine" : "manage_routine"
@@ -310,11 +314,6 @@ export function ApprovalCard({
     : undefined;
 
   if (!isRoutineRequest && !isSkillRequest && !isProfileRequest && !titled && !card.modelRequest) {
-    if (settled || expired) {
-      return card.settingsChange
-        ? <SettingsAnsweredBar change={card.settingsChange} threadId={threadId} requestId={card.requestId!} undone={card.undone === true} answer={expired ? "expired" : settled === "allow" ? "allowed" : "denied"} />
-        : <AnsweredBar card={card} botName={bot?.name ?? t("approval.someone")} />;
-    }
     const ask = yourComputerAsk(card, bot?.name ?? t("approval.someone"));
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
     const header = appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound ? outbound.headline
@@ -327,8 +326,8 @@ export function ApprovalCard({
 
   return (
     <div
-      data-tour={settled || expired ? undefined : "approval"}
-      className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-4 pt-3.5", ASK_CARD_RING, ASK_CARD_LIFT, (settled || expired) && "opacity-70")}
+      data-tour="approval"
+      className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-4 pt-3.5", ASK_CARD_RING, ASK_CARD_LIFT)}
     >
       <div className="flex items-baseline justify-between gap-3">
         <div className="text-[15px] font-semibold text-ink">
@@ -368,19 +367,10 @@ export function ApprovalCard({
       )}
 
       <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ink-secondary">
-        {outcome ? (
-          <>
-            {settled === "allow" && !expired ? <Check size={14} className="text-success" /> : <X size={14} />} {outcome}
-            {byVoice}
-          </>
-        ) : (
-          <>
-            <ShieldCheck size={14} className="text-accent" />
-            {isRoutineRequest || isSkillRequest || isProfileRequest || card.modelRequest || titled
-              ? t("approval.status.waitingConfirmation")
-              : t("approval.status.waitingAnswer")}
-          </>
-        )}
+        <ShieldCheck size={14} className="text-accent" />
+        {isRoutineRequest || isSkillRequest || isProfileRequest || card.modelRequest || titled
+          ? t("approval.status.waitingConfirmation")
+          : t("approval.status.waitingAnswer")}
       </div>
     </div>
   );

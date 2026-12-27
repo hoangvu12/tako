@@ -51,6 +51,8 @@ it("shows what a suggested routine does and when, and answers with Add and Dismi
 it("leaves a bar once it is added or dismissed, which opens to what it does", () => {
   show(suggestion({ answered: "deny" }));
   expect(host.textContent).toBe("Suggested routineDismissed · Monday price check");
+  show(suggestion({ answered: "unavailable" }));
+  expect(host.textContent).toBe("Suggested routineAdded · Monday price check");
   show(suggestion({ answered: "allow" }));
   expect(host.textContent).toBe("Suggested routineAdded · Monday price check");
   act(() => host.querySelector("button")!.click());

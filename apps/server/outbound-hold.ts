@@ -23,7 +23,7 @@ import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
-export const OUTBOUND_HOLD_MS = 9 * 60_000;
+export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 * 60_000;
 
 export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "outbound" | "emailReview" | "avatarUrl" | "notifications">;
 
@@ -150,7 +150,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     if (answer === "timeout" || answer === "replied") {
       const stale = store.messagesFor(threadId).find((message) => message.id === card.id);
       if (stale?.card && !stale.card.answered) {
-        store.patchMessage(threadId, stale.id, { card: { ...stale.card, answered: "unavailable", dismissed: true } });
+        store.patchMessage(threadId, stale.id, { card: { ...stale.card, answered: "unavailable", dismissed: true, ...(answer === "timeout" ? { expired: true } : {}) } });
       }
     }
     const what = input.title === PURCHASE_TITLE ? "buy this" : "send this";
@@ -277,7 +277,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   };
 }
 
-export type OwnEmailAnswer = { ok: true } | { ok: false; text: string; waits?: true };
+export type OwnEmailAnswer = { ok: true; asked: boolean } | { ok: false; text: string; waits?: true };
 
 export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
   const { bot, active, mail, holdForScriptEnd, ...rest } = input;
@@ -290,5 +290,5 @@ export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHol
   } catch (error) {
     return { ok: false, text: error instanceof Error ? error.message : String(error) };
   }
-  return { ok: true };
+  return { ok: true, asked: Boolean(answer.approvedCardId) };
 }

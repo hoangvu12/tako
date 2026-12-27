@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
 import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import type { AppListing } from "../../../packages/shared/connected-apps.ts";
+import { messageReviewOf } from "../../../packages/shared/message-review.ts";
 import type { ScriptWords } from "../../../packages/shared/script-list.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { appActionCard, toolCallFacts } from "../mcp-tool-hints.ts";
@@ -26,7 +27,7 @@ export interface ChangeCardDeps {
   decide(row: Omit<DecisionRow, "at">): void;
 }
 
-export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords; stopped?: StepCard }) => Promise<string | null>;
+export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords; stopped?: StepCard; shown?(cardId: string): void }) => Promise<string | null>;
 
 function shownInput(call: AppCall, language: string | undefined): string {
   const text = redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1));
@@ -45,16 +46,16 @@ export type RecordUnasked = (input: { threadId: string; call: AppCall; app: AppL
 
 export function createUnaskedRecord({ store, language }: Pick<ChangeCardDeps, "store" | "language">): RecordUnasked {
   return ({ threadId, call, app }) => {
-    const spoken = language(threadId);
+    const spoken = language(threadId), messageReview = messageReviewOf([call]);
     store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(messageReview ? { messageReview } : {}) },
     });
   };
 }
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
-  return async ({ bot, threadId, call, app, active, script, stopped }) => {
+  return async ({ bot, threadId, call, app, active, script, stopped, shown: cardShown }) => {
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
     const spoken = language(threadId);
     const first = shownInput(call, spoken), subtitle = `${first}${script ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
@@ -62,6 +63,7 @@ export function createChangeCard({ store, requests, holdMs, language, notify, de
       role: "bot", kind: "options",
       card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held } : {}) },
     });
+    cardShown?.(card.id);
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };
     if (!stopped?.logged) decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });
     if (store.taskByThread(bot.id, threadId)?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
@@ -75,7 +77,7 @@ export function createChangeCard({ store, requests, holdMs, language, notify, de
       if (shown?.card?.send) store.patchMessage(threadId, card.id, { card: { ...shown.card, send: { ...shown.card.send, declined: true } } });
       return "The person said no to this. Don't try it again; ask what they would like instead.";
     }
-    if (shown?.card && !shown.card.answered) store.patchMessage(threadId, card.id, { card: { ...shown.card, answered: "unavailable", dismissed: true } });
+    if (shown?.card && !shown.card.answered) store.patchMessage(threadId, card.id, { card: { ...shown.card, answered: "unavailable", dismissed: true, ...(answer === "replied" ? {} : { expired: true }) } });
     return answer === "replied"
       ? "Not done: the person wrote in the chat instead of answering the card. Do what their message says."
       : "Not done: nobody answered the approval card in time. Ask the person before trying again.";

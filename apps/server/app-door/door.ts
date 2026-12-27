@@ -201,7 +201,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
-  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string; waits?: true; asked?: true }> {
+  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string; waits?: true; asked?: true; changeCard?: string }> {
     const full = deps.fullAccess(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
     const decide = () => deps.decideStep(bot, turn.threadId, step);
@@ -224,10 +224,11 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (decided.outcome === "refused") return { text: decided.text };
     if (decided.outcome === "go") return {};
     const stopped = decided.outcome === "card" ? decided : undefined;
-    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, ...(turn.script && repeats ? { script: turn.script.words } : {}) });
+    let changeCard: string | undefined;
+    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(turn.script && repeats ? { script: turn.script.words } : {}) });
     const refused = await (turn.script ? turn.script.askOnce(onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());
     if (!refused) stopped?.allowed();
-    return refused ? { text: refused } : { asked: true };
+    return refused ? { text: refused } : { asked: true, ...(changeCard ? { changeCard } : {}) };
   }
 
   async function run(turn: DoorTurn, request: AppRequest): Promise<DoorAnswer> {
@@ -259,9 +260,9 @@ export function createAppDoor(deps: AppDoorDeps) {
       const read = deps.files.read(bot.id, turn.threadId, filePaths(input));
       if (typeof read === "string") return { ok: false, text: read };
       log("auto-approved", bot.connectorTools ? `connectorTools.${app.id}` : bot.connectorScopes ? `scope:${app.id}` : "apps");
-      const { held, text, waits, asked } = await approval(turn, bot, app, call, read.attachments);
+      const { held, text, waits, asked, changeCard } = await approval(turn, bot, app, call, read.attachments);
       if (text) return { ok: false, text, ...(waits ? { waits } : {}) };
-      card = held?.card;
+      card = held?.card ?? changeCard;
       const result = await start(turn, call, read.files, () => {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
@@ -275,7 +276,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
       if (result.ok) {
         const kind = appActionKind(call);
-        if (!asked && !turn.script && (kind === "app-send" || kind === "app-delete")) deps.recordUnasked({ threadId: turn.threadId, call, app });
+        if (!asked && !turn.script && (kind === "app-send" || kind === "app-delete" || kind === "message")) deps.recordUnasked({ threadId: turn.threadId, call, app });
         return { ok: true, call, output: result.output, files: result.files };
       }
       return result.reconnect ? signedOut(app, account) : failed(app, call, result);

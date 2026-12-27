@@ -22,11 +22,11 @@ export function SuggestionBar({ card }: { card: OptionCardData }) {
   const operation = card.routineRequest!.operation;
   if (operation.action !== "create") return null;
   const { name, instructions, schedule } = operation.routine;
-  const added = card.answered === "allow";
+  const added = card.answered !== "deny";
   return (
     <CardSettledRow icon={<Icon name="clock" size={12} />} label={t("chat.suggestedRoutine.title")} tone={added ? "done" : "closed"} ariaLabel={`${t("chat.suggestedRoutine.title")}: ${name}`}
       summary={`${t(added ? "chat.bar.added" : "chat.bar.dismissed")} · ${name}`} title={name}
-      detail={<><p>{upperFirst(plainWhen(schedule))}</p><p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{instructions}</p></>} />
+      detail={<><p>{upperFirst(plainWhen(schedule))}</p><p dir="auto" className="mt-[13px] whitespace-pre-wrap text-[15px] leading-[22px] text-ink">{instructions}</p></>} />
   );
 }
 

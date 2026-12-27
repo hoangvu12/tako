@@ -7,6 +7,7 @@ import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import { formatAppBytes } from "./app/AppChrome";
+import { Unasked } from "./AnsweredBar";
 import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
 import { appLogo } from "./connect-apps/logos";
 import { EmailApprovalMenu } from "./EmailApprovalMenu";
@@ -194,6 +195,6 @@ export function DraftRecord({ card }: { card: OptionCardData }) {
   return (
     <CardSettledRow icon={<AppMark card={card} />} label={appName(card)} summary={`${line} · ${placeOf(card)}`} tone={tone}
       ariaLabel={t(card.email ? "emailReview.recordTitle" : card.messageReview!.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: appName(card) })}
-      title={placeOf(card)} detail={<div className="pt-0.5">{notesOf(card)}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} /></div></div>} />
+      title={placeOf(card)} detail={<div className="pt-0.5">{notesOf(card)}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.autoApplied && tone === "done" && <Unasked words={t("chat.bar.sentUnasked")} />}</div></div>} />
   );
 }

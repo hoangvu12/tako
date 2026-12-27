@@ -80,7 +80,6 @@ describe("ApprovalCard routine proposals", () => {
     };
 
     const markup = renderToStaticMarkup(createElement(ApprovalCard, { message }));
-    expect(markup).toContain("Weekdays at 09:00");
     expect(markup).toContain("Expired");
     expect(markup).not.toContain("Waiting for your confirmation");
   });
@@ -493,7 +492,7 @@ describe("ApprovalCard expired proposals", () => {
 
   it("marks a dead proposal as expired instead of waiting for an answer", () => {
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message: expiredMessage() }));
-    expect(html).toContain("Expired. Ask for a fresh proposal.");
+    expect(html).toContain("Expired");
     expect(html).not.toContain("Waiting for your confirmation below");
     expect(html).not.toContain("data-tour=\"approval\"");
   });

@@ -78,6 +78,7 @@ export interface TakoActionsDeps {
   settings: Pick<SettingsCards, "rowsOf" | "rowsAsSavedNow">;
   continueWithComputers(turn: { threadId: string; generation: string }): boolean;
   showChangedSettings(bot: { id: string; name: string }, threadId: string, cardRequestId: string, change: SettingsChange): void;
+  showDeletedBot(by: { id: string; name: string }, threadId: string, cardRequestId: string, deleted: { name: string }): void;
 }
 
 export interface TakoActionsContext {
@@ -199,10 +200,12 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const leftThere = staysBehindText(staysBehind);
     const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
+    const deletedName = action.id === "bot.delete" ? deps.nameOf("bot", String(input.id)) : undefined, requestId = randomUUID();
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind, subject: action.title, change: undone ? change : changeInWords(call, true), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
       ...(call.device ? { identity: call.device.id } : {}),
       ...(askEachTime ? { evenWithFullAccess: true } : { oncePerScript: action.id }),
+      ...(deletedName ? { requestId } : {}),
       ...(widens ? { onlyThePerson: true, settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
     const asksFirst = action.asksFirst(input, ctx.level);
@@ -214,6 +217,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const answer = await withinMakersComputers(ctx, call, auth, await run(widens && asked === "allow" ? allowedByPerson(auth) : auth, call));
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
     if (action.method !== "GET") logDone(ctx, call, change, asked);
+    if (deletedName) deps.showDeletedBot(ctx.bot, ctx.threadId, requestId, { name: deletedName });
     return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}`, data: answer.body });
   }
 

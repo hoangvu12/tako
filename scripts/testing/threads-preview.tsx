@@ -5,6 +5,7 @@ import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
 import { applySkinChoice, readSkinChoice } from "../../apps/web/src/lib/skins";
 import { applyChatWidth, readChatWidth } from "../../apps/web/src/lib/chat-width";
 import { applyFont, readFont } from "../../apps/web/src/lib/fonts";
+import "../../apps/web/src/font-faces.css";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";

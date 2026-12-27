@@ -102,6 +102,7 @@ it("asks about several settings on one card, changes them all, and Undo puts eve
   const left = (await cards()).filter(({ requestId }) => requestId === card.requestId);
   expect(left).toHaveLength(1);
   expect(left[0]).toMatchObject({ answered: "allow", settingsChange: { applied: true } });
+  expect(left[0]).not.toHaveProperty("autoApplied");
   expect(rowsOf(left[0]!)).toEqual(wanted);
 
   await undo(card);
@@ -304,6 +305,7 @@ it("does not undo over a later change", async () => {
 it("leaves a card with Undo for a theme it changed without asking", async () => {
   await tool("app_settings", { action: "set", setting: "theme", value: "grok-dark" });
   const card = (await cards()).at(-1)!;
+  expect(card).toMatchObject({ answered: "allow", autoApplied: true });
   expect(rowsOf(card)).toEqual([["screen.tako-skin", null, "grok-dark"]]);
   await undo(card);
   const { prefs } = await api<{ prefs: Record<string, { value: string | null }> }>("GET", "/api/settings-sync/ui");
@@ -319,6 +321,7 @@ it("stops asking after Always allow settings, still asks to delete a bot, remove
   await api("POST", `/api/bots/${bot.id}/always-allow`, { allowKey: card.allowKey, threadId: bot.threadId });
   await answer(card, "allow");
   await first;
+  expect((await cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", allowedFor: "always" });
 
   await act({ action: "bot.set-composio", input: { id: bot.id, composio: true } });
   expect(await ofBot()).toMatchObject({ composio: true });
@@ -352,4 +355,14 @@ it("stops asking after Always allow settings, still asks to delete a bot, remove
   await answer(await asked(), "deny");
   await again;
   expect(await ofBot()).toMatchObject({ composio: true });
+}, 60_000);
+
+it("names the bot a bot deleted on the card that asked, once it is gone", async () => {
+  const helper = (await api<{ bot: { id: string } }>("POST", "/api/bots", { name: "Draft helper" })).bot;
+  const deleting = act({ action: "bot.delete", input: { id: helper.id } });
+  const card = await asked();
+  expect(card).not.toHaveProperty("deletedBot");
+  await answer(card, "allow");
+  expect(await deleting).toContain("Delete a bot: done.");
+  expect((await cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", deletedBot: { name: "Draft helper" } });
 }, 60_000);

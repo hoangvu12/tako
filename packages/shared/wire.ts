@@ -727,6 +727,10 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   allowKey?: string;
   /** allowSession: the provider remembers an allow for its session; allowTask: the rest of the task's outside-content asks. */
   allowSession?: boolean; allowTask?: boolean;
+  /** The wider yes the person picked on this card: for good, for the engine's session, or for the rest of the task. Absent after a plain yes. */
+  allowedFor?: "always" | "session" | "task";
+  /** The bot this card's action deleted, written once it is gone. */
+  deletedBot?: { name: string };
   /** Exact native command offered for an owner/admin to remember. */
   commandAllowlist?: CommandAllowlistCandidate;
   /** Local actions never share remembered grants with cloud/tool approvals. */

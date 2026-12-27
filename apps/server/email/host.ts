@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -185,7 +186,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       const mailbox = account(bot, args.account);
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
-      let files: MailFile[] = [], inReplyToId: string | undefined;
+      let files: MailFile[] = [], inReplyToId: string | undefined, asked = true;
       if (name === "EMAIL_MARK_MESSAGES" && args.read === undefined && args.flagged === undefined) return emailError("Say how to mark them, in read or flagged.");
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       if (name === "EMAIL_SEND_MESSAGE") {
@@ -199,6 +200,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         const mail = { files: attached.files, ownMailbox: mailbox.address, inReplyToId, reviewOverrides: { app: mailbox.address, from: mailbox.address, ...(answers.inReplyTo ? { inReplyTo: answers.inReplyTo } : {}) } };
         const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active, holdForScriptEnd });
         if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
+        asked = review.asked;
         const read = readUnchanged(attached.files);
         if ("problem" in read) return emailError(`${read.problem.what} ${read.problem.kind === "gone" ? "was removed" : "changed"} while this email was being sent. Nothing was sent; send it again.`);
         files = read.files;
@@ -215,8 +217,14 @@ export function createEmailHost(deps: EmailHostDeps) {
       assertActive();
       if (mailbox.problem && !result.isError) service.store.markProblem(mailbox.address, mailbox.password, mailbox.smtp ? undefined : mailbox.problem === PASSWORD_REFUSED ? CANNOT_SEND : mailbox.problem);
       if (name === "EMAIL_SEND_MESSAGE" && !result.isError) {
+        const to = [args.to, args.cc, args.bcc].flat().filter(Boolean);
         deps.appendMessage(capability.threadId, {
-          role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${[args.to, args.cc, args.bcc].flat().filter(Boolean).length} recipient(s)` },
+          role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${to.length} recipient(s)` },
+        });
+        if (!asked && !holdForScriptEnd) deps.appendMessage(capability.threadId, {
+          role: "bot", kind: "options",
+          card: { title: "", subtitle: JSON.stringify({ from: mailbox.address, to: to.join(", "), subject: args.subject, text: args.text }), options: [], requestId: randomUUID(), requestType: "permission", tool: `mcp__${EMAIL_MCP_SERVER}__${name}`,
+            actionKind: "message", appAction: { app: mailbox.address, action: "Send email", target: to.join(", ") }, answered: "allow", autoApplied: true, sendResult: { state: "sent" } },
         });
       }
       return result;

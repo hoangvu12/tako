@@ -77,6 +77,7 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     expect((await api("GET", rulesPath)).rules).toEqual([]);
     expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: first.id, behavior: "allow", rememberCommand: true })).outcome).toBe("allowed-once");
     expect(await first.reply).toMatchObject({ id: first.id, behavior: "allow" });
+    expect((await card(bot.threadId, first.id)).allowedFor).toBe("always");
     const saved = (await api("GET", rulesPath)).rules[0];
     expect(saved).toMatchObject(candidate);
     for (const profile of (await api("GET", "/api/bots")).bots) expect(profile).not.toHaveProperty("commandAllowlist");
@@ -109,6 +110,7 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     expect((await refused.json() as { error: string }).error).toMatch(/hidden characters/);
     await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: disguised.id, behavior: "allow", rememberCommand: true }, 403);
     expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: disguised.id, behavior: "allow" })).outcome).toBe("allowed-once");
+    expect((await card(bot.threadId, disguised.id)).allowedFor).toBeUndefined();
     expect(await disguised.reply).toMatchObject({ id: disguised.id, behavior: "allow" });
     expect((await api("GET", rulesPath)).rules.map((rule: any) => rule.command)).toEqual([command]);
     await api("DELETE", rulesPath + "/" + saved.id);

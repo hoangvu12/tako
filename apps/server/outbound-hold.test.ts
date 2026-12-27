@@ -164,7 +164,7 @@ describe("createOutboundHold", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await expect(waiting).resolves.toEqual({ ok: false, text: expect.stringMatching(/nobody answered/) });
     expect(timed.patches).toHaveLength(1);
-    expect(timed.patches[0]).toMatchObject({ threadId: "t1", messageId: timed.appended[0].message.id, patch: { card: { answered: "unavailable", dismissed: true, title: "Send on your behalf?" } } });
+    expect(timed.patches[0]).toMatchObject({ threadId: "t1", messageId: timed.appended[0].message.id, patch: { card: { answered: "unavailable", dismissed: true, expired: true, title: "Send on your behalf?" } } });
   });
 
   it("reserve refuses when the hold was not approved and the policy is ask", async () => {
@@ -286,7 +286,7 @@ describe("purchases and emails on their own cards", () => {
     }]);
     expect(held.outboundCounts.today("b1"), "not yet sent").toBe(0);
 
-    await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "review switched off").resolves.toEqual({ ok: true });
+    await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "review switched off").resolves.toEqual({ ok: true, asked: false });
     expect(held.waiting).toHaveLength(1);
     expect(held.outboundCounts.today("b1")).toBe(1);
     await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "the day is spent").resolves.toEqual({ ok: false, text: expect.stringMatching(/daily limit of 1/) });

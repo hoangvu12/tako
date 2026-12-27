@@ -32,6 +32,11 @@ const pepper = (messages: Message[]): Bot => ({
 const dispatch = vi.fn();
 const request = vi.fn((_url: string, _init?: RequestInit) => new Promise<Response>(() => {}));
 const shown = () => document.body.textContent ?? "";
+function seen(): string {
+  const page = document.body.cloneNode(true) as HTMLElement;
+  for (const unseen of page.querySelectorAll('[aria-hidden="true"]')) unseen.remove();
+  return page.textContent ?? "";
+}
 const button = (name: string) => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(name));
 const press = async (name: string) => { flushSync(() => button(name)!.click()); await settle(); };
 let root: Root;
@@ -86,7 +91,7 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).not.toContain("Home");
     await press("Pepper didn't get an answer");
     expect(shown()).toContain("Which page?");
-    expect(shown()).toContain("Home · Pricing");
+    expect(shown()).toContain("Home · Pricing · Something else…");
   });
 
   it("folds an answered permission to one bar with the answer, which opens to what was asked", async () => {
@@ -103,7 +108,7 @@ describe("a settled card in a simple chat", () => {
 
   it("leaves a bar for a message a bot sent through an app without asking, which says so when opened", async () => {
     await draw(transcript([card("sent", { title: "Approval needed", subtitle: JSON.stringify({ channel: "#launch", text: "Kettles land Friday." }), options: [], requestId: "s1", requestType: "permission", tool: "slack/send_channel_message",
-      actionKind: "app-send", appAction: { app: "Slack", action: "Send channel message", target: "#launch" }, answered: "allow", autoApplied: true })]));
+      actionKind: "app-send", appAction: { app: "Slack", action: "Send channel message", target: "#launch" }, answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]));
     expect(shown()).toContain("SlackSent · #launch");
     await press("Sent");
     for (const part of ["Send channel message", "Kettles land Friday.", "Sent without asking first, as your rules allow"]) expect(shown()).toContain(part);
@@ -123,7 +128,116 @@ describe("a settled card in a simple chat", () => {
     expect(request.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([[expect.stringContaining("/api/threads/main/undo"), "POST", JSON.stringify({ requestId: "set1" })]]);
     await draw(transcript([card("setting", { ...changed, undone: true })]));
     expect(button("Undo")).toBeUndefined();
-    expect([...document.querySelectorAll("[data-undo-slot] > :not([aria-hidden])")].map((one) => one.textContent)).toEqual(["Undone"]);
+    expect(seen()).toContain(`${words}Undone`);
+  });
+
+  it("offers Undo on a skills change and a deleted routine, and says Undone with no Undo left once they are taken back", async () => {
+    const skills = { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "sk1", tool: "manage_bot_skills", skillsChange: { did: "remove" as const, skills: ["changelog"], undo: [] } };
+    const routine = { title: "", subtitle: "", options: [], answered: "allow", dismissed: true, autoApplied: true, requestId: "ro1", tool: "schedule_routine",
+      routineRequest: { version: 1 as const, requestId: "ro1", botId: "pepper", threadId: "main", createdAt: 1, resultId: "routine-1", operation: { action: "delete" as const, routineId: "routine-1", expectedUpdatedAt: 1 },
+        undo: { name: "Broken fetch", before: { name: "Broken fetch", instructions: "Fetch it.", schedule: { type: "daily" as const, time: "09:00", weekdays: [1] }, runOn: "here" as const, durationMinutes: 30, enabled: true } } } };
+    for (const [id, fields] of [["skillsGone", skills], ["routineGone", routine]] as const) {
+      await draw(transcript([card(id, fields as NonNullable<Message["card"]>)]));
+      expect(button("Undo")).toBeDefined();
+      expect(seen()).not.toContain("Undone");
+      await draw(transcript([card(id, { ...fields, undone: true } as NonNullable<Message["card"]>)]));
+      expect(button("Undo")).toBeUndefined();
+      expect(seen()).toContain("Undone");
+    }
+  });
+
+  it("says on an app step's bar what was answered until the app's result is known, then what happened, and opens by itself when it failed", async () => {
+    const remove = { title: "Approval needed", subtitle: JSON.stringify({ page: "Roadmap" }), options: ["Allow", "Deny"], requestId: "del1", requestType: "permission" as const, tool: "notion/delete_page",
+      actionKind: "app-delete" as const, appAction: { app: "Notion", action: "Delete page", target: "Roadmap" } };
+    await draw(transcript([card("del", { ...remove, answered: "allow" })]));
+    expect(shown()).toContain("NotionAllowed once · Delete page: Roadmap");
+    await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "sent" } })]));
+    expect(shown()).toContain("NotionDeleted · Roadmap");
+    expect(shown()).not.toContain("PageRoadmap");
+    await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "failed" } })]));
+    expect(shown()).toContain("NotionDidn't work · Delete page: Roadmap");
+    expect(shown()).toContain("PageRoadmap");
+    await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "unknown" } })]));
+    expect(shown()).toContain("NotionNot sure it worked. Check Notion · Delete page: Roadmap");
+    await draw(transcript([card("del", { ...remove, answered: "unavailable", dismissed: true, expired: true })]));
+    expect(shown()).toContain("NotionExpired · Delete page: Roadmap");
+  });
+
+  it("says how far a yes reached: once, for the session, or always", async () => {
+    await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "always" })]));
+    expect(shown()).toContain("CommandAlways allowed · ls ~/Desktop");
+    await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "session" })]));
+    expect(shown()).toContain("CommandAllowed for this session · ls ~/Desktop");
+    await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "task" })]));
+    expect(shown()).toContain("CommandAllowed for this task · ls ~/Desktop");
+  });
+
+  it("says that a setting could not be changed, and counts only the bots it did change", async () => {
+    const row = (name: string, failure?: string) => ({ setting: "bot.replyStyle", owner: { id: name, name }, from: "default", to: "conversational", ...(failure ? { failure } : {}) });
+    const changed = { title: "", subtitle: "", options: [], requestId: "set3", requestType: "permission" as const, tool: "tako_settings", answered: "allow", dismissed: true, autoApplied: true };
+    const setting = t("botSettings.replyStyle.title");
+    await draw(transcript([card("unchanged", { ...changed, settingsChange: { rows: [row("Nova", "It is locked.")], byBotId: "pepper", applied: true } })]));
+    expect(shown()).toContain(t("chat.line.settingNotChangedFor", { setting, name: "Nova" }));
+    expect(shown()).not.toContain(t("chat.line.settingChangedFor", { setting, name: "Nova" }));
+    await draw(transcript([card("unchanged", { ...changed, settingsChange: { rows: [row("Nova"), row("Quill", "It is locked."), row("Rivet")], byBotId: "pepper", applied: true } })]));
+    expect(shown()).toContain(t("chat.line.settingChangedOn", { setting, count: 2 }));
+  });
+
+  it("keeps the warning about what stays behind when several bots move to another device", async () => {
+    const rows = ["Nova", "Quill"].map((name) => ({ setting: "bot.replyStyle", owner: { id: name, name }, from: "default", to: "conversational" }));
+    await draw(transcript([card("moved", { title: "", subtitle: "", options: [], requestId: "set4", requestType: "permission", tool: "tako_settings", answered: "allow", dismissed: true,
+      settingsChange: { rows, byBotId: "pepper", applied: true, leavesBehind: "Does not move along: 2 files." } })]));
+    expect(shown()).not.toContain("Does not move along: 2 files.");
+    await press("Allowed");
+    expect(shown()).toContain("Does not move along: 2 files.");
+  });
+
+  it("gives a no to using a computer its own sentence", async () => {
+    const asked = { title: "", subtitle: "", options: [], requestId: "pc1", requestType: "permission" as const, tool: "use_computer", computer: { deviceId: "d1", name: "Studio PC" } };
+    await draw(transcript([card("pc", { ...asked, answered: "deny" })]));
+    await press("Denied");
+    expect(shown()).toContain(t("chat.bar.computerNotUsed", { name: "Pepper", computer: "Studio PC" }));
+    expect(shown()).not.toContain(t("chat.bar.usesComputerDetail", { name: "Pepper" }));
+  });
+
+  it("names the deleted bot on the bar of a deletion any bot asked for or did without asking", async () => {
+    const asked = { title: "Delete a bot", subtitle: "bot: Draft helper", options: ["Allow once", "Deny"], requestId: "d3", requestType: "permission" as const, tool: "tako_action_card", actionKind: "delete-bot" as const, answered: "allow" };
+    await draw(transcript([card("gone", { ...asked, deletedBot: { name: "Draft helper" } })]));
+    expect(shown()).toContain("Draft helperDeleted");
+    expect(shown()).not.toContain("Allowed once");
+    await draw(transcript([card("gone", { ...asked, options: [], autoApplied: true, deletedBot: { name: "Draft helper" } })]));
+    expect(shown()).toContain("Draft helperDeleted");
+    await draw(transcript([card("gone", asked)]));
+    expect(shown()).toContain("ActionAllowed once · Delete a bot");
+  });
+
+  it("opens a message sent without asking to where it went, the account and its plain text", async () => {
+    await draw(transcript([card("posted", { title: "Approval needed", subtitle: JSON.stringify({ channel: "launch", text: "Kettles land Friday." }), options: [], requestId: "s2", requestType: "permission", tool: "slack/slack_post_message",
+      actionKind: "message", appAction: { app: "Slack", action: "Post message", target: "#launch" }, messageReview: { app: "Slack", to: "#launch", account: "Harrow Studio", text: "Kettles land Friday." },
+      answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]));
+    expect(shown()).toContain("SlackSent · #launch");
+    await press("Sent");
+    for (const part of ["Harrow Studio", "Kettles land Friday.", "Sent without asking first, as your rules allow"]) expect(shown()).toContain(part);
+    expect(shown()).not.toContain("Channel");
+  });
+
+  it("leaves a chat's own folder out of an opened command", async () => {
+    const ran = (cwd: string) => ({ ...permission, answered: "allow", commandAllowlist: { command: "ls ~/Desktop", cwd, providerInstanceId: "test" } });
+    await draw(transcript([card("ran", ran("/data/threads/a2e05e61-a85f-4f61-a695-72669b0811b3") as NonNullable<Message["card"]>)]));
+    await press("Allowed once");
+    expect(shown()).not.toContain("a2e05e61");
+    await draw(transcript([card("ranInProject", ran("/home/alex/harrow-studio") as NonNullable<Message["card"]>)]));
+    await press("Allowed once");
+    expect(shown()).toContain("In the folder harrow-studio");
+  });
+
+  it("folds a bot deletion the person cancelled to one bar", async () => {
+    await draw(transcript([card("kept", { title: "Delete Draft helper?", subtitle: "Draft helper and its chats go.", options: ["Delete", "Cancel"], requestId: "d2", tool: "delete_bot", answered: "deny",
+      teamSetupRequest: { version: 1, requestId: "d2", botId: "pepper", threadId: "main", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], deletion: { botId: "old", name: "Draft helper", expectedRevision: "r" } } })]));
+    expect(shown()).toContain("BotCancelled · Draft helper");
+    expect(shown()).not.toContain("Draft helper and its chats go.");
+    await press("Cancelled");
+    expect(shown()).toContain("Draft helper and its chats go.");
   });
 
   it("says whether a bot turned the AI app's skills on or off", async () => {
@@ -142,6 +256,8 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("askedSetting", { ...asked, answered: "allow", dismissed: true, settingsChange: { rows, byBotId: "pepper", applied: true } })]));
     expect(shown()).toContain(`SettingsAllowed · ${t("chat.line.settingChangedOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     expect(button("Undo")).toBeDefined();
+    await draw(transcript([card("askedSetting", { ...asked, answered: "allow", dismissed: true, allowedFor: "always", settingsChange: { rows, byBotId: "pepper", applied: true } })]));
+    expect(shown()).toContain(`SettingsAlways allowed · ${t("chat.line.settingChangedOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     await draw(transcript([card("askedSetting", { ...asked, answered: "deny", settingsChange: { rows, byBotId: "pepper" } })]));
     expect(shown()).toContain(`SettingsDenied · ${t("chat.line.settingChangeOn", { setting: t("botSettings.replyStyle.title"), count: 2 })}`);
     expect(button("Undo")).toBeUndefined();
@@ -155,7 +271,7 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("dismissed", { title: "", subtitle: "", options: [], requestId: "r1", tool: "schedule_routine", answered: "deny", dismissed: true,
       routineRequest: { version: 1, requestId: "r1", botId: "pepper", threadId: "main", createdAt: 1, suggested: true,
         operation: { action: "create", routine: { name: "Morning brief", instructions: "Tell me what needs me today.", schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, runOn: "here", durationMinutes: 30 } } } })]));
-    expect(shown()).toContain("Suggested routineDismissed · Morning brief");
+    expect(seen()).toContain("Suggested routineDismissed · Morning brief");
     expect(shown()).not.toContain("Tell me what needs me today.");
     await press("Dismissed");
     expect(shown()).toContain("Tell me what needs me today.");

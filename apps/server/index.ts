@@ -9396,9 +9396,18 @@ const sharedSettings = createSharedSettings({ dataDir: DATA_DIR, self: thisDevic
   changed: () => { listChanged("settings"); home?.soon(); } });
 const computers = startComputers({ dataDir: DATA_DIR, homeStore: savedSecrets, home: homeVaults, homeSync: () => home, store, devices: { list: deviceLink.devices, use: deviceControl.view, selfHasDesktop: thisComputerHere }, movedAway: (id) => Boolean(movedOut.get(id)), language: appLanguage, botChanged: (bot) => broadcast({ kind: "bot", bot: wireBot(bot) }), hasComputersChanged: () => broadcast({ kind: "config", ...configStatus() }) }); home = startHome({ dataDir: DATA_DIR, link: deviceLink, planFor: homePlan.planFor, synced: () => { apiKeys.synced(); computers.synced(); }, docs: [apiKeys.doc, ...sharedDocs({ dataDir: DATA_DIR, savedSecrets, logins, connectors: connectorSync, tokenApps, appAccounts: appAccounts.store, newBotDefaults: { here: () => cfg, save: (value) => { saveConfig({ newBotDefaults: value }); Object.assign(cfg, loadConfig()); } } }), computers.doc, personZone.shared, sharedSettings.doc, ...personalDocs({ dataDir: DATA_DIR, self: thisDevice, contacts: vaultContacts, mailboxes: emailService.store }), sharedFactsDoc({ scope: userScope(ABOUT_OWNER), databaseWasDamaged: wasDamagedAtStart })] }); homeVaults.serve(deviceLink, home.state); apiKeys.start(); appAccounts.start(deviceLink, home.state); startDeletedBots({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, vault: homeVaults, grants: [logins, savedSecrets], otherDevicesListing: (id) => deviceBots.botsElsewhere().filter((row) => row.id === id).map((row) => row.owner) }); const sidebarOnHome = startSidebarOnHome({ link: deviceLink, home: homeVaults, state: home.state, store, settings: sharedSettings, indexedSections: () => deviceBots.index.lastRead()?.sections ?? null }); ROUTES.push(computers.routes, home.routes, createSidebarSectionRoutes({ store, onHome: sidebarOnHome, maxBots: MAX_WORKSPACE_BOTS, wireBot })); serveIndexOnHome({ dataDir: DATA_DIR, link: deviceLink, isHome: () => indexHome(deviceLink, home!.home()) === deviceLink.id, homeChosenAt: () => home!.chosenAt(), store });
 function showChangedSettings(bot: Pick<BotRecord, "id" | "name"> & { color?: BotRecord["color"] }, threadId: string, requestId: string, change: SettingsChange): void {
-  const card = settingsChangedCard(change, conversationLanguage(threadId), requestId), asking = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
+  const asking = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
+  const card = settingsChangedCard(change, conversationLanguage(threadId), requestId, Boolean(asking));
   if (asking) store.patchMessage(threadId, asking.id, { card: { ...asking.card, ...card } });
   else store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: bot.id, name: bot.name, color: bot.color ?? store.bot(bot.id)!.color }, card });
+}
+function showDeletedBot(by: Pick<BotRecord, "id" | "name">, threadId: string, requestId: string, deletedBot: { name: string }): void {
+  const asker = store.bot(by.id);
+  if (!asker) return;
+  const asking = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
+  if (asking?.card) store.patchMessage(threadId, asking.id, { card: { ...asking.card, deletedBot } });
+  else store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: asker.id, name: asker.name, color: asker.color },
+    card: { title: "Delete a bot", subtitle: "", options: [], requestId, requestType: "permission", tool: TAKO_ACTION_CARD, actionKind: "delete-bot", answered: "allow", autoApplied: true, deletedBot } });
 }
 instantEvents = startInstantEvents({ dataDir: DATA_DIR, port: Number(process.env.TAKO_EVENTS_PORT || 8796), link: deviceLink, home: () => home!.home(), arrived: routineHost.events.arrived,
   onChange: routineHost.recheckPushedRoutines, onTick: () => { void routineHost.events.signOffUnwatched(); } });
@@ -9435,7 +9444,7 @@ const withStoredAvatar = createAvatarFile({
   },
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
-const takoActions = createTakoActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, nameOf: nameOnDevices,
+const takoActions = createTakoActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, showDeletedBot, nameOf: nameOnDevices,
   actingAs() { return { auth: OWNER, person: false }; }, continueWithComputers, computerSetting: (botId, threadId) => store.computerSetting(botId, threadId), computerRefusal: remoteThreads.whyNotOn,
   card: (threadId, requestId) => store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card,
   device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),

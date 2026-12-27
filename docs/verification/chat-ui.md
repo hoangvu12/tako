@@ -68,6 +68,23 @@ Then write the plan under the printed `botId` and send a message:
 The tools' real answers land in `/tmp/plan.json.evidence.jsonl`. The other plan
 fields are in `apps/server/testing/room-handoff-agent.ts`.
 
+A purchase card, a message or email that waits, and a step in a connected app
+close by themselves after nine minutes without an answer. To see that state
+("Not answered in time", "Expired"), launch with a shorter wait in milliseconds
+and leave the card alone:
+
+```sh
+TAKO_OUTBOUND_HOLD_MS=3000 FAKE_CLAUDE_ROOM_PLAN=/tmp/plan.json node --experimental-strip-types scripts/control-tako.ts ui launch
+```
+
+`apps/server/card-runs-out.e2e.test.ts` holds the same for a purchase. A
+connected app needs a catalogue too: `TAKO_APP_CATALOG_DIR` from
+`startFakeApps()` in `apps/server/testing/fake-apps.ts`, as
+`apps/server/trust-controls.e2e.test.ts` sets it up.
+
+The launched page loads the app's own fonts (Geist), so a screenshot compares
+with the desktop app's.
+
 ## Drive
 
 ```sh

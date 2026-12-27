@@ -221,7 +221,7 @@ export function groupedByPlace(rows: readonly SettingChange[]): SettingChange[] 
   return [...rows].sort((a, b) => order.indexOf(key(a)) - order.indexOf(key(b)));
 }
 
-export function settingsChangedCard(change: SettingsChange, language: string | undefined, requestId: string = randomUUID()): OptionCardData {
-  return { ...settingsInWords(change, language), options: [], answered: "allow", autoApplied: true, requestId, tool: TAKO_ACTION_CARD, settingsChange: change };
+export function settingsChangedCard(change: SettingsChange, language: string | undefined, requestId: string = randomUUID(), asked = false): OptionCardData {
+  return { ...settingsInWords(change, language), options: [], answered: "allow", ...(asked ? {} : { autoApplied: true }), requestId, tool: TAKO_ACTION_CARD, settingsChange: change };
 }
 

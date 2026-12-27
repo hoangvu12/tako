@@ -152,6 +152,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const ownerReview = (auth: RequestAuth, req: IncomingMessage) => auth.kind === "loopback"
     ? DESKTOP_MANAGED || auth.trust !== "service" && Boolean(req.headers.origin) && !store.bots.some((bot) => bot.busy)
     : auth.scopes.includes("admin");
+  const keepWiderYes = (threadId: string, requestId: string, body: { always?: unknown; rememberCommand?: unknown }): void => {
+    const asked = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId), card = asked?.card;
+    if (!asked || !card || card.answered || card.computer || (body.always !== true && body.rememberCommand !== true)) return;
+    store.patchMessage(threadId, asked.id, { card: { ...card, allowedFor: body.rememberCommand === true ? "always" : card.allowTask ? "task" : "session" } });
+  };
   const yesRefusal = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown, always: boolean): string | null => {
     const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
     if (card?.computer && always && !auth.scopes.includes("admin")) return ONLY_ADMIN_LENDS_FOR_GOOD;
@@ -572,6 +577,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const refusal = commandRememberRefusal(auth, bot.threadId, String(body.requestId), behavior);
         if (refusal) return json(res, 403, { error: refusal });
       }
+      if (behavior === "allow") keepWiderYes(bot.threadId, String(body.requestId), body);
       return await answeringCardAs(auth, bot.threadId, String(body.requestId), async () => {
         const access = deps.resolveAccessRequest?.(bot.threadId, String(body.requestId), behavior, body.message);
         if (access) return json(res, access.status, access.body);
@@ -645,6 +651,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const refusal = commandRememberRefusal(auth, threadId, requestId, behavior);
         if (refusal) return json(res, 403, { error: refusal });
       }
+      if (behavior === "allow") keepWiderYes(threadId, requestId, body);
       const asked = store.messagesFor(m[1]).find((message) => message.card?.requestId === requestId);
       const typedYes = typeof body.typedYes === "string" ? body.typedYes.trim() : undefined;
       if (typedYes !== undefined) {

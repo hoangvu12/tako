@@ -161,6 +161,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       // A standing grant is an approval: only those who may approve the card may remember it.
       const refusal = cardAnswerRefusal(auth, bot.threadId, pending.card!.requestId!, "allow");
       if (refusal) return json(res, 403, { error: refusal });
+      store.patchMessage(bot.threadId, pending.id, { card: { ...pending.card!, allowedFor: "always" } });
       const savedBot = store.bot(bot.id)!;
       store.patchBot(bot.id, {
         alwaysAllow: [...new Set([...(savedBot.alwaysAllow ?? []), allowKey])].slice(0, 200),

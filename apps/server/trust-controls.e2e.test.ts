@@ -187,6 +187,7 @@ it("honors outbound approval and the daily allowance at Full access, and still r
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 2 } });
   const cardCount = await asked();
   expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Allowed once" })).failed).toBe(false);
+  expect((await cards(b.threadId)).findLast((row) => row.card?.appAction)?.card, "a message sent without asking leaves its record").toMatchObject({ tool: "slack/slack_post_message", actionKind: "message", answered: "allow", autoApplied: true, sendResult: { state: "sent" } });
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(2);
   expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Over the limit" })).failed).toBe(true);
   expect(await asked()).toBe(cardCount);
@@ -195,6 +196,31 @@ it("honors outbound approval and the daily allowance at Full access, and still r
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
   expect((await act(token, "gmail/gmail_send_email", mail("third@fixture.test"))).failed).toBe(true);
   expect(did(before)).toEqual(["gmail_send_email", "slack_post_message"]);
+});
+
+it("says on the card of a delete the person allowed whether the app did it", async () => {
+  const b = await bot("Delete result");
+  const token = await mint(b.id, b.threadId);
+  const answered = async (ts: string) => {
+    const call = act(token, "slack/slack_delete_message", { ts });
+    let asking: any;
+    await expect.poll(async () => Boolean(asking = (await cards(b.threadId)).findLast((row) => row.card?.appAction && !row.card.answered)), { timeout: 5_000 }).toBe(true);
+    expect(asking.card).toMatchObject({ actionKind: "app-delete", appAction: { app: "Slack" } });
+    expect((await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: asking.card.requestId, behavior: "allow" })).status).toBe(200);
+    return { call: await call, card: (await cards(b.threadId)).find((row) => row.id === asking.id).card };
+  };
+  const done = await answered("1.1");
+  expect(done.call.failed).toBe(false);
+  expect(done.card).toMatchObject({ answered: "allow", sendResult: { state: "sent" } });
+  const answer = apps.answer;
+  apps.answer = () => ({ status: 403, error: "not allowed" }) as never;
+  try {
+    const refused = await answered("1.2");
+    expect(refused.call.failed).toBe(true);
+    expect(refused.card).toMatchObject({ answered: "allow", sendResult: { state: "failed" } });
+  } finally {
+    apps.answer = answer;
+  }
 });
 
 it("honors Ask every time at Full access whatever the person wrote, and for every way to send", async () => {

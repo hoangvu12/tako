@@ -20,7 +20,7 @@ const subagentLine = (title: string, threadId: string, state: "finished" | "fail
 let root: Root;
 let screen: HTMLElement;
 beforeEach(() => {
-  vi.stubGlobal("fetch", async () => new Response("{}", { headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ devices: [] }), { headers: { "content-type": "application/json" } }));
   screen = document.createElement("div");
   document.body.append(screen);
   root = createRoot(screen);

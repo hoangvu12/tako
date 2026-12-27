@@ -6,6 +6,7 @@ import { openThread, StoreContext, useStore, type Bot } from "@/state/store";
 import { dmOfThread } from "@/state/bot-dm";
 import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
+import { appLogo } from "./connect-apps/logos";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { ServiceTile } from "./ServiceIcon";
@@ -17,7 +18,10 @@ const PRESSABLE = "cursor-pointer transition-[background-color,color] duration-[
 export const LINE_ACTION = cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-ink-secondary hover:text-ink disabled:opacity-60", PRESSABLE);
 
 function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
-  if (icon.kind === "app") return <ServiceTile size={16} card={icon.art} />;
+  if (icon.kind === "app") {
+    const logo = appLogo(icon.art.label);
+    return logo ? <img src={logo.src} alt="" draggable={false} width={14} height={14} className="max-w-none shrink-0 object-contain" /> : <ServiceTile size={16} card={icon.art} />;
+  }
   if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
   const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
   return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;

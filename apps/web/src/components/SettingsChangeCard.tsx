@@ -110,7 +110,8 @@ const SHOWN_BOTS = 6.5;
 function BotRows({ rows, words, label }: { rows: readonly SettingChange[]; words: SettingWords; label: string }) {
   const bots = useContext(StoreContext)?.state.bots ?? [];
   return (
-    <ul tabIndex={0} aria-label={label} style={{ maxHeight: 6 + 34 * SHOWN_BOTS }} className="overflow-y-auto overscroll-contain rounded-[12px] bg-(--card-code-fill) px-3.5 py-1.5">
+    <ul tabIndex={0} aria-label={label} style={{ maxHeight: 6 + 34 * SHOWN_BOTS }}
+      className={cn("overflow-y-auto overscroll-contain rounded-[12px] bg-(--card-code-fill) px-3.5 pt-1.5", rows.length > SHOWN_BOTS ? "pb-7 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)]" : "pb-1.5")}>
       {rows.map((row) => (
         <li key={row.owner!.id} data-setting-row={row.setting} className={ROW_GRID}>
           <span className="flex min-w-0 items-center gap-2 text-ink">
@@ -128,7 +129,7 @@ function ChangedSettings({ change, label }: { change: SettingsChange; label: str
   const words = useSettingWords();
   const rows = movedRows(change, words), one = rows.length === 1 ? rows[0]! : undefined;
   if (one && isLongSetting(one) && !one.failure) return <ChangedText lines={changedLines(one)} />;
-  if (changedOnManyBots(rows)) return <BotRows rows={rows} words={words} label={label} />;
+  if (changedOnManyBots(rows) && !rows.some(isLongSetting) && !change.leavesBehind) return <BotRows rows={rows} words={words} label={label} />;
   return <SettingRows change={{ ...change, rows }} named />;
 }
 
@@ -148,17 +149,17 @@ export function SettingsChangedLine({ change, threadId, requestId, undone }: Set
   );
 }
 
-export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer }: Settled & { answer: "allowed" | "denied" | "expired" }) {
+export function SettingsAnsweredBar({ change, threadId, requestId, undone, answer }: Settled & { answer: "allowed" | "always" | "denied" | "expired" }) {
   const words = useSettingWords();
   const { undo, undoing, error } = useUndo(threadId, requestId);
   const said = changedSettingsWords(change, words);
-  const allowed = answer === "allowed";
+  const allowed = answer === "allowed" || answer === "always";
   return (
     <div data-settings-change="" className="flex w-full max-w-[560px] flex-col gap-1">
       <CardSettledRow icon={<SlidersHorizontal size={12} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
-        summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
+        summary={`${t(answer === "always" ? "chat.bar.alwaysAllowed" : allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
-        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} className="text-[13px] leading-[18px]" /> : undefined} />
+        action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} />
       {error && <div role="alert" className="px-4 text-[12px] leading-4 text-warning">{error}</div>}
     </div>
   );

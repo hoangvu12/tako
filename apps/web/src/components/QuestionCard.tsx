@@ -285,7 +285,7 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   if (card.stopped) return <AskSettledLine tone="stopped" ariaLabel={t("question.aria.card")}>{t("ask.settled.stopped")}</AskSettledLine>;
   const answer = card.answeredText ?? (card.answered === "answer" ? null : undefined);
   if (card.expired || (card.dismissed && !card.answeredText && questions.some((question) => question.options.length))) {
-    const asked = questions.map((question) => [question.question, question.options.map((option) => option.label).join(" · ")].filter(Boolean).join("\n")).join("\n\n");
+    const asked = questions.map((question) => [question.question, [...question.options.map((option) => option.label), ...(question.options.length ? [t("question.somethingElse")] : [])].join(" · ")].filter(Boolean).join("\n")).join("\n\n");
     return <EventRow botId="" data-question-ran-out="" line={{ icon: { kind: "glyph", name: "clock" }, words: t("chat.line.noAnswer", { name: asker?.name ?? t("approval.someone") }), ring: false, arrow: true, tone: "quiet", opens: { kind: "text", text: asked } }} />;
   }
   if (answer === undefined || card.answered === "unavailable" || card.dismissed && !card.answeredText) {

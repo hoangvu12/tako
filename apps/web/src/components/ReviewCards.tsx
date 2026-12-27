@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Check, Clock, CreditCard, MapPin, Store, TriangleAlert, X } from "../icons";
+import { Check, Clock, CreditCard, Mail, MapPin, Store, TriangleAlert, X } from "../icons";
 import { t } from "@/lib/i18n";
 import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
@@ -137,29 +137,24 @@ const OUTCOME_MARK = {
 export function ReviewRecord({ card }: { card: OptionCardData }) {
   const outcome = reviewOutcome(card);
   return (
-    <div data-review-record="email" className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
-      <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{t("emailReview.recordTitle", { app: appOf(card) })}</p>
-      <AskDetail text={card.subtitle} />
-      <p className="flex items-center gap-1.5 px-1 text-[13px] text-ink-secondary">
-        {OUTCOME_MARK[outcome.mark]}
-        <span className="min-w-0 break-words">{outcome.line}</span>
-      </p>
-    </div>
+    <CardSettledRow key={outcome.mark} icon={<Mail size={12} />} label={appOf(card)} summary={outcome.line} ariaLabel={t("emailReview.recordTitle", { app: appOf(card) })}
+      tone={outcome.mark === "done" ? "done" : outcome.mark === "waiting" ? "expired" : outcome.mark === "not-done" ? "closed" : "failed"}
+      title={t("emailReview.recordTitle", { app: appOf(card) })} detail={<div className="pt-2"><AskDetail text={card.subtitle} /></div>} />
   );
 }
 
 const ORDER_ROW = "flex min-h-[34px] items-center justify-between gap-3 py-1.5";
-const ORDER_FACT = "flex items-start gap-2";
+const ORDER_FACT = "flex items-start gap-2 text-[13px] leading-[18px]";
 
 export function PurchaseRecord({ card }: { card: OptionCardData }) {
   const purchase = card.purchase!;
-  const bought = purchase.recorded === true || (card.answered === "allow" && !card.expired);
+  const bought = purchase.recorded === true, agreed = bought || (card.answered === "allow" && !card.expired);
   const ranOut = card.answered === "unavailable" || card.expired === true;
   const notBought = t(ranOut ? "purchase.expired" : "purchase.cancelled");
   const title = t("purchase.recordTitle", { merchant: purchase.merchant });
   return (
-    <CardSettledRow icon={<Store size={12} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={bought ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
-      summary={bought ? `${t("purchase.bought")} · ${purchase.total}` : notBought} title={title}
+    <CardSettledRow icon={<Store size={12} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
+      summary={agreed ? `${t(bought ? "purchase.bought" : "purchase.confirmedBar")} · ${purchase.total}` : notBought} title={title}
       detail={(
         <div data-purchase-summary="" className="space-y-3 pt-2">
           <div className="rounded-[14px] bg-(--card-code-fill) px-3.5 py-1.5 text-[14px] leading-5 text-ink">
@@ -176,14 +171,14 @@ export function PurchaseRecord({ card }: { card: OptionCardData }) {
           </div>
           {(purchase.paymentMethod || purchase.address || purchase.delivery) && (
             <div className="space-y-2">
-              {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-[3px] shrink-0" />{purchase.paymentMethod}</p>}
-              {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-[3px] shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
-              {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-[3px] shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
+              {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{purchase.paymentMethod}</p>}
+              {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
+              {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}
             </div>
           )}
-          <p className="flex items-center gap-1.5 text-[13px] leading-[18px]">
-            {OUTCOME_MARK[bought ? "done" : "not-done"]}
-            <span className="min-w-0 break-words">{bought ? t(purchase.recorded ? "purchase.recorded" : "purchase.confirmed") : notBought}</span>
+          <p className="flex items-center gap-1.5 pt-[3px] text-[13px] leading-[18px]">
+            {OUTCOME_MARK[agreed ? "done" : "not-done"]}
+            <span className="min-w-0 break-words">{agreed ? t(bought ? "purchase.recorded" : "purchase.confirmed") : notBought}</span>
           </p>
         </div>
       )} />
