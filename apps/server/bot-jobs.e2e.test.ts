@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it, onTestFinished } from "vite-plus/test";
 
+import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
 
@@ -83,6 +84,7 @@ it.concurrent("asks in words, takes the answer as part of the same job, and does
 }, 120_000);
 
 it("leaves a permission card open when the asking bot sends more to the job", async () => {
+  leaveCardsOpen();
   const [desk, press] = await pair("Card");
   await bots.mode(server, "supervised");
   onTestFinished(() => bots.mode(server, "full"));

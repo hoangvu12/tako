@@ -8,6 +8,7 @@ import { peerProvenanceAuthor, type WorkOrigin } from "./peer-provenance.ts";
 import type { ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
 import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
+import { openCardRowsIn, WORK_KINDS } from "./open-card-rows.ts";
 import { ensureTrackedTasks } from "./tracked-tasks-schema.ts";
 import { ensureThreadResultLog } from "./thread-result-log.ts";
 import { ensureStandingRules, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
@@ -22,9 +23,6 @@ export type { SearchHit } from "./message-search-query.ts";
 export type { ThreadRows, ThreadTailRows } from "./message-db-rows.ts"; import { setMediaRow, visitMissingMediaRows } from "./message-media-rows.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
-/** The rows the Today page reads, and among them the failed tool calls. JSON.stringify escapes every quote inside a
- * string value, so a stored row holds the bare text "ok":false only as a real key. */
-const WORK_KINDS = "kind IN ('activity', 'digest', 'options')";
 const CARD_KINDS = "kind IN ('secret', 'signin', 'connector')";
 const FAILED_CALL = "kind = 'activity' AND instr(json, '\"ok\":false') > 0";
 const START_SWEEP = "(kind IN ('goal.run', 'compacted') OR (kind = 'activity' AND instr(json, '\"rescue\":{') > 0) OR (kind = 'text' AND instr(json, '\"setupSuggestion\":{') > 0))";
@@ -546,13 +544,7 @@ export function attentionRows(since: number): AttentionRow[] {
   ).all(since, since, since) as unknown as AttentionRow[];
 }
 
-export function openCardRows(): Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }> {
-  return db().prepare(
-    `SELECT thread_id AS threadId, id, at, json_extract(json, '$.card') AS card, json_extract(json, '$.from.botId') AS fromBotId FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' ` +
-    "AND json_extract(json, '$.card.requestId') IS NOT NULL AND json_extract(json, '$.card.answered') IS NULL AND coalesce(json_extract(json, '$.card.dismissed'), 0) = 0 " +
-    "AND coalesce(json_extract(json, '$.card.expired'), 0) = 0 AND json_extract(json, '$.helperIntro') IS NULL AND json_extract(json, '$.inbox') IS NULL ORDER BY at",
-  ).all() as Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }>;
-}
+export const openCardRows = () => openCardRowsIn(db());
 
 export function openAppCards(): Array<{ threadId: string; id: string }> {
   const without = (...fields: string[]) => fields.map((field) => `coalesce(json_extract(json, '$.${field}'), 0) = 0`).join(" AND ");

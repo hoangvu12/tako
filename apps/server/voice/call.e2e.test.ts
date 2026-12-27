@@ -11,6 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { CallFrame, CallStart, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
+import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
 import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
@@ -257,6 +258,7 @@ posixOnly("a call through a voice service", () => {
   }, 60_000);
 
   it("approves a request by voice, and the card says it was decided on the call", async () => {
+    leaveCardsOpen();
     const bot = await createBot("asks", "fake-model");
     expect((await request("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     try {
@@ -275,6 +277,7 @@ posixOnly("a call through a voice service", () => {
   }, 60_000);
 
   it("answers a bot's question by voice, says when an answer could not be used, and takes the next one", async () => {
+    leaveCardsOpen();
     const bot = await createBot("questions", "fake-model");
     const { call, line, page } = await startCall(bot);
     line.person("ask me which color", { delegate: "Ask which color" });

@@ -1,6 +1,7 @@
 import { appendFileSync } from "node:fs";
 import type { RunnerTask, RunnerTestCase } from "vite-plus/test";
 import { TestRunner as VitestTestRunner } from "vite-plus/test";
+import { failAtUnansweredCard } from "../../apps/server/testing/unanswered-cards.ts";
 import { CI_RETRIES, findRetryEntry, loadRetryList, retriesInCi, testIdentity } from "./ci-retry-list.mjs";
 
 // Fails open: the list is a CI convenience, and a list that cannot be read
@@ -29,6 +30,10 @@ export default class CiRetryRunner extends VitestTestRunner {
   override onBeforeRunTask(test: RunnerTestCase) {
     if (list.length > 0 && !this.exhausted.has(test.file.filepath) && findRetryEntry(list, testIdentity(this.config.root, test))) test.retry = CI_RETRIES;
     return super.onBeforeRunTask(test);
+  }
+
+  runTask(test: RunnerTestCase) {
+    return failAtUnansweredCard(test);
   }
 
   override onAfterRunTask(test: RunnerTask) {

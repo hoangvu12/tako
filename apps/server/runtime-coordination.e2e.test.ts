@@ -7,6 +7,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
+import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
@@ -222,6 +223,7 @@ it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, c
 }), hostTimeout(60_000));
 
 it("S2b resumes the Chief once with a parked question, keeps one line for it across a restart, and the Chief cannot close the conversation it runs in", () => scenario(async (f) => {
+  leaveCardsOpen();
   await askMeFirst(f);
   const brief = "S2B-BRIEF: tag the release in the repository and report the tag.";
   f.script(f.clive.id,

@@ -12,6 +12,7 @@ import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts
 import { VOICE_SERVICE_IDS, type ModelChoices, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
 import { MODEL_FILES } from "../local-voice/models.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
+import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { CONSENT_SETTLE_MS } from "./controller.ts";
 import { startDictationStandIn, type DictationStandIn } from "./stand-in/dictation.ts";
@@ -357,6 +358,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
   }, 30_000);
 
   it("OpenAI's own spoken yes approves nothing, and the person's no is what counts", async () => {
+    leaveCardsOpen();
     expect((await request("PUT", "/api/config", { openai: { key } })).status).toBe(200);
     expect((await request("PATCH", "/api/voice/settings", { callService: "openai" })).status).toBe(200);
     const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };

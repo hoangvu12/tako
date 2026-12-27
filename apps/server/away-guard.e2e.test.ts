@@ -3,10 +3,12 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 
 const DAY = 24 * 60 * 60_000;
 
 it("asks a person who has been gone a week, pauses their routines three days later, and turns them back on when they return and say so", async () => {
+  leaveCardsOpen();
   const fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_RESUME_CLOCK: "1" });
   const { url, dataDir } = fixture.info;
   const api = async (method: string, path: string, body?: unknown) => {

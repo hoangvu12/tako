@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { Aes256Gcm, CipherSuite, DhkemP256HkdfSha256, HkdfSha256 } from "@hpke/core";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
+import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "./phone-secret.ts";
@@ -102,6 +103,7 @@ afterAll(async () => { await vps?.close(); });
 
 describe("harness HTTP API", () => {
   it("restores a live unanswered provider question after a server restart", async () => {
+    leaveCardsOpen();
     const isolatedHome = mkdtempSync(join(tmpdir(), "tako-question-restart-"));
     const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
