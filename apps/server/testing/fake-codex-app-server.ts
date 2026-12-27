@@ -71,7 +71,48 @@
 //   FAKE_CODEX_ROLLOUT  rollout path thread/start and thread/resume report as `thread.path`; each happy turn appends a
 //     namespace-less function_call for retry_thread and codex's "unsupported call: retry_thread" output to it
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+
+const STEP_HOOK_KEY = "/<session-flags>/config.toml:pre_tool_use:0:0";
+const stepHookSetting = process.argv.find((arg, index) => process.argv[index - 1] === "-c" && arg.startsWith("hooks.PreToolUse="));
+const stepHook = stepHookSetting ? JSON.parse(/command=("(?:[^"\\]|\\.)*")/.exec(stepHookSetting)![1]!) as string : undefined;
+const blocksOnFailure = stepHookSetting?.includes('onFailure="block"') === true;
+const stepHookHash = `sha256:${createHash("sha256").update(stepHook ?? "").digest("hex")}`;
+let stepHookTrusted = false;
+
+function loadFakeCodexThread(config: Record<string, any> | undefined): void {
+  stepHookTrusted = config?.["hooks.state"]?.[STEP_HOOK_KEY]?.trusted_hash === stepHookHash;
+}
+
+function fakeCodexHooks(params: { threadId?: string }) {
+  const hooks = stepHook ? [{ key: STEP_HOOK_KEY, command: stepHook, source: "sessionFlags", enabled: true, currentHash: stepHookHash, trustStatus: params.threadId && stepHookTrusted ? "trusted" : "untrusted" }] : [];
+  return { data: [{ cwd: process.cwd(), hooks, warnings: [], errors: [] }] };
+}
+
+function runFakeCodexStep(step: { tool_name: string; command: string }, ran: string, confirm?: () => Promise<boolean>): Promise<void> {
+  return new Promise((resolve) => {
+    const run = async () => {
+      if (!confirm || await confirm()) appendFileSync(ran, "ran\n");
+      resolve();
+    };
+    if (!stepHook || !stepHookTrusted) return void run();
+    const afterStartupFile = process.platform === "win32" ? stepHook : `echo Welcome; ${stepHook}`;
+    const hook = spawn(afterStartupFile, { shell: true, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "pipe"] });
+    if (process.env.FAKE_CODEX_STEP_HOOK_PID) writeFileSync(process.env.FAKE_CODEX_STEP_HOOK_PID, String(hook.pid));
+    let printed = "", reason = "";
+    hook.stdout.on("data", (chunk) => { printed += chunk; });
+    hook.stderr.on("data", (chunk) => { reason += chunk; });
+    hook.on("close", (code) => {
+      if (code === 0 && printed.startsWith("{")) reason = JSON.parse(printed).hookSpecificOutput.permissionDecisionReason;
+      else if (code === 0 || (code !== 2 && !blocksOnFailure)) return void run();
+      else if (code !== 2) reason = "hook failed";
+      appendFileSync(ran, `${reason}\n`);
+      resolve();
+    });
+    hook.stdin.end(JSON.stringify({ session_id: "codex-thread-1", tool_name: step.tool_name, tool_use_id: "step-1", cwd: process.cwd(), tool_input: { command: step.command } }));
+  });
+}
 
 const SEND_ONLY_MARK = "Only send_message reaches";
 
@@ -399,6 +440,7 @@ const dump = () => {
   }
 };
 
+let stepConfirmed = (_yes: boolean) => {};
 let turnsFinished = 0;
 const finishTurn = () => {
   const patchBytes = Number(process.env.FAKE_CODEX_PATCH_BYTES);
@@ -521,6 +563,11 @@ process.stdin.on("data", (chunk) => {
       continue;
     }
 
+    if (msg.id === 400 && msg.result !== undefined) {
+      stepConfirmed(msg.result.decision === "accept");
+      continue;
+    }
+
     if (msg.id === 300 && (msg.result !== undefined || msg.error !== undefined)) {
       calls.push({ method: "reply/item/tool/call", params: msg });
       dump();
@@ -529,17 +576,22 @@ process.stdin.on("data", (chunk) => {
       continue;
     }
 
-    if (msg.method) calls.push({ method: msg.method, params: msg.params ?? null });
+    if (msg.method && msg.method !== "hooks/list") calls.push({ method: msg.method, params: msg.params ?? null });
 
     switch (msg.method) {
       case "initialize": {
         experimentalApi = msg.params?.capabilities?.experimentalApi === true;
         logStartup("initialize");
-        const reply = () => out({ jsonrpc: "2.0", id: msg.id, result: { ok: true, userAgent: process.env.FAKE_CODEX_USER_AGENT ?? "codex_cli_rs/0.166.0" } });
+        const reply = () => out({ jsonrpc: "2.0", id: msg.id, result: { ok: true, userAgent: process.env.FAKE_CODEX_USER_AGENT ?? "codex_cli_rs/0.180.0" } });
         if (process.env.FAKE_CODEX_STARTUP_DELAY_MS) setTimeout(reply, Number(process.env.FAKE_CODEX_STARTUP_DELAY_MS));
         else reply();
         break;
       }
+      case "hooks/list":
+        out(process.env.FAKE_CODEX_NO_HOOKS === "1"
+          ? { jsonrpc: "2.0", id: msg.id, error: { code: -32600, message: "Invalid request: unknown variant `hooks/list`" } }
+          : { jsonrpc: "2.0", id: msg.id, result: fakeCodexHooks(msg.params) });
+        break;
       case "thread/unarchive":
         dump();
         if (process.env.FAKE_CODEX_ARCHIVED === "unarchive-fails") {
@@ -646,6 +698,7 @@ process.stdin.on("data", (chunk) => {
         break;
       case "thread/resume":
         dump();
+        loadFakeCodexThread(msg.params?.config);
         developerInstructions = msg.params?.developerInstructions ?? "";
         resumedThread = msg.params?.threadId ?? null;
         if (process.env.FAKE_CODEX_RESUME_ERROR) {
@@ -710,6 +763,7 @@ process.stdin.on("data", (chunk) => {
         break;
       case "thread/start":
         dump();
+        loadFakeCodexThread(msg.params?.config);
         developerInstructions = msg.params?.developerInstructions ?? "";
         threadModel = msg.params?.model ?? "";
         if (process.env.FAKE_CODEX_MCP_FAILED) {
@@ -1164,6 +1218,13 @@ process.stdin.on("data", (chunk) => {
             ? JSON.parse(process.env.FAKE_CODEX_APPROVAL_REQUEST)
             : { method: "execCommandApproval", params: { command: approvalCommand } };
           out({ jsonrpc: "2.0", id: 100, ...approval });
+        } else if (process.env.FAKE_CODEX_STEP) {
+          const step = JSON.parse(process.env.FAKE_CODEX_STEP);
+          const confirm = () => new Promise<boolean>((resolve) => {
+            stepConfirmed = resolve;
+            out({ jsonrpc: "2.0", id: 400, method: "item/commandExecution/requestApproval", params: { threadId: "codex-thread-1", itemId: "step-1", command: step.command, cwd: process.cwd() } });
+          });
+          void runFakeCodexStep(step, process.env.FAKE_CODEX_STEP_LOG!, step.escalated ? confirm : undefined).then(finishTurn);
         } else if (process.env.FAKE_CODEX_COMMAND_GATE) {
           void waitForGate(process.env.FAKE_CODEX_COMMAND_GATE, 10 * 60_000).then(() => finishTurn());
         } else {

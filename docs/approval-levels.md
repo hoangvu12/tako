@@ -279,7 +279,7 @@ every time. The checks and their reasons are in the decision log.
 
 | Provider | Ask | Auto-accept edits | Auto | Full access |
 | --- | --- | --- | --- | --- |
-| Codex | `on-request` approvals, `workspace-write` sandbox, you review | not offered (Ask already writes in the workspace) | same as Ask; the second AI decides | `never` approvals, `danger-full-access` sandbox |
+| Codex | Each command and file change asks first through a `PreToolUse` hook; `on-request` approvals, `workspace-write` sandbox | not offered | same as Ask; the second AI decides | `never` approvals, `danger-full-access` sandbox |
 | Claude | Native `default` | Native `acceptEdits` | same as Ask; the second AI decides | Native `bypassPermissions` |
 | Cursor | Native default | not offered | same as Ask; the second AI decides | Native `--force` |
 | Antigravity | Native `default` | Native `auto_edit` | same as Ask; the second AI decides | Native `yolo` plus automatic approval of remaining tool-permission requests |

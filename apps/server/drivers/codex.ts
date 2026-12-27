@@ -70,6 +70,7 @@ import { codexImageInputs } from "./codex-images.ts";
 import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-native-log.ts";
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
+import { answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
 import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
@@ -122,9 +123,6 @@ function decodeManagedCodex(raw: object): NonNullable<CodexConfig["managed"]> {
 const PRIVATE_ENV_FAMILIES = ["TAKO_GATE_CONFIG_", "TAKO_REMOTE_MCP_CONFIG_", OWN_MCP_ENV_FAMILY];
 const PROXY_LITERAL_ENV = ["NODE_USE_ENV_PROXY", "NO_PROXY", "no_proxy"];
 const SHELL_ESSENTIALS = new Set(["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "TERM", "LANG", "TZ"]);
-
-const DENY_TIMEOUT_NOTE =
-  "Tako: nobody answered this permission request in time. Skip this action and finish what you can without it.";
 
 const renamedMcpServers = new Set<string>();
 function noteRenamedMcpServer(name: string, mountName: string): void {
@@ -437,6 +435,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
       }
       let autoAcceptPermissions = approvalMode === "full";
+      const stepHook = approvalMode === "full" || approvalMode === "custom" ? null : await codexStepHook();
       const chatgptTurn = ownLogin &&
         decodeCodexSelection(turn.model || models.default).modelProvider === OFFICIAL_CODEX_PROVIDER;
       const route: CodexRoute = plan ? "plan" : chatgptTurn ? "own" : "other";
@@ -484,7 +483,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           // Native shell snapshots can restore variables the shell policy removed.
           ...(turn.toolScope === undefined ? [] : ["-c", "features.shell_snapshot=false"]),
           // A guest-driven turn: no shell, no file reads (-c wins over config files).
-          ...(turn.guestConfined ? GUEST_CONFINED_CODEX_ARGS : [])];
+          ...(turn.guestConfined ? GUEST_CONFINED_CODEX_ARGS : []), ...(stepHook?.args ?? [])];
+        if (stepHook) env.PATH = stepHook.addToPath(env.PATH);
         const baseEnv = new Map(Object.entries(env).filter(([, value]) => value !== undefined));
         const mountedNames = new Set<string>();
         const selectedMcp = new Map<string, StdioMcpSpec>();
@@ -622,6 +622,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       };
 
       const asks = new Map<string, CodexAsk>();
+      const allowedSteps = new Set<string>();
+      let stopAskingSteps = () => {};
       const sensitiveResponseIds = new Set<number>();
       const rpcPending = new Map<number, {
         resolve: (v: any) => void;
@@ -726,6 +728,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const settle = async (ok: boolean, stopReason: string | null, keep = false) => {
         if (state.settled) return;
         state.settled = true;
+        stopAskingSteps();
         for (const finish of Array.from(asks.values())) finish("deny", "Tako: the turn ended", "system");
         for (const p of rpcPending.values()) p.reject(new Error("turn settled"));
         rpcPending.clear();
@@ -885,7 +888,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               ? { permissions: allow ? grantedPermissions(params.permissions) : {}, scope: "turn" }
               : { decision: allow ? (legacy ? "approved" : "accept") : legacy ? "denied" : "decline" };
         const shell = method === "execCommandApproval" || method === "item/commandExecution/requestApproval" ? params.command : undefined;
-        if (autoAcceptPermissions && isPermission && answersAlone(shell)) {
+        const requiresExplicitApproval = isAdditionalPermission || (
+          (method === "execCommandApproval" || method === "item/commandExecution/requestApproval") &&
+          (params.additionalPermissions != null || params.networkApprovalContext != null)
+        );
+        const stepAllowed = !requiresExplicitApproval && allowedSteps.has(params.itemId);
+        if (isPermission && (stepAllowed || (autoAcceptPermissions && answersAlone(shell)))) {
           return send({
             jsonrpc: "2.0",
             id: msg.id,
@@ -939,10 +947,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           ...(isPermission ? { input: isMcpPermission ? { asks: params.message, arguments: params._meta?.tool_params } : whatCodexAsks(params) } : {}),
           ...(isMcpPermission && takoMounts.has(params.serverName) ? { ownServer: true as const } : {}),
           ...(protocolQuestions ? { questions: protocolQuestions.map((pair) => pair.question) } : {}),
-          requiresExplicitApproval: isAdditionalPermission || (
-            (method === "execCommandApproval" || method === "item/commandExecution/requestApproval") &&
-            (params.additionalPermissions != null || params.networkApprovalContext != null)
-          ) || undefined,
+          requiresExplicitApproval: requiresExplicitApproval || undefined,
         });
       };
 
@@ -1409,7 +1414,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }), effectiveConfig);
         }
         const skillsOff = codexSkillsOff(env, turn);
-        const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config } });
+        const stepTrust = await stepHook?.trustConfig(request, turn.cwd ?? homedir());
+        const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config, ...stepTrust } });
         // Codex's `never` means "do not ask to escalate", not "grant every requested permission":
         // only Full may synthesize approvals.
         autoAcceptPermissions = approvalMode === "full";
@@ -1508,6 +1514,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           if (codexThreadId) remember(codexThreadId, started?.thread?.path);
         }
         if (!codexThreadId) throw new Error("Codex did not return a native thread id");
+        if (stepHook) {
+          stopAskingSteps = answerStepsDuringTurn(codexThreadId, { asks, allowed: allowedSteps, waitMs: turn.approvalWaitMs ?? 15 * 60_000, emit: (event) => emit({ ...base(threadId, turnId), ...event }) });
+          if (!warmThread && !turn.guestConfined && !await stepHook.asksEveryTime(request, codexThreadId, initialized?.userAgent)) emit({ ...base(threadId, turnId), type: "runtime.notice", message: CODEX_STEPS_UNASKED });
+        }
         const { deliverVolatile, hadVolatile, commitVolatile } = await syncCodexInstructions(
           threadId,
           codexThreadId,

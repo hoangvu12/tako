@@ -18,6 +18,7 @@ import { flushNativeLog } from "./native.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { CodexDriver } from "./codex.ts";
+import { CODEX_STEPS_UNASKED } from "./codex-steps.ts";
 import { codexUpdateCommand } from "./codex-update.ts";
 import { codexNativeIncomingLogMessage } from "./codex-native-log.ts";
 import { codexCliOverrides } from "./codex-process.ts";
@@ -175,6 +176,77 @@ describe("CodexDriver turns (fake app-server)", () => {
     await instance.adapter.sendTurn({ threadId: "team-tools", text: "Fixture" });
     await recorder.until((event) => event.type === "turn.completed");
     expect(recorder.events.filter((e) => e.type === "runtime.notice").map((e) => (e as { message: string }).message)).toEqual([TEAM_TOOLS_FAILED]);
+  });
+
+  describe("Codex's own commands and file changes", () => {
+    const step = async (threadId: string, does: object, over: Record<string, unknown> = {}, environment: Record<string, string> = {}) => {
+      const log = join(scratch, "step.log");
+      await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_STEP: JSON.stringify(does), FAKE_CODEX_STEP_LOG: log, ...environment } });
+      await instance.adapter.sendTurn({ threadId, text: "go", approvalMode: "ask", cwd: scratch, ...over });
+      return () => existsSync(log) ? readFileSync(log, "utf8").trim() : "";
+    };
+    const opened = async () => await recorder.until((event) => event.type === "request.opened") as { requestId: string };
+    const done = () => recorder.until((event) => event.type === "turn.completed");
+    const push = { tool_name: "Bash", command: "git push" };
+
+    it("runs a command only after a yes", async () => {
+      const outcome = await step("step-yes", push);
+      const ask = await opened();
+      expect(ask).toMatchObject({ requestType: "permission", tool: "shell", summary: "git push", commandLine: "git push", input: { command: "git push" } });
+      expect(outcome()).toBe("");
+      await instance.adapter.respondToRequest("step-yes", ask.requestId, { behavior: "allow" });
+      await done();
+      expect(outcome()).toBe("ran");
+    });
+
+    it("does not make a file change after a no, and says which files it is about", async () => {
+      const outcome = await step("step-no", { tool_name: "apply_patch", command: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n-a\n+b\n*** Add File: b.ts\n+hi\n*** End Patch\n" }, { approvalMode: "auto" });
+      const ask = await opened();
+      expect(ask).toMatchObject({ requestType: "permission", tool: "edit", summary: "src/a.ts, b.ts", input: { command: expect.stringContaining("+hi") } });
+      await instance.adapter.respondToRequest("step-no", ask.requestId, { behavior: "deny", message: "Not that file" });
+      await done();
+      expect(outcome()).toBe("Not that file");
+    });
+
+    it("does not run a command nobody answered in time", async () => {
+      const outcome = await step("step-late", push, { approvalWaitMs: 300 });
+      await done();
+      expect(outcome()).toContain("nobody answered");
+      expect(recorder.events).toContainEqual(expect.objectContaining({ type: "request.resolved", behavior: "deny", source: "timeout" }));
+    });
+
+    it.skipIf(process.platform === "win32")("does not run a command whose question broke off", async () => {
+      const hookPid = join(scratch, "hook.pid");
+      const outcome = await step("step-lost", push, {}, { FAKE_CODEX_STEP_HOOK_PID: hookPid });
+      await opened();
+      process.kill(-Number(readFileSync(hookPid, "utf8")), "SIGKILL");
+      await done();
+      expect(outcome()).toBe("hook failed");
+    });
+
+    it("asks once about a command that also leaves the sandbox", async () => {
+      const outcome = await step("step-escalated", { ...push, escalated: true });
+      await instance.adapter.respondToRequest("step-escalated", (await opened()).requestId, { behavior: "allow" });
+      await done();
+      expect(outcome()).toBe("ran");
+      expect(recorder.events.filter((event) => event.type === "request.opened")).toHaveLength(1);
+    });
+
+    it("asks nothing with full access", async () => {
+      const outcome = await step("step-full", push, { approvalMode: "full" });
+      await done();
+      expect(outcome()).toBe("ran");
+      expect(recorder.events.some((event) => event.type === "request.opened" || event.type === "runtime.notice")).toBe(false);
+    });
+
+    it.each([
+      ["has no way to ask first", { FAKE_CODEX_NO_HOOKS: "1" }],
+      ["runs a step whose question broke off", { FAKE_CODEX_USER_AGENT: "codex_cli_rs/0.172.0" }],
+    ])("says so when this Codex %s", async (_why, environment) => {
+      await step("step-old", push, { approvalWaitMs: 300 }, environment);
+      await done();
+      expect(recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.notice", message: CODEX_STEPS_UNASKED }));
+    });
   });
 
   const startupMounts = {
@@ -1586,7 +1658,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const { turnId } = await instance.adapter.sendTurn({ threadId: "no-header-shell", text: "go" });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(Object.keys(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config)).toEqual(["default_permissions", "permissions"]);
+    expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config).not.toHaveProperty(["shell_environment_policy.exclude"]);
     expect(seen.argv).not.toContain("features.shell_snapshot=false");
   });
 
@@ -1756,7 +1828,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
         expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
         const seen = JSON.parse(readFileSync(dump, "utf8"));
         const thread = seen.calls.find((call: { method: string }) => call.method === (resumeCursor ? "thread/resume" : "thread/start"));
-        const { permissions: _profile, default_permissions: _default, ...shell } = thread.params.config;
+        const { permissions: _profile, default_permissions: _default, "hooks.state": _steps, ...shell } = thread.params.config;
         expect(shell).toEqual({ [key]: expected });
       }
     });
