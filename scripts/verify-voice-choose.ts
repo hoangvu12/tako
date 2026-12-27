@@ -60,7 +60,7 @@ function scene(change: Partial<Scene> & { configured?: readonly string[] } = {})
       service("openai", true, true, has("openai"), WORDS), service("xai", true, false, has("xai")), service("groq", false, true, has("groq")),
       service("assemblyai", false, true, has("assemblyai")), service("sarvam", false, true), service("soniox", false, true), service("own-server", false, true),
     ],
-    voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "" },
+    voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "", elevenLabsAgent: null },
     local: { available: true, size: 185 * MB, model: { phase: "missing" }, speeds: { kind: "range", min: 0.7, max: 1.4, step: 0.05 }, voices: [{ id: "bm_george", name: "George", languages: ["en"] }], defaultVoice: "bm_george" },
     ownAgents: ["Front desk", "Booking helper", "Order status", "Night line", "Survey caller"].map((name) => ({ id: name.toLowerCase().replace(" ", "-"), name })),
     agent: { agent: null, takoAgent: false },

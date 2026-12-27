@@ -24,6 +24,9 @@ export type RequestAuth =
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
 
+export const sameCaller = (a: RequestAuth, b: RequestAuth): boolean =>
+  a.kind === "session" && b.kind === "session" ? a.session.id === b.session.id : a.kind === b.kind;
+
 export const LINK_PERSON_HEADER = "x-tako-link-person";
 
 /** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, the person on

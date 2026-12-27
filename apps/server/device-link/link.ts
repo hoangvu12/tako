@@ -40,6 +40,8 @@ interface Recipient { address: string; name: string; id?: string }
 type Handler = (input: unknown, caller: LinkCaller) => Promise<unknown>;
 export type RawHandler = (req: IncomingMessage, res: ServerResponse, caller: LinkCaller) => void;
 const STREAM_IDLE_MS = 30_000;
+/** Node ends a request whose body is still coming after five minutes unless told otherwise; a call's sound lasts as long as the call. https://nodejs.org/api/http.html#serverrequesttimeout */
+const NO_REQUEST_TIMEOUT = 0;
 const LINK_BODY_MAX = 8_000_000;
 
 export interface DeviceLink {
@@ -128,7 +130,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   let watchedAt = missingClock();
   const seenNow = (peerId: string) => seenAt.set(peerId, isoSecond(Date.now()));
 
-  const listener = tailnetListener("device link", port, gzipTunnelReplies((req, res) => void serve(req, res)));
+  const listener = tailnetListener("device link", port, gzipTunnelReplies((req, res) => void serve(req, res)), { requestTimeout: NO_REQUEST_TIMEOUT });
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(saved, null, 2)}\n`);
   const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? environmentLabel(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
   const applySelf = (change: DeviceSettings) => {
@@ -207,6 +209,8 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     const them = deviceIdentity.safeParse(answer.body);
     if (answer.status !== 200 || !them.success) return null;
     gate.answered(to.address, them.data);
+    online.add(them.data.id);
+    unreachable.delete(them.data.id);
     for (const [peerId, peer] of Object.entries(saved.peers)) {
       if (peerId === them.data.id || peer.address !== to.address) continue;
       delete peer.address;

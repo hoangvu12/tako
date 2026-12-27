@@ -6,8 +6,10 @@ import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, MODEL_USES, type ElevenLabsAgent, type KeyVerdict, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { CardSealer } from "../card-seal.ts";
+import { OWN_ONLY_HEADER } from "../device-bots/serve.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
+import type { CallsElsewhere } from "../voice/calls-elsewhere.ts";
 import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
 import type { CallService } from "../voice/contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError } from "../voice/call-errors.ts";
@@ -19,8 +21,8 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 const SERVICE_ANSWER_MS = 10_000;
 const MAX_OFFER_BYTES = 64 * 1024;
 
-export type NoTarget = { trouble: "gone" | "home-away" | "not-ready" } | { trouble: "bot-away" | "bot-elsewhere"; device: string };
-const REFUSED_WITH: Partial<Record<CallTrouble, number>> = { "nothing-set-up": 409, busy: 409, "bot-elsewhere": 409, ended: 409, gone: 404, "bot-away": 503, "key-away": 503, "signed-out": 401, "home-away": 503, "not-ready": 503, "app-failed": 400 };
+export type NoTarget = { trouble: "gone" | "home-away" | "not-ready" };
+const REFUSED_WITH: Partial<Record<CallTrouble, number>> = { "nothing-set-up": 409, busy: 409, ended: 409, gone: 404, "bot-away": 503, "key-away": 503, "signed-out": 401, "home-away": 503, "not-ready": 503, "app-failed": 400 };
 
 const NO_TARGET = {
   gone: "That bot or chat does not exist.",
@@ -29,8 +31,9 @@ const NO_TARGET = {
 } as const;
 
 export interface VoiceCallRouteDeps extends Shelves {
-  calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked">;
-  resolveTarget(botId: string, threadId: string | undefined): Promise<{ botId: string; botName: string; threadId: string } | NoTarget>;
+  calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked" | "isRevoked">;
+  elsewhere: Pick<CallsElsewhere, "start" | "end" | "current" | "phoneRevoked">;
+  resolveTarget(botId: string, threadId: string | undefined): Promise<{ botId: string; botName: string; threadId: string } | { on: { id: string; name: string } } | NoTarget>;
   services: readonly CallService[];
   dictation: readonly DictationService[];
   serviceStatus(admin: boolean): VoiceServiceStatus[];
@@ -50,8 +53,9 @@ const startBody = z.object({
   client: z.enum(["desktop", "web", "ios", "android"]),
   offer: verbatimOffer.optional(),
   callId: id.optional(),
+  calledFrom: z.object({ id, name: z.string() }).strict().optional(),
 }).strict();
-const endBody = z.object({ callId: id }).strict();
+const endBody = z.object({ callId: id, why: z.enum(["hung-up", "signed-out"]).optional() }).strict();
 const settingsBody = z.object({
   callService: z.enum([...VOICE_SERVICE_IDS, "local"]),
   dictationService: z.enum(DICTATION_SERVICE_IDS),
@@ -78,6 +82,8 @@ function companionDevice(req: IncomingMessage): string | undefined {
   return typeof device === "string" && DEVICE_ID.test(device) ? device : undefined;
 }
 
+const asksThisDeviceOnly = (req: IncomingMessage): boolean => req.headers[OWN_ONLY_HEADER] !== undefined;
+
 async function bodyOf(req: IncomingMessage, readBody: RouteContext["readBody"]): Promise<unknown> {
   try { return await readBody(req); }
   catch { return undefined; }
@@ -94,30 +100,40 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
     if (method === "POST" && path === "/api/voice/call/start") {
       const parsed = startBody.safeParse(await bodyOf(req, readBody));
       if (!parsed.success) return refuse({ error: "The call request was not valid.", trouble: "app-failed" });
-      const { client, offer, callId } = parsed.data;
+      const { client, offer, callId, calledFrom } = parsed.data;
+      const device = companionDevice(req);
       const target = await deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
-      if ("trouble" in target) return refuse({ error: "device" in target ? `That bot is on ${target.device}.` : NO_TARGET[target.trouble], ...target });
+      if ("trouble" in target) return refuse({ error: NO_TARGET[target.trouble], ...target });
+      const running = asksThisDeviceOnly(req) ? null : "on" in target ? deps.calls.current() : deps.elsewhere.current();
+      if (running) return refuse({ error: "A call is already running.", trouble: "busy", activeCall: running });
+      if ("on" in target) {
+        if (asksThisDeviceOnly(req)) return refuse({ error: "That bot is not on this device.", trouble: "app-failed" });
+        if (device && deps.calls.isRevoked(device)) return refuse({ error: "The sign-in that started this call has ended.", trouble: "signed-out" });
+      }
       try {
-        const device = companionDevice(req);
-        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}), ...(callId ? { callId } : {}) });
+        if ("on" in target) {
+          const answer = await deps.elsewhere.start(target.on, auth, device, parsed.data);
+          return json(res, answer.status, answer.body);
+        }
+        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}), ...(callId ? { callId } : {}), ...(calledFrom ? { calledFrom } : {}) });
         return json(res, "next" in started ? 200 : 201, started);
       } catch (error) {
         if (error instanceof CallBusyError) return refuse({ error: error.message, trouble: "busy", activeCall: error.call });
         if (error instanceof CallTroubleError) {
-          const { message, trouble, service, language, refusedModel } = error;
-          return refuse({ error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}) });
+          const { message, trouble, service, language, refusedModel, quit } = error;
+          return refuse({ error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}), ...(quit ? { quit } : {}) });
         }
         if (error instanceof CallSignedOutError) return refuse({ error: error.message, trouble: "signed-out" });
         throw error;
       }
     }
 
-    if (method === "GET" && path === "/api/voice/call") return json(res, 200, { call: deps.calls.current() });
+    if (method === "GET" && path === "/api/voice/call") return json(res, 200, { call: deps.calls.current() ?? (asksThisDeviceOnly(req) ? null : deps.elsewhere.current()) });
 
     if (method === "POST" && path === "/api/voice/call/end") {
       const parsed = endBody.safeParse(await bodyOf(req, readBody));
       if (!parsed.success) return json(res, 400, { error: "The request was not valid." });
-      const call = deps.calls.end(parsed.data.callId);
+      const call = deps.calls.end(parsed.data.callId, parsed.data.why) ?? (asksThisDeviceOnly(req) ? null : deps.elsewhere.end(parsed.data.callId, parsed.data.why));
       return call ? json(res, 200, { call }) : json(res, 404, { error: "That call is not running." });
     }
 
@@ -133,7 +149,7 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       if (req.headers["x-tako-companion"] !== "1") return json(res, 403, { error: "Only the phone companion can report an unpaired phone." });
       const device = companionDevice(req);
       if (!device) return json(res, 400, { error: "The unpaired phone was not named." });
-      return json(res, 200, { call: deps.calls.deviceRevoked(device) });
+      return json(res, 200, { call: deps.calls.deviceRevoked(device) ?? deps.elsewhere.phoneRevoked(device) });
     }
 
     if (method === "PATCH" && path === "/api/voice/settings") {

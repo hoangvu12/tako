@@ -2340,7 +2340,7 @@
   "call.trouble.busy": "Un appel est déjà en cours sur un autre appareil. Raccroche d'abord là-bas.",
   "otherDevice.unreachable": "{name} vit sur {device}, injoignable pour le moment.",
   "call.trouble.gone": "Cette discussion avec {name} n'existe plus.",
-  "call.trouble.botElsewhere": "{name} vit sur {device}. Pour l'instant, vous ne pouvez appeler {name} que là-bas.",
+  "call.trouble.chatAway": "Cette discussion avec {name} se déroule sur {device}, injoignable pour le moment.",
   "call.trouble.keyAway": "Home a la clé du service vocal et est injoignable.",
   "call.trouble.homeAway": "Home est injoignable : Tako ne sait pas où vit {name}.",
   "call.trouble.botMoving": "{name} est en train de changer d'ordinateur. Réessayez dans un instant.",

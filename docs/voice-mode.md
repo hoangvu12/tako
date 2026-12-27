@@ -33,8 +33,19 @@ apps/web/src/lib/call/                 apps/server/voice/
   gets the page's connection offer through the same start route. The page then tells
   who is talking from the loudness of both sides, and takes the words from the
   service's data channel. It holds the call's socket open as well, which is how the
-  server knows it is there: any call ends 60 seconds after its page is gone. A lost
-  direct connection cannot be joined again: Try again starts a new call.
+  server knows it is there. A closed or reloaded page ends its call at once. A call whose page
+  drops off goes on hold instead: a server-carried one at once, a direct one after 60 seconds.
+  On hold its line to the service is closed, and Try again goes on with it for up to 30
+  minutes. A call no page ever joined ends after 60 seconds. A lost direct connection cannot
+  be joined again: Try again starts a new call.
+- **A bot on another computer** is called like one on this one. The call runs on the
+  bot's computer, with everything it needs from the bot; the computer the person is at
+  passes start, hang-up and sound on over the device link
+  (`apps/server/voice/calls-elsewhere.ts`). A computer starts no call while it knows of one
+  on itself or a linked computer; two that start at the same moment do not see each other.
+  When the other one is lost, the page says which (`bot-away`), and Try again goes on with the
+  same call if that computer still holds it. A hang-up it did not get is told again until it
+  has, and so is one for a call it still holds that nobody here is on.
 - **The voice on the home computer** (`callService: "local"`) holds no call on the
   server: start answers "turns", and the page hears a turn, sends it to the chat and
   reads the answer out. It knows English only.
@@ -117,7 +128,8 @@ apps/web/src/lib/call/                 apps/server/voice/
   a cut while sound is still arriving the kept words are an estimate.
 - **Trouble** has one reason each, and one button (`CallTrouble`): nothing set up,
   key refused, no connection, microphone refused or missing, allowance used up, the
-  service failed, another call is running.
+  service failed, another call is running, the bot's computer or Home out of reach, the
+  chat gone, signed out, or a fault in Tako itself.
 
 ## Dictation
 

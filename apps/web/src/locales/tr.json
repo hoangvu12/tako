@@ -2765,7 +2765,7 @@
   "call.trouble.busy": "Başka bir cihazda zaten bir arama var. Önce oradan kapat.",
   "otherDevice.unreachable": "{name}, şu anda ulaşılamayan {device} cihazında.",
   "call.trouble.gone": "{name} ile bu sohbet artık yok.",
-  "call.trouble.botElsewhere": "{name}, {device} cihazında. Şimdilik {name} yalnızca oradan aranabilir.",
+  "call.trouble.chatAway": "{name} ile bu sohbet, şu anda ulaşılamayan {device} cihazında çalışıyor.",
   "call.trouble.keyAway": "Ses hizmetinin anahtarı Home'da ve Home'a ulaşılamıyor.",
   "call.trouble.homeAway": "Home'a ulaşılamıyor; Tako {name} nerede bilemiyor.",
   "call.trouble.botMoving": "{name} başka bir bilgisayara taşınıyor. Birazdan tekrar deneyin.",

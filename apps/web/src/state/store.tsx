@@ -183,7 +183,7 @@ export interface ModelSelection {
   variant?: string;
 }
 
-export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup"> {
+export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup" | "hostedOn"> {
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   threadId: string;
   routineRunId?: string;

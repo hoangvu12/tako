@@ -59,9 +59,11 @@ function useRemote<T>(store: Remote<T>, wanted = true, readAgainWhenThisChanges 
   return wanted ? value : null;
 }
 
+const useAgentId = (): string => useStore().state.config?.voice?.elevenLabsAgent ?? "";
+
 const services = remote(() => api<{ services: VoiceServiceStatus[] }>("/api/voice/services").then((answer) => answer.services));
 
-export const useVoiceServices = (): readonly VoiceServiceStatus[] | null => useRemote(services, true, JSON.stringify(useStore().state.config?.voice?.models));
+export const useVoiceServices = (): readonly VoiceServiceStatus[] | null => useRemote(services, true, `${JSON.stringify(useStore().state.config?.voice?.models)} ${useAgentId()}`);
 export const refreshVoiceServices = (): Promise<void> => services.refresh().catch(() => undefined);
 
 const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string, unknown>>> = {
@@ -86,7 +88,7 @@ function modelList(id: VoiceServiceId, use: ModelUse): Remote<VoiceModels> {
   return list;
 }
 
-export const useModels = (id: VoiceServiceId, use: ModelUse): VoiceModels | null => useRemote(modelList(id, use));
+export const useModels = (id: VoiceServiceId, use: ModelUse): VoiceModels | null => useRemote(modelList(id, use), true, useAgentId());
 export const readModelsAgain = (id: VoiceServiceId, use: ModelUse): Promise<void> => modelList(id, use).refresh().catch(() => undefined);
 
 const readEveryModelListAgain = (id: string): Promise<void[]> =>
@@ -184,8 +186,8 @@ const AGENT = "/api/voice/elevenlabs/agent";
 const agentForCalls = remote(() => api<ElevenLabsAgentState>(AGENT));
 const ownAgents = remote(() => api<OwnAgents>(`${AGENT}s`));
 
-export const useAgentForCalls = (wanted: boolean): ElevenLabsAgentState | null => useRemote(agentForCalls, wanted);
-export const useOwnAgents = (wanted: boolean): OwnAgents | null => useRemote(ownAgents, wanted);
+export const useAgentForCalls = (wanted: boolean): ElevenLabsAgentState | null => useRemote(agentForCalls, wanted, useAgentId());
+export const useOwnAgents = (wanted: boolean): OwnAgents | null => useRemote(ownAgents, wanted, useAgentId());
 
 async function changeAgent(method: "PUT" | "DELETE", path: string, choice?: AgentChoice): Promise<ElevenLabsAgentState> {
   const state = await api<ElevenLabsAgentState>(path, { method, ...(choice ? { body: JSON.stringify(choice) } : {}) });

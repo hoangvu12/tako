@@ -2464,7 +2464,7 @@
   "call.trouble.busy": "На іншому пристрої вже триває дзвінок. Спершу заверши його там.",
   "otherDevice.unreachable": "{name} живе на {device}, з яким зараз немає зв'язку.",
   "call.trouble.gone": "Цього чату з {name} більше немає.",
-  "call.trouble.botElsewhere": "{name} живе на {device}. Поки що подзвонити {name} можна лише там.",
+  "call.trouble.chatAway": "Цей чат з {name} працює на {device}, з яким зараз немає зв'язку.",
   "call.trouble.keyAway": "Ключ голосового сервісу зберігається на Home, а з ним немає зв'язку.",
   "call.trouble.homeAway": "Немає зв'язку з Home, тож Tako не знає, де живе {name}.",
   "call.trouble.botMoving": "{name} переїжджає на інший комп'ютер. Спробуйте ще раз за мить.",

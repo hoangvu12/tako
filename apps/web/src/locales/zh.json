@@ -4040,7 +4040,7 @@
   "call.trouble.busy": "另一台设备上已有通话。请先在那边挂断。",
   "otherDevice.unreachable": "{name} 在 {device} 上，目前无法连接。",
   "call.trouble.gone": "与 {name} 的这个聊天已不存在。",
-  "call.trouble.botElsewhere": "{name} 在 {device} 上。目前只能在那台设备上呼叫 {name}。",
+  "call.trouble.chatAway": "与 {name} 的这个聊天在 {device} 上运行，目前无法连接。",
   "call.trouble.keyAway": "语音服务的密钥在 Home 上，而 Home 无法连接。",
   "call.trouble.homeAway": "无法连接 Home，Tako 不知道 {name} 在哪台设备上。",
   "call.trouble.botMoving": "{name} 正在移到另一台电脑。请稍后再试。",

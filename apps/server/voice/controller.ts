@@ -7,12 +7,12 @@ import { signInWaits } from "../../../packages/shared/sign-in-request.ts";
 import type { CallStart, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { RefusedModel } from "../../../packages/shared/voice-services.ts";
 import type { LiveCallState, LiveClient, LiveEndReason } from "../../../packages/shared/wire.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { sameCaller, type RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallActivity, CallDeps, CallRespondResult, VoiceChoice } from "./call-deps.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
-import { CallBusyError, CallSignedOutError, CallTroubleError } from "./call-errors.ts";
+import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
 import { END_OF, endedFrame, soundOfEnded } from "./ended-call.ts";
 import { Heard } from "./heard.ts";
 import { withLastWords } from "./call-task.ts";
@@ -103,12 +103,6 @@ interface Call {
   stats: { jobs: number; sentToBot: number; answers: number; approvals: number; notHeard: number; replies: number; errors: string[] };
 }
 
-const sameCaller = (a: RequestAuth, b: RequestAuth): boolean =>
-  a.kind === "session" && b.kind === "session" ? a.session.id === b.session.id : a.kind === b.kind;
-
-const endedWhileOpening = ({ endReason }: LiveCallState): Error =>
-  endReason === "signed-out" ? new CallSignedOutError() : new CallTroubleError("ended");
-
 export class CallController {
   private readonly deps: CallDeps;
   private call: Call | null = null;
@@ -123,12 +117,12 @@ export class CallController {
     return this.call ? { ...this.call.state } : null;
   }
 
-  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string; callId?: string }): Promise<CallStart> {
+  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string; callId?: string; calledFrom?: LiveCallState["calledFrom"] }): Promise<CallStart> {
     const running = this.call;
     const resumes = running !== null && sameCaller(running.auth, input.auth) && running.state.botId === input.botId && running.state.threadId === input.threadId
       && (running.state.paused === true || running.state.callId === input.callId);
     if (running && !resumes) throw new CallBusyError({ ...running.state });
-    if (input.device && this.revokedDevices.has(input.device)) throw new CallSignedOutError();
+    if (input.device && this.isRevoked(input.device)) throw new CallSignedOutError();
     const chosen = this.deps.service(input.botId);
     if (running && (!("service" in chosen) || chosen.service !== running.service)) this.finish(running, "hung-up");
     if ("next" in chosen) return chosen;
@@ -155,7 +149,7 @@ export class CallController {
         opening.signal,
       );
     } catch (error) {
-      if (call.state.status === "ended") throw endedWhileOpening(call.state);
+      if (call.state.status === "ended") throw endedWhileOpening(call.state.endReason);
       const why = error instanceof CallRefused ? error.why : "service", refusedModel = error instanceof ModelRefused ? error.model : undefined;
       if (!(error instanceof CallRefused)) this.recordError(call, "open");
       this.deps.log(`[call] could not start bot=${input.botId} service=${service.id} client=${input.client} why=${why}`);
@@ -164,7 +158,7 @@ export class CallController {
     }
     if (this.call !== call || call.opening !== opening) {
       line.close();
-      throw this.call === call ? new CallTroubleError("busy") : endedWhileOpening(call.state);
+      throw this.call === call ? new CallTroubleError("busy") : endedWhileOpening(call.state.endReason);
     }
     call.line = line;
     this.touch(call);
@@ -221,15 +215,24 @@ export class CallController {
     return call?.line && call.state.status === "live" && !call.goodbye && call.state.threadId === threadId ? call.state.callId : null;
   }
 
-  end(callId: string): LiveCallState | null {
+  end(callId: string, why: "hung-up" | "signed-out" = "hung-up"): LiveCallState | null {
     const call = this.call;
     if (!call || call.state.callId !== callId) return null;
-    this.finish(call, "hung-up");
+    this.finish(call, why);
     return { ...call.state };
+  }
+
+  voiceChanged(botId: string): void {
+    const call = this.call;
+    if (call?.state.botId === botId) this.countingErrors(call, () => this.followVoice(call));
   }
 
   shutdown(): void {
     if (this.call) this.finish(this.call, "shutdown");
+  }
+
+  isRevoked(deviceId: string): boolean {
+    return this.revokedDevices.has(deviceId);
   }
 
   deviceRevoked(deviceId: string): LiveCallState | null {
@@ -248,11 +251,11 @@ export class CallController {
     return { ...call.state };
   }
 
-  private newCall(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient }, service: CallService): Call {
+  private newCall(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; calledFrom?: LiveCallState["calledFrom"] }, service: CallService): Call {
     const now = this.now();
     const choice = this.deps.voice(input.botId, service);
     return {
-      state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, startedAt: now, status: "connecting" },
+      state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, startedAt: now, status: "connecting", ...(input.calledFrom ? { calledFrom: input.calledFrom } : {}) },
       auth: input.auth,
       phoneId: input.device ?? null,
       personKey: this.deps.personKey(input.auth),

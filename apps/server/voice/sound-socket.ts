@@ -29,7 +29,7 @@ export interface SoundSocketDeps {
   call(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null;
 }
 
-const pageFrame = z.union([
+export const pageFrame = z.union([
   z.object({ type: z.literal("heard"), turn: z.string().max(200), ms: z.number().min(0) }),
   z.object({ type: z.literal("pause") }),
 ]);

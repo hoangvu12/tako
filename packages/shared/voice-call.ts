@@ -6,8 +6,6 @@ export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" |
   | "gone"
   /** `device` names the computer the bot lives on, which is offline or gives no answer. */
   | "bot-away"
-  /** `device` names the computer the bot lives on, which has to hold the call. */
-  | "bot-elsewhere"
   /** Home has the service's key and cannot be reached. */
   | "key-away"
   /** Home, which knows where every bot lives, cannot be reached. */
@@ -34,8 +32,9 @@ export type CallFrame =
   | { type: "voice-end"; turn: string }
   /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
-  /** `refusedModel` is the reason when it is there: say so instead of `trouble`'s own text. */
-  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel }
+  /** `refusedModel` is the reason when it is there: say so instead of `trouble`'s own text. `device` names the computer
+   * `trouble` is about. `quit`: Tako on the computer that held the call is closing. */
+  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel; device?: string; quit?: true }
   | { type: "alive" };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
@@ -64,6 +63,8 @@ export interface CallStartRefusal {
   language?: string;
   /** The picked model, when it is the reason. Say so instead of `trouble`'s own text; trying again does not help. */
   refusedModel?: RefusedModel;
+  /** Tako on the computer that was to hold the call is closing. */
+  quit?: true;
 }
 
 /** One thing said on a finished call. Kept on the home computer only and never shown to the bot. */

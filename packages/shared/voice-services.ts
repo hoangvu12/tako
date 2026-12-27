@@ -93,6 +93,8 @@ export interface VoiceSettings {
   words: readonly string[];
   ownServerUrl: string;
   ownServerModel: string;
+  /** The id of the ElevenLabs agent that holds calls. */
+  elevenLabsAgent: string | null;
 }
 
 /** One service as GET /api/voice/services lists it. */

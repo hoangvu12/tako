@@ -5547,7 +5547,7 @@
   "call.trouble.busy": "Auf einem anderen Gerät läuft schon ein Anruf. Leg dort zuerst auf.",
   "otherDevice.unreachable": "{name} lebt auf {device} und ist gerade nicht erreichbar.",
   "call.trouble.gone": "Diesen Chat mit {name} gibt es nicht mehr.",
-  "call.trouble.botElsewhere": "{name} lebt auf {device}. Vorerst kannst du {name} nur dort anrufen.",
+  "call.trouble.chatAway": "Dieser Chat mit {name} läuft auf {device} und ist gerade nicht erreichbar.",
   "call.trouble.keyAway": "Home hat den Schlüssel des Sprachdienstes und ist nicht erreichbar.",
   "call.trouble.homeAway": "Home ist nicht erreichbar, daher weiß Tako nicht, wo {name} lebt.",
   "call.trouble.botMoving": "{name} zieht gerade auf einen anderen Computer um. Versuch es gleich noch einmal.",

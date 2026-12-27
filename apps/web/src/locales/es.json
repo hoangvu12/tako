@@ -5391,7 +5391,7 @@
   "call.trouble.busy": "Ya hay una llamada en curso en otro dispositivo. Cuelga allí primero.",
   "otherDevice.unreachable": "{name} vive en {device}, que ahora no responde.",
   "call.trouble.gone": "Este chat con {name} ya no existe.",
-  "call.trouble.botElsewhere": "{name} vive en {device}. Por ahora solo puedes llamar a {name} desde allí.",
+  "call.trouble.chatAway": "Este chat con {name} se ejecuta en {device}, que ahora no responde.",
   "call.trouble.keyAway": "Home tiene la clave del servicio de voz y no responde.",
   "call.trouble.homeAway": "Home no responde, así que Tako no sabe dónde vive {name}.",
   "call.trouble.botMoving": "{name} se está mudando a otro ordenador. Inténtalo de nuevo en un momento.",

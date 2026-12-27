@@ -3075,7 +3075,7 @@
   "call.trouble.busy": "Já há uma chamada em andamento em outro dispositivo. Desligue por lá primeiro.",
   "otherDevice.unreachable": "{name} fica em {device}, que não está acessível agora.",
   "call.trouble.gone": "Esta conversa com {name} não existe mais.",
-  "call.trouble.botElsewhere": "{name} fica em {device}. Por enquanto, só dá para ligar para {name} de lá.",
+  "call.trouble.chatAway": "Esta conversa com {name} roda em {device}, que não está acessível agora.",
   "call.trouble.keyAway": "O Home tem a chave do serviço de voz e não está acessível.",
   "call.trouble.homeAway": "O Home não está acessível, então o Tako não sabe onde {name} fica.",
   "call.trouble.botMoving": "{name} está mudando para outro computador. Tente de novo daqui a pouco.",

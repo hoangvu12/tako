@@ -51,7 +51,7 @@ export const openRelaySound: OpenSound = async (host, started) => {
       case "stop":
         for (const { turn, ms } of player.stop()) tellHeard(turn, ms);
         return;
-      case "ended": return host.ended(frame.trouble, frame.trouble === "network", frame.refusedModel);
+      case "ended": return host.ended(frame.trouble, { serviceLineLost: frame.trouble === "network", refusedModel: frame.refusedModel, device: frame.device });
     }
   };
   line.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {

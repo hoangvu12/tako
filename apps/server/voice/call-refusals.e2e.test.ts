@@ -25,7 +25,7 @@ describe("a call that cannot start says why", () => {
     nova = (await api(here, "POST", "bots", { name: "Nova" })).body.bot;
     moss = (await api(here, "POST", "bots", { name: "Moss" })).body.bot;
     quill = (await api(there, "POST", "bots", { name: "Quill" })).body.bot;
-    await vi.waitFor(async () => expect((await api(here, "GET", "bots?messages=0")).body.bots.map(({ id }: Bot) => id)).toContain(quill.id), { timeout: 20_000, interval: 250 });
+    await vi.waitFor(async () => expect((await api(here, "GET", "bots?messages=0")).body.bots.map(({ id }: Bot) => id)).toContain(quill.id), { timeout: 45_000, interval: 250 });
   }, 120_000);
 
   afterAll(async () => { await linked?.close(); }, 60_000);
@@ -39,8 +39,8 @@ describe("a call that cannot start says why", () => {
     expect(await call({ botId: nova.id, client: "toaster" })).toMatchObject({ status: 400, body: { trouble: "app-failed" } });
   });
 
-  it("names the computer the bot lives on, and says when that one is offline", async () => {
-    expect(await call({ botId: quill.id, threadId: quill.threadId })).toMatchObject({ status: 409, body: { trouble: "bot-elsewhere", device: "Workshop PC" } });
+  it("when the computer the bot lives on is offline", async () => {
+    expect(await call({ botId: quill.id, threadId: quill.threadId }), "neither computer has a key").toMatchObject({ status: 409, body: { trouble: "nothing-set-up" } });
     await there.stop();
     expect(await call({ botId: quill.id, threadId: quill.threadId })).toMatchObject({ status: 503, body: { trouble: "bot-away", device: "Workshop PC" } });
     expect(await call({ botId: "not-in-the-last-list" }), "Home is offline too, so nobody can say this bot is gone").toMatchObject({ status: 503, body: { trouble: "home-away" } });

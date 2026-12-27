@@ -14,6 +14,7 @@ let speakers: HTMLAudioElement[];
 let start: () => Response;
 let microphone: { connect(): void; disconnect(): void; onaudioprocess: ((event: unknown) => void) | null };
 let lines: Line[];
+let hungUp: unknown[];
 const line = () => lines.at(-1)!;
 
 class Line {
@@ -59,6 +60,7 @@ beforeEach(() => {
   started = [];
   speakers = [];
   lines = [];
+  hungUp = [];
   start = answered;
   setNotificationSounds(false);
   const Speaker = window.Audio;
@@ -71,7 +73,10 @@ beforeEach(() => {
   });
   vi.stubGlobal("AudioContext", SoundCard);
   vi.stubGlobal("WebSocket", Line);
-  vi.stubGlobal("fetch", async (path: string) => path === "/api/voice/call/start" ? start() : Response.json({ call: null }));
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    if (path === "/api/voice/call/end") hungUp.push(JSON.parse(String(init!.body)));
+    return path === "/api/voice/call/start" ? start() : Response.json({ call: null });
+  });
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) } });
 });
 afterEach(() => {
@@ -161,4 +166,13 @@ describe("a call's sounds, with the app's notification sounds off", () => {
     expect(isRinging()).toBe(true);
     expect(speakers.filter((audio) => nameOf(audio) === "ended" && !audio.paused)).toEqual([]);
   });
+});
+
+it("hangs up a call that waits for Try again when its page is closed or reloaded", async () => {
+  const link = await connectedCall();
+  line().tell({ type: "ended", trouble: "bot-away", device: "Workshop PC" });
+  expect(link.view().trouble).toBe("bot-away");
+  expect(hungUp).toEqual([]);
+  window.dispatchEvent(new Event("pagehide"));
+  expect(hungUp).toEqual([{ callId: "c1" }]);
 });

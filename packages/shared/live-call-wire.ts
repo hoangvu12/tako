@@ -27,6 +27,10 @@ export interface LiveCallState {
   trouble?: CallTrouble;
   /** present when that problem is a model the service would not start with */
   refusedModel?: RefusedModel;
+  /** The name of the computer `trouble` is about. */
+  device?: string;
+  /** The computer the call was made on, when that is another one. */
+  calledFrom?: { id: string; name: string };
   /** A voice, speed or language picked during the call that its service can only use from the next one on. */
   changesNextCall?: true;
   /** On hold: no line to the service is open until the same caller starts the call again. */

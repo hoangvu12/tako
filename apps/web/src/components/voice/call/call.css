@@ -59,7 +59,8 @@
   height: 0;
 }
 .call-dock-slot[data-open] {
-  height: 60px;
+  height: auto;
+  min-height: 60px;
 }
 
 .call-card,

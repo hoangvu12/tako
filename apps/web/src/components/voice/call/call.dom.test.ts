@@ -105,7 +105,6 @@ describe("a call that cannot go on", () => {
 
   it.each([
     ["gone", 404, {}, "This chat with Ada doesn't exist any more.", false],
-    ["bot-elsewhere", 409, { device: "Workshop PC" }, "Ada lives on Workshop PC. For now you can only call Ada there.", false],
     ["bot-away", 503, { device: "Workshop PC" }, "Ada lives on Workshop PC, which can't be reached right now.", true],
     ["key-away", 503, {}, "Home has the voice service's key and can't be reached.", true],
     ["home-away", 503, {}, "Home can't be reached, so Tako can't tell where Ada lives.", true],
@@ -125,6 +124,14 @@ describe("a call that cannot go on", () => {
     expect(text()).not.toContain("voice service had a problem");
     expect(named("Try again") !== undefined).toBe(canTryAgain);
     expect(named("Close")).toBeDefined();
+  });
+
+  it("says it is the chat that runs on the computer that can't be reached, when the bot lives on another one", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "bot-away", device: "Workshop PC" }, 503);
+    chat({ ...ada, tasks: [{ threadId: "thread-ada", title: "Sums", createdAt: 1, hostedOn: "workshop" }] });
+    press("Call Ada");
+    await vi.waitFor(() => expect(text()).toContain("This chat with Ada runs on Workshop PC, which can't be reached right now."));
+    expect(named("Try again")).toBeDefined();
   });
 
   it("leads from a refused key to Voice settings on the phone, which has no page of keys", async () => {
@@ -317,6 +324,11 @@ describe("a running call", () => {
     press("Call Bea", said());
     expect(currentLink()).not.toBe(call);
     expect(sent("/api/voice/call/start")).toEqual([{ botId: "bea", threadId: "thread-bea", client: "web" }]);
+  });
+
+  it("names the computer a call was made on, when that is not this one", () => {
+    chat(ada, { liveCall: { ...CALL, client: "desktop", calledFrom: { id: "studio", name: "Studio PC" } } });
+    expect(text()).toContain("Ada is on a live call from Studio PC");
   });
 
   it("names the device another call runs on and hangs it up from here", () => {

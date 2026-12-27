@@ -3133,7 +3133,7 @@
   "call.trouble.busy": "別のデバイスですでに通話中です。先にそちらで通話を終了してください。",
   "otherDevice.unreachable": "{name}は{device}にいますが、現在接続できません。",
   "call.trouble.gone": "{name}とのこのチャットはもうありません。",
-  "call.trouble.botElsewhere": "{name}は{device}にいます。今のところ、{name}への通話はそちらでのみできます。",
+  "call.trouble.chatAway": "{name}とのこのチャットは{device}で動いていますが、現在接続できません。",
   "call.trouble.keyAway": "音声サービスのキーはHomeにありますが、Homeに接続できません。",
   "call.trouble.homeAway": "Homeに接続できないため、{name}がどこにいるかTakoにはわかりません。",
   "call.trouble.botMoving": "{name}は別のコンピューターに移動中です。少ししてからもう一度お試しください。",

@@ -44,7 +44,7 @@ const service = (id: VoiceServiceStatus["id"], calls: boolean, dictation: boolea
 
 function freshHome(): Home {
   return {
-    voice: { callService: "deepgram", dictationService: "deepgram", language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "" },
+    voice: { callService: "deepgram", dictationService: "deepgram", language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "", elevenLabsAgent: null },
     services: [
       service("deepgram", true, true, ["answering", "hearing"]),
       service("gemini", true, false, ["answering"]),
@@ -274,6 +274,16 @@ describe("a service's model rows", () => {
     expect(select("voice-model-hearing").textContent).toBe("Scribe v2 Realtime");
     const calls = document.querySelector('[data-settings-block="voice-use-calls"]')!;
     expect(calls.querySelector("[data-settings-footnote]")!.textContent).toBe("“Front desk” is your own agent, so these two are changed at ElevenLabs.Open ElevenLabs");
+  });
+
+  it("follow an ElevenLabs agent picked on another computer", async () => {
+    home.voice = { ...home.voice, callService: "elevenlabs", elevenLabsAgent: "tako-agent" };
+    await show("elevenlabs");
+    expect(select("voice-model-answering").textContent).toBe("GLM 5.2");
+    home.agent = { agent: { whose: "own", id: "front-desk", name: "Front desk" }, check: { ok: true }, takoAgent: false };
+    await savedElsewhere({ elevenLabsAgent: "front-desk" });
+    expect(document.querySelector('[data-settings-block="voice-use-calls"]')!.textContent).toContain("“Front desk” is your own agent");
+    expect(rowTitled("Answering model").textContent).toContain("Set in “Front desk”");
   });
 
   it("offer both call models with the agent Tako made", async () => {

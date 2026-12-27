@@ -28,6 +28,7 @@ export const SHARED_SETTINGS = [
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "voice.callService", "voice.dictationService", "voice.language", "voice.readTypedReplies", "voice.idleMinutes", "voice.models", "voice.pause", "voice.words",
+  "voice.elevenLabsUses", "voice.elevenLabsTako", "voice.elevenLabsOwn",
 ] as const;
 const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1", "permissions.mode"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
@@ -50,7 +51,8 @@ export const valueAt = (root: unknown, path: string): unknown => path.split(".")
   node && typeof node === "object" && !Array.isArray(node) ? (node as Record<string, unknown>)[part] : undefined, root);
 export const settingDigest = (key: string, value: unknown) => createHash("sha256").update(`tako-setting:${key}:${JSON.stringify(value ?? null)}`).digest("hex");
 const CLEARED = "";
-export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? CLEARED) as Record<string, unknown>;
+const CLEARED_BY_NULL = new Set(["voice.callService", "voice.dictationService", "voice.elevenLabsUses", "voice.elevenLabsTako", "voice.elevenLabsOwn"]);
+export const patchFor = (key: string, value: unknown) => key.split(".").reduceRight<unknown>((inner, part) => ({ [part]: inner }), value ?? (CLEARED_BY_NULL.has(key) ? null : CLEARED)) as Record<string, unknown>;
 
 const isSet = (value: unknown) => value !== undefined && value !== null && value !== "";
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

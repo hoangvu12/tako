@@ -3317,7 +3317,7 @@
   "call.trouble.busy": "另一台裝置上已有通話。請先在那邊掛斷。",
   "otherDevice.unreachable": "{name} 在 {device} 上，目前無法連線。",
   "call.trouble.gone": "與 {name} 的這個聊天已不存在。",
-  "call.trouble.botElsewhere": "{name} 在 {device} 上。目前只能在那台裝置上呼叫 {name}。",
+  "call.trouble.chatAway": "與 {name} 的這個聊天在 {device} 上執行，目前無法連線。",
   "call.trouble.keyAway": "語音服務的金鑰在 Home 上，而 Home 無法連線。",
   "call.trouble.homeAway": "無法連線到 Home，Tako 不知道 {name} 在哪台裝置上。",
   "call.trouble.botMoving": "{name} 正在移到另一台電腦。請稍後再試。",

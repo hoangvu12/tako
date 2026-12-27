@@ -3121,7 +3121,7 @@
   "call.trouble.busy": "Na innym urządzeniu trwa już rozmowa. Najpierw rozłącz się tam.",
   "otherDevice.unreachable": "{name} działa na urządzeniu {device}, z którym teraz nie ma połączenia.",
   "call.trouble.gone": "Ten czat z {name} już nie istnieje.",
-  "call.trouble.botElsewhere": "{name} działa na urządzeniu {device}. Na razie dzwonić do {name} można tylko tam.",
+  "call.trouble.chatAway": "Ten czat z {name} działa na urządzeniu {device}, z którym teraz nie ma połączenia.",
   "call.trouble.keyAway": "Home ma klucz usługi głosowej i nie ma z nim połączenia.",
   "call.trouble.homeAway": "Nie ma połączenia z Home, więc Tako nie wie, gdzie działa {name}.",
   "call.trouble.botMoving": "{name} przenosi się na inny komputer. Spróbuj ponownie za chwilę.",

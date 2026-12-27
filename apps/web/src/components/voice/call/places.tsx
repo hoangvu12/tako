@@ -21,8 +21,8 @@ function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallV
   return call.trouble ? <TroubleNotice bot={bot} call={call} trouble={call.trouble} {...placed} /> : <CallBar bot={bot} call={call} bubbleStyle={bubbleStyle} {...placed} />;
 }
 
-const IN_NAME = "absolute left-1/2 top-1/2 z-10 w-max max-w-[calc(100cqw-2*max(var(--caption-room,0px)-0.75rem,0px))] -translate-x-1/2 -translate-y-1/2";
-const ON_MESSAGE_BOX = "absolute bottom-2 z-10 h-[52px]";
+const IN_NAME = "absolute left-1/2 top-[calc(50%-28px)] z-10 w-max max-w-[calc(100cqw-2*max(var(--caption-room,0px)-0.75rem,0px))] -translate-x-1/2";
+const ON_MESSAGE_BOX = "relative z-10 mb-2 min-h-[52px] shrink-0";
 
 function useNoticeInBarsPlace(bot: Bot, shown: ShownCall | null, place: CallPlace | null): { switchFrom?: string; onOtherDevice: LiveCallState | null } {
   const { state } = useStore();
@@ -99,17 +99,17 @@ export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bub
   useLayoutEffect(() => {
     if (slot.current) setDockRiderTiming(slot.current, onCall ? ONTO_MESSAGE_BOX : FOLLOW);
   }, [onCall]);
-  const placed = { bot, seat: "dock" as const, className: ON_MESSAGE_BOX, style: span ?? { left: 20, right: 20 } };
+  const placed = { bot, seat: "dock" as const, className: ON_MESSAGE_BOX, style: span ?? { left: 20, width: "calc(100% - 40px)" } };
   return (
     <>
-      <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine || noticeShown ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
+      <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine || noticeShown ? "" : undefined} className="call-dock-slot pointer-events-auto relative flex flex-col justify-end">
         {docked ? <CallHere {...placed} call={docked.call} bubbleStyle={bubbleStyle} foldingAway={docked.foldingAway} />
           : !noticeShown ? null
           : switchFrom !== undefined ? <SwitchNotice {...placed} from={switchFrom} foldingAway={false} />
           : onOtherDevice && <OtherDeviceNotice {...placed} remote={onOtherDevice} foldingAway={false} />}
       </div>
       {shown && place === "over-picture" && createPortal(
-        <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
+        <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] min-h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
         document.body,
       )}
     </>

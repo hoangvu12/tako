@@ -6495,7 +6495,7 @@
   "call.trouble.theService": "The voice service",
   "call.trouble.busy": "A call is already running on another device. Hang up there first.",
   "call.trouble.gone": "This chat with {name} doesn't exist any more.",
-  "call.trouble.botElsewhere": "{name} lives on {device}. For now you can only call {name} there.",
+  "call.trouble.chatAway": "This chat with {name} runs on {device}, which can't be reached right now.",
   "call.trouble.keyAway": "Home has the voice service's key and can't be reached.",
   "call.trouble.homeAway": "Home can't be reached, so Tako can't tell where {name} lives.",
   "call.trouble.botMoving": "{name} is moving to another computer. Try again in a moment.",

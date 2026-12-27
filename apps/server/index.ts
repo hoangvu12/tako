@@ -220,7 +220,7 @@ import {
   toWireTask,
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
-import { CallController } from "./voice/controller.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
+import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
@@ -8809,8 +8809,10 @@ function titleByBotsEngine(botId: string, threadId: string, excerpt: string): Pr
   const gate = threadTitleGate(bot);
   return gate.ok ? generateThreadTitle(gate.instance, excerpt, "call") : null;
 }
+const calledBot = (botId: string): Partial<Pick<BotRecord, "title" | "description" | "voices" | "voiceSpeed" | "voiceLanguage">> | undefined =>
+  store.ownBot(botId) ?? deviceBots.botsElsewhere().find(({ id }) => id === botId);
 const callLanguageOf = (botId: string): string => {
-  const own = store.bot(botId)?.voiceLanguage;
+  const own = calledBot(botId)?.voiceLanguage;
   return own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
 };
 const sendsIn = (botId: string, threadId: string) => streamedReplies.speaksBySend({ threadId, providerInstanceId: botForThread(botId, threadId)?.modelSelection.instanceId });
@@ -8864,15 +8866,15 @@ const calls = new CallController({
   },
   settings: () => voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
   voice: (botId, service) => {
-    const bot = store.bot(botId);
+    const bot = calledBot(botId);
     const voice = bot?.voices?.[service.id] ?? "";
     const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
   opening: (botId, threadId) => {
-    const bot = store.bot(botId), chat = store.activePath(threadId);
+    const bot = calledBot(botId), chat = store.activePath(threadId);
     return {
-      instructions: callInstructions({ name: bot?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(chat),
+      instructions: callInstructions({ name: store.bot(botId)?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(chat),
       likely: likelyLanguages(chat, [threadLanguage(threadId), Intl.DateTimeFormat().resolvedOptions().locale]),
     };
   },
@@ -8900,7 +8902,12 @@ const calls = new CallController({
   },
   log: (line) => console.log(line),
 });
-sessions.onSessionRevoked((sessionId) => calls.sessionRevoked(sessionId));
+deviceBots.onBotChangedElsewhere((botId) => calls.voiceChanged(botId));
+serveCallSound(deviceLink, (callId, auth) => calls.soundOf(callId, auth));
+sessions.onSessionRevoked((sessionId) => {
+  calls.sessionRevoked(sessionId);
+  deviceBots.calls.sessionRevoked(sessionId);
+});
 const saveVoice = async (patch: VoiceConfig) => {
   if (providerConfigBusy) throw Object.assign(new Error("Settings are already being updated. Try again in a moment."), { status: 409 });
   saveConfig({ voice: patch });
@@ -8918,7 +8925,7 @@ const stopUsingLocalVoice = async () => {
 const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
 const voiceShelves: Shelves = { services: callServices, dictation: dictationServices, key: (id) => serviceKey(cfg, id), picks: (id) => picksFor(cfg, id) };
 readPickedLists(voiceShelves);
-ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
+ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) ?? deviceBots.calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
     const service = dictationServices.find((one) => one.id === cfg.voice?.dictationService);
@@ -8937,14 +8944,14 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
     };
   },
 }), createVoiceCallRoutes({
-  ...voiceShelves, services: callServices, dictation: dictationServices, calls, sealer,
+  ...voiceShelves, services: callServices, dictation: dictationServices, calls, elsewhere: deviceBots.calls, sealer,
   resolveTarget: async (botId, threadId) => {
-    const bot = runsHere(botId) ? store.bot(botId) : undefined;
+    const bot = runsHere(botId) || (threadId && remoteThreads.hostedFor(threadId)?.botId === botId) ? store.bot(botId) : undefined;
     const target = threadId ?? bot?.threadId;
     if (bot && target && store.botByThread(target)?.id === bot.id) return { botId: bot.id, botName: bot.name, threadId: target };
     const device = await deviceBots.otherDeviceOf(botId, threadId);
     if (device === "home-away" || device === "not-ready") return { trouble: device };
-    return device ? { trouble: device.online ? "bot-elsewhere" : "bot-away", device: device.name } : { trouble: "gone" };
+    return device ? { on: device } : { trouble: "gone" };
   },
   serviceStatus: (admin) => {
     const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Map(dictationServices.map((service) => [service.id as string, service]));
@@ -10697,7 +10704,7 @@ restoreSteeredMessages((botId, threadId) => Boolean(store.taskByThread(botId, th
 
 const workProbes = {
   turn: () => [...store.bots, ...remoteThreads.hostedBots()].some((bot) => botHasActiveTurn(bot.id)), run: () => Boolean(routines?.hasActiveRuns()),
-  liveCall: () => calls.current() !== null, computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
+  liveCall: () => calls.current() !== null || deviceBots.calls.carriesSound(), computer: () => activeVpsThreads.size > 0 || vps.vpsLifecycleBusy() || remoteComputerLifecycleBusyOwners.size > 0,
   maintenance: () => workspaceMaintenance.active || providerFleetReloading || providerAuthSessions.active || appSignIns.holdsUpdates() || browserEngineInstall !== null };
 const updateHolds = (): string[] => (Object.entries({ turn: workProbes.turn, run: workProbes.run, "live-call": workProbes.liveCall, computer: workProbes.computer, maintenance: workProbes.maintenance }) as Array<[string, () => boolean]>).filter(([, probe]) => probe()).map(([code]) => code);
 if (!DESKTOP_MANAGED) updateState = createUpdateHost({ dataDir: DATA_DIR, version: serverVersion(), log: (line) => console.log(line), health: () => Array.isArray(store.bots), browser: async () => (builtInBrowserEnabled(cfg) ? (await chromeLauncher.binary()).path : null), reads: proactive.ownerReads, runs: () => routines?.listRuns() ?? [] });
@@ -10792,7 +10799,7 @@ const gracefulShutdown = createGracefulShutdown({
       await Promise.all([...temporaries, browserSweep.closeAll(), flushBrowsers(false)]);
       await browserRuntime.closeAll();
     },
-    () => calls.shutdown(),
+    () => { calls.shutdown(); return deviceBots.calls.shutdown(); },
     () => { threadContexts.shutdown(); return flushDeferredSaves(); },
     () => flushAllProfileHistory(),
     () => flushAllMemoryJournals(),

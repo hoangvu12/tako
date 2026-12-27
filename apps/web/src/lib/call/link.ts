@@ -55,7 +55,7 @@ export interface CallHost {
   start(offer?: string): Promise<CallStart>;
   phase(phase: "quiet" | "person" | "bot" | "your-turn"): void;
   words(turn: CallViewTurn): void;
-  ended(trouble?: CallTrouble, serviceLineLost?: boolean, refusedModel?: RefusedModel): void;
+  ended(trouble?: CallTrouble, details?: TroubleDetails): void;
 }
 
 export interface SoundPath {
@@ -75,6 +75,7 @@ export class CallFailed extends Error {
   }
 }
 
+const COMES_BACK: ReadonlySet<CallTrouble> = new Set(["network", "bot-away", "not-ready"]);
 const START_MS = 35_000;
 const RING_FADES_FROM_ROOM_MS = 200;
 const QUIET = { person: 0, bot: 0 };
@@ -120,7 +121,7 @@ async function askToStart(target: CallTarget, held: string | undefined, offer?: 
   }
 }
 
-const endOnServer = (callId: string) => api("/api/voice/call/end", { method: "POST", body: JSON.stringify({ callId }) }).catch(() => undefined);
+const endOnServer = (callId: string) => api("/api/voice/call/end", { method: "POST", keepalive: true, body: JSON.stringify({ callId }) }).catch(() => undefined);
 
 async function onServer(callId: string): Promise<boolean> {
   const { call } = await api<{ call: LiveCallState | null }>("/api/voice/call");
@@ -151,7 +152,7 @@ export function openCall(target: CallTarget): CallLink {
     heldAt ||= Date.now();
   };
   const trouble = (why: CallTrouble, details: TroubleDetails) => {
-    const held = why === "network" && view.callId !== undefined;
+    const held = COMES_BACK.has(why) && view.callId !== undefined;
     if (held) hold();
     else closeSound();
     playEnded();
@@ -159,8 +160,10 @@ export function openCall(target: CallTarget): CallLink {
     if (!held) endCall(target.botId);
   };
   const backOnline = () => { if (view.trouble === "network" && view.callId !== undefined) void reconnect(); };
+  const leftByThePage = () => { if (view.callId) void endOnServer(view.callId); };
   const leave = () => {
     window.removeEventListener("online", backOnline);
+    window.removeEventListener("pagehide", leftByThePage);
     closeSound();
     if (view.phase !== "trouble") playEnded();
     endCall(target.botId);
@@ -193,9 +196,9 @@ export function openCall(target: CallTarget): CallLink {
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
       words: (turn) => { if (live()) set({ turns: withTurn(view.turns, turn) }); },
-      ended: (why, serviceLineLost, refusedModel) => {
+      ended: (why, details = {}) => {
         if (!live()) return;
-        if (why) trouble(why, { serviceLineLost, refusedModel });
+        if (why) trouble(why, details);
         else leave();
       },
     };
@@ -214,7 +217,7 @@ export function openCall(target: CallTarget): CallLink {
     } catch (error) {
       if (!live()) return;
       const failed = error instanceof CallFailed ? error : new CallFailed("app-failed");
-      if (view.callId && failed.trouble !== "network") {
+      if (view.callId && !COMES_BACK.has(failed.trouble)) {
         void endOnServer(view.callId);
         started = null;
         set({ callId: undefined });
@@ -226,7 +229,7 @@ export function openCall(target: CallTarget): CallLink {
   async function reconnect(): Promise<void> {
     if (view.phase !== "trouble") return;
     try {
-      if (view.callId && !await onServer(view.callId)) {
+      if (view.callId && view.trouble !== "bot-away" && !await onServer(view.callId)) {
         started = null;
         heldAt = 0;
         set({ callId: undefined, startedAt: undefined });
@@ -265,6 +268,7 @@ export function openCall(target: CallTarget): CallLink {
     },
   };
   window.addEventListener("online", backOnline);
+  window.addEventListener("pagehide", leftByThePage);
   setCurrentLink(link);
   void connect();
   return link;

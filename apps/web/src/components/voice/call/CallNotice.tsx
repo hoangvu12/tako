@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 
 import { PhoneOff, RotateCw, TriangleAlert, X } from "../../../icons";
 import { currentLink, type CallTrouble, type CallView } from "@/lib/call/link";
@@ -37,14 +37,15 @@ function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, te
   last: ReactNode;
   "data-call-trouble"?: string;
 }) {
-  const [cut, setCut] = useState(false);
   return (
-    <CallShape seat={seat} nameShape={nameShape} foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName={seat === "dock" ? "h-[52px] w-full gap-1.5 p-1.5" : "h-14 gap-1.5 p-2"} {...marks}>
+    <CallShape seat={seat} nameShape={nameShape} foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName={seat === "dock" ? "min-h-[52px] w-full flex-wrap justify-end gap-1.5 rounded-[26px] p-1.5" : "min-h-14 flex-wrap justify-end gap-1.5 rounded-[28px] p-2"} {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
-      <span ref={(el) => { if (el) setCut(el.scrollWidth > el.clientWidth); }} title={cut ? text : undefined} className={cn("min-w-0 flex-1 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
-      {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></button>}
-      {last}
+      <span className={cn("min-w-0 flex-[1_1_120px] whitespace-normal pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
+      <div data-call-notice-buttons="" className="flex min-w-0 items-center gap-1.5">
+        {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></button>}
+        {last}
+      </div>
     </CallShape>
   );
 }
@@ -64,7 +65,6 @@ const TROUBLES: Record<CallTrouble, Told> = {
   busy: { text: "call.trouble.busy", remedy: "again", label: "call.trouble.tryAgain" },
   gone: { text: "call.trouble.gone" },
   "bot-away": { text: "otherDevice.unreachable", remedy: "again", label: "call.trouble.tryAgain" },
-  "bot-elsewhere": { text: "call.trouble.botElsewhere" },
   "key-away": { text: "call.trouble.keyAway", remedy: "again", label: "call.trouble.tryAgain" },
   "home-away": { text: "call.trouble.homeAway", remedy: "again", label: "call.trouble.tryAgain" },
   "bot-moving": { text: "call.trouble.botMoving", remedy: "again", label: "call.trouble.tryAgain" },
@@ -74,6 +74,7 @@ const TROUBLES: Record<CallTrouble, Told> = {
   "app-failed": { text: "call.trouble.app" },
 };
 const SERVICE_LINE_LOST: Told = { ...TROUBLES.network, text: "call.trouble.serviceLine" };
+const CHAT_AWAY: Told = { ...TROUBLES["bot-away"], text: "call.trouble.chatAway" };
 const NEVER_BEGAN: Told = { ...TROUBLES.network, text: "call.trouble.networkAtStart" };
 const NO_LANGUAGE: Told = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
 const NO_LANGUAGE_OF_THE_BOT: Told = { text: "voice.call.noLanguage", remedy: "bot-language", label: "voice.call.changeLanguage" };
@@ -87,7 +88,8 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const { capabilities } = useDesktopCapabilities();
   const refused = call.refusedLanguage;
   const model = call.refusedModel;
-  const { text, remedy, label: labelKey } = model ? NO_MODEL : refused ? (!call.service ? ENGLISH_ONLY : (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
+  const chatRunsElsewhere = placed.bot.tasks?.some(({ threadId, hostedOn }) => threadId === call.threadId && hostedOn !== undefined);
+  const { text, remedy, label: labelKey } = model ? NO_MODEL : refused ? (!call.service ? ENGLISH_ONLY : (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : trouble === "bot-away" && chatRunsElsewhere ? CHAT_AWAY : TROUBLES[trouble];
   const label = labelKey && t(labelKey);
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const uses = model?.service ?? call.service;
@@ -137,8 +139,9 @@ async function hangUpRemoteCall(callId: string, since: number, dispatch: (action
 
 export function OtherDeviceNotice({ remote, ...placed }: Placed & { remote: LiveCallState }) {
   const { state, dispatch } = useStore();
+  const onPhone = remote.client === "ios" || remote.client === "android";
   return (
-    <Notice {...placed} warns={false} text={t("call.live.onPhone", { name: placed.bot.name, device: t(DEVICE[remote.client]) })}
+    <Notice {...placed} warns={false} text={t("call.live.onPhone", { name: placed.bot.name, device: !onPhone && remote.calledFrom ? remote.calledFrom.name : t(DEVICE[remote.client]) })}
       last={<RoundButton label={t("call.live.hangUp")} look="danger" onClick={() => void hangUpRemoteCall(remote.callId, state.liveCallVersion, dispatch)}><PhoneOff size={18} /></RoundButton>} />
   );
 }

@@ -2339,7 +2339,7 @@
   "call.trouble.busy": "किसी दूसरे डिवाइस पर पहले से कॉल चल रही है. पहले वहाँ कॉल काटें.",
   "otherDevice.unreachable": "{name} {device} पर है, जिससे अभी संपर्क नहीं हो पा रहा।",
   "call.trouble.gone": "{name} के साथ यह चैट अब मौजूद नहीं है।",
-  "call.trouble.botElsewhere": "{name} {device} पर है। फ़िलहाल {name} को सिर्फ़ वहीं से कॉल किया जा सकता है।",
+  "call.trouble.chatAway": "{name} के साथ यह चैट {device} पर चलती है, जिससे अभी संपर्क नहीं हो पा रहा।",
   "call.trouble.keyAway": "वॉइस सेवा की कुंजी Home के पास है और उससे संपर्क नहीं हो पा रहा।",
   "call.trouble.homeAway": "Home से संपर्क नहीं हो पा रहा, इसलिए Tako को नहीं पता कि {name} कहाँ है।",
   "call.trouble.botMoving": "{name} दूसरे कंप्यूटर पर जा रहा है। थोड़ी देर में फिर कोशिश करें।",

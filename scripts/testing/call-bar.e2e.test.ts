@@ -277,4 +277,45 @@ const IN_THE_PAGE = `
     expect(await chatRestsAtItsEnd(), "the chat rests at its end after hang-up").toBe(true);
     expect(errors).toEqual([]);
   }, 180_000);
+
+  it("with a tab open beside the chat, shows the whole reason a call failed, above the message box and with its buttons where they were", async () => {
+    await motion("no-preference");
+    await openAFullChat();
+    await tab.request("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await tab.evaluate(`window.callBar.dispatch({ type: "showSide" }); true`);
+    await expect.poll(() => isShown(SIDE_HIDE)).toBe(true);
+    await startACall();
+    const failed = async (trouble: object) => {
+      await call(`show(${js({ phase: "trouble", ...trouble })})`);
+      await expect.poll(() => isShown(`${ON_THE_MESSAGE_BOX} [data-call-trouble] button[aria-label="Close"]`)).toBe(true);
+      await atRest();
+      return tab.evaluate(`(() => {
+        const bar = document.querySelector(${js(`${ON_THE_MESSAGE_BOX} [data-call-trouble]`)}), around = bar.getBoundingClientRect();
+        const words = document.createTreeWalker(bar, NodeFilter.SHOW_TEXT, (text) => text.textContent.includes(${js(bot.name)}) || text.textContent.includes("Tako") ? 1 : 3).nextNode();
+        const range = document.createRange(); range.selectNodeContents(words);
+        const text = range.getBoundingClientRect(), holder = words.parentElement.getBoundingClientRect();
+        return {
+          text: words.textContent,
+          whole: text.left >= holder.left && text.right <= holder.right + 0.5 && text.top >= around.top && text.bottom <= around.bottom,
+          height: around.height,
+          close: bar.querySelector('button[aria-label="Close"]').getBoundingClientRect().left,
+          overMessageBox: document.querySelector(".composer-pill").getBoundingClientRect().top - around.bottom,
+          underLastMessage: around.top - window.lastMessage().getBoundingClientRect().bottom,
+        };
+      })()`);
+    };
+
+    const short = await failed({ trouble: "app-failed" });
+    const long = await failed({ trouble: "bot-away", device: "Workshop PC" });
+    await call("hangUp()");
+    await tab.evaluate(`window.callBar.dispatch({ type: "closeSide" }); true`);
+
+    expect(long.text).toBe(`${bot.name} lives on Workshop PC, which can't be reached right now.`);
+    expect(long.whole, "the whole reason is inside the bar").toBe(true);
+    expect(long.height, "the bar grew for it").toBeGreaterThan(short.height);
+    expect(long.close, "the close cross stays in its place").toBeCloseTo(short.close, 0);
+    expect(long.overMessageBox, "the bar ends above the message box").toBeCloseTo(short.overMessageBox, 0);
+    expect(long.underLastMessage, "the last message is not covered").toBeGreaterThanOrEqual(0);
+    expect(errors).toEqual([]);
+  }, 180_000);
 });

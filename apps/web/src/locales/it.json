@@ -3021,7 +3021,7 @@
   "call.trouble.busy": "C'è già una chiamata in corso su un altro dispositivo. Prima riaggancia lì.",
   "otherDevice.unreachable": "{name} vive su {device}, che ora non è raggiungibile.",
   "call.trouble.gone": "Questa chat con {name} non esiste più.",
-  "call.trouble.botElsewhere": "{name} vive su {device}. Per ora puoi chiamare {name} solo da lì.",
+  "call.trouble.chatAway": "Questa chat con {name} gira su {device}, che ora non è raggiungibile.",
   "call.trouble.keyAway": "Home ha la chiave del servizio vocale e non è raggiungibile.",
   "call.trouble.homeAway": "Home non è raggiungibile, quindi Tako non sa dove vive {name}.",
   "call.trouble.botMoving": "{name} si sta spostando su un altro computer. Riprova tra un momento.",

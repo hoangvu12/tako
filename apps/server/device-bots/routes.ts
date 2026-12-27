@@ -25,7 +25,8 @@ import type { NotificationLogEntry } from "../../../packages/shared/notification
 import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
 import { SKILLS_FRAME } from "../../../packages/shared/app-skills.ts";
 import { LIST_CHANGED_FRAME } from "../../../packages/shared/list-changes.ts";
-import type { ServerFrame } from "../../../packages/shared/wire.ts";
+import type { LiveCallState, ServerFrame } from "../../../packages/shared/wire.ts";
+import { CallsElsewhere } from "../voice/calls-elsewhere.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
 import { botRow, type BotRow, type IndexView, type ThreadRow, type WrittenRows } from "../home-index/rows.ts";
 import type { BotRecord, Store, StoreChange } from "../store.ts";
@@ -50,7 +51,7 @@ const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
   routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
   webhook: "handled by relay()", "webhook.attempt": "handled by relay()", "webhook.deleted": "handled by relay()",
   sections: "stays on its device", sharedList: "stays on its device", "bots.order": "stays on its device", "ui-prefs": "stays on its device",
-  "automations.stale": "stays on its device", "lists.stale": "stays on its device", screen: "stays on its device", "live.call": "stays on its device",
+  "automations.stale": "stays on its device", "lists.stale": "stays on its device", screen: "stays on its device", "live.call": "handled by relay()",
 };
 const SYNC_MS = 4_000;
 const POLL_WAIT_MS = 15_000;
@@ -79,7 +80,7 @@ export interface HostedHere {
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; sawBusy(botId: string): void; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>; hasBot(botId: string): boolean; otherDeviceOf(botId: string, threadId: string | undefined): Promise<WireDevice | "home-away" | "not-ready" | undefined>; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; busyElsewhere(botId: string): boolean | "not known" | undefined; notificationsElsewhere: NotificationsElsewhere; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>; hasBot(botId: string): boolean; otherDeviceOf(botId: string, threadId: string | undefined): Promise<WireDevice | "home-away" | "not-ready" | undefined>; calls: CallsElsewhere; onBotChangedElsewhere(listener: (botId: string) => void): void; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -95,6 +96,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const madeThere = new Map<string, string>();
   const hostedRows = new Map<string, ThreadRow>();
   const hostedTasks = new Map<string, Task[]>();
+  const botListeners = new Set<(botId: string) => void>();
 
   const elsewhere = (bot: Wire, owner: string): Wire => bot.defaultBot && owner !== deps.chosenHome() ? { ...bot, defaultBot: undefined, sidebarHidden: true } : bot;
 
@@ -177,7 +179,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     for (const gone of remoteBots(before).filter((row) => !now.has(row.id))) broadcast({ kind: "bot.deleted", botId: gone.id, [RELAYED_FIELD]: gone.owner });
     for (const row of remoteBots(view)) {
       const was = before?.bots.find((one) => one.id === row.id);
-      if (JSON.stringify(was) !== JSON.stringify(row)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: row.owner });
+      if (JSON.stringify(was) === JSON.stringify(row)) continue;
+      broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: row.owner });
+      for (const changed of botListeners) changed(row.id);
     }
     for (const deviceId of new Set(view.bots.filter((row) => lastOwner.has(row.id) && lastOwner.get(row.id) !== row.owner).map((row) => row.owner))) automationsStale(deviceId);
     for (const row of view.bots) lastOwner.set(row.id, row.owner);
@@ -203,6 +207,21 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (change.type !== "bot.left") return;
     ownerMaps(index.lastRead());
     mayBeOnAnotherDevice(link.id);
+  });
+
+  const calls = new CallsElsewhere({
+    link,
+    async ask(deviceId, method, path, body, auth) {
+      const sent = Buffer.from(JSON.stringify(body));
+      const answer = await sendStream(deviceId, method, path, { "content-type": "application/json", "content-length": String(sent.length) }, Readable.from(sent), auth && deps.person(auth));
+      const said = await text(answer);
+      if (answer.statusCode === 502 && said.includes(APP_DID_NOT_ANSWER)) throw new DeviceLinkError(502, APP_DID_NOT_ANSWER);
+      return { status: answer.statusCode!, body: JSON.parse(said) };
+    },
+    callOn: async (deviceId) => (await askJson<{ call: LiveCallState | null }>(deviceId, "/api/voice/call")).call,
+    self: () => ({ id: link.id, name: link.name }),
+    nameOf: (deviceId) => nameOf(deviceId),
+    broadcast: (deviceId, call) => broadcast({ kind: "live.call", botId: call.botId, threadId: call.threadId, call, [RELAYED_FIELD]: deviceId }, { adminOnly: true }),
   });
 
   const announce = (deviceId: string) => {
@@ -250,6 +269,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (automation === "drop") return;
     if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
     if (kind === "notify") return relayNotify(deviceId, payload);
+    if (kind === "live.call") return calls.told(deviceId, payload.call as LiveCallState);
     if (kind === "config") return broadcast({ kind: LIST_CHANGED_FRAME, list: "settings", [RELAYED_FIELD]: deviceId });
     if (kind === "bot") {
       const bot = payload.bot as Wire & Pick<BotRecord, "movedTo">;
@@ -282,7 +302,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         after = answer.last;
         reads.askSilentAgain(deviceId);
         if (answer.reset) {
-          await automations.sync(deviceId);
+          await Promise.all([automations.sync(deviceId), calls.askAgain(deviceId)]);
           listsStale(deviceId, { chats: true });
           broadcast({ kind: "bot.queued", queues: automations.queued(), [RELAYED_FIELD]: deviceId });
         }
@@ -317,8 +337,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     for (const deviceId of new Set([...nowOnline, ...shownOnline])) if (nowOnline.has(deviceId) !== shownOnline.has(deviceId)) {
       announce(deviceId);
       listsStale(deviceId);
+      if (!nowOnline.has(deviceId)) calls.away(deviceId);
     }
     shownOnline = nowOnline;
+    for (const deviceId of nowOnline) void calls.hangUpAgain(deviceId);
     const gap = listGap();
     if (gap === shownGap) return;
     broadcast({ kind: "sharedList", gap });
@@ -801,5 +823,5 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const row = remoteBots(index.lastRead()).find((bot) => bot.id === botId);
     return row ? row.busy === true : listsIncomplete() || deps.movedOut.get(botId) ? "not known" : undefined;
   }
-  return { routes, index, shapeFrame, busyElsewhere, otherDeviceOf, notificationsElsewhere, copyAttachmentHere, holderOf: async (subject, id) => (await places.whoHas(subject, id)).device, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
+  return { routes, index, calls, shapeFrame, busyElsewhere, otherDeviceOf, notificationsElsewhere, copyAttachmentHere, holderOf: async (subject, id) => (await places.whoHas(subject, id)).device, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()), onBotChangedElsewhere: (listener) => { botListeners.add(listener); } };
 }

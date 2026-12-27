@@ -3120,7 +3120,7 @@
   "call.trouble.busy": "На другом устройстве уже идёт звонок. Сначала заверши его там.",
   "otherDevice.unreachable": "{name} живёт на {device}, с которым сейчас нет связи.",
   "call.trouble.gone": "Этого чата с {name} больше нет.",
-  "call.trouble.botElsewhere": "{name} живёт на {device}. Пока позвонить {name} можно только там.",
+  "call.trouble.chatAway": "Этот чат с {name} работает на {device}, с которым сейчас нет связи.",
   "call.trouble.keyAway": "Ключ голосового сервиса хранится на Home, а с ним нет связи.",
   "call.trouble.homeAway": "Нет связи с Home, поэтому Tako не знает, где живёт {name}.",
   "call.trouble.botMoving": "{name} переезжает на другой компьютер. Попробуйте ещё раз чуть позже.",

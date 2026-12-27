@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocket } from "ws";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import type { CallFrame, CallStart, CallTurn } from "../../../packages/shared/voice-call.ts";
+import type { CallStart, CallTurn } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
@@ -16,6 +16,7 @@ import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
 import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn, type DeepgramStandInCall } from "./stand-in/deepgram.ts";
+import { joinSound } from "./stand-in/page.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -69,45 +70,13 @@ posixOnly("a call through a voice service", () => {
     }, { timeout: 20_000, interval: 500 }).toBe(false);
   };
 
-  const joinSound = async (callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) => {
-    const frames: CallFrame[] = [];
-    let soundBytes = 0, playsUntil = 0, playing: Array<{ id: string; from: number }> = [];
-    const tellHeard = (heard: typeof playing) => {
-      playing = playing.filter((turn) => !heard.includes(turn));
-      for (const { id, from } of heard) socket.send(JSON.stringify({ type: "heard", turn: id, ms: Math.max(0, Date.now() - from) }));
-    };
-    const socket = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${callId}/sound${session ? `?access_token=${session}` : ""}`, { origin });
-    socket.on("message", (data, binary) => {
-      if (binary) {
-        const { length } = data as Buffer;
-        soundBytes += length;
-        playsUntil = Math.max(playsUntil, Date.now()) + length / 2 / 24;
-        return;
-      }
-      const frame = JSON.parse(String(data)) as CallFrame;
-      frames.push(frame);
-      if (frame.type === "voice") playing.push({ id: frame.turn, from: Math.max(playsUntil, Date.now()) });
-      if (frame.type === "voice-end") setTimeout(() => tellHeard(playing.filter(({ id }) => id === frame.turn)), playsUntil - Date.now());
-      if (frame.type === "stop") {
-        tellHeard(playing);
-        playsUntil = 0;
-      }
-    });
-    await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
-    const of = <T extends CallFrame["type"]>(type: T) => frames.filter((frame): frame is Extract<CallFrame, { type: T }> => frame.type === type);
-    const hearsToTheEnd = async (part: string) => {
-      await expect.poll(() => of("words").some(({ who, text, final }) => who === "bot" && final && text.includes(part)), { timeout: 20_000 }).toBe(true);
-      await expect.poll(() => Date.now() > playsUntil + 500, { timeout: 10_000 }).toBe(true);
-    };
-    return { socket, of, hearsToTheEnd, soundBytes: () => soundBytes };
-  };
   const startCall = async (bot: Bot, client: LiveClient = "desktop", headers?: Record<string, string>, from?: { origin: string; session: string }) => {
     const opening = service.nextCall();
     const started = await post("/api/voice/call/start", { botId: bot.id, threadId: bot.threadId, client }, headers);
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     const line = await opening;
     const { call, sound } = started.body as Extract<CallStart, { call: LiveCallState }>;
-    return { call, sound, line, page: await joinSound(call.callId, from), hangUp: () => post("/api/voice/call/end", { callId: call.callId }) };
+    return { call, sound, line, page: await joinSound(base, call.callId, from), hangUp: () => post("/api/voice/call/end", { callId: call.callId }) };
   };
   const current = async () => (await get("/api/voice/call")).call as LiveCallState | null;
 

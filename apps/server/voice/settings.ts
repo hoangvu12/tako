@@ -57,6 +57,7 @@ export function voiceSettingsFor(cfg: KeyedConfig, available: readonly VoiceServ
     words: cfg.voice?.words ?? [],
     ownServerUrl: cfg.voice?.ownServerUrl ?? "",
     ownServerModel: cfg.voice?.ownServerModel ?? "",
+    elevenLabsAgent: agentInUse(cfg.voice ?? {})?.id ?? null,
   };
 }
 

@@ -2765,7 +2765,7 @@
   "call.trouble.busy": "Đã có cuộc gọi trên thiết bị khác. Hãy gác máy ở đó trước.",
   "otherDevice.unreachable": "{name} ở trên {device}, hiện không kết nối được.",
   "call.trouble.gone": "Cuộc trò chuyện này với {name} không còn nữa.",
-  "call.trouble.botElsewhere": "{name} ở trên {device}. Hiện chỉ gọi được cho {name} trên máy đó.",
+  "call.trouble.chatAway": "Cuộc trò chuyện này với {name} chạy trên {device}, hiện không kết nối được.",
   "call.trouble.keyAway": "Home giữ khóa của dịch vụ giọng nói và hiện không kết nối được.",
   "call.trouble.homeAway": "Không kết nối được với Home nên Tako không biết {name} ở đâu.",
   "call.trouble.botMoving": "{name} đang chuyển sang máy tính khác. Hãy thử lại sau giây lát.",
