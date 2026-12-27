@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode, type TestMode } from "./testing/permission-mode.ts";
 
 let linked: LinkedServers;
 let server: LinkedServer;
@@ -25,7 +26,7 @@ const openCard = async () => (await cards()).find((card) => !card.answered);
 const asThePerson = () => ({ "sec-fetch-site": "same-origin", origin: server.url });
 const answer = async (card: Card, behavior: "allow" | "deny") =>
   expect((await api("POST", `/api/threads/${mainBot.threadId}/respond`, { requestId: card.requestId, behavior }, asThePerson())).status).toBeLessThan(300);
-const mode = async (to: "auto" | "full" | "supervised") => expect((await api("PATCH", "/api/config", { permissions: { mode: to } })).status).toBe(200);
+const mode = (to: TestMode) => setMode(server.url, to);
 const asABotsShell = (method: string, path: string, body: unknown) => new Promise<number>((resolve, reject) => {
   const sent = request(`${server.url}${path}`, { method, headers: { "content-type": "application/json" } }, (answer) => { answer.resume(); resolve(answer.statusCode!); });
   sent.on("error", reject);

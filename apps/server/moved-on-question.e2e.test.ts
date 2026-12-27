@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("stops waiting on a question the person moved on from: their next message closes it, and the bot works on", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-moved-on-question-"));
@@ -23,7 +24,7 @@ it("stops waiting on a question the person moved on from: their next message clo
   console.log(`moved-on question fixture: ${fixture.info.logPath}`);
   try {
     const bot = (await cli("new-bot", "--name", "Juno")).bot;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(fixture.info.url, "supervised");
     const profile = async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === bot.id);
     const threadId = (await profile()).threadId as string;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[];

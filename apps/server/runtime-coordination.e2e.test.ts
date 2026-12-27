@@ -10,6 +10,7 @@ import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -115,7 +116,7 @@ async function scenario(test: (f: any) => Promise<void>) {
       }, { timeout: 30_000 }).toBe(true);
     };
     try {
-      await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, jobStates, said, final,
+      await test({ url, api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, jobStates, said, final,
         gate, open, ready, settle, restart });
     } catch (error) {
       const names: Record<string, string> = { [clive.id]: "Clive", [mira.id]: "Mira" };
@@ -175,7 +176,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
 }), hostTimeout(60_000));
 
 const askMeFirst = async (f: any) => {
-  expect((await f.api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(f.url, "supervised");
 };
 
 it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, carries the person's answer into her next turn, and resumes the Chief with the result", () => scenario(async (f) => {

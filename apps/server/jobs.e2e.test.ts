@@ -6,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv, connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("a bot's background_job call starts a job that outlives its turn, and the job's notify wakes the bot in a run", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-"));
@@ -73,7 +74,7 @@ it("at Ask before every action the start shows one card, and Allow starts the jo
   const dump = () => { try { return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")); } catch { return {}; } };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(fixture.info.url, "supervised");
     const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
     await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Watch the deals group for me", "--url", fixture.info.url]);
     let token = "";

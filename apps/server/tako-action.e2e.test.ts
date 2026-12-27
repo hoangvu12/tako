@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { TAKO_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAAfake\n-----END OPENSSH PRIVATE KEY-----";
@@ -59,7 +60,7 @@ beforeAll(async () => {
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   scout = (await api(laptopC, "POST", "/api/bots", { name: "Scout" })).body.bot;
   takoBot = (await ownBots(serverA)).find((bot) => bot.defaultBot)!;
-  expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(serverA.url, "supervised");
   await vi.waitFor(async () => {
     if (!(await api(serverA, "GET", "/api/bots?messages=0")).body.bots.some((bot: { id: string }) => bot.id === scout.id)) throw new Error("Scout is not listed on Home yet");
   }, { timeout: 20_000, interval: 100 });
@@ -227,7 +228,7 @@ describe("tako_action", () => {
     const hook = (await own("POST", "/api/webhooks", { name: "Orders", prompt: "Read it.", botId: clerk.id })).body.webhook.id;
     const routine = (await own("POST", "/api/routines", { name: "Tidy", prompt: "Tidy up.", botId: clerk.id, enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] } })).body.routine.id;
     const template = (await own("POST", "/api/teams/export", { botIds: [clerk.id] })).body;
-    expect((await own("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+    await setMode(serverA.url, "full");
 
     const calls: Array<[action: string, input: Record<string, unknown>, answers: RegExp]> = [
       ["bot.soul-discard-file", { id: clerk.id, expectedRevision: revision, fileText: "Something else." }, /SOUL\.md changed since you read it/],
@@ -255,11 +256,11 @@ describe("tako_action", () => {
     expect(await soulOf(clerk.id)).toBe("Write plainly.");
     expect(await soulOf(bots.find((bot) => bot.name === "Ada")!.id)).toBe("Be brief.");
     expect(bots.find((bot) => bot.id === clerk.id)).toMatchObject({ section: "Desk" });
-    expect((await own("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(serverA.url, "supervised");
   }, 180_000);
 
   it("changes Home with no card at Full access", async () => {
-    expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+    await setMode(serverA.url, "full");
     await takoBotTurn("T30-HOME-FULL", [{ tool: "tako_action", arguments: { action: "home.set", input: { home: laptopC.id } }, anyOutcome: true }]);
     expect(await openCard()).toBeUndefined();
     await expect.poll(async () => (await api(serverA, "GET", "/api/home")).body.home, { timeout: 60_000 }).toBe(laptopC.id);

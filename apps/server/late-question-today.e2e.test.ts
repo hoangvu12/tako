@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("keeps a question nobody answered on Today after its turn ends, and a late answer wakes the bot and clears it", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-late-question-today-"));
@@ -23,7 +24,7 @@ it("keeps a question nobody answered on Today after its turn ends, and a late an
   console.log(`late-question Today fixture: ${fixture.info.logPath}`);
   try {
     const bot = (await cli("new-bot", "--name", "Asker")).bot;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(fixture.info.url, "supervised");
     const threadId = (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === bot.id).threadId as string;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[];
     const busy = async () => Boolean((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === bot.id)?.busy);

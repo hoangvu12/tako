@@ -18,6 +18,7 @@ import { z } from "zod";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth } from "./testing/fake-oauth-server.ts";
+import { setMode, startIn } from "./testing/permission-mode.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { withFreeSignInPort } from "./testing/sign-in-port.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -95,8 +96,6 @@ const api = async (method: string, path: string, body?: unknown): Promise<{ stat
   });
   return { status: res.status, body: await res.json() };
 };
-const setMode = async (mode: "auto" | "supervised") =>
-  expect((await api("PATCH", "/api/config", { permissions: { mode } })).status).toBe(200);
 
 const releaseTurn = async (botId: string) => {
   writeFileSync(fakeClaudeRelease, "release");
@@ -699,7 +698,7 @@ beforeAll(async () => {
     cwd: ROOT,
     env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
-      TAKO_DEFAULT_PERMISSION_MODE: "full",
+      ...startIn("full"),
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -756,7 +755,7 @@ describe("harness HTTP API", () => {
     // One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409.
     slowConfigGate?.release();
     slowConfigGate = null;
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } }).catch(() => {});
+    await setMode(BASE, "full").catch(() => {});
     const deadline = Date.now() + 15_000;
     let stuck = { bots: [] as string[], computers: [] as string[] };
     while (Date.now() < deadline) {
@@ -4533,7 +4532,7 @@ describe("harness HTTP API", () => {
 
   it("shows a card before a bot on Supervised files an MCP server, saves nothing on No, and never renders its secret", async () => {
     const bot = (await api("POST", "/api/bots")).body.bot;
-    await setMode("supervised");
+    await setMode(BASE, "supervised");
     const token = await mintTestCapability(BASE, bot.id, bot.threadId);
     const secret = "bot-filed-secret-that-must-never-render";
     const savedServers = () => JSON.parse(readFileSync(join(home, ".tako", "config.json"), "utf8")).mcpServers ?? {};
@@ -4979,7 +4978,7 @@ describe("harness HTTP API", () => {
         args: ["--experimental-strip-types", FAKE_MCP_SERVER],
       })).status).toBe(201);
       expect((await api("PATCH", "/api/mcp/servers/linear", { enabled: true })).status).toBe(200);
-      await setMode("auto");
+      await setMode(BASE, "auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-haiku-4-5" },
       })).status).toBe(200);
@@ -5590,7 +5589,7 @@ describe("harness HTTP API", () => {
         features: { browser: true },
         browserProfiles: [{ id: "work", name: "Work" }],
       })).status).toBe(200);
-      await setMode("auto");
+      await setMode(BASE, "auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         browserProfile: "work",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
@@ -5642,7 +5641,7 @@ describe("harness HTTP API", () => {
     const mounted = async (surface: "browser" | undefined) => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       bots.push(bot.id);
-      await setMode("auto");
+      await setMode(BASE, "auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
@@ -5870,7 +5869,7 @@ describe("harness HTTP API", () => {
     let orphanRoutineId = "";
     let legacyRoutineId = "";
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       const selected = await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       });
@@ -6278,7 +6277,7 @@ describe("harness HTTP API", () => {
     let teammateId = "";
     let outsiderId = "";
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       const teammate = (await api("POST", "/api/bots", { name: "Ops helper" })).body.bot;
       const outsider = (await api("POST", "/api/bots", { name: "Other section", section: "Routine elsewhere" })).body.bot;
       expect((await api("PATCH", `/api/bots/${outsider.id}`, { hidden: true })).status).toBe(200);
@@ -6368,7 +6367,7 @@ describe("harness HTTP API", () => {
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     const teammate = (await api("POST", "/api/bots", {})).body.bot;
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       const token = await mintTestCapability(BASE, bot.id, bot.threadId);
       const post = (body: Record<string, unknown>) => fetch(`${BASE}/api/internal/trigger-requests`, {
         method: "POST",
@@ -6400,7 +6399,7 @@ describe("harness HTTP API", () => {
     const soulFileOf = (botId: string) => join(home, ".tako", "bots", botId, "SOUL.md");
     const bot = (await api("POST", "/api/bots", { name: "Scout" })).body.bot;
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
 
       const token = await mintTestCapability(BASE, bot.id, bot.threadId);
@@ -6477,7 +6476,7 @@ describe("harness HTTP API", () => {
     const a = (await api("POST", "/api/bots", { name: "Ari" })).body.bot;
     const b = (await api("POST", "/api/bots", { name: "Bo" })).body.bot;
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       await api("PATCH", `/api/bots/${a.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
 
       const token = await mintTestCapability(BASE, a.id, a.threadId);
@@ -6620,7 +6619,7 @@ describe("harness HTTP API", () => {
   it("applies a bot's own learned skill at once and undoes it from its receipt", async () => {
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
-      await setMode("supervised");
+      await setMode(BASE, "supervised");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);

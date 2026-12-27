@@ -7,6 +7,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import type { LaunchDump } from "./testing/launch-dumps.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { setMode, type TestMode } from "./testing/permission-mode.ts";
 
 const MESSAGE = "The deck is ready.";
 
@@ -28,7 +29,7 @@ it("holds a message the person declined on a new card at Full access, and never 
   try {
     const bot = (await api("POST", "/api/bots", { name: "Declined message fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).bot;
     const thread = `/api/threads/${bot.threadId}`;
-    const level = (mode: string) => api("PATCH", "/api/config", { permissions: { mode } });
+    const level = (mode: TestMode) => setMode(url, mode);
     const rows = async (): Promise<any[]> => (await api("GET", `${thread}/messages?limit=100`)).messages;
     const delivered = async () => (await rows()).filter((row) => row.inbox?.kind === "message").map((row) => row.text);
     const respond = (requestId: string, behavior: "allow" | "deny") => api("POST", `${thread}/respond`, { requestId, behavior });

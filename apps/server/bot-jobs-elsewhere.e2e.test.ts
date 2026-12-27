@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it, onTestFinished } from "vite-plus/test"
 
 import { OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -206,8 +207,8 @@ it.concurrent("keeps a job from each side apart when both bots ask each other at
 }, 120_000);
 
 it("takes the asking bot's words, or the person's on the other device, as the answer to a question there", async () => {
-  await bots.mode(there, "supervised");
-  onTestFinished(() => bots.mode(there, "full"));
+  await setMode(there.url, "supervised");
+  onTestFinished(() => setMode(there.url, "full"));
   const [desk, press] = await pair("Query"), project = bots.gate("query-project");
   mkdirSync(project);
   expect((await bots.api(here, "PATCH", `bots/${desk.id}`, { cwd: project })).status).toBe(200);

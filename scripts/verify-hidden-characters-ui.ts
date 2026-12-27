@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import { join, resolve } from "node:path";
+import { savedMode } from "../apps/server/testing/permission-mode.ts";
 import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
@@ -17,7 +18,7 @@ const api = (path: string, init?: { method: string; body: unknown }) => evaluate
 
 await visible("Message Pepper");
 const info = JSON.parse(readFileSync(handle, "utf8")) as { botId: string; home: string; logPath: string };
-assert.equal((await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } })).status, 200);
+assert.equal((await api("/api/config", { method: "PATCH", body: { permissions: savedMode("supervised") } })).status, 200);
 
 const dump = join(info.home, "fake-claude-dump.json");
 rmSync(dump, { force: true });

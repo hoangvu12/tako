@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("Clive sets up multi-provider teams with no card, keeps existing threads through setup and a deletion the person confirms on its card on Supervised, and adds a specialist it picked itself at once, with an Undo", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-team-setup-gates-"));
@@ -89,7 +90,7 @@ it("Clive sets up multi-provider teams with no card, keeps existing threads thro
     expect((await api("POST", `/api/threads/${chief.threadId}/undo`, { requestId: applied.requestId }, 409)).code).toBe("changed-since");
     expect((await state()).some((bot: any) => bot.name === "Mira")).toBe(true);
 
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(fixture.info.url, "supervised");
     token = await start("Delete Patch as requested.");
     const deleting = api("POST", "/api/internal/bot-deletion-requests", { targetBotId: engineer.id, reason: "User explicitly requested deletion" }, 201, token);
     const askingCard = async () => ((await api("GET", `/api/threads/${chief.threadId}/messages`)).messages as any[]).find((message) => message.card?.actionKind === "delete-bot" && !message.card.answered)?.card;
@@ -102,7 +103,7 @@ it("Clive sets up multi-provider teams with no card, keeps existing threads thro
     expect((await state()).some((bot: any) => bot.id === engineer.id)).toBe(false);
     await finish();
     expect(await decisionReplies(deletion.requestId)).toBe(0);
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+    await setMode(fixture.info.url, "full");
     expect((await state()).filter((bot: any) => initialBotIds.has(bot.id)).map((bot: any) => bot.id).sort())
       .toEqual([...initialBotIds].sort());
 

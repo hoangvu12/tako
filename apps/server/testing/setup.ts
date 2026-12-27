@@ -8,6 +8,7 @@ import { afterAll, afterEach } from "vite-plus/test";
 import { closeMessageDb } from "../message-db-connection.ts";
 import { flushDeferredSaves } from "../save-batch.ts";
 import { removeTempDir } from "./cleanup.ts";
+import { startIn } from "./permission-mode.ts";
 
 const home = mkdtempSync(join(tmpdir(), "tako-test-home-"));
 process.env.HOME = home;
@@ -20,7 +21,7 @@ delete process.env.HERMES_HOME;
 process.env.TAKO_COMPANION_DIR = join(home, ".tako-companion");
 
 process.env.TAKO_DISABLE_MODEL_CATALOG_FETCH = "1";
-process.env.TAKO_DEFAULT_PERMISSION_MODE = "full";
+Object.assign(process.env, startIn("full"));
 process.env.TAKO_DEV_TRUST_LOCAL_BROWSER ??= "1";
 
 const sendAsItIs = globalThis.fetch;

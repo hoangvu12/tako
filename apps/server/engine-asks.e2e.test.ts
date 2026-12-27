@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 type Card = { requestId?: string; subtitle?: string; answered?: string; dismissed?: boolean; expired?: boolean; answeredText?: string };
 type Bot = { id: string; threadId: string };
@@ -25,7 +26,7 @@ const cards = async (bot: Bot): Promise<Card[]> =>
 
 async function supervisedBot(name: string): Promise<Bot> {
   const { bot } = await api<{ bot: Bot }>("POST", "/api/bots", { name, soul: "Answer plainly.", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-  await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+  await setMode(fixture.info.url, "supervised");
   return bot;
 }
 

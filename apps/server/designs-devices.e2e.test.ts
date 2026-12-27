@@ -12,6 +12,7 @@ import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../pa
 import { designExportFilePath, designExportPath, designExportsPath, designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { decodePng, encodePng } from "../../scripts/testing/png.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -276,7 +277,7 @@ it("refuses a helper on another Device whose work came in from outside", async (
 
 it("asks the person in the helper's own chat before it deletes a Design on another Device", async () => {
   const bot = await newBot(laptop, "Dee");
-  const everywhere = async (mode: "supervised" | "full") => { for (const device of [laptop, home]) await api(device, "PATCH", "/api/config", { permissions: { mode } }); };
+  const everywhere = async (mode: "supervised" | "full") => { for (const device of [laptop, home]) await setMode(device.url, mode); };
   await everywhere("supervised");
   onTestFinished(() => everywhere("full"));
   script(laptop, bot, [

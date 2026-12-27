@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { handleToolCall, request } from "../../scripts/mcp-server.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 describe("independent bot tasks through the isolated control surface", () => {
   let session: VerificationServer;
@@ -102,7 +103,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   it("holds a job behind the working bot's approval while that card holds its last slot, says so, and delivers it once", async () => {
     const chief = (await tool("create_bot", { name: "Mailbox Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Mailbox Peer", instance_id: "claude", model: models[1] })).bot;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(session.info.url, "supervised");
     await control(["send", "--bot", peer.id, "--text", "Hold this review until I approve the check."]);
     const answers = await permission(models[1], "mailbox-approval");
     await expect.poll(async () => (await botState(peer.id)).activity).toBe("waiting-on-you");
@@ -148,7 +149,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   it("shows an approval a job waits on, and tells the asking bot that an unanswered one did not run", async () => {
     const chief = (await tool("create_bot", { name: "Release Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Release Peer", instance_id: "claude", model: models[1] })).bot;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(session.info.url, "supervised");
     await control(["send", "--bot", chief.id, "--text", "Ask the reviewer to run the release checks, then report back."]);
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], title: "Release checks", message: "RELEASE_CHECKS: run the release checks." });
@@ -276,7 +277,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const created = await tool("create_bot", { name: "Phone approval fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     const threadA = created.bot.activeTaskId;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(session.info.url, "supervised");
     await control(["send", "--bot", botId, "--task", threadA, "--text", "Hold thread A for approval"]);
     const answersA = await permission(models[0], "phone-approval-a");
 
@@ -326,7 +327,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const created = await tool("create_bot", { name: "Independent fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     const taskA = created.bot.activeTaskId;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(session.info.url, "supervised");
     await control(["send", "--bot", botId, "--task", taskA, "--text", "ONLY_A"]);
     const launchedA = await dump(models[0]);
 
@@ -469,7 +470,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   it("runs an unattended task on Auto, still carding what the provider asks, while a sibling runs attended", async () => {
     const created = await tool("create_bot", { name: "Unattended fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "auto" } })).status).toBe(200);
+    await setMode(session.info.url, "auto");
     const hook = await api("POST", "/api/webhooks", { name: "Fixture event", prompt: "UNATTENDED_ONLY", botId, runOn: "here" });
     expect(hook.status).toBe(201);
     const delivered = await fetch(hook.body.credential.url, { method: "POST", body: "{}", headers: { "content-type": "application/json" } });

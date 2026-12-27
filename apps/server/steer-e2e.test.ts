@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { TYPED_WHILE_ASKED_NOTE } from "./host/ask-cards.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
 import { workerPort } from "./testing/worker-port.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
@@ -964,7 +965,7 @@ posixOnly("mid-turn steering e2e", () => {
     await api("PATCH", `/api/bots/${created.id}`, {
       modelSelection: { instanceId: "codexBusy", model: codexInstance.models.default },
     });
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(BASE, "supervised");
 
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first codex turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).busy === true, "the codex turn to start");
@@ -993,7 +994,7 @@ posixOnly("mid-turn steering e2e", () => {
     const bot = await getBot(created.id);
     expect(JSON.stringify(bot.messages)).not.toContain("SIGTERM");
     expect(stderr).not.toContain("signal SIGTERM");
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+    await setMode(BASE, "full");
   }, 40_000);
 
   it("the queue steer endpoint pulls a codex queue into the running turn once the engine can steer", async () => {
@@ -1001,7 +1002,7 @@ posixOnly("mid-turn steering e2e", () => {
     const instances = (await api("GET", "/api/instances")).body.instances;
     const model = instances.find((i: any) => i.instanceId === "codexRace").models.default;
     await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codexRace", model } });
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(BASE, "supervised");
 
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first gated turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).busy === true, "the gated turn to start");
@@ -1031,7 +1032,7 @@ posixOnly("mid-turn steering e2e", () => {
     await api("POST", `/api/bots/${created.id}/interrupt`);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the queue-steered turn to settle");
     expect(stderr).not.toContain("signal SIGTERM");
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+    await setMode(BASE, "full");
   }, 40_000);
 
   it("an engine without live steering keeps its queue through the steer endpoint, then drains after Stop", async () => {

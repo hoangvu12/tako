@@ -10,6 +10,7 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import { APP_STREAM, appStreamRequest } from "./device-bots/serve.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import type { RestartableServer } from "./testing/restartable-server.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
@@ -112,7 +113,7 @@ describe("one bot list across Devices", () => {
   it("opens a bot on the other Device, shows its card and its unread reply, and clears both from desktop-d", async () => {
     const live: SseRecorder = await openSse(`${desktopD.url}/api/events`);
     try {
-      expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      await setMode(serverA.url, "supervised");
       expect((await api(desktopD, "POST", `/api/bots/${scout.id}/messages`, { text: "Check the repos", threadId: scout.threadId })).status).toBeLessThan(300);
       await expect.poll(async () => (await messages(serverA, scout.threadId)).some((message) => message.role === "user" && message.text === "Check the repos"), POLL).toBe(true);
 
@@ -142,7 +143,7 @@ describe("one bot list across Devices", () => {
       await expect.poll(async () => (await bot(desktopD, scout.id))?.unread, POLL).toBe(false);
     } finally {
       live.close();
-      await api(serverA, "PATCH", "/api/config", { permissions: { mode: "full" } });
+      await setMode(serverA.url, "full");
     }
   }, 90_000);
 

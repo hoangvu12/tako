@@ -15,6 +15,7 @@ import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../../testing/linked-servers.ts";
 import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.ts";
+import { setMode } from "../../testing/permission-mode.ts";
 import { soon } from "../../testing/scripted-bots.ts";
 import { openSse } from "../../testing/sse.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
@@ -217,7 +218,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
       } },
     });
     [home, desk] = linked.servers as [LinkedServer, LinkedServer];
-    expect((await api("PATCH", "config", { permissions: { mode: "auto" } })).status).toBe(200);
+    await setMode(home.url, "auto");
     expect((await api("POST", "logins", { site: "127.0.0.1", ...LOGIN, bots: "all" })).status).toBe(201);
   }, 120_000);
   afterAll(async () => {

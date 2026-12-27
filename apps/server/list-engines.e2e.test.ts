@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { DevicesView } from "../../packages/shared/device-link.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "testing");
 const FAKE_CLAUDE = join(TESTING, "fake-claude-cli.ts");
@@ -70,7 +71,7 @@ beforeAll(async () => {
   }, { timeout: 60_000, interval: 500 });
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   takoBot = ((await api(serverA, "GET", "/api/bots?messages=0", undefined, { "x-tako-own-only": "1" })).body.bots as Array<typeof takoBot & { defaultBot?: unknown }>).find((bot) => bot.defaultBot)!;
-  expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(serverA.url, "supervised");
   await vi.waitFor(async () => {
     for (const server of [serverA, laptopB]) expect((await api(server, "GET", "/api/config")).body.permissions).toMatchObject({ mode: "supervised" });
   }, { timeout: 30_000, interval: 250 });
@@ -99,7 +100,7 @@ describe("bots list engines and models, here or on another Device", () => {
   }, 240_000);
 
   it("reads laptop-b's Pi models from laptop-b, and start_thread there takes one of them as written", async () => {
-    expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+    await setMode(serverA.url, "full");
     const [onB] = await takoBotTurn("T52-ON-B", [{ tool: "list_models", arguments: { engine: "pi", device: "laptop-b" } }]);
     expect(onB!.text).toContain("Pi (pi) on laptop-b");
     const ids = modelIds(onB!.text);

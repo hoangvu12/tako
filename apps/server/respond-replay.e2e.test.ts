@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DecisionRow } from "./decision-log.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -100,7 +101,7 @@ posixOnly("a replayed respond for a settled card", () => {
     const bot = created.body.bot as { id: string; threadId: string };
     const patched = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "grok", model: "fake-model" } });
     expect(patched.status).toBe(200);
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(BASE, "supervised");
 
     const sent = await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it", threadId: bot.threadId });
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);

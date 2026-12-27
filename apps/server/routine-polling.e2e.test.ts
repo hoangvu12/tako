@@ -6,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 async function fixture(name: string, env: Record<string, string>) {
   const folder = mkdtempSync(join(tmpdir(), `tako-polling-${name}-`));
@@ -31,7 +32,7 @@ async function fixture(name: string, env: Record<string, string>) {
     await server.close();
     await removeTempDir(folder);
   };
-  return { folder, api, bot, transcript, idle, send, dump, close, logPath: server.info.logPath };
+  return { url: server.info.url, folder, api, bot, transcript, idle, send, dump, close, logPath: server.info.logPath };
 }
 
 it("a wait_until kind=time follow-up that finds nothing new leaves no visible line and sends no push", async () => {
@@ -122,7 +123,7 @@ it("a script check asked for after the turn read a web page applies at once, in 
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([calls]),
   });
   try {
-    await f.api("PATCH", "/api/config", { permissions: { mode: "auto" } });
+    await setMode(f.url, "auto");
     await f.send("Read that forum thread and set up what it says");
     await f.idle();
     const lines = await f.transcript();

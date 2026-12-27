@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it, onTestFinished } from "vite-plus/test"
 
 import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
 
 let bots: ScriptedBots;
@@ -86,8 +87,8 @@ it.concurrent("asks in words, takes the answer as part of the same job, and does
 it("leaves a permission card open when the asking bot sends more to the job", async () => {
   leaveCardsOpen();
   const [desk, press] = await pair("Card");
-  await bots.mode(server, "supervised");
-  onTestFinished(() => bots.mode(server, "full"));
+  await setMode(server.url, "supervised");
+  onTestFinished(() => setMode(server.url, "full"));
   bots.script(desk,
     { key: "perm-go", match: ["PERM-GO"], steps: [ask(press, "Export", "PERM-EXPORT: remove the old export")], reply: "Asked." },
     { key: "perm-read", ...ended });
@@ -110,8 +111,8 @@ it("leaves a permission card open when the asking bot sends more to the job", as
 
 it("shows the person where a question waits, and takes the asking bot's words as its answer", async () => {
   const [desk, press] = await pair("Size");
-  await bots.mode(server, "supervised");
-  onTestFinished(() => bots.mode(server, "full"));
+  await setMode(server.url, "supervised");
+  onTestFinished(() => setMode(server.url, "full"));
   bots.script(desk,
     { key: "size-go", match: ["SIZE-GO"], steps: [ask(press, "Banner", "SIZE-BANNER: print the banner")], reply: "Asked." },
     { key: "size-waits", match: ["waiting on"], reply: "It waits on you." },

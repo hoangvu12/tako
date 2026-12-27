@@ -7,6 +7,7 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import type { TraceDetail, TraceList, TraceNode, TraceTool, TraceTurn } from "../../packages/shared/usage-trace.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 type Bot = { id: string; threadId: string };
@@ -27,7 +28,7 @@ beforeAll(async () => {
 }, 120_000);
 
 beforeEach(async () => {
-  await fetch(`${server.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json", origin: server.url, "sec-fetch-site": "same-origin" }, body: JSON.stringify({ permissions: { mode: "full" } }) });
+  await setMode(server.url, "full");
 });
 
 afterAll(async () => {
@@ -60,7 +61,7 @@ async function script(bot: Bot, code: string, more: { timeout_ms?: number; title
 }
 
 async function asksFirst(name: string): Promise<Bot> {
-  expect((await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } })).status).toBe(200);
+  await setMode(server.url, "supervised");
   return create(name);
 }
 

@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-p
 import type { CallStart } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
+import { setMode } from "../testing/permission-mode.ts";
 import { openSse } from "../testing/sse.ts";
 import { signInAsPerson } from "../testing/your-computer.ts";
 import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
@@ -200,7 +201,7 @@ posixOnly("a call to a bot on another computer", () => {
   }, 40_000);
 
   it("takes a spoken yes for a card of a bot on the other computer", async () => {
-    expect((await api(here, "PATCH", "config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(here.url, "supervised");
     await expect.poll(async () => (await api(there, "GET", "config")).body.permissions?.mode, { timeout: 20_000 }).toBe("supervised");
     const { line, page } = await talk(moss);
     line.person("run the check", { delegate: "Run the check" });

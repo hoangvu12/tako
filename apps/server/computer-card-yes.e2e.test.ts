@@ -9,6 +9,7 @@ import { checkerSaysYes } from "./testing/checker-says-yes.ts";
 import { startFakeDiscord } from "./testing/fake-discord.ts";
 import { startFakeTelegram } from "./testing/fake-telegram.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
@@ -86,7 +87,7 @@ beforeAll(async () => {
   [home, desk] = bots.servers as [LinkedServer, LinkedServer];
   for (const { dataDir } of bots.servers) mkdirSync(`${dataDir}-home`, { recursive: true });
   person = await signInAsPerson(home.url);
-  await bots.mode(home, "auto");
+  await setMode(home.url, "auto");
 }, 120_000);
 afterAll(async () => {
   await bots?.close();
@@ -165,8 +166,8 @@ describe("a card that asks to use a computer", { timeout: 90_000 }, () => {
 });
 
 describe("a 👍 on any other card of the app's own", { timeout: 90_000 }, () => {
-  beforeAll(() => bots.mode(home, "supervised"));
-  afterAll(() => bots.mode(home, "full"));
+  beforeAll(() => setMode(home.url, "supervised"));
+  afterAll(() => setMode(home.url, "full"));
 
   it.each<[string, (other: ScriptedBot) => object]>([
     ["deleting a bot", (other) => ({ tool: "tako_action", arguments: { action: "bot.delete", input: { id: other.id } } })],

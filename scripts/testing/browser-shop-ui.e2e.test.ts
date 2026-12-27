@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { startIn } from "../../apps/server/testing/permission-mode.ts";
 import { signInAsPerson } from "../../apps/server/testing/your-computer.ts";
 import type { WireMessage } from "../../packages/shared/wire.ts";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
@@ -55,7 +56,7 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
     origin = `http://127.0.0.1:${(shop.address() as AddressInfo).port}`;
     const installed = await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
     binary = installed.binary;
-    fixture = await launchVerificationServer({ TAKO_DEFAULT_PERMISSION_MODE: "auto", TAKO_TEST_LOCAL_BROWSER_GUARD: "1", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_FILE: file("second-ai"), FAKE_CLAUDE_TEXT_LOG: file("asked") }, undefined, undefined,
+    fixture = await launchVerificationServer({ ...startIn("auto"), TAKO_TEST_LOCAL_BROWSER_GUARD: "1", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_FILE: file("second-ai"), FAKE_CLAUDE_TEXT_LOG: file("asked") }, undefined, undefined,
       { binaryPath: binary, executablePath: installed.chrome! }, { scripted: true });
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });
   }, 180_000);

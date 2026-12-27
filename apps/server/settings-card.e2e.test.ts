@@ -9,6 +9,7 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 import type { SettingsChange } from "../../packages/shared/settings-change.ts";
 import type { WireBot } from "../../packages/shared/wire.ts";
 import { agentsEnv, connectMcp, type McpConnection, type McpMount } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const mountSchema = z.object({ mcpConfig: z.object({ mcpServers: z.object({
   agents: z.object({ url: z.string(), headers: z.record(z.string(), z.string()) }),
@@ -46,7 +47,7 @@ const now = async () => {
   const { talkingStyle } = await api<{ talkingStyle?: string }>("GET", "/api/config");
   return { composio, replyStyle, soul, talkingStyle };
 };
-const mode = (mode: "full" | "supervised" | "auto") => api("PATCH", "/api/config", { permissions: { mode } });
+const mode = (mode: "full" | "supervised" | "auto") => setMode(fixture.info.url, mode);
 const appsOff = () => ({ action: "bot.set-composio", input: { id: bot.id, composio: false } });
 const personWritesAgain = () => api("POST", `/api/bots/${bot.id}/messages`, { text: "Try that again.", threadId: bot.threadId });
 

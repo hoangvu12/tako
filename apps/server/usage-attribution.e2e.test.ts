@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { setMode } from "./testing/permission-mode.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -211,7 +212,7 @@ posixOnly("usage attribution e2e", () => {
     writeFileSync(codexSteerGate, "refuse live steers until the test clears this gate");
     const model = (await api("GET", "/api/instances")).body.instances.find((i: any) => i.instanceId === "codexRace").models.default;
     const bot = await newBot("codexRace", model);
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(BASE, "supervised");
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "owner's codex turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(bot.id)).messages.some((m: any) => m.card), "the approval card");
     const asPaired = await asPerson();
@@ -224,6 +225,6 @@ posixOnly("usage attribution e2e", () => {
     await api("POST", `/api/bots/${bot.id}/interrupt`);
     await waitFor(() => ledger(bot.id).length === 1, "the steered codex turn to be booked");
     expect(ledger(bot.id)[0].trigger).toEqual(owner);
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+    await setMode(BASE, "full");
   }, 40_000);
 });

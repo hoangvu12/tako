@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { MIN_MOBILE_APP_LEVEL, SERVER_API_LEVEL } from "../../packages/shared/server-api.ts";
 import { LOCKOUT } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { startIn } from "./testing/permission-mode.ts";
 import { openSse } from "./testing/sse.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
@@ -135,7 +136,7 @@ beforeAll(async () => {
     cwd: ROOT,
     env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-      TAKO_DEFAULT_PERMISSION_MODE: "full",
+      ...startIn("full"),
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,

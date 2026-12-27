@@ -9,6 +9,7 @@ import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../pa
 import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { encodePng } from "../../scripts/testing/png.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -427,12 +428,12 @@ it("deletes a Design for the person, also while a block runs, and leaves its car
   expect(await pictureStatus(bot, first!.design.picture!.file)).toBe(200);
 }, 120_000);
 
-it.each(["supervised", "auto"])("deletes a Design for a bot in the mode %s once the person allows it", async (mode) => {
+it.each(["supervised", "auto"] as const)("deletes a Design for a bot in the mode %s once the person allows it", async (mode) => {
   const bot = await newBot("Ned");
   await turn(bot, [draw({ name: "Old", code: HOME })]);
   await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toBeTruthy();
   const { id } = await theDesign(bot);
-  await api("PATCH", "/api/config", { permissions: { mode } });
+  await setMode(server.url, mode);
   const answering = async (behavior: "allow" | "deny") => {
     const turnEnd = turn(bot, [{ tool: "delete_design", arguments: { design: id }, expectError: behavior === "deny" }]);
     const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === TAKO_ACTION_CARD && !card.answered);
@@ -449,7 +450,7 @@ it.each(["supervised", "auto"])("deletes a Design for a bot in the mode %s once 
     expect(await designsOf(bot)).toEqual([]);
     await expect.poll(frames).toMatchObject([{ kind: "design.deleted", botId: bot.id, designId: id }]);
   });
-  await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+  await setMode(server.url, "full");
 }, 120_000);
 
 it("lists each Design with a picture made when a job ends, and keeps it over the next job and a restart", async () => {

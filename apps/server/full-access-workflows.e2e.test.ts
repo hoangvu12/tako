@@ -10,6 +10,7 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("applies requested workflows at Full access through MCP without a card, in every chat, each with an Undo, and carries on after a restart", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
@@ -104,7 +105,8 @@ it("applies requested workflows at Full access through MCP without a card, in ev
     const second = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Second chat" }, 201)).task;
     const peer = (await cli("new-bot", "--name", "Ada", "--section", "Operations")).bot;
     const modelSelection = chief.modelSelection;
-    await api("PATCH", "/api/config", { features: { skillAuthoring: true }, permissions: { mode: "full" } });
+    await api("PATCH", "/api/config", { features: { skillAuthoring: true } });
+    await setMode(url, "full");
 
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     await restart();

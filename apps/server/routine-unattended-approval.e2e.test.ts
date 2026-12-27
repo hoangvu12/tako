@@ -6,6 +6,7 @@ import { afterEach, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 let fixture: VerificationServer | undefined;
@@ -35,7 +36,7 @@ async function setup() {
     `await import(${JSON.stringify(new URL("./testing/fake-claude-cli.ts", import.meta.url).href)});`,
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
-  await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+  await setMode(url, "supervised");
   const { routine } = await api("POST", "/api/routines", {
     name: "Inbox brief", prompt: "Search my inbox and summarise it.", botId: bot.id, timeoutMinutes: 5,
     schedule: { type: "cron", expression: "0 7 * * *", timeZone: "Europe/London" },

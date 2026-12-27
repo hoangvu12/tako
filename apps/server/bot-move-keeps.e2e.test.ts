@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DeviceMovePlan } from "../../packages/shared/device-move.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
@@ -177,7 +178,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
 
   it("a bot cannot confirm what stays behind: on Supervised the person sees the list and answers", async () => {
     const [lead, bot] = [await made("Lead"), await made("Plover")];
-    await ok(laptopC, "PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(laptopC.url, "supervised");
     await ok(laptopC, "POST", "/api/webhooks", { name: "Orders", prompt: "Read it.", botId: bot.id });
     const start = { action: "device-move.start", input: { botId: bot.id, deviceId: desktopF.id } };
     const answer = async (behavior: "allow" | "deny") => {

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
+import { startIn } from "./testing/permission-mode.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
 
 const INSTRUCTIONS = "Read the notes, then add a note with the weekly summary.";
@@ -25,7 +26,7 @@ const questions = (): Array<{ personWords: string[]; startedBy: string; readOuts
 beforeAll(async () => {
   app = await startStandInApp();
   writeFileSync(answers, JSON.stringify({ "Delete Note": answer("ask", "Nobody asked to delete a note."), Pixel: answer("ask", "Nobody asked for a bot."), [`"personWords": [\n  "${INSTRUCTIONS}`]: answer("allow", "They asked for the summary."), personWords: answer("ask", "Nobody asked for this.") }));
-  fixture = await launchVerificationServer({ TAKO_DEFAULT_PERMISSION_MODE: "auto", TAKO_APP_CATALOG_DIR: app.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
+  fixture = await launchVerificationServer({ ...startIn("auto"), TAKO_APP_CATALOG_DIR: app.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
   const engine = join(folder, "engine.mjs"), here = (file: string) => JSON.stringify(new URL(file, import.meta.url).href);
   writeFileSync(engine, [
     "#!/usr/bin/env node",

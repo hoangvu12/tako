@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { recordsBody } from "./records-block.ts";
 import { connectMcp, type McpConnection, type McpMount } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
 
@@ -131,7 +132,7 @@ afterAll(async () => {
 
 describe("a bot and its connected apps, on every engine", () => {
   it("asks for an app, goes on by itself once it is connected, then finds, reads and runs an action", async () => {
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(server.url, "supervised");
     const started = await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "ask"), { id: botId, threadId } = bots[id]!;
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text: "Add the launch to my notes" });
@@ -170,7 +171,7 @@ describe("a bot and its connected apps, on every engine", () => {
   }, 120_000);
 
   it("at Full access a change and a direct API call that isn't a read both run, with no card", async () => {
-    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+    await setMode(server.url, "full");
     const before = app.notes.length;
     await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "full"), { id: botId, threadId } = bots[id]!;

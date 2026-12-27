@@ -8,6 +8,7 @@ import type { DevicesView } from "../../packages/shared/device-link.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
@@ -89,7 +90,6 @@ afterAll(async () => {
 
 describe("threads on another device", () => {
   it("on Supervised, shows a card naming the Device and the thread, and starts nothing there until the person allows it", async () => {
-    const patch = (mode: string) => fetch(`${desktopD.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ permissions: { mode } }) });
     const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
     type Card = { tool?: string; title: string; subtitle: string; requestId: string; answered?: string };
     const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: Card }> }).messages
@@ -101,7 +101,7 @@ describe("threads on another device", () => {
       expect(await serverATitles()).not.toContain("Asked first");
       await fetch(`${desktopD.url}/api/threads/${main}/respond`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: card.requestId, behavior }) });
     };
-    expect((await patch("supervised")).status).toBe(200);
+    await setMode(desktopD.url, "supervised");
     rmSync(files().release, { force: true });
     try {
       const [denied] = await Promise.all([desktopDTurn([startOnServerA("Asked first")]), answer("deny")]).then(([texts]) => texts);
@@ -113,7 +113,7 @@ describe("threads on another device", () => {
       await expect.poll(serverATitles, { timeout: 15_000 }).toContain("Asked first");
     } finally {
       writeFileSync(files().release, "");
-      expect((await patch("full")).status).toBe(200);
+      await setMode(desktopD.url, "full");
     }
     await expect.poll(async () => (await messages(desktopD, desktopDBot, main)).some((message) => message.role === "user" && message.text?.includes("#Asked first on server-a finished")), { timeout: 30_000 }).toBe(true);
     await runControlTako(["wait", "--bot", desktopDBot, "--task", main, "--timeout", "60", "--url", desktopD.url]);
@@ -121,11 +121,10 @@ describe("threads on another device", () => {
   }, 240_000);
 
   it("on Auto, starts nothing there when the second AI can't check it and the person says no", async () => {
-    const patch = (mode: string) => fetch(`${desktopD.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ permissions: { mode } }) });
     const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
     const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: { tool?: string; held?: string; requestId: string; answered?: string } }> }).messages
       .map((message) => message.card).find((card) => card?.tool === "device_thread" && !card.answered);
-    expect((await patch("auto")).status).toBe(200);
+    await setMode(desktopD.url, "auto");
     try {
       const turn = desktopDTurn([startOnServerA("Never started")]);
       await expect.poll(openCard, { timeout: 60_000 }).toMatchObject({ held: "The second AI couldn't check this, so it asks you." });
@@ -133,7 +132,7 @@ describe("threads on another device", () => {
       expect((await turn)[0]).toContain("The person did not allow starting #Never started on server-a");
       expect(await serverATitles()).not.toContain("Never started");
     } finally {
-      expect((await patch("full")).status).toBe(200);
+      await setMode(desktopD.url, "full");
     }
   }, 120_000);
 

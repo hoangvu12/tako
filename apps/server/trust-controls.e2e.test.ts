@@ -8,6 +8,7 @@ import { launchVerificationServer, verificationServerEnvironment, type Verificat
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const key = "isolated-trust-capability";
 const secondAiFolder = mkdtempSync(join(tmpdir(), "tako-trust-second-ai-"));
@@ -135,7 +136,7 @@ beforeAll(async () => {
 }, 40_000);
 
 beforeEach(async () => {
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(fixture.info.url, "supervised");
 });
 
 afterAll(async () => {
@@ -185,7 +186,7 @@ it("asks before a send below Full access, keeps a declined one declined, and sti
 
 it("says on the card of a delete the person allowed whether the app did it", async () => {
   const b = await bot("Delete result");
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(fixture.info.url, "supervised");
   const token = await mint(b.id, b.threadId);
   const answered = async (ts: string) => {
     const call = act(token, "slack/slack_delete_message", { ts });
@@ -210,7 +211,7 @@ it("says on the card of a delete the person allowed whether the app did it", asy
 });
 
 it("sends at Full access without a card or a daily limit, an email too", async () => {
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+  await setMode(fixture.info.url, "full");
   const b = capBot;
   const message = (channel: string) => ({ channel, text: "Reminder: see you at nine." });
   const token = await mint(b.id, b.threadId);
@@ -226,7 +227,7 @@ it("sends at Full access without a card or a daily limit, an email too", async (
 
 it("writes one draft per Gmail thread and request, revises it later, and sends it only as its card shows it", async () => {
   const b = draftBot;
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+  await setMode(fixture.info.url, "full");
   const begin = (text: string) => throughTurn(b, async () => expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202));
   const token = await begin("Create exactly one reply draft for MEGA. Do not send it.");
   const before = apps.calls.length;
@@ -238,7 +239,7 @@ it("writes one draft per Gmail thread and request, revises it later, and sends i
   expect((await act(revision, "gmail/gmail_update_draft", { ...draft, draft_id: draftId, body: "Revised reply" })).failed).toBe(false);
   expect([...gmailDrafts.values()]).toEqual([expect.objectContaining({ body: "Revised reply", thread_id: "mega-thread" })]);
   const sender = await bot("Sends the saved draft");
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(fixture.info.url, "supervised");
   notSent(await act(await mint(sender.id, sender.threadId), "gmail/gmail_send_draft", { draft_id: draftId }));
   const card = await pending(sender.threadId);
   expect(card.card.email, "a saved draft waits below Full access").toMatchObject({ to: ["support@example.test"], subject: "Hi", body: "Revised reply", draft: true });
@@ -255,7 +256,7 @@ it("writes one draft per Gmail thread and request, revises it later, and sends i
 
 it("retains Gmail draft limits through delegated work and the requester's resumed turn", async () => {
   const b = draftBot;
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+  await setMode(fixture.info.url, "full");
   const helper = draftHelper;
   for (const bot of [b, helper]) {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true })).status).toBe(200);
@@ -298,7 +299,7 @@ it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and ri
 
 it("does not consume a Gmail draft reservation when the fresh scope check refuses dispatch", async () => {
   const b = fullBot;
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
+  await setMode(fixture.info.url, "full");
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;

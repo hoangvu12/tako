@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const key = "no-tako-cards-capability";
 let fixture: VerificationServer;
@@ -77,7 +78,7 @@ afterAll(async () => {
 
 describe.each([["Full", "full"], ["Auto", "auto"]] as const)("a bot at %s", (prefix, level) => {
   beforeEach(async () => {
-    expect((await api("PATCH", "/api/config", { permissions: { mode: level } })).status).toBe(200);
+    await setMode(fixture.info.url, level);
     expect((await api("PATCH", `/api/bots/${(await bot(`${prefix} Chief`)).id}`, { chiefOfStaff: true })).status).toBe(200);
   });
 

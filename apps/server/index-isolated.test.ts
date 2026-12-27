@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { leaveCardsOpen } from "./testing/leave-cards-open.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { setMode, startIn } from "./testing/permission-mode.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "./phone-secret.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
@@ -128,7 +129,7 @@ describe("harness HTTP API", () => {
         cwd: ROOT,
         env: {
           TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
-          TAKO_DEFAULT_PERMISSION_MODE: "full",
+          ...startIn("full"),
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -171,7 +172,7 @@ describe("harness HTTP API", () => {
       });
       expect(created.status).toBe(201);
       const bot = created.body.bot;
-      expect((await isolatedApi("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      await setMode(`http://127.0.0.1:${isolatedPort}`, "supervised");
       requestId = randomUUID();
       expect((await isolatedApi("POST", `/api/bots/${bot.id}/messages`, {
         text: "Ask me one question, then finish without waiting for my answer.",
@@ -318,7 +319,7 @@ describe("harness HTTP API", () => {
       cwd: ROOT,
       env: {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        TAKO_DEFAULT_PERMISSION_MODE: "full",
+        ...startIn("full"),
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: isolatedHome,
@@ -558,7 +559,7 @@ describe("harness HTTP API", () => {
         cwd: ROOT,
         env: {
           TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-          TAKO_DEFAULT_PERMISSION_MODE: "full",
+          ...startIn("full"),
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
@@ -840,7 +841,7 @@ describe("harness HTTP API", () => {
         cwd: ROOT,
         env: {
           TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-          TAKO_DEFAULT_PERMISSION_MODE: "full",
+          ...startIn("full"),
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,

@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 
 type Row = Record<string, any>;
@@ -46,7 +47,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     };
     writeFileSync(planPath, JSON.stringify(plan));
     const askMeFirst = async () => {
-      expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      await setMode(url, "supervised");
     };
     const say = async (botId: string, threadId: string, text: string) => {
       const sent = await api("POST", `/api/bots/${botId}/messages`, { text, threadId });

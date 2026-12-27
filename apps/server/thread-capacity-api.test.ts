@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
@@ -459,7 +460,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   it("counts approval waits, drains FIFO when raised or a turn finishes, and preserves active work when lowered", async () => {
     await limit(1);
     const { botId, threads: [first, second, third, fourth] } = await botWithThreads(4);
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(fixture.info.url, "supervised");
     expect((await send(botId, first, "APPROVAL_HOLDS_SLOT")).body.queued).toBeUndefined();
     const launchedFirst = await dump(first);
     const answers = await permission(first, "capacity-approval");

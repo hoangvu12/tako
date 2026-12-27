@@ -6,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 it("answers a bot's yes-or-no question with a 👍, and the bot goes on by itself", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "tako-reactions-"));
@@ -154,7 +155,7 @@ it("allows an open approval with a 👍 on its card and denies one with a 👎",
   let broker: Socket | undefined;
   try {
     const bot = (await api("POST", "/api/bots", { name: "Pusher" }, 201)).bot;
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(fixture.info.url, "supervised");
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Push the branch." }, 202);
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
     const socketPath = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).askSocket as string;

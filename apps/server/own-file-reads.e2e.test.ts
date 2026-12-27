@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 // The reads asked about are a POSIX shell's commands on POSIX paths.
 it.skipIf(process.platform === "win32")("answers a bot's reads on Supervised and for a Read-only bot with no card, and still asks before anything else", async () => {
@@ -39,7 +40,7 @@ it.skipIf(process.platform === "win32")("answers a bot's reads on Supervised and
   };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Own files fixture", soul: "Answer plainly.", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201)).bot;
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(url, "supervised");
     const own = join(dataDir, "workspaces", bot.id);
     const revision = join(own, "skills", ".revisions", "a".repeat(64));
     mkdirSync(revision, { recursive: true });

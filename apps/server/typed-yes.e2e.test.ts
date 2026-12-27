@@ -4,6 +4,7 @@ import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 async function working(env: NodeJS.ProcessEnv, text: string) {
   const fixture = await launchVerificationServer(env);
@@ -15,7 +16,7 @@ async function working(env: NodeJS.ProcessEnv, text: string) {
     return result;
   };
   const bot = (await api("POST", "/api/bots", { name: "Typed yes fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201)).bot;
-  await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+  await setMode(url, "supervised");
   const send = (words: string) => api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: words }, 202);
   const messages = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
   await send(text);

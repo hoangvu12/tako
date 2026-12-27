@@ -6,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
 
@@ -29,7 +30,7 @@ async function onSupervised(run: (f: {
   const config = () => JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
   try {
     const iris = (await api("POST", "/api/bots", { name: "Iris" }, 201)).bot;
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(fixture.info.url, "supervised");
     const card = async () => (await api("GET", `/api/threads/${iris.threadId}/messages`)).messages.find((message: any) => message.card?.requestId && message.kind === "options");
     const adding = async () => {
       await api("POST", `/api/bots/${iris.id}/messages`, { threadId: iris.threadId, text: "Add the notes server", sendId: "mcp-card-e2e-send-0001" }, 202);

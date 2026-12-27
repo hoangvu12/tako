@@ -8,6 +8,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "tako-second-ai-")), answers = join(folder, "answers.json"), checks = join(folder, "checks.jsonl");
@@ -41,7 +42,7 @@ async function api(method: string, path: string, body?: unknown, status = 200) {
 async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string, unknown>) {
   const { dataDir } = fixture.info, dumpPath = join(dataDir, "fake-claude-dump.json");
   const { bot } = await api("POST", "/api/bots", { name: `Scout ${randomUUID().slice(0, 4)}`, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201);
-  await api("PATCH", "/api/config", { permissions: { mode } });
+  await setMode(fixture.info.url, mode);
   if (more) await api("PATCH", `/api/bots/${bot.id}`, more);
   rmSync(dumpPath, { force: true });
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Tidy up the old logs." }, 202);

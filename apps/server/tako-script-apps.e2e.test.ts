@@ -7,6 +7,7 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { fakeAgentBrowser } from "./testing/fake-agent-browser.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 type Bot = { id: string; threadId: string };
@@ -35,7 +36,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   apps.calls.length = 0;
-  await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } });
+  await setMode(server.url, "supervised");
 });
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}, expected = 200): Promise<T> {
@@ -114,7 +115,7 @@ it("puts a script's only email on the usual card, where the person can still cha
 }, 90_000);
 
 it("sends messages at once where the bot has full access", async () => {
-  await api("/api/config", { method: "PATCH", body: { permissions: { mode: "full" } } });
+  await setMode(server.url, "full");
   const fay = await create("Fay");
   const { ok, text } = await script(fay, `for (const words of ["one", "two"]) await tako("run_app_action", { app: "slack", action: "slack_post_message", input: { channel: "C1", text: words } });`);
   expect(ok, text).toBe(true);
@@ -131,7 +132,8 @@ it("changes nothing in an app the bot may only read", async () => {
 }, 90_000);
 
 it.skipIf(process.platform === "win32")("works in the bot's browser", async () => {
-  await api("/api/config", { method: "PATCH", body: { features: { browser: true }, permissions: { mode: "full" } } });
+  await api("/api/config", { method: "PATCH", body: { features: { browser: true } } });
+  await setMode(server.url, "full");
   const ida = await create("Ida");
   const { ok, text } = await script(ida, `
     await tako("agent_browser_eval", { script: "document.querySelector('#email').value = 'ida'" });

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
+import { setMode, startIn } from "./testing/permission-mode.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { agentsEnv, connectMcp } from "./testing/mounted-mcp.ts";
@@ -187,7 +188,7 @@ beforeAll(async () => {
       TAKO_PORT: String(port),
       TAKO_WEBHOOK_PORT: String(port + 1),
       TAKO_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
-      TAKO_DEFAULT_PERMISSION_MODE: "full",
+      ...startIn("full"),
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -353,7 +354,7 @@ describe("coordinate_bots on a teammate", () => {
   it("still notifies when a job asks the person a question, with a link to the chat between the two bots", async () => {
     const pm = await createBot("Pam", "gated");
     const sage = await createBot("Sage", "curious", "fake-model");
-    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(base, "supervised");
     const stream = await openSse(`${base}/api/events`);
     try {
       const token = await heldTurn(pm, "Ask Sage.");
@@ -367,7 +368,7 @@ describe("coordinate_bots on a teammate", () => {
       const card = (await messages(opened.threadId)).findLast((message) => message.kind === "options" && Boolean(message.card));
       expect(card?.card).toMatchObject({ title: "Your bot has a question" });
     } finally {
-      await api("PATCH", "/api/config", { permissions: { mode: "full" } });
+      await setMode(base, "full");
       stream.close();
       await cleanup([pm.id, sage.id]);
     }

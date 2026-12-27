@@ -8,6 +8,7 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const windows = process.platform === "win32";
@@ -31,7 +32,7 @@ async function api<T>(server: LinkedServer, method: string, path: string, body?:
 }
 
 async function newBot(name: string, mode: "supervised" | "auto" | "full"): Promise<{ id: string; threadId: string }> {
-  await api(desktopD, "PATCH", "/api/config", { permissions: { mode } });
+  await setMode(desktopD.url, mode);
   return (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name })).bot;
 }
 

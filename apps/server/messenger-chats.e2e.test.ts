@@ -12,6 +12,7 @@ import { skillMd } from "./testing/app-skills.ts";
 import { startFakeDiscord } from "./testing/fake-discord.ts";
 import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -95,14 +96,14 @@ it("carries the owner's one chat between the app and Telegram, with late results
   await bots.settled(desk);
   expect(got()).toHaveLength(2);
 
-  await bots.mode(desk.server, "supervised");
+  await setMode(desk.server.url, "supervised");
   write("write the invitation");
   await soon(() => got()[2]).toEqual(expect.stringContaining("What should the first line say?"));
   write("Dear all, come and see us");
   await soon(() => got().at(-1)).toEqual("Invitation written.");
   const answered = bots.turns().find((turn) => turn.planKey === "question") as unknown as { approval: unknown };
   expect(JSON.stringify(answered.approval)).toContain("Dear all, come and see us");
-  await bots.mode(desk.server, "full");
+  await setMode(desk.server.url, "full");
   const before = got().length;
 
   write("list the museums");

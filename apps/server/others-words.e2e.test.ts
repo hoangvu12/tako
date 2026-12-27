@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import type { PermissionMode } from "../../packages/shared/permissions.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
@@ -34,7 +35,7 @@ afterAll(async () => {
 });
 
 const newBot = (name: string) => bots.bot(bots.servers[0]!, `${name} ${count += 1}`);
-const modeIs = (mode: PermissionMode) => bots.mode(bots.servers[0]!, mode);
+const modeIs = (mode: PermissionMode) => setMode(bots.servers[0]!.url, mode);
 const nameOf = async (bot: ScriptedBot): Promise<string> => (await api("GET", "bots?messages=0")).bots.find((one: { id: string }) => one.id === bot.id).name;
 
 async function cardsOf(bot: ScriptedBot): Promise<Array<{ threadId: string; card: OptionCardData }>> {

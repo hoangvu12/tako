@@ -9,6 +9,7 @@ import type { WireMessage } from "../../packages/shared/wire.ts";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { READ_ONLY_STEP } from "./ask-first.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { launchScriptedBots, type ScriptedBots } from "./testing/scripted-bots.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
@@ -36,7 +37,7 @@ afterAll(async () => {
 }, 60_000);
 
 it("looks at a computer the person let it use, and presses, types and opens nothing there", async () => {
-  await bots.mode(home, "auto");
+  await setMode(home.url, "auto");
   const bot = await bots.bot(home, "Basil");
   await asPerson("PATCH", `bots/${bot.id}`, { approvals: "read-only" });
   const step = (tool: string) => (args: object) => ({ server: "computer", tool, arguments: args, anyOutcome: true });
@@ -71,7 +72,7 @@ it.skipIf(process.platform === "win32")("changes files in its chat's folder, exc
   };
   try {
     const { bot } = await api("POST", "bots", { name: "Basil", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-    await api("PATCH", "config", { permissions: { mode: "auto" } });
+    await setMode(url, "auto");
     const dump = join(dataDir, "fake-claude-dump.json");
     await api("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Keep notes." });
     await expect.poll(() => existsSync(dump), { timeout: 15_000 }).toBe(true);

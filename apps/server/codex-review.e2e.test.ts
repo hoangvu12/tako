@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -67,7 +68,7 @@ afterAll(async () => {
 it("persists one visible review timeout while reply completes", async () => {
   const created = (await api("POST", "/api/bots")).body.bot;
   expect((await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codex", model: "fake-model" } })).status).toBe(200);
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "auto" } })).status).toBe(200);
+  await setMode(base, "auto");
   expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "check status" })).status).toBe(202);
   const read = async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === created.id);
   const deadline = Date.now() + 20_000;
@@ -88,7 +89,7 @@ it("persists one visible review timeout while reply completes", async () => {
   await waitForExit(child, { signal: "SIGTERM" });
   await start();
   expect((await read()).messages.filter((message: any) => message.tool?.name?.startsWith("error: Codex automatic review"))).toHaveLength(1);
-  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await setMode(base, "supervised");
   expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "try with Ask" })).status).toBe(202);
   const retryDeadline = Date.now() + 20_000;
   while (Date.now() <= retryDeadline) {

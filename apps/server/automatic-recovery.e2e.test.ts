@@ -6,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 const primary = { instanceId: "opencodeGo", model: "fixture/recovery" };
 const backup = { instanceId: "claude", model: "claude-sonnet-5" };
@@ -18,6 +19,7 @@ const turnCalls = (path: string) => jsonLines(path).filter((call) => !String(cal
 async function withRecoveryFixture(
   options: { enabled?: boolean; method?: string; error?: unknown; afterOutput?: boolean; backupFails?: boolean; gated?: boolean; scripted?: boolean; codexBackup?: boolean },
   check: (fixture: {
+    url: string;
     api: (method: string, path: string, body?: unknown, expectedStatus?: number) => Promise<any>;
     control: (...args: string[]) => Promise<any>;
     calls: () => Array<{ pid: number; method: string }>;
@@ -109,7 +111,7 @@ async function withRecoveryFixture(
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
     writeFileSync(failureFile, JSON.stringify(options.error ?? transient));
     await check({
-      api, control, calls: () => turnCalls(rpcFile), backupPrompts: () => jsonLines(backupFile),
+      url, api, control, calls: () => turnCalls(rpcFile), backupPrompts: () => jsonLines(backupFile),
       backupReceipt: () => {
         const { argv, prompt, systemPrompt } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
         return { argv, prompt, systemPrompt };
@@ -136,13 +138,13 @@ async function withRecoveryFixture(
 }
 
 it("recovers once on the same thread with its history and permissions, leaving the bot default and sibling unchanged", async () => {
-  await withRecoveryFixture({}, async ({ api, control, calls, backupPrompts, backupReceipt, evidence }) => {
+  await withRecoveryFixture({}, async ({ url, api, control, calls, backupPrompts, backupReceipt, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Recover in place");
     const threadId = bot.activeTaskId;
     const route = `/api/bots/${bot.id}/tasks/${threadId}`;
     const send = (text: string) => control("send", "--bot", bot.id, "--task", threadId, "--text", text);
     const wait = () => control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
-    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await setMode(url, "supervised");
     await api("PATCH", route, { modelSelection: { ...primary, instanceId: "history" } });
     await send("REMEMBER_AUTOMATIC_RECOVERY_7Q");
     expect((await wait()).status).toBe("settled");

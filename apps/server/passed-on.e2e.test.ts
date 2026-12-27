@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode } from "./testing/permission-mode.ts";
 
 type Entry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
 type Turn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; prompt?: { message?: { content?: string | Array<{ text?: string }> } }; approval?: { behavior: string } };
@@ -123,7 +124,7 @@ describe("work a bot hands on brings the person's own words", () => {
 
   it("and a quoted yes approves nothing in the thread that reads it", async () => {
     const bot = await newBot(desktopD, "Cleaner");
-    expect((await api(desktopD, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(desktopD.url, "supervised");
     script(desktopD, bot,
       { key: "clean", match: ["yes, delete it"], steps: [start("Clean up", "Remove the old export.")], reply: "Started." },
       { key: "remove", match: ["Remove the old export."], approve: { tool_name: "Bash", input: { command: "rm -rf old-export" } }, reply: "Removed.", replyIfDenied: "Not removed." });

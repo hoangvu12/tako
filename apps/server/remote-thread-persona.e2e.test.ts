@@ -10,6 +10,7 @@ import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { setMode, type TestMode } from "./testing/permission-mode.ts";
 import { alwaysAllowBotsOn, signInAsPerson } from "./testing/your-computer.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
@@ -236,8 +237,8 @@ describe("a bot's thread on another device", () => {
     return { bot, threadId };
   }
 
-  const everywhere = async (mode: string) => {
-    for (const server of [serverA, desktopD]) expect((await fetch(`${server.url}/api/config`, { method: "PATCH", ...json({ permissions: { mode } }) })).status).toBe(200);
+  const everywhere = async (mode: TestMode) => {
+    for (const server of [serverA, desktopD]) await setMode(server.url, mode);
   };
 
   const rows = async (id: string) => ((await (await fetch(`${serverA.url}/api/threads/${id}/messages`)).json()) as { messages: Array<{ card?: { tool: string; requestId: string }; tool?: { name: string; ok: boolean } }> }).messages;

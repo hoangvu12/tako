@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, vi } from "vite-plus/test";
 
-import type { PermissionMode } from "../../../packages/shared/permissions.ts";
 import type { WireBot, WireMessage, WireTask } from "../../../packages/shared/wire.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { launchLinkedServers, type LinkedServer } from "./linked-servers.ts";
@@ -64,9 +63,6 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
     answers: (bot: ScriptedBot) => turns().filter((turn) => turn.botId === bot.id).flatMap((turn) => turn.reads ?? [])
       .flatMap((read) => /What @[^:]+ said: (".*")/.exec(read)?.slice(1).map((words) => JSON.parse(words) as string) ?? []),
     unplanned: (...asked: ScriptedBot[]) => turns().filter((turn) => turn.unplanned && asked.some((bot) => bot.id === turn.botId)).map((turn) => JSON.stringify(turn.prompt).slice(0, 600)),
-    async mode(server: LinkedServer, mode: PermissionMode): Promise<void> {
-      expect((await api(server, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
-    },
     async bot(server: LinkedServer, name: string): Promise<ScriptedBot> {
       const { bot } = (await api(server, "POST", "bots", { name })).body;
       return { id: bot.id, threadId: bot.threadId, server };

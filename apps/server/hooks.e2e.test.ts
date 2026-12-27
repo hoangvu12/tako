@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { startIn } from "./testing/permission-mode.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -68,7 +69,7 @@ function harness(label: string, serverEnv: Record<string, string>, instanceEnv: 
         },
       },
     }));
-    const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEFAULT_PERMISSION_MODE: "full", HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), ...serverEnv };
+    const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", ...startIn("full"), HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), ...serverEnv };
     if (process.env.PATH) env.PATH = process.env.PATH;
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "pipe", "pipe"] });
     child.stderr!.on("data", (c) => (stderr += c));

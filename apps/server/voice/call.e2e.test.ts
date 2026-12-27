@@ -12,6 +12,7 @@ import type { CallStart, CallTurn } from "../../../packages/shared/voice-call.ts
 import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { leaveCardsOpen } from "../testing/leave-cards-open.ts";
+import { savedMode, setMode } from "../testing/permission-mode.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
 import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
@@ -98,7 +99,7 @@ posixOnly("a call through a voice service", () => {
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { deepgramKey: STAND_IN_KEYS.good },
-      permissions: { mode: "full" },
+      permissions: savedMode("full"),
       features: { llmThreadTitles: false },
       instances: {
         claude: { ...claude, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_DUMP_DIR: prompts } },
@@ -229,7 +230,7 @@ posixOnly("a call through a voice service", () => {
   it("approves a request by voice, and the card says it was decided on the call", async () => {
     leaveCardsOpen();
     const bot = await createBot("asks", "fake-model");
-    expect((await request("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(base, "supervised");
     try {
       const { line, page } = await startCall(bot);
       line.person("run the check", { delegate: "Run the check" });
@@ -241,7 +242,7 @@ posixOnly("a call through a voice service", () => {
       const decision = async () => (await get("/api/decisions")).decisions.find((row: { requestId?: string; decision: string }) => row.requestId === requestId && row.decision === "user-approved");
       await expect.poll(decision, { timeout: 10_000 }).toMatchObject({ via: "call" });
     } finally {
-      await request("PATCH", "/api/config", { permissions: { mode: "full" } });
+      await setMode(base, "full");
     }
   }, 60_000);
 

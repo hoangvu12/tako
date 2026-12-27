@@ -16,6 +16,7 @@ import { launchDumps } from "../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
 import { askMountedComputer } from "../testing/mounted-computer.ts";
 import { agentsEnv } from "../testing/mounted-mcp.ts";
+import { setMode } from "../testing/permission-mode.ts";
 import { soon } from "../testing/scripted-bots.ts";
 import { openSse } from "../testing/sse.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
@@ -82,7 +83,6 @@ const choose = (server: LinkedServer, mounted: Record<string, any>, name: string
 const setMay = async (may: ComputerMay, ...servers: LinkedServer[]) => {
   for (const { id } of servers) expect((await api(home, "PUT", `computer-use/${id}`, { may }, await signInAsPerson(home.url))).status).toBe(200);
 };
-const setMode = async (mode: string) => expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
 const NEVER_ON_DESK = 'The person set desktop-d to "Never allow" (Settings > Permissions > Computers), so nothing ran. Don\'t try again while it is set: work on another computer, or ask the person to change it.';
 async function answered(bot: Bot, count: number): Promise<void> {
   const stepCard = async () => (await threadOf(bot)).map(({ card }) => card).find((card) => card?.requestId && !card.computer && !card.answered && !card.dismissed);
@@ -185,9 +185,9 @@ const openSessions = () => {
   return used.filter((tool) => tool === "desktop_session_start").length - used.filter((tool) => tool === "desktop_session_end").length;
 };
 beforeEach(async () => {
-  expect((await api(home, "PATCH", "config", { permissions: { mode: "full" } })).status).toBe(200);
+  await setMode(home.url, "full");
   await soon(openSessions).toEqual(0);
-  await setMode("auto");
+  await setMode(home.url, "auto");
   await setMay("ask", home, desk);
   for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true });
 });
@@ -296,11 +296,11 @@ describe("the one choice the person made for a computer, the same for every bot"
     expect([await computerCards(bot), clicks(desk)]).toEqual([2, 1]);
   });
 
-  it.each(["supervised", "auto", "full"])("on Ask every time, asks before a command that only reads and before a thread starts there, except with Full access (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto", "full"] as const)("on Ask every time, asks before a command that only reads and before a thread starts there, except with Full access (mode: %s)", async (mode) => {
     const cards = mode === "full" ? 0 : 1;
     for (const [name, step, result] of [[`Reads ${mode}`, runOn("desktop-d", READ), /^Ran on desktop-d: exit code 0/], [`Starts ${mode}`, startThread(`Photos ${mode}`), /\[thread id: [\w-]+\]/]] as const) {
       const bot = await scriptedBot(name);
-      await setMode(mode);
+      await setMode(home.url, mode);
       await askToCall(bot, [step]);
       if (cards) {
         await openYourComputerCard(home.url, bot.threadId);
@@ -317,7 +317,7 @@ describe("the one choice the person made for a computer, the same for every bot"
   it("on Ask every time in Supervised, asks about the computer first and about the press only after the yes", async () => {
     const bot = await scriptedBot("Presses");
     const before = clicks(desk);
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await askToCall(bot, [pick("desktop-d"), click]);
     await openYourComputerCard(home.url, bot.threadId);
     expect([await openCards(bot), answers().length, clicks(desk) - before]).toEqual([["computer"], 1, 0]);
@@ -331,7 +331,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it.each([["a command", runOn("desktop-d", READ)], ["a thread start", startThread("Late photos")]] as const)("holds %s that waited for its own yes to a Never allow set in the meantime", async (what, step) => {
     const bot = await scriptedBot(`Waits for ${what}`);
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await askToCall(bot, [step]);
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => openCards(bot)).toEqual(["step"]);
@@ -379,11 +379,11 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it("asks in a chat that used the computer with Full access once the person leaves Full access", async () => {
     const bot = await scriptedBot("Quy");
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [runOn("desktop-d", READ), pick("desktop-d"), click]);
     await soon(() => answers().length).toEqual(3);
     await soon(() => isBusy(bot)).toEqual(false);
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await askToCall(bot, [runOn("desktop-d", READ)]);
     await openYourComputerCard(home.url, bot.threadId);
     expect(answers()).toEqual([]);
@@ -407,9 +407,9 @@ describe("the one choice the person made for a computer, the same for every bot"
     await endTurn(bot);
   });
 
-  it.each(["supervised", "auto", "full"])("on Ask every time, asks before an Action reads a folder there, except with Full access, and never for the chat of a bot that lives there (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto", "full"] as const)("on Ask every time, asks before an Action reads a folder there, except with Full access, and never for the chat of a bot that lives there (mode: %s)", async (mode) => {
     const [bot, resident] = [await scriptedBot(`Scouts ${mode}`), await livingOnDesk(`Lives there ${mode}`)];
-    await setMode(mode);
+    await setMode(home.url, mode);
     await askToCall(bot, [actionOnDesk("thread.messages", { id: resident.threadId })]);
     await answered(bot, 1);
     expect([answers()[0]!.failed, await computerCards(bot)]).toEqual([false, 0]);
@@ -426,15 +426,15 @@ describe("the one choice the person made for a computer, the same for every bot"
     await soon(() => isBusy(bot)).toEqual(false);
   });
 
-  it.each(["supervised", "auto", "full"])("on Never allow, lets no Action read a folder or a work thread there, add a tool server there or make it Home, and still reads the chat of a bot that lives there (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto", "full"] as const)("on Never allow, lets no Action read a folder or a work thread there, add a tool server there or make it Home, and still reads the chat of a bot that lives there (mode: %s)", async (mode) => {
     const [bot, resident] = [await scriptedBot(`Acts ${mode}`), await livingOnDesk(`Stays there ${mode}`)];
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [startThread(`Sorting ${mode}`)]);
     await soon(() => answers().length).toEqual(1);
     const workThread = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
     await soon(() => isBusy(bot)).toEqual(false);
 
-    await setMode(mode);
+    await setMode(home.url, mode);
     await setMay("never", desk);
     await askToCall(bot, [
       actionOnDesk("team.scout", { cwd: "/tmp" }), actionOnDesk("thread.messages", { id: workThread }), actionOnDesk("thread.export", { id: workThread }),
@@ -446,11 +446,11 @@ describe("the one choice the person made for a computer, the same for every bot"
     await soon(() => isBusy(bot)).toEqual(false);
   });
 
-  it.each(["supervised", "auto", "full"])("on Never allow, lets no Action reach a folder, its files, the tool servers or the browser there through a bot that lives there or bring that bot here, and leaves that bot's own name to the mode (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto", "full"] as const)("on Never allow, lets no Action reach a folder, its files, the tool servers or the browser there through a bot that lives there or bring that bot here, and leaves that bot's own name to the mode (mode: %s)", async (mode) => {
     const [bot, resident] = [await scriptedBot(`Points ${mode}`), await livingOnDesk(`Has a folder ${mode}`)];
     await soon(async () => (await api(home, "GET", `threads/${resident.threadId}/messages?limit=1`)).status).toEqual(200);
     const work = await workFileOf(resident);
-    await setMode(mode);
+    await setMode(home.url, mode);
     await setMay("never", desk);
     await askToCall(bot, [
       action("storage.clean-chat", { bot: resident.id, conversation: resident.threadId }), action("mcp.add", { name: `tools-${mode}`, command: "true", bot: resident.id }), action("browser-sites", { bot: resident.id }),
@@ -506,7 +506,7 @@ describe("the one choice the person made for a computer, the same for every bot"
   it("holds a tool server for a bot that lives there to a Never allow set while its card was open", async () => {
     const [bot, resident] = [await scriptedBot("Adds tools"), await livingOnDesk("Gets tools")];
     await soon(async () => (await api(home, "GET", `threads/${resident.threadId}/messages?limit=1`)).status).toEqual(200);
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await setMay("always", desk);
     await askToCall(bot, [action("mcp.add", { name: "late-tools", command: "true", bot: resident.id })]);
     await soon(() => openCards(bot)).toEqual(["step"]);
@@ -519,7 +519,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it("holds an Action whose card was still open to a Never allow set in the meantime", async () => {
     const bot = await scriptedBot("Makes a bot");
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await askToCall(bot, [action("bot.create-on-device", { onDevice: desk.id, name: "Too late" })]);
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => openCards(bot)).toEqual(["step"]);
@@ -543,16 +543,16 @@ describe("the one choice the person made for a computer, the same for every bot"
     await soon(() => isBusy(second)).toEqual(false);
   });
 
-  it.each(["supervised", "auto"])("on Ask every time, asks before a bot reads or messages its thread there (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto"] as const)("on Ask every time, asks before a bot reads or messages its thread there (mode: %s)", async (mode) => {
     const bot = await scriptedBot(`Follows ${mode}`);
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [startThread(`Albums ${mode}`)]);
     await soon(() => answers().length).toEqual(1);
     const threadId = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
     await soon(async () => (await threadOf(bot)).some(({ text }) => text?.startsWith(`#Albums ${mode} on desktop-d finished`))).toEqual(true);
     await soon(() => isBusy(bot)).toEqual(false);
 
-    await setMode(mode);
+    await setMode(home.url, mode);
     await askToCall(bot, [
       { name: "read_thread", server: "agents", input: { thread_id: threadId }, for: PRESS },
       { name: "message_thread", server: "agents", input: { thread_id: threadId, message: "Sort the videos too" }, for: PRESS },
@@ -578,7 +578,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it("with Full access, works on a computer on Ask every time with no card", async () => {
     const bot = await scriptedBot("Yan");
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [pick("desktop-d"), click, runOn("desktop-d", "echo reached")]);
     await soon(() => answers().length).toEqual(3);
     expect(answers().slice(1)).toEqual([done, { text: expect.stringMatching(/^Ran on desktop-d: exit code 0[^]*reached/), failed: false }]);
@@ -586,9 +586,9 @@ describe("the one choice the person made for a computer, the same for every bot"
     expect(await computerCards(bot)).toBe(0);
   });
 
-  it.each(["supervised", "auto", "full"])("on Never allow, gets onto that computer no way, is told which setting does it, and nothing asks (mode: %s)", async (mode) => {
+  it.each(["supervised", "auto", "full"] as const)("on Never allow, gets onto that computer no way, is told which setting does it, and nothing asks (mode: %s)", async (mode) => {
     const bot = await scriptedBot(`Kept ${mode}`), message = "Look around over there", mark = join(scratch, `ran-${mode}`);
-    await setMode(mode);
+    await setMode(home.url, mode);
     await setMay("never", desk);
     const ways = [
       pick("desktop-d"),
@@ -641,7 +641,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it("says in the bot's chat which setting stopped its thread there", async () => {
     const bot = await scriptedBot("Cut short");
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [
       { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Long job", message: "Work for an hour" }, for: PRESS },
       { name: "list_threads", server: "agents", input: {}, for: "Work for an hour", hold: true },
@@ -657,7 +657,7 @@ describe("the one choice the person made for a computer, the same for every bot"
   it("ends a job a thread left running there when the computer is set to Never allow, and does not start it again after a restart", async () => {
     const bot = await scriptedBot("Leaves a job"), beats = join(scratch, "beats"), launches = join(scratch, "job-launches");
     const lineCount = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").length : 0);
-    await setMode("full");
+    await setMode(home.url, "full");
     await askToCall(bot, [
       { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Beats", message: "Keep the beat" }, for: PRESS },
       { name: "background_job", server: "agents", input: { action: "start", label: "Beat", command: `echo up >> '${launches}'; while true; do echo beat >> '${beats}'; sleep 0.2; done` }, for: "Keep the beat" },
@@ -676,7 +676,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
   it("settles a screen step that waits for its own yes as refused when the computer is set to Never allow", async () => {
     const bot = await scriptedBot("Waits to press"), before = clicks(desk);
-    await setMode("supervised");
+    await setMode(home.url, "supervised");
     await askToCall(bot, [pick("desktop-d"), click]);
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => openCards(bot)).toEqual(["step"]);
@@ -708,7 +708,7 @@ describe("the one choice the person made for a computer, the same for every bot"
     const onDesk = async (threadId: string): Promise<WireMessage[]> => (await api(desk, "GET", `threads/${threadId}/messages?limit=50`)).body.messages;
     const own = (name: string, input: object) => ({ name, server: "agents", input, for: PRESS });
     async function threadWithHelper(bot: Bot, title: string, helperStep: object = {}): Promise<{ worker: string; helper: string }> {
-      await setMode("full");
+      await setMode(home.url, "full");
       const said = `Get help with ${title}`;
       await askToCall(bot, [
         own("start_thread", { device: "desktop-d", title, message: said }),
@@ -728,13 +728,13 @@ describe("the one choice the person made for a computer, the same for every bot"
       await soon(() => isBusy(bot)).toEqual(false);
     };
 
-    it.each(["supervised", "auto", "full"])("asks on Ask every time before a bot reads or messages one, and refuses both on Never allow (mode: %s)", async (mode) => {
+    it.each(["supervised", "auto", "full"] as const)("asks on Ask every time before a bot reads or messages one, and refuses both on Never allow (mode: %s)", async (mode) => {
       const bot = await scriptedBot(`Reaches deep ${mode}`), title = `Slides ${mode}`;
       const { helper } = await threadWithHelper(bot, title);
       await settled(bot, title);
       const steps = [own("read_thread", { thread_id: helper }), own("message_thread", { thread_id: helper, message: "Sort the videos too" })];
 
-      await setMode(mode);
+      await setMode(home.url, mode);
       await askToCall(bot, steps);
       if (mode !== "full") {
         await openYourComputerCard(home.url, bot.threadId);
@@ -752,13 +752,13 @@ describe("the one choice the person made for a computer, the same for every bot"
       await soon(() => isBusy(bot)).toEqual(false);
     });
 
-    it.each(["supervised", "auto", "full"])("are kept from an Action that names only the thread, on Never allow (mode: %s)", async (mode) => {
+    it.each(["supervised", "auto", "full"] as const)("are kept from an Action that names only the thread, on Never allow (mode: %s)", async (mode) => {
       const bot = await scriptedBot(`Names no computer ${mode}`), title = `Letters ${mode}`;
       const { worker, helper } = await threadWithHelper(bot, title);
       await settled(bot, title);
       await soon(async () => (await Promise.all([worker, helper].map((id) => api(home, "GET", `threads/${id}/messages?limit=1`)))).map(({ status }) => status)).toEqual([200, 200]);
 
-      await setMode(mode);
+      await setMode(home.url, mode);
       await setMay("never", desk);
       await askToCall(bot, [action("thread.messages", { id: worker }), action("thread.messages", { id: helper }), action("thread.export", { id: worker }), action("thread.set-title", { id: bot.id, threadId: worker, title: "Renamed" })]);
       await answered(bot, 4);
@@ -777,7 +777,7 @@ describe("the one choice the person made for a computer, the same for every bot"
         return { failed: answers()[0]!.failed, found: answers()[0]!.text.includes(worker), cards: await openCards(bot) };
       };
       await soon(search).toEqual({ failed: false, found: true, cards: [] });
-      await setMode("auto");
+      await setMode(home.url, "auto");
       expect(await search()).toEqual({ failed: false, found: false, cards: [] });
       await askToCall(bot, [own("run_command", { device: "desktop-d", command: READ })]);
       await answerYourComputer(home.url, bot.threadId);
@@ -820,7 +820,7 @@ describe("the one choice the person made for a computer, the same for every bot"
   it("asks which computer is meant when two have the same name, and works on neither", async () => {
     const bot = await scriptedBot("Which one");
     const rename = async (name: string) => expect((await api(home, "PATCH", `devices/${home.id}`, { name }, await signInAsPerson(home.url))).status).toBe(200);
-    await setMode("full");
+    await setMode(home.url, "full");
     await rename("desktop-d");
     try {
       await askToCall(bot, [runOn("desktop-d", "echo reached"), pick("desktop-d"), actionOnDesk("thread.messages", { id: bot.threadId })]);
@@ -883,7 +883,7 @@ describe("the one choice the person made for a computer, the same for every bot"
 
     it("does not start when a bot started it and the computer was set to Never allow while it waited", async () => {
       const bot = await scriptedBot("Hands work over");
-      await setMode("full");
+      await setMode(home.url, "full");
       await setMay("always", desk);
       await threadsAtOnce(1);
       try {
@@ -1073,7 +1073,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("leaves the last step of a purchase to the person, in a script too", async () => {
     const bot = await botOn(desk, "Lin");
-    expect((await api(home, "PATCH", "config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(home.url, "supervised");
     const computer = await turn(bot, "Order the kettle on my computer");
     const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
     await answerYourComputer(home.url, bot.threadId);
@@ -1090,7 +1090,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("takes the last step of a purchase once after the person confirmed it", async () => {
     const bot = await botOn(desk, "Pia");
-    expect((await api(home, "PATCH", "config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    await setMode(home.url, "supervised");
     const { computer, agents } = await mountedFor(bot, "Order one kettle on my computer");
     const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
     await answerYourComputer(home.url, bot.threadId);

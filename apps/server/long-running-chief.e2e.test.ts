@@ -12,6 +12,7 @@ import { waitForExit } from "./testing/cleanup.ts";
 import { personLineage } from "./testing/delta-context-fixture.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { setMode } from "./testing/permission-mode.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -85,7 +86,7 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     };
     const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const bot = async (name: string, section: string) => {
-      expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      await setMode(url, "supervised");
       return (await cli("new-bot", "--name", name, "--section", section)).bot;
     };
     const clive = await bot("Clive", "Leadership");
