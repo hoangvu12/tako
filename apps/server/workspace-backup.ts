@@ -193,6 +193,9 @@ function passwordKey(password: string, salt: Buffer): Promise<Buffer> {
   });
 }
 
+class ChangedWhileCopied extends Error {
+  constructor() { super("A workspace file changed during backup. Stop its writer and retry."); }
+}
 // No link following, and a synchronous copy so this server cannot interleave a mutation.
 function copyRegular(source: string, destination: string): { size: number; mode: number; sha256: string } {
   const input = openSync(source, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -209,7 +212,7 @@ function copyRegular(source: string, destination: string): { size: number; mode:
       const count = readSync(input, chunk, 0, chunk.length, null);
       if (!count) break;
       size += count;
-      if (size > before.size) throw new Error("A workspace file changed during backup. Stop its writer and retry.");
+      if (size > before.size) throw new ChangedWhileCopied();
       hash.update(chunk.subarray(0, count));
       let offset = 0;
       while (offset < count) offset += writeSync(output, chunk, offset, count - offset);
@@ -218,13 +221,24 @@ function copyRegular(source: string, destination: string): { size: number; mode:
     const current = lstatSync(source);
     if (size !== before.size || after.mtimeMs !== before.mtimeMs || after.ctimeMs !== before.ctimeMs ||
       current.ino !== before.ino || current.dev !== before.dev || current.isSymbolicLink()) {
-      throw new Error("A workspace file changed during backup. Stop its writer and retry.");
+      throw new ChangedWhileCopied();
     }
     fsyncSync(output);
     return { size, mode, sha256: hash.digest("hex") };
   } finally {
     closeSync(input);
     if (output !== undefined) closeSync(output);
+  }
+}
+const COPIES_OF_A_CHANGING_FILE = 5;
+function copyLive(source: string, destination: string): ReturnType<typeof copyRegular> | "gone" {
+  for (let copies = 1; ; copies++) {
+    try { return copyRegular(source, destination); }
+    catch (error) {
+      rmSync(destination, { force: true });
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "gone";
+      if (!(error instanceof ChangedWhileCopied) || copies === COPIES_OF_A_CHANGING_FILE) throw error;
+    }
   }
 }
 function hashFile(path: string): string {
@@ -388,7 +402,12 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
               writeJson(destination, value);
             }
             copied = { size: lstatSync(destination).size, mode: 0o600, sha256: hashFile(destination) };
-          } else copied = copyRegular(SNAPSHOT_DATABASES[path] ? join(snapshot, SNAPSHOT_DATABASES[path]) : source, destination);
+          } else if (SNAPSHOT_DATABASES[path]) copied = copyRegular(join(snapshot, SNAPSHOT_DATABASES[path]), destination);
+          else {
+            const live = copyLive(source, destination);
+            if (live === "gone") continue;
+            copied = live;
+          }
           bytes += copied.size;
           if (bytes > MAX_WORKSPACE_BACKUP_BYTES) throw new Error("The workspace exceeds the 10 GB backup limit.");
           entries.push({ path, type: "file", ...copied });

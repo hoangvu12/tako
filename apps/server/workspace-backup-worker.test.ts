@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it, vi } from "vite-plus/test";
-import { createWorkspaceBackup } from "./workspace-backup.ts";
+import { createWorkspaceBackup, stageWorkspaceBackup } from "./workspace-backup.ts";
 
 // Capture the real worker to exercise an abrupt exit, not a simulated result.
 const running = vi.hoisted(() => ({ worker: undefined as import("node:worker_threads").Worker | undefined }));
@@ -105,4 +105,37 @@ it("removes only the failed worker's partial snapshot after an abrupt exit", asy
     await pending;
     rmSync(directory, { recursive: true, force: true });
   }
+}, TIMEOUT_MS);
+
+async function backUpAndRestoreWhile(change: (file: string) => void): Promise<string> {
+  const source = mkdtempSync(join(tmpdir(), "tako-backup-worker-live-"));
+  const target = mkdtempSync(join(tmpdir(), "tako-backup-worker-live-target-"));
+  const file = join(source, "diary.log");
+  writeFileSync(file, Buffer.alloc(96 * 1024 ** 2, "a line\n"));
+  writeFileSync(join(source, "other.txt"), "kept");
+  const root = join(source, ".backups");
+  const timer = setInterval(() => {
+    if (!existsSync(root) || !readdirSync(root).some((id) => existsSync(join(root, id, "snapshot", "data", "diary.log")))) return;
+    clearInterval(timer);
+    change(file);
+  }, 1);
+  try {
+    const made = await createWorkspaceBackup(source, { password: "fixture-backup-password-only" });
+    const staged = await stageWorkspaceBackup(target, made.path, { password: "fixture-backup-password-only" });
+    const data = join(target, ".backups", staged.id, "staged", "data");
+    expect(readFileSync(join(data, "other.txt"), "utf8")).toBe("kept");
+    return existsSync(join(data, "diary.log")) ? readFileSync(join(data, "diary.log")).subarray(-10).toString() : "left out";
+  } finally {
+    clearInterval(timer);
+    rmSync(source, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+}
+
+it("backs up a file that is written to while it is copied, with what was written", async () => {
+  expect(await backUpAndRestoreWhile((file) => appendFileSync(file, "last words"))).toBe("last words");
+}, TIMEOUT_MS);
+
+it("leaves out a file that is deleted while it is copied, and still makes the backup", async () => {
+  expect(await backUpAndRestoreWhile((file) => rmSync(file))).toBe("left out");
 }, TIMEOUT_MS);
