@@ -680,7 +680,7 @@ export const Composer = memo(function Composer({
     if (dictating || !was || document.activeElement !== micButtonRef.current || window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) return;
     requestAnimationFrame(() => {
       const input = inputRef.current;
-      if (input && !input.disabled) input.focus({ preventScroll: true });
+      if (input && !input.disabled && document.activeElement === micButtonRef.current) input.focus({ preventScroll: true });
     });
   }, [dictating]);
 

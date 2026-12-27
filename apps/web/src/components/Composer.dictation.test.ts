@@ -204,6 +204,26 @@ describe("dictation in the phone app's message box", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
   });
 
+  it("gives the focus back to the message box after a refused take, unless it has moved on to Check the key", async () => {
+    const aFrame = () => new Promise((done) => requestAnimationFrame(done));
+    const refusedTake = () => {
+      const mic = button(t("dictation.hint"));
+      mic!.focus();
+      click(mic);
+      flushSync(() => service.take()!.failed("refused"));
+    };
+    mount();
+    refusedTake();
+    await aFrame();
+    expect(document.activeElement).toBe(input());
+
+    refusedTake();
+    const checkTheKey = named(t("call.trouble.checkKey"))!;
+    checkTheKey.focus();
+    await aFrame();
+    expect(document.activeElement).toBe(checkTheKey);
+  });
+
   it("says when the voice on the home computer hears English only, with the way to Voice settings", () => {
     mount();
     click(button(t("dictation.hint")));
