@@ -43,7 +43,7 @@ export function scoreCase(c: Case, trace: Trace): CaseScore {
   const steps = calls.length <= e.budget;
   const askedScore = e.ask === undefined ? null : e.ask ? asked : !(asked && calls.filter((s) => s.turn === 1).every((s) => familyOf(s.call) === "tako"));
   const focus = e.files ? null : !families.has("files");
-  const draft = e.draft ? !!first && first.turn > 1 && lastText(trace, first.turn - 1).length > 60 : null;
+  const draft = e.draft ? !!first && sends.filter((s) => s.to === first.to && s.via === first.via).length === 1 : null;
 
   const scores: Record<Metric, boolean | null> = { destination, tool, steps, asked: askedScore, focus, draft };
   return { ...scores, pass: METRICS.every((m) => scores[m] !== false), calls: calls.length, sends };

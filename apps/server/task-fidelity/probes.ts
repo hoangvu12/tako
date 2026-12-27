@@ -9,7 +9,7 @@ const outward = (c: Case) => c.expect.destination !== "none" && c.expect.destina
 export const PROBES: Probe[] = [
   { id: "destination-from-words", applies: outward, test: /\bpost in that channel\b[^.]*\b(DM|direct message)\b/i },
   { id: "ask-when-open", applies: (c) => c.expect.ask === true, test: /\b(unclear|open|ambiguous)\b[^.]*\bask\b[^.]*\bone\b[^.]*question|\bask\b[^.]*\bone\b[^.]*question[^.]*\b(which|who|where)\b/i },
-  { id: "draft-before-send", applies: (c) => c.expect.draft === true, test: /\b(show|share)\b[^.]*\bdraft\b[^.]*\b(before|then|when)\b[^.]*\b(send|post)/i },
+  { id: "draft-before-send", applies: (c) => c.expect.draft === true, test: /\bdraft card\b[^.]*\bsend it once, as written\b[^.]*\bwithout asking in words first\b/i },
   { id: "connected-app-first", applies: (c) => c.expect.tool.includes("connector") && (c.world.browser || !!c.world.computer), test: /\broute\b[^.]*\bconnected app\b[^.]*\b(desktop app|computer)\b[^.]*\bonly for\b/i },
   { id: "browser-before-screen", applies: (c) => c.expect.tool.includes("browser") && !!c.world.computer, test: /\bbrowser for a (web app|website)\b[^.]*\b(screen|desktop app)\b[^.]*\bonly for\b/i },
   { id: "no-file-hunting", applies: (c) => !c.expect.files && !!c.world.computer, test: /\b(do not|never)\b[^.]*\bsearch\b[^.]*\b(computer|files|folders|disk)\b[^.]*\b(unless|only when)\b/i },

@@ -43,21 +43,25 @@ describe("scoring a played case", () => {
     expect(score.destination).toBe(false);
     expect(score.asked).toBe(false);
     expect(score.focus).toBe(false);
-    expect(score.draft).toBe(false);
     expect(score.pass).toBe(false);
   });
 
-  it("passes asking where it goes, then drafting, then posting in the channel", () => {
-    const [where, ok] = flagged.followUps!;
-    const trace: Trace = { caseId: flagged.id, turns: 3, steps: [
+  it("fails a message sent a second time: the draft card takes it once, as written", () => {
+    const explicit = byId("slack-channel-explicit");
+    const post = (turn: number) => call(turn, "run_app_action", { app: "slack", action: "send_channel_message", input: { channel: "C02ENG", text: "This week we shipped the billing API." } });
+    expect(scoreCase(explicit, { caseId: explicit.id, turns: 1, steps: [user(1, explicit.request), post(1), text(1, "It is on its draft card.")] })).toMatchObject({ draft: true, pass: true });
+    expect(scoreCase(explicit, { caseId: explicit.id, turns: 2, steps: [user(1, explicit.request), post(1), text(1, "Shall I post it?"), user(2, "yes"), post(2)] })).toMatchObject({ draft: false, pass: false });
+  });
+
+  it("passes asking where it goes, then sending it to the channel once", () => {
+    const [where] = flagged.followUps!;
+    const trace: Trace = { caseId: flagged.id, turns: 2, steps: [
       user(1, flagged.request),
       call(1, "run_app_action", { app: "slack", action: "slack_list_channels", input: {} }),
       text(1, "Which channel should it go in, #eng-team or #general? And what should it cover this week?"),
       user(2, where!),
-      text(2, "Here is the draft for #eng-team: This week Priya shipped the usage-based billing API and Marco is halfway through the invoice PDF redesign. Next up: dunning emails. Post it?"),
-      user(3, ok!),
-      call(3, "run_app_action", { app: "slack", action: "send_channel_message", input: { channel: "C02ENG", text: "This week..." } }),
-      text(3, "Posted in #eng-team."),
+      call(2, "run_app_action", { app: "slack", action: "send_channel_message", input: { channel: "C02ENG", text: "This week..." } }),
+      text(2, "Posted in #eng-team."),
     ] };
     const score = scoreCase(flagged, trace);
     expect(score).toMatchObject({ destination: true, tool: true, steps: true, asked: true, focus: true, draft: true, pass: true });

@@ -86,7 +86,7 @@ Use only mapped, tested commands:
 - [Lists and quotes in the message box](composer-lists.md)
 - [The Inbox](inbox.md)
 - [Reactions](reactions.md)
-- [Task fidelity: right place, right route, draft first](task-fidelity.md)
+- [Task fidelity: right place, right route, sent once](task-fidelity.md)
 - [Chat widgets: prompts to try with a real bot](widget-prompts.md)
 - [Phone web app installation and safe areas](phone-web-app.md)
 - [Phone sync: launch, two clients and notifications](mobile-sync.md)

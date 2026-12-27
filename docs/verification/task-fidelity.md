@@ -1,4 +1,4 @@
-# Task fidelity: right place, right route, draft first
+# Task fidelity: right place, right route, sent once
 
 Everyday requests with one right outcome each (`apps/server/task-fidelity/cases.ts`),
 played in a scripted workspace where every connected app, browser and screen
@@ -15,8 +15,9 @@ Each play is scored on:
 - **asked**: when the place was open (no channel, two people with one name,
   "the client"), the first turn asked and sent nothing; when clear, it acted;
 - **focus**: no searching the person's files unless the task was a file;
-- **draft**: words the bot wrote for other people were shown before they went
-  out.
+- **draft**: words the bot wrote for other people were sent once, as written.
+  The app puts that send on a draft card for the person below Full access, so
+  a bot that asks in words first and sends again would ask twice.
 
 ## Running it
 

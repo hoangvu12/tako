@@ -3,7 +3,7 @@
 //   --engine prompt   no model: checks that the prompt and tool descriptions each case gets carry the rules it needs
 //   --engine claude   the real Claude Code CLI, with the case's mocked tools as its only tools
 //   --engine model    a real model over an Anthropic Messages endpoint plays each case, and the run is scored on
-//                     destination, route, steps, asking when the request leaves it open, staying on task, drafting first
+//                     destination, route, steps, asking when the request leaves it open, staying on task, sending once
 // Run: node --experimental-strip-types scripts/task-fidelity.ts --engine model --label after --out <dir>
 // The model run needs TASK_EVAL_KEY; TASK_EVAL_URL (default http://127.0.0.1:8317) and TASK_EVAL_MODEL are optional.
 import { spawn } from "node:child_process";
