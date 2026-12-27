@@ -5,17 +5,16 @@ import type { api } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { onDevice } from "./on-device";
 
-export type RestrictedSource = Pick<Bot, "toolScope" | "helperModel" | "computer" | "approvals">;
+export type RestrictedSource = Pick<Bot, "toolScope" | "helperModel" | "approvals">;
 
 export interface RestrictedCopyRequest {
-  settings?: { toolScope?: Bot["toolScope"]; helperModel?: false; computer?: string; approvals?: "read-only" };
+  settings?: { toolScope?: Bot["toolScope"]; helperModel?: false; approvals?: "read-only" };
 }
 
 export function restrictedCopyRequest(source: RestrictedSource): RestrictedCopyRequest {
   const settings: NonNullable<RestrictedCopyRequest["settings"]> = {
     ...(Object.hasOwn(source, "toolScope") ? { toolScope: source.toolScope } : {}),
     ...(helperModelAllowed(source) ? {} : { helperModel: false as const }),
-    ...(source.computer === undefined ? {} : { computer: source.computer }),
     ...(source.approvals === "read-only" ? { approvals: source.approvals } : {}),
   };
   return Object.keys(settings).length ? { settings } : {};

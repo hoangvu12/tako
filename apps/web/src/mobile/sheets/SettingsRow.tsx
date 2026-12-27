@@ -2,12 +2,13 @@ import { useId, type ReactNode } from "react";
 import { ChevronRight } from "../../icons";
 import { cn } from "@/lib/cn";
 
-export function SettingsSection({ title, hint, card = false, children }: { title?: string; hint?: ReactNode; card?: boolean; children: ReactNode }) {
+export function SettingsSection({ title, subtitle, hint, card = false, children }: { title?: string; subtitle?: string; hint?: ReactNode; card?: boolean; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={title ? id : undefined} className={cn(card ? "mt-7 px-4" : "mt-6 px-2", "first:mt-0")}>
       {title && <h2 id={id} className="px-4 pb-2 text-[14px] font-semibold leading-5 text-ink-secondary">{title}</h2>}
-      <div data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&_.mobile-row]:rounded-none">{children}</div>
+      {subtitle && <p className="-mt-1 px-4 pb-2.5 text-[14px] leading-5 text-ink-secondary">{subtitle}</p>}
+      <div data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&_:is(.mobile-row,[data-settings-row])]:rounded-none">{children}</div>
       {hint && <p className="px-4 pt-2.5 text-[14px] leading-5 text-ink-secondary">{hint}</p>}
     </section>
   );

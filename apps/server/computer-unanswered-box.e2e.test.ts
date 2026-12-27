@@ -15,7 +15,7 @@ const envBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 let server: RestartableServer;
 let directory: string;
-let sshLog: string, runtimeLog: string, dumpFile: string, callsFile: string, resultsFile: string;
+let sshLog: string, dumpFile: string, callsFile: string, resultsFile: string;
 let bot: { id: string; threadId: string };
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
@@ -30,7 +30,6 @@ async function api<T = any>(path: string, init: { method?: string; body?: unknow
 
 const callsToBox = () => readFileSync(sshLog, "utf8").split("\n").filter(Boolean)
   .map((line) => JSON.parse(line) as { block: string[] }).filter((call) => call.block.includes(`HostName ${BOX}`));
-const runtimeCalls = () => readFileSync(runtimeLog, "utf8").split("\n").filter(Boolean);
 const toolResults = () => existsSync(resultsFile) ? readFileSync(resultsFile, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 
 async function turn(text: string, calls: unknown[] = [], to = bot) {
@@ -55,7 +54,7 @@ async function stopChiefAnsweringFailedCalls() {
 
 async function autoBotOnTheBox(name: string) {
   const made = (await api<{ bot: typeof bot }>("/api/bots", { method: "POST", body: { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } } })).body.bot;
-  expect((await api(`/api/bots/${made.id}`, { method: "PATCH", body: { computer: null, browser: false } })).status).toBe(200);
+  expect((await api(`/api/bots/${made.id}`, { method: "PATCH", body: { browser: false } })).status).toBe(200);
   const before = callsToBox().length;
   await api(`/api/bots/${made.id}/computer/provision`, { method: "POST", body: {} });
   expect(callsToBox().length, "Auto settled this bot on Build box").toBeGreaterThan(before);
@@ -71,10 +70,8 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
     dumpFile = join(directory, "dump.json");
     callsFile = join(directory, "calls.json");
     resultsFile = join(directory, "results.jsonl");
-    runtimeLog = join(directory, "runtime.log");
     writeFileSync(sshLog, "");
-    writeFileSync(runtimeLog, "");
-    for (const runtime of ["docker", "podman"]) writeFileSync(join(bin, runtime), `#!/bin/sh\necho "${runtime} $*" >> ${JSON.stringify(runtimeLog)}\nexit 1\n`, { mode: 0o700 });
+    for (const runtime of ["docker", "podman"]) writeFileSync(join(bin, runtime), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
     symlinkSync(execFileSync("which", ["ssh-keygen"], { encoding: "utf8" }).trim(), join(bin, "ssh-keygen"));
     writeFileSync(join(bin, "ssh"), `#!${process.execPath}
   const fs = require('node:fs');
@@ -133,15 +130,5 @@ describe.skipIf(process.platform === "win32")("an Auto bot whose SSH computer do
     expect(toolResults()).toMatchObject([{ server: "computer", name: "desktop_observe", ok: false }]);
     expect(JSON.stringify(toolResults()[0].content)).toContain("Build box can't be reached");
     expect(JSON.stringify(lines)).not.toContain("failed to respond");
-  }, 120_000);
-
-  it("answers hi for a bot on Off without asking a container runtime or the box", async () => {
-    const off = (await api<{ bot: typeof bot }>("/api/bots", { method: "POST", body: { name: "Off bot", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } } })).body.bot;
-    expect((await api(`/api/bots/${off.id}`, { method: "PATCH", body: { computer: "off", browser: false } })).status).toBe(200);
-    const [runtimeBefore, boxBefore] = [runtimeCalls().length, callsToBox().length];
-    const { sent } = await turn("hi", [], off);
-    expect(runtimeCalls().slice(runtimeBefore)).toEqual([]);
-    expect(callsToBox().slice(boxBefore)).toEqual([]);
-    expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();
   }, 120_000);
 });

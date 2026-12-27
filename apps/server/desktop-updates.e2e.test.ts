@@ -172,7 +172,7 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     const { bot } = await apiOk("POST", "/api/bots", { name, browser: false });
     // a VPS action the server started by itself can hold the lifecycle a moment, and an alias change waits for it
     await expect.poll(async () => {
-      const patched = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps", computer: null, ...(botAlias ? { vpsAlias: botAlias } : {}) });
+      const patched = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps", ...(botAlias ? { vpsAlias: botAlias } : {}) });
       return patched.status === 409 && patched.body?.code === "server_busy" ? "server_busy" : patched.status;
     }, { timeout: 20_000, interval: 250 }).toBe(200);
     const threadId = await send(bot.id, "Check the VPS desktop.");

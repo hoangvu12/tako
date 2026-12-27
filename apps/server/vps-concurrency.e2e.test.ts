@@ -109,7 +109,6 @@ it.skipIf(process.platform === "win32")("keeps sends, cancellation and stale cap
   try {
     stream = await openSse(h.fixture.info.url + "/api/events");
     const bot = (await h.api("POST", "/api/bots", { name: "Switch race" })).body.bot;
-    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     const first = bot.threadId;
     const second = (await h.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Second", select: false })).body.task.threadId;
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "FIRST_THREAD_ONLY", threadId: first })).status).toBe(202);
@@ -215,7 +214,7 @@ it.skipIf(process.platform === "win32")("withdraws a cancelled shared setup befo
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Start work, then stop while the VPS is being inspected" })).status).toBe(202);
     await expect.poll(() => existsSync(`${h.vps.hold}.started`), { timeout: 10_000, interval: 30 }).toBe(true);
     expect((await h.api("PATCH", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
-    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(409);
+    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { vpsAlias: "fixture-vps" })).status).toBe(409);
     expect((await h.api("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBe(200);
     rmSync(h.vps.hold, { force: true });
     await h.idle(bot.id, bot.threadId);
@@ -224,34 +223,6 @@ it.skipIf(process.platform === "win32")("withdraws a cancelled shared setup befo
     expect(h.dump(bot.threadId)).toBe(null);
     expect((await h.api("PATCH", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(200);
     expect((await h.api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
-  } finally { await h.close(); }
-}, 60_000);
-
-it.skipIf(process.platform === "win32")("neither wakes a bot's cloud computer nor runs more in its shell once the person switches its computers off", async () => {
-  const h = await harness({ missingInitially: true });
-  try {
-    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", autoStart: true } })).status).toBe(200);
-    const onItsCloudComputer = async (name: string) => {
-      const bot = (await h.api("POST", "/api/bots", { name })).body.bot;
-      expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Use the cloud computer" })).status).toBe(202);
-      const { mcpConfig: { mcpServers: { agents, computer } } } = await h.launched(bot.threadId);
-      const token = agentsEnv(agents).TAKO_COMMS_TOKEN;
-      expect((await h.api("POST", "/api/internal/computer/select", { surface: "cloud" }, token)).body).toMatchObject({ status: "ready" });
-      return { bot, computer, token };
-    };
-    const asleep = await onItsCloudComputer("Asleep");
-    expect((await h.api("PATCH", `/api/bots/${asleep.bot.id}`, { computer: "off" })).status).toBe(200);
-    expect(refused(await look(asleep.computer))).toBe(true);
-    expect(readFileSync(h.vps.calls, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as string[]).filter(isRun)).toEqual([]);
-    await h.stop(asleep.bot.id, asleep.bot.threadId);
-
-    const { bot, computer, token } = await onItsCloudComputer("Shell");
-    expect(refused(await look(computer))).toBe(false);
-    const shell = async (command: string) => ({ answer: await h.api("POST", "/api/internal/vm-exec", { command }, token), ran: readFileSync(h.vps.calls, "utf8").includes(command) });
-    expect(await shell("echo before-off")).toMatchObject({ ran: true });
-    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    expect(await shell("echo after-off")).toMatchObject({ answer: { status: 409, body: { error: expect.stringContaining('switched "Use computer" off') } }, ran: false });
-    await h.stop(bot.id, bot.threadId);
   } finally { await h.close(); }
 }, 60_000);
 
@@ -328,7 +299,6 @@ it.skipIf(process.platform === "win32")("rejects malformed internal computer and
   const h = await harness();
   try {
     const bot = (await h.api("POST", "/api/bots", { name: "Payload stress" })).body.bot;
-    expect((await h.api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "Hold while malformed payloads are rejected" })).status).toBe(202);
     const turn = await h.launched(bot.threadId);
     const token = agentsEnv(turn.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;

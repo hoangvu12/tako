@@ -37,7 +37,6 @@ engines:
 defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
-  computer: auto
   browser: { enabled: true, profile: guest }
   cwd: /work/visitors/
   tools: { deny: ["native:Bash"] }
@@ -49,7 +48,6 @@ bots:
     manages: [Support]
     model: claude/claude-sonnet-5-5
     effort: medium
-    computer: 0a1b2c3d4e5f
     browser: false
     tools: { deny: [] }
     soul: { file: souls/lead.md }
@@ -59,7 +57,7 @@ bots:
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",
-      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", computer: "0a1b2c3d4e5f",
+      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium",
       cwd: "/work/visitors", browser: { enabled: false }, tools: null,
       skills: [{ name: "launch-report", description: "Write the report.", text: expect.stringContaining("Body."), enabled: true, file: "skills/launch-report/SKILL.md" }],
     });
@@ -98,15 +96,15 @@ bots:
     expect(team.bots[0]!.skills[0]).toMatchObject({ name: "report", text: "---\nname: report\ndescription: Write it.\n---\nBody.\n" });
   });
 
-  it("reads JSON too, and warns about a bot left on an automatic computer", () => {
+  it("reads JSON too", () => {
     const team = loadTeamFile(file(JSON.stringify({ version: 1, bots: [{ name: "Solo" }] }), "team.json"));
     expect(team.bots).toEqual([{ name: "Solo", manages: [], skills: [] }]);
-    expect(team.warnings).toEqual([expect.stringContaining('bot "Solo" has no computer set')]);
+    expect(team.warnings).toEqual([]);
   });
 
   it("reads a file exported when bots still had approval levels, and leaves the level out", () => {
-    const team = loadTeamFile(file("version: 1\ndefaults: { approval: auto, computer: off }\nbots: [{ name: Priya, approval: full }]\n"));
-    expect(team.bots).toEqual([{ name: "Priya", computer: "off", manages: [], skills: [] }]);
+    const team = loadTeamFile(file("version: 1\ndefaults: { approval: auto }\nbots: [{ name: Priya, approval: full }]\n"));
+    expect(team.bots).toEqual([{ name: "Priya", manages: [], skills: [] }]);
   });
 
   it.each([
@@ -120,7 +118,7 @@ bots:
     ["a relative folder", "bots: [{ name: A, cwd: work/a }]", "cwd must be an absolute path on the server"],
     ["a home folder", "bots: [{ name: A, cwd: ~/work }]", "~ is not expanded the same way on the server"],
     ["a soul file that is not there", "bots: [{ name: A, soul: { file: souls/nobody.md } }]", "souls/nobody.md could not be read (ENOENT)"],
-    ["a place instead of a computer", "bots: [{ name: A, computer: browser }]", "bots[0].computer: must be auto (all computers), off, or the id of one device or computer"],
+    ["a limit to one computer, which the app no longer has", "bots: [{ name: A, computer: off }]", 'bots[0]: unknown field "computer"'],
     ["a bad tool selector", 'bots: [{ name: A, tools: { deny: ["Bash"] } }]', "selectors look like native:Bash"],
     ["a title on two lines", 'bots: [{ name: A, title: "Buyer\\nand critic" }]', "bots[0].title: a title must fit on one line"],
     ["a name too long", `bots: [{ name: ${"n".repeat(BOT_PROFILE_LIMITS.name + 1)} }]`, `bots[0].name: must be at most ${BOT_PROFILE_LIMITS.name} characters`],

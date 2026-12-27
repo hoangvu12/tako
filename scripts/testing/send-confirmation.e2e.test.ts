@@ -44,7 +44,7 @@ it("confirms a send through SSE while its relay response is held, without stoppi
   try {
     const { bots } = await api<{ bots: WireBot[] }>("/api/bots?messages=0");
     const bot = bots[0];
-    await api(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ computer: "off", browser: false }) });
+    await api(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ browser: false }) });
     stream = await openSse(`${fixture.info.url}/api/events?screens=off`, { origin: fixture.info.url });
     await stream.until((frame) => frame.kind === "hello");
     await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));

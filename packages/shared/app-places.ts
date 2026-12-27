@@ -37,12 +37,11 @@ export const BOT_SETTINGS_LABELS = {
   chatApps: "chatApps.title",
   folder: "botPanel.page.folder",
   backups: "botPanel.page.backups",
-  computer: "botPanel.useComputer",
   approvals: "botPanel.approvals",
 } as const;
 
 export type BotSettingsRow = keyof typeof BOT_SETTINGS_LABELS;
-export type BotSettingsPage = Exclude<BotSettingsRow, "computer" | "approvals">;
+export type BotSettingsPage = Exclude<BotSettingsRow, "approvals">;
 export type SettingsSection = (typeof SETTINGS_PANES)[number]["sections"][number];
 
 const spot = <const Steps extends readonly [string, ...string[]]>(section: SettingsSection, ...steps: Steps) => ({ section, steps });

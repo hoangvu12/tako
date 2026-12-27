@@ -40,11 +40,11 @@ describe("the workspace's one shared computer", () => {
     expect(sharedComputerId(randomUUID())).not.toBe(shared.id);
   });
 
-  it("takes bots that may use all computers, and leaves Off, one computer and an own server alone", () => {
+  it("takes every bot but one with its own server", () => {
     const { registry } = fixture();
     const shared = registry.forBot({}, true)!;
     expect(registry.forBot({}, true)).toEqual(shared);
-    for (const bot of [{ vpsAlias: "private-host" }, { computer: "off" }, { computer: "0123456789ab" }]) expect(registry.forBot(bot, true)).toBeUndefined();
+    expect(registry.forBot({ vpsAlias: "private-host" }, true)).toBeUndefined();
   });
 
   it("no longer knows a named team computer an older version saved", () => {

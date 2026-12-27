@@ -45,7 +45,6 @@ export type BotPatch = Partial<
     | "modelSelection"
   >
 > & {
-  computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
   peers?: string[] | null;

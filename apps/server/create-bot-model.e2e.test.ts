@@ -6,7 +6,7 @@ import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
-it("Chief creation uses the workspace default or a validated explicit model and the person's New bot computer, without inheriting permissions", async () => {
+it("Chief creation uses the workspace default or a validated explicit model and the person's New bot choice for its cloud computer, without inheriting permissions", async () => {
   const temp = mkdtempSync(join(tmpdir(), "tako-create-model-"));
   const gate = join(temp, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate }, undefined, undefined, undefined, undefined, ["codex"]);
@@ -26,7 +26,7 @@ it("Chief creation uses the workspace default or a validated explicit model and 
     const defaultModel = { instanceId: "codex", model: codex.models.default, effort: "low" };
     await api("PATCH", "/api/config", { defaultModelSelection: defaultModel });
     expect((await api("GET", "/api/config")).defaultModelSelection, "Settings reads the default to keep its account from removal").toEqual(defaultModel);
-    await api("PATCH", "/api/config", { newBotDefaults: { profile: { modelSelection: defaultModel, computer: "off", autoStartVps: false }, memory: {}, skills: [], routines: [] } });
+    await api("PATCH", "/api/config", { newBotDefaults: { profile: { modelSelection: defaultModel, autoStartVps: false }, memory: {}, skills: [], routines: [] } });
     const chiefModel = { instanceId: "claude", model: claude.models.default };
     const chief = (await api("POST", "/api/bots", { name: "Chief", section: "Design", modelSelection: chiefModel }, 201)).bot;
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, connectorScopes: { apps: { gmail: "read" } } });
@@ -68,7 +68,7 @@ it("Chief creation uses the workspace default or a validated explicit model and 
     for (const [id, modelSelection] of [[first.id, defaultModel], [second.id, explicit]]) {
       expect(bots.find((bot: any) => bot.id === id)).toMatchObject({
         section: "Design", modelSelection, connectorScopes: { apps: { gmail: "read" } },
-        computer: "off", autoStartVps: false,
+        autoStartVps: false,
         soul: "Complete assigned work.",
       });
     }

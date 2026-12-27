@@ -3,7 +3,7 @@ import { createElement, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import { DESKTOP, engine, makeBot, PINNED_TO_CLOUD } from "@/testing/computer-panel";
 import type { AppState, Bot } from "@/state/store";
 
 const captured = vi.hoisted(() => ({ posts: 0 }));
@@ -29,7 +29,7 @@ const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { publishLiveFrame } = await import("@/lib/live-events");
 
-const bot = makeBot({ id: "bot", busy: true, computer: "0a1b2c3d4e5f" });
+const bot = makeBot({ id: "bot", busy: true, tasks: PINNED_TO_CLOUD });
 
 let root: Root;
 let value: Parameters<typeof BotEditorStore>[0]["value"];

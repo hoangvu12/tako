@@ -188,15 +188,16 @@ describe("messages between threads on different devices", () => {
     expect((await userLines("serverA", helpers.serverA.id, helpers.serverA.threadId)).filter((text) => text.startsWith("From "))).toEqual([]);
   }, 240_000);
 
-  it("a thread starts no finished sibling again on a device the person took from the bot", async () => {
+  it("a thread starts no finished sibling again on a device the person set to Never allow", async () => {
     const parent = helpers.desktopD, right = (await hostedTasks("serverB")).find((task) => task.title === "Right")!.threadId;
-    const asPerson = { "content-type": "application/json", ...await signInAsPerson(servers.desktopD.url) };
-    const send = (method: string, path: string, body: object) => fetch(`${servers.desktopD.url}/api/bots/${parent.id}${path}`, { method, headers: asPerson, body: JSON.stringify(body) });
-    expect((await send("PATCH", "", { computer: "off" })).status).toBe(200);
-    const [said] = await scripted("serverA", [message(right, "Take my files too.")], async () => {
-      expect((await send("POST", "/device-threads", { device: "server-a", threadId: parent.threadId, message: "Hand your files to Right." })).status).toBe(201);
+    const asPerson = async (host: Host, method: string, path: string, body: object) => fetch(`${servers[host].url}/api/${path}`, {
+      method, headers: { "content-type": "application/json", ...await signInAsPerson(servers[host].url) }, body: JSON.stringify(body),
     });
-    expect(said).toContain('switched "Use computer" off');
+    expect((await asPerson("serverB", "PUT", `computer-use/${servers.serverB.id}`, { may: "never" })).status).toBe(200);
+    const [said] = await scripted("serverA", [message(right, "Take my files too.")], async () => {
+      expect((await asPerson("desktopD", "POST", `bots/${parent.id}/device-threads`, { device: "server-a", threadId: parent.threadId, message: "Hand your files to Right." })).status).toBe(201);
+    });
+    expect(said).toContain('The person set server-b to "Never allow"');
     await quiet();
     expect((await userLines("serverB", parent.id, right)).filter((text) => text.includes("Take my files too."))).toEqual([]);
   }, 240_000);

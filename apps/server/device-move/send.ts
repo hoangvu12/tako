@@ -38,7 +38,7 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
   loopbackUrl: string;
   dataDir: string;
   openJob(botId: string): { title: string; peer: string } | undefined;
-  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  computerRefusal(deviceId: string): Promise<string | null>;
   desktopManaged: boolean;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
@@ -190,7 +190,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const list = record.defaultBot ? await deps.staysBehind(record, move.to, move.into !== undefined) : [];
     const stayedBehind = staysBehindText(list, conversationLanguage(record.threadId));
     const on = (record.movedTo?.held ?? []).filter((key) => key.startsWith("routine:"));
-    const computer = { computer: record.computer, vpsAlias: record.vpsAlias, auto: deps.autoChoice(bot) };
+    const computer = { vpsAlias: record.vpsAlias, auto: deps.autoChoice(bot) };
     await answered(() => (move.into
       ? whileThere(move.to, moveJoin, { bot, into: move.into, folder, stayedBehind }, { timeoutMs: REQUEST_MS })
       : whileThere(move.to, moveDone, { bot, folder, on, computer, stayedBehind }, { timeoutMs: REQUEST_MS })));
@@ -418,8 +418,6 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       if (!device) return { status: 404, error: "No such device." };
       if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
       if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device Tako can reach.` };
-      const kept = pressedByPerson(auth, req, deps.desktopManaged) ? null : deps.computerRefusal(bot, record.threadId, deviceId);
-      if (kept) return { status: 403, error: kept };
       if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
       const job = deps.openJob(bot);
       if (job) return { status: 409, error: `${record.name} has an open job with ${job.peer}, "${job.title}". It can move once that is done or stopped.` };
@@ -429,6 +427,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     };
     const early = refusal();
     if (early) return json(res, early.status, { error: early.error });
+    const never = pressedByPerson(auth, req, deps.desktopManaged) ? null : await deps.computerRefusal(deviceId);
+    if (never) return json(res, 403, { error: never });
     const plan = movePlan(await deps.staysBehind(deps.store.bot(bot)!, deviceId));
     if (plans) return json(res, 200, plan);
     const late = refusal();

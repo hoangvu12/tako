@@ -12,7 +12,6 @@ export interface Scenario {
   turns: Turn[];
   expect: string;
   browser?: boolean;
-  setup?: "off" | "workspace";
   site?: boolean;
   long?: boolean;
   live?: "page" | "tg-watch" | "tg-chat" | "webhook";

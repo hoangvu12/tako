@@ -46,7 +46,7 @@ export function devicesText(devices: readonly WireDevice[], home: string | null)
 export function createDeviceToolRoutes(deps: {
   link: Pick<DeviceLink, "devices" | "call">;
   home(): string | null;
-  refusal(deviceId: string): string | null;
+  refusal(deviceId: string): Promise<string | null>;
   ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
   secretsFor(command: string): Promise<{ error: string } | { secrets: CommandSecrets }>;
 }): RouteHandler {
@@ -62,11 +62,13 @@ export function createDeviceToolRoutes(deps: {
     if (plainPlaceholder(command)) return json(res, 400, { error: PLAIN_PLACEHOLDER_REFUSAL });
     const device = onlineDevice(deps.link, wanted);
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
-    const refused = deps.refusal(device.id);
+    const refused = await deps.refusal(device.id);
     if (refused) return json(res, 403, { error: refused });
     const notRun = refusalOf(await deps.ask({ tool: RUN_COMMAND_TOOL, kind: "remote-command", subject: device.name, change: command, identity: device.id, oncePerScript: `${RUN_COMMAND_TOOL}:${device.id}` }),
       `The person did not allow running this on ${device.name}, so it did not run.`);
     if (notRun) return json(res, 403, { error: notRun });
+    const refusedSince = await deps.refusal(device.id);
+    if (refusedSince) return json(res, 403, { error: refusedSince });
     const resolved = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
     if (resolved && "error" in resolved) return json(res, 400, { error: resolved.error });
     try {

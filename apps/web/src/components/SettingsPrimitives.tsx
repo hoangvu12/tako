@@ -72,18 +72,19 @@ export function Card({ subtitle }: { subtitle: string }) {
   );
 }
 
-export function SettingRow({ title, subtitle, icon, children, message }: {
+export function SettingRow({ title, subtitle, icon, narrowIcon = false, children, message }: {
   title: string;
   subtitle?: React.ReactNode;
   icon?: IconName | React.ReactElement;
+  narrowIcon?: boolean;
   children: React.ReactNode;
   message?: React.ReactNode;
 }) {
   const titleId = useId();
   return (
     <>
-      <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap")}>
-        {icon && <RowMark>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
+      <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap", narrowIcon && "gap-x-2")}>
+        {icon && <RowMark narrow={narrowIcon}>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
         <RowText title={title} hint={subtitle} titleId={titleId} />
         <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
         {message && <div className="basis-full text-[12px]">{message}</div>}

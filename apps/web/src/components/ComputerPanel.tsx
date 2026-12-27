@@ -10,7 +10,7 @@ import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
-import { effectivePlace, personPin } from "@/lib/place";
+import { effectivePlace, personPin, type Place } from "@/lib/place";
 
 import { usePageVisible } from "@/lib/page-visible";
 import { listenLiveFrames } from "@/lib/live-events";
@@ -77,14 +77,14 @@ export function ComputerPanel({
   const { state, dispatch, flushBotPatches } = useStore();
   const liveTask = profileBot.tasks?.find((task) => task.threadId === profileBot.threadId);
   const livePin = personPin(liveTask);
-  const livePlace = effectivePlace(profileBot, livePin ? liveTask : null);
+  const livePlace = effectivePlace(livePin ? liveTask : null);
   const threadBot = currentTaskBot(profileBot);
   const connectionKey = `${profileBot.id}:${profileBot.threadId}:${livePlace}:vps:${threadBot.modelSelection.instanceId}:${profileBot.vpsAlias ?? ""}:${profileBot.section ?? ""}:${state.config?.vps?.sshAlias ?? ""}:${state.config?.vps?.mode ?? "shared"}:${state.config?.vps?.independentScreens ?? true}`;
-  const [autoSurface, setAutoSurface] = useState<{ key: string; surface: Bot["computer"]; revision: number; status?: VpsComputerStatus } | null>(null);
+  const [autoSurface, setAutoSurface] = useState<{ key: string; surface: Place | "off" | undefined; revision: number; status?: VpsComputerStatus } | null>(null);
   const autoSurfaceCurrent = autoSurface?.key === connectionKey;
   const surfaceReady = livePlace !== "auto" || autoSurfaceCurrent;
-  const bot = { ...threadBot, computer: livePlace === "auto"
-    ? autoSurfaceCurrent ? autoSurface.surface : undefined : livePlace };
+  const bot = threadBot;
+  const place = livePlace === "auto" ? autoSurfaceCurrent ? autoSurface.surface : undefined : livePlace;
   const threadPath = useCallback((suffix: string) =>
     `/api/bots/${profileBot.id}/${suffix}?threadId=${encodeURIComponent(profileBot.threadId)}`,
   [profileBot.id, profileBot.threadId]);
@@ -94,48 +94,44 @@ export function ComputerPanel({
   const [phase, setPhase] = useState<Phase>("checking");
   const [persistedComputerSelection, setPersistedComputerSelection] = useState<{
     botId: string;
-    computer: Bot["computer"];
     section: string;
   } | null>(null);
   const [resolvedComputerSelection, setResolvedComputerSelection] = useState<{
     botId: string;
     threadId: string;
-    computer: Bot["computer"];
+    place: typeof place;
   } | null>(null);
   const computerSelectionPersisted = Boolean(
     persistedComputerSelection
       && persistedComputerSelection.botId === bot.id
-      && persistedComputerSelection.computer === profileBot.computer
       && persistedComputerSelection.section === (bot.section?.trim() ?? ""),
   );
   const computerStatusCurrent = Boolean(
     resolvedComputerSelection
       && resolvedComputerSelection.botId === bot.id
       && resolvedComputerSelection.threadId === bot.threadId
-      && resolvedComputerSelection.computer === bot.computer,
+      && resolvedComputerSelection.place === place,
   );
-  const cloudPreviewReady = computerStatusCurrent && bot.computer === "cloud" && phase === "ready";
+  const cloudPreviewReady = computerStatusCurrent && place === "cloud" && phase === "ready";
   useEffect(() => {
     let alive = true;
     setPersistedComputerSelection(null);
     void flushBotPatches(bot.id).then((persistedBot) => {
       if (!alive) return;
-      if (persistedBot && persistedBot.computer !== profileBot.computer) return;
       if (persistedBot && (persistedBot.section?.trim() ?? "") !== (bot.section?.trim() ?? "")) return;
       setPersistedComputerSelection({
         botId: bot.id,
-        computer: profileBot.computer,
         section: bot.section?.trim() ?? "",
       });
     });
     return () => {
       alive = false;
     };
-  }, [bot.id, profileBot.computer, bot.section, flushBotPatches]);
+  }, [bot.id, bot.section, flushBotPatches]);
   const [polledFrame, setPolledFrame] = useState<{ png: string; mime: string } | null>(null);
   const [previewError, setPreviewError] = useState(false);
   const [vpsStatus, setVpsStatus] = useState<VpsComputerStatus | null>(null);
-  const viewerConnectionKey = `${bot.id}:${bot.threadId}:${bot.computer}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
+  const viewerConnectionKey = `${bot.id}:${bot.threadId}:${place}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
   const [pending, setPending] = useState<"provision" | "replace" | null>(null);
   const [controlPending, setControlPending] = useState(false);
   const [wakeViewer, setWakeViewer] = useState<string | null>(null);
@@ -210,26 +206,26 @@ export function ComputerPanel({
     }
     if (!computerSelectionPersisted || !surfaceReady) return;
     if (livePlace === "auto" && autoSurfaceCurrent && autoSurface.revision !== retry) return;
-    if (bot.computer === undefined) {
+    if (place === undefined) {
       setPhase("auto-unavailable");
       return;
     }
 
-    if (bot.computer === "off") {
+    if (place === "off") {
       setPhase("off");
       return;
     }
-    if (bot.computer === "browser") {
+    if (place === "browser") {
       setPhase("browser");
       return;
     }
-    if (bot.computer === "local") {
+    if (place === "local") {
       setPhase("local");
-      setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer });
+      setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, place });
       return;
     }
     if (!selectedInstance && !state.hydrated) { setPhase("checking"); return; }
-    if (bot.computer === "cloud" && !cloudSupported) {
+    if (place === "cloud" && !cloudSupported) {
       setPhase("error");
       return;
     }
@@ -243,7 +239,7 @@ export function ComputerPanel({
         setResolvedComputerSelection({
           botId: bot.id,
           threadId: bot.threadId,
-          computer: bot.computer,
+          place,
         });
         if (!status.configured) {
           setError(null);
@@ -303,7 +299,7 @@ export function ComputerPanel({
   }, [
     bot.id,
     bot.threadId,
-    bot.computer,
+    place,
     bot.section,
     bot.vpsAlias,
     retry,
@@ -346,12 +342,12 @@ export function ComputerPanel({
       body: JSON.stringify({ action, ...(controlLeaseId ? { controlLeaseId } : {}) }),
     }));
   }, [bot.id, showControl]);
-  const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && bot.computer === "cloud" && !vpsStatus?.sharedComputer;
+  const wakingHere = wakeViewer === viewerConnectionKey && pending === "provision" && place === "cloud" && !vpsStatus?.sharedComputer;
   const liveTarget = !computerStatusCurrent ? null
     : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;
   const windowVisible = usePageVisible();
   const pageVisible = windowVisible && visible;
-  const viewerCode = useLiveDesktop(Boolean(liveTarget) || bot.computer === "cloud");
+  const viewerCode = useLiveDesktop(Boolean(liveTarget) || place === "cloud");
   const viewerLoads = viewerCode.kind !== "failed";
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
   const takeover = useComputerTakeover({
@@ -425,7 +421,7 @@ export function ComputerPanel({
     };
   }, [cloudPreviewReady, threadPath, liveHere, livePreview, pageVisible, pending, controlPending]);
 
-  const frameSrc = computerStatusCurrent && (cloudPreviewReady || (bot.computer === "cloud" && phase === "starting"))
+  const frameSrc = computerStatusCurrent && (cloudPreviewReady || (place === "cloud" && phase === "starting"))
     ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
     : null;
   const phone = phoneApp();
@@ -491,8 +487,8 @@ export function ComputerPanel({
         if (controller.signal.aborted) return;
         setVpsStatus(result);
         if (result.ready) {
-          if (bot.computer === "cloud") {
-            setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer });
+          if (place === "cloud") {
+            setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, place });
           }
           setPhase("ready");
         } else {
@@ -538,7 +534,7 @@ export function ComputerPanel({
   });
   const screenLine = phase === "ready" ? t("computer.waitingFrame")
     : phase === "vps-incompatible" ? t("computer.phase.vpsIncompatible")
-    : phase === "vps-unconfigured" || (bot.computer === "cloud" && placeBlocked(cloudView)) ? cloudView.line
+    : phase === "vps-unconfigured" || (place === "cloud" && placeBlocked(cloudView)) ? cloudView.line
     : phase === "off" ? t("botPanel.ui.placeViewOffShort")
     : t("computer.phase.error");
 
@@ -587,7 +583,7 @@ export function ComputerPanel({
     else if (wakeCloud) wakeCloudComputer();
     else { setError(null); setRetry(value => value + 1); }
   };
-  const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || (phase === "off" && profileBot.computer !== "off");
+  const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || phase === "off";
   if (noComputer && !remoteFrame) {
     return onReport ? <InlineReporter stage="asleep" detail={null} noComputer onReport={onReport} /> : null;
   }

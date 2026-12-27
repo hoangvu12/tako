@@ -269,7 +269,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     await verifyLiveComputer(bot.id, true);
     await command("open", "about:blank");
     await api("PATCH", "/api/config", { vps: { mode: "shared" } });
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
     const sharedStatus = await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`);
     assert.ok(sharedStatus.sharedComputer);
     assert.equal(sharedStatus.ready, true);

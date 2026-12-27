@@ -313,8 +313,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
-  /** "Use computer": "off", or the id of the one Device or connected computer it may use. Unset = all of them. */
-  computer?: string;
   /** The remote computer backend. Legacy "box" input is normalized to the user's VPS. */
   cloudBackend?: CloudBackend;
   /** Auto mode may prepare/start this bot's managed VPS container. */
@@ -753,7 +751,7 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   fixedOptions?: boolean;
   quotaSwitch?: QuotaSwitchCardData;
   /** Asks before a bot uses one of the person's own computers. */
-  computer?: ComputerQuestion & { answer?: ComputerAnswer };
+  computer?: ComputerQuestion & { answer?: ComputerAnswer; setToNever?: true };
 }
 
 /** Kept on the card so the offer survives a restart. `engines` follow the card's options; `messageId` is the

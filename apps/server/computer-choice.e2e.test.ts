@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -13,7 +13,7 @@ import { startFakeE2b } from "./testing/fake-e2b.ts";
 const E2B_KEY = `e2b_${randomBytes(20).toString("hex")}`;
 const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 
-type Bot = { id: string; threadId: string; computer?: string };
+type Bot = { id: string; threadId: string };
 const look = { server: "computer", tool: "desktop_observe", arguments: { command: "list-windows" } };
 
 let fake: Awaited<ReturnType<typeof startFakeE2b>>;
@@ -37,9 +37,8 @@ async function api<T = any>(path: string, init: { method?: string; body?: unknow
 
 async function autoBot(name: string): Promise<Bot> {
   const bot = (await api<{ bot: Bot }>("/api/bots", { method: "POST", body: { name } })).body.bot;
-  const patched = await api<{ bot: Bot }>(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: null, browser: false } });
+  const patched = await api<{ bot: Bot }>(`/api/bots/${bot.id}`, { method: "PATCH", body: { browser: false } });
   expect(patched.status, JSON.stringify(patched.body)).toBe(200);
-  expect(patched.body.bot.computer).toBeUndefined();
   return bot;
 }
 
@@ -163,5 +162,20 @@ describe("Auto picks the owner's SSH box first and E2B when it can't, and select
     expect((await api(`/api/bots/${moving.id}`, { method: "DELETE" })).status).toBe(200);
     await expect.poll(() => sandboxesOf(moving.id).length, { timeout: 20_000 }).toBe(0);
     expect(sandboxesOf(staying.id).map((one) => one.state), "a bot still set to E2B keeps its sandbox running").toEqual(["running"]);
+  }, 180_000);
+
+  it("lets a bot the version before saved with Use computer off pick a computer by name, with its other settings kept", async () => {
+    const bot = await autoBot("Was off");
+    expect((await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { title: "Bookkeeper" } })).status).toBe(200);
+    await server.stop();
+    const file = join(server.dataDir, "bots.json");
+    writeFileSync(file, JSON.stringify((JSON.parse(readFileSync(file, "utf8")) as Bot[]).map((saved) => (saved.id === bot.id ? { ...saved, computer: "off" } : saved))));
+    await server.start();
+
+    const after = (await api<{ bots: Bot[] }>("/api/bots?messages=0")).body.bots.find(({ id }) => id === bot.id)!;
+    expect(after).toMatchObject({ title: "Bookkeeper", browser: false });
+    expect(after).not.toHaveProperty("computer");
+    const onBox = await selectComputerAnswer(bot, bot.threadId, "Use the studio box for this", [{ server: "agents", tool: "select_computer", arguments: { computer: "Studio box" } }]);
+    expect(resultJson(onBox)).toMatchObject({ status: "ready", computer: "Studio box" });
   }, 180_000);
 });

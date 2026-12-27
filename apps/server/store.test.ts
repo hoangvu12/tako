@@ -300,40 +300,6 @@ describe("Store", () => {
     expect(saved[0].tasks[0]).toMatchObject({ surface: "local", surfaceSource: "user" });
   });
 
-  it("clears only auto surface pins that conflict with a Use computer change", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({}, { seedMessages: false });
-    const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;
-    const personMismatch = store.createTask(bot.id, "Person mismatch", false)!;
-    const legacyMismatch = store.createTask(bot.id, "Legacy person mismatch", false)!;
-    const autoMatch = store.createTask(bot.id, "Auto match", false)!;
-    store.patchTask(bot.id, autoMismatch.threadId, { surface: "local", surfaceSource: "auto" });
-    store.patchTask(bot.id, personMismatch.threadId, { surface: "local", surfaceSource: "user" });
-    store.patchTask(bot.id, legacyMismatch.threadId, { surface: "local" });
-    store.patchTask(bot.id, autoMatch.threadId, { surface: "cloud", surfaceSource: "auto" });
-    const changes = vi.fn();
-    store.onChange(changes);
-    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(1);
-    const cleared = store.taskByThread(bot.id, autoMismatch.threadId)!;
-    expect(cleared.surface).toBeUndefined();
-    expect(cleared.surfaceSource).toBeUndefined();
-    expect(store.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
-    expect(store.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
-    expect(store.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
-    expect(changes).toHaveBeenCalledTimes(1);
-    const saved = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8")) as any[];
-    const savedCleared = saved[0].tasks.find((task: any) => task.threadId === autoMismatch.threadId);
-    expect(savedCleared).not.toHaveProperty("surface");
-    expect(savedCleared).not.toHaveProperty("surfaceSource");
-    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(0);
-    const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
-    expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
-    expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)?.surfaceSource).toBeUndefined();
-    expect(reloaded.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
-    expect(reloaded.taskByThread(bot.id, autoMismatch.threadId)!.surface).toBeUndefined();
-  });
-
   it("leaves bots.json alone when a save changes nothing, and writes the next real change", () => {
     const file = join(DATA_DIR, "bots.json");
     const store = new Store(selection);
@@ -901,18 +867,19 @@ describe("Store", () => {
     }
   });
 
-  it("normalizes legacy or absent cloud backends without changing destination or team access", () => {
+  it("normalizes legacy or absent cloud backends, and drops a saved Use computer limit, without changing team access", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Legacy", section: "Private team" });
     const raw: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     const saved = raw.find((entry) => entry.id === bot.id)!;
     saved.cloudBackend = "box";
-    saved.computer = "off";
+    Object.assign(saved, { computer: "off" });
     const absent = store.createBot();
     const all = [...raw, { ...absent, cloudBackend: undefined }];
     writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(all));
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "off", section: "Private team" });
+    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", section: "Private team" });
+    expect(reloaded.bot(bot.id)).not.toHaveProperty("computer");
     expect(reloaded.bot(absent.id)?.cloudBackend).toBe("vps");
     const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);

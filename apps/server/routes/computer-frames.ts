@@ -2,7 +2,6 @@ import * as vps from "../vps-computer.ts";
 import { vpsAliasesInPlay, vpsSshAliasForBot } from "../vps-hosts.ts";
 import type { ComputerControl } from "../computer-control.ts";
 import type { MapComputer, MapComputersPayload } from "../../../packages/shared/map-computer.ts";
-import { onlyComputer } from "../../../packages/shared/computers.ts";
 import { createComputerFrames, mapComputerState, type ComputerFrames, type FrameMachine } from "../computer-frames.ts";
 import type { AppConfig } from "../config.ts";
 import { latestTurnFrame } from "../screen-frame-source.ts";
@@ -19,14 +18,14 @@ export interface ComputerFramesRouteDeps {
   botHasActiveTurn(botId: string): boolean;
 }
 
-type MapBot = Pick<BotRecord, "id" | "name" | "computer" | "hidden">;
+type MapBot = Pick<BotRecord, "id" | "name" | "hidden">;
 
 export function mapComputers(input: {
   bots: readonly MapBot[];
   machine(owner: string): FrameMachine | undefined;
   working(owner: string): boolean;
 }): Omit<MapComputer, "frame">[] {
-  return input.bots.filter((bot) => !bot.hidden && (onlyComputer(bot.computer)?.place === "cloud" || input.machine(bot.id) !== undefined))
+  return input.bots.filter((bot) => !bot.hidden && input.machine(bot.id) !== undefined)
     .map((bot) => ({ id: bot.id, name: bot.name, state: mapComputerState(input.machine(bot.id), input.working(bot.id)) }));
 }
 

@@ -186,7 +186,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
     };
     writeFiles(resolveTimes(world.files ?? {}, start, tz));
     const bots = new Map<string, { id: string; threadId: string }>();
-    const APP_COMPUTER_DEFAULTS = { computer: null, browser: true };
+    const APP_COMPUTER_DEFAULTS = { browser: true };
     const withComputer = async (bot: { id: string; threadId: string }) => { if (s.computer) await api.call("PATCH", `/api/bots/${bot.id}`, APP_COMPUTER_DEFAULTS); return bot; };
     bots.set(world.botName, await withComputer(await api.createBot(world.botName, values.model!)));
     for (const extra of s.bots ?? []) {

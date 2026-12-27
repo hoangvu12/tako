@@ -62,6 +62,8 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
     browser: call && { setupFor, call, showsSecret, picture: async (chat) => `page of ${chat}`, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
     pointed() {},
+    setToNever() {},
+    choiceChanged() {},
   });
   return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
 }

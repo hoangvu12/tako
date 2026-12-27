@@ -28,8 +28,6 @@ const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; 
     TAKO_VOICE_NOTES: flag(options.voice ?? false),
     TAKO_MEMORY_ENABLED: flag(options.memory ?? true),
     TAKO_PAGE_READER: flag(options.pageReader ?? false),
-    // A person's own request, which may pick its computer.
-    TAKO_COMPUTER_SELECTION: "1",
     TAKO_SCRIPTS: "1",
   });
 

@@ -12,7 +12,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { systemDialogs } from "@/lib/system-dialog";
-import { ownsCloudDesktop } from "@/lib/place";
+import { hasOwnComputer } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/browser/StreamSurface";
 import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
@@ -64,13 +64,12 @@ const isLandscape = () => landscapeQuery()?.matches ?? false;
  * instead of opening the Computer settings sheet (local Mac/PC bots, browser-only bots, or active browser help). A bot set to
  * a cloud desktop the person has (a NAS or server) opens that desktop instead, wherever the bot runs. */
 export function opensBrowserTakeoverDirectly(
-  bot: Pick<Bot, "id" | "browser" | "computer" | "vpsAlias">,
+  bot: Pick<Bot, "id" | "browser" | "vpsAlias" | "threadId" | "tasks">,
   state: { config?: { vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
 ): boolean {
   if (bot.browser === false) return false;
   const helpBrowser = state.computerControl?.[bot.id]?.help?.place === "browser";
-  if (bot.computer === "off" && !helpBrowser) return false;
-  return !ownsCloudDesktop(bot, state.config) || helpBrowser;
+  return !hasOwnComputer(bot, state.config) || helpBrowser;
 }
 
 /** Fullscreen pure-black built-in browser takeover on phones, matching the remote desktop viewer's controls. */

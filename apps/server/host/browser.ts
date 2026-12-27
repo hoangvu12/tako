@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { browserProfilePartitionId, browserProfilePartitionTarget, browserToolsEnabled, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
@@ -242,7 +241,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   const xAgentBrowsers = new Map<string, BrowserSitesTarget>();
   async function xSessionTarget(botId: string): Promise<XSessionTarget | null> {
     const bot = store.bot(botId);
-    if (!bot || !hasOwnBrowser(bot) || !builtInBrowserEnabled(cfg) || bot.browserProfile === "guest") return null;
+    if (!bot || bot.browser === false || !builtInBrowserEnabled(cfg) || bot.browserProfile === "guest") return null;
     if ((await boxChromeOf(botId)) !== null) return null;
     const sites = await signedInSitesTarget({ bot: botId });
     if (!("session" in sites) || !sites.env.AGENT_BROWSER_PROFILE) return null;
@@ -278,7 +277,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const assignedProfile = store.bot(botId)?.browserProfile;
     const isCurrent = () => {
       const current = store.bot(botId);
-      return !!current && hasOwnBrowser(current) && browserToolsEnabled(cfg)
+      return !!current && current.browser !== false && browserToolsEnabled(cfg)
         && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile) === session
         && (!turn || activeInternalGenerationByThread.get(turn.threadId) === turn.generation);
     };

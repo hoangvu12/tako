@@ -12,6 +12,7 @@ import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../pa
 import { designExportFilePath, designExportPath, designExportsPath, designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { decodePng, encodePng } from "../../scripts/testing/png.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
@@ -107,6 +108,7 @@ function callAs(caller: LinkedServer, to: LinkedServer, route: string, input: un
 beforeAll(async () => {
   linked = await launchLinkedServers(["home-a", "laptop-c", "desktop-f"], { scripted: true, wires: true, env: { TAKO_TEST_MOVE_UNANSWERED_MS: "5000" } });
   [home, laptop, desktop] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
+  await alwaysAllowBotsOn(linked.servers);
   await api(home, "PUT", "/api/home", { home: home.id });
 }, 120_000);
 afterAll(() => linked?.close(), 60_000);

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useConfigSave } from "@/components/AppSettingsRows";
+import { computerMayOptions, stateOfComputer, useComputerChoice } from "@/lib/computer-use";
+import { useDevices } from "@/lib/devices";
 import { t } from "@/lib/i18n";
 import { checkingModelOptions, checkingModelValue, modeOptions } from "@/lib/permission-settings";
 import { useStore } from "@/state/store";
+import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { permissionModeOf } from "../../../../../packages/shared/permissions";
 import { Check } from "../../icons";
 import { haptic } from "../haptics";
@@ -11,7 +14,7 @@ import { closesOnBack, Sheet } from "../Sheet";
 import { PhoneRuleLists } from "./PermissionRuleLists";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 
-type Picking = "mode" | "model";
+type Picking = "mode" | "model" | { computer: string };
 
 function Choice({ label, hint, note, picked, onPick }: { label: string; hint?: string; note?: string; picked: boolean; onPick: () => void }) {
   return (
@@ -26,6 +29,20 @@ function Choice({ label, hint, note, picked, onPick }: { label: string; hint?: s
   );
 }
 
+function ComputerRow({ device, onPick }: { device: WireDevice; onPick: () => void }) {
+  const { view } = useComputerChoice(device);
+  return <SettingsRow label={device.name} detail={stateOfComputer(device, view)} value={view?.may ? t(`permissionComputers.${view.may}`) : undefined} onClick={view?.may ? onPick : undefined} />;
+}
+
+function ComputerChoices({ device }: { device: WireDevice }) {
+  const { view, change, error } = useComputerChoice(device);
+  return (
+    <SettingsSection card hint={error}>
+      {computerMayOptions().map((option) => <Choice key={option.value} label={option.label} hint={option.hint} picked={option.value === view?.may} onPick={() => void change(option.value)} />)}
+    </SettingsSection>
+  );
+}
+
 export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const { state } = useStore();
   const [picking, setPicking] = useState<Picking | null>(null);
@@ -37,10 +54,12 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const models = checkingModelOptions(state.instances, saved?.checkingModel);
   const fixed = models.find((option) => option.value === checkingModelValue(saved?.checkingModel));
   const sameNameTwice = (label: string) => models.filter((option) => option.label === label).length > 1;
-  const title = picking === "mode" ? t("permissionMode.title") : picking === "model" ? t("permissionMode.checkingModel") : t("settings.pane.permissions");
+  const devices = useDevices()?.devices ?? [];
+  const computer = typeof picking === "object" ? devices.find(({ id }) => id === picking?.computer) : undefined;
+  const title = picking === "mode" ? t("permissionMode.title") : picking === "model" ? t("permissionMode.checkingModel") : computer?.name ?? t("settings.pane.permissions");
   return (
     <Sheet open onClose={onClose} back={picking ? back : undefined} title={title}>
-      <div data-phone-permissions={picking ?? "page"} className="flex flex-col pb-6">
+      <div data-phone-permissions={computer ? "computer" : typeof picking === "string" ? picking : "page"} className="flex flex-col pb-6">
         {picking === "mode" && (
           <SettingsSection card hint={message ?? undefined}>
             {modeOptions().map((option) => <Choice key={option.value} label={option.label} hint={option.hint} picked={option.value === mode} onPick={() => void save({ permissions: { mode: option.value } })} />)}
@@ -56,6 +75,7 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
             </SettingsSection>
           )}
         </>}
+        {computer && <ComputerChoices device={computer} />}
         {!picking && <>
           <SettingsSection card title={t("permissionMode.group")}>
             <SettingsRow label={t("permissionMode.title")} detail={t(`permissionMode.${mode}.hint`)} value={t(`permissionMode.${mode}`)} onClick={() => setPicking("mode")} />
@@ -64,6 +84,11 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
           </SettingsSection>
           {mode !== "auto" && <p role="note" data-permission-rules-rest="" className="px-8 pt-2.5 text-[14px] leading-5 text-warning">{t("permissionMode.rules.onlyAuto")}</p>}
           <div className="mt-7"><PhoneRuleLists resting={mode !== "auto"} /></div>
+          {devices.length > 0 && (
+            <SettingsSection card title={t("permissionComputers.title")} subtitle={t("permissionComputers.hint")}>
+              {devices.map((device) => <ComputerRow key={device.id} device={device} onPick={() => setPicking({ computer: device.id })} />)}
+            </SettingsSection>
+          )}
         </>}
       </div>
     </Sheet>

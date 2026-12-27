@@ -30,11 +30,11 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     plain: z.boolean(),
     toolScope: remoteScope.optional(),
     apps: botApps.optional(),
-    computer: z.string().optional(),
     approvals: readOnlyApprovals.optional(),
     depth: z.number().int().min(1).default(1),
     outside: z.boolean().default(false),
     worksInBotChat: z.boolean().default(false),
+    startedByPerson: z.boolean().default(false),
   }),
   z.object({ threadId: z.string(), botId: z.string(), title: z.string(), state: remoteThreadState, position: z.number().int().optional(), error: z.string().optional(), warning: z.string().optional() }));
 
@@ -42,8 +42,8 @@ export const registerRemoteThread = linkRoute("remote-thread-register",
   z.object({ startId: z.string(), threadId: z.string().min(1), title: z.string() }),
   z.object({ registered: z.boolean() }));
 
-export const limitRemoteThreads = linkRoute("remote-thread-computers",
-  z.object({ computers: z.record(z.string(), z.string().nullable()), readOnly: z.record(z.string(), z.boolean()).default({}) }),
+export const limitRemoteThreads = linkRoute("remote-thread-read-only",
+  z.object({ readOnly: z.record(z.string(), z.boolean()).default({}) }),
   z.object({}));
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
@@ -54,3 +54,7 @@ export const reportRemoteThread = linkRoute("remote-thread-report",
 export const remoteThreadStates = linkRoute("remote-thread-states",
   z.object({ threadIds: z.array(z.string().min(1)).max(500) }),
   z.object({ states: z.record(z.string(), remoteThreadState), lastActivityAt: z.record(z.string(), z.number()).optional() }));
+
+export const livesOnThisDevice = linkRoute("remote-thread-lives-here",
+  z.union([z.strictObject({ bot: z.string().min(1) }), z.strictObject({ thread: z.string().min(1) })]),
+  z.object({ lives: z.boolean() }));

@@ -111,7 +111,7 @@ describe("a list of bots drawn before the event stream opens", () => {
 describe("a bot's own VPS computer asleep at turn start", () => {
   it("wakes on the first screen call and vm_exec of the same turn", async () => {
     const { bot } = await api("POST", "/api/bots", { name: "Cinder fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
     vpsState({ containers: { [bot.id]: "stopped" } });
     writeFileSync(callsFile, JSON.stringify([
       { name: "desktop_act", server: "computer", input: { command: "launch", app: "chromium", args: ["https://tako.example"] } },
@@ -165,7 +165,7 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
   beforeAll(async () => {
     ({ bot: lead } = await api("POST", "/api/bots", { name: "Lead fixture", modelSelection: { instanceId: "lead", model: "claude-sonnet-5" } }));
     ({ bot: helper } = await api("POST", "/api/bots", { name: "Ember fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }));
-    for (const bot of [lead, helper]) await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false });
+    for (const bot of [lead, helper]) await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
   }, 30_000);
 
   it("stays asleep through a handoff that never touches it", async () => {

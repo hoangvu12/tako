@@ -198,7 +198,7 @@ describe("the browser on an assigned VPS computer", () => {
     expect(minted).toEqual([]);
   });
 
-  it.each(["generation", "profile", "off", "deleted"])("rejects a stale %s while resolving the assigned browser", async (change) => {
+  it.each(["generation", "profile", "deleted"])("rejects a stale %s while resolving the assigned browser", async (change) => {
     let finish!: (url: string) => void;
     const pending = new Promise<string>((resolve) => { finish = resolve; });
     const generations = new Map([[turn.threadId, turn.generation]]);
@@ -206,7 +206,6 @@ describe("the browser on an assigned VPS computer", () => {
     const connecting = host.browserIntegration("scout", undefined, turn);
     if (change === "generation") generations.set(turn.threadId, "replacement");
     if (change === "profile") (bots[0] as { browserProfile?: string }).browserProfile = "work";
-    if (change === "off") (bots[0] as { computer?: string }).computer = "off";
     if (change === "deleted") bots.splice(0);
     finish("http://127.0.0.1:49222");
     await expect(connecting).rejects.toThrow("Browser access changed");

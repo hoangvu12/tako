@@ -14,7 +14,7 @@ import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenA
 const question = (answer?: ComputerAnswer): Message => ({
   id: "m1", role: "bot", kind: "options", at: 1,
   card: {
-    title: "Nova wants to use Workshop", subtitle: "It sees the screen and works in your apps and files.", options: ["Allow for this chat", "Deny"],
+    title: "Nova wants to use Workshop", subtitle: "It can run commands, open files and use the screen there.", options: ["Allow for this chat", "Deny"],
     requestId: "r1", requestType: "permission", tool: "use_your_computer",
     computer: { deviceId: "d1", name: "Workshop", ...(answer ? { answer } : {}) }, ...(answer ? { answered: answer === "deny" ? "deny" : "allow" } : {}),
   },
@@ -36,8 +36,8 @@ const buttons = () => [...document.querySelectorAll("button")];
 
 it("says yes to a changed setting, which stays changed", async () => {
   const card = {
-    title: "Change Use computer", subtitle: "Use computer: Off to All computers", options: ["Allow once", "Deny"], requestId: "r2", requestType: "permission" as const, tool: "tako_action",
-    settingsChange: { rows: [{ setting: "computer", from: "off", to: undefined }], byBotId: "nova" },
+    title: "Change Voice replies", subtitle: "Voice replies: Off to On", options: ["Allow once", "Deny"], requestId: "r2", requestType: "permission" as const, tool: "tako_action",
+    settingsChange: { rows: [{ setting: "speakReplies", from: false, to: true }], byBotId: "nova" },
   };
   await show(createElement(PendingApprovalActions, { pending: pendingApprovals([{ ...question(), card }])[0]!, bot: { id: "nova", name: "Nova" } as Bot, threadId: "t1", part: "primary", onCancelTurn: () => {} }));
   expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Allow"]);
@@ -47,9 +47,9 @@ describe("the question whether a bot may use one of the person's computers", () 
   it("says what the bot gets, then offers no, always and this chat", async () => {
     await showQuestion();
     expect(document.body.textContent).toContain("Wants to use Workshop");
-    expect(document.body.textContent).toContain("It sees the screen and works in your apps and files.");
+    expect(document.body.textContent).toContain("It can run commands, open files and use the screen there.");
     expect(buttons().map((button) => button.textContent)).toEqual(["Deny", "Always allow", "Allow for this chat"]);
-    expect(spokenApprovalPrompt(pending(), "Nova")).toContain("Nova wants to use Workshop. It sees the screen and works in your apps and files.");
+    expect(spokenApprovalPrompt(pending(), "Nova")).toContain("Nova wants to use Workshop. It can run commands, open files and use the screen there.");
   });
 
   it.each([["Deny", { behavior: "deny" }], ["Always allow", { behavior: "allow", always: true }], ["Allow for this chat", { behavior: "allow" }]] as const)("answers %s", async (label, answer) => {
@@ -60,7 +60,7 @@ describe("the question whether a bot may use one of the person's computers", () 
   });
 
   it.each([
-    ["always", "WorkshopAlways allowed · Nova uses this computer"], ["chat", "WorkshopAllowed for this chat · Nova uses this computer"], ["deny", "WorkshopDenied · Nova uses this computer"],
+    ["always", "WorkshopAlways allowed · Nova uses this computer"], ["chat", "WorkshopAllowed for this chat · Nova uses this computer"], ["deny", "WorkshopDenied · Nova asked to use this computer"],
   ] as const)("shows what the person chose: %s", async (answer, line) => {
     await show(createElement(ApprovalCard, { message: question(answer), bot: { name: "Nova" } }));
     expect(document.body.textContent).toContain(line);

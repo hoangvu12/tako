@@ -576,8 +576,8 @@ describe("the Library", () => {
 
 describe("the phone's Computer tab", () => {
   beforeEach(() => { fixture.otherServer = "Studio VPS"; fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } }; });
-  const SERVER = "0a1b2c3d4e5f";
-  const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ computer: SERVER, ...extra });
+  const pinnedToCloud: Bot["tasks"] = [{ threadId: "thread-scout", title: "Chat", createdAt: 1, surface: "cloud" }];
+  const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ tasks: pinnedToCloud, ...extra });
 
   it("opening the tab wakes the computer: the grey waking mascot shows before the live panel module or status resolves", () => {
     const rendered = computer(cloudBot());
@@ -598,18 +598,14 @@ describe("the phone's Computer tab", () => {
     expect(rendered.html).not.toContain("<img");
   });
 
-  it("keeps Off truthful and wakes an Auto bot's computer while Auto resolves", () => {
-    const off = computer(makeBot({ computer: "off" }));
-    expect(has(off, "data-panel-action", "open-computer")).toBe(false);
-    expect(off.html).toContain(">No screen<");
-    expect(off.html).not.toContain('data-computer-waking=""');
+  it("wakes an Auto bot's computer while Auto resolves", () => {
     const auto = computer(makeBot());
     expect(auto.html).toContain('data-computer-waking=""');
   });
 
-  it.each([undefined, SERVER])("keeps a remote %s bot's live browser above its machine screen", (computerPlace) => {
+  it.each([["picking by itself", undefined], ["pinned to the cloud", pinnedToCloud]] as const)("keeps the live browser of a remote bot %s above its machine screen", (_how, tasks) => {
     fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
-    const rendered = computer(cloudBot({ computer: computerPlace }));
+    const rendered = computer(makeBot({ tasks }));
     expect(rendered.nodes.find((node) => node.props.onlyWhileOpen === true)?.props.bot).toMatchObject({ id: "scout" });
     expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
     expect(rendered.html).toContain("Scout&#x27;s screen");
@@ -620,8 +616,8 @@ describe("the phone's Computer tab", () => {
     fixture.storeState = { ...fixture.storeState, config: {} };
     for (const bot of [makeBot(), cloudBot()]) {
       const rendered = computer(bot);
-      expect(rendered.nodes.some((node) => node.type === LocalBrowserSection), bot.computer ?? "auto").toBe(false);
-      expect(rendered.nodes.some((node) => node.type === OwnComputer), bot.computer ?? "auto").toBe(true);
+      expect(rendered.nodes.some((node) => node.type === LocalBrowserSection), bot.tasks ? "pinned" : "auto").toBe(false);
+      expect(rendered.nodes.some((node) => node.type === OwnComputer), bot.tasks ? "pinned" : "auto").toBe(true);
     }
   });
 

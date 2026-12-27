@@ -58,7 +58,6 @@ export const BOTS: readonly Action[] = [
   action("bot.set-cwd", "PATCH /api/bots/:id", "Set a bot's working folder", { cwd: z.string() }, { kind: "access-setting" }),
   action("bot.set-park-direct-messages", "PATCH /api/bots/:id", "Queue direct messages behind delegated work", { parkDirectMessages: z.boolean() }, { kind: "small-change" }),
   action("bot.set-chief", "PATCH /api/bots/:id", "Make or remove the Chief of Staff", { chiefOfStaff: z.boolean() }, { kind: "access-setting" }),
-  action("bot.set-computer", "PATCH /api/bots/:id", "Choose the computers a bot may use: null for all, \"off\", or the id of one device or computer", { computer: z.string().nullable() }, { kind: "access-setting" }),
   action("bot.set-vps-alias", "PATCH /api/bots/:id", "Move a bot's cloud desktop to another VPS server", { vpsAlias: z.string() }, { kind: "other-device" }),
   action("bot.set-cloud-backend", "PATCH /api/bots/:id", "Choose a bot's cloud backend", { cloudBackend: z.unknown() }, { kind: "access-setting" }),
   action("bot.set-auto-start-vps", "PATCH /api/bots/:id", "Start a bot's VPS desktop when it needs one", { autoStartVps: z.boolean() }, { kind: "spending" }),

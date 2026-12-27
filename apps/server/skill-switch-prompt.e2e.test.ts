@@ -84,7 +84,7 @@ async function settledAfterReplyReminder(botId: string) {
 async function conversation(instance: string, model: string, cwd?: string) {
   const name = `Bot ${instance} ${model} ${cwd ? "elsewhere" : "home"}`;
   const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: instance, model } });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false, ...(cwd ? { cwd } : {}) });
+  await api("PATCH", `/api/bots/${bot.id}`, { browser: false, ...(cwd ? { cwd } : {}) });
   for (const name of [ALPHA, BETA]) await api("POST", `/api/bots/${bot.id}/skill-template`, { name, description: `Does ${name}.`, source: "test", text: skillMd(name), enabled: false });
   let messages = 0;
   const turn = async () => {

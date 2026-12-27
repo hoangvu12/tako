@@ -8,7 +8,6 @@ import { api } from "@/state/store";
 import type { WireDevice } from "../../../../packages/shared/device-link";
 import type { ScreenSharing } from "../../../../packages/shared/screens";
 import { BrowserGroup } from "./BrowserSettingsRows";
-import { DeviceBots } from "./DeviceBots";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { OnBotDevice } from "./OnBotDevice";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
@@ -44,7 +43,7 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
   const view = useDevices();
   const device = view?.devices.find(({ id }) => id === deviceId);
   if (!view || !device) return null;
-  if (!device.online) return <DeviceBots device={device} unreachable={unreachable(device)} />;
+  if (!device.online) return <SettingsGroup block="device"><SettingsRows><NoteRow>{statusOf(device)}</NoteRow></SettingsRows></SettingsGroup>;
 
   async function change(settings: Partial<Pick<WireDevice, "name" | "alwaysOn">>) {
     const saved = await api<WireDevice>(`/api/devices/${deviceId}`, { method: "PATCH", body: JSON.stringify(settings) });
@@ -54,7 +53,6 @@ export function DevicePage({ deviceId }: { deviceId: string }) {
   return (
     <>
       <DeviceSettings device={device} change={change} onRenamed={(name) => open(`${PAGE}${deviceId}`, name)} />
-      <DeviceBots device={device} />
       {!device.self && <OnBotDevice of={{ id: device.id, device }}><BrowserGroup /></OnBotDevice>}
     </>
   );

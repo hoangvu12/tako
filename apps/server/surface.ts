@@ -1,12 +1,10 @@
 import type { Surface } from "../../packages/shared/wire.ts";
 import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-computer.ts";
-import { onlyComputer } from "../../packages/shared/computers.ts";
 import { canUseMcpServer } from "../../packages/shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../../packages/shared/place-view.ts";
 export type { Surface, PlaceSource };
 
 export type Destination = "cloud" | "local" | "off" | undefined;
-export const destinationOf = (setting: string | undefined): Destination => setting === "off" ? "off" : onlyComputer(setting)?.place;
 
 export type ComputerWant = "cloud" | "local" | "off" | undefined;
 
@@ -33,11 +31,6 @@ export function parseSurface(value: unknown): Surface | undefined {
 export function surfaceOfComputerKind(kind: "vps" | "local" | null): Surface | null {
   return kind === "vps" ? "cloud" : kind;
 }
-
-export const offNote = (botId: string, engineShell: boolean) =>
-  ` Your "Use computer" setting is Off, so no computer is mounted this turn. ${engineShell
-    ? "Your own shell and files in your working folder still work: write, run and test code there and show the real output, never say you cannot run code. Everything else works too"
-    : "Everything else works"} (automations, waits, memory, connected apps, teammates, files you make here): do with those what they can do, and look for a file of theirs in mail attachments, connected drives and notes first. When the request needs a screen or a website, don't send the person to a settings page: call tako_action with action bot.set-computer and input {"id":"${botId}","computer":null}. They get a card to allow it, and once they do, Tako goes on with this request with your computer tools. After a no, finish what needs no screen and say in one line what is left.`;
 
 export function computerSkippedNote(cause: string, incident = true, gone = false): string {
   if (!incident && gone) return " Your computer is not set up right now, so no computer is mounted this turn: answer and work without it. Only if the request truly needs a screen, say in one short sentence that your computer isn't set up and the person can set it up again in Settings > Computer; never quote an error, and never claim to have used that computer.";
@@ -98,16 +91,13 @@ export function chosenPin(task: { surface?: Surface; surfaceSource?: "user" | "a
 }
 
 export function followedPin(
-  task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined, destination: Destination, ownCloud: boolean,
+  task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined, ownCloud: boolean,
 ): Surface | undefined {
-  if (ownCloud && destination === undefined && task?.surfaceSource === "auto" && task.surface === "browser") return undefined;
+  if (ownCloud && task?.surfaceSource === "auto" && task.surface === "browser") return undefined;
   return task?.surface;
 }
 
-export function pinSource(pinned: Surface, task: { surfaceSource?: "user" | "auto" } | undefined, destination: Destination): PlaceSource {
-  if (task?.surfaceSource !== "auto") return "pin";
-  return pinned === destination ? "works-on" : "auto-pin";
-}
+export const pinSource = (task: { surfaceSource?: "user" | "auto" } | undefined): PlaceSource => (task?.surfaceSource === "auto" ? "auto-pin" : "pin");
 
 export function cloudPlaceRefusal(engine: CloudEngine & { name: string }, source: PlaceSource, bot: string): PlaceUnavailableError | null {
   if (canWorkOnCloud(engine)) return null;
@@ -162,12 +152,11 @@ const ONLINE_RESEARCH =
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
 
-const PLACE_CONTROL = "your settings, under Use computer";
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
 
 function howToSwitch({ canSelect, botOpened }: { canSelect?: boolean; botOpened?: boolean }): string {
   if (canSelect) return "pick it with select_computer and go on there; only when the answer is pending, end this turn, and Tako continues the request there";
-  return botOpened ? REPORT_BACK : `say so and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
+  return botOpened ? REPORT_BACK : "say so and ask the user which computer this conversation should work on";
 }
 
 const onlyTheseTools = (howToSwitch: string) =>

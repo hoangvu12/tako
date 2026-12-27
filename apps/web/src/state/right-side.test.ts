@@ -120,14 +120,14 @@ describe("the right side", () => {
     vi.unstubAllGlobals();
   });
 
-  const SERVER = "0a1b2c3d4e5f", PC = "3f1f4c2e-8f6b-4a52-9d3e-1c2b3a4d5e6f";
+  const worksOn = (surface: "cloud" | "browser" | "local", surfaceAuto?: true) => ({ tasks: [{ threadId: "ada-main", surface, surfaceAuto }] as Bot["tasks"] });
 
   it("shows the place a bot works in: its own computer, its browser, or the setting that says where", () => {
     const asks = (change: Partial<Bot>, config: object) => after({ ...start, bots: [{ ...bot("ada"), ...change }, bot("bo")], selectedId: "bo", config: config as AppState["config"] }, { type: "toggleComputer", open: true, botId: "ada" });
-    const cloud = asks({ computer: SERVER, vpsAlias: "desk" }, {});
+    const cloud = asks({ ...worksOn("cloud"), vpsAlias: "desk" }, {});
     expect([cloud.selectedId, frontTab(cloud.rightSide!, "ada")]).toEqual(["ada", { kind: "computer", botId: "ada", wake: true }]);
-    expect(side(asks({ computer: PC }, { features: { browser: true } })).front).toBe("browser");
-    expect(asks({ computer: PC }, { features: { browser: false } })).toMatchObject({ settingsOpen: true, botSettingsSection: "access", selectedId: "ada" });
+    expect(side(asks({}, { features: { browser: true } })).front).toBe("browser");
+    expect(asks({}, { features: { browser: false } })).toMatchObject({ settingsOpen: true, botSettingsSection: "access", selectedId: "ada" });
   });
 
   it("opens a bot's own computer only where its device can give it one and the conversation works there", () => {
@@ -137,26 +137,24 @@ describe("the right side", () => {
       return frontTab(asked.rightSide!, "ada")!.kind;
     };
     const fromList = { vps: { configured: false, anyBot: true } };
-    const worksOn = (surface: "cloud" | "browser" | "local", surfaceAuto?: true) => ({ tasks: [{ threadId: "ada-main", surface, surfaceAuto }] as Bot["tasks"] });
-    expect(front({ computer: SERVER }, fromList)).toBe("computer");
+    expect(front(worksOn("cloud"), fromList)).toBe("computer");
     expect(front(worksOn("cloud", true), fromList)).toBe("computer");
     expect(front(worksOn("local"), fromList)).toBe("browser");
     expect(front(worksOn("browser"), fromList)).toBe("browser");
-    expect(front({ computer: SERVER })).toBe("browser");
+    expect(front(worksOn("cloud"))).toBe("browser");
 
     noteDeviceFacts("studio", { config: { features: { browser: true }, ...fromList } as AppState["config"] });
     noteDeviceFacts("laptop", { config: { features: { browser: true } } as AppState["config"] });
-    expect(front({ computer: SERVER, device: { id: "studio", name: "Studio" } })).toBe("computer");
-    expect(front({ computer: SERVER, device: { id: "laptop", name: "Laptop" } }, fromList)).toBe("browser");
+    expect(front({ ...worksOn("cloud"), device: { id: "studio", name: "Studio" } })).toBe("computer");
+    expect(front({ ...worksOn("cloud"), device: { id: "laptop", name: "Laptop" } }, fromList)).toBe("browser");
   });
 
-  it("shows a bot's browser only where the bot may use one: its device has it on, and the bot has neither it nor its computer off", () => {
+  it("shows a bot's browser only where the bot may use one: its device has it on, and the bot has it on", () => {
     const asked = (change: Partial<Bot>) => {
       const state = { ...start, bots: [{ ...bot("ada"), ...change }], config: { features: { browser: true } } as AppState["config"] };
       return frontTab(after(state, { type: "toggleComputer", open: true, botId: "ada" }).rightSide!, "ada")!.kind;
     };
     expect(asked({})).toBe("browser");
-    expect(asked({ computer: "off" })).toBe("bot");
     expect(asked({ browser: false })).toBe("bot");
 
     noteDeviceFacts("shed", { config: { features: { browser: false } } as AppState["config"] });

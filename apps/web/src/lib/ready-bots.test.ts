@@ -8,7 +8,7 @@ import type { NewBotDefaults } from "../../../../packages/shared/new-bot-default
 const defaults = (): NewBotDefaults => ({
   profile: {
     name: "Suggested", modelSelection: { instanceId: "claude", model: "opus" },
-    computer: "off", cwd: "/work/site", composio: true, color: "green",
+    cwd: "/work/site", composio: true, color: "green",
   },
   memory: { "MEMORY.md": "- The person's own default note" },
   skills: [],
@@ -70,10 +70,10 @@ describe("readyBotTemplate", () => {
     expect(profile).toMatchObject({ name: "Penny", title: "Bookkeeper", soul: books.soul, color: "brown", mascotBody: "tofu" });
   });
 
-  it("never changes the person's model, approval level, computer, folder or apps", () => {
+  it("never changes the person's model, approval level, folder or apps", () => {
     const { profile } = readyBotTemplate(defaults(), books);
     expect(profile).toMatchObject({
-      modelSelection: { instanceId: "claude", model: "opus" }, computer: "off", cwd: "/work/site", composio: true,
+      modelSelection: { instanceId: "claude", model: "opus" }, cwd: "/work/site", composio: true,
     });
   });
 

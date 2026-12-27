@@ -15,7 +15,7 @@ async function api(method: string, path: string, body?: unknown): Promise<any> {
 
 async function trustedBot(modelSelection?: { instanceId: string; model: string }) {
   const { bot } = await api("POST", "/api/bots", { name: `Helper ${modelSelection?.instanceId ?? "claude"}`, ...(modelSelection ? { modelSelection } : {}) });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false });
+  await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
   const say = async (text: string, threadId = bot.threadId) => {
     await runControlTako(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", fixture.info.url]);
     await runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);

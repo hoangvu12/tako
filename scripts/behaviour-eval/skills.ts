@@ -156,7 +156,7 @@ async function worker(): Promise<void> {
       const api = client(box.url);
       try {
         const bot = await api.createBot("Sage", model);
-        await api.call("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: true });
+        await api.call("PATCH", `/api/bots/${bot.id}`, { browser: true });
         const threadId = await api.newThread(bot.id);
         const outcome = await scenario.run({ api, botId: bot.id, threadId });
         const pass = outcome.checks.every(([, ok]) => ok);

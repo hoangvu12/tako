@@ -33,9 +33,10 @@ function studioPc(answers: ComputerAnswer[]) {
         if (refusal) return { refused: refusal };
         return cut ? { ...done, cut } : done;
       },
+      entry: async () => (may === "ask" || may === "never" ? may : null),
       allow: async (_deviceId, _botId, _chat, said) => {
         if (!reachable) throw new Error("Studio PC did not answer.");
-        may = said;
+        may = typeof said === "string" ? said : "chat";
       },
       picture: async () => "a picture",
       turnOver: (deviceId, turn) => { over.push([deviceId, turn]); },

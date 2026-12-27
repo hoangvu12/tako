@@ -49,7 +49,7 @@ const mcpServers = (server: LinkedServer) => api<{ servers: Array<{ name: string
 const sidebarOrder = (server: LinkedServer) => api<{ prefs: Record<string, { value: string | null }> }>(server, "/api/settings-sync/ui").then((answer) => answer.body.prefs["tako.sidebarSectionOrder.v1"]?.value);
 const appLabels = (server: LinkedServer) => api<{ accounts: Array<{ label: string }> }>(server, "/api/app-tokens").then((answer) => answer.body.accounts.map((account) => account.label));
 const threadLimit =(server: LinkedServer) => api(server, "/api/config").then((answer) => answer.body.threads?.maxConcurrentPerBot);
-const newBotComputer = (server: LinkedServer) => api(server, "/api/bot-defaults").then((answer) => answer.body.defaults?.profile?.computer);
+const newBotBrowser = (server: LinkedServer) => api(server, "/api/bot-defaults").then((answer) => answer.body.defaults?.profile?.browser);
 const addLogin = (server: LinkedServer, username: string, password: string) =>
   api(server, "/api/logins", { method: "POST", body: { site: "example.com", username, password, bots: "all" } });
 async function deleteLogin(server: LinkedServer, username: string): Promise<number> {
@@ -127,11 +127,11 @@ describe("Home and shared settings", () => {
   }, 60_000);
 
   it("starts a new bot on another Device on the New bot defaults set on one", async () => {
-    expect((await api(desktopD, "/api/config", { method: "PATCH", body: { newBotDefaults: { profile: { computer: "off" }, memory: {}, skills: [], routines: [] } } })).status).toBe(200);
-    expect(await within(() => newBotComputer(laptopC), (computer) => computer === "off")).toBe("off");
-    const made = await api<{ bot: { computer?: string } }>(laptopC, "/api/bots", { method: "POST", body: { name: "Porter" } });
+    expect((await api(desktopD, "/api/config", { method: "PATCH", body: { newBotDefaults: { profile: { browser: false }, memory: {}, skills: [], routines: [] } } })).status).toBe(200);
+    expect(await within(() => newBotBrowser(laptopC), (browser) => browser === false)).toBe(false);
+    const made = await api<{ bot: { browser?: boolean } }>(laptopC, "/api/bots", { method: "POST", body: { name: "Porter" } });
     expect(made.status).toBe(201);
-    expect(made.body.bot.computer).toBe("off");
+    expect(made.body.bot.browser).toBe(false);
   }, 60_000);
 
   it("uses an app connected with a pasted token on one Device on every other, never in plain text there, until removed", async () => {

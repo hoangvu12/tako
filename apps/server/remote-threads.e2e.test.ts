@@ -8,6 +8,7 @@ import type { DevicesView } from "../../packages/shared/device-link.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
 const CHOSEN = { instanceId: "reviewer", model: "claude-opus-5" };
@@ -70,6 +71,7 @@ beforeAll(async () => {
   for (const dir of [desktopDDumps, serverADumps]) mkdirSync(dir);
   linked =await launchLinkedServers(["desktop-d", "server-a"]);
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
+  await alwaysAllowBotsOn(linked.servers);
   const fake = (environment: Record<string, string>) => ({ driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment });
   await engines(desktopD, { claude: fake({ FAKE_CLAUDE_TOOL_CALLS_FILE: tools, FAKE_CLAUDE_TOOL_RESULTS: results, FAKE_CLAUDE_DUMP_DIR: desktopDDumps }) });
   await engines(serverA, { claude: fake({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: release }), reviewer: fake({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_DUMP_DIR: serverADumps }) });

@@ -4,6 +4,7 @@ import { useStore } from "@/state/store";
 import { permissionModeOf, type PermissionMode } from "../../../../packages/shared/permissions";
 import { AdminOnly } from "./AdminOnly";
 import { useConfigSave } from "./AppSettingsRows";
+import { ComputersGroup } from "./PermissionComputers";
 import { RuleLists } from "./PermissionRuleLists";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "./SettingsSelect";
@@ -58,6 +59,7 @@ export function PermissionsPane() {
       </SettingsGroup>
       {mode !== "auto" && <p role="note" data-permission-rules-rest="" className="-mt-[18px] -mb-1 px-3 text-[13px] leading-[18px] tracking-[0.015em] text-warning">{t("permissionMode.rules.onlyAuto")}</p>}
       <RuleLists resting={mode !== "auto"} />
+      <ComputersGroup />
     </AdminOnly>
   );
 }

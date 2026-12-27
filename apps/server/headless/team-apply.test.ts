@@ -49,7 +49,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     if (m[1] === "bots" && m.length === 3 && method === "PATCH") {
       const { applyToAllThreads: _all, requireAvailableModel: _require, acknowledgePeerScope: _peer, ...fields } = body;
       Object.assign(bot!, fields);
-      if (fields.computer === null) delete bot!.computer;
       return { bot };
     }
     if (m[1] === "bots" && m.length === 3 && method === "DELETE") { state.bots = state.bots.filter((candidate) => candidate !== bot); return { ok: true }; }
@@ -77,10 +76,10 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
 
 const lead: DesiredBot = {
   name: "Room Lead", team: "Launch Room", chief: true, manages: [], title: "Launch rehearsal lead", soul: "Lead the rehearsal.\n",
-  model: { instanceId: "claude", model: "claude-sonnet-5" }, computer: "off", cwd: "/work/room", tools: { deny: [] },
+  model: { instanceId: "claude", model: "claude-sonnet-5" }, cwd: "/work/room", tools: { deny: [] },
   skills: [{ name: "launch-report", description: "Write it.", text: "---\nname: launch-report\ndescription: Write it.\n---\nBody\n", enabled: true, file: "skills/launch-report/SKILL.md" }],
 };
-const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer", computer: "0a1b2c3d4e5f",
+const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer",
   browser: { enabled: true, profile: "guest" }, tools: { deny: ["mcp:mail:*"] }, skills: [] };
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
@@ -96,8 +95,8 @@ describe("team apply", () => {
     const plan = await reconcile(client, file(), options({ apply: false }));
     expect(plan.lines).toEqual([
       'team "Launch Room": create',
-      'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · computer off)',
-      'bot "Priya": create (team Launch Room · computer 0a1b2c3d4e5f)',
+      'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5)',
+      'bot "Priya": create (team Launch Room)',
     ]);
     expect(plan).toMatchObject({ created: 3, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
@@ -109,7 +108,7 @@ describe("team apply", () => {
       "POST /api/bots", "PATCH /api/bots/bot-1", "POST /api/bots", "PATCH /api/bots/bot-2",
       "POST /api/bots/bot-1/skill-template", "PATCH /api/bots/bot-1",
     ]);
-    expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room", computer: "0a1b2c3d4e5f",
+    expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room",
       browserProfile: "guest", toolScope: { deny: ["mcp:mail:*"] } });
     expect(state.bots.find((bot) => bot.name === "Room Lead")).toMatchObject({ chiefOfStaff: true, soul: "Lead the rehearsal.", cwd: "/work/room" });
 
@@ -128,10 +127,10 @@ describe("team apply", () => {
     expect(state.config.anthropic.everyClaudeBot).toBe(true);
   });
 
-  it("starts a bot the file gives no computer on the person's New bot default", async () => {
-    const { client, state } = workspace({ defaults: { profile: { computer: "off", autoStartVps: false }, memory: {}, skills: [], routines: [] } });
-    await reconcile(client, file({ bots: [{ ...lead, computer: undefined }, priya] }), options());
-    expect(state.bots.find((bot) => bot.name === "Room Lead")).toMatchObject({ computer: "off", autoStartVps: false });
+  it("starts a new bot on the person's New bot default for its cloud computer", async () => {
+    const { client, state } = workspace({ defaults: { profile: { autoStartVps: false }, memory: {}, skills: [], routines: [] } });
+    await reconcile(client, file(), options());
+    expect(state.bots.find((bot) => bot.name === "Room Lead")).toMatchObject({ autoStartVps: false });
   });
 
   it("changes only what differs, with the words for it", async () => {
@@ -211,7 +210,7 @@ describe("team apply", () => {
       { id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell." },
       { id: "room-priya", name: "Priya", section: "Launch Room", title: "Buyer" }] });
     const applied = await reconcile(client, file(), options());
-    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; computer auto → 0a1b2c3d4e5f; browser profile its own → guest; tools changed');
+    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; browser profile its own → guest; tools changed');
     expect(state.bots.find((bot) => bot.id === "sales-priya")).toEqual({ id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell.",
       busy: false, description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
     expect(state.bots.find((bot) => bot.id === "room-priya")).toMatchObject({ title: "Skeptical buyer" });
@@ -257,7 +256,7 @@ describe("team apply", () => {
 
 describe("botPatch", () => {
   const echo = { id: "b1", name: "Priya", section: "Launch Room", title: "Skeptical buyer", description: "",
-    computer: "0a1b2c3d4e5f", browserProfile: "guest", toolScope: { deny: ["native:Bash", "native:Write"] }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5", effort: "high" } };
+    browserProfile: "guest", toolScope: { deny: ["native:Bash", "native:Write"] }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5", effort: "high" } };
 
   const same: DesiredBot = { ...priya, tools: { deny: ["native:Write", "native:Bash"] } };
 
@@ -274,13 +273,12 @@ describe("botPatch", () => {
     expect(botPatch({ ...same, tools: { allow: [] } }, { ...echo, toolScope: undefined }, "Launch Room").patch).toEqual({ toolScope: { allow: [] } });
   });
 
-  it("changes the model, keeps an effort the file does not name, and gives a bot all computers with null", () => {
+  it("changes the model, keeps an effort the file does not name", () => {
     expect(botPatch({ ...same, model: { instanceId: "claude", model: "claude-haiku-5" } }, echo, "Launch Room")).toEqual({
       patch: { modelSelection: { instanceId: "claude", model: "claude-haiku-5", effort: "high" }, requireAvailableModel: true },
       changes: ["model claude/claude-sonnet-5 (high) → claude/claude-haiku-5 (high)"] });
     expect(botPatch({ ...same, model: { instanceId: "codex", model: "gpt-6" } }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "codex", model: "gpt-6" });
     expect(botPatch({ ...same, effort: "low" }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5", effort: "low" });
-    expect(botPatch({ ...same, computer: "auto" }, echo, "Launch Room")).toEqual({ patch: { computer: null }, changes: ["computer 0a1b2c3d4e5f → auto"] });
   });
 });
 

@@ -17,7 +17,7 @@ This page holds what search doesn't. Quoted words are the app's English labels. 
 
 ## Hints for places search finds
 - [Settings › Computer](tako://settings/add-computer): "Add a computer" is for SSH; each bot's desktop there has "Restart" and "Remove".
-- [Settings › Computer](tako://settings/devices): one of your computers > "Bots that may use it" ("Always", "Ask in each chat", "Never").
+- [Settings › Permissions](tako://settings/permissions): "Computers" > one of your computers ("Always allow", "Ask every time", "Never allow").
 - [Settings › Computer › Advanced › Use in a browser](tako://settings/remote): "This computer's code", "Signed-in devices".
 - [Settings › Models](tako://settings/your-ai): press an account for "Disconnect".
 - [Settings › Storage](tako://settings/storage): a bot's files > "Clean up".

@@ -20,8 +20,8 @@ afterEach(() => removeTempDir(dataDir));
 async function ask(method: "GET" | "POST", name?: string) {
   let answer: { status: number; body: any } | undefined;
   await createComputerChoice({
-    dataDir, setting: () => undefined, computers: () => [],
-    devices: { selfHasDesktop: () => false, list: () => [studio, attic], use: async (id) => ({ unavailable: unavailable.get(id)!, bots: [] }) },
+    dataDir, computers: () => [],
+    devices: { selfHasDesktop: () => false, list: () => [studio, attic], use: async (id) => ({ unavailable: unavailable.get(id)!, may: "ask" }) },
   }).route({
     method, path: "/api/internal/computer/choice", res: {} as ServerResponse,
     json: (_res, status, body) => { answer = { status, body }; },

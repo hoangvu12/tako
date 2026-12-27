@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 
-import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
+import { COMPUTER_MAY, COMPUTER_STOPS, type ComputerMay, type ComputerStop, type ComputerUseView } from "../../../../packages/shared/computer-use.ts";
 import type { PersonsDesktop } from "../../browser/extension-setup/extension-setup.ts";
 import { deviceUploads } from "../../browser/open-browser/device-uploads.ts";
 import { TAB_ADDRESSES_TOOL } from "../../browser/open-browser/tab-addresses.ts";
@@ -13,14 +13,14 @@ import { DeviceLinkError, linkRoute } from "../../device-link/route.ts";
 import { sealedCall, sealedCalls } from "../../device-link/sealed-calls.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { scrubHeldSecrets } from "../../redact.ts";
-import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
+import { whyStopped, type ComputerEntry, type ComputerYes, type ScreenCall, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
 import { spotsOf } from "./bot-spot.ts";
 import type { BotSpot, ComputerApp, InputTarget, Page } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
 import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
-import { computerPermissions } from "./permissions.ts";
+import { computerPermissions, type BotTurn } from "./permissions.ts";
 import { snapshotKeepingPlaces } from "./snapshot-places.ts";
 import { screenshotInWindowXy } from "./window-photo.ts";
 
@@ -68,8 +68,9 @@ const devicePointer = z.strictObject({
 export type DevicePointer = z.infer<typeof devicePointer>;
 const useView: z.ZodType<ComputerUseView> = z.object({
   unavailable: z.enum(["no-app", "locked", "unsupported"]).nullable(),
-  bots: z.array(z.object({ botId: z.string(), may: z.enum(COMPUTER_MAY) })),
+  may: z.enum(COMPUTER_MAY),
 });
+const botTurn = z.strictObject({ bot: wireId, chat: wireId, turn: wireId });
 
 /** Security: sealed, since what a bot types can be a value from the Vault. */
 const callRoute = linkRoute("device-control-call", sealedCall, z.union([refusal, answer]));
@@ -78,10 +79,13 @@ const pointedRoute = linkRoute("device-control-pointed", devicePointer.extend({ 
 const cancelRoute = linkRoute("device-control-cancel", z.strictObject({ id: wireId }), z.object({ running: z.boolean() }));
 const endTurnRoute = linkRoute("device-control-end-turn", endedTurn, z.object({}));
 const viewRoute = linkRoute("device-control-view", z.strictObject({}), useView);
-/** Security: these two write what a bot may do here. Only another device of the person reaches them, and its server calls
- * them only for a person's own answer. */
-const allowRoute = linkRoute("device-control-allow", z.strictObject({ bot: wireId, chat: wireId, answer: z.enum(["always", "chat"]) }), z.object({}));
-const changeRoute = linkRoute("device-control-change", z.strictObject({ bot: wireId, may: z.enum(COMPUTER_MAY) }), useView);
+const screenCall = z.strictObject({ tool: z.string(), arguments: z.record(z.string(), z.unknown()) });
+const entryRoute = linkRoute("device-control-entry", botTurn.extend({ screenCall: screenCall.optional() }), z.object({ refused: z.enum(["ask", "never"]).nullable() }));
+/** Security: `allowRoute` and `changeRoute` write what bots may do here. Only another device of the person reaches them, and
+ * its server calls them only for a person's own answer, or in Full access. */
+const allowRoute = linkRoute("device-control-allow", z.strictObject({ bot: wireId, chat: wireId, answer: z.union([z.enum(["always", "chat"]), z.strictObject({ onlyTurn: wireId })]) }), z.object({}));
+const choiceChangedRoute = linkRoute("device-control-choice-changed", z.strictObject({ may: z.enum(COMPUTER_MAY) }), z.object({}));
+const changeRoute = linkRoute("device-control-change", z.strictObject({ may: z.enum(COMPUTER_MAY) }), useView);
 
 type DeviceTurn = z.infer<typeof deviceTurn>;
 
@@ -151,6 +155,8 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   browser: DeviceBrowser | null;
   dataDir: string;
   pointed(deviceId: string, chat: string, pointer: DevicePointer): void;
+  setToNever(): void;
+  choiceChanged(deviceId: string, may: ComputerMay): void;
 }): DeviceControl & { saveFile: ReturnType<typeof deviceFiles>; uploadToBrowser: ReturnType<typeof deviceUploads> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
@@ -160,7 +166,23 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   const running = new Map<string, Running>();
 
   const unavailable = async () => await app.unavailable() ?? (program ? null : "unsupported" as const);
-  const viewHere = async (): Promise<ComputerUseView> => ({ unavailable: await unavailable(), bots: permissions.bots() });
+  const viewHere = async () => ({ unavailable: await unavailable(), may: permissions.may() });
+  const entryHere = async ({ screenCall, ...turn }: BotTurn & { screenCall?: ScreenCall }): Promise<ComputerEntry> => {
+    const refused = permissions.refusal(turn);
+    if (typeof refused !== "string") return refused && !screenCall ? "ask" : null;
+    const endsBeforeTheQuestion = refused === "ask" && screenCall && (await unavailable() !== null || !("name" in sortedCall(screenCall)));
+    return endsBeforeTheQuestion ? null : refused;
+  };
+
+  function sortedCall({ tool: named, arguments: args }: ScreenCall): ProgramCall | { refused: "older-version" } | { words: string } {
+    const tool = DESKTOP_TOOLS.find((one) => one === named);
+    if (!tool) return { refused: "older-version" };
+    const asked = programCall(tool, args);
+    if ("refused" in asked) return { words: asked.refused };
+    if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return { words: NAME_A_WINDOW };
+    const hasToNameIt = SENT_TO_A_WINDOW.includes(asked.name) && !(asked.headed && asked.arguments.window_id === undefined);
+    return hasToNameIt && !WINDOW_ID.test(String(asked.arguments.window_id)) ? { words: NAME_THE_WINDOW } : asked;
+  }
 
   function closeDesktop(use: Use): void {
     void use.desktop?.close();
@@ -272,15 +294,12 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   }
 
   async function onDesktop(call: CallHere, forTheBot = true): Promise<Answer | DeviceRefusal> {
-    const tool = DESKTOP_TOOLS.find((one) => one === call.tool);
-    if (!tool) return { refused: "older-version" };
+    const { tool } = call;
+    const asked = sortedCall(call);
+    if ("refused" in asked) return asked;
     if (!program) return { refused: await unavailable() ?? "unsupported" };
-    const asked = programCall(tool, call.arguments);
-    if ("refused" in asked) return inWords(asked.refused);
-    if (TAKES_THE_WINDOW_IN_FRONT.includes(asked.name) && !asked.arguments.window_id && !asked.arguments.app) return inWords(NAME_A_WINDOW);
+    if ("words" in asked) return inWords(asked.words);
     const { window_id } = asked.arguments;
-    const hasToNameIt = SENT_TO_A_WINDOW.includes(asked.name) && !(asked.headed && window_id === undefined);
-    if (hasToNameIt && !WINDOW_ID.test(String(window_id))) return inWords(NAME_THE_WINDOW);
     return guarded(call, {
       real: asked.headed,
       stays: UNDONE_WHEN_POINTER_AND_FRONT_GO_BACK.includes(asked.name),
@@ -372,14 +391,31 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return {};
   });
   link.handle(viewRoute, viewHere);
-  link.handle(allowRoute, async ({ bot, chat, answer: said }) => {
+  const tellEveryDevice = (): void => {
+    const may = permissions.may();
+    deps.choiceChanged(link.id, may);
+    for (const device of link.devices()) if (device.id !== link.id && device.online) link.call(device.id, choiceChangedRoute, { may }).catch(inTheLog);
+  };
+  const allowHere = (bot: string, chat: string, said: Exclude<ComputerYes, "deny">): void => {
     permissions.allow(bot, chat, said);
+    if (said === "always") tellEveryDevice();
+  };
+  link.handle(allowRoute, async ({ bot, chat, answer: said }) => {
+    allowHere(bot, chat, said);
     return {};
   });
-  link.handle(changeRoute, async ({ bot, may }) => {
-    permissions.change(bot, may);
-    return viewHere();
+  link.handle(choiceChangedRoute, async ({ may }, caller) => {
+    deps.choiceChanged(caller.id, may);
+    return {};
   });
+  link.handle(entryRoute, async (turn) => ({ refused: await entryHere(turn) }));
+  const changeHere = (may: ComputerMay) => {
+    permissions.change(may);
+    if (may === "never") deps.setToNever();
+    tellEveryDevice();
+    return viewHere();
+  };
+  link.handle(changeRoute, async ({ may }) => changeHere(may));
 
   const deviceAt = (deviceId: string) => link.devices().find((device) => device.id === deviceId);
 
@@ -426,7 +462,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       }
     },
     async allow(deviceId, bot, chat, said) {
-      if (deviceId === link.id) return permissions.allow(bot, chat, said);
+      if (deviceId === link.id) return allowHere(bot, chat, said);
       await link.call(deviceId, allowRoute, { bot, chat, answer: said });
     },
     async picture(deviceId, turn) {
@@ -445,14 +481,16 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
         if (!(error instanceof DeviceLinkError)) throw error;
         const why = neverReached(deviceId, error) ?? (error.status === 504 ? "offline" : null);
         if (!why) throw error;
-        return { unavailable: why, bots: [] };
+        return { unavailable: why, may: null };
       }
     },
-    async change(deviceId, bot, may) {
-      if (deviceId !== link.id) return link.call(deviceId, changeRoute, { bot, may });
-      permissions.change(bot, may);
-      return viewHere();
+    async change(deviceId, may) {
+      return deviceId === link.id ? changeHere(may) : link.call(deviceId, changeRoute, { may });
     },
+    async entry(deviceId, turn) {
+      return deviceId === link.id ? entryHere(turn) : (await link.call(deviceId, entryRoute, turn)).refused;
+    },
+    neverHere: () => permissions.may() === "never",
     saveFile: deviceFiles({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
     uploadToBrowser: deviceUploads({ link, dataDir, refused: (turn) => permissions.refusal(turn) !== null }),
     turnOver(deviceId, turn) {

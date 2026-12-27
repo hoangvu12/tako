@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DeviceMovePlan } from "../../packages/shared/device-move.ts";
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "tako-move-keeps-"));
@@ -68,6 +69,7 @@ async function moved(bot: Bot, from: LinkedServer, to: LinkedServer, confirm?: s
 
 beforeAll(async () => {
   linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true, wires: true });
+  await alwaysAllowBotsOn(linked.servers);
   [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
   for (const server of linked.servers) capProbeBots.set(server, (await ok(server, "POST", "/api/bots", { name: "Cap probe" })).bot.id);
 }, 120_000);

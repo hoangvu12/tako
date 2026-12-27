@@ -22,7 +22,7 @@ it("a bot with no key anywhere reads a PDF of its own conversation with read_fil
   };
   const give = async (botName: string, path: string) => {
     const { bot } = (await api("POST", "/api/bots", { name: botName })).body;
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: `Read this.\n\n<attached-file path="${path}" name="invoice.pdf" />` })).status).toBe(202);
     return bot as { id: string };
   };

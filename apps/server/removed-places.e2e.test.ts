@@ -1,46 +1,26 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
 import { launchRestartableServer } from "./testing/restartable-server.ts";
 import { agentsEnv, type McpMount } from "./testing/mounted-mcp.ts";
 
-type Bot = { id: string; threadId: string; computer?: string; tasks: Array<{ threadId: string; surface?: string }> };
-type Line = { kind?: string; tool?: { name: string } };
+type Bot = { id: string; threadId: string; tasks: Array<{ threadId: string; surface?: string }> };
 
 const send = async (url: string, method: string, path: string, body?: unknown) => {
   const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: response.status, body: await response.json() as any };
 };
 
-it("reads a bot saved on a place instead of a computer as free to use all, with one line in the chat where that place is gone", async () => {
+it("takes a chat off the built-in browser, which this version doesn't include, when the server starts", async () => {
   const server = await launchRestartableServer();
   try {
-    const make = async (name: string) => (await send(server.url, "POST", "/api/bots", { name })).body.bot as Bot;
-    const [browser, local] = [await make("Surfer"), await make("Homebody")];
-    const savedPlace: Record<string, string> = { [browser.id]: "browser", [local.id]: "local" };
-    expect((await send(server.url, "PATCH", `/api/bots/${local.id}/tasks/${local.threadId}`, { surface: "browser" })).status).toBe(200);
-
-    await server.stop();
-    const botsFile = join(server.dataDir, "bots.json");
-    const saved = JSON.parse(readFileSync(botsFile, "utf8")) as Bot[];
-    writeFileSync(botsFile, JSON.stringify(saved.map((bot) => ({ ...bot, computer: savedPlace[bot.id] ?? bot.computer }))));
-    await server.start();
-
-    const bots = (await send(server.url, "GET", "/api/bots?messages=0")).body.bots as Bot[];
-    const after = (bot: Bot) => bots.find((one) => one.id === bot.id)!;
-    expect(after(browser)).not.toHaveProperty("computer");
-    expect(after(local)).not.toHaveProperty("computer");
-    expect(after(local).tasks.find((task) => task.threadId === local.threadId)).not.toHaveProperty("surface");
-    const notes = async (bot: Bot) => ((await send(server.url, "GET", `/api/threads/${bot.threadId}/messages`)).body.messages as Line[])
-      .filter((line) => line.kind === "activity" && line.tool?.name.startsWith("This bot worked ")).map((line) => line.tool!.name);
-    expect(await notes(browser)).toEqual(["This bot worked in the built-in browser, which this version of Tako doesn't include, so it's now set to “All computers”."]);
-    expect(await notes(local)).toEqual([]);
-
+    const bot = (await send(server.url, "POST", "/api/bots", { name: "Homebody" })).body.bot as Bot;
+    expect((await send(server.url, "PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
     await server.stop();
     await server.start();
-    expect(await notes(browser), "said once, not at every start").toHaveLength(1);
+    const after = ((await send(server.url, "GET", "/api/bots?messages=0")).body.bots as Bot[]).find((one) => one.id === bot.id)!;
+    expect(after.tasks.find((task) => task.threadId === bot.threadId)).not.toHaveProperty("surface");
   } finally {
     await server.close();
   }

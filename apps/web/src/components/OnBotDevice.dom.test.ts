@@ -11,7 +11,6 @@ import { closeConnectApps } from "./connect-apps/open";
 import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
-import { ComputerTab } from "./bot-panel/ComputerTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -61,12 +60,6 @@ describe("the screens of a bot on another device", () => {
     const menu = document.querySelector("[data-model-picker-content]")!;
     expect(menu.textContent).toContain("ledger-model");
     expect(menu.textContent).not.toContain("desk-model");
-  });
-
-  it("names the one computer a bot may use, which only its own device is connected to", async () => {
-    const limited: Bot = { ...juniper, computer: "0123456789ab" };
-    const host = await show(limited, createElement(ComputerTab, { bot: limited }), { bots: [limited] });
-    expect(host.querySelector("[data-panel-row=use-computer]")!.textContent).toContain("Render box");
   });
 
   it("offline, names the device, turns its settings off and leaves that device alone", async () => {

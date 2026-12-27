@@ -122,7 +122,7 @@ describe("bot patch queue", () => {
     });
   });
 
-  it("flush waits for the PATCH and returns the server-authoritative computer selection", async () => {
+  it("flush waits for the PATCH and returns the server-authoritative cloud backend", async () => {
     const request = deferredBot();
     const send = vi.fn(async () => request.promise);
     const queue = createBotPatchQueue({
@@ -132,7 +132,7 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { computer: "off", cloudBackend: "vps" }, bot());
+    queue.enqueue("bot-1", { cloudBackend: "vps" }, bot());
     const flushed = queue.flush("bot-1");
     let settled = false;
     void flushed.then(() => { settled = true; });
@@ -141,8 +141,8 @@ describe("bot patch queue", () => {
     expect(send).toHaveBeenCalledOnce();
     expect(settled).toBe(false);
 
-    request.resolve(bot({ computer: "off", cloudBackend: "vps" }));
-    await expect(flushed).resolves.toMatchObject({ computer: "off", cloudBackend: "vps" });
+    request.resolve(bot({ cloudBackend: "vps" }));
+    await expect(flushed).resolves.toMatchObject({ cloudBackend: "vps" });
   });
 
   it("coalesces upload then remove so an older avatar can never resurrect", async () => {
@@ -153,7 +153,6 @@ describe("bot patch queue", () => {
         sent.push(patch);
         return bot({
           ...patch,
-          computer: patch.computer ?? undefined,
           connectorTools: patch.connectorTools ?? undefined,
           connectorScopes: patch.connectorScopes ?? undefined,
           fallback: patch.fallback ?? undefined,
@@ -350,28 +349,6 @@ describe("bot patch queue", () => {
     await vi.advanceTimersByTimeAsync(400);
     await queue.flush("bot-1");
     expect(sent).toEqual([{ mainThreadChoice: "thread-2" }]);
-  });
-
-  it("sends null to allow all computers but normalizes it to an absent state field", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const overlays: BotUpdatePatch[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue("bot-1", { computer: null }, bot({ computer: "off" }));
-    expect(queue.overlayFor("bot-1")).toEqual({ computer: undefined });
-    await vi.advanceTimersByTimeAsync(400);
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([{ computer: null }]);
-    expect(overlays).toEqual([{ computer: undefined }]);
   });
 
   it("sends null to drop a grants record but keeps bot state on the legacy boolean", async () => {

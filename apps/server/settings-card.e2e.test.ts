@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { request } from "node:http";
@@ -17,7 +16,6 @@ const mountSchema = z.object({ mcpConfig: z.object({ mcpServers: z.object({
 
 type Card = { title: string; subtitle: string; requestId: string; answered?: string; undone?: boolean; settingsChange?: SettingsChange };
 
-const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
 const dumps = mkdtempSync(join(tmpdir(), "settings-card-"));
 let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
 let connection: McpConnection;
@@ -144,69 +142,13 @@ it("changes its own model while it works, and Undo puts back the bot's and the o
   expect(await models()).toEqual(before);
 }, 60_000);
 
-it("waits for the person before it allows itself more computers, with Full access too", async () => {
-  const mayUse = async (computer: string | null) => { await api("PATCH", `/api/bots/${bot.id}`, { computer }); return (to: string | null) => act({ action: "bot.set-computer", input: { id: bot.id, computer: to } }); };
-  const { devices: [device] } = await api<{ devices: Array<{ id: string; name: string }> }>("GET", "/api/devices");
+it("changes a setting and undoes it again without a card, with Full access", async () => {
   await mode("full");
-
-  for (const [from, to, inWords] of [["off", device!.id, `Off → ${device!.name}`], ["off", null, "Off → All computers"], [device!.id, null, `${device!.name} → All computers`]] as const) {
-    const change = (await mayUse(from))(to), card = await asked();
-    expect(card.title).toBe("Change computer use");
-    expect(card.subtitle).toContain(`Use computer: ${inWords}`);
-    await answer(card, "deny");
-    expect(await change).toContain("did not allow this");
-    expect((await ofBot()).computer).toBe(from);
-  }
-
-  expect(await (await mayUse(device!.id))("off")).toContain("Off");
-  expect(await (await mayUse(null))(device!.id)).toContain(device!.name);
-  expect((await ofBot()).computer).toBe(device!.id);
-  expect(await openCard()).toBeUndefined();
-
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
-  await mode("supervised");
-}, 60_000);
-
-it("waits for the person before it undoes a limit on its computers, with Full access too, and for no other undo", async () => {
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, composio: true });
-  await mode("full");
-  const undoes = (card: Card) => act({ action: "thread.undo", input: { id: bot.threadId, requestId: card.requestId } });
   await act(appsOff());
-  expect(await undoes((await cards()).at(-1)!)).toContain("done");
+  expect((await ofBot()).composio).toBe(false);
+  expect(await act({ action: "thread.undo", input: { id: bot.threadId, requestId: (await cards()).at(-1)!.requestId } })).toContain("done");
   expect((await ofBot()).composio).toBe(true);
-
-  await act({ action: "bot.set-computer", input: { id: bot.id, computer: "off" } });
-  const limited = (await cards()).at(-1)!;
-  const refusedUndo = undoes(limited);
-  await answer(await asked(), "deny");
-  expect(await refusedUndo).toContain("did not allow this");
-  expect((await ofBot()).computer).toBe("off");
-
-  const fromACommand = await send("POST", `/api/threads/${bot.threadId}/undo`, { requestId: limited.requestId }, false);
-  expect([fromACommand.status, await fromACommand.text()]).toEqual([409, expect.stringContaining("Only the person lets a bot use more computers")]);
-  expect((await ofBot()).computer).toBe("off");
-
-  const allowed = undoes(limited);
-  await answer(await asked(), "allow");
-  expect(await allowed).toContain("done");
-  expect(await ofBot()).not.toHaveProperty("computer");
-  await mode("supervised");
-}, 60_000);
-
-it("gives a bot it makes no more computers than it may use itself", async () => {
-  const { computer: box } = await api<{ computer: { id: string } }>("POST", "/api/computers", { name: "Studio box", address: "tako@127.0.0.1:1", secret: BOX_KEY });
-  const computerOfOneItMakes = async (name: string) => {
-    expect(await act({ action: "bot.create", input: { name } })).toContain("done");
-    return (await api<{ bots: Array<{ name: string; computer?: string }> }>("GET", "/api/bots?messages=0")).bots.find((made) => made.name === name)!.computer;
-  };
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
-  await mode("full");
-  expect(await computerOfOneItMakes("Made on Off")).toBe("off");
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: box.id });
-  expect(await computerOfOneItMakes("Made on one box")).toBe(box.id);
-  await api("DELETE", `/api/computers/${box.id}`);
-  expect(await computerOfOneItMakes("Made after the box is gone")).toBe("off");
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
+  expect(await openCard()).toBeUndefined();
   await mode("supervised");
 }, 60_000);
 

@@ -266,7 +266,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "masc
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
   modelSelection: ModelSelection;
-  computer?: string;
   cloudBackend?: CloudBackend;
   autoStartVps?: boolean;
   vpsAlias?: string;
@@ -1328,14 +1327,11 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const next = action.patch.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.botId) } : animated;
       const {
         keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
-        computer,
         connectorTools,
         connectorScopes, peers, fallback,
         ...rest
       } = action.patch;
       const botPatch: Partial<Bot> = { ...rest, ...(peers !== undefined && { peers: peers ?? undefined }), ...(fallback !== undefined && { fallback: fallback ?? undefined }), ...(typeof mainThreadChoice === "string" && { mainThreadId: mainThreadChoice }) };
-      if (computer === null) botPatch.computer = undefined;
-      else if (computer !== undefined) botPatch.computer = computer;
       if (connectorTools === null) botPatch.connectorTools = undefined;
       else if (connectorTools !== undefined) botPatch.connectorTools = connectorTools;
       if (connectorScopes === null) botPatch.connectorScopes = undefined;

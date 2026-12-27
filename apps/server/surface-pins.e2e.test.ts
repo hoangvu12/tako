@@ -165,38 +165,7 @@ describe("surface pin provenance against the real server", () => {
     await stop();
   });
 
-  it("sweeps only conflicting auto pins when the bot is limited to one computer, and nothing when it may use all again", async () => {
-    await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Sweep Bot" });
-    const [autoMismatch, personMismatch, autoMatch] = (await Promise.all([
-      apiOk("POST", `/api/bots/${bot.id}/tasks`, {}),
-      apiOk("POST", `/api/bots/${bot.id}/tasks`, {}),
-      apiOk("POST", `/api/bots/${bot.id}/tasks`, {}),
-    ])).map(({ task }) => task);
-    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${personMismatch.threadId}`, { surface: "cloud" });
-    await stop();
-    editSavedBot(bot.id, saved => {
-      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMismatch.threadId), { surface: "cloud", surfaceSource: "auto" });
-      Object.assign(saved.tasks.find((task: any) => task.threadId === autoMatch.threadId), { surface: "local", surfaceSource: "auto" });
-    });
-    await start();
-    expect(output).not.toContain("auto-pinned");
-    expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBe("cloud");
-    const { devices } = await apiOk("GET", "/api/devices");
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: devices.find((device: any) => device.self).id });
-    expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBeUndefined();
-    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "user" });
-    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("local");
-    const inTheApp = await fetch(`${base}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" }, body: JSON.stringify({ computer: null }) });
-    expect(inTheApp.status).toBe(200);
-    expect(savedTask(bot.id, personMismatch.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "user" });
-    expect(savedTask(bot.id, autoMatch.threadId)?.surface).toBe("local");
-    expect(savedTask(bot.id, autoMismatch.threadId)?.surface).toBeUndefined();
-    await apiOk("DELETE", `/api/bots/${bot.id}`);
-    await stop();
-  });
-
-  it("preserves pre-provenance user pins at boot and after the bot's computers change", async () => {
+  it("preserves pre-provenance user pins at boot", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Repair Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -208,42 +177,15 @@ describe("surface pin provenance against the real server", () => {
       delete target.surfaceSource;
     });
     await start();
-    expect(output).not.toContain("auto-pinned thread");
     expect(savedTask(bot.id, task.threadId)?.surface).toBe("local");
     expect(savedTask(bot.id, task.threadId)?.surfaceSource).toBeUndefined();
     const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
     expect(place.surface).toBe("local");
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
-    expect(savedTask(bot.id, task.threadId)?.surface).toBe("local");
-    await stop();
-    await start();
-    expect(output).not.toContain("auto-pinned thread");
-    expect(savedTask(bot.id, task.threadId)?.surface).toBe("local");
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
   });
 
-  it("moves a thread at boot, once, off the computer its bot picked and may no longer use", async () => {
-    await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Incident Bot" });
-    const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
-    await apiOk("PATCH", `/api/bots/${bot.id}/tasks/${task.threadId}`, { surface: "local" });
-    await stop();
-    editSavedBot(bot.id, saved => {
-      saved.computer = "off";
-      saved.tasks.find((entry: any) => entry.threadId === task.threadId).surfaceSource = "auto";
-    });
-    await start();
-    expect(output.match(/auto-pinned thread/g)).toHaveLength(1);
-    await stop();
-    await start();
-    expect(output).not.toContain("auto-pinned thread");
-    expect(savedTask(bot.id, task.threadId)?.surface).toBeUndefined();
-    await apiOk("DELETE", `/api/bots/${bot.id}`);
-    await stop();
-  });
-
-  it("records future auto pins and clears them when the bot is set to Off", async () => {
+  it("records an auto pin and keeps it over a restart", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "New Auto Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -262,20 +204,12 @@ describe("surface pin provenance against the real server", () => {
     await stop();
     await start();
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "cloud", surfaceSource: "auto" });
-    await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
-    expect(savedTask(bot.id, task.threadId)?.surface).toBeUndefined();
-    expect(savedTask(bot.id, task.threadId)?.surfaceSource).toBeUndefined();
-    resetTurn();
-    await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Continue without a computer.", threadId: task.threadId });
-    expect(mountedComputer(await dump())).toBeUndefined();
-    writeFileSync(finishFile, "finish");
-    await idle(bot.id, task.threadId);
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await noBox();
     await stop();
   });
 
-  it("keeps a person's pin when an old saved place is read as all computers", async () => {
+  it("keeps a person's pin when the bot's old saved computer choice is dropped", async () => {
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Person Pin Bot" });
     const { task } = await apiOk("POST", `/api/bots/${bot.id}/tasks`, {});
@@ -283,7 +217,6 @@ describe("surface pin provenance against the real server", () => {
     await stop();
     editSavedBot(bot.id, saved => { saved.computer = "cloud"; });
     await start();
-    expect(output).not.toContain("auto-pinned thread");
     expect(savedTask(bot.id, task.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     const place = await apiOk("GET", `/api/bots/${bot.id}/computer?threadId=${task.threadId}`);
     expect(place.surface).toBe("local");

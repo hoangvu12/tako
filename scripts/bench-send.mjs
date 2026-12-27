@@ -26,7 +26,7 @@ try {
   const { bots } = await api("GET", "/api/bots?messages=0");
   const bot = bots.find((candidate) => candidate.id === created.bot.id);
   if (!bot?.threadId) throw new Error("fixture bot has no thread");
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false });
+  await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
   preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__send-benchmark.html", title: "Isolated send benchmark", logLevel: "error" });
   env = sessionEnv({ home: fixture.info.dataDir, session: `sb-${fixture.info.pid}`, chrome: tools.chrome });
   const browser = (args, timeout) => agentBrowser(tools.binary, env, args, timeout);

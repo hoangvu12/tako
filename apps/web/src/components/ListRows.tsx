@@ -111,8 +111,8 @@ export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNo
 
 export const rowEndCls = "ms-auto flex min-w-0 max-w-full items-center justify-end gap-x-[var(--row-gap,8px)] gap-y-2 empty:hidden max-sm:flex-wrap";
 
-export function RowMark({ children }: { children: ReactNode }) {
-  return <span className="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">{children}</span>;
+export function RowMark({ narrow = false, children }: { narrow?: boolean; children: ReactNode }) {
+  return <span className={cn("flex shrink-0 items-center justify-center", narrow ? "size-4" : "size-6")} aria-hidden="true">{children}</span>;
 }
 
 export function RowIcon({ icon: Icon }: { icon: GlyphIcon }) {

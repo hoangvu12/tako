@@ -7,10 +7,10 @@ const bots = [
   { id: "ada", name: "Ada" },
   { id: "ben", name: "Ben" },
   { id: "cy", name: "Cy" },
-  { id: "dee", name: "Dee", computer: "0123456789ab" },
+  { id: "dee", name: "Dee" },
   { id: "eve", name: "Eve", hidden: true },
   { id: "fay", name: "Fay" },
-  { id: "gus", name: "Gus", computer: "off" as const },
+  { id: "gus", name: "Gus" },
 ];
 describe("map computers", () => {
   it("lists each bot's own cloud computer, never a hidden bot's", () => {
@@ -19,7 +19,6 @@ describe("map computers", () => {
     expect(nodes).toEqual([
       { id: "ada", name: "Ada", state: "idle" },
       { id: "cy", name: "Cy", state: "idle" },
-      { id: "dee", name: "Dee", state: "off" },
       { id: "gus", name: "Gus", state: "asleep" },
     ]);
   });
@@ -46,7 +45,7 @@ describe("GET /api/computers/frames", () => {
     return { out, body };
   };
 
-  it("lists computers without inspecting containers when no VPS is connected", async () => {
+  it("lists no computers, and inspects no containers, when no VPS is connected", async () => {
     let lists = 0;
     const frames = createComputerFrames({
       listMachines: async () => { lists += 1; return []; },
@@ -61,7 +60,7 @@ describe("GET /api/computers/frames", () => {
     expect((await request(handler, "/api/other")).out).toBe(PASS);
     const { body } = await request(handler);
     expect(body.configured).toBe(false);
-    expect(body.computers.map((computer: { id: string }) => computer.id)).toEqual(["dee"]);
+    expect(body.computers).toEqual([]);
     expect(lists).toBe(0);
     expect(frames.watching()).toBe(false);
   });

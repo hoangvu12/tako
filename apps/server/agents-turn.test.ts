@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { agentsMcp } from "./drivers/agents-mcp.ts";
-import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
+import { agentsServerEnv, computerPickRefusal, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: true, voiceNotes: true, x: true, research: true };
 const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, host: HOST };
@@ -56,12 +56,6 @@ describe("one conversation's agents tools", () => {
     expect(await names({ ...CHAT, host: { ...HOST, x: false } })).toEqual([]);
     expect(await names({ ...CHAT, bot: { ...CHAT.bot, xResearch: false } })).toEqual([]);
   });
-
-  it("leaves select_computer out only where the conversation can never pick a computer", async () => {
-    const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
-    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);
-    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f" } })).toBe(true);
-  });
 });
 
 describe("what a turn that may not use a listed tool is told", () => {
@@ -84,6 +78,5 @@ describe("what a turn that may not use a listed tool is told", () => {
     expect(computerPickRefusal("handoff")).toBe("Picking a computer works only on a person's own message. This turn is a teammate's hand-off, so carry on with the computer already in use.");
     expect(computerPickRefusal("continuation")).toBe("Picking a computer works only on a person's own message. This turn continues earlier work, so carry on with the computer already in use.");
     expect(computerPickRefusal(undefined)).toMatch(/^Picking a computer works only once per request, on a person's own message\. Carry on with/);
-    expect(COMPUTER_OFF_REFUSAL).toMatch(/"Use computer" setting is Off/);
   });
 });

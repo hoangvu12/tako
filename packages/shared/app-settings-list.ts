@@ -70,7 +70,6 @@ export const BOT_SETTINGS = {
   toolScope: { label: "botAccess.tools.title", shows: "long", whenUnset: null, alwaysAsks: true },
   mcpServers: { label: "settings.advanced.apps.mcp", shows: "long", whenUnset: null, alwaysAsks: true },
   mcpServersOff: { label: "botPanel.sheet.serverOffHere", shows: "long", whenUnset: null, alwaysAsks: true },
-  computer: { label: "botPanel.useComputer", inTitle: "botPanel.useComputer.inTitle", shows: { off: "place.off" }, whenUnset: null, emptyLabel: "botPanel.useComputer.all", alwaysAsks: true },
   autoStartVps: { label: "botAccess.cloud.startVps", shows: "switch", whenUnset: true },
   cwd: { label: "botPanel.page.folder", shows: "text", whenUnset: null, emptyLabel: "botPanel.ui.botAccessFolderPrivate", alwaysAsks: true },
   section: { label: "botPanel.page.team", shows: "text", whenUnset: null, emptyLabel: "sidebar.grok.unassigned" },
@@ -280,7 +279,7 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
 type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
   | typeof MAIN_BOT_SETTING | typeof CHECK_IN_SETTINGS
   | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
-export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "botPanel.useComputer.removed";
+export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer";
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
 
@@ -304,6 +303,6 @@ export function appSetting(id: string): AppSetting | undefined {
 }
 
 export const SETTING_LABELS: ReadonlySet<string> = new Set([
-  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "botPanel.useComputer.removed",
+  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer",
   ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.inTitle ? [entry.inTitle] : []), ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
 ]);

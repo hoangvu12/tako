@@ -68,7 +68,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start",
   createdAt: "there from the start",
   learningsUnseen: "not a setting",
-  soul: "named by itself", engineSkills: "on unless turned off", skillsOff: "not a setting", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
+  soul: "named by itself", engineSkills: "on unless turned off", skillsOff: "not a setting", playbooks: "named by itself", cwd: "named by itself",
   browserProfile: "named by itself",
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",

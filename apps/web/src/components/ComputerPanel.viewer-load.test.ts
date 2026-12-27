@@ -3,7 +3,7 @@ import { Component, createElement, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import { DESKTOP, engine, makeBot, PINNED_TO_CLOUD } from "@/testing/computer-panel";
 import type { AppState } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
@@ -24,7 +24,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
-const bot = makeBot({ id: "bot", busy: false, computer: "0a1b2c3d4e5f" });
+const bot = makeBot({ id: "bot", busy: false, tasks: PINNED_TO_CLOUD });
 
 class Catch extends Component<{ children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown };

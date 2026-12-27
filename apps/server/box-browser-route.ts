@@ -11,7 +11,3 @@ export function browserCallComputerResource(input: { mountedResource?: string; o
   const route = boxBrowserRoute({ mountedForTurn: Boolean(input.mountedResource), inTurn: true, ownCloudBox: input.ownCloudBox, sharedComputer: input.sharedComputer });
   return route === "mounted" ? input.mountedResource : route === "own-box" ? input.ownBoxResource : undefined;
 }
-
-export function ownBoxBrowser(computer: string | undefined, autoInBox: () => boolean): boolean {
-  return computer === "cloud" || (computer === undefined && autoInBox());
-}

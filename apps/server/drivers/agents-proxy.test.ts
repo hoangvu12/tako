@@ -152,7 +152,7 @@ function startProxy(env: Record<string, string>): Rpc {
   return connection.request;
 }
 
-const CHIEF = { TAKO_SKILL_AUTHORING_ENABLED: "1", TAKO_CHIEF_OF_STAFF: "1", TAKO_COMPUTER_SELECTION: "1" };
+const CHIEF = { TAKO_SKILL_AUTHORING_ENABLED: "1", TAKO_CHIEF_OF_STAFF: "1" };
 let rpc: Rpc;
 const callTool = (name: string, args: unknown) => rpc("tools/call", { name, arguments: args });
 
@@ -1629,7 +1629,7 @@ describe("tool bridge", () => {
 
   beforeAll(async () => {
     chief = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "1" });
-    plain = startProxy({ TAKO_COMPUTER_SELECTION: "1", TAKO_AGENTS_TOOL_BRIDGE: "1" });
+    plain = startProxy({ TAKO_AGENTS_TOOL_BRIDGE: "1" });
     off = startProxy({ ...CHIEF, TAKO_AGENTS_TOOL_BRIDGE: "0" });
     for (const proxy of [chief, plain, off]) {
       expect((await proxy("initialize", { protocolVersion: "2024-11-05" })).result.serverInfo.name).toBe("tako-agents");

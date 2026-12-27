@@ -12,7 +12,7 @@ const CLEARED_BY: Record<OptionalField, ClearedBy> = {
   learningsUnseen: "any row",
 
   soul: "full record", soulDrift: "full record", projects: "full record",
-  toolScope: "full record", computer: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",
+  toolScope: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",
   peers: "full record",
   speakReplies: "full record", replyStyle: "full record", voice: "full record", voices: "full record", voiceSpeed: "full record", voiceLanguage: "full record", voiceNotes: "full record",
   xResearch: "full record", memoryEnabled: "full record", readsOtherChats: "full record",

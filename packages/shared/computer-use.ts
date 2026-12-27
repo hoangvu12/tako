@@ -1,4 +1,4 @@
-/** What the person decided about one bot on one of their own computers; kept on that computer. */
+/** What the person decided about bots on one of their own computers, the same for every bot; kept on that computer. */
 export const COMPUTER_MAY = ["ask", "always", "never"] as const;
 export type ComputerMay = (typeof COMPUTER_MAY)[number];
 
@@ -13,13 +13,14 @@ export type ComputerUnavailable = "offline" | "no-app" | "locked" | "unsupported
 export const COMPUTER_STOPS = ["pressed", "used", "locked", "asleep", "app-closed", "failed"] as const;
 export type ComputerStop = (typeof COMPUTER_STOPS)[number];
 
-/** `GET /api/computer-use/:deviceId`. A bot that isn't listed is asked about. */
+/** `GET /api/computer-use/:deviceId`. `no-app`, `locked` and `unsupported` only rule out the screen: commands and
+ * files still work there. `may` is null while the computer can't be asked. */
 export interface ComputerUseView {
   unavailable: ComputerUnavailable | null;
-  bots: { botId: string; may: ComputerMay }[];
+  may: ComputerMay | null;
 }
 
-/** `PUT /api/computer-use/:deviceId/bots/:botId`, answered with the new `ComputerUseView`. */
+/** `PUT /api/computer-use/:deviceId`, answered with the new `ComputerUseView`. */
 export interface ComputerMayChange {
   may: ComputerMay;
 }

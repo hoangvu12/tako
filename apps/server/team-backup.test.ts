@@ -154,7 +154,7 @@ describe("importing a team backup an older version saved", () => {
     expect(readFileSync(soulFile(importedChief.id), "utf8")).toBe(SOUL);
     // one Chief per workspace (5199eb9df): Ava stays it, and no imported bot takes the role from her
     expect(importedChief).toMatchObject({ section: "Engineering 2", chiefOfStaff: false, description: "Full instructions\n".repeat(400), composio: false, resumeCursors: {}, playbooks: [PLAYBOOK] });
-    expect([importedChief.computer, importedChief.browser], "it may use computers like a new bot").toEqual([undefined, undefined]);
+    expect(importedChief.browser, "it may browse like a new bot").toBeUndefined();
     expect(result.bots.find((bot) => bot.name === "Ava 2")).toMatchObject({ section: "Operations 2", chiefOfStaff: false });
     expect(store.bots.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([otherChief.id]);
     expect(new Store(selection).bots.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([otherChief.id]);
@@ -272,7 +272,7 @@ describe("importing a team backup an older version saved", () => {
     const { store, routines, chief } = fixture();
     const backup = file();
     const source = backup.bots[0]!;
-    Object.assign(source, { id: chief.id, threadId: chief.threadId, cwd: "/tmp", composio: true, browser: true, computer: "off", resumeCursors: { fixture: "secret-session" } });
+    Object.assign(source, { id: chief.id, threadId: chief.threadId, cwd: "/tmp", composio: true, browser: true, resumeCursors: { fixture: "secret-session" } });
     Object.assign(source.tasks[0].messages[0], { kind: "options", queued: true, card: { requestId: "live-approval" }, attachments: [{ path: "/etc/passwd" }] });
     const imported = importTeamBackup(store, routines, backup, selection()).bots.find((bot) => bot.name === "Mira 2")!;
     expect(imported.id).not.toBe(chief.id);

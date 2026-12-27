@@ -60,12 +60,19 @@ export interface DeviceLink {
 export const onlineNow = (devices: readonly WireDevice[]) =>
   `Online now: ${devices.filter((one) => one.online).map((one) => one.self ? `${one.name} (this device)` : one.name).join(", ")}.`;
 
+export function deviceNamed(devices: readonly WireDevice[], wanted: string): WireDevice | undefined {
+  const key = wanted.trim(), byId = devices.find((one) => one.id === key);
+  if (byId) return byId;
+  const [first, ...others] = devices.filter((one) => one.name.trim().toLowerCase() === key.toLowerCase());
+  if (!others.length) return first;
+  const which = [first!, ...others].map((one) => `${one.id} (${one.self ? "this device" : one.online ? "online" : offlineState(one)})`).join(", ");
+  throw new DeviceLinkError(409, `The person has ${others.length + 1} computers named "${first!.name}". Ask them which one they mean, then give its id instead of the name: ${which}.`);
+}
+
 export function onlineDevice(link: Pick<DeviceLink, "devices">, wanted: string) {
-  const devices = link.devices();
-  const key = wanted.trim();
-  const device = devices.find((one) => one.id === key) ?? devices.find((one) => one.name.trim().toLowerCase() === key.toLowerCase());
+  const devices = link.devices(), device = deviceNamed(devices, wanted);
   const online = onlineNow(devices);
-  if (!device) return new DeviceLinkError(404, `No device is named "${key}". ${online}`);
+  if (!device) return new DeviceLinkError(404, `No device is named "${wanted.trim()}". ${online}`);
   if (!device.online) return new DeviceLinkError(503, `${whyNotOnline(device)} ${online}`);
   return device;
 }

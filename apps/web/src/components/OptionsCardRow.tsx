@@ -16,7 +16,7 @@ export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   const applied: boolean = showsSettledChange(card);
   if (card.stopped || applied) return false;
   if (isQuestionCard(card)) return !card.expired && (card.answered === "answer" || card.dismissed === true || Boolean(card.answeredText));
-  return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true || (card.answered === "deny" && isProposal(card)));
+  return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true || card.computer?.setToNever === true || (card.answered === "deny" && isProposal(card)));
 }
 
 export function settledCardGoes(m: Message): boolean {

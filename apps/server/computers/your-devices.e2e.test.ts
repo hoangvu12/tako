@@ -7,25 +7,23 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
-import type { ComputerStop } from "../../../packages/shared/computer-use.ts";
+import type { ComputerMay, ComputerStop } from "../../../packages/shared/computer-use.ts";
 import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
 import { COMPUTER_PURCHASE_REFUSAL } from "../purchase-gate.ts";
+import { checkerSaysYes } from "../testing/checker-says-yes.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { startFakeOpenAIProvider, sseText } from "../testing/fake-openai-provider.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../testing/linked-servers.ts";
 import { askMountedComputer } from "../testing/mounted-computer.ts";
-import { agentsEnv, connectMcp } from "../testing/mounted-mcp.ts";
+import { agentsEnv } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
 import { openSse } from "../testing/sse.ts";
-import { YOUR_COMPUTER_TOOL } from "../../../packages/shared/your-computer.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
 const CLICK = { name: "desktop_act", arguments: { command: "click", ref_id: "@s1:e1" } };
 const WAIT = { name: "desktop_observe", arguments: { command: "wait" } };
 const SYSTEM = { win32: "Windows", darwin: "macOS", linux: "Linux" }[process.platform as string];
-const CONTINUED = "The person let you use a computer";
 const STILL_ASKING = "The person hasn't answered yet whether you may use this computer, so nothing ran. The question is in front of them. Call again to keep waiting.";
 const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
@@ -81,9 +79,35 @@ async function threadOnDesk(bot: Bot, message: string): Promise<{ mounted: Recor
   return { mounted, end: async () => { expect((await api(desk, "POST", `bots/${TAKO_BOT_ID}/interrupt`, { threadId: body.threadId })).status).toBeLessThan(300); } };
 }
 const choose = (server: LinkedServer, mounted: Record<string, any>, name: string) => api(server, "POST", "internal/computer/choice", { name }, { authorization: `Bearer ${agentsEnv(mounted.agents).TAKO_COMMS_TOKEN}` });
-const alwaysAllow = async (bot: Bot, ...servers: LinkedServer[]) => {
-  for (const { id } of servers) expect((await api(home, "PUT", `computer-use/${id}/bots/${bot.id}`, { may: "always" }, await signInAsPerson(home.url))).status).toBe(200);
+const setMay = async (may: ComputerMay, ...servers: LinkedServer[]) => {
+  for (const { id } of servers) expect((await api(home, "PUT", `computer-use/${id}`, { may }, await signInAsPerson(home.url))).status).toBe(200);
 };
+const setMode = async (mode: string) => expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
+const NEVER_ON_DESK = 'The person set desktop-d to "Never allow" (Settings > Permissions > Computers), so nothing ran. Don\'t try again while it is set: work on another computer, or ask the person to change it.';
+async function answered(bot: Bot, count: number): Promise<void> {
+  const stepCard = async () => (await threadOf(bot)).map(({ card }) => card).find((card) => card?.requestId && !card.computer && !card.answered && !card.dismissed);
+  await soon(async () => {
+    const card = await stepCard();
+    if (card) await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: card.requestId, behavior: "allow" }, await signInAsPerson(home.url));
+    return answers().length;
+  }).toEqual(count);
+}
+async function withStepsAllowed<Result>(bot: Bot, work: Promise<Result>): Promise<Result> {
+  let over = false;
+  work.then(() => { over = true; }, () => { over = true; });
+  while (!over) {
+    const card = (await threadOf(bot)).map(({ card }) => card).find((card) => card?.requestId && !card.computer && !card.answered && !card.dismissed);
+    if (card) await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: card.requestId, behavior: "allow" }, await signInAsPerson(home.url));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return work;
+}
+const READ = "cat /etc/hostname";
+const startThread = (title: string) => ({ name: "start_thread", server: "agents", input: { device: "desktop-d", title, message: "Look at the photos there" }, for: PRESS });
+const openCards = async (bot: Bot) => (await threadOf(bot)).flatMap(({ card }) => card?.requestId && !card.answered && !card.dismissed ? [card.computer ? "computer" : "step"] : []);
+const runCommand = (mounted: Record<string, any>, command: string) => api(home, "POST", "internal/run-command", { device: "desktop-d", command }, { authorization: `Bearer ${agentsEnv(mounted.agents).TAKO_COMMS_TOKEN}` });
+const mayOn = async (server: LinkedServer) => (await api(home, "GET", `computer-use/${server.id}`, undefined, await signInAsPerson(home.url))).body.may;
+const computerCards = async (bot: Bot) => (await threadOf(bot)).filter(({ card }) => card?.computer).length;
 const turn = async (bot: Bot, text: string): Promise<Computer> => (await mountedFor(bot, text)).computer;
 async function endTurn(bot: Bot): Promise<void> {
   expect((await api(home, "POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
@@ -101,32 +125,30 @@ const threadOf = async (bot: Bot): Promise<WireMessage[]> => (await api(home, "G
 const pick = (computer?: string) => ({ name: "select_computer", server: "agents", input: computer === undefined ? {} : { computer } });
 const click = { name: CLICK.name, server: "computer", input: CLICK.arguments };
 const action = (id: string, input: object) => ({ name: "tako_action", server: "agents", input: { action: id, input } });
-const useComputer = (bot: Bot, computer: string | null) => action("bot.set-computer", { id: bot.id, computer });
+const actionOnDesk = (id: string, input: object) => ({ name: "tako_action", server: "agents", input: { action: id, input, device: "desktop-d" } });
+const livingOnDesk = async (name: string): Promise<Bot> => (await api(desk, "POST", "bots", { name, greeting: false })).body.bot;
+async function workFileOf(resident: Bot): Promise<string> {
+  const folder = join((await api(desk, "GET", "storage/bot-files")).body.folder, resident.id, resident.threadId), file = join(folder, "draft.txt");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(file, "work");
+  return file;
+}
 const runOn = (device: string, command: string) => ({ name: "run_command", server: "agents", input: { device, command } });
 const answerOf = (text: string) => JSON.parse(text.split("\n")[0]!);
-const setComputer = async (bot: Bot, computer: string | null) => api(home, "PATCH", `bots/${bot.id}`, { computer }, await signInAsPerson(home.url));
 const clicks = (server: LinkedServer) => tools(server).filter((tool) => tool === "desktop_click").length;
 const isBusy = async (bot: Bot) => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!.find((task) => task.threadId === bot.threadId)!.busy ?? false;
-const settingOf = async (bot: Bot) => ((await api(home, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.computer;
-async function answerSettings(bot: Bot, behavior: "allow" | "deny"): Promise<void> {
-  const open = async () => (await threadOf(bot)).find(({ card }) => card?.settingsChange && !card.answered)?.card;
-  await soon(async () => Boolean(await open())).toEqual(true);
-  expect((await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: (await open())!.requestId, behavior }, await signInAsPerson(home.url))).status).toBe(200);
-}
-async function allowStep(bot: Bot): Promise<void> {
-  const open = async () => (await threadOf(bot)).find(({ card }) => card?.requestId && card.tool !== YOUR_COMPUTER_TOOL && !card.settingsChange && !card.answered)?.card;
-  await soon(async () => Boolean(await open())).toEqual(true);
-  expect((await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: (await open())!.requestId, behavior: "allow" }, await signInAsPerson(home.url))).status).toBe(200);
-}
 async function scriptedBot(name: string): Promise<Bot> {
   const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
   expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "scripted", model: "claude-sonnet-5" } })).status).toBe(200);
   return bot;
 }
-async function askToCall(bot: Bot, calls: object[]): Promise<void> {
-  writeFileSync(join(scratch, "calls.json"), JSON.stringify(calls));
+const PRESS = "Press the button";
+let timesAsked = 0;
+async function askToCall(bot: Bot, calls: ReadonlyArray<{ for?: string; [field: string]: unknown }>): Promise<void> {
+  const text = `${PRESS} on my desktop, request ${++timesAsked}.`;
+  writeFileSync(join(scratch, "calls.json"), JSON.stringify(calls.map((call) => ({ ...call, for: call.for && call.for !== PRESS ? call.for : text }))));
   rmSync(join(scratch, "results.jsonl"), { force: true });
-  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Press the button on my desktop" })).status).toBe(202);
+  expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
 }
 const answers = () => lines(join(scratch, "results.jsonl")).map(({ ok, content }) => ({ text: content[0].text, failed: !ok }));
 const using = async (bot: Bot) => (await api(home, "GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
@@ -140,10 +162,13 @@ beforeAll(async () => {
     env: { TAKO_SELF_HOSTED: "1", TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts") },
     instances: { claude: {
       driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
+      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish"), ...checkerSaysYes(scratch) },
     }, scripted: {
       driver: "claudeAgent", displayName: "Scripted", config: { cli: join(TESTING, "fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl") },
+      environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl"), ...checkerSaysYes(scratch) },
+    }, failing: {
+      driver: "opencodeGo", displayName: "Fails to start", config: { cli: join(TESTING, "fake-acp-cli.ts") },
+      environment: { FAKE_ACP_MODELS: "fixture/fails", FAKE_ACP_RPC_APPEND_FILE: join(scratch, "failing.jsonl"), FAKE_ACP_RPC_FAILURE_METHOD: "session/new", FAKE_ACP_RPC_FAILURE_FILE: join(scratch, "failure.json"), FAKE_ACP_RPC_FAILURE_GATE: join(scratch, "failure-gate") },
     } },
   });
   [home, desk] = linked.servers as [LinkedServer, LinkedServer];
@@ -162,6 +187,8 @@ const openSessions = () => {
 beforeEach(async () => {
   expect((await api(home, "PATCH", "config", { permissions: { mode: "full" } })).status).toBe(200);
   await soon(openSessions).toEqual(0);
+  await setMode("auto");
+  await setMay("ask", home, desk);
   for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true });
 });
 
@@ -172,7 +199,7 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     await openYourComputerCard(home.url, bot.threadId);
     expect(answers()[0]).toEqual(refused('No computer is picked, so nothing ran. Pick one with select_computer first: "server-a", "desktop-d".'));
     const [listed, picked] = answers().slice(1).map(({ text }) => answerOf(text));
-    const device = { kind: "device", system: SYSTEM, whose: "the person's own, with their apps, files and sign-ins", state: "on", permission: "Tako asks the person before your first action there" };
+    const device = { kind: "device", system: SYSTEM, whose: "the person's own, with their apps, files and sign-ins", state: "on", permission: "Tako asks the person before your first action there in this chat" };
     expect(listed).toMatchObject({ computers: [{ ...device, name: "server-a" }, { ...device, name: "desktop-d" }], chosenComputer: null });
     expect(picked).toMatchObject({ status: "ready", computer: "desktop-d" });
     expect(answers()[2]!.text).toContain("Everything you do on screen happens on desktop-d");
@@ -203,74 +230,26 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
 
   it("asks for a sign-in on the computer it picked during the turn, by that computer's name", async () => {
     const bot = await scriptedBot("Ivo");
-    await alwaysAllow(bot, desk);
+    await setMay("always", desk);
     await askToCall(bot, [pick("desktop-d"), click, { name: "request_sign_in", server: "agents", input: { site: "https://example.com/login", reason: "The invoices are behind it." } }]);
     await soon(async () => (await threadOf(bot)).find(({ kind }) => kind === "signin")?.signIn)
       .toEqual(expect.objectContaining({ site: "example.com", place: "local", computer: { deviceId: desk.id, name: "desktop-d" } }));
     await soon(() => isBusy(bot)).toEqual(false);
   });
 
-  it("can't pick one the person keeps from it, or one nobody has", async () => {
-    const kept = await scriptedBot("Noa");
-    expect((await api(home, "PUT", `computer-use/${desk.id}/bots/${kept.id}`, { may: "never" }, await signInAsPerson(home.url))).status).toBe(200);
-    await askToCall(kept, [pick("desktop-d"), pick("Attic"), click]);
+  it("can't pick one nobody has", async () => {
+    const bot = await scriptedBot("Noa");
+    await askToCall(bot, [pick("Attic"), click]);
     await soon(answers).toEqual([
-      refused("The person doesn't let you use desktop-d, so nothing ran."),
       refused("No computer has that name. The person's computers: server-a, desktop-d."),
       refused('No computer is picked, so nothing ran. Pick one with select_computer first: "server-a", "desktop-d".'),
     ]);
     expect(clicks(desk)).toBe(0);
   });
 
-  it("gets none when it may use no computer", async () => {
-    const { bot } = (await api(home, "POST", "bots", { name: "Oz", greeting: false })).body;
-    expect((await setComputer(bot, "off")).status).toBe(200);
-    const { TAKO_COMMS_TOKEN } = agentsEnv((await mountedFor(bot, "Press the button anyway")).agents);
-    const headers = { authorization: `Bearer ${TAKO_COMMS_TOKEN}` };
-    expect((await api(home, "GET", "internal/computer/choice", undefined, headers)).body).toEqual({ computers: [], chosen: null });
-    expect(await api(home, "POST", "internal/computer/choice", { name: "desktop-d" }, headers))
-      .toEqual({ status: 403, body: { error: expect.stringContaining('"Use computer" setting is Off') } });
-    await endTurn(bot);
-  });
-
-  it.each(["supervised", "full"])("asks for a computer when it has none, and goes on with the request once the person said yes (mode: %s)", async (mode) => {
-    const bot = await scriptedBot(`Off ${mode}`);
-    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    await askToCall(bot, [{ ...useComputer(bot, null), unless: CONTINUED }, { ...pick("desktop-d"), for: CONTINUED }, { ...click, for: CONTINUED }]);
-    await answerSettings(bot, "allow");
-    if (mode === "supervised") await allowStep(bot);
-    await answerYourComputer(home.url, bot.threadId);
-    await soon(() => answers().length).toEqual(3);
-    expect(answers()[0]).toEqual({ text: expect.stringContaining("End this turn now"), failed: false });
-    expect(answers()[2]).toEqual(done);
-    expect(await settingOf(bot)).toBeUndefined();
-    expect((await threadOf(bot)).filter(({ role }) => role === "user")).toHaveLength(1);
-  });
-
-  it.each(["while the card is open", "right after the yes"])("goes on with the request when the person writes %s", async (when) => {
-    const bot = await scriptedBot(`Writes ${when}`), nudge = "And hurry please";
-    await setComputer(bot, "off");
-    const work = [pick("desktop-d"), click];
-    await askToCall(bot, [{ ...useComputer(bot, null), for: "Press the button", unless: CONTINUED },
-      ...work.map((one) => ({ ...one, for: CONTINUED })), ...work.map((one) => ({ ...one, for: nudge, unless: CONTINUED }))]);
-    const writes = async () => { expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: nudge })).status).toBe(202); };
-    if (when === "while the card is open") {
-      await soon(async () => (await threadOf(bot)).some(({ card }) => card?.settingsChange && !card.answered)).toEqual(true);
-      await writes();
-      await answerSettings(bot, "allow");
-    } else {
-      await answerSettings(bot, "allow");
-      await writes();
-    }
-    await answerYourComputer(home.url, bot.threadId);
-    await soon(() => clicks(desk)).toEqual(1);
-    await soon(() => isBusy(bot)).toEqual(false);
-  });
-
   it("ends the script it runs when it picks another computer", async () => {
     const bot = await botOn(desk, "Sol");
-    await alwaysAllow(bot, desk, home);
+    await setMay("always", desk, home);
     const mounted = await mountedFor(bot, "Go through both lists");
     const script = call(mounted.computer, { name: "run_script", arguments: { script: `
       await desktop("click", { ref_id: "@s1:e1" });
@@ -285,187 +264,714 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it.each(["supervised", "full"])("stays without a computer after a no, and its request goes on (mode: %s)", async (mode) => {
-    const bot = await scriptedBot(`No ${mode}`);
-    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    await askToCall(bot, [useComputer(bot, null), pick("desktop-d")]);
-    await answerSettings(bot, "deny");
-    await soon(() => answers().length).toEqual(2);
-    expect(answers().map(({ failed }) => failed)).toEqual([true, true]);
-    await soon(() => isBusy(bot)).toEqual(false);
-    expect([await settingOf(bot), answers().length, asked(desk)]).toEqual(["off", 2, []]);
-  });
 });
 
-describe("a bot limited to one computer", { timeout: 90_000 }, () => {
-  it("works there without a pick, and on no other", async () => {
+describe("the one choice the person made for a computer, the same for every bot", { timeout: 90_000 }, () => {
+  it("on Ask every time, asks with one card in a chat, for the screen and for a command there, and not again in that chat", async () => {
     const bot = await scriptedBot("Uma");
-    expect(await setComputer(bot, crypto.randomUUID())).toMatchObject({ status: 400 });
-    expect((await setComputer(bot, desk.id)).status).toBe(200);
-    await askToCall(bot, [click, pick("server-a"), click]);
+    await askToCall(bot, [runOn("desktop-d", "echo reached"), pick("desktop-d"), click]);
     await answerYourComputer(home.url, bot.threadId);
-    await soon(() => answers().length).toEqual(3);
-    expect(answers()).toEqual([done, refused(expect.stringContaining("The person lets you use only desktop-d")), done]);
-    expect([clicks(desk), clicks(home)]).toEqual([2, 0]);
+    await answered(bot, 3);
+    expect(answers()).toEqual([{ text: expect.stringMatching(/^Ran on desktop-d: exit code 0[^]*reached/), failed: false }, expect.anything(), done]);
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await askToCall(bot, [click]);
+    await answered(bot, 1);
+    expect(answers()).toEqual([done]);
+    expect([await computerCards(bot), clicks(desk)]).toEqual([1, 2]);
   });
 
-  it("waits for the person before it moves itself to another, with Full access too", async () => {
+  it("on Ask every time, a no leaves the computer alone and the next request asks again", async () => {
     const bot = await scriptedBot("Van");
-    expect((await setComputer(bot, desk.id)).status).toBe(200);
-    await askToCall(bot, [useComputer(bot, home.id)]);
-    await answerSettings(bot, "deny");
-    await soon(() => answers().length).toEqual(1);
-    expect(await settingOf(bot)).toBe(desk.id);
+    await askToCall(bot, [pick("desktop-d"), click]);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    await soon(() => answers().length).toEqual(2);
+    expect(answers()[1]).toEqual(refused(expect.stringContaining("so nothing ran")));
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await askToCall(bot, [pick("desktop-d"), click]);
+    await answerYourComputer(home.url, bot.threadId);
+    await answered(bot, 2);
+    expect(answers()[1]).toEqual(done);
+    expect([await computerCards(bot), clicks(desk)]).toEqual([2, 1]);
   });
 
-  it("is held to it from the next call on when the person sets it during a turn", async () => {
-    const { bot } = (await api(home, "POST", "bots", { name: "Wes", greeting: false })).body;
-    const mounted = await mountedFor(bot, "Press the button on one of my computers"), { computer } = mounted;
-    await setComputer(bot, home.id);
-    expect(await choose(home, mounted, "desktop-d")).toEqual({ status: 403, body: { error: expect.stringContaining("lets you use only server-a") } });
-    expect(await choose(home, mounted, "server-a")).toMatchObject({ status: 200, body: { status: "ready", computer: "server-a" } });
-    await setComputer(bot, desk.id);
-    expect(await call(computer, CLICK)).toEqual(refused(expect.stringContaining("lets you use only desktop-d")));
-    await setComputer(bot, "off");
-    expect(await call(computer, CLICK)).toEqual(refused(expect.stringContaining('switched "Use computer" off')));
-    expect([asked(home), asked(desk)]).toEqual([[], []]);
+  it.each(["supervised", "auto", "full"])("on Ask every time, asks before a command that only reads and before a thread starts there, except with Full access (mode: %s)", async (mode) => {
+    const cards = mode === "full" ? 0 : 1;
+    for (const [name, step, result] of [[`Reads ${mode}`, runOn("desktop-d", READ), /^Ran on desktop-d: exit code 0/], [`Starts ${mode}`, startThread(`Photos ${mode}`), /\[thread id: [\w-]+\]/]] as const) {
+      const bot = await scriptedBot(name);
+      await setMode(mode);
+      await askToCall(bot, [step]);
+      if (cards) {
+        await openYourComputerCard(home.url, bot.threadId);
+        expect(answers()).toEqual([]);
+        await answerYourComputer(home.url, bot.threadId);
+      }
+      await answered(bot, 1);
+      expect(answers()[0]).toEqual({ text: expect.stringMatching(result), failed: false });
+      expect(await computerCards(bot)).toBe(cards);
+      await soon(() => isBusy(bot)).toEqual(false);
+    }
+  });
+
+  it("on Ask every time in Supervised, asks about the computer first and about the press only after the yes", async () => {
+    const bot = await scriptedBot("Presses");
+    const before = clicks(desk);
+    await setMode("supervised");
+    await askToCall(bot, [pick("desktop-d"), click]);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect([await openCards(bot), answers().length, clicks(desk) - before]).toEqual([["computer"], 1, 0]);
+
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => openCards(bot)).toEqual(["step"]);
+    await answered(bot, 2);
+    expect([answers()[1], clicks(desk) - before]).toEqual([done, 1]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it.each([["a command", runOn("desktop-d", READ)], ["a thread start", startThread("Late photos")]] as const)("holds %s that waited for its own yes to a Never allow set in the meantime", async (what, step) => {
+    const bot = await scriptedBot(`Waits for ${what}`);
+    await setMode("supervised");
+    await askToCall(bot, [step]);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => openCards(bot)).toEqual(["step"]);
+    await setMay("never", desk);
+    await answered(bot, 1);
+    expect(answers()[0]).toEqual(refused(expect.stringContaining(NEVER_ON_DESK)));
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("settles a waiting card as refused when the computer is set to Never allow, and that card can't open the computer again", async () => {
+    const bot = await scriptedBot("Nell");
+    await askToCall(bot, [runOn("desktop-d", READ)]);
+    const { requestId } = await openYourComputerCard(home.url, bot.threadId);
+    await setMay("never", desk);
+    await soon(() => answers()).toEqual([refused(NEVER_ON_DESK)]);
+    expect(await openCards(bot)).toEqual([]);
+    for (const always of [true, false]) await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId, behavior: "allow", always }, await signInAsPerson(home.url));
+    expect(await mayOn(desk)).toBe("never");
+  });
+
+  it("settles every waiting card for a computer with a yes when it is set to Always allow", async () => {
+    const [first, second] = [await scriptedBot("Olga"), await botOn(desk, "Otto")];
+    await askToCall(first, [runOn("desktop-d", "echo reached")]);
+    await openYourComputerCard(home.url, first.threadId);
+    const pressed = call(await turn(second, "Press the red button on my computer"), CLICK);
+    await openYourComputerCard(home.url, second.threadId);
+    await setMay("always", desk);
+    await answered(first, 1);
+    expect([answers()[0], await pressed]).toEqual([{ text: expect.stringContaining("reached"), failed: false }, done]);
+    expect([await openCards(first), await openCards(second)]).toEqual([[], []]);
+    await endTurn(second);
+  });
+
+  it("asks once when the screen and a command there both need the yes at the same moment", async () => {
+    const bot = await botOn(desk, "Pat");
+    const mounted = await mountedFor(bot, "Press the button and read the name of my computer");
+    const pressed = call(mounted.computer, CLICK), ran = runCommand(mounted, READ);
+    await openYourComputerCard(home.url, bot.threadId);
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(await computerCards(bot)).toBe(1);
+    await answerYourComputer(home.url, bot.threadId);
+    expect([await pressed, (await withStepsAllowed(bot, ran)).status, await computerCards(bot)]).toEqual([done, 200, 1]);
     await endTurn(bot);
   });
 
-  it.each(["supervised", "full"])("gets onto no device the person's setting leaves out, and asks nothing for it (mode: %s)", async (mode) => {
+  it("asks in a chat that used the computer with Full access once the person leaves Full access", async () => {
+    const bot = await scriptedBot("Quy");
+    await setMode("full");
+    await askToCall(bot, [runOn("desktop-d", READ), pick("desktop-d"), click]);
+    await soon(() => answers().length).toEqual(3);
+    await soon(() => isBusy(bot)).toEqual(false);
+    await setMode("supervised");
+    await askToCall(bot, [runOn("desktop-d", READ)]);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect(answers()).toEqual([]);
+    await answerYourComputer(home.url, bot.threadId);
+    await answered(bot, 1);
+  });
+
+  it("asks before a command there in the turn the person stopped the bot on that computer", async () => {
+    const bot = await botOn(desk, "Rae");
+    const mounted = await mountedFor(bot, "Wait on my computer");
+    const waiting = call(mounted.computer, WAIT);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    stopBots(desk, "pressed");
+    await waiting;
+    const ran = runCommand(mounted, READ);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect(await computerCards(bot)).toBe(2);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    expect((await ran).status).toBe(403);
+    await endTurn(bot);
+  });
+
+  it.each(["supervised", "auto", "full"])("on Ask every time, asks before an Action reads a folder there, except with Full access, and never for the chat of a bot that lives there (mode: %s)", async (mode) => {
+    const [bot, resident] = [await scriptedBot(`Scouts ${mode}`), await livingOnDesk(`Lives there ${mode}`)];
+    await setMode(mode);
+    await askToCall(bot, [actionOnDesk("thread.messages", { id: resident.threadId })]);
+    await answered(bot, 1);
+    expect([answers()[0]!.failed, await computerCards(bot)]).toEqual([false, 0]);
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await askToCall(bot, [actionOnDesk("team.scout", { cwd: "/tmp" })]);
+    if (mode !== "full") {
+      await openYourComputerCard(home.url, bot.threadId);
+      expect(answers()).toEqual([]);
+      await answerYourComputer(home.url, bot.threadId);
+    }
+    await answered(bot, 1);
+    expect([answers()[0]!.failed, await computerCards(bot)]).toEqual([false, mode === "full" ? 0 : 1]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it.each(["supervised", "auto", "full"])("on Never allow, lets no Action read a folder or a work thread there, add a tool server there or make it Home, and still reads the chat of a bot that lives there (mode: %s)", async (mode) => {
+    const [bot, resident] = [await scriptedBot(`Acts ${mode}`), await livingOnDesk(`Stays there ${mode}`)];
+    await setMode("full");
+    await askToCall(bot, [startThread(`Sorting ${mode}`)]);
+    await soon(() => answers().length).toEqual(1);
+    const workThread = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await setMode(mode);
+    await setMay("never", desk);
+    await askToCall(bot, [
+      actionOnDesk("team.scout", { cwd: "/tmp" }), actionOnDesk("thread.messages", { id: workThread }), actionOnDesk("thread.export", { id: workThread }),
+      actionOnDesk("mcp.add", { name: "notes", command: "true" }), action("home.set", { home: "desktop-d" }), actionOnDesk("thread.messages", { id: resident.threadId }),
+    ]);
+    await answered(bot, 6);
+    expect(answers().map(({ failed, text }) => failed && text.includes(NEVER_ON_DESK))).toEqual([true, true, true, true, true, false]);
+    expect([await computerCards(bot), (await api(home, "GET", "home")).body.home === desk.id]).toEqual([0, false]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it.each(["supervised", "auto", "full"])("on Never allow, lets no Action reach a folder, its files, the tool servers or the browser there through a bot that lives there or bring that bot here, and leaves that bot's own name to the mode (mode: %s)", async (mode) => {
+    const [bot, resident] = [await scriptedBot(`Points ${mode}`), await livingOnDesk(`Has a folder ${mode}`)];
+    await soon(async () => (await api(home, "GET", `threads/${resident.threadId}/messages?limit=1`)).status).toEqual(200);
+    const work = await workFileOf(resident);
+    await setMode(mode);
+    await setMay("never", desk);
+    await askToCall(bot, [
+      action("storage.clean-chat", { bot: resident.id, conversation: resident.threadId }), action("mcp.add", { name: `tools-${mode}`, command: "true", bot: resident.id }), action("browser-sites", { bot: resident.id }),
+      action("bot.set-cwd", { id: resident.id, cwd: scratch }), action("thread.reference-files", { id: resident.threadId }), action("thread.create-with-cwd", { id: resident.id, cwd: scratch }),
+      action("device-move.start", { botId: resident.id, deviceId: home.id }), action("bot.set-name", { id: resident.id, name: `Renamed ${mode}` }),
+    ]);
+    await answered(bot, 8);
+    expect(answers().map(({ failed, text }) => failed && text.includes(NEVER_ON_DESK))).toEqual([true, true, true, true, true, true, true, false]);
+    expect([answers()[7]!.failed, existsSync(work), JSON.stringify((await api(desk, "GET", "mcp/servers")).body).includes(`tools-${mode}`)]).toEqual([false, true, false]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("on Always allow, shows a bot the work folders there in its list of every chat's folder, and on the other two choices leaves them out without a card", async () => {
+    const [bot, resident] = [await botHere("Tidies"), await livingOnDesk("Keeps files")];
+    await workFileOf(resident);
+    const { TAKO_COMMS_TOKEN } = agentsEnv((await mountedFor(bot, "Tidy up the work folders")).agents);
+    const listed = async () => {
+      const { status, body } = await api(home, "POST", "internal/tako-action", { action: "storage.bot-files" }, { authorization: `Bearer ${TAKO_COMMS_TOKEN}` });
+      return { status, namesIt: body.data.bots.some(({ botId }: { botId: string }) => botId === resident.id) };
+    };
+    expect(await listed()).toEqual({ status: 200, namesIt: false });
+    await setMay("always", desk);
+    await soon(listed).toEqual({ status: 200, namesIt: true });
+    await setMay("never", desk);
+    expect(await listed()).toEqual({ status: 200, namesIt: false });
+    expect(await computerCards(bot)).toBe(0);
+    await endTurn(bot);
+  });
+
+  it("on Always allow, still finds the chats and work folders there in the turn the person stopped the bot on that computer", async () => {
+    const [bot, resident] = [await botOn(desk, "Looks again"), await livingOnDesk("Pickles")];
+    await workFileOf(resident);
+    await setMay("always", desk);
+    const said = "Pickle the gherkins", thread = await threadOnDesk(bot, said), there = agentsEnv(thread.mounted.agents).TAKO_THREAD_ID;
+    const mounted = await mountedFor(bot, "Look around on my computer");
+    const { TAKO_COMMS_TOKEN } = agentsEnv(mounted.agents);
+    const ask = async (body: object) => (await api(home, "POST", "internal/tako-action", body, { authorization: `Bearer ${TAKO_COMMS_TOKEN}` })).body.data;
+    const found = async () => ({
+      thread: (await ask({ action: "search", input: { q: said } })).hits.some(({ threadId }: { threadId: string }) => threadId === there),
+      folder: (await ask({ action: "storage.bot-files" })).bots.some(({ botId }: { botId: string }) => botId === resident.id),
+    });
+    await soon(found).toEqual({ thread: true, folder: true });
+    const waiting = call(mounted.computer, WAIT);
+    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
+    stopBots(desk, "pressed");
+    await waiting;
+    expect(await found()).toEqual({ thread: true, folder: true });
+    expect(await computerCards(bot)).toBe(0);
+    await thread.end();
+    await endTurn(bot);
+  });
+
+  it("holds a tool server for a bot that lives there to a Never allow set while its card was open", async () => {
+    const [bot, resident] = [await scriptedBot("Adds tools"), await livingOnDesk("Gets tools")];
+    await soon(async () => (await api(home, "GET", `threads/${resident.threadId}/messages?limit=1`)).status).toEqual(200);
+    await setMode("supervised");
+    await setMay("always", desk);
+    await askToCall(bot, [action("mcp.add", { name: "late-tools", command: "true", bot: resident.id })]);
+    await soon(() => openCards(bot)).toEqual(["step"]);
+    await setMay("never", desk);
+    await answered(bot, 1);
+    expect(answers()[0]).toEqual(refused(expect.stringContaining(NEVER_ON_DESK)));
+    expect(JSON.stringify((await api(desk, "GET", "mcp/servers")).body)).not.toContain("late-tools");
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("holds an Action whose card was still open to a Never allow set in the meantime", async () => {
+    const bot = await scriptedBot("Makes a bot");
+    await setMode("supervised");
+    await askToCall(bot, [action("bot.create-on-device", { onDevice: desk.id, name: "Too late" })]);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => openCards(bot)).toEqual(["step"]);
+    await setMay("never", desk);
+    await answered(bot, 1);
+    expect(answers()[0]).toEqual(refused(expect.stringContaining(NEVER_ON_DESK)));
+    expect(((await api(desk, "GET", "bots?messages=0")).body.bots as WireBot[]).map(({ name }) => name)).not.toContain("Too late");
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("with Always allow on the card, lets every bot work there from then on", async () => {
+    const [first, second] = [await scriptedBot("Asks first"), await scriptedBot("Comes after")];
+    await askToCall(first, [runOn("desktop-d", "echo reached")]);
+    const { requestId } = await openYourComputerCard(home.url, first.threadId);
+    expect((await api(home, "POST", `threads/${first.threadId}/respond`, { requestId, behavior: "allow", always: true }, await signInAsPerson(home.url))).status).toBe(200);
+    await answered(first, 1);
+    await soon(() => isBusy(first)).toEqual(false);
+    await askToCall(second, [runOn("desktop-d", "echo reached")]);
+    await answered(second, 1);
+    expect([answers()[0]!.failed, await computerCards(second), await mayOn(desk)]).toEqual([false, 0, "always"]);
+    await soon(() => isBusy(second)).toEqual(false);
+  });
+
+  it.each(["supervised", "auto"])("on Ask every time, asks before a bot reads or messages its thread there (mode: %s)", async (mode) => {
+    const bot = await scriptedBot(`Follows ${mode}`);
+    await setMode("full");
+    await askToCall(bot, [startThread(`Albums ${mode}`)]);
+    await soon(() => answers().length).toEqual(1);
+    const threadId = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
+    await soon(async () => (await threadOf(bot)).some(({ text }) => text?.startsWith(`#Albums ${mode} on desktop-d finished`))).toEqual(true);
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await setMode(mode);
+    await askToCall(bot, [
+      { name: "read_thread", server: "agents", input: { thread_id: threadId }, for: PRESS },
+      { name: "message_thread", server: "agents", input: { thread_id: threadId, message: "Sort the videos too" }, for: PRESS },
+    ]);
+    await openYourComputerCard(home.url, bot.threadId);
+    expect(answers()).toEqual([]);
+    await answerYourComputer(home.url, bot.threadId);
+    await answered(bot, 2);
+    expect([answers().map(({ failed }) => failed), await computerCards(bot)]).toEqual([[false, false], 1]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("on Always allow, every bot works there with no card", async () => {
+    await setMay("always", desk);
+    for (const name of ["Wes", "Xia"]) {
+      const bot = await scriptedBot(name);
+      await askToCall(bot, [pick("desktop-d"), click]);
+      await soon(() => answers().at(-1)).toEqual(done);
+      await soon(() => isBusy(bot)).toEqual(false);
+      expect(await computerCards(bot)).toBe(0);
+    }
+  });
+
+  it("with Full access, works on a computer on Ask every time with no card", async () => {
+    const bot = await scriptedBot("Yan");
+    await setMode("full");
+    await askToCall(bot, [pick("desktop-d"), click, runOn("desktop-d", "echo reached")]);
+    await soon(() => answers().length).toEqual(3);
+    expect(answers().slice(1)).toEqual([done, { text: expect.stringMatching(/^Ran on desktop-d: exit code 0[^]*reached/), failed: false }]);
+    await soon(() => isBusy(bot)).toEqual(false);
+    expect(await computerCards(bot)).toBe(0);
+  });
+
+  it.each(["supervised", "auto", "full"])("on Never allow, gets onto that computer no way, is told which setting does it, and nothing asks (mode: %s)", async (mode) => {
     const bot = await scriptedBot(`Kept ${mode}`), message = "Look around over there", mark = join(scratch, `ran-${mode}`);
-    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
+    await setMode(mode);
+    await setMay("never", desk);
     const ways = [
+      pick("desktop-d"),
       runOn("desktop-d", `echo reached > '${mark}'`),
+      runOn("desktop-d", READ),
       { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Look around", message } },
       action("device-thread.start", { id: bot.id, threadId: bot.threadId, device: "desktop-d", message }),
       action("device-move.start", { botId: bot.id, deviceId: desk.id }),
       action("bot.create-on-device", { onDevice: desk.id, name: "Stand-in" }),
       { ...action("bot.create", { name: "Stand-in" }), input: { action: "bot.create", input: { name: "Stand-in" }, device: "desktop-d" } },
     ];
-    for (const [setting, why] of [
-      ["off", 'The person switched "Use computer" off for you, so nothing ran.'],
-      [home.id, "The person lets you use only server-a, so nothing ran. Pick it with select_computer and work there; for more, ask them with tako_action bot.set-computer."],
-    ] as const) {
-      await setComputer(bot, setting);
-      await askToCall(bot, ways);
-      await soon(() => answers()).toEqual(ways.map(() => refused(expect.stringContaining(why))));
-      await soon(() => isBusy(bot)).toEqual(false);
-    }
+    await askToCall(bot, ways);
+    await soon(() => answers()).toEqual(ways.map(() => refused(expect.stringContaining(NEVER_ON_DESK))));
+    await soon(() => isBusy(bot)).toEqual(false);
     expect(existsSync(mark)).toBe(false);
     expect((await threadOf(bot)).filter(({ card }) => card)).toEqual([]);
   });
 
-  it("does not start its finished thread on such a device again", async () => {
+  it("on Never allow, still works on another computer the bot is told to use", async () => {
+    const bot = await scriptedBot("Bea");
+    await setMay("never", desk);
+    await setMay("always", home);
+    await askToCall(bot, [pick("desktop-d"), pick("server-a"), click]);
+    await soon(() => answers().length).toEqual(3);
+    expect([answers()[0], answers()[2]]).toEqual([refused(NEVER_ON_DESK), done]);
+    expect([clicks(desk), clicks(home)]).toEqual([0, 1]);
+  });
+
+  it("holds a bot to Never allow from its next call on when the person sets it during a turn", async () => {
+    const bot = await botOn(desk, "Quin");
+    await setMay("always", desk);
+    const computer = await turn(bot, "Press the button twice");
+    expect(await call(computer, CLICK)).toEqual(done);
+    await setMay("never", desk);
+    expect(await call(computer, CLICK)).toEqual(refused(NEVER_ON_DESK));
+    expect(clicks(desk)).toBe(1);
+    await endTurn(bot);
+  });
+
+  it("ends a bot's thread on another device the moment that device is set to Never allow", async () => {
+    const { bot } = (await api(home, "POST", "bots", { name: "Ines", greeting: false })).body;
+    await setMay("always", desk);
+    const there = await threadOnDesk(bot, "Work over there");
+    expect((await choose(desk, there.mounted, "desktop-d")).status).toBe(200);
+    expect(await call(there.mounted.computer, CLICK)).toEqual(done);
+    await setMay("never", desk);
+    await expect(call(there.mounted.computer, CLICK)).rejects.toThrow("unauthorized");
+    await there.end();
+  });
+
+  it("says in the bot's chat which setting stopped its thread there", async () => {
+    const bot = await scriptedBot("Cut short");
+    await setMode("full");
+    await askToCall(bot, [
+      { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Long job", message: "Work for an hour" }, for: PRESS },
+      { name: "list_threads", server: "agents", input: {}, for: "Work for an hour", hold: true },
+    ]);
+    await answered(bot, 1);
+    const threadId = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
+    await soon(async () => (await api(desk, "GET", `threads/${threadId}/messages?limit=50`)).body.messages?.some(({ tool }: WireMessage) => tool?.name === "list_threads")).toEqual(true);
+    await setMay("never", desk);
+    await soon(async () => (await threadOf(bot)).find(({ text }) => text?.startsWith("#Long job on desktop-d failed"))?.text).toEqual(expect.stringContaining('The person set desktop-d to "Never allow" (Settings > Permissions > Computers), which stopped this thread.'));
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("ends a job a thread left running there when the computer is set to Never allow, and does not start it again after a restart", async () => {
+    const bot = await scriptedBot("Leaves a job"), beats = join(scratch, "beats"), launches = join(scratch, "job-launches");
+    const lineCount = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").length : 0);
+    await setMode("full");
+    await askToCall(bot, [
+      { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Beats", message: "Keep the beat" }, for: PRESS },
+      { name: "background_job", server: "agents", input: { action: "start", label: "Beat", command: `echo up >> '${launches}'; while true; do echo beat >> '${beats}'; sleep 0.2; done` }, for: "Keep the beat" },
+    ]);
+    await soon(() => lineCount(beats) > 2).toEqual(true);
+    await soon(async () => (await threadOf(bot)).some(({ text }) => text?.startsWith("#Beats on desktop-d finished"))).toEqual(true);
+    await setMay("never", desk);
+    await desk.stop();
+    await desk.start();
+    const saved = () => JSON.parse(readFileSync(join(desk.dataDir, "jobs.json"), "utf8")).jobs.find(({ label }: { label: string }) => label === "Beat");
+    expect(saved()).toMatchObject({ state: "stopped", starts: 1 });
+    expect(lineCount(launches)).toBe(2);
+    await soon(async () => (await api(home, "GET", "devices")).body.devices.find(({ id }: { id: string }) => id === desk.id)?.online).toEqual(true);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("settles a screen step that waits for its own yes as refused when the computer is set to Never allow", async () => {
+    const bot = await scriptedBot("Waits to press"), before = clicks(desk);
+    await setMode("supervised");
+    await askToCall(bot, [pick("desktop-d"), click]);
+    await answerYourComputer(home.url, bot.threadId);
+    await soon(() => openCards(bot)).toEqual(["step"]);
+    await setMay("never", desk);
+    await soon(() => answers().length).toEqual(2);
+    expect([answers()[1], await openCards(bot), clicks(desk) - before]).toEqual([refused(expect.stringContaining(NEVER_ON_DESK)), [], 0]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("does not start a finished thread on a computer on Never allow again", async () => {
     const bot = await scriptedBot("Tam");
-    await askToCall(bot, [{ name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Sort the photos", message: "Sort them there" }, for: "Press the button" }]);
+    await setMay("always", desk);
+    await askToCall(bot, [{ name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Sort the photos", message: "Sort them there" }, for: PRESS }]);
     await soon(() => answers().length).toEqual(1);
     const threadId = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
     await soon(async () => (await threadOf(bot)).some(({ text }) => text?.startsWith("#Sort the photos on desktop-d finished"))).toEqual(true);
     await soon(() => isBusy(bot)).toEqual(false);
 
-    await setComputer(bot, "off");
+    await setMay("never", desk);
     await soon(async () => {
-      await askToCall(bot, [{ name: "message_thread", server: "agents", input: { thread_id: threadId, message: "Sort the videos too" }, for: "Press the button" }]);
+      await askToCall(bot, [{ name: "message_thread", server: "agents", input: { thread_id: threadId, message: "Sort the videos too" }, for: PRESS }]);
       await soon(() => answers().length).toEqual(1);
       await soon(() => isBusy(bot)).toEqual(false);
       return answers()[0];
-    }).toEqual(refused(expect.stringContaining('#Sort the photos on desktop-d is not running, and this would start it again. The person switched "Use computer" off')));
+    }).toEqual(refused(expect.stringContaining(NEVER_ON_DESK)));
   });
 
-  it("starts a thread on such a device, or moves there, only when the person asks for it", async () => {
-    const { bot } = (await api(home, "POST", "bots", { name: "Pia", greeting: false })).body;
-    await setComputer(bot, "off");
+  describe("threads a thread there started itself", () => {
+    const onDesk = async (threadId: string): Promise<WireMessage[]> => (await api(desk, "GET", `threads/${threadId}/messages?limit=50`)).body.messages;
+    const own = (name: string, input: object) => ({ name, server: "agents", input, for: PRESS });
+    async function threadWithHelper(bot: Bot, title: string, helperStep: object = {}): Promise<{ worker: string; helper: string }> {
+      await setMode("full");
+      const said = `Get help with ${title}`;
+      await askToCall(bot, [
+        own("start_thread", { device: "desktop-d", title, message: said }),
+        { name: "start_thread", server: "agents", input: { title: `Helper of ${title}`, message: `Sort ${title}` }, for: said },
+        { name: "list_threads", server: "agents", input: {}, for: `Sort ${title}`, ...helperStep },
+      ]);
+      const ids = () => answers().flatMap(({ text }) => /\[thread id: ([\w-]+)\]/.exec(text)?.[1] ?? []);
+      const known = async () => {
+        const found = [...new Set(ids())], rows = await Promise.all(found.map(onDesk));
+        return { worker: found.find((_, at) => rows[at]!.some(({ text }) => text?.includes(said))), helper: found.find((_, at) => rows[at]!.some(({ text }) => text?.includes(`Sort ${title}`))) };
+      };
+      await soon(async () => Object.values(await known()).every(Boolean)).toEqual(true);
+      return await known() as { worker: string; helper: string };
+    }
+    const settled = async (bot: Bot, title: string) => {
+      await soon(async () => (await threadOf(bot)).some(({ text }) => text?.startsWith(`#${title} on desktop-d finished`))).toEqual(true);
+      await soon(() => isBusy(bot)).toEqual(false);
+    };
+
+    it.each(["supervised", "auto", "full"])("asks on Ask every time before a bot reads or messages one, and refuses both on Never allow (mode: %s)", async (mode) => {
+      const bot = await scriptedBot(`Reaches deep ${mode}`), title = `Slides ${mode}`;
+      const { helper } = await threadWithHelper(bot, title);
+      await settled(bot, title);
+      const steps = [own("read_thread", { thread_id: helper }), own("message_thread", { thread_id: helper, message: "Sort the videos too" })];
+
+      await setMode(mode);
+      await askToCall(bot, steps);
+      if (mode !== "full") {
+        await openYourComputerCard(home.url, bot.threadId);
+        expect(answers()).toEqual([]);
+        await answerYourComputer(home.url, bot.threadId);
+      }
+      await answered(bot, 2);
+      expect([answers().map(({ failed }) => failed), await computerCards(bot)]).toEqual([[false, false], mode === "full" ? 0 : 1]);
+      await soon(() => isBusy(bot)).toEqual(false);
+
+      await setMay("never", desk);
+      await askToCall(bot, steps);
+      await answered(bot, 2);
+      expect(answers()).toEqual(steps.map(() => refused(expect.stringContaining(NEVER_ON_DESK))));
+      await soon(() => isBusy(bot)).toEqual(false);
+    });
+
+    it.each(["supervised", "auto", "full"])("are kept from an Action that names only the thread, on Never allow (mode: %s)", async (mode) => {
+      const bot = await scriptedBot(`Names no computer ${mode}`), title = `Letters ${mode}`;
+      const { worker, helper } = await threadWithHelper(bot, title);
+      await settled(bot, title);
+      await soon(async () => (await Promise.all([worker, helper].map((id) => api(home, "GET", `threads/${id}/messages?limit=1`)))).map(({ status }) => status)).toEqual([200, 200]);
+
+      await setMode(mode);
+      await setMay("never", desk);
+      await askToCall(bot, [action("thread.messages", { id: worker }), action("thread.messages", { id: helper }), action("thread.export", { id: worker }), action("thread.set-title", { id: bot.id, threadId: worker, title: "Renamed" })]);
+      await answered(bot, 4);
+      expect(answers()).toEqual([1, 2, 3, 4].map(() => refused(expect.stringContaining(NEVER_ON_DESK))));
+      await soon(() => isBusy(bot)).toEqual(false);
+    });
+
+    it("are left out of a bot's search of every chat on Never allow, and on Ask every time until the person said yes in that chat", async () => {
+      const bot = await scriptedBot("Searches"), title = "Marmalade";
+      const { worker } = await threadWithHelper(bot, title);
+      await settled(bot, title);
+      const search = async () => {
+        await askToCall(bot, [action("search", { q: "Get help with Marmalade" })]);
+        await answered(bot, 1);
+        await soon(() => isBusy(bot)).toEqual(false);
+        return { failed: answers()[0]!.failed, found: answers()[0]!.text.includes(worker), cards: await openCards(bot) };
+      };
+      await soon(search).toEqual({ failed: false, found: true, cards: [] });
+      await setMode("auto");
+      expect(await search()).toEqual({ failed: false, found: false, cards: [] });
+      await askToCall(bot, [own("run_command", { device: "desktop-d", command: READ })]);
+      await answerYourComputer(home.url, bot.threadId);
+      await answered(bot, 1);
+      await soon(() => isBusy(bot)).toEqual(false);
+      expect(await search()).toEqual({ failed: false, found: true, cards: [] });
+      await setMay("never", desk);
+      expect(await search()).toEqual({ failed: false, found: false, cards: [] });
+    });
+
+    it("do not wake one with a wait that ends once the computer is on Never allow", async () => {
+      const bot = await scriptedBot("Waits there"), title = "Late photos", file = join(scratch, "photos-are-in");
+      const { helper } = await threadWithHelper(bot, title, { name: "wait_until", input: { label: "the photos", kind: "file_exists", path: file, follow_up: "Sort the photos that came in" } });
+      await settled(bot, title);
+      await soon(async () => (await api(desk, "GET", "waits")).body.waits?.some((wait: { threadId: string }) => wait.threadId === helper)).toEqual(true);
+
+      await setMay("never", desk);
+      writeFileSync(file, "");
+      const followUp = async () => (await api(desk, "GET", "routines")).body.runs.find((run: { prompt: string }) => run.prompt.includes("Sort the photos that came in"));
+      await soon(async () => (await followUp())?.status).toEqual("failed");
+      const { threadId } = await followUp();
+      await soon(async () => (await onDesk(threadId)).some(({ text }) => text?.includes('The person set desktop-d to "Never allow"'))).toEqual(true);
+      expect((await onDesk(threadId)).some(({ text }) => text?.includes("Sort the photos that came in"))).toBe(false);
+    });
+
+    it("do not start it again with their result once the computer is on Never allow", async () => {
+      const bot = await scriptedBot("Outlives"), title = "Old slides";
+      const { worker, helper } = await threadWithHelper(bot, title, { hold: true });
+      await soon(async () => (await onDesk(worker)).some(({ role, kind }) => role === "bot" && kind === "text")).toEqual(true);
+      const replies = async () => (await onDesk(worker)).filter(({ role, kind }) => role === "bot" && kind === "text").length;
+      const before = await replies();
+
+      await setMay("never", desk);
+      expect((await api(desk, "POST", `bots/${bot.id}/messages`, { threadId: helper, text: "Finish now" }, await signInAsPerson(desk.url))).status).toBe(202);
+      await soon(async () => (await onDesk(worker)).some(({ tool }) => tool?.name.includes('The person set desktop-d to "Never allow"'))).toEqual(true);
+      expect(await replies()).toBe(before);
+    });
+  });
+
+  it("asks which computer is meant when two have the same name, and works on neither", async () => {
+    const bot = await scriptedBot("Which one");
+    const rename = async (name: string) => expect((await api(home, "PATCH", `devices/${home.id}`, { name }, await signInAsPerson(home.url))).status).toBe(200);
+    await setMode("full");
+    await rename("desktop-d");
+    try {
+      await askToCall(bot, [runOn("desktop-d", "echo reached"), pick("desktop-d"), actionOnDesk("thread.messages", { id: bot.threadId })]);
+      await answered(bot, 3);
+      expect(answers()).toEqual([1, 2, 3].map(() => refused(expect.stringContaining('The person has 2 computers named "desktop-d". Ask them which one they mean'))));
+      await soon(() => isBusy(bot)).toEqual(false);
+    } finally {
+      await rename("server-a");
+    }
+  });
+
+  it("on Ask every time, asks before a bot that lives there is brought here, and a no leaves it there", async () => {
+    const [bot, resident] = [await scriptedBot("Brings home"), await livingOnDesk("Stays put")];
+    await soon(async () => (await api(home, "GET", `threads/${resident.threadId}/messages?limit=1`)).status).toEqual(200);
+    await askToCall(bot, [action("device-move.start", { botId: resident.id, deviceId: home.id })]);
+    await answerYourComputer(home.url, bot.threadId, "deny");
+    await soon(() => answers().length).toEqual(1);
+    expect(answers()[0]!.failed).toBe(true);
+    expect(((await api(desk, "GET", "bots?messages=0")).body.bots as WireBot[]).some(({ id, movedTo }) => id === resident.id && !movedTo)).toBe(true);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
+  it("on Never allow, the person can still start a thread there or move a bot there themselves", async () => {
+    const { bot } = (await api(home, "POST", "bots", { name: "Oda", greeting: false })).body;
+    await setMay("never", desk);
     const start = (headers?: Headers) => api(home, "POST", `bots/${bot.id}/device-threads`, { device: desk.id, threadId: bot.threadId, message: "Sort the photos there" }, headers);
     const plan = (headers?: Headers) => api(home, "GET", `device-moves/${bot.id}/plan?deviceId=${desk.id}`, undefined, headers);
-    const no = { status: 403, body: { error: expect.stringContaining('switched "Use computer" off') } };
+    const no = { status: 403, body: { error: expect.stringContaining(NEVER_ON_DESK) } };
     expect([await start(), await plan()]).toEqual([no, no]);
     const person = await signInAsPerson(home.url);
     expect([(await start(person)).status, (await plan(person)).status]).toEqual([201, 200]);
   });
 
-  it("runs commands on the computer it lives on whatever the setting, and on the one it is limited to", async () => {
-    const bot = await scriptedBot("Quinn");
-    for (const [setting, device] of [["off", "server-a"], [desk.id, "desktop-d"]] as const) {
-      await setComputer(bot, setting);
-      await askToCall(bot, [runOn(device, "echo reached")]);
-      await soon(() => answers()).toEqual([{ text: expect.stringMatching(new RegExp(`^Ran on ${device}: exit code 0[^]*reached`)), failed: false }]);
-      await soon(() => isBusy(bot)).toEqual(false);
-    }
-  });
+  describe("a thread there that has not begun yet", () => {
+    const rowsOnDesk = async (threadId: string): Promise<WireMessage[]> => (await api(desk, "GET", `threads/${threadId}/messages?limit=50`)).body.messages;
+    const answeredThere = async (threadId: string) => (await rowsOnDesk(threadId)).some(({ role, kind }) => role === "bot" && kind === "text");
+    const deskConfig = async (config: object) => expect((await api(desk, "PATCH", "config", config)).status).toBe(200);
+    const threadsAtOnce = (maxConcurrentPerBot: number) => deskConfig({ threads: { maxConcurrentPerBot } });
+    const startedByPerson = async (bot: Bot, message: string): Promise<{ threadId: string; state: string }> => {
+      const { status, body } = await api(home, "POST", `bots/${bot.id}/device-threads`, { device: desk.id, threadId: bot.threadId, message }, await signInAsPerson(home.url));
+      expect(status, JSON.stringify(body)).toBe(201);
+      return body;
+    };
 
-  it("has a shell on the computer it lives on, on an API model, only while it may use that computer", async () => {
-    const provider = await startFakeOpenAIProvider(({ body }) => {
-      const name = body.tools?.map((tool: any) => tool.function.name).find((tool: string) => tool.endsWith("use_tool"));
-      if (!name || body.messages.at(-1).role === "tool") return { stream: sseText("Done.") };
-      const call = { index: 0, id: "shell", type: "function", function: { name, arguments: JSON.stringify({ name: "run_command", arguments: { device: "server-a", command: "echo reached" } }) } };
-      return { stream: [`data: ${JSON.stringify({ choices: [{ index: 0, delta: { tool_calls: [call] }, finish_reason: "tool_calls" }] })}\n\n`, "data: [DONE]\n\n"] };
-    }, [{ id: "fixture-model" }]);
-    try {
-      const person = await signInAsPerson(home.url);
-      expect((await api(home, "PATCH", "config", { openaiCompat: { key: "synthetic-fixture-key", url: `${provider.origin}/v1`, model: "fixture-model" } })).status).toBe(200);
-      const shellOf = async (name: string, setting: string) => {
-        const { bot } = (await api(home, "POST", "bots", { name, greeting: false, modelSelection: { instanceId: "openaiCompat", model: "fixture-model" } })).body;
-        expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: setting }, person)).status).toBe(200);
-        const before = provider.requests.length;
-        expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Check the disk" }, person)).status).toBe(202);
-        const answered = () => provider.requests.slice(before).find(({ body }) => body.messages.at(-1).role === "tool")?.body;
-        await soon(() => Boolean(answered())).toEqual(true);
-        await soon(() => isBusy(bot)).toEqual(false);
-        return { lent: answered()!.tools.some((tool: any) => tool.function.name === "shell_run_command"), said: JSON.stringify(answered()!.messages.at(-1).content) };
+    it("still starts on Never allow when the person started it and it waited for its turn", async () => {
+      const { bot } = (await api(home, "POST", "bots", { name: "Waits in line", greeting: false })).body;
+      await setMay("never", desk);
+      await threadsAtOnce(1);
+      try {
+        const first = await threadOnDesk(bot, "Sort the first box");
+        const second = await startedByPerson(bot, "Sort the second box");
+        expect(second.state).toBe("queued");
+        await first.end();
+        await soon(() => answeredThere(second.threadId)).toEqual(true);
+        expect((await api(desk, "POST", `bots/${bot.id}/interrupt`, { threadId: second.threadId })).status).toBeLessThan(300);
+      } finally {
+        await threadsAtOnce(4);
+      }
+    });
+
+    it("does not start when a bot started it and the computer was set to Never allow while it waited", async () => {
+      const bot = await scriptedBot("Hands work over");
+      await setMode("full");
+      await setMay("always", desk);
+      await threadsAtOnce(1);
+      try {
+        await askToCall(bot, [
+          { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "First box", message: "Hold the first box" }, for: PRESS },
+          { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Next box", message: "Hold the next box" }, for: PRESS },
+          { name: "list_threads", server: "agents", input: {}, for: "Hold the", hold: true },
+        ]);
+        await soon(() => answers().length).toEqual(2);
+        const next = /\[thread id: ([\w-]+)\]/.exec(answers()[1]!.text)![1]!;
+        await setMay("never", desk);
+        await soon(async () => (await rowsOnDesk(next)).some(({ text, tool }) => (tool?.name ?? text)?.includes('The person set desktop-d to "Never allow"'))).toEqual(true);
+        expect((await rowsOnDesk(next)).some(({ tool }) => tool?.name === "list_threads")).toBe(false);
+      } finally {
+        await threadsAtOnce(4);
+      }
+    });
+
+    it("goes on by itself on Never allow when the person started it: after a restart, and after a wait it set", async () => {
+      const bot = await scriptedBot("Own errand"), file = join(scratch, "parcel-is-in");
+      await setMay("never", desk);
+      writeFileSync(join(scratch, "calls.json"), JSON.stringify([
+        { name: "wait_until", server: "agents", input: { label: "the parcel", kind: "file_exists", path: file, follow_up: "Unpack the parcel" }, for: "Watch for the parcel" },
+        { name: "list_threads", server: "agents", input: {}, for: "Watch for the parcel", hold: true },
+      ]));
+      const { threadId } = await startedByPerson(bot, "Watch for the parcel");
+      await soon(async () => (await api(desk, "GET", "waits")).body.waits?.some((wait: { threadId: string }) => wait.threadId === threadId)).toEqual(true);
+      writeFileSync(join(scratch, "calls.json"), "[]");
+      await desk.stop();
+      await desk.start();
+      await soon(() => answeredThere(threadId)).toEqual(true);
+
+      writeFileSync(file, "");
+      const afterTheWait = async () => {
+        const rows = await rowsOnDesk(threadId), woken = rows.findIndex(({ role, text }) => role === "user" && text?.includes("[Wait finished: the parcel] Unpack the parcel"));
+        return woken < 0 ? rows.map(({ role, kind, text }) => [role, kind, text]) : rows.slice(woken + 1).some(({ role, kind }) => role === "bot" && kind === "text");
       };
-      expect(await shellOf("Rae", home.id)).toEqual({ lent: true, said: expect.stringContaining("Ran on server-a: exit code 0") });
-      expect(await shellOf("Sol", desk.id)).toEqual({ lent: false, said: expect.stringContaining("lets you use only desktop-d") });
-    } finally {
-      await provider.close();
+      await soon(afterTheWait).toEqual(true);
+      expect((await rowsOnDesk(threadId)).some(({ text, tool }) => (tool?.name ?? text)?.includes(NEVER_ON_DESK))).toBe(false);
+      await soon(async () => (await api(home, "GET", "devices")).body.devices.find(({ id }: { id: string }) => id === desk.id)?.online).toEqual(true);
+    });
+
+    async function startOnFailingEngine(name: string): Promise<{ bot: Bot; threadId: string; failNow(): void }> {
+      const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
+      expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "failing", model: "fixture/fails" } })).status).toBe(200);
+      const [gate, tried] = [join(scratch, "failure-gate"), join(scratch, "failing.jsonl")];
+      for (const file of [gate, tried]) rmSync(file, { force: true });
+      writeFileSync(join(scratch, "failure.json"), JSON.stringify({ code: -32603, message: "Internal error", data: { details: "Upstream connection timed out" } }));
+      writeFileSync(join(scratch, "calls.json"), "[]");
+      const { threadId } = await startedByPerson(bot, `Sort the box of ${name}`);
+      await soon(() => lines(tried).some(({ method, cwd }) => method === "session/new" && cwd.includes(threadId))).toEqual(true);
+      return { bot, threadId, failNow: () => writeFileSync(gate, "") };
     }
+
+    it("goes on with the backup engine only when the person started it on Never allow, not when that was set since", async () => {
+      await deskConfig({ automaticRecovery: { enabled: true, backup: { instanceId: "scripted", model: "claude-sonnet-5" } } });
+      try {
+        await setMay("never", desk);
+        const allowed = await startOnFailingEngine("Kim");
+        allowed.failNow();
+        await soon(() => answeredThere(allowed.threadId)).toEqual(true);
+
+        await setMay("always", desk);
+        const stopped = await startOnFailingEngine("Lou");
+        await setMay("never", desk);
+        stopped.failNow();
+        await soon(async () => (await threadOf(stopped.bot)).some(({ text }) => text?.startsWith("#Sort the box of Lou on desktop-d failed"))).toEqual(true);
+        expect(await answeredThere(stopped.threadId)).toBe(false);
+      } finally {
+        await deskConfig({ automaticRecovery: { enabled: false } });
+      }
+    });
   });
 
-  it("is held to it in a thread on another device, and to a limit set while that thread works", async () => {
-    const { bot } = (await api(home, "POST", "bots", { name: "Ines", greeting: false })).body;
-    await alwaysAllow(bot, desk, home);
-    const free = await threadOnDesk(bot, "Work over there before the limit");
-    expect((await choose(desk, free.mounted, "desktop-d")).status).toBe(200);
-    expect(await call(free.mounted.computer, CLICK)).toEqual(done);
-
-    await setComputer(bot, home.id);
-    await soon(() => call(free.mounted.computer, CLICK)).toEqual(refused(expect.stringContaining("lets you use only server-a")));
-    const before = clicks(desk), limited = await threadOnDesk(bot, "Work over there after the limit");
-    expect(await choose(desk, limited.mounted, "desktop-d")).toEqual({ status: 403, body: { error: expect.stringContaining("lets you use only server-a") } });
-    expect(await call(limited.mounted.computer, CLICK)).toEqual(done);
-    expect([clicks(desk), clicks(home)]).toEqual([before, 1]);
-
-    await setComputer(bot, "off");
-    await soon(() => call(limited.mounted.computer, CLICK)).toEqual(refused(expect.stringContaining('switched "Use computer" off')));
-    expect(clicks(desk)).toBe(before);
-    for (const device of ["desktop-d", "server-a"]) {
-      expect((await api(desk, "POST", "internal/run-command", { device, command: "echo reached" }, { authorization: `Bearer ${agentsEnv(limited.mounted.agents).TAKO_COMMS_TOKEN}` })).body)
-        .toEqual({ text: expect.stringContaining("reached") });
-    }
-    await free.end();
-    await limited.end();
-  });
-
-  it("is stopped where it works when the person takes that computer away", async () => {
-    const bot = await botOn(desk, "Xia");
-    const waiting = call(await turn(bot, "Wait for the export on my computer"), WAIT).catch(() => null);
-    await answerYourComputer(home.url, bot.threadId);
-    await soon(() => tools(desk).at(-1)).toEqual("desktop_wait");
-    await setComputer(bot, home.id);
-    await waiting;
-    await soon(() => tools(desk).slice(-2)).toEqual(["cancelled desktop_wait", "desktop_session_end"]);
+  it("leaves a bot's commands on the computer it lives on alone, whatever that computer is set to", async () => {
+    const bot = await scriptedBot("Quinn");
+    await setMay("never", home);
+    await askToCall(bot, [runOn("server-a", "echo reached")]);
+    await soon(() => answers()).toEqual([{ text: expect.stringMatching(/^Ran on server-a: exit code 0[^]*reached/), failed: false }]);
     await soon(() => isBusy(bot)).toEqual(false);
+    expect(await computerCards(bot)).toBe(0);
   });
 
-  it("goes on with its request when it leaves a computer by itself", async () => {
-    const bot = await scriptedBot("Yan");
-    await askToCall(bot, [pick("desktop-d"), click, useComputer(bot, home.id), click, pick("server-a"), click]);
-    await answerYourComputer(home.url, bot.threadId);
-    await soon(() => answers().length).toEqual(5);
-    await answerYourComputer(home.url, bot.threadId);
-    await soon(() => answers().length).toEqual(6);
-    expect([1, 3, 5].map((at) => answers()[at])).toEqual([done, refused(expect.stringContaining("lets you use only server-a")), done]);
+  it("takes a change only from a person, and keeps it on that computer", async () => {
+    const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}`, { may }, headers);
+    expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change what bots may do on a computer." } });
+    expect((await set("never", await signInAsPerson(home.url))).body).toEqual({ unavailable: null, may: "never" });
+    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.may).toBe("never");
   });
 });
 
@@ -710,11 +1216,6 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     expect(readFileSync(sent!.path, "utf8")).toBe("what Báo cáo 100%.txt says");
     expect((await attach(older)).error).toContain("was not saved during this turn");
     expect((await attach(hidden)).error).toContain("files in hidden folders");
-    const agents = connectMcp(mounted.agents), { name, input } = useComputer(bot, home.id);
-    await agents.request("tools/call", { name, arguments: input });
-    await agents.close();
-    expect((await attach(report)).error).toContain("lets you use only server-a");
-    expect((await setComputer(bot, null)).status).toBe(200);
     stopBots(desk, "pressed");
     await soon(() => tools(desk).at(-1)).toEqual("desktop_session_end");
     expect((await attach(report)).error).toBe("The person doesn't let you use that computer now, so no file came from it.");
@@ -723,32 +1224,16 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("shows no more pictures of a computer from the moment its setting no longer allows it there", async () => {
     const bot = await botOn(desk, "Ivy");
-    await alwaysAllow(bot, desk);
+    await setMay("always", desk);
     const mounted = await mountedFor(bot, "Press the button and show me");
     expect(await call(mounted.computer, CLICK)).toEqual(done);
     const headers = await signInAsPerson(home.url);
     const picture = async () => (await api(home, "POST", `bots/${bot.id}/computer-use/picture?threadId=${bot.threadId}`, {}, headers)).body.picture;
     expect(await picture()).toMatch(/^data:image\/jpeg;base64,/);
-    const agents = connectMcp(mounted.agents), { name, input } = useComputer(bot, home.id);
-    await agents.request("tools/call", { name, arguments: input });
-    await agents.close();
+    await setMay("never", desk);
     const before = asked(desk).length;
     expect(await picture()).toBeNull();
     expect(asked(desk)).toHaveLength(before);
-    await endTurn(bot);
-  });
-
-  it("follows what the person set for it on that device, which only a person can change", async () => {
-    const bot = await botOn(desk, "Di");
-    const computer = await turn(bot, "Read my screen");
-    const person = await signInAsPerson(home.url);
-    const set = (may: string, headers?: Headers) => api(home, "PUT", `computer-use/${desk.id}/bots/${bot.id}`, { may }, headers);
-    expect(await set("always")).toEqual({ status: 403, body: { error: "Only a person can change which bots may use a computer." } });
-    expect((await set("never", person)).body).toEqual({ unavailable: null, bots: expect.arrayContaining([{ botId: bot.id, may: "never" }]) });
-    expect(await call(computer, CLICK)).toEqual(refused("The person doesn't let you use desktop-d, so nothing ran."));
-    await set("always", person);
-    expect(await call(computer, CLICK)).toEqual(done);
-    expect((await api(desk, "GET", `computer-use/${desk.id}`)).body.bots).toContainEqual({ botId: bot.id, may: "always" });
     await endTurn(bot);
   });
 
@@ -777,10 +1262,9 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await turn(here, "Tidy the folder on my computer");
     await turn(elsewhere, "Tidy the other folder on my computer");
     const { bot: daily } = (await api(home, "POST", "bots", { name: "Daily", greeting: false })).body;
-    await setComputer(daily, home.id);
     const { routine } = (await api(home, "POST", "routines", { name: "Tidy up", prompt: "Tidy up every day.", botId: daily.id, runOn: "here", enabled: false, schedule: { type: "daily", time: "10:00", weekdays: [1] } })).body;
     const { run } = (await api(home, "POST", `routines/${routine.id}/run`)).body;
-    await soon(() => launchDumps(scratch).some((dump) => JSON.stringify(dump.prompt).includes("Tidy up every day."))).toEqual(true);
+    expect((await choose(home, await mountedOn("Tidy up every day."), "server-a")).status).toBe(200);
 
     expect((await api(home, "POST", "local-computer/interrupt", {})).status).toBe(200);
     await soon(() => isBusy(here)).toEqual(false);
@@ -800,6 +1284,24 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     await soon(async () => (await api(home, "GET", "devices")).body.devices.some(({ id, online }: { id: string; online: boolean }) => id === desk.id && online)).toEqual(true);
   });
 
+  it("keeps a yes the person gave while that device was offline, and does not ask again once it is back", async () => {
+    const bot = await scriptedBot("Patient");
+    await askToCall(bot, [runOn("desktop-d", "echo reached")]);
+    await openYourComputerCard(home.url, bot.threadId);
+    await desk.stop();
+    await answerYourComputer(home.url, bot.threadId);
+    await answered(bot, 1);
+    expect(answers()[0]!.failed).toBe(true);
+    await soon(() => isBusy(bot)).toEqual(false);
+
+    await desk.start();
+    await soon(async () => (await api(home, "GET", `computer-use/${desk.id}`)).body.may).toEqual("ask");
+    await askToCall(bot, [runOn("desktop-d", "echo reached")]);
+    await answered(bot, 1);
+    expect([answers()[0], await computerCards(bot)]).toEqual([{ text: expect.stringContaining("reached"), failed: false }, 1]);
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
   it("is told when that device goes away during a call and stays offline, and the chat says it once", async () => {
     const bot = await botOn(desk, "Gus");
     const computer = await turn(bot, "Look at the report on my computer");
@@ -812,7 +1314,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     expect(await troubles(bot)).toEqual([line]);
     expect(await call(computer, CLICK)).toEqual(refused("desktop-d is offline, so nothing ran."));
     expect(await troubles(bot)).toEqual([line]);
-    expect((await api(home, "GET", `computer-use/${desk.id}`)).body).toEqual({ unavailable: "offline", bots: [] });
+    expect((await api(home, "GET", `computer-use/${desk.id}`)).body).toEqual({ unavailable: "offline", may: null });
     await endTurn(bot);
   });
 });

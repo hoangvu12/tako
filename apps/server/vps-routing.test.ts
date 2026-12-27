@@ -472,7 +472,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         else if (state === "missing") writeFileSync(missing, vpsContainerName(bot.id));
         writeFileSync(join(dirname(dockerLog), "container.name"), vpsContainerName(bot.id));
         rmSync(gateFile, { force: true }); rmSync(`${acpDump}.mcp.json`, { force: true });
-        await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps", computer: null, autoStartVps: false,
+        await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps", autoStartVps: false,
           modelSelection: { instanceId: "vps", model: "fake-model" } });
         expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the available remote VM" })).status).toBe(202);
         const ownDump = `${acpDump}.mcp.${bot.id}.json`;
@@ -616,23 +616,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     }
   }, hostTimeout(30_000));
 
-  it("runs nothing of a cloud routine once its bot may not use its cloud computer, and says why", async () => {
-    expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "vps", model: "fake-model" } });
-    const { body: { routine: { id } } } = await api("POST", "/api/routines", {
-      botId: bot.id, name: "Night check", prompt: "Check the VPS desktop.", enabled: false, runOn: "cloud",
-      schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
-    });
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    const offset = readFileSync(dockerLog, "utf8").length;
-    const { body: { run } } = await api("POST", `/api/routines/${id}/run`);
-    let ended: any;
-    await until(async () => { ended = (await api("GET", "/api/routines")).body.runs.find((one: any) => one.id === run.id); return ["completed", "failed"].includes(ended?.status); }, "the routine of a bot that is Off");
-    expect(ended).toMatchObject({ status: "failed", error: expect.stringContaining("setting doesn't allow its cloud computer") });
-    expect(readFileSync(dockerLog, "utf8").slice(offset)).not.toMatch(/ssh:\/\/production-vps (?:start|run|exec) /);
-  }, hostTimeout(30_000));
-
   it("runs an explicitly cloud-targeted routine on the user's VPS without a provider account", async () => {
     expect((await api("PUT", "/api/config", { vps: { sshAlias: "production-vps", mode: "per-bot" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots")).body.bot;
@@ -690,7 +673,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(lifecycleRace.body.error).toMatch(/cloud computer actions|VPS computer actions/i);
       rmSync(join(fixtureDir, "hold"), { force: true });
       expect((await provisioning).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
 
       const sent = await api("POST", `/api/bots/${bot.id}/messages`, { text: "check the remote desktop" });
       expect(sent.status).toBe(202);
@@ -863,7 +845,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const asker = (await api("POST", "/api/bots")).body.bot;
     await api("PATCH", `/api/bots/${asker.id}`, { name: "Asker", browser: false, autoStartVps: false, modelSelection: { instanceId: "asker", model: "fake-model" } });
     const teammate = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${teammate.id}`, { name: "VPS teammate", browser: false, cloudBackend: "vps", computer: null, autoStartVps: false,
+    await api("PATCH", `/api/bots/${teammate.id}`, { name: "VPS teammate", browser: false, cloudBackend: "vps", autoStartVps: false,
       modelSelection: { instanceId: "vps", model: "fake-model" } });
     writeFileSync(join(dirname(dockerLog), "container.name"), vpsContainerName(teammate.id));
     const template = join(dirname(dockerLog), "container.json.tpl");

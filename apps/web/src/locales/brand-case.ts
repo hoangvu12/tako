@@ -29,8 +29,8 @@ export const KEEP_PHRASES: readonly string[] = [
   "OpenCode Zen and Go", "DeepSeek Harness", "Grok Bot", "Muse Wonder",
   "VS Code", "Node.js", "Wi-Fi",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
-  "1Password", "Harrow Studio", "“Shop”", "“Use computer”", "“All computers”", "Google Meet", "Microsoft Teams",
-  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "“Full access” can approve",
+  "1Password", "Harrow Studio", "“Shop”", "Google Meet", "Microsoft Teams",
+  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Permissions", "in Full access too", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "“Full access” can approve",
   "that Auto uses", "apply with Auto", "Never ask rules", "Ask first rule", "Auto can't", "Supervised can't", "Read-only can't", "Same as Settings",
 ];
 
@@ -86,7 +86,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",
   "reviewLearnings\\.age\\.now",
-  "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "appSkills\\.engine\\.inTitle", "automations\\.does\\.default",
+  "settingsCard\\.becomes", "appSkills\\.engine\\.inTitle", "automations\\.does\\.default",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
   "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",

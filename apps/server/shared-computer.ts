@@ -16,7 +16,7 @@ export function sharedComputerId(environmentId: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export interface BotPlacement { computer?: string; vpsAlias?: string }
+export interface BotPlacement { vpsAlias?: string }
 
 export const sharedComputerOwner = (id: string): string => `computer_${id}`;
 
@@ -52,7 +52,7 @@ export class SharedComputers {
     return this.computer;
   }
   wouldJoin(bot: BotPlacement): boolean {
-    return bot.computer === undefined && !bot.vpsAlias;
+    return !bot.vpsAlias;
   }
   private get computer(): SharedComputer {
     return { id: sharedComputerId(this.environmentId), name: "Shared computer" };

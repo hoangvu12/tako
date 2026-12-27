@@ -150,10 +150,10 @@ Check these user paths:
 2. Pick a Thinking step, then `GET /api/bots` on the printed fixture URL: the
    bot's `modelSelection.effort` is that step. Expand Default model: the
    picker shows no second copy of the steps.
-3. Use computer, on the Advanced tab under Access, offers Off, All computers
-   and each computer the bot could be limited to, by name. Pick one and read
-   the bot back: `computer` is that computer's id, `off`, or absent for All
-   computers. Open the
+3. Settings > Permissions lists each of the person's computers under Computers,
+   with one choice for every bot: Always allow, Ask every time (the start) or
+   Never allow. Pick one and read it back with `GET /api/computer-use/DEVICE_ID`:
+   `may` is `always`, `ask` or `never`. Open the
    Computer panel at its narrowest (360px) and widest: its tabs stay on one
    row, without their icons while the panel is narrow.
 4. Create a routine for the bot (`POST /api/routines`), then click its

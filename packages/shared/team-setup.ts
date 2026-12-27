@@ -15,8 +15,6 @@ export interface TeamSetupFields {
   takoBody?: string | null;
   /** Create only: the MCP servers its role needs; every other starts off for it. */
   mcpServers?: string[];
-  /** Create only: where the new bot works, from the person's New bot defaults; never chosen by a bot. */
-  computer?: string;
   autoStartVps?: boolean;
   section?: string;
   modelSelection?: ModelSelection;

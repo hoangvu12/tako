@@ -73,21 +73,21 @@ const stubBot = {
 } as never;
 
 describe("opensBrowserTakeoverDirectly", () => {
-  it("opens directly for a bot that may use every computer, or only a Mac or PC", () => {
-    expect(opensBrowserTakeoverDirectly({ id: "b1" }, {})).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: undefined }, {})).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "3f1f4c2e-8f6b-4a52-9d3e-1c2b3a4d5e6f" }, {})).toBe(true);
+  const chat = { id: "b1", threadId: "t1" };
+  const onCloud = { ...chat, tasks: [{ threadId: "t1", title: "Chat", createdAt: 1, surface: "cloud" as const }] };
+
+  it("opens directly for a bot whose chat works on no cloud desktop", () => {
+    expect(opensBrowserTakeoverDirectly(chat, {})).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ ...chat, tasks: [{ threadId: "t1", title: "Chat", createdAt: 1, surface: "local" }] }, {})).toBe(true);
   });
 
-  it("falls back to the computer sheet for disabled, off or cloud desktop bots unless browser help is active", () => {
-    expect(opensBrowserTakeoverDirectly({ id: "b1", browser: false }, {})).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "off" }, {})).toBe(false);
-    // a ready NAS desktop picked on a Mac or PC host opens that desktop, not the browser
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f" }, { config: { vps: { configured: true } } })).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f", vpsAlias: "nas" }, {})).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f" }, {})).toBe(true);
+  it("falls back to the computer sheet for disabled or cloud desktop bots unless browser help is active", () => {
+    expect(opensBrowserTakeoverDirectly({ ...chat, browser: false }, {})).toBe(false);
+    expect(opensBrowserTakeoverDirectly(onCloud, { config: { vps: { configured: true } } })).toBe(false);
+    expect(opensBrowserTakeoverDirectly({ ...onCloud, vpsAlias: "nas" }, {})).toBe(false);
+    expect(opensBrowserTakeoverDirectly(onCloud, {})).toBe(true);
     expect(opensBrowserTakeoverDirectly(
-      { id: "b1", computer: "0a1b2c3d4e5f" },
+      onCloud,
       { config: { vps: { configured: true } }, computerControl: { b1: { help: { place: "browser" } } } },
     )).toBe(true);
   });

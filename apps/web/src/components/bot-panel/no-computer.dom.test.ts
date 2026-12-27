@@ -1,71 +1,39 @@
 // @vitest-environment happy-dom
-import { act, createElement, useEffect } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { InlineReport } from "../ComputerPanel";
 
-const f = vi.hoisted(() => ({ dispatch: vi.fn() }));
-
-vi.mock("@/state/store", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/state/store")>();
-  return {
-    ...original,
-    useStore: () => ({
-      state: original.initialState,
-      dispatch: f.dispatch,
-    }),
-  };
-});
-vi.mock("../DesktopCapabilities", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../DesktopCapabilities")>(),
-  useDesktopCapabilities: () => ({
-    capabilities: {
-      dictation: { available: false },
-      host: { packaged: false, platform: "other", label: "browser" },
-    },
-    ready: true,
-  }),
-}));
-vi.mock("../ComputerPanel", () => ({
-  ComputerPanel: ({ onReport }: { onReport: (report: InlineReport) => void }) => {
-    useEffect(() => { onReport({ stage: "asleep", detail: null, noComputer: true }); }, [onReport]);
-    return null;
-  },
-}));
-
-const { ComputerTab } = await import("./ComputerTab");
-const { linkTarget, usePanelLink } = await import("./panel-link");
+import { BotEditorStore, initialState, type Action } from "@/state/store";
+import { engine, makeBot } from "@/testing/computer-panel";
+import { ComputerTab } from "./ComputerTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const BOT = {
-  id: "pepper", threadId: "t1", name: "Pepper", title: "", description: "", color: "orange", notifications: true,
-  unread: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
-} as never;
-
-let host: HTMLDivElement, root: Root;
-let link: ReturnType<typeof usePanelLink> = null;
-function LinkProbe() {
-  link = usePanelLink();
-  return null;
-}
+let host: HTMLDivElement;
+let root: Root;
+let actions: Action[];
 
 beforeEach(() => {
-  f.dispatch.mockClear();
+  actions = [];
+  vi.stubGlobal("fetch", async (path: string) => Response.json(path.startsWith("/api/bots/scout/computer?") ? { surface: "off" } : {}));
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("the Computer tab of a bot with no computer here", () => {
-  it("says so and leads to Use computer from its button, instead of a caption over nothing", async () => {
-    await act(async () => { root.render([createElement(ComputerTab, { key: "tab", bot: BOT }), createElement(LinkProbe, { key: "probe" })]); });
-    expect(host.querySelector("[data-panel-screen-of]")).toBeNull();
-    expect(host.querySelector("[data-panel-empty=no-computer]")?.textContent).toContain("Pepper has no computer to use here yet.");
+  it("says so and leads to the page where a computer is connected, instead of a picture of no screen", async () => {
+    const value = {
+      state: { ...initialState, hydrated: true as const, instances: [engine] }, dispatch: (action: Action) => { actions.push(action); },
+      flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {},
+    };
+    await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(ComputerTab, { bot: makeBot() }) })));
+    const choose = () => [...host.querySelectorAll("button")].find((one) => one.textContent === "Choose a computer");
+    await vi.waitFor(async () => { await act(async () => {}); expect(choose()).toBeDefined(); });
+    expect(host.textContent).toContain("Scout has no computer to use here yet.");
+    expect(host.textContent).not.toContain("No screen");
 
-    const button = [...host.querySelectorAll("button")].find((one) => one.textContent === "Choose a computer");
-    await act(async () => { button!.click(); });
-    expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section: "access", botId: "pepper" });
-    expect(linkTarget("access", link)).toEqual({ tab: "advanced", anchor: "access" });
+    await act(async () => { choose()!.click(); });
+    expect(actions).toContainEqual({ type: "toggleAppSettings", open: true, section: "computer" });
   });
 });

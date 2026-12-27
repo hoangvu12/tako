@@ -23,3 +23,5 @@ export const makeBot = (patch: Partial<Bot> = {}): Bot => ({
   tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
   ...patch,
 }) as unknown as Bot;
+
+export const PINNED_TO_CLOUD: Bot["tasks"] = [{ threadId: "thread", title: "Thread", createdAt: 1, surface: "cloud" }];

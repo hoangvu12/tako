@@ -5,7 +5,6 @@ import { normalizeConnectorScopes } from "../../../packages/shared/connector-sco
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
-import { allowsMoreComputers, onlyComputer } from "../../../packages/shared/computers.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -18,21 +17,17 @@ import type { ProviderRegistry } from "../harness/registry.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
+import { fromBrowser, madeByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
 import { mainBotRefusal } from "./main-bot.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
-import type { StopOnDevices } from "../host/stop-on-devices.ts";
 import { sectionKey, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import * as vps from "../vps-computer.ts";
 import { vpsSshAliasForBot } from "../vps-hosts.ts";
-import { destinationOf } from "../surface.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { parseBackups } from "../own-models.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-
-const ONLY_PERSON_ALLOWS_MORE_COMPUTERS = "Only the person lets a bot use more computers: in its settings, or on the card a bot asks with.";
 
 export interface BotPatchRouteDeps {
   store: Store;
@@ -51,8 +46,6 @@ export interface BotPatchRouteDeps {
   threadBusy(botId: string, threadId: string): boolean;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   currentBrowserSession(botId: string, profile: string | undefined): string;
-  stopOnDevices: StopOnDevices;
-  nameOfComputer(id: string): string | undefined;
   assertComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
   mainThreadTasks(botId: string): readonly TaskRecord[];
@@ -63,7 +56,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
     store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
-    checkedModelSelection, currentBrowserSession, stopOnDevices, nameOfComputer,
+    checkedModelSelection, currentBrowserSession,
     assertComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
@@ -162,21 +155,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (body.hidden === true && existingBot?.defaultBot) Object.assign(patch, { defaultBot: undefined, sidebarHidden: undefined });
       if (body.cloudBackend === "box" || body.cloudBackend === "vps") patch.cloudBackend = "vps";
-      const computerSpecified = Object.prototype.hasOwnProperty.call(body, "computer");
-      let requestedComputer = existingBot?.computer;
-      if (computerSpecified) {
-        if (body.computer === null) {
-          requestedComputer = undefined;
-          patch.computer = undefined;
-        } else if (typeof body.computer === "string" && (body.computer === "off" || onlyComputer(body.computer))) {
-          if (body.computer !== "off" && !nameOfComputer(body.computer)) return json(res, 400, { error: "That computer isn't connected any more. Choose another one." });
-          requestedComputer = body.computer;
-          patch.computer = body.computer;
-        } else {
-          return json(res, 400, { error: "computer must be null (all computers), off, or the id of one of your devices or computers" });
-        }
-        if (allowsMoreComputers(existingBot?.computer, requestedComputer) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALLOWS_MORE_COMPUTERS });
-      }
       if (normalizedSelection) Object.assign(patch, { modelSelection: normalizedSelection, modelChosen: true });
       if (body.pinnedMessageId !== undefined) {
         if (body.pinnedMessageId === null || body.pinnedMessageId === "") patch.pinnedMessageId = undefined;
@@ -431,11 +409,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
         patch.peers = nextPeers;
       }
-      if (existingBot && requestedComputer !== undefined && destinationOf(requestedComputer) !== undefined) {
-        const askedInThread = auth.kind === "loopback" ? auth.askedInThread : undefined;
-        await stopOnDevices((chat) => chat.worksThere && chat.botId === existingBot.id && chat.deviceId !== requestedComputer && chat.threadId !== askedInThread,
-          "Stopped because its bot may no longer use that computer");
-      }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&
         body.chiefOfStaff !== false &&
@@ -491,7 +464,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (!bot) return json(res, 404, { error: "no such bot" });
       if (body.cacheKeepWarm !== undefined) cacheKeepWarm.refresh();
-      if (computerSpecified && requestedComputer !== undefined) store.clearAutoSurfacePins(m[1], destinationOf(requestedComputer));
       if (normalizedSelection && movedTask) store.patchTask(bot.id, movedTask.threadId, { modelSelection: undefined, modelChosen: undefined });
       if (existingBot && (bot.browserProfile !== beforeBrowserProfile || bot.browser !== beforeBrowserEnabled)) {
         browserLive.closeForBot(bot.id);

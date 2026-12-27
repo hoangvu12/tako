@@ -38,7 +38,7 @@ not one that also holds things you would not hand to the agent.
 ## The SSH config alias
 
 In the app, add the server once under Settings → Computer → **Add a computer**, with its address and a key, token or
-password. No alias is needed, and **Use computer** (the bot's panel → Advanced → Access) can limit a bot to it.
+password. No alias is needed, and every bot can work on it: name it in a message, or let the bot pick it.
 
 The rest of this page is for a server Tako reaches through a named alias in your `~/.ssh/config`: the app-wide default
 (a managed install or the server's own config), or one bot's own, set with `PATCH /api/bots/:id` and `vpsAlias`. It
@@ -122,10 +122,10 @@ when it has one.
 
 A bot can never take its own VPS down:
 
-- **Lazy wake.** With all computers allowed (and on a computer the bot picked itself earlier), a chat turn never wakes a
+- **Lazy wake.** On a computer the bot picked itself, or before it picked one, a chat turn never wakes a
   sleeping desktop or takes a shared-computer screen: the bot gets `select_computer` and wakes it only
   when the task needs the screen. An awake desktop is mounted as usual. A computer the person chose
-  (the only one the bot may use, their own pin, a routine) and turns that cannot pick start it as before.
+  (their own pin, a routine) and turns that cannot pick start it as before.
 - **Idle sleep by default.** Browsers close and desktops sleep after 10 idle minutes, a shared computer
   after 15. Set `vps.lifecycle.{browser,screen,computer}IdleMinutes` to `0` to keep a stage awake on purpose.
 - **A host cap.** At most `floor((host memory - 2.5 GB) / 1.5 GB)` desktops are awake at once (six on

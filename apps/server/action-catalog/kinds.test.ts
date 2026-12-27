@@ -23,7 +23,7 @@ const rollCall = (there: readonly string[], kinds: Readonly<Record<string, unkno
 });
 const NOTHING_WRONG = { noKind: [], kindForNothing: [] };
 
-const EVERYTHING = { skillAuthoring: true, voiceNotes: true, xResearch: true, research: true, computerSelection: true, chief: true, tako: true, scripts: true, pageReader: true, botId: "" };
+const EVERYTHING = { skillAuthoring: true, voiceNotes: true, xResearch: true, research: true, chief: true, tako: true, scripts: true, pageReader: true, botId: "" };
 const botToolDefinitions = [EVERYTHING, { ...EVERYTHING, checkIn: true }].flatMap((profile) => availableTools(profile));
 const botTools = [...new Set(botToolDefinitions.map(({ name }) => name))];
 const namesOf = (listed: unknown) => (listed as { tools: { name: string }[] }).tools.map(({ name }) => name);

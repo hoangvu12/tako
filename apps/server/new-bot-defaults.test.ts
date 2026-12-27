@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { botMadeDefaults, newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defaults.ts";
+import { newBotDefaultsSchema, resolveBotCreationDefaults } from "./new-bot-defaults.ts";
 import { parseConfigPatch, parseStoredConfig } from "./config.ts";
 
 describe("new-bot templates", () => {
@@ -14,21 +14,11 @@ describe("new-bot templates", () => {
     expect(read.newBotDefaults?.profile).toEqual({ color: "plum" });
     expect(read.threads).toEqual(saved.threads);
   });
-  it("takes off or one computer's id as a new bot's computers, refuses a place name, and reads one saved earlier as unset", () => {
-    for (const computer of ["off", "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f", "0a1b2c3d4e5f"]) {
-      expect(parseConfigPatch({ newBotDefaults: { profile: { computer } } }).newBotDefaults?.profile, computer).toEqual({ computer });
-      expect(parseStoredConfig({ newBotDefaults: { profile: { computer } } }).newBotDefaults?.profile, computer).toEqual({ computer });
-    }
-    for (const computer of ["cloud", "vm", "local", "browser"]) {
-      expect(newBotDefaultsSchema.safeParse({ profile: { computer } }).success, computer).toBe(false);
+  it("reads New bot settings saved with a Use computer limit as having none, keeping the rest, and takes no new one", () => {
+    for (const computer of ["off", "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f", "0a1b2c3d4e5f", "cloud"]) {
       expect(parseStoredConfig({ newBotDefaults: { profile: { computer, color: "plum" } } }).newBotDefaults?.profile, computer).toEqual({ color: "plum" });
+      expect(() => parseConfigPatch({ newBotDefaults: { profile: { computer, color: "plum" } } }), computer).toThrow('Unrecognized key: "computer"');
     }
-  });
-  it.each([
-    ["all", undefined, "off", "off"], ["all", undefined, undefined, undefined], ["none", "off", undefined, "off"], ["none", "off", "0a1b2c3d4e5f", "off"],
-    ["one", "0a1b2c3d4e5f", undefined, "0a1b2c3d4e5f"], ["one", "0a1b2c3d4e5f", "ffffffffffff", "0a1b2c3d4e5f"], ["one", "0a1b2c3d4e5f", "off", "off"],
-  ])("gives a bot made by one that may use %s (%s) the narrower of that and what new bots get (%s)", (_, maker, ofNewBots, made) => {
-    expect(botMadeDefaults(newBotDefaultsSchema.parse({ profile: { computer: ofNewBots } }), maker).computer).toBe(made);
   });
   it("preserves restricted and empty tool defaults while allowing an explicit owner reset", () => {
     const defaults = newBotDefaultsSchema.parse({ profile: { toolScope: { allow: ["native:read", "native:read"] } } });
@@ -54,8 +44,8 @@ describe("new-bot templates", () => {
   });
 
   it("accepts bounded settings and rejects coercion and invalid model combinations", () => {
-    expect(parseConfigPatch({ newBotDefaults: { profile: { notifications: false, computer: "off", mcpServers: [] } } })
-      .newBotDefaults?.profile).toEqual({ notifications: false, computer: "off", mcpServers: [] });
+    expect(parseConfigPatch({ newBotDefaults: { profile: { notifications: false, mcpServers: [] } } })
+      .newBotDefaults?.profile).toEqual({ notifications: false, mcpServers: [] });
     for (const profile of [
       { notifications: "false" }, { name: "one\ntwo" }, { cloudBackend: "made-up" },
       { modelSelection: { instanceId: "codex", model: "model", effort: "low", variant: "fast" } },

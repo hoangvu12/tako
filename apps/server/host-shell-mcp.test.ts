@@ -10,11 +10,11 @@ const desktopTurn = { engineHasShell: false, desktopApp: true, worksOn: undefine
   model: "hosted" as const, platform: "darwin" as const, watched: true };
 
 describe("mountsHostShell", () => {
-  it("lends this computer's shell to a desktop bot whose engine has none, on Auto or This computer", () => {
+  it("lends this computer's shell to a desktop bot whose engine has none, with no computer picked or this one", () => {
     expect(mountsHostShell(desktopTurn)).toBe(true);
     expect(mountsHostShell({ ...desktopTurn, worksOn: "local" })).toBe(true);
   });
-  it("never lends it to an engine with its own shell, off the desktop app, on Off, a remote computer, a guest or a test run", () => {
+  it("never lends it to an engine with its own shell, off the desktop app, on a turn kept off computers, on a remote computer, a guest or a test run", () => {
     for (const change of [{ engineHasShell: true }, { desktopApp: false }, { worksOn: "off" }, { remoteComputer: true },
       { guest: true }, { testRun: true }]) {
       expect(mountsHostShell({ ...desktopTurn, ...change })).toBe(false);

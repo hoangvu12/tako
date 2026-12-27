@@ -39,55 +39,31 @@ command without starting a turn.
   selected idle task, leaving other tasks unchanged.
 - `needs-user`, `failed`, and `stalled` are results, not successful settlement.
 
-## Use computer: all, one or off
+## Computers: Always allow, Ask every time or Never allow
 
-A bot's Use computer setting is unset (all computers), `off`, or one
-computer's id. With all of them, a turn carries the computer and browser tools
-from its start, and they answer with the computers' names until the bot picks
-one with `select_computer`: a pick moves both there in the same turn. A bot
-limited to one computer is on it from the start, and the server refuses
-every other one. Off withholds both, and the turn must tell the model so rather
-than leave it to narrate a browser it cannot call.
+Every bot may work on every computer. A turn carries the computer and browser
+tools from its start, and they answer with the computers' names until the bot
+picks one with `select_computer`: a pick moves both there in the same turn.
+Each of the person's own computers has one choice on Settings > Permissions,
+the same for every bot and for commands, files and the screen. Ask every time,
+the start, shows one card in a chat before the bot's first action there; Full
+access skips that card. Always allow shows none. On Never allow nothing runs
+there, in Full access too, and the bot is told which setting did it and to work
+on another computer or ask the person. A bot's own commands on the computer it
+lives on don't follow this choice.
 
 ```sh
-node --experimental-strip-types scripts/control-tako.ts launch
-# second terminal, using the printed URL
-pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
-pnpm control:tako send --bot BOT_ID --text "list my calendar events" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-# the fixture's own API sets what the Use computer picker sets
-curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
-  -H 'content-type: application/json' -d '{"computer":"off"}'
-pnpm control:tako send --bot BOT_ID --text "open a browser and check my calendar" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
+pnpm exec vp test run apps/server/computers/your-devices.e2e.test.ts
 ```
 
-After each settled turn read `fake-claude-dump.json` in the fixture's printed
-`dataDir`: it holds the exact `systemPrompt` and `mcpConfig` that engine run
-received. The first turn's prompt names the computers to pick from, when there
-are any, and never says the setting is Off. The Off turn's prompt must say that
-Use computer is Off and that no computer and no built-in browser are mounted.
+The test runs two linked fixture servers with a stand-in desktop app. It sets
+the choice as the person does, with `PUT /api/computer-use/DEVICE_ID` and
+`{"may":"always"}`, `ask` or `never`, and reads what the bot's tools answered,
+the cards in the chat and what ran on each computer. The same request from a
+bot's shell is refused with 403.
 
-Proving the browser server's own absence from `mcpConfig` needs a fixture with
-a real browser engine. The
-dump above proves what the model was told, not what a native browser would do.
-
-### Last exercised
-
-2026-09-12, isolated macOS fixture on port 21008. A bot on Auto settled with
-`mcpConfig` servers `agents` and `tako` and no Use-computer sentence. The same bot
-patched to `computer: "off"` settled with the Use-computer-Off sentence in its
-system prompt. The fixture and its
-temporary data directory were removed with Ctrl-C afterwards.
-
-Maintainer review, 2026-09-12: repeated against an isolated fixture with the
-native agent-browser 0.37.0 and Chrome for Testing explicitly installed. The
-fake model's captured MCP configuration included `browser` for Auto and
-Browser-only direct turns, and omitted it for Off direct turns.
-The turns settled and the fixture was closed. This proves tool mounting
-with an available engine; it does not claim a browser navigation or a real
-provider response. Only server names and bounded fixture messages were retained,
-not the capability tokens in the raw MCP configuration.
+It proves the choice against a stand-in for the desktop app, not real mouse and
+keyboard input on a person's screen.
 
 ## Queued follow-up recovery
 

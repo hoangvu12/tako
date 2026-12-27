@@ -374,8 +374,7 @@ const failedLines = async (f: any, threadId: string) => (await f.messages(thread
   .filter((message: any) => message.kind === "activity" && String(message.tool?.name ?? "").startsWith("error:"));
 
 const placeToSignInOn = async (f: any) => {
-  const { devices } = (await f.api("GET", "/api/devices")).body;
-  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { computer: devices.find((device: { self?: boolean }) => device.self).id })).status).toBe(200);
+  expect((await f.api("PATCH", `/api/bots/${f.clive.id}/tasks/${f.clive.activeTaskId}`, { surface: "local" })).status).toBe(200);
 };
 
 it("T8 Stop while parked on a credential card cancels the root and stops the card; a key provided afterwards is saved but starts nothing", () => scenario(async (f) => {

@@ -210,9 +210,10 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
   const text = card.subtitle ?? "";
   if (card.computer) {
     const said = { name: botName, computer: card.computer.name }, used = card.answered === "allow" && !card.expired;
+    const whyNot = card.computer.setToNever ? "chat.bar.computerSetToNever" : card.dismissed ? "chat.bar.computerNobodyAnswered" : "chat.bar.computerSaidNo";
     return {
-      icon: <Icon name="display" size={13} />, label: card.computer.name, what: t("chat.bar.usesThisComputer", { name: botName }),
-      title: t(used ? "chat.bar.usesComputer" : "approval.computer.line", said), detail: t(used ? "chat.bar.usesComputerDetail" : "chat.bar.computerNotUsed", said),
+      icon: <Icon name="display" size={13} />, label: card.computer.name, what: t(used ? "chat.bar.usesThisComputer" : "chat.bar.askedForThisComputer", { name: botName }),
+      title: t(used ? "chat.bar.usesComputer" : "approval.computer.line", said), detail: t(used ? "chat.bar.usesComputerDetail" : whyNot, { ...said, choice: t("permissionComputers.never") }),
     };
   }
   if (kind === "command" || kind === "remote-command") {

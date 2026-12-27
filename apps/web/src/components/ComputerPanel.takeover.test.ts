@@ -3,7 +3,7 @@ import { createElement, useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import { DESKTOP, engine, makeBot, PINNED_TO_CLOUD } from "@/testing/computer-panel";
 import { publishLiveFrame } from "@/lib/live-events";
 import type { Action, AppState, Bot } from "@/state/store";
 
@@ -70,7 +70,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
-const SERVER = "0a1b2c3d4e5f";
 let root: Root | null = null;
 let state: AppState;
 let shown: Bot;
@@ -157,7 +156,7 @@ afterEach(() => {
 
 describe("taking control of a bot's computer", () => {
   it("watches a ready desktop live without capturing screenshots or taking control", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await shownLive();
     expect(liveDesktop()?.dataset.viewOnly).toBe("true");
     expect(fixture.controls).toEqual([]);
@@ -165,7 +164,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("preserves the decoded live connection across same-target status events", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await shownLive();
     expect(fixture.connections).toBe(1);
     flushSync(() => publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "ready" }));
@@ -174,7 +173,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("turns the panel's own picture into the live desktop at once; no window or tab opens", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await press("Take control");
     await shownLive();
@@ -186,7 +185,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("hands back at once and returns to watching", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await press("Take control");
     flushSync(() => fixture.live!.onHandBack?.());
@@ -197,7 +196,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("opening the screen expands the watch without taking control", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     expect(fixture.controls).toEqual([]);
     await shownLive();
@@ -205,7 +204,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("closing the panel, leaving its Screen view or closing the page gives back the hold it took", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await press("Take control");
     const lease = fixture.controls[0]!.controlLeaseId;
@@ -216,7 +215,7 @@ describe("taking control of a bot's computer", () => {
     ]);
 
     fixture.beacons = [];
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
 
     fixture.beacons = [];
     await enlarge();
@@ -231,7 +230,7 @@ describe("taking control of a bot's computer", () => {
     fixture.held = true;
     fixture.owned = false;
     heldElsewhere(true);
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await shownLive();
     root!.unmount();
@@ -240,7 +239,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("a hand-back from elsewhere ends the live view once it lasts, and a flicker does not", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await press("Take control");
     await shownLive();
@@ -257,7 +256,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("a desktop that never comes up gives the computer back and says so", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await enlarge();
     await press("Take control");
     await shownLive();
@@ -269,7 +268,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("refreshes a desktop that stopped after its ready status when the live watch fails", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await shownLive();
     const reads = fixture.statusReads;
     fixture.cloudState = "stopped";
@@ -287,7 +286,7 @@ describe("taking control of a bot's computer", () => {
 
   it("shows the bot waking up inline, opens the viewer read-only, then takes explicit control", async () => {
     fixture.ready = false;
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await shownLive();
     const waking = document.querySelector("[data-computer-waking]");
     expect(waking?.querySelector("[data-waking-mascot]")).not.toBeNull();
@@ -350,7 +349,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("retries the inline live watch after a connection failure without taking control", async () => {
-    await open(makeBot({ busy: true, computer: SERVER }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD }));
     await shownLive();
     const reads = fixture.statusReads;
     flushSync(() => fixture.live!.onUnreachable());
@@ -367,7 +366,7 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("a VPS is driven in place and handing back keeps its live watch connected", async () => {
-    await open(makeBot({ busy: true, computer: SERVER, cloudBackend: "vps" }));
+    await open(makeBot({ busy: true, tasks: PINNED_TO_CLOUD, cloudBackend: "vps" }));
     await enlarge();
     await press("Take control");
     await shownLive();

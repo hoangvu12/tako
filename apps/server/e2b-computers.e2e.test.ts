@@ -129,15 +129,14 @@ describe("E2B added once in Computers", () => {
     expect(fake.sandboxes.size).toBe(existing.size + 1);
   }, 120_000);
 
-  it("pauses a bot's sandbox when the bot may only use another computer", async () => {
+  it("pauses a bot's sandbox when the bot is put on another server", async () => {
     const bot = await botOnE2b("Switches off");
     const existing = new Set(fake.sandboxes.keys());
     await api(`/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
     const sandbox = [...fake.sandboxes.values()].find((one) => !existing.has(one.id))!;
     expect(sandbox.state).toBe("running");
 
-    const { devices } = (await api("/api/devices")).body;
-    const switched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: devices.find((device: { self?: boolean }) => device.self).id } });
+    const switched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: "another-server" } });
     expect(switched.status, JSON.stringify(switched.body)).toBe(200);
     const deadline = Date.now() + 15_000;
     while (sandbox.state !== "paused" && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 250));

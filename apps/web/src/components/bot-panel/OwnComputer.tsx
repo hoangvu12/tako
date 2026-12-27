@@ -34,16 +34,15 @@ export function useOnScreen(element: HTMLElement | null, goneAfterMs = 0) {
 }
 const PHONE_LEAVE_MS = 1_000;
 
-export function ComputerPanelLoading({ bot, off, waking = false }: { bot: Bot; off: boolean; waking?: boolean }) {
+export function ComputerPanelLoading({ bot, waking = false }: { bot: Bot; waking?: boolean }) {
   const [queued, setQueued] = useState(waking);
-  const label = t(off ? "botPanel.ui.placeViewOffShort" : "botPanel.screen.resting");
   return (
-    <div data-panel-screen="" data-stage={off ? "off" : queued ? "loading" : "asleep"} aria-busy={queued || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
+    <div data-panel-screen="" data-stage={queued ? "loading" : "asleep"} aria-busy={queued || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
       {queued ? <ComputerWaking bot={bot} /> : (
-        <button type="button" data-panel-action="open-computer" disabled={off} aria-label={off ? label : t("botPanel.screen.wake")}
+        <button type="button" data-panel-action="open-computer" aria-label={t("botPanel.screen.wake")}
           onClick={() => { queueComputerWake(bot.id); setQueued(true); }} className={COMPUTER_WAKE_BUTTON_CLASS}>
           <AsleepMascot bot={bot} />
-          <span className="max-w-[80%] font-medium text-ink">{label}</span>
+          <span className="max-w-[80%] font-medium text-ink">{t("botPanel.screen.resting")}</span>
         </button>
       )}
     </div>
@@ -67,7 +66,7 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
       <div ref={setScreenBox}>
         <LingeringScreen botId={bot.id} releaseNow={state.computerControl[bot.id]?.held === true}>
           <TabBoundary name={bot.name}>
-            <Suspense fallback={<ComputerPanelLoading bot={bot} off={bot.computer === "off"} waking={wakeOnOpen} />}>
+            <Suspense fallback={<ComputerPanelLoading bot={bot} waking={wakeOnOpen} />}>
               <OnBotDevice of={bot}><ComputerPanel bot={bot} visible={onScreen} onReport={setReport} /></OnBotDevice>
             </Suspense>
           </TabBoundary>

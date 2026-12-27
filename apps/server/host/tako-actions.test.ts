@@ -10,7 +10,7 @@ const actingAs = () => ({ kind: "loopback" as const, scopes: ["admin" as const, 
 async function run(action: string, input: Record<string, unknown>, { computerRefusal = null, nameOf = () => undefined, ask = vi.fn(async () => "allow" as const) }: { computerRefusal?: string | null; nameOf?: (kind: string, id: string) => string | undefined; ask?: TakoActionsContext["ask"] } = {}) {
   const actions = createTakoActions({
     actingAs, ownerOf: (_kind, id, botId) => (id === botId ? undefined : "Nils"),
-    device: (id) => ({ id, name: "Desk" }), nameOf, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, computerSetting: () => undefined, computerRefusal: () => computerRefusal, continueWithComputers: () => false,
+    device: (id) => ({ id, name: "Desk" }), nameOf, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, enterComputer: async () => computerRefusal, livesOn: async () => false, holderOf: async () => undefined, mayReadOn: async () => true,
     settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 200, body: {} }) }),
     answer: async () => ({ status: 200, body: { ok: true, staysBehind: [] } }),
   });
@@ -36,7 +36,7 @@ it("asks nothing and changes nothing when it can't read what a setting is now", 
   const asked = vi.fn(async () => "allow" as const), written = vi.fn(async () => ({ status: 200, body: {} }));
   const actions = createTakoActions({
     actingAs, ownerOf: () => undefined,
-    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, computerSetting: () => undefined, computerRefusal: () => null, continueWithComputers: () => false,
+    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, enterComputer: async () => null, livesOn: async () => false, holderOf: async () => undefined, mayReadOn: async () => true,
     settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 502, body: { error: "That device is asleep." } }) }),
     answer: written,
   });
@@ -54,7 +54,7 @@ it("asks for a backup in the chat the bot works in, whichever chat the bot names
   const answered = vi.fn(async (_auth: unknown, _call: { body?: { bytes: Buffer } }) => ({ status: 201, body: { shown: true } }));
   const actions = createTakoActions({
     actingAs, ownerOf: () => undefined,
-    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, computerSetting: () => undefined, computerRefusal: () => null, continueWithComputers: () => false,
+    device: () => undefined, nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, enterComputer: async () => null, livesOn: async () => false, holderOf: async () => undefined, mayReadOn: async () => true,
     settings: createSettingsCards({ nameOf: () => undefined, answer: async () => ({ status: 200, body: {} }) }),
     answer: answered,
   });

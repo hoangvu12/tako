@@ -149,7 +149,6 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   const tgToken = `${randomInt(7_000_000, 7_999_999)}:AAH${randomBytes(24).toString("base64url").slice(0, 32)}`;
   if (scenario.browser) await api.call("PATCH", `/api/bots/${bot.id}`, { browser: true });
   // an engine with its own shell works in its sandbox here: workspace writes, no network, never the whole disk
-  if (engine !== "openai-compat" && scenario.setup === "workspace" && !scenario.browser) await api.call("PATCH", `/api/bots/${bot.id}`, { computer: null });
   const siteId = randomUUID().slice(0, 8);
   const siteBase = scenario.site ? site.open(siteId) : "";
   let threadId = await api.newThread(bot.id);

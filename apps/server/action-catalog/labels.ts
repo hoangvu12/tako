@@ -109,7 +109,6 @@ export const ACTION_LABELS = {
   "bot.set-cwd": ["botPanel.page.folder"],
   "bot.set-park-direct-messages": { noControl: "no screen has this switch" },
   "bot.set-chief": ["botPanel.ui.permissionsChiefTitle"],
-  "bot.set-computer": ["botPanel.useComputer"],
   "bot.set-vps-alias": { noControl: "the page with this field is no longer opened" },
   "bot.set-cloud-backend": { noControl: "the page with this choice is no longer opened" },
   "bot.set-auto-start-vps": { noControl: "the page with this switch is no longer opened" },

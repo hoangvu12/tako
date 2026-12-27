@@ -1,24 +1,29 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-tako.ts";
 import { ROUTINE_SUPERSEDED } from "./routine-execution.ts";
-import { waitForExit } from "./testing/cleanup.ts";
+import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 let fixture: VerificationServer | undefined;
 let restarted: ChildProcess | undefined;
+const tools = mkdtempSync(join(tmpdir(), "tako-routine-browser-"));
 afterEach(async () => {
   await waitForExit(restarted, { signal: "SIGTERM" });
   await fixture?.close();
+  await removeTempDir(tools);
 });
 
-it("starts the next scheduled run of a routine whose sign-in nobody answered, and stops the old wait", async () => {
-  fixture = await launchVerificationServer();
+it.skipIf(process.platform === "win32")("starts the next scheduled run of a routine whose sign-in nobody answered, and stops the old wait", async () => {
+  const binaryPath = join(tools, "agent-browser");
+  writeFileSync(binaryPath, `#!/bin/sh\nif [ "$1" = session ] && [ "$2" = list ]; then printf '{"success":true,"data":{"sessions":[]}}'; fi\nexit 0\n`, { mode: 0o755 });
+  fixture = await launchVerificationServer({}, undefined, undefined, { binaryPath, executablePath: join(tools, "chrome") });
   const { url, dataDir, logPath } = fixture.info;
   const raw = async (method: string, path: string, body?: unknown, token?: string) => {
     const response = await fetch(url + path, {
@@ -50,8 +55,6 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
   await api("PATCH", "/api/config", { features: { browser: true } });
-  const { devices } = await api("GET", "/api/devices");
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: devices.find((device: { self?: boolean }) => device.self).id });
   const { routine } = await api("POST", "/api/routines", {
     name: "Morning check", prompt: "Sign in to the site and check the dashboard.", botId: bot.id,
     schedule: { type: "cron", expression: "30 7 * * 1-5", timeZone: "Europe/London" },

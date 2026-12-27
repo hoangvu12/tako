@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { DATA_DIR } from "./config.ts";
 import type { Notification } from "./notify.ts";
 import { Store } from "./store.ts";
-import { askToUseComputer, cancelYourComputerAsks, resolveYourComputerAsk } from "./your-computer-consent.ts";
+import { askToUseComputer, cancelYourComputerAsks, resolveYourComputerAsk, settleYourComputerAsksFor } from "./your-computer-consent.ts";
 
 describe("asking to use one of the person's computers", () => {
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
@@ -40,6 +40,14 @@ describe("asking to use one of the person's computers", () => {
     const { answer, card, turn } = ask();
     cancelYourComputerAsks(turn.threadId, turn.generation);
     expect(await answer).toBe("deny");
-    expect(card()).toMatchObject({ answered: "deny", dismissed: true });
+    expect(card()).toMatchObject({ answered: "deny", dismissed: true, expired: true });
+  });
+
+  it("keeps on the card that the computer was set to Never allow", async () => {
+    const { answer, card } = ask();
+    settleYourComputerAsksFor("d1", "never");
+    expect(await answer).toBe("deny");
+    expect(card()).toMatchObject({ answered: "deny", dismissed: true, computer: { setToNever: true } });
+    expect(card().expired).toBeUndefined();
   });
 });

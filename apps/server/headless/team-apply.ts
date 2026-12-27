@@ -69,11 +69,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
       changes.push(`model ${current.instanceId}/${current.model}${current.effort ? ` (${current.effort})` : ""} → ${instanceId}/${model}${effort ? ` (${effort})` : ""}`);
     }
   }
-  const computer = echo.computer ?? "auto";
-  if (desired.computer && computer !== desired.computer) {
-    patch.computer = desired.computer === "auto" ? null : desired.computer;
-    changes.push(`computer ${computer} → ${desired.computer}`);
-  }
   if (desired.cwd && echo.cwd !== desired.cwd) { patch.cwd = desired.cwd; changes.push(`folder ${echo.cwd ?? "default"} → ${desired.cwd}`); }
   if (desired.browser) {
     if ((echo.browser !== false) !== desired.browser.enabled) { patch.browser = desired.browser.enabled; changes.push(`browser ${desired.browser.enabled ? "on" : "off"}`); }
@@ -93,7 +88,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
 const describeNew = (bot: DesiredBot) => [
   bot.chief === true ? `Chief of ${bot.team ?? "General"}` : bot.team ? `team ${bot.team}` : "",
   bot.model ? `${bot.model.instanceId}/${bot.model.model}` : "",
-  bot.computer && bot.computer !== "auto" ? `computer ${bot.computer}` : "",
 ].filter(Boolean).join(" · ");
 
 export async function reconcile(client: HeadlessClient, file: TeamFile, options: ApplyOptions): Promise<Tally> {
@@ -199,7 +193,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
       created.add(key(desired.name));
       if (!options.apply) continue;
       const made = await write("/api/bots", { method: "POST", body: JSON.stringify({
-        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults, undefined) }),
+        useDefaults: false, settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults),
         name: desired.name, ...(desired.title !== undefined ? { title: desired.title } : {}),
         ...(desired.description !== undefined ? { description: desired.description } : {}), ...(teamOf(desired) ? { section: teamOf(desired) } : {}),
         ...(desired.model ? { modelSelection: { ...desired.model, ...(desired.effort ? { effort: desired.effort } : {}) }, requireAvailableModel: true } : {}),
@@ -380,7 +374,6 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
       entry.model = `${bot.modelSelection.instanceId}/${bot.modelSelection.model}`;
       if (bot.modelSelection.effort) entry.effort = bot.modelSelection.effort;
     }
-    if (bot.computer) entry.computer = bot.computer;
     if (bot.cwd) entry.cwd = bot.cwd;
     if (bot.browser === false || bot.browserProfile) entry.browser = { enabled: bot.browser !== false, ...(bot.browserProfile ? { profile: bot.browserProfile } : {}) };
     if (!everyTool(bot.toolScope)) entry.tools = bot.toolScope;

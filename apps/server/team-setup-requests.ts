@@ -16,8 +16,7 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
-const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers", color: "Color", look: "Look", takoBody: "Body", mascotBody: "Body shape",
-  computer: "Use computer", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
+const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Sidebar section", cwd: "Working folder", mcpServers: "MCP servers", color: "Color", look: "Look", takoBody: "Body", mascotBody: "Body shape", autoStartVps: "Auto may start its cloud computer (your New bot default)" };
 const modelSelectionText = (selection: ModelSelection) =>
   `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
 const fieldsSchema = z.object({
@@ -96,7 +95,7 @@ interface Options {
   maxBots: number;
   ownsThread(botId: string, threadId: string): boolean;
   deleteBot(botId: string, revalidate: () => void, request?: TeamSetupRequest): Promise<void>;
-  newBotDefaults(maker: { botId: string; threadId: string }): Pick<TeamSetupFields, "computer" | "autoStartVps">;
+  newBotDefaults(): Pick<TeamSetupFields, "autoStartVps">;
 }
 
 function makesOneBotBesideIt(bot: BotRecord, request: Pick<TeamSetupRequest, "operations" | "newTeams" | "deletion">): boolean {
@@ -130,14 +129,13 @@ export class TeamSetupRequestService {
     return scope;
   }
 
-  private fields(input: z.infer<typeof fieldsSchema> & Pick<TeamSetupFields, "computer" | "autoStartVps">, current?: BotRecord): TeamSetupFields {
-    const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, color, mcpServers, computer, autoStartVps, ...profile } = input;
+  private fields(input: z.infer<typeof fieldsSchema> & Pick<TeamSetupFields, "autoStartVps">, current?: BotRecord): TeamSetupFields {
+    const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, color, mcpServers, autoStartVps, ...profile } = input;
     if (current && (color !== undefined || profile.mascotBody !== undefined || profile.look !== undefined || profile.takoBody !== undefined)) throw new TeamSetupError("A bot's colour, body and look can only be chosen when creating it; the person changes them in the app");
     const safe = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, redactSecretsInText(value!)]));
     const parsed = parseBotProfilePatch(safe, true);
     if (!parsed.ok) throw new TeamSetupError(parsed.error);
     const result: TeamSetupFields = { ...parsed.patch };
-    if (computer !== undefined) result.computer = computer;
     if (autoStartVps !== undefined) result.autoStartVps = autoStartVps;
     if (targetSection !== undefined) result.section = targetSection;
     if (chiefOfStaff !== undefined) result.chiefOfStaff = chiefOfStaff;
@@ -224,7 +222,7 @@ export class TeamSetupRequestService {
     if (combined.size > 8) throw new TeamSetupError("Review at most eight bots in one setup");
     const operations: TeamSetupOperation[] = [...combined.values()].map((operation) => {
       const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
-      const fields = this.fields({ ...(operation.action === "create" ? this.options.newBotDefaults(args) : {}), ...operation.fields, section: operation.fields.section ?? target?.section ?? chief.section ?? "" }, target ?? undefined);
+      const fields = this.fields({ ...(operation.action === "create" ? this.options.newBotDefaults() : {}), ...operation.fields, section: operation.fields.section ?? target?.section ?? chief.section ?? "" }, target ?? undefined);
       return { action: operation.action, botId: operation.action === "create" ? newId() : operation.botId,
         ...(operation.action === "create" ? { threadId: newId() } : {}),
         fields,

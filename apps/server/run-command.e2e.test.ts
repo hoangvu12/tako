@@ -8,6 +8,7 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const windows = process.platform === "win32";
 const ENV_KEYS = ["FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
@@ -64,6 +65,7 @@ beforeAll(async () => {
   process.env.FAKE_CLAUDE_REPLIES = JSON.stringify(["Done."]);
   linked = await launchLinkedServers(["desktop-d", "server-a"]);
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
+  await alwaysAllowBotsOn(linked.servers);
 }, 120_000);
 
 afterAll(async () => {

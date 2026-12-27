@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { builtInBrowserEnabled } from "@/lib/feature-flags";
-import { t } from "@/lib/i18n";
-import { effectivePlace, hasOwnComputer } from "@/lib/place";
+import { hasOwnComputer } from "@/lib/place";
 import { useOtherServerName } from "@/lib/other-server";
 import { useStore, type Bot } from "@/state/store";
 import { BotOnDevice } from "../device-screen/BotOnDevice";
 import { LocalBrowserSection } from "./LocalBrowser";
 import { OwnComputer } from "./OwnComputer";
-import { openBotSettings } from "./panel-link";
-import { Card, NavRow } from "./rows";
-import { useComputerChoices } from "./use-computer-choices";
 
 export function ComputerTab({ bot }: { bot: Bot }) {
-  const { state, dispatch } = useStore();
-  const { chosenLabel } = useComputerChoices(bot);
-  const setTo = effectivePlace(bot);
+  const { state } = useStore();
   const otherServer = useOtherServerName();
   const local = !otherServer;
   const ownScreen = hasOwnComputer(bot, state.config) || !local;
@@ -36,14 +30,13 @@ export function ComputerTab({ bot }: { bot: Bot }) {
   return (
     <div data-panel-tabpanel="computer">
       <BotOnDevice bot={bot}>
-      {!showBrowser && !browserOnly && !local && setTo !== "off" && bot.browser !== false && browserOn
+      {!showBrowser && !browserOnly && !local && bot.browser !== false && browserOn
         && <div className="mb-3 empty:hidden"><LocalBrowserSection bot={bot} onlyWhileOpen /></div>}
       {showBrowser ? <LocalBrowserSection bot={bot} onBrowserClosed={ownScreen ? () => setBrowserTakeover(false) : undefined} /> : <>
         {browserOnly && <LocalBrowserSection bot={bot} />}
-        {setTo !== "local" && <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen && setTo !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
+        <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen} quiet={browserOn} onHasComputer={setHasComputer} />
       </>}
       </BotOnDevice>
-      <Card><NavRow data-panel-row="use-computer" title={t("botPanel.useComputer")} value={chosenLabel} onClick={() => openBotSettings(dispatch, "access", { botId: bot.id })} /></Card>
     </div>
   );
 }

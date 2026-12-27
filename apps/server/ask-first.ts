@@ -35,7 +35,6 @@ export interface AskFirstRequest {
   input?: unknown;
   identity?: string;
   belongsToBot?: string;
-  onlyThePerson?: true;
   oncePerScript?: string;
   requestId?: string;
   settingsChange?: SettingsChange;

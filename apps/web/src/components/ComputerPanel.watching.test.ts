@@ -3,7 +3,7 @@ import { createElement, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { DESKTOP, engine, makeBot } from "@/testing/computer-panel";
+import { DESKTOP, engine, makeBot, PINNED_TO_CLOUD } from "@/testing/computer-panel";
 import type { AppState } from "@/state/store";
 
 const viewer = vi.hoisted(() => ({ opened: 0, closed: 0, status: {} as Record<string, unknown> }));
@@ -32,7 +32,7 @@ const { publishLiveFrame } = await import("@/lib/live-events");
 
 const RESOURCE = "computer:vps:box:bot";
 const READY = { configured: true, ready: true, managed: true, imageMatches: true, container: "running", resourceKey: RESOURCE };
-const bot = makeBot({ id: "bot", busy: true, computer: "0a1b2c3d4e5f" });
+const bot = makeBot({ id: "bot", busy: true, tasks: PINNED_TO_CLOUD });
 
 let root: Root;
 const settle = async () => {

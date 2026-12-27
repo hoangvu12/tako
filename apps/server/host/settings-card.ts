@@ -11,7 +11,6 @@ import type { AppConfig } from "../config.ts";
 import { DESKTOP_APP_COMMANDS } from "../desktop-app.ts";
 import { DESKTOP, SCREEN_PATH, SETTINGS_BY_PATH, writesOf } from "../action-catalog/settings-at.ts";
 import { OWNER, type RouteAnswer, type RouteCall } from "../answer-as.ts";
-import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
 import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 import { serverLine } from "../server-lines.ts";
 
@@ -28,7 +27,7 @@ class SettingUnread extends Error {
 
 export interface SettingsCardsDeps {
   answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer>;
-  nameOf(kind: "bot" | "device" | "computer", id: string): string | undefined;
+  nameOf(kind: "bot" | "device", id: string): string | undefined;
 }
 
 const BOTS = "/api/bots?messages=0";
@@ -73,8 +72,6 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
 export const isAlreadySo = (row: SettingChange): boolean => same(row.from, row.to);
 
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
-export const allowMoreComputers = (rows: readonly SettingChange[]): boolean =>
-  rows.some(({ setting, from, to }) => setting === "bot.computer" && allowsMoreComputers(from as string | null | undefined, to as string | null));
 export const changesPermissions = ({ setting }: SettingChange): boolean => setting === "bot.approvalMode";
 const thatWentThrough = (rows: readonly SettingChange[]) => rows.filter((row) => !row.failure);
 export const putBackRows = (rows: readonly SettingChange[]): SettingChange[] =>
@@ -128,8 +125,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
   function nameOf(setting: string, value: unknown): string | undefined {
     if (MOVES.has(setting)) return typeof value === "string" ? deps.nameOf("device", value) : undefined;
     if (setting === "main-bot.botId") return typeof value === "string" ? deps.nameOf("bot", value) : undefined;
-    if (setting === "bot.peers" && Array.isArray(value)) return value.map((id) => deps.nameOf("bot", String(id)) ?? String(id)).join(", ");
-    return setting === "bot.computer" && typeof value === "string" ? deps.nameOf("computer", value) : undefined;
+    return setting === "bot.peers" && Array.isArray(value) ? value.map((id) => deps.nameOf("bot", String(id)) ?? String(id)).join(", ") : undefined;
   }
   function named(row: SettingChange): SettingChange {
     const { fromName: _from, toName: _to, ...rest } = row, fromName = nameOf(row.setting, row.from), toName = nameOf(row.setting, row.to);

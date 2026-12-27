@@ -1213,24 +1213,6 @@ describe("canonical message races", () => {
   });
 });
 
-describe("computer destination announcements", () => {
-  it.each(["botPatched", "taskSwitched", "botPatchedSwitch"] as const)("clears the old target on Auto via %s", (kind) => {
-    const bot: Bot = {
-      id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
-      notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, computer: "off",
-      messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
-    };
-    const { computer: _oldComputer, ...announcement } = bot;
-    const next = reducer({ ...initialState, bots: [bot] }, {
-      type: kind === "taskSwitched" ? "taskSwitched" : "botPatched",
-      bot: { ...announcement, threadId: kind === "botPatchedSwitch" ? "replacement-thread" : bot.threadId },
-    });
-    expect(next.bots[0]?.computer).toBeUndefined();
-    expect(next.bots[0]?.messages).toEqual(bot.messages);
-  });
-});
-
 describe("VPS alias announcements", () => {
   it.each(["botPatched", "taskSwitched", "botPatchedSwitch"] as const)("clears the bot's own server when the frame omits it via %s", (kind) => {
     const bot: Bot = {
@@ -1376,17 +1358,6 @@ describe("section Chiefs", () => {
     expect(next.bots.find((candidate) => candidate.id === workChief.id)?.chiefOfStaff).toBe(false);
     expect(next.bots.find((candidate) => candidate.id === workCandidate.id)?.chiefOfStaff).toBe(true);
     expect(next.bots.find((candidate) => candidate.id === personalChief.id)?.chiefOfStaff).toBe(false);
-  });
-
-  it("optimistically clears an explicit computer when Auto is selected", () => {
-    const current = { ...bot("cloud-bot", "Work"), computer: "off", messages: [] };
-    const next = reducer({ ...initialState, bots: [current] }, {
-      type: "updateBot",
-      botId: current.id,
-      patch: { computer: null },
-    });
-
-    expect(next.bots[0]?.computer).toBeUndefined();
   });
 });
 

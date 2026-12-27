@@ -46,7 +46,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-x-research"), fields("xResearch")],
   [action("bot.pin-message"), fields("pinnedMessageId")],
   [action("bot.mark-unread"), fields("unread")],
-  [action("bot.set-computer"), fields("computer")],
   [action("bot.set-vps-alias"), fields("vpsAlias")],
   [action("bot.set-browser-profile"), fields("browserProfile")],
   [action("bot.set-cwd"), fields("cwd")],

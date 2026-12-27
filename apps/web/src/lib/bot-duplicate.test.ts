@@ -54,20 +54,6 @@ describe("what a duplicated bot is created with", () => {
   });
 });
 
-describe("duplicating a bot that may not use every computer", () => {
-  it.each([["no computer", "off"], ["a computer that was removed since", "28f9cef4bc4f"]])("keeps a copy to %s, though a later change to that is refused", async (_what, computer) => {
-    const rio = { id: "rio", threadId: "t", name: "Rio", messages: [], computer } as unknown as Bot;
-    let copy: Record<string, unknown> = {};
-    const server = async (_path: string, init: RequestInit) => {
-      const { settings, ...body } = JSON.parse(String(init.body));
-      if (init.method === "PATCH" && "computer" in body) throw new Error("That computer isn't connected any more. Choose another one.");
-      copy = { ...copy, ...body, ...settings };
-      return { bot: { id: "copy", messages: [], ...copy } };
-    };
-    expect(await duplicateBot(rio, server as typeof api)).toMatchObject({ id: "copy", name: "Rio copy", computer });
-  });
-});
-
 describe("duplicating a bot that lives on another device", () => {
   afterEach(() => vi.unstubAllGlobals());
 

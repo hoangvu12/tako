@@ -1,17 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { hasOwnBrowser } from "../../packages/shared/computers.ts";
 import {
   browserIsThePlace,
   chosenPin,
   cloudPlaceRefusal,
   computerSkippedNote,
   computerToolsRefusal,
-  destinationOf,
   followedPin,
   isHandedWork,
   mountsBrowser,
-  offNote,
   parseSurface,
   pickPrompt,
   pinSource,
@@ -21,8 +18,7 @@ import {
   surfacePrompt,
 } from "./surface.ts";
 
-const DEVICE = "0b6f2c1e-6d8a-4c47-9a53-1f0e5c7d2b90", CONNECTED = "0123456789ab";
-const OFF = { destination: "off", browserOn: hasOwnBrowser({ computer: "off" }) } as const;
+const OFF = { destination: "off", browserOn: false } as const;
 
 describe("browserIsThePlace", () => {
   it("is true only where the conversation works on the built-in browser", () => {
@@ -44,13 +40,11 @@ describe("isHandedWork", () => {
 });
 
 describe("pinSource", () => {
-  it("counts a turn's own pin to the place the bot is set to as the setting's own, so this computer is not asked for again", () => {
-    expect(pinSource("local", { surfaceSource: "auto" }, "local")).toBe("works-on");
-    expect(pinSource("local", { surfaceSource: "auto" }, undefined)).toBe("auto-pin");
-    expect(pinSource("local", { surfaceSource: "auto" }, "cloud")).toBe("auto-pin");
-    expect(pinSource("local", { surfaceSource: "user" }, "local")).toBe("pin");
-    expect(pinSource("local", {}, undefined)).toBe("pin");
-    expect(pinSource("local", undefined, "cloud")).toBe("pin");
+  it("tells a pin the bot's own turn made from one the person chose", () => {
+    expect(pinSource({ surfaceSource: "auto" })).toBe("auto-pin");
+    expect(pinSource({ surfaceSource: "user" })).toBe("pin");
+    expect(pinSource({})).toBe("pin");
+    expect(pinSource(undefined)).toBe("pin");
   });
 });
 
@@ -58,17 +52,16 @@ describe("followedPin", () => {
   const browserAuto = { surface: "browser" as const, surfaceSource: "auto" as const };
 
   it("drops a browser pin Auto recorded while the bot has its own cloud computer, so the turn mounts that computer", () => {
-    expect(followedPin(browserAuto, undefined, true)).toBeUndefined();
-    expect(resolveSurface({ destination: undefined, pinnedSurface: followedPin(browserAuto, undefined, true), browserOn: true }).computer).toBeUndefined();
-    expect(browserIsThePlace(resolveSurface({ destination: undefined, pinnedSurface: followedPin(browserAuto, undefined, true), browserOn: true }))).toBe(false);
+    expect(followedPin(browserAuto, true)).toBeUndefined();
+    expect(resolveSurface({ destination: undefined, pinnedSurface: followedPin(browserAuto, true), browserOn: true }).computer).toBeUndefined();
+    expect(browserIsThePlace(resolveSurface({ destination: undefined, pinnedSurface: followedPin(browserAuto, true), browserOn: true }))).toBe(false);
   });
 
   it("keeps every other pin as it is", () => {
-    expect(followedPin(browserAuto, undefined, false)).toBe("browser");
-    expect(followedPin({ surface: "browser", surfaceSource: "user" }, undefined, true)).toBe("browser");
-    expect(followedPin(browserAuto, "local", true)).toBe("browser");
-    expect(followedPin({ surface: "cloud", surfaceSource: "auto" }, undefined, true)).toBe("cloud");
-    expect(followedPin(undefined, undefined, true)).toBeUndefined();
+    expect(followedPin(browserAuto, false)).toBe("browser");
+    expect(followedPin({ surface: "browser", surfaceSource: "user" }, true)).toBe("browser");
+    expect(followedPin({ surface: "cloud", surfaceSource: "auto" }, true)).toBe("cloud");
+    expect(followedPin(undefined, true)).toBeUndefined();
   });
 });
 
@@ -121,15 +114,6 @@ describe("resolveSurface", () => {
   it("a chat on no computer has this server's own browser where it offers one", () => {
     expect(mountsBrowser(resolveSurface({ destination: undefined, browserOn: true }), null)).toBe(true);
     expect(mountsBrowser(resolveSurface({ destination: undefined, pinnedSurface: "browser", browserOn: true }), null)).toBe(true);
-  });
-
-  it("has a bot on Off ask for a computer instead of sending the person to a page, and says what still works", () => {
-    const note = offNote("miso", false);
-    expect(note).toContain('Your "Use computer" setting is Off, so no computer is mounted this turn.');
-    expect(note).toContain('call tako_action with action bot.set-computer and input {"id":"miso","computer":null}');
-    expect(note).toContain("After a no, finish what needs no screen");
-    expect(note).not.toContain("Your own shell");
-    expect(offNote("miso", true)).toContain("Your own shell and files in your working folder still work");
   });
 
   it("a Problems to look at turn that lost its computer is told why and that it has none", () => {
@@ -233,7 +217,7 @@ describe("surfacePrompt", () => {
     expect(picks).toContain("A request that names another computer does not move them: pick it with select_computer and go on there; only when the answer is pending, end this turn");
     expect(picks).not.toContain("ask the user to change where this conversation works");
     expect(surfacePrompt({ computer: "cloud", browser: false }))
-      .toContain("does not move them: say so and ask the user to change where this conversation works in your settings, under Use computer");
+      .toContain("does not move them: say so and ask the user which computer this conversation should work on");
   });
 
   it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {
@@ -266,15 +250,6 @@ describe("pickPrompt", () => {
   });
 });
 
-describe("destinationOf", () => {
-  it("reads the setting as Off, one computer's place, or nowhere yet", () => {
-    expect(destinationOf("off")).toBe("off");
-    expect(destinationOf(DEVICE)).toBe("local");
-    expect(destinationOf(CONNECTED)).toBe("cloud");
-    expect(destinationOf(undefined)).toBeUndefined();
-    for (const place of ["cloud", "vm", "local", "browser"]) expect(destinationOf(place)).toBeUndefined();
-  });
-});
 
 describe("surface parsing", () => {
   it("accepts only the three surfaces off the wire", () => {

@@ -1,5 +1,4 @@
 import { appSetting, type AppSetting, type SettingLabel } from "./app-settings-list.ts";
-import { onlyComputer } from "./computers.ts";
 
 export interface SettingChange {
   setting: string;
@@ -63,7 +62,7 @@ export function settingValue(row: SettingChange, side: "from" | "to", words: Set
   if (shows === "language") return words.language?.(String(value)) ?? String(value);
   if (shows === "capitalized") return capital(String(value));
   if (typeof shows !== "object") return typeof value === "string" ? value : JSON.stringify(value);
-  const label = shows[String(value)] ?? (onlyComputer(String(value)) ? "botPanel.useComputer.removed" : undefined);
+  const label = shows[String(value)];
   return label ? words.label(label as SettingLabel) : capital(String(value));
 }
 

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { TAKO_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { alwaysAllowBotsOn } from "./testing/your-computer.ts";
 
 const KEY = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAAfake\n-----END OPENSSH PRIVATE KEY-----";
 const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
@@ -53,6 +54,7 @@ async function takoBotTurn(key: string, steps: unknown[], says = "over to you.")
 beforeAll(async () => {
   process.env.TAKO_VERIFY_HOME_OUTSIDE = "1";
   linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"], { scripted: true });
+  await alwaysAllowBotsOn(linked.servers);
   [, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   scout = (await api(laptopC, "POST", "/api/bots", { name: "Scout" })).body.bot;

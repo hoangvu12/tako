@@ -20,7 +20,6 @@ import { forgetBotMemoryJournal, journalFile } from "./memory-journal.ts";
 import { botScope, forgetLibrary } from "./memory-library.ts";
 import { runCommand, type Command } from "./commands.ts";
 import { workspaceDir } from "./workspace.ts";
-import type { Destination } from "./surface.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { pickBotName } from "./names.ts";
 import { rotationColor } from "./bot-look.ts";
@@ -130,12 +129,12 @@ export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 export interface HostedThreads {
   bot(id: string): BotRecord | undefined;
   botByThread(threadId: string): BotRecord | undefined;
-  limitsOf(bot: BotRecord, threadId: string): Pick<BotRecord, "computer" | "approvals">;
+  limitsOf(bot: BotRecord, threadId: string): Pick<BotRecord, "approvals">;
   save(): void;
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
-const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep", "approvalMode", "autoApprove", "approvalGrant", "alwaysAllow", "approvePeerComms", "outbound", "emailReview"] as const;
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep", "approvalMode", "autoApprove", "approvalGrant", "alwaysAllow", "approvePeerComms", "outbound", "emailReview", "computer"] as const;
 const RETIRED_TASK_FIELDS = ["approvalMode", "autoApprove", "alwaysAllow"] as const;
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 
@@ -1350,14 +1349,8 @@ export class Store {
       pinnedMessageId: task.pinnedMessageId,
       activity: task.activity ?? "idle",
       busy: Boolean(task.busy),
-      computer: this.computerSetting(botId, threadId),
     };
     return projected;
-  }
-
-  computerSetting(botId: string, threadId: string): string | undefined {
-    const bot = this.bot(botId);
-    return bot ? (this.hosted?.limitsOf(bot, threadId) ?? bot).computer : undefined;
   }
 
   approvalsSetting(botId: string, threadId: string): BotRecord["approvals"] {
@@ -1395,19 +1388,6 @@ export class Store {
     return this.patchTask(botId, threadId, { link: url, linkAuto: true });
   }
 
-  clearAutoSurfacePins(botId: string, destination: Destination): number {
-    const bot = this.bot(botId);
-    const stale = bot?.tasks?.filter((task) => task.surface !== undefined && task.surfaceSource === "auto" && task.surface !== destination) ?? [];
-    if (!bot || !stale.length) return 0;
-    this.commitBotChange(bot, "the threads' destinations", () => {
-      for (const task of stale) {
-        task.surface = undefined;
-        task.surfaceSource = undefined;
-      }
-    });
-    this.emit({ type: "bot", botId });
-    return stale.length;
-  }
 
   switchTaskModel(botId: string, threadId: string, selection: ModelSelection,
     updateBotDefault: boolean, taskPatch: TaskPatch = {}): TaskRecord | null {

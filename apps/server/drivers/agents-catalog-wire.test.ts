@@ -41,7 +41,6 @@ const BUDGET_BASELINE: Record<string, number> = {
   "default+legacy-switches": 89845,
   "default+tako": 90496,
   "skills+voice+tako": 94219,
-  "default+no-computer-pick": 88223,
   "default+opened": 66419,
 };
 
@@ -82,7 +81,6 @@ describe("agents proxy tools/list golden", () => {
         ...(env.TAKO_SKILL_AUTHORING_ENABLED === "1" ? [] : ["skills_list", "skill_manage"]),
         ...(env.TAKO_RESEARCH === "1" ? [] : RESEARCH_TOOLS),
         ...(env.TAKO_CHIEF_OF_STAFF === "1" ? [] : CHIEF_ONLY_TOOLS),
-        ...(env.TAKO_COMPUTER_SELECTION === "1" ? [] : ["select_computer"]),
         ...(env.TAKO_OPENED_THREAD === "1" ? OPENER_ONLY_AGENT_TOOL_NAMES : []),
       ]);
       expect(names(name), name).toEqual([...names(FULL).filter((tool) => !leftOut.has(tool)), ...(env.TAKO_DEFAULT_BOT === "1" ? TAKO_TOOLS : [])]);

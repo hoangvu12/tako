@@ -11,7 +11,7 @@ export const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", approvals: "parcel", engineSkills: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
   recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", skillsOff: "parcel", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", threadsUse: "parcel", title: "parcel",
   toolScope: "parcel", voice: "parcel", voices: "parcel", voiceNotes: "parcel", voiceSpeed: "parcel", voiceLanguage: "parcel", welcomed: "parcel", xResearch: "parcel",
-  id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", computer: "own step", vpsAlias: "own step", movedTo: "own step",
+  id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", vpsAlias: "own step", movedTo: "own step",
   browserProfile: "named beforehand", cwd: "named beforehand",
   activity: "this device only", busy: "this device only", lastProfileRequestId: "this device only", lastTeamSetupReceipt: "this device only", resumeCursors: "this device only", soulDrift: "this device only", soulHash: "this device only",
   learningsUnseen: "this device only",

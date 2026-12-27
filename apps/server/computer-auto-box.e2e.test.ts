@@ -49,7 +49,7 @@ const notes = async (threadId: string) => (await api<{ messages: Array<{ kind?: 
 
 async function autoBot(name: string): Promise<Bot> {
   const bot = (await api<{ bot: Bot }>("/api/bots", { method: "POST", body: { name } })).body.bot;
-  expect((await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: null, browser: false } })).status).toBe(200);
+  expect((await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { browser: false } })).status).toBe(200);
   return bot;
 }
 

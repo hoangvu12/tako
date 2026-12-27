@@ -19,7 +19,6 @@ import { SelectPill } from "../ui/SelectPill";
 import { useSkillsLine } from "../skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
 import { useMemoryCount } from "./use-memory-library";
-import { ALL_COMPUTERS, useComputerChoices } from "./use-computer-choices";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -44,7 +43,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   const skillsLine = useSkillsLine(bot, derived.engine?.driverKind);
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
-  const computers = useComputerChoices(bot);
   const clearThreads = useDeleteAllThreads();
   const open = (page: SheetPage) => () => onOpen?.(page);
 
@@ -67,10 +65,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">
-          <PillRow row="use-computer" label={t("botPanel.useComputer")}>
-            <SelectPill data-panel-select="use-computer" aria-label={t("botPanel.useComputer")} value={computers.chosen} options={computers.options}
-              onChange={(computer) => derived.patch({ computer: computer === ALL_COMPUTERS ? null : computer })} />
-          </PillRow>
           <ApprovalsRow bot={bot} onChange={(approvals) => derived.patch({ approvals })} />
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />

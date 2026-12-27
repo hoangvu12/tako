@@ -9,20 +9,22 @@ import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reactions.ts";
 import type { ScriptListItem, ScriptListWhat } from "../../../packages/shared/script-list.ts";
 import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
-import type { OptionCardData, WireBot, WireMessage } from "../../../packages/shared/wire.ts";
+import type { OptionCardData, WireMessage } from "../../../packages/shared/wire.ts";
 import type { SettingChange, SettingsChange } from "../../../packages/shared/settings-change.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
+import type { Action } from "../action-catalog/action.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
 import { doneInWords, findPlaces } from "../app-places.ts";
-import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
 import { refusalOf, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { oneLine } from "./text-clip.ts";
 import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
+import { DeviceLinkError } from "../device-link/route.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
+import { policyFor } from "../device-bots/policy.ts";
 import { PASS } from "../routes/table.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
-import { finishesAfterItsAnswer, finishingAfterTheirAnswerLast, allowMoreComputers, changesPermissions, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, putBackRows, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
+import { finishesAfterItsAnswer, finishingAfterTheirAnswerLast, changesPermissions, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, putBackRows, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
 import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 
 const MAX_ANSWER = 12_000;
@@ -37,12 +39,14 @@ const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
 const IN_THE_ASKING_CHAT: ReadonlySet<string> = new Set(["backup.make"]);
-const MAKES_BOTS: ReadonlySet<string> = new Set(["bot.create", "bot.create-on-device", "team.import-library", "team.import-file", "team.import-project"]);
 const PLAN_SHOWN_FIRST: Readonly<Record<string, string>> = { "device-move.start": "device-move.plan", "home.set": "home.plan" };
 
-const PUTS_A_BOT_ON_A_DEVICE: Readonly<Record<string, { bot?: string; device: string }>> = {
-  "device-thread.start": { bot: "id", device: "device" }, "device-move.start": { bot: "botId", device: "deviceId" }, "bot.create-on-device": { device: "onDevice" },
+const PUTS_A_BOT_ON_A_DEVICE: Readonly<Record<string, { bot?: string; device: string; takesItAway?: true }>> = {
+  "device-thread.start": { bot: "id", device: "device" }, "device-move.start": { bot: "botId", device: "deviceId", takesItAway: true }, "bot.create-on-device": { device: "onDevice" }, "home.set": { device: "home" },
 };
+const REACHES_FILES_OR_TOOLS_THERE: ReadonlySet<string> = new Set([
+  "bot.set-cwd", "thread.create-with-cwd", "thread.reference-files", "msg.file", "msg.file-preview", "storage.clean-chat", "mcp.add", "browser-sites", "browser-sites.sign-out",
+]);
 
 const callSchema = z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() });
 const bodySchema = z.union([
@@ -59,7 +63,7 @@ const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, n
 
 export interface HeldAction extends ScriptListItem { kind: "action"; action: string; input: Record<string, unknown>; device?: string; staysBehind: string; settingsWere?: SettingChange[] }
 
-interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
+interface PreparedCall extends SettingStep { worksOn: readonly string[]; staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
 type Prepared = PreparedCall | { status: number; error: string };
 
 export interface GoneForGood { kind: ActionKind; title: string; change: string }
@@ -74,10 +78,11 @@ export interface TakoActionsDeps {
   answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer>;
   decided(row: ActionDecision): void;
   card(threadId: string, requestId: string): OptionCardData | undefined;
-  computerSetting(botId: string, threadId: string): string | undefined;
-  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  enterComputer(botId: string, threadId: string, deviceId: string): Promise<string | null>;
+  mayReadOn(botId: string, threadId: string, deviceId: string): Promise<boolean>;
+  holderOf(subject: "bot" | "thread", id: string): Promise<string | undefined>;
+  livesOn(deviceId: string, asked: { bot: string } | { thread: string }): Promise<boolean>;
   settings: Pick<SettingsCards, "rowsOf" | "rowsAsSavedNow">;
-  continueWithComputers(turn: { threadId: string; generation: string }): boolean;
   showChangedSettings(bot: { id: string; name: string }, threadId: string, cardRequestId: string, change: SettingsChange): void;
   showDeletedBot(by: { id: string; name: string }, threadId: string, cardRequestId: string, deleted: { name: string }): void;
 }
@@ -108,6 +113,68 @@ const errorOf = (answer: RouteAnswer) => {
 const readerOf = ({ threadId, bot }: Pick<TakoActionsContext, "threadId" | "bot">) => ({ language: conversationLanguage(threadId), botName: bot.name });
 
 export function createTakoActions(deps: TakoActionsDeps) {
+  async function computersOf(action: Action, input: Record<string, unknown>, device: string | undefined): Promise<Array<{ on: string; subject: { bot: string } | { thread: string } }>> {
+    const found = policyFor(action.method, action.path);
+    const fields = found?.policy.to === "owner" ? found.policy.by : found?.policy.to === "several" ? found.policy.names ?? [] : [];
+    const ids = (values: unknown[]) => values.flat().filter((id): id is string => typeof id === "string");
+    const named = (subject: "bot" | "thread") => ids(fields.filter((field) => field.subject === subject).map((field) => input[field.in === "path" ? found!.params[field.field]!.replace(/^:/, "") : field.field]));
+    const threads = [...new Set([...named("thread"), ...ids([input.threadId, input.threadIds])])].map((thread) => ({ thread })), bots = named("bot").map((bot) => ({ bot }));
+    for (const subjects of [threads, bots]) {
+      const held = await Promise.all(subjects.map(async (subject) => ({ subject, on: device ?? await ("bot" in subject ? deps.holderOf("bot", subject.bot) : deps.holderOf("thread", subject.thread)) })));
+      const known = held.flatMap(({ subject, on }) => (on ? [{ subject, on }] : []));
+      if (known.length) return known;
+    }
+    return [];
+  }
+
+  async function computersWorkedOn(action: Action, input: Record<string, unknown>, device: string | undefined): Promise<string[]> {
+    const put = PUTS_A_BOT_ON_A_DEVICE[action.id];
+    if (put) {
+      const leaves = put.takesItAway && put.bot ? await deps.holderOf("bot", String(input[put.bot])) : undefined;
+      return [leaves, deps.device(String(input[put.device]))?.id].filter((id): id is string => id !== undefined);
+    }
+    const computers = await computersOf(action, input, device);
+    if (!computers.length) return device ? [device] : [];
+    for (const { on, subject } of computers) if (REACHES_FILES_OR_TOOLS_THERE.has(action.id) || !await deps.livesOn(on, subject)) return [on];
+    return [];
+  }
+
+  const keptOffNow = async ({ bot, threadId }: Pick<TakoActionsContext, "bot" | "threadId">, calls: ReadonlyArray<Pick<PreparedCall, "action" | "worksOn">>): Promise<string | null> => {
+    for (const { action, deviceId } of calls.flatMap(({ action, worksOn }) => worksOn.map((deviceId) => ({ action, deviceId })))) {
+      const refusal = await deps.enterComputer(bot.id, threadId, deviceId).catch((error: unknown) => {
+        throw error instanceof DeviceLinkError && action.method !== "GET" ? new DeviceLinkError(error.status, `${error.message} Nothing was changed.`) : error;
+      });
+      if (refusal) return refusal;
+    }
+    return null;
+  };
+
+  async function onlyWhere<Row>(rows: Row[], shown: (row: Row) => Promise<boolean>): Promise<Row[]> {
+    const kept = await Promise.all(rows.map(shown));
+    return rows.filter((_, at) => kept[at]);
+  }
+
+  async function onlyComputersItMayRead({ bot, threadId: chat }: Pick<TakoActionsContext, "bot" | "threadId">, { id }: Action, answer: RouteAnswer): Promise<RouteAnswer> {
+    const asked = new Map<string, Promise<boolean>>();
+    const mayRead = (deviceId: string) => {
+      const answered = asked.get(deviceId) ?? deps.mayReadOn(bot.id, chat, deviceId);
+      asked.set(deviceId, answered);
+      return answered;
+    };
+    if (id === "search") {
+      const { hits, ...rest } = answer.body as { hits: Array<{ threadId: string }> };
+      return { ...answer, body: { ...rest, hits: await onlyWhere(hits, async ({ threadId }) => {
+        const on = await deps.holderOf("thread", threadId);
+        return !on || await mayRead(on) || await deps.livesOn(on, { thread: threadId });
+      }) } };
+    }
+    if (id === "storage.bot-files") {
+      const { bots, ...rest } = answer.body as { bots: Array<{ device?: { id: string } }> };
+      return { ...answer, body: { ...rest, bots: await onlyWhere(bots, async ({ device }) => !device || await mayRead(device.id)) } };
+    }
+    return answer;
+  }
+
   async function prepare(ctx: Pick<TakoActionsContext, "bot" | "threadId" | "withStoredAvatar">, call: z.output<typeof callSchema>, auth: RequestAuth): Promise<Prepared> {
     const action = findAction(call.action);
     if (!action) return { status: 404, error: `No Action "${call.action}": search for its id first.` };
@@ -116,8 +183,8 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (!input.success) return { status: 400, error: `${action.id} input: ${z.prettifyError(input.error).slice(0, 600)}` };
     const device = call.device === undefined ? undefined : deps.device(call.device);
     if (call.device !== undefined && !device) return { status: 404, error: `No device "${call.device}": list them with the device.list Action.` };
-    const put = PUTS_A_BOT_ON_A_DEVICE[action.id], onto = put ? deps.device(String(input.data[put.device])) : MAKES_BOTS.has(action.id) ? device : undefined;
-    const keptOff = onto && deps.computerRefusal(put?.bot ? String(input.data[put.bot]) : ctx.bot.id, String(input.data.threadId ?? ctx.threadId), onto.id);
+    const worksOn = await computersWorkedOn(action, input.data, device?.id);
+    const keptOff = await keptOffNow(ctx, [{ action, worksOn }]);
     if (keptOff) return { status: 403, error: keptOff };
     if (action.id === "bot.set-avatar") {
       try {
@@ -132,7 +199,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const plan = planAction ? await deps.answer(auth, routeCall(planAction, input.data, device?.id)) : null;
     if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };
     const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
-    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
+    return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, worksOn, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
   }
 
   async function mayBeCard(auth: RequestAuth, { id, messageId }: Record<string, unknown>, device?: string): Promise<boolean> {
@@ -199,35 +266,20 @@ export function createTakoActions(deps: TakoActionsDeps) {
   const logDone = ({ bot, threadId }: Pick<TakoActionsContext, "bot" | "threadId">, { title }: PreparedCall, change: string, asked: ActionDecision["asked"], gone?: GoneForGood) =>
     deps.decided({ threadId, botId: bot.id, botName: bot.name, tool: "tako_action", summary: `${title}: ${change.replace(/\n/g, "; ")}`, asked, ...(gone ? { gone } : {}) });
 
-  async function withinMakersComputers({ bot: { id }, threadId }: TakoActionsContext, { action, input, device }: PreparedCall, auth: RequestAuth, answer: RouteAnswer): Promise<RouteAnswer> {
-    if (!MAKES_BOTS.has(action.id) || answer.status !== 201) return answer;
-    const computer = deps.computerSetting(id, threadId), at = device?.id ?? (typeof input.onDevice === "string" ? input.onDevice : undefined);
-    const { bot, bots = bot ? [bot] : [] } = answer.body as { bot?: WireBot; bots?: WireBot[] };
-    for (const made of bots.filter((made) => allowsMoreComputers(computer, made.computer))) {
-      const limitTo = (setting?: string) => deps.answer(auth, routeCall(findAction("bot.set-computer")!, { id: made.id, computer: setting }, at));
-      const knownThere = went(await limitTo(computer));
-      const limited = knownThere ? undefined : await limitTo("off");
-      if (limited && !went(limited)) return limited;
-      made.computer = knownThere ? computer : "off";
-    }
-    return answer;
-  }
-
   async function runOne(ctx: TakoActionsContext, call: PreparedCall, auth: RequestAuth) {
     const { action, input, staysBehind } = call;
     const undone = action.id === "thread.undo" ? deps.card(String(input.id), String(input.requestId)) : undefined;
     const unseen = action.id === "thread.undo" && !undone && call.device !== undefined;
-    const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack), kind = (action.id === "thread.undo" && !undone) || putBack.some(changesPermissions) ? "permission-rule" : action.kind;
+    const kind = (action.id === "thread.undo" && !undone) || putBackRows(undone?.settingsChange?.rows ?? []).some(changesPermissions) ? "permission-rule" : action.kind;
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const leftThere = staysBehindText(staysBehind), belongsToBot = belongsTo(call, ctx.bot.id), namesIt = !belongsToBot || change.includes(`bot: ${belongsToBot}`);
-    const askEachTime = staysBehind.length > 0 || unseen || widens;
+    const askEachTime = staysBehind.length > 0 || unseen;
     const deletedName = action.id === "bot.delete" ? deps.nameOf("bot", String(input.id)) : undefined, requestId = randomUUID();
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind, subject: subjectOf(call, conversationLanguage(ctx.threadId)), change: `${undone ? change : changeInWords(call, true)}${namesIt ? "" : `\nbelongs to: ${belongsToBot}`}`, ...(belongsToBot ? { belongsToBot } : {}), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
       ...(call.device ? { identity: call.device.id } : {}),
       ...(askEachTime ? {} : { oncePerScript: action.id }),
       ...(deletedName ? { requestId } : {}),
-      ...(widens ? { onlyThePerson: true, settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
     const asksFirst = action.asksFirst(input) || (ctx.mode === "read-only" && action.method !== "GET"), gone = goneAfter(call, conversationLanguage(ctx.threadId));
     if (asksFirst && !action.answerNeeded && ctx.holdForScriptEnd?.(request, [held(call, { title: action.title, text: request.change })])) {
@@ -235,8 +287,12 @@ export function createTakoActions(deps: TakoActionsDeps) {
     }
     const asked = asksFirst ? await ctx.ask(request) : undefined;
     if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
-    const answer = await withinMakersComputers(ctx, call, auth, await run((widens && asked === "allow") || (action.id === "permissions.propose-rule" && (asked === "allow" || asked === "allowed-by-full-access")) ? allowedByPerson(auth) : auth, call));
-    if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
+    const keptOff = asksFirst ? await keptOffNow(ctx, [call]) : null;
+    if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });
+    const addsAllowedRule = action.id === "permissions.propose-rule" && (asked === "allow" || asked === "allowed-by-full-access");
+    const ran = await run(addsAllowedRule ? allowedByPerson(auth) : auth, call);
+    if (!went(ran)) return ctx.json(ctx.res, ran.status, { error: `${action.title}: ${errorOf(ran)}` });
+    const answer = await onlyComputersItMayRead(ctx, action, ran);
     if (action.method !== "GET") logDone(ctx, call, change, asked, gone);
     if (deletedName) deps.showDeletedBot(ctx.bot, ctx.threadId, requestId, { name: deletedName });
     return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}`, data: answer.body });
@@ -260,17 +316,18 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (wanted.rows.every(isAlreadySo)) return ctx.json(ctx.res, 200, { text: `Nothing to change:\n${settingsInWords(wanted, undefined).subtitle}` });
     const words = settingsInWords(wanted, conversationLanguage(ctx.threadId));
     const widens = changesWhatTheBotMayDo(wanted.rows);
-    const asking = calls.filter(({ action, input }) => action.asksFirst(input)), firstToAsk = asking.find(({ action }) => ACTION_KINDS[action.kind].asks === "card") ?? asking[0], mustAsk = widens || firstToAsk !== undefined || ctx.mode === "read-only", widensComputers = allowMoreComputers(wanted.rows), goesOnAfterwards = leavesBehind || widensComputers || wanted.rows.some(finishesAfterItsAnswer);
+    const asking = calls.filter(({ action, input }) => action.asksFirst(input)), firstToAsk = asking.find(({ action }) => ACTION_KINDS[action.kind].asks === "card") ?? asking[0], mustAsk = widens || firstToAsk !== undefined || ctx.mode === "read-only", goesOnAfterwards = leavesBehind || wanted.rows.some(finishesAfterItsAnswer);
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted, input: calls.map(({ action, input, device }) => ({ action: action.id, ...input, ...(device ? { on: device.name } : {}) })),
-      ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, widensComputers]) }),
-      ...(widensComputers ? { onlyThePerson: true } : {}),
+      ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens]) }),
     };
     if (mustAsk && !goesOnAfterwards && ctx.holdForScriptEnd?.(request, calls.map((call, index) => heldSetting(ctx, call, perCall[index]!)))) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
     const asked = mustAsk ? await ctx.ask(request) : undefined;
     if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
+    const keptOff = mustAsk ? await keptOffNow(ctx, calls) : null;
+    if (keptOff) return ctx.json(ctx.res, 403, { error: keptOff });
     const afterTheirAnswer = asked === "allow" ? await deps.settings.rowsOf(calls, auth) : perCall;
     const leftAlone = (index: number): RouteAnswer | undefined => {
       if ("unread" in afterTheirAnswer) return { status: afterTheirAnswer.unread.status, body: afterTheirAnswer.unread };
@@ -292,9 +349,6 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const change: SettingsChange = { rows: groupedByPlace(await deps.settings.rowsAsSavedNow(calls.flatMap((call) => outcomes.get(call)!), auth)), ...extra, applied: true };
     if (asked !== undefined || change.rows.some((row) => !row.failure)) deps.showChangedSettings(ctx.bot, ctx.threadId, requestId, change);
     if (refused && change.rows.every((row) => row.failure)) return ctx.json(ctx.res, refused.status, { error: refused.error });
-    if (change.rows.some((row) => row.setting === "bot.computer" && row.owner?.id === ctx.bot.id && row.from === "off" && row.to !== "off" && !row.failure)) {
-      notes.push(deps.continueWithComputers(ctx) ? "You may use computers now. End this turn now: Tako goes on with the request in a new turn that has the computer tools." : "You have the computer tools from your next turn on.");
-    }
     const { title, subtitle } = settingsInWords(change, undefined);
     return ctx.json(ctx.res, 200, { text: [`${title}:\n${subtitle}`, ...notes, "The person sees this on a card in the chat, so don't list it again."].join("\n") });
   }

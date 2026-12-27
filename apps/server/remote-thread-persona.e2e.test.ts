@@ -9,9 +9,8 @@ import { runControlTako } from "../../scripts/control-tako.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
-import { agentsEnv, type McpMount } from "./testing/mounted-mcp.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
-import { signInAsPerson } from "./testing/your-computer.ts";
+import { alwaysAllowBotsOn, signInAsPerson } from "./testing/your-computer.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
 const FAKE_MCP = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-mcp-server.ts");
@@ -127,6 +126,7 @@ beforeAll(async () => {
   apps = await startFakeApps();
   linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { TAKO_APP_CATALOG_DIR: apps.catalogDir } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
+  await alwaysAllowBotsOn(linked.servers);
   const fake = (environment: Record<string, string>) => ({ driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment });
   const remember = (text: string, name: string) => ({ server: "agents", name: "memory_update", input: { action: "write", type: "workstream", fact: text, meta: { name } } });
   const onServerA = (calls: unknown[], extra: Record<string, string> = {}) =>
@@ -251,15 +251,6 @@ describe("a bot's thread on another device", () => {
     expect(await serverAResult("did not allow")).toContain("desktop-d");
     await everywhere("full");
   }, 90_000);
-
-  it("gives a bot whose computer is Off no computer tools on the other device", async () => {
-    const offered = async (name: string) =>
-      agentsEnv((JSON.parse(await dumpOf(name)) as { mcpConfig: { mcpServers: Record<string, McpMount> } }).mcpConfig.mcpServers.agents).TAKO_COMPUTER_SELECTION;
-    await startAs("Roamer", {}, []);
-    expect(await offered("Roamer")).toBe("1");
-    await startAs("Grounded", {}, [], { computer: "off" });
-    expect(await offered("Grounded")).toBe("0");
-  }, 120_000);
 
   it("keeps a tool the bot is denied unavailable on the other device", async () => {
     await startAs("Limited", { toolScope: { deny: ["mcp:agents:message_person"] } }, [{ server: "agents", name: "message_person", input: { text: "Forbidden note" } }]);

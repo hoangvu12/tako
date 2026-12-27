@@ -15,7 +15,7 @@ it("offers a sign-in that may only chat no yes for good to a bot using a compute
   const question: Message = {
     id: "m1", role: "bot", kind: "options", at: 1,
     card: {
-      title: "Nova wants to use Workshop", subtitle: "It sees the screen and works in your apps and files.", options: ["Allow for this chat", "Deny"],
+      title: "Nova wants to use Workshop", subtitle: "It can run commands, open files and use the screen there.", options: ["Allow for this chat", "Deny"],
       requestId: "r1", requestType: "permission", tool: "use_your_computer", computer: { deviceId: "d1", name: "Workshop" },
     },
   };

@@ -127,13 +127,4 @@ describe("a turn on a server the desktop app did not start", () => {
     expect(JSON.stringify(lines)).not.toContain("failed to respond");
     expect(readVpsState().actions ?? []).toEqual([]);
   }, 60_000);
-
-  it("gives a bot set to Off no computer tools", async () => {
-    const bot = await botOn("Ash fixture");
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
-    vpsState({ containers: { [bot.id]: "stopped" } });
-    const sent: any = await turn(bot, "take a screenshot");
-    expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();
-    expect(readVpsState().actions ?? []).toEqual([]);
-  }, 60_000);
 });

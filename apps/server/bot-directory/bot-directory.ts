@@ -92,7 +92,7 @@ function engineWire(one: Engine): z.infer<typeof engine> {
 
 function detailText(member: Pick<Member, "id" | "name" | "device">, read: Detail): string {
   const { now: at, settings } = read;
-  const settingLines = [...MANAGED_BOT_FIELDS, "computer"].map((field) => `${field}: ${shown(settings[field])}`);
+  const settingLines = MANAGED_BOT_FIELDS.map((field) => `${field}: ${shown(settings[field])}`);
   const engines = read.engines.map((one) => `- ${one.name} (instanceId ${one.id}, ${one.state}): ${one.models.join(", ") || "its default model"}${one.effort ? `; effort ${one.effort.join("/")}` : ""}`);
   return [
     `@${read.now.name} (id ${member.id}) on ${member.device}: ${stateText(at)}`,
@@ -113,7 +113,7 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
   const here = (): Member[] => deps.bots().map((bot) => ({ ...bot, owner: link.id, device: link.name, now: nowOf(bot, deps.runsCommands(bot)) }));
   const localDetail = (bot: BotRecord): Promise<Detail> => deps.engines().then((engines) => ({
     now: nowOf(bot, deps.runsCommands(bot)),
-    settings: { ...Object.fromEntries(MANAGED_BOT_FIELDS.map((field) => [field, (bot as unknown as Record<string, unknown>)[field]])), computer: bot.computer ?? "auto" },
+    settings: Object.fromEntries(MANAGED_BOT_FIELDS.map((field) => [field, (bot as unknown as Record<string, unknown>)[field]])),
     skills: deps.skills(bot), mcpServers: deps.mcpServers(bot),
     openThreads: (bot.tasks ?? []).filter((task) => !task.archivedAt && !task.closedBy).length, automations: deps.automations(bot.id),
     engines: engines.map(engineWire),

@@ -10,7 +10,6 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
       title: "Tracker",
       description: "Files bugs.",
       soul: "",
-      computer: "off",
       cwd: undefined,
       peers: [],
       composio: undefined,
@@ -34,7 +33,6 @@ const WONT_ORDER = [
   "Asks you before every change.",
   "Cannot initiate contact with other bots.",
   "Has no connected apps.",
-  "Can't use a computer.",
   "Won't act on a schedule.",
   "Profile proposal cards require your approval.",
 ];
@@ -87,7 +85,7 @@ describe("buildBotOverview", () => {
   });
 
   it("does not advertise a browser disabled globally or unsupported by the engine", () => {
-    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: undefined }, browserEnabled: true, engine: { browserMcp: false } });
+    const facts = baseFacts({ browserEnabled: true, engine: { browserMcp: false } });
     expect(buildBotOverview(facts).reaches).not.toContain("Has the built-in browser.");
     facts.engine = { browserMcp: true };
     facts.browserEnabled = false;
@@ -229,22 +227,6 @@ describe("buildBotOverview", () => {
       "Every hour: Hourly.",
       "Every 15 minutes on weekdays from 9:00 AM to 5:00 PM until September 30: Inbox.",
     ]);
-  });
-
-  it("picks a computer automatically and stays reachable by default when computer/peers are unset", () => {
-    const facts = baseFacts({
-      bot: { ...baseFacts().bot, computer: undefined, peers: undefined },
-    });
-    const overview = buildBotOverview(facts);
-    expect(overview.reaches).toContain("May use all of the person's computers.");
-    expect(overview.wont).not.toContain("Can't use a computer.");
-  });
-
-  it("names the computers the bot may use", () => {
-    const reach = (computer: OverviewFacts["bot"]["computer"]) => buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer } })).reaches[0];
-    expect(reach("0123456789ab")).toBe("Uses one computer only.");
-    expect(reach(undefined)).toBe("May use all of the person's computers.");
-    expect(reach("off")).toBe("Works in its private workspace.");
   });
 });
 

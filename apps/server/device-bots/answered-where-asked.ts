@@ -249,10 +249,10 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "it asks the computer it names, which keeps its own list of the bots that may use it",
+    because: "it asks the computer it names, which keeps its own choice for every bot",
     whyNamedIdsStayHere: "the computer is asked, not the bot's device",
     routes: [
-      "GET /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?", "PUT /api/computer-use/([\\w-]+)(?:/bots/([\\w-]+))?",
+      "GET /api/computer-use/([\\w-]+)", "PUT /api/computer-use/([\\w-]+)",
     ],
   },
   {

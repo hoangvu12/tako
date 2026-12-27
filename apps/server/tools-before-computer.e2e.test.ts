@@ -101,7 +101,7 @@ async function turn(botId: string, text: string, calls: unknown[]) {
 describe("a bot with a connected X tool asked to read an x.com post", () => {
   it("is pointed at that tool by select_computer auto, and its stopped computer stays off", async () => {
     const { bot } = await api("POST", "/api/bots", { name: "Smm fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false, mcpServers: ["xactions"] });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: false, mcpServers: ["xactions"] });
     writeFileAtomic(vpsStateFile, JSON.stringify({ containers: { [bot.id]: "stopped" } }));
     const sent = await turn(bot.id, "check this x.com post's likes https://x.com/someone/status/1234567890",
       [{ name: "select_computer", server: "agents", input: { surface: "auto" } }]);
@@ -119,7 +119,7 @@ describe("a bot with a connected X tool asked to read an x.com post", () => {
   it("is pointed at the tool once a turn, and never when the person asks for the computer", async () => {
     const smm = async (name: string) => {
       const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: false, mcpServers: ["xactions"] });
+      await api("PATCH", `/api/bots/${bot.id}`, { browser: false, mcpServers: ["xactions"] });
       writeFileAtomic(vpsStateFile, JSON.stringify({ containers: { [bot.id]: "stopped" } }));
       return bot;
     };

@@ -12,7 +12,6 @@ export interface CatalogProfile {
   /** Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
   botId: string;
   tako?: boolean;
-  computerSelection?: boolean;
   /** The engine searches the web on its own at no cost to the person (Claude Code, Codex): the paid web_search_many is
    * not mounted. Absent means off. */
   nativeWeb?: boolean;
@@ -35,7 +34,6 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     chief: env.TAKO_CHIEF_OF_STAFF === "1",
     botId: env.TAKO_BOT_ID ?? "",
     tako: env.TAKO_DEFAULT_BOT === "1",
-    computerSelection: env.TAKO_COMPUTER_SELECTION === "1",
     nativeWeb: env.TAKO_NATIVE_WEB === "1",
     pageReader: env.TAKO_PAGE_READER === "1",
     ...(env.TAKO_DEVICES === "1" ? { devices: true } : {}), ...(env.TAKO_BUILT_IN_BROWSER === "1" ? { builtInBrowser: true } : {}), ...(env.TAKO_OPENED_THREAD === "1" ? { workerThread: true } : {}),

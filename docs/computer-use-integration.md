@@ -21,9 +21,11 @@ A server without the app has no screen a bot could use: nobody could see or stop
 
 ## Permission and Stop
 
-- The person is asked once per bot and computer, in every mode: Deny, Allow for this chat, Always allow. The
-  answer is kept on the computer it is about (`computer-use.json` in its data folder), and that computer checks it before
-  every call, as the bot's own server does.
+- Each computer has one choice on Settings > Permissions, the same for every bot: Always allow, Ask every time (the start)
+  or Never allow. On Ask every time the person is asked once per chat, except in Full access: Deny, Allow for this chat,
+  Always allow, which sets that computer to Always allow for every bot. The choice and the answers are kept on the
+  computer it is about (`computer-use.json` in its data folder), and that computer checks it before every call, as the
+  bot's own server does.
 - While a bot uses the PC, the app shows a bar with the bot's name on it. Its Stop button and Esc end the running call and
   everything it started, and release held keys and buttons. A stopped chat gets no further call in that turn. The next
   turn asks again after Allow for this chat, and goes on without a question after Always allow.

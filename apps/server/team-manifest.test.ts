@@ -148,7 +148,6 @@ describe("team manifests", () => {
             threadId: "thread-1",
             chiefOfStaff: true,
             composio: true,
-            computer: "off",
             cloudBackend: "vps",
             cwd: "/",
             hidden: false,

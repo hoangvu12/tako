@@ -50,10 +50,10 @@ export const API_ANSWERS = answers(
     PUT /api/vault/contacts/([\w-]{1,128})`)],
   [person({ spot: "message-box" }, "a secret the person types; a bot asks for one with request_credential"), ["POST /api/saved-secrets"]],
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), [String.raw`POST /api/screens/([\w-]+)/(open|still|watch|stop|sharing)`]],
-  [person({ place: "computer" }, "which bots may use a computer is the person's to choose"), each(String.raw`
+  [person({ place: "permissions" }, "what bots may do on a computer is the person's to choose, the same for every bot"), each(String.raw`
     GET /api/bots/[\w-]+/computer-use
-    GET /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?
-    PUT /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?`)],
+    GET /api/computer-use/([\w-]+)
+    PUT /api/computer-use/([\w-]+)`)],
   [person({ spot: "call-button" }, "a call needs the person's microphone"), [
     "POST /api/voice/call/start",
     String.raw`GET /api/voice/call/([\w-]{1,120})/sound`,

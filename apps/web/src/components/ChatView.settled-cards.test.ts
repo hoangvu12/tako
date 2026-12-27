@@ -221,11 +221,16 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).toContain("Does not move along: 2 files.");
   });
 
-  it("gives a no to using a computer its own sentence", async () => {
+  it.each([
+    ["said no", {}, "Denied", "You said no, so Pepper did not use Studio PC."],
+    ["did not answer", { dismissed: true, expired: true }, "Expired", "Nobody answered in time, so Pepper did not use Studio PC."],
+    ["set the computer to Never allow", { dismissed: true, computer: { deviceId: "d1", name: "Studio PC", setToNever: true as const } }, "Denied", "Studio PC is set to Never allow, so Pepper did not use it. Change it in Settings › Permissions."],
+  ])("says that the person %s when a bot did not get to use a computer", async (_, how, state, sentence) => {
     const asked = { title: "", subtitle: "", options: [], requestId: "pc1", requestType: "permission" as const, tool: "use_computer", computer: { deviceId: "d1", name: "Studio PC" } };
-    await draw(transcript([card("pc", { ...asked, answered: "deny" })]));
-    await press("Denied");
-    expect(shown()).toContain(t("chat.bar.computerNotUsed", { name: "Pepper", computer: "Studio PC" }));
+    await draw(transcript([card("pc", { ...asked, answered: "deny", ...how })]));
+    await press(state);
+    expect(shown()).toContain(sentence);
+    expect(shown().includes("Change it in Settings")).toBe(sentence.includes("Change it in Settings"));
     expect(shown()).not.toContain(t("chat.bar.usesComputerDetail", { name: "Pepper" }));
   });
 

@@ -18,7 +18,7 @@ it("keeps a skill a bot writes for that bot, and one a turn was told about reada
   try {
     const author = (await api("POST", "/api/bots", { name: "Skill author", section: "Finance fixture" })).bot;
     const mate = (await api("POST", "/api/bots", { name: "Skill reader", section: "Finance fixture" })).bot;
-    for (const bot of [author, mate]) await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false });
+    for (const bot of [author, mate]) await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
     const start = async (bot: typeof author) => {
       rmSync(fixture.fixtureDumpPath, { force: true });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Review the invoice and save how as a skill." });

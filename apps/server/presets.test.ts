@@ -142,12 +142,12 @@ describe("preset store", () => {
     expect(listed[1]).toMatchObject({ packageName: "Sales skills", release: "2.0.1", bot: { name: "Sky", title: "Support", appearance: { color: "blue" } },
       skills: [{ name: "objection-handling", description: "Answer common objections." }], playbooks: [], notes: [] });
 
-    Object.assign(stored.presets[0].bot, { approvals: "read-only", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "off" });
+    Object.assign(stored.presets[0].bot, { approvals: "read-only", modelSelection: { instanceId: "x", model: "y" }, cwd: "/" });
     stored.presets[1].seed = { memory: { "memory/log/2026-09-24.md": "chat" } };
     writeFileSync(app.presetFile, JSON.stringify(stored));
     const after = app.presets.listBotPresets(app.presetStore);
     expect(after).toHaveLength(1);
-    expect(JSON.stringify(after)).not.toMatch(/approvals|modelSelection|cwd|computer/);
+    expect(JSON.stringify(after)).not.toMatch(/approvals|modelSelection|cwd/);
     expect(app.presetStore.resolve(stored.presets[1].id)).toBeNull();
   });
 });

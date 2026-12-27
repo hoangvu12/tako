@@ -1660,24 +1660,12 @@ describe("harness HTTP API", () => {
     if (target === "profile") expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
   });
 
-  it("sets a bot back to all computers, takes nothing but off or a computer it knows, keeps status passive, and allows manual VPS wake", async () => {
+  it("keeps a VPS computer's status passive and allows manual wake", async () => {
     let botId = "";
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).body.bot.computer).toBe("off");
-      const all = await (await asPairedPerson("All computers")).call("PATCH", `/api/bots/${bot.id}`, { computer: null });
-      expect(all.status).toBe(200);
-      expect(all.body.bot).not.toHaveProperty("computer");
-      for (const computer of [["off"], "cloud", "vm", "local", "browser"]) {
-        const refused = await api("PATCH", `/api/bots/${bot.id}`, { computer });
-        expect(refused.status, String(computer)).toBe(400);
-        expect(refused.body.error).toMatch(/computer must be null/);
-      }
-      expect(await api("PATCH", `/api/bots/${bot.id}`, { computer: "0123456789ab" }))
-        .toMatchObject({ status: 400, body: { error: "That computer isn't connected any more. Choose another one." } });
-      expect((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).not.toHaveProperty("computer");
       const passiveOffset = existsSync(fakeDockerLog) ? readFileSync(fakeDockerLog, "utf8").length : 0;
       const passive = await api("GET", `/api/bots/${bot.id}/computer`);
       expect(passive).toMatchObject({ status: 200, body: { backend: "vps", configured: true, ready: false } });
@@ -1691,7 +1679,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("shares one cloud computer across two bots' turns without overriding explicit destinations", async () => {
+  it("shares one cloud computer across two bots' turns", async () => {
     const botIds: string[] = [];
     const idle = async (botId: string) => {
       try {
@@ -1717,23 +1705,15 @@ describe("harness HTTP API", () => {
     };
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
-      for (const name of ["Direct shared", "Second shared", "Explicit off"]) {
+      for (const name of ["Direct shared", "Second shared"]) {
         const bot = (await api("POST", "/api/bots", { name,
           modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
         botIds.push(bot.id);
       }
-      expect((await api("PATCH", `/api/bots/${botIds[2]}`, { computer: "off" })).status).toBe(200);
       const worksOnCloud = async (botId: string, threadId: string) =>
         expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
-      for (const bot of (await api("GET", "/api/bots?messages=0")).body.bots) if (botIds.slice(0, 2).includes(bot.id)) await worksOnCloud(bot.id, bot.threadId);
+      for (const bot of (await api("GET", "/api/bots?messages=0")).body.bots) if (botIds.includes(bot.id)) await worksOnCloud(bot.id, bot.threadId);
       expect((await api("POST", `/api/bots/${botIds[0]}/computer/provision`, {})).body.ready).toBe(true);
-      expect((await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[2]).computer).toBe("off");
-
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${botIds[2]}/messages`, { text: "explicitly no desktop" })).status).toBe(202);
-      expect((await readJsonFileWhenReady<ComputerDump>(fakeClaudeDump)).mcpConfig.mcpServers.computer).toBeUndefined();
-      expect((await api("POST", `/api/bots/${botIds[2]}/interrupt`, {})).status).toBe(200);
-      await idle(botIds[2]);
       promptBaseline = claudePrompts().length;
 
       expect((await api("POST", `/api/bots/${botIds[0]}/computer/control`, { action: "take" })).status).toBe(200);
@@ -1787,7 +1767,7 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${botIds[0]}/tasks/${firstThread}`, {})).status).toBe(200);
       expect((await api("POST", `/api/bots/${botIds[1]}/computer/sleep`, {})).status).toBe(409);
       expect((await api("PUT", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
-      expect((await api("PATCH", `/api/bots/${botIds[0]}`, { computer: "off" })).status).toBe(409);
+      expect((await api("PATCH", `/api/bots/${botIds[0]}`, { vpsAlias: "fixture-vps" })).status).toBe(409);
 
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[1]}/messages`, { text: "use the occupied shared desktop" })).status).toBe(202);
@@ -3062,7 +3042,6 @@ describe("harness HTTP API", () => {
       title: "Project Lead",
       chiefOfStaff: true,
       composio: true,
-      computer: "off",
     });
     const beforeImport = (await api("GET", "/api/bots")).body;
     const chiefsBefore = beforeImport.bots.filter((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff).map((bot: { id: string }) => bot.id).sort();
@@ -3085,7 +3064,6 @@ describe("harness HTTP API", () => {
             approvals: "read-only",
             chiefOfStaff: true,
             composio: true,
-            computer: "off",
             cloudBackend: "vps",
             cwd: "/",
             hidden: false,
@@ -3103,7 +3081,6 @@ describe("harness HTTP API", () => {
     expect(impostor.approvals).toBeUndefined();
     expect(impostor.chiefOfStaff).toBeUndefined();
     expect(impostor.composio).toBe(false);
-    expect(impostor.computer).toBeUndefined();
     expect(impostor.cloudBackend).toBe("vps");
     expect(impostor.cwd).toBeUndefined();
 
@@ -3115,7 +3092,6 @@ describe("harness HTTP API", () => {
       threadId: trusted.threadId,
       chiefOfStaff: true,
       composio: true,
-      computer: "off",
     });
     expect(after.bots.filter((bot: { chiefOfStaff?: boolean }) => bot.chiefOfStaff).map((bot: { id: string }) => bot.id).sort()).toEqual(chiefsBefore);
 
@@ -4472,14 +4448,8 @@ describe("harness HTTP API", () => {
     { timeout: 10_000 }).toBe(false);
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
-      await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off", cloudBackend: "vps" });
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Describe your available computer tools" })).status).toBe(202);
+      await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps" });
       type Dump = { argv: string[]; mcpConfig: { mcpServers: Record<string, { url?: string }> }; systemPrompt: string };
-      const local = await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000);
-      expect(local.mcpConfig.mcpServers.computer).toBeUndefined();
-      await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
-      expect((await (await asPairedPerson("Surface routing")).call("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
       await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" });
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open a page in your browser" })).status).toBe(202);
@@ -5182,43 +5152,6 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("\"Use computer\" off withholds the browser and tells the model why", async () => {
-    const bot = (await api("POST", "/api/bots", { name: "Orbit" })).body.bot;
-    try {
-      expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).status).toBe(200);
-
-      const previewIds = async () =>
-        (await api("GET", `/api/bots/${bot.id}/system-prompt`)).body.sections
-          .map((section: { id: string }) => section.id);
-      const previewText = async () =>
-        (await api("GET", `/api/bots/${bot.id}/system-prompt`)).body.sections
-          .map((section: { text: string }) => section.text).join("");
-
-      expect(await previewIds()).not.toContain("plan");
-
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-      const ids = await previewIds();
-      expect(ids).toContain("plan");
-      expect(ids).not.toContain("browser");
-      const text = await previewText();
-      expect(text).toContain("\"Use computer\" setting is Off");
-      expect(text).toContain("no computer is mounted this turn");
-
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "open a browser and check my calendar" })).status).toBe(202);
-      const dispatched = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
-      expect(dispatched).toContain("\"Use computer\" setting is Off");
-      expect(dispatched).not.toContain("browser_navigate");
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/interrupt`);
-      await api("DELETE", `/api/bots/${bot.id}`);
-      await api("PATCH", "/api/config", { features: { browser: false } });
-    }
-  });
-
   it("does not coach an ordinary request even when the bot profile is blank", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Blank" })).body.bot;
     try {
@@ -5736,7 +5669,7 @@ describe("harness HTTP API", () => {
     }
   }, 60_000);
 
-  it("tells a bot about the computer it works on, in the settings preview and in turns, and nothing about one while it is Off", async () => {
+  it("tells a bot about the computer it works on, in the settings preview and in turns, and nothing about one while it has none", async () => {
     // The fleet mounts every capability for its dispatchable engines; capability-gated cells live in the unit grid.
     const bot = (await api("POST", "/api/bots", { name: "Cadence" })).body.bot;
     const idle = (id: string) => expect.poll(async () =>
@@ -5756,20 +5689,16 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       const messagesPath = `/api/bots/${bot.id}/messages`;
 
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
       expect(await computerSection(bot.id)).toBeUndefined();
-      const off = await turnPrompt(messagesPath);
+      const without = await turnPrompt(messagesPath);
       for (const paragraph of ["You have your own Linux desktop", "You have a Linux desktop", "one of the person's own computers"]) {
-        expect(off).not.toContain(paragraph);
+        expect(without).not.toContain(paragraph);
       }
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await idle(bot.id);
 
-      const device = (await api("GET", "/api/devices")).body.devices.find((one: { self?: boolean }) => one.self);
-      const person = await asPairedPerson("Preview");
-      expect((await person.call("PATCH", `/api/bots/${bot.id}`, { computer: device.id })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toBe(computerPrompt("local", device));
-      expect((await person.call("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
+      expect((await computerSection(bot.id)).text).toContain(computerPrompt("vps"));
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
       expect(await turnPrompt(messagesPath)).toContain(computerPrompt("vps"));
@@ -5850,7 +5779,6 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         browserProfile: "late-claim",
-        computer: "off",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
 
@@ -7748,18 +7676,18 @@ describe("bot memory API", () => {
       expect(after.body.sections[1].id).toBe("soul");
       expect(after.body.sections[1].text).toContain("Never file noise.");
       expect(after.body.sections[1].bytes).toBe(Buffer.byteLength(after.body.sections[1].text, "utf8"));
-      const device = (await api("GET", "/api/devices")).body.devices.find((one: { self?: boolean }) => one.self);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared" } })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        computer: device.id,
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       const withComputer = await api("GET", `/api/bots/${bot.id}/system-prompt`);
-      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain(`Everything you do on screen happens on ${device.name}`);
+      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Everything you do on screen happens on the cloud computer");
       const computerSection = withComputer.body.sections.find((section: { id: string }) => section.id === "computer");
       expect(computerSection.text).toContain(SIGN_IN_PROMPT);
       expect(computerSection.text).not.toMatch(/never type their (?:credentials|password)/i);
       expect((await api("GET", "/api/bots/does-not-exist/system-prompt")).status).toBe(404);
     } finally {
+      await api("PUT", "/api/config", { vps: { sshAlias: "" } });
       await api("DELETE", `/api/bots/${bot.id}`);
     }
   });
@@ -7768,7 +7696,7 @@ describe("bot memory API", () => {
     const bot = (await api("POST", "/api/bots", { name: "Kestrel", title: "Tracker", description: "Files bugs." })).body.bot;
     try {
       // Pin the settings-dependent sentences a fresh record would not guarantee (composio false whatever the connector reports).
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", peers: [], composio: false });
+      await api("PATCH", `/api/bots/${bot.id}`, { peers: [], composio: false });
 
       const fresh = await api("GET", `/api/bots/${bot.id}/overview`);
       expect(fresh.status).toBe(200);
@@ -7776,7 +7704,6 @@ describe("bot memory API", () => {
       expect(fresh.body.wont).toEqual([
         "Cannot initiate contact with other bots.",
         "Has no connected apps.",
-        "Can't use a computer.",
         "Won't act on a schedule.",
       ]);
       expect(fresh.body.recent).toEqual([]);

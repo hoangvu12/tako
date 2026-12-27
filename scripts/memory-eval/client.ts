@@ -59,7 +59,7 @@ export function client(base: string) {
     call,
     async createBot(name: string, model: string): Promise<{ id: string; threadId: string }> {
       const { bot } = await call("POST", "/api/bots", { name });
-      await call("PATCH", `/api/bots/${bot.id}`, { name, modelSelection: { instanceId: "gw", model }, computer: "off", browser: false });
+      await call("PATCH", `/api/bots/${bot.id}`, { name, modelSelection: { instanceId: "gw", model }, browser: false });
       return { id: bot.id, threadId: bot.threadId };
     },
     upload: (name: string, mime: string, bytes: Uint8Array) => post("/api/files", { name }, name, mime, bytes),

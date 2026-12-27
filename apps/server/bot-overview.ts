@@ -2,7 +2,6 @@ import type { BotRecord } from "./store.ts";
 import type { Routine } from "./routines.ts";
 import type { RoutineRequestSchedule } from "../../packages/shared/routine-request.ts";
 import type { TurnMode } from "../../packages/shared/permissions.ts";
-import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts";
 import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
 
 export interface BotOverview {
@@ -39,7 +38,6 @@ export interface OverviewFacts {
     | "title"
     | "description"
     | "soul"
-    | "computer"
     | "cwd"
     | "peers"
     | "composio"
@@ -179,15 +177,8 @@ export function grantsSummary(connectorTools: BotRecord["connectorTools"]): BotO
     .sort((a, b) => (a.slug < b.slug ? -1 : 1));
 }
 
-function computerReach(computer: BotRecord["computer"]): string | null {
-  if (computer === "off") return null;
-  return onlyComputer(computer) ? "Uses one computer only." : "May use all of the person's computers.";
-}
-
 function reachesLines(facts: OverviewFacts): string[] {
   const lines: string[] = [];
-  const computer = computerReach(facts.bot.computer);
-  if (computer) lines.push(computer);
   lines.push(facts.bot.cwd ? `Works in ${facts.bot.cwd}.` : "Works in its private workspace.");
   const apps = facts.connectedApps;
   if (couldUseApps(facts) && apps.authoritative && apps.services.length > 0) {
@@ -196,7 +187,7 @@ function reachesLines(facts: OverviewFacts): string[] {
   } else if (couldUseApps(facts) && !apps.authoritative) {
     lines.push("Connected apps could not be checked.");
   }
-  if (facts.browserEnabled && facts.engine?.browserMcp && hasOwnBrowser(facts.bot)) lines.push("Has the built-in browser.");
+  if (facts.browserEnabled && facts.engine?.browserMcp && facts.bot.browser !== false) lines.push("Has the built-in browser.");
   const peers = facts.sectionPeers;
   if (facts.engine?.agentsMcp && peers > 0 && facts.bot.peers?.length !== 0) {
     lines.push(Array.isArray(facts.bot.peers)
@@ -216,7 +207,6 @@ function wontLines(facts: OverviewFacts): string[] {
   if (!couldUseApps(facts) || (facts.connectedApps.authoritative && facts.connectedApps.services.length === 0)) {
     lines.push("Has no connected apps.");
   }
-  if (facts.bot.computer === "off") lines.push("Can't use a computer.");
   if (!facts.routines.some((routine) => routine.enabled)) lines.push("Won't act on a schedule.");
   if (mode !== "full") lines.push("Profile proposal cards require your approval.");
   return lines;

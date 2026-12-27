@@ -7,7 +7,7 @@ import { roleToolEnv } from "./chief-level.ts";
 
 export interface AgentsConversation {
   threadId: string;
-  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; readsOtherChats?: boolean };
+  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; memoryEnabled?: boolean; xResearch?: boolean; readsOtherChats?: boolean };
   opened?: boolean;
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too. */
@@ -52,7 +52,6 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     TAKO_NATIVE_WEB: flag(engineHasNativeWeb(conversation.engine)),
     TAKO_PAGE_READER: flag(conversation.engine !== undefined && !engineHasNativeWeb(conversation.engine)),
     ...roleToolEnv(bot),
-    TAKO_COMPUTER_SELECTION: flag(bot.computer !== "off"),
     ...(conversation.scripts ? { TAKO_SCRIPTS: "1" } : {}),
   };
 }
@@ -76,8 +75,6 @@ const THIS_TURN: Record<Exclude<TurnKind, "person">, string> = {
   handoff: "This turn is a teammate's hand-off",
   continuation: "This turn continues earlier work",
 };
-
-export const COMPUTER_OFF_REFUSAL = "This bot's \"Use computer\" setting is Off, so it has no computer to pick. Work without one, or ask the person for it with tako_action bot.set-computer.";
 
 export function computerPickRefusal(kind: TurnKind | undefined): string {
   if (kind === undefined || kind === "person") return "Picking a computer works only once per request, on a person's own message. Carry on with the computer already in use.";

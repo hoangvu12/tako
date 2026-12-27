@@ -836,7 +836,6 @@ export function fullInputSchema(name: string): unknown {
 function catalogTools(profile: CatalogProfile) {
   const BOT_SCOPED_TOOLS = withDeviceOption(profile, withWorkerThreadTools(TOOL_DEFINITIONS)).filter((tool) =>
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
-    (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
     (profile.scripts === true || tool.name !== TAKO_SCRIPT_TOOL) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&

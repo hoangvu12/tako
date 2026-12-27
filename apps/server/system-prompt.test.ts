@@ -69,7 +69,7 @@ it("describes VPS persistence without treating the retained home volume as dispo
   const prompt = computerPrompt("vps");
   expect(prompt).toContain("/home/cua is its own persistent volume: files and Chromium profiles there survive when the desktop is made anew, system changes outside it don't");
   expect(prompt).not.toMatch(/\x42oat|API key|everything on it is wiped|filesystem is disposable/);
-  expect(availableTools({ computerSelection: true } as never).find((tool) => tool.name === "select_computer")!.description).toContain("their own VPS needs no provider key");
+  expect(availableTools({} as never).find((tool) => tool.name === "select_computer")!.description).toContain("their own VPS needs no provider key");
   expect(JSON.stringify(availableTools({} as never).find((tool) => tool.name === "trigger"))).toContain("cloud uses the bot's own sandboxed VPS computer with the same model");
   expect(TRIGGER_PROMPT).not.toContain("box runs");
 });
@@ -366,7 +366,7 @@ describe("how every bot replies", () => {
 describe("workspacePrompt", () => {
   // every tool it names is one the bot is given, so no engine is sent looking for a tool it lacks
   const named = (text: string) => [...text.matchAll(/\b([a-z]+(?:_[a-z]+)+)\b/g)].map((match) => match[1]!).filter((name) => name !== "for_bot_id");
-  const listed = (chief: boolean) => new Set(availableTools({ skillAuthoring: true, voiceNotes: false, chief, botId: "b", computerSelection: true }).map((tool) => tool.name));
+  const listed = (chief: boolean) => new Set(availableTools({ skillAuthoring: true, voiceNotes: false, chief, botId: "b" }).map((tool) => tool.name));
 
   it("names only tools a Chief-level bot has, bot creation included", () => {
     const text = workspacePrompt(true);

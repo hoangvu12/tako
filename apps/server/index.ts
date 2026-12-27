@@ -66,7 +66,7 @@ import { createPersonStop } from "./host/person-stop.ts"; import { queuedWords }
 import { ENGINE_APPROVAL_WAIT_MS, RUN_APPROVAL_WAIT_MS } from "./routine-waits.ts"; import { OWN_TOOL_CARD_WAIT_MS, SCREEN_CARD_WAIT_MS } from "./harness-budget.ts"; import { createRunApprovals } from "./host/run-approvals.ts"; import { createAwayGuard } from "./host/away-guard.ts"; import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
 import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { mcpAppCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { emailChangeIn, emailError, emailText } from "./email/tools.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { lastWroteFrom } from "./messengers/bridge.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
-import { SharedComputers, sharedComputerOwner, type SharedComputer } from "./shared-computer.ts";
+import { SharedComputers, sharedComputerOwner, type BotPlacement, type SharedComputer } from "./shared-computer.ts";
 import { sharedComputerVpsTarget } from "./shared-computer-vps.ts";
 import { initialVpsMode, sharedVpsDefaults } from "./shared-vps-defaults.ts";
 import type { BotDesktopProgress } from "./bot-desktop.ts";
@@ -302,9 +302,9 @@ import {
 } from "./system-prompt.ts";
 import { shellTimeoutHookResult } from "./shell-timeout-hint.ts";
 import { desktopPort, receiveDesktopMessages } from "./desktop-port.ts"; import { createDesktopApp } from "./desktop-app.ts"; import { startScreens } from "./screens/screens.ts";
-import { createDeviceComputers } from "./computers/device-computers.ts"; import { createStopOnDevices } from "./host/stop-on-devices.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts"; import { createComputerTools, NO_COMPUTER, type ComputerTurn } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
+import { createDeviceComputers, whyNotUsed, whyThreadStopped } from "./computers/device-computers.ts"; import { createComputerGate, OUTSIDE_A_TURN } from "./computers/computer-gate.ts"; import { createStopOnDevices } from "./host/stop-on-devices.ts"; import { computerPage, type ComputerPromptKind } from "./computers/computer-page.ts"; import { createComputerTools, NO_COMPUTER, type ComputerTurn } from "./computers/computer-tools.ts"; import type { ToolResult } from "./computers/code-mode/script-tool.ts"; import { MASCOT_INK } from "../../packages/shared/bot-colors.ts"; import { startDeviceControl } from "./computers/device-control/device-control.ts"; import { deviceTabView } from "./browser/open-browser/device-tab-view.ts"; import { computerApp } from "./computers/device-control/computer-app.ts"; import { DESKTOP_TOOL_DEFINITIONS } from "./computers/device-control/desktop-tools.ts"; import { createComputerUseRoutes } from "./routes/computer-use.ts";
 import { dismissRetiredCards, removeRetiredSuggestions } from "./retired-cards.ts";
-import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards, resolveYourComputerAsk } from "./your-computer-consent.ts"; import { askFirst, closeUnansweredAskFirst, dismissStaleAskFirstCards, refusalOf, resolveAskFirst, type AskFirstCardRequest, type AskFirstOutcome, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
+import { askToUseComputer, cancelYourComputerAsks, dismissStaleYourComputerCards, resolveYourComputerAsk, settleYourComputerAsksFor } from "./your-computer-consent.ts"; import { askFirst, closeUnansweredAskFirst, dismissStaleAskFirstCards, refusalOf, resolveAskFirst, type AskFirstCardRequest, type AskFirstOutcome, type AskFirstRequest } from "./ask-first.ts"; import { serveDeviceCommands } from "./device-commands.ts"; import { createDeviceToolRoutes } from "./routes/device-tools.ts";
 import { createVpsDesktopUpdater, VPS_OUTDATED_HINT, vpsDesktopOutdated, vpsDesktopSelfUpdates } from "./desktop-updates.ts";
 import { createLoopGuard, loopGuardSettings } from "./host/loop-guard.ts"; import { opensWithCommand } from "../../packages/shared/skill-command.ts";
 import { settingsTurnFields } from "./turn-settings.ts"; import { ownMcpServers } from "./own-mcp-servers.ts"; import { ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE } from "../../packages/shared/own-mcp-servers.ts";
@@ -325,7 +325,7 @@ import { createHumanCheckWatch, readHumanCheckPage, reloadHumanCheckPage } from 
 import { runSiteBlockLadder } from "./host/site-block-ladder.ts";
 import { pendingCheckCard, withoutCheckAsk } from "./host/check-ask-filter.ts";
 import { staticOwnPorts } from "./browser/egress/registry.ts";
-import { boxBrowserRoute, browserCallComputerResource, ownBoxBrowser } from "./box-browser-route.ts";
+import { boxBrowserRoute, browserCallComputerResource } from "./box-browser-route.ts";
 import { BotLogins, cardLoginPlace, cardSignInElsewhere, observeSignInPage, type ObservedPage } from "./bot-logins.ts";
 import { relayFrame } from "./browser-relay.ts";
 import { recentTabs } from "./browser-recent-tabs.ts";
@@ -359,7 +359,7 @@ import { WebhookManager } from "./webhooks.ts";
 import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { startInstantEvents, type InstantEventsHost } from "./instant-events/instant-events.ts"; import { prepareEvent } from "./routine-event-request.ts"; import { createRoutineEventRoutes } from "./routes/routine-events.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptRoutineRefusal, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
 import { commandEnvironment, hostShellLaunch, mountsHostShell, SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./trail.ts"; import { traceRuntimeEvents } from "./trail-events.ts";
-import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
+import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
 import {
   loadBundledSkills,
   renderSkillInstructions,
@@ -371,7 +371,7 @@ import { createPresetStore } from "./presets.ts";
 import { lazyClaimRetryText, settledWithin, startAutoVmClaim, type AutoVmClaimTable } from "./auto-vm-claims.ts";
 import { CONTROL_ACT_WITHIN_MS, CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_WAIT_MS, CONTROL_WAITED, controlRefusal, type ControlState } from "./control-client.ts";
 import { computerParkedText, computerPersonAwayText, type ComputerHolder } from "./computer-wait.ts";
-import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, destinationOf, hasItsOwnBrowser, mountsBrowser, offNote, parseSurface, pinSource, PlaceUnavailableError, pickPrompt, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
+import { browserIsThePlace, chosenPin, cloudPlaceRefusal, continuesWithoutComputer, followedPin, computerSkippedNote, computerToolsRefusal, hasItsOwnBrowser, mountsBrowser, parseSurface, pinSource, PlaceUnavailableError, pickPrompt, resolveSurface, surfaceLabel, surfaceOfComputerKind, surfacePrompt, type ComputerWant, type PlaceSource, type Surface } from "./surface.ts"; import { instancesOffering, offeredModel } from "./model-offers.ts";
 import {
   PendingTurnCancellations,
   ProviderTurnGenerationRegistry,
@@ -480,7 +480,7 @@ import { createAppSettings } from "./host/app-settings.ts"; import { createTakoM
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts";
 import { createThreadRoutes } from "./routes/threads.ts"; import { createPullRequests } from "./pull-requests.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
-import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { sharedFactsDoc } from "./home/shared-facts.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireTakoOffHome } from "./one-tako.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { reopenInterruptedSignIns } from "./host/interrupted-sign-ins.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
+import { deviceNamed, startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { sharedFactsDoc } from "./home/shared-facts.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireTakoOffHome } from "./one-tako.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { reopenInterruptedSignIns } from "./host/interrupted-sign-ins.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
 
 let recheckRemoteViewers = () => {};
 const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.TAKO_WEBHOOK_PORT || PORT + 1);
@@ -901,7 +901,7 @@ const computerSelectionTurns = new Map<string, {
   botId: string;
   source: Message;
   text: string;
-  selected?: Surface | "follow-setting";
+  selected?: Surface;
   previousSurface?: Surface;
 }>();
 const turnComputers = new Map<string, {
@@ -1635,7 +1635,7 @@ function cancelDirectTurnDispatch(botId: string, expectedThreadId?: string): Dir
   return claim;
 }
 
-const browsesInOwnBox = (bot: BotRecord) => ownBoxBrowser(destinationOf(bot.computer), () => !sharedComputerOf(bot) && !hostBrowserUsable() && Boolean(vpsSshAlias(vpsConfigForBot(cfg, bot))));
+const browsesInOwnBox = (bot: BotRecord) => (!sharedComputerOf(bot) && !hostBrowserUsable() && Boolean(vpsSshAlias(vpsConfigForBot(cfg, bot))));
 async function botBoxChrome(botId: string, turn?: { threadId: string; generation: string }): Promise<string | false | null> {
   const bot = store.bot(botId);
   if (!bot) return null;
@@ -2100,7 +2100,7 @@ const sharedComputers = new SharedComputers(join(DATA_DIR, "team-computers.json"
 }
 let followupsReady = false;
 const sendSequencer = new SendSequencer();
-moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg), appLanguage()); mcpServersHost.boot();
+moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg)); mcpServersHost.boot();
 if (store.needsSeed()) {
   firstEngineRead();
   const firstRead = refreshUnsetModelSelections().catch((error) => console.warn(`[engines] reading the engines at the first start failed: ${error instanceof Error ? error.message : String(error)}`));
@@ -2206,12 +2206,12 @@ async function previewSystemPrompt(bot: BotRecord) {
   const instance = registry.get(bot.modelSelection.instanceId);
   const caps = instance?.adapter.capabilities;
   const sharedComputer = sharedComputerOf(bot);
-  const previewComputer = sharedComputer ? "cloud" : destinationOf(bot.computer);
-  const computerPromptKind = previewComputer === "cloud" ? "vps" : previewComputer === "local" ? "local" : null;
+  const previewComputer = sharedComputer ? "cloud" : undefined;
+  const computerPromptKind = sharedComputer ? "vps" : null;
   const coordination = chiefLevel(bot) ? chiefOfStaffSystemPrompt(bot.id, store.bots, true) : peerRosterSystemPrompt(bot);
   const agentsMounted = caps?.agentsMcp === true, appsMounted = caps?.appsMcp === true && bot.composio !== false && appsHost.available();
   const previewPlan = resolveSurface({
-    destination: previewComputer, browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot),
+    destination: previewComputer, browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && bot.browser !== false,
   });
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind), previewBrowser = browserToolsFor(bot, instance) && mountsBrowser(previewPlan, parseSurface(previewComputer) ?? null);
   const built = buildSystemPrompt(persona, bot.soul ?? "", [
@@ -2224,7 +2224,7 @@ async function previewSystemPrompt(bot: BotRecord) {
     { id: "plan", label: "Surface", text: previewPlan.computer === undefined ? agentsMounted && caps?.computerMcp ? computersToPick(bot, previewBrowser ? "browser" : null) : "" : surfacePrompt({
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
       browser: previewPlan.computer !== undefined && previewBrowser,
-    }, { note: agentsMounted && bot.computer === "off" ? offNote(bot.id, Boolean(privateWorkspace)) : previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
+    }, { note: previewPlan.note, deviceName: deviceInUse(bot.id, bot.threadId)?.name, browserInComputerTab }) },
     { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && previewBrowser) : "" },
     { id: "email", label: "Email", text: caps?.emailMcp === true ? emailHost.prompt(bot) : "" },
     { id: "mcp", label: "MCP servers", text: caps?.customMcp ? mcpPrompt(bot, engineMcpServers(bot)) : "" }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(bot) },
@@ -2261,7 +2261,6 @@ async function botOverview(bot: BotRecord): Promise<BotOverview> {
       title: bot.title,
       description: bot.description,
       soul: bot.soul,
-      computer: bot.computer,
       cwd: bot.cwd,
       peers: bot.peers,
       composio: bot.composio,
@@ -2749,7 +2748,7 @@ const desktopViewer = createDesktopViewer({
       if (independent && !bot) return;
       const screen = independent ? screenConnection(bot!.id, target.ownerId, alias) : undefined;
       if (independent && !screen) return;
-      const key = JSON.stringify([id, threadId, screen?.target.generation, bot?.computer, bot ? turnSurfacePlan(bot, undefined, threadId).computer : "cloud", target.ownerId, alias]);
+      const key = JSON.stringify([id, threadId, screen?.target.generation, bot ? turnSurfacePlan(bot, undefined, threadId).computer : "cloud", target.ownerId, alias]);
       return { key, resolve: async () => {
         const connection = vpsDesktopConnection(target.ownerId, screen);
         if (!connection) throw Object.assign(new Error("VPS viewer is not open"), { status: 409 });
@@ -3625,7 +3624,7 @@ function vpsSharingChanged(patch: Pick<Partial<AppConfig>, "vps">): boolean {
   return vpsDefaults().workspaceShared !== sharedVpsDefaults(next).workspaceShared;
 }
 
-function sharedComputerOf(bot: Pick<BotRecord, "computer" | "vpsAlias">): SharedComputer | undefined {
+function sharedComputerOf(bot: BotPlacement): SharedComputer | undefined {
   return sharedComputers.forBot(bot, vpsDefaults().workspaceShared && Boolean(vpsSshAlias(cfg)));
 }
 
@@ -3938,8 +3937,6 @@ async function computerCallGate(internalCapability: InternalCapability, signal?:
   const deadline = askedAt + COMPUTER_CALL_WAIT_MS;
   let personHeld = false;
   for (;;) {
-    const notAllowed = whyNotAllowedThere(internalCapability);
-    if (notAllowed) return { held: true, helpOpen: false, blockedReason: notAllowed };
     const snapshot = botComputerControlSnapshot(botId, internalCapability.sharedComputerId);
     const helpOpen = snapshot.helpReason !== null;
     const slot = onDevice ? undefined : autoVmClaims.get(threadId);
@@ -4142,17 +4139,11 @@ const chosenDevice = (botId: string, threadId: string) => computers.threadComput
 const deviceName = (deviceId: string) => deviceLink.devices().find(({ id }) => id === deviceId)?.name ?? "that computer";
 const deviceInUse = (botId: string, threadId: string) => deviceLink.devices().find(({ id }) => id === (chosenDevice(botId, threadId) ?? deviceLink.id));
 const placeName = (surface: Surface, botId: string, threadId: string) => (surface === "local" ? deviceInUse(botId, threadId)?.name : surface === "cloud" ? computers.threadComputers.cloudName(botId, threadId) : undefined) ?? surfaceLabel(surface);
-/** Security: a call is checked against the setting as it is now, whatever its turn started with. */
-const whyNotAllowedThere = (turn: ComputerTurn): string | null => {
-  const bot = store.projectBotForTask(turn.botId, turn.threadId)!, own = virtualComputers.host(turn);
-  const ownId = own !== null && own === vpsSshAliasForBot(cfg, bot) ? onlyComputer(bot.computer)?.id ?? own : own;
-  return computers.threadComputers.refusal(bot.id, turn.threadId, deviceComputers.deviceOf(turn) ?? ownId);
-};
 const pickFirst = (turn: ComputerTurn): string =>
-  whyNoComputer(turn) ?? whyNotAllowedThere(turn) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names(turn.botId, turn.threadId).map(({ name }) => JSON.stringify(name)).join(", ")}.`;
+  whyNoComputer(turn) ?? `No computer is picked, so nothing ran. Pick one with select_computer first: ${computers.threadComputers.names().map(({ name }) => JSON.stringify(name)).join(", ")}.`;
 
 const computersToPick = (bot: BotRecord, place: Surface | null): string => {
-  const names = computers.threadComputers.names(bot.id, bot.threadId);
+  const names = computers.threadComputers.names();
   return names.length ? pickPrompt(names, { place, hasOwnCloud: Boolean(vpsSshAliasForBot(cfg, bot)) }) : "";
 };
 
@@ -4181,8 +4172,7 @@ async function moveTurn(turn: InternalCapability, place: Surface): Promise<strin
 }
 const whyNoComputer = ({ botId, threadId }: ComputerTurn) => {
   const bot = store.projectBotForTask(botId, threadId)!;
-  return bot.computer === "off" ? COMPUTER_OFF_REFUSAL
-    : (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
+  return (cloudPlaceRefusal(cloudEngine(registry.get(bot.modelSelection.instanceId), bot.modelSelection.model), "works-on", bot.name) ?? computerToolsRefusal(bot.toolScope, "works-on", bot.name))?.message;
 };
 
 function announceDesktopBuild(threadId: string): (step: BotDesktopProgress) => void {
@@ -4208,8 +4198,6 @@ async function mountBotVps(
       claim: async () => { await bindTurnComputer(owner, vpsResource, true); opts.onClaimed(vpsCapture); desktopLogin.prewarm(bot.id, () => vps.vpsBoxChrome(targetCfg, bot.id, remote.container_id!)); } };
   };
   const wake = () => prepareVpsTurn(owner, bot.id, alias, async () => {
-    const notAllowed = whyNotAllowedThere({ ...owner, botId: bot.id });
-    if (notAllowed) throw Object.assign(new Error(notAllowed), { status: 409 });
     vpsThreadStarted(bot.id, owner.threadId);
     const remote = opts.start ? await provision() : await vps.inspectVpsForAuto(botVpsConfig, bot.id);
     if (!current()) {
@@ -4279,15 +4267,14 @@ function browserToolsFor(bot: BotRecord, instance: ReturnType<typeof registry.ge
 /** `chosen`: the place the person set, so the browser's tools are handed the same way on every turn. */
 function turnSurfacePlan(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string, chosen = false) {
   const instance = registry.get(bot.modelSelection.instanceId), forcedRemote = runOn === "cloud";
-  const task = forcedRemote || !threadId || onlyComputer(bot.computer) ? undefined : store.taskByThread(bot.id, threadId);
+  const task = forcedRemote || !threadId ? undefined : store.taskByThread(bot.id, threadId);
   const deviceHere = () => thisComputerHere() || Boolean(threadId && chosenDevice(bot.id, threadId));
-  const setting = destinationOf(bot.computer), worksOn = setting === "local" && !deviceHere() ? undefined : setting;
   const fenced = Boolean(threadId && (proactive.fence.confines(threadId) || lockedThread(threadId)));
-  const pin = chosen ? chosenPin(task) : followedPin(task, worksOn, Boolean(vpsSshAliasForBot(cfg, bot)));
+  const pin = chosen ? chosenPin(task) : followedPin(task, Boolean(vpsSshAliasForBot(cfg, bot)));
   return resolveSurface({
-    destination: fenced ? "off" : forcedRemote ? "cloud" : worksOn,
+    destination: fenced ? "off" : forcedRemote ? "cloud" : undefined,
     pinnedSurface: pin === "local" && !deviceHere() ? null : pin, botOpened: Boolean(threadId && store.taskByThread(bot.id, threadId)?.openedBy),
-    browserOn: !fenced && builtInBrowserEnabled(cfg) && hasOwnBrowser(bot) && instance?.adapter.capabilities.browserMcp === true,
+    browserOn: !fenced && builtInBrowserEnabled(cfg) && bot.browser !== false && instance?.adapter.capabilities.browserMcp === true,
   });
 }
 
@@ -4322,19 +4309,17 @@ async function computerPreviewSurface(bot: BotRecord, threadId?: string) {
 /** Read-only: starting a configured computer waits until a chat tool selects it and the old turn releases its tools. */
 async function selectableComputers(bot: BotRecord) {
   const instance = registry.get(bot.modelSelection.instanceId);
-  const kept = bot.computer === "off" ? "Computer access is Off in this bot's settings." : onlyComputer(bot.computer) ? "The person lets this bot use only one computer; pick that one by name." : undefined;
   const shared = sharedComputerOf(bot);
   const remoteTarget = shared ? sharedComputerVpsTarget(cfg, shared) : { ownerId: bot.id, config: vpsConfigForBot(cfg, bot) };
   const toolsLeaveOut = computerToolsRefusal(bot.toolScope, "works-on", bot.name)?.message;
-  const surfaces = (["cloud", "browser"] as const).filter(surface => (!(shared || (bot.computer === undefined && vpsSshAliasForBot(cfg, bot))) || surface === "cloud") && buildOffersPlace(surface, builtInBrowserEnabled(cfg)));
+  const surfaces = (["cloud", "browser"] as const).filter(surface => (!(shared || vpsSshAliasForBot(cfg, bot)) || surface === "cloud") && buildOffersPlace(surface, builtInBrowserEnabled(cfg)));
   return Promise.all(surfaces.map(async surface => {
     let ready = false;
     let canStart = false;
     let canCreate = false;
     let reason = "This computer is not configured or running. Set it up in the bot's settings.";
     try {
-      if (kept) reason = kept;
-      else if (toolsLeaveOut && surface !== "browser") reason = toolsLeaveOut;
+      if (toolsLeaveOut && surface !== "browser") reason = toolsLeaveOut;
       else if (surface === "cloud") {
         if (vpsSshAlias(remoteTarget.config)) {
           const status = canWorkOnCloud(cloudEngine(instance)) ? await vps.vpsComputerStatus(remoteTarget.config, remoteTarget.ownerId) : null;
@@ -4359,25 +4344,17 @@ async function selectableComputers(bot: BotRecord) {
 
 function browserSelectable(bot: BotRecord): boolean {
   return registry.get(bot.modelSelection.instanceId)?.adapter.capabilities.browserMcp === true && builtInBrowserEnabled(cfg)
-    && hasOwnBrowser(bot) && !onlyComputer(bot.computer) && browserReady() && hostBrowserUsable();
+    && bot.browser !== false && browserReady() && hostBrowserUsable();
 }
 
 /** Continues this request on `surface` once its turn ends; false when this turn cannot switch, or already switches elsewhere. */
 function selectTurnPlace(turn: { botId: string; threadId: string; generation: string }, surface: Surface): boolean {
   const source = computerSelectionTurns.get(turn.threadId);
   const bot = store.projectBotForTask(turn.botId, turn.threadId);
-  if (!source || source.generation !== turn.generation || !bot || bot.computer === "off") return false;
-  if (source.selected && source.selected !== "follow-setting") return source.selected === surface;
+  if (!source || source.generation !== turn.generation || !bot) return false;
+  if (source.selected) return source.selected === surface;
   source.selected = surface;
   source.previousSurface = store.taskByThread(bot.id, bot.threadId)?.surface;
-  return true;
-}
-
-function continueWithComputers({ threadId, generation }: TurnOwner): boolean {
-  const source = computerSelectionTurns.get(threadId);
-  if (source?.generation !== generation) return false;
-  source.selected ??= "follow-setting";
-  source.previousSurface = store.taskByThread(source.botId, threadId)?.surface;
   return true;
 }
 
@@ -4394,11 +4371,11 @@ function continueComputerSelection(threadId: string, generation: string | undefi
     if (computerSelectionTurns.get(threadId) !== selection || directTurnGenerationByThread.get(threadId) !== generation) return;
     computerSelectionTurns.delete(threadId);
     const bot = store.projectBotForTask(selection.botId, threadId);
-    if (!bot || bot.computer === "off" || threadBusy(bot.id, threadId)) return;
+    if (!bot || threadBusy(bot.id, threadId)) return;
     if (store.taskByThread(bot.id, threadId)?.surface !== selection.previousSurface) return;
     if (hasQueuedSteeredMessages(bot.id, threadId)) { drainQueuedSends(); return; }
-    if (surface !== "follow-setting") store.patchTask(bot.id, threadId, { surface, surfaceSource: "auto" });
-    const text = `${surface === "follow-setting" ? "The person let you use a computer" : `The computer selection is now ${placeName(surface, bot.id, threadId)}`}. Continue the user's original request using the tools mounted for this turn; verify the result before claiming success.\n\n${selection.text}`;
+    store.patchTask(bot.id, threadId, { surface, surfaceSource: "auto" });
+    const text = `The computer selection is now ${placeName(surface, bot.id, threadId)}. Continue the user's original request using the tools mounted for this turn; verify the result before claiming success.\n\n${selection.text}`;
     void startTurn(bot.id, text, { threadId, userMessage: selection.source, computerSelectionContinuation: true }).catch(error => {
       if (store.taskByThread(bot.id, threadId)) store.appendMessage(threadId, { role: "bot", kind: "activity",
         tool: { name: serverLine(threadLanguage(threadId), "server.jobs.couldNotStart", { label: bot.name, why: error instanceof Error ? error.message : String(error) }), ok: false } });
@@ -5779,8 +5756,6 @@ const browserCall = createBrowserCall<InternalCapability>({
 
 async function pictureForCard(botId: string, threadId: string): Promise<string | null> {
   if (store.botByThread(threadId)?.id !== botId) return null;
-  const owner = turnResourceOwners.get(threadId);
-  if (owner && whyNotAllowedThere({ ...owner, botId })) return null;
   if (deviceComputers.inUse(threadId)) {
     const jpeg = await deviceComputers.picture(threadId);
     return jpeg && `data:image/jpeg;base64,${jpeg}`;
@@ -6003,6 +5978,10 @@ async function beginTurn(
       },
     };
   }
+  const startsItself = Boolean(opts?.peerAsk || opts?.coordination || opts?.commsDepth || opts?.cardContinuation || opts?.unattended || opts?.automationSource !== undefined);
+  const keptOff = remoteThreads.whyNotAgainHere(threadId);
+  if (keptOff && !startsItself && !opts?.compact) remoteThreads.personWentAhead(threadId);
+  if (keptOff && startsItself && !remoteThreads.wentAheadOnNever(threadId)) throw Object.assign(new Error(keptOff), { status: 403 });
   goneModel.move(botId, threadId); healThreadModel(botId, threadId);
   limitFailovers.restore(botId, threadId);
   const bot = turnBot(botId, threadId, !opts?.automaticRecoveryAttempted);
@@ -6364,11 +6343,11 @@ async function beginTurn(
       if (dwebUrl) integrations.dweb = { url: dwebUrl };
       let sharedComputer = computerSkipped || proactive.fence.confines(threadId) || lockedThread(threadId) ? undefined : sharedComputerOf(bot);
       const mountsComputerMcp = instance.adapter.capabilities.computerMcp === true;
-      const dispatchTask = store.taskByThread(bot.id, threadId), setting = destinationOf(bot.computer);
+      const dispatchTask = store.taskByThread(bot.id, threadId);
       const canSelectComputer = agentsMounted && computerSelectionTurns.get(threadId)?.generation === dispatchClaimId;
       // a chat turn never wakes the shared computer or takes a screen; one already holding a live screen keeps it mounted
-      const deferredSharedComputer = sharedComputer !== undefined && Boolean(vpsSshAliasForBot(cfg, bot)) && canSelectComputer && ((bot.computer === undefined && plan.computer === undefined)
-        || (bot.computer === undefined && plan.pinned === "cloud" && pinSource(plan.pinned, dispatchTask, setting) === "auto-pin" && vpsDefaults().autoStart && !botScreens.get(bot.id)?.lease.live()));
+      const deferredSharedComputer = sharedComputer !== undefined && Boolean(vpsSshAliasForBot(cfg, bot)) && canSelectComputer && (plan.computer === undefined
+        || (plan.pinned === "cloud" && pinSource(dispatchTask) === "auto-pin" && vpsDefaults().autoStart && !botScreens.get(bot.id)?.lease.live()));
       let wants: ComputerWant = computerSkipped ? "off" : plan.computer;
       const skipComputer = (error: unknown, unreachable = false, gone = false) => {
         if (!continuesWithoutComputer({ incident: answer.incident, unreachable, cancelled: error instanceof DirectTurnSetupCancelled || error instanceof ComputerWaitParked })) throw error;
@@ -6382,7 +6361,7 @@ async function beginTurn(
       const namedPlace = sharedComputer || wants === undefined || wants === "off" ? undefined : wants;
       const placeSource: PlaceSource | undefined = !namedPlace ? undefined
         : opts?.runOn === "cloud" ? "routine"
-        : plan.pinned ? pinSource(plan.pinned, dispatchTask, setting)
+        : plan.pinned ? pinSource(dispatchTask)
         : "works-on";
       if (wants === "cloud" && placeSource) {
         const unsupported = cloudPlaceRefusal(cloudEngine(instance, bot.modelSelection.model), placeSource, bot.name)
@@ -6397,7 +6376,7 @@ async function beginTurn(
       const autoPinAllowed = () => {
         const liveBot = store.bot(bot.id);
         const liveTask = store.taskByThread(bot.id, threadId);
-        return liveBot?.computer === undefined && !sharedComputer && opts?.runOn !== "cloud" && !plan.pinned && !computerSkipped &&
+        return Boolean(liveBot) && !sharedComputer && opts?.runOn !== "cloud" && !plan.pinned && !computerSkipped &&
           Boolean(liveTask && liveTask.surfaceSource !== "user");
       };
       const pinAutoSurface = (surface: Surface) => {
@@ -6488,7 +6467,7 @@ async function beginTurn(
           throw Object.assign(new Error("The VPS computer is unavailable; connect a VPS in Settings and retry"), vpsSshAliasForBot(cfg, bot) ? {} : { code: "computer-gone" });
         }
       } catch (error) {
-        const failedPlace = namedPlace ?? (sharedComputer ? "cloud" as const : undefined), from = placeSource ?? (plan.pinned ? pinSource(plan.pinned, dispatchTask, setting) : "works-on");
+        const failedPlace = namedPlace ?? (sharedComputer ? "cloud" as const : undefined), from = placeSource ?? (plan.pinned ? pinSource(dispatchTask) : "works-on");
         const failure = !failedPlace ? error : await asPlaceFailure(error, failedPlace, from, bot);
         if (failure instanceof PlaceUnavailableError) clearFailedAutoPin(bot.id, threadId, failure.place);
         skipComputer(failure, wantsComputer && from !== "auto-pin", (error as { code?: unknown } | null)?.code === "computer-gone");
@@ -6551,10 +6530,10 @@ async function beginTurn(
         agentsMounted &&
         setupModeActive(providerText);
       if (liveBot && instance.adapter.capabilities.emailMcp === true) { const mail = emailIntegration(botWithLimitsHere(liveBot.id, threadId) ?? liveBot, { threadId, generation: dispatchClaimId }); if (mail) integrations.email = mail; }
-      if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: [undefined, deviceLink.id].includes(onlyComputer(bot.computer)?.id) ? plan.computer : "off", remoteComputer: Boolean(sharedComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), guest: inChatAppGroup, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
+      if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: plan.computer, remoteComputer: Boolean(sharedComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), guest: inChatAppGroup, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
       const mountedComputer = surfaceOfComputerKind(computerKind);
       const picksComputers = agentsMounted && mountsComputerMcp && !proactive.fence.confines(threadId) && !lockedThread(threadId) && !computerSkipped && opts?.runOn !== "cloud" &&
-        setting !== "off" && !onlyComputer(bot.computer) && computers.threadComputers.names(bot.id, threadId).length > 0;
+        computers.threadComputers.names().length > 0;
       if (picksComputers) integrations.localComputer ??= computerServer(bot.id, resourceOwner);
       if (
         liveBot &&
@@ -6599,7 +6578,7 @@ async function beginTurn(
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : proactive.fence.tools(threadId)).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultRead;
-      const canSelect = setting !== "off" && (picksComputers || computerSelectionTurns.has(threadId));
+      const canSelect = picksComputers || computerSelectionTurns.has(threadId);
       const screenRules = (at: typeof mountedComputer, note = "") => surfacePrompt({ computer: at, browser: Boolean(integrations.browser) }, { deviceName: deviceInUse(bot.id, threadId)?.name, note, canSelect, botOpened: plan.botOpened, browserInComputerTab });
       const browserRules = (at: Surface | null) => integrations.browser ? browserPromptFor(at, Boolean(integrations.agents), vaultSays) : "";
       const startsOnNone = picksComputers && !startsAt;
@@ -6629,7 +6608,7 @@ async function beginTurn(
         { id: "computer", label: "Computer", text: computerPrompt(computerKind, deviceInUse(bot.id, threadId)) + (computerKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
         { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
         { id: "plan", label: "Surface", text: (picksComputers ? computersToPick(bot, startsAt) : "") + (startsOnNone ? vpsUnavailableNote
-          : screenRules(mountedComputer, plan.note + (bot.computer === "off" && integrations.agents ? offNote(bot.id, worksInWorkspace) : "") + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
+          : screenRules(mountedComputer, plan.note + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
         { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botWithLimitsHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
         { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(liveBot ?? bot) },
         { id: "browser", label: "Browser", text: startsOnNone ? "" : integrations.browser ? browserRules(mountedComputer) : browserMissing ? browserMissingPrompt(browserMissing) : "" },
@@ -7116,7 +7095,6 @@ function cloudRoutineOfflineChecks(botId: string, threadId?: string) {
   const selection = threadId ? turnSelection(botId, threadId) : projected?.modelSelection;
   const bot = projected && selection ? { ...projected, modelSelection: selection } : projected;
   if (!bot || bot.hidden) return { reason: "The routine's target bot no longer exists." };
-  if (![undefined, "cloud"].includes(destinationOf(bot.computer))) return { reason: `${bot.name}'s "Use computer" setting doesn't allow its cloud computer. Change it in the bot's settings, or let this run here.` };
   const sharedComputer = sharedComputerOf(bot);
   const target = sharedComputer ? sharedComputerVpsTarget(cfg, sharedComputer) : { ownerId: bot.id, config: vpsConfigForBot(cfg, bot) };
   if (!vpsSshAlias(target.config)) return { reason: "Connect a VPS in Settings before scheduling work on its computer." };
@@ -7365,7 +7343,7 @@ const modelRequests = new ModelRequestService({
 });
 const teamSetupTeams = () => [...new Set(["", ...readSections(), ...store.bots.map((bot) => sectionKey(bot.section))])];
 const teamSetupRequests = new TeamSetupRequestService({
-  store, teams: teamSetupTeams, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, newBotDefaults: ({ botId, threadId }) => botMadeDefaults(cfg.newBotDefaults, store.computerSetting(botId, threadId)),
+  store, teams: teamSetupTeams, canPersist: proposalPersistence, maxBots: MAX_WORKSPACE_BOTS, newBotDefaults: () => botMadeDefaults(cfg.newBotDefaults),
   autoApply: appliesDirectly,
   validateChange: (before, fields, asking) => assertComputerChangeIdle(before, { ...before, ...fields }, asking),
   prepareChange: (before, fields, asking) => prepareComputerChange(before, { ...before, ...fields }, asking),
@@ -7621,7 +7599,6 @@ const webhooks = new WebhookManager({
   } }); routineGone = (routineId) => { routineHost.events.forget(routineId); const linked = webhooks.forRoutine(routineId); if (linked) webhooks.remove(linked.id); };
 const webhookRequests = new WebhookRequestService({ store, webhooks, botName: (botId) => store.bot(botId)?.name ?? "the bot" });
 const triggerInfo = createTriggerInfoHost({ store, webhooks, webhookBase: () => webhookIngressStatus().baseUrl, bots: () => store.bots, routineUsage: () => spend.routineUsage(), routines: () => routines!, timeZone: routineTimeZone });
-tieAutomationsToBots(store, { routines: routines!, webhooks, waits: botWaits }, (botId) => movedOut.get(botId) !== null);
 // before the freeze: a frozen copy is still its owner's to delete
 ROUTES.unshift(createStartFreshRoutes({ dataDir: DATA_DIR, owner: isHomeOwner, restart: () => { restartRequested = true; gracefulShutdown(); } }));
 ROUTES.push(createRoutineEventRoutes({ routine: (id) => routines?.listRoutines().find((routine) => routine.id === id), choices: (...asked) => appsHost.eventChoices(...asked) }));
@@ -7730,8 +7707,6 @@ async function saveTurnFile(capability: InternalCapability, botId: string, path:
   } catch (error) {
     const { status, code } = error as { status?: number; code?: string };
     if (!deviceId || (status !== 404 && code !== "outside_workspace")) throw error;
-    const notAllowed = whyNotAllowedThere(capability);
-    if (notAllowed) throw Object.assign(new Error(notAllowed), { status: 403 });
     return deviceControl.saveFile(deviceId, { bot: botId, chat: capability.threadId, turn: capability.generation, path, turnMs: Date.now() - (capability.turnStartedAt ?? Date.now()) }, name);
   }
 }
@@ -7960,7 +7935,7 @@ function recordTurnPlace(botId: string, threadId: string, place: Surface | null)
 function signInPlace(bot: BotRecord, threadId: string): Surface | null {
   const turn = turnPlaces.get(threadId);
   if (turn?.botId === bot.id) return turn.place;
-  return store.taskByThread(bot.id, threadId)?.surface ?? parseSurface(destinationOf(bot.computer)) ?? null;
+  return store.taskByThread(bot.id, threadId)?.surface ?? null;
 }
 
 function signInControlKey(bot: BotRecord, threadId: string, place: Surface): string {
@@ -8371,22 +8346,40 @@ function chatBetweenBots(threadId: string): boolean {
 }
 function usesOwnEngineSetup(bot: BotRecord, threadId: string, driverKind: string): boolean { return openedThread(threadId) && supportsWorkspaceFiles(driverKind) && (remoteThreads.personas.of(threadId) ?? bot).threadsUse !== "bot"; }
 function openedThread(threadId: string): boolean { const owner = store.botByThread(threadId); const task = owner && store.taskByThread(owner.id, threadId); return Boolean(owner && task && openedOnItself(owner, task)) || remoteThreads.hostedDepth(threadId) !== undefined; }
-const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), webAddresses: () => ({ ports: [...staticOwnPorts("desktop")], hosts: [...[savedCustomDomain(), FALLBACK_PUBLIC_URL, WEBHOOK_PUBLIC_URL].flatMap((url) => url && URL.canParse(url) ? new URL(url).host : []), ...sessions.openedAt()] }), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), toolServers: () => cfg.mcpServers ?? {}, enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, waitingEmails: emailCards.waitingOf, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, computerRefusal: (...asked) => remoteThreads.whyNotOn(...asked), desktopManaged: DESKTOP_MANAGED, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ sawBusy: (botId) => botWaits.noteBotBusy(botId), movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
+const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), webAddresses: () => ({ ports: [...staticOwnPorts("desktop")], hosts: [...[savedCustomDomain(), FALLBACK_PUBLIC_URL, WEBHOOK_PUBLIC_URL].flatMap((url) => url && URL.canParse(url) ? new URL(url).host : []), ...sessions.openedAt()] }), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), toolServers: () => cfg.mcpServers ?? {}, enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, waitingEmails: emailCards.waitingOf, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, computerRefusal: (deviceId) => computerGate.never(deviceId), desktopManaged: DESKTOP_MANAGED, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => appLines.tell(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, openJob: openJobOf, busy: (id) => botHasActiveTurn(id) || openJobOf(id) !== undefined || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ sawBusy: (botId) => botWaits.noteBotBusy(botId), movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
   hostedHere: { botOf: (threadId) => remoteThreads.hostedFor(threadId), hosts: (botId) => remoteThreads.hosts(botId), threads: () => remoteThreads.hostedBots().flatMap((bot) => (wireBot(bot).tasks ?? []).filter((task) => remoteThreads.hostedFor(task.threadId)).map((task) => ({ botId: bot.id, task }))) }, localBot: (id) => { const bot = store.bot(id); return bot ? wireBot(bot) : null; }, movedOut,
-  automations: { queues: publicBotQueuedMessages, ids: (kind) => kind === "routine" ? routines?.routineIds() ?? [] : (kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, ownerNow: (botId) => deviceBots.index.lastRead()?.bots.find((row) => row.id === botId)?.owner, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, threadStart, mcp: (bot, threadId) => signedInMcp(engineMcpServers(mcpServersHost.withoutOwnMcpServers(withThreadMcp(bot, threadId))), mcpOAuth), computerRefusal: (...asked) => computers.threadComputers.refusal(...asked), desktopManaged: DESKTOP_MANAGED, staysHere: (name) => { const added = cfg.mcpServers?.[name]; return added ? !("url" in (added as object)) : mcpServersHost.addedOrOwnServer(name) !== undefined; }, returned: (threadId) => trackedTasks.returned(threadId), outside: outsideDrivenThread, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
+  automations: { queues: publicBotQueuedMessages, ids: (kind) => kind === "routine" ? routines?.routineIds() ?? [] : (kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, ownerNow: (botId) => deviceBots.index.lastRead()?.bots.find((row) => row.id === botId)?.owner, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, threadStart, mcp: (bot, threadId) => signedInMcp(engineMcpServers(mcpServersHost.withoutOwnMcpServers(withThreadMcp(bot, threadId))), mcpOAuth), enterComputer: (botId, threadId, deviceId) => computerGate.enter({ botId, threadId, generation: directTurnGenerationByThread.get(threadId) ?? OUTSIDE_A_TURN }, deviceId), mayEnterUnasked: (botId, threadId, deviceId) => computerGate.mayEnterUnasked({ botId, threadId, generation: directTurnGenerationByThread.get(threadId) ?? OUTSIDE_A_TURN }, deviceId), neverHere: () => deviceControl.neverHere() ? whyNotUsed("never", deviceName(deviceLink.id)) : null, desktopManaged: DESKTOP_MANAGED, staysHere: (name) => { const added = cfg.mcpServers?.[name]; return added ? !("url" in (added as object)) : mcpServersHost.addedOrOwnServer(name) !== undefined; }, returned: (threadId) => trackedTasks.returned(threadId), outside: outsideDrivenThread, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
+tieAutomationsToBots(store, { routines: routines!, webhooks, waits: botWaits }, (botId) => movedOut.get(botId) !== null);
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const agentDesktopPath = process.env.TAKO_AGENT_DESKTOP_PATH;
 const deviceControl = startDeviceControl({ link: deviceLink, app: computerApp(desktopApp), dataDir: DATA_DIR, agentDesktop: agentDesktopPath ? { command: agentDesktopPath, args: [], env: commandEnvironment(process.env) } : null, browser: deviceBrowser,
+  choiceChanged: (deviceId, may) => { settleYourComputerAsksFor(deviceId, may); computerGate.choiceChanged(deviceId, may); },
+  setToNever: () => {
+    remoteThreads.forgetWhoWentAhead();
+    for (const job of jobs.supervisor.list()) if (job.state === "running" && remoteThreads.hostedFor(job.threadId)) jobs.supervisor.stop(job.id, job.botId, whyThreadStopped(deviceName(deviceLink.id)));
+    for (const bot of remoteThreads.hostedBots()) {
+      for (const { threadId } of store.tasks(bot.id).filter((task) => threadBusy(bot.id, task.threadId))) {
+        store.appendMessage(threadId, { role: "bot", kind: "activity", tool: failedTurnRow(whyThreadStopped(deviceName(deviceLink.id))) });
+      }
+      void interruptAllDirectThreads(bot.id);
+    }
+  },
   pointed: (deviceId, chat, { display, ...pointer }) => {
     const bot = deviceComputers.chats().find((one) => one.threadId === chat && one.deviceId === deviceId);
     if (bot) broadcast({ kind: "computer-pointer", botId: bot.botId, threadId: chat, ...pointer, ...(display ? { screen: { deviceId, display } } : {}) });
   } });
 const tabView = deviceTabView({ link: deviceLink, browser: deviceBrowser });
-const deviceComputers = createDeviceComputers({
+const computerGate = createComputerGate({
   control: deviceControl,
   nameOf: deviceName,
-  bot: (botId) => { const { id, name, color } = store.bot(botId)!; return { id, name, color: MASCOT_INK[color] }; },
+  mode: ({ botId, threadId }) => { const bot = store.projectBotForTask(botId, threadId); return bot ? turnMode(bot, threadId) : "supervised"; },
   ask: (turn, computer) => askToUseComputer(approvalBus, store.bot(turn.botId)!, turn, computer),
+});
+const deviceComputers = createDeviceComputers({
+  control: { ...deviceControl, allow: computerGate.allow },
+  nameOf: deviceName,
+  bot: (botId) => { const { id, name, color } = store.bot(botId)!; return { id, name, color: MASCOT_INK[color] }; },
+  ask: computerGate.answer,
   tellPerson: ({ threadId }, name, state) => { appLines.computerTrouble(threadId, name, state); },
   changed: ({ botId, threadId }, using) => broadcast({ kind: "computer-use", botId, threadId, using }),
 });
@@ -8406,14 +8399,16 @@ const computerStepRefusal = async (turn: InternalCapability, args: Record<string
   if (ACTION_KINDS[sorted.kind].asks === "never") return null;
   if (sorted.kind === "buy" && !sorted.besidesBuying && computerPurchases.spend(turn.threadId)) { purchaseGate.revoke(browserSessionOf(turn)); return null; }
   const { besidesBuying } = sorted, asked = besidesBuying && computerPurchases.confirmed(turn.threadId) ? { ...sorted, ...besidesBuying } : sorted;
-  return stepGate(deciding, computerStep(asked, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun });
+  const deviceId = deviceComputers.deviceOf(turn), setToNever = deviceId === null ? undefined : computerGate.untilNever(deviceId);
+  const refusal = await stepGate(deciding, computerStep(asked, args, threadLanguage(turn.threadId)), { signal: setToNever ? AbortSignal.any([signal, setToNever]) : signal, script: turn.scriptRun });
+  return setToNever?.aborted ? whyNotUsed("never", deviceName(deviceId!)) : refusal;
 };
 const computerTools = createComputerTools<InternalCapability>({
   desktopTools: DESKTOP_TOOL_DEFINITIONS,
   target: (turn) => deviceComputers.target(turn) ?? virtualComputers.target(turn),
   whyNoTarget: pickFirst,
   browser: async (turn, name, args, signal) => await browserCall({ ...turn, browserSession: browserSessionOf(turn) }, { method: "tools/call", params: { name, arguments: args } }, signal) as ToolResult,
-  refusal: async (turn, _name, args, signal) => { const asleep = deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal); if (asleep) return asleep; const state = await computerCallGate(turn, signal); return state.held ? controlRefusal(state) : computerStepRefusal(turn, args, signal); },
+  refusal: async (turn, name, args, signal) => { const asleep = deviceComputers.target(turn) ? null : await virtualComputers.wakeOrSayWhyNot(turn, signal); if (asleep) return asleep; const state = await computerCallGate(turn, signal); if (state.held) return controlRefusal(state); return await deviceComputers.whyNotEntered(turn, { tool: name, arguments: args }, signal) ?? computerStepRefusal(turn, args, signal); },
   withSecrets: (turn, args) => vaultPlaceholders.swappedOrRefused(turn, args, () => true),
   masked: maskHeld, requireActive: requireActiveCapability,
   used: (turn, _name, _args, result) => { computerPurchases.stepEnded(turn.threadId, !result.isError); computerScreens.seen(turn.threadId, result); noteVpsTurnActivity(turn); },
@@ -8505,7 +8500,7 @@ ROUTES.push(createBotPatchRoutes({
   activeVpsThreads,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS,
   wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
-  checkedModelSelection, currentBrowserSession, stopOnDevices, nameOfComputer: (id) => computers.computerName(id),
+  checkedModelSelection, currentBrowserSession,
   assertComputerChangeIdle: prepareComputerChange, forgetTemporaryBrowser, mainThreadTasks, desktopManaged: DESKTOP_MANAGED,
 }));
 ROUTES.push(createMainBotRoutes({
@@ -8694,7 +8689,7 @@ instantEvents = startInstantEvents({ dataDir: DATA_DIR, port: Number(process.env
 ROUTES.push(instantEvents.routes);
 const appSettings = createAppSettings({ sync: () => sharedSettings, changed: prefsChanged,
   showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); } }); const answerAs = createAnswerAs(PORT); const takoManage = createTakoManage({ config: () => cfg as unknown as Record<string, unknown> });
-const botRunsCommands = (bot: BotRecord) => runsCommands(computers.threadComputers.names(bot.id, bot.threadId).length > 0, registry.get(bot.modelSelection.instanceId)?.driverKind);
+const botRunsCommands = (bot: BotRecord) => runsCommands(computers.threadComputers.names().length > 0, registry.get(bot.modelSelection.instanceId)?.driverKind);
 const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: botRunsCommands, lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
 const automationsAcross = createAutomationsAcross({ link: deviceLink, directory: botDirectory.members, here: { bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), listing: triggerInfo.listing, usage: triggerInfo.usageParts, change: changeHere({ mainThread: (botId) => botMainThread(botId)!, kindOf: triggerKind,
@@ -8729,9 +8724,9 @@ const withStoredAvatar = createAvatarFile({
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
 const takoActions = createTakoActions({ answer: answerAs.answer, settings: settingsCards, showChangedSettings, showDeletedBot, nameOf: nameOnDevices,
-  actingAs: () => OWNER, ownerOf: otherOwnerOf, continueWithComputers, computerSetting: (botId, threadId) => store.computerSetting(botId, threadId), computerRefusal: remoteThreads.whyNotOn,
+  actingAs: () => OWNER, ownerOf: otherOwnerOf, enterComputer: remoteThreads.whyNotOn, livesOn: remoteThreads.worksForABotOn, holderOf: deviceBots.holderOf, mayReadOn: remoteThreads.mayReadOn,
   card: (threadId, requestId) => store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card,
-  device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),
+  device: (wanted) => deviceNamed(deviceLink.devices(), wanted),
   decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, skills: skillsHost,
   tell: ({ id, name, color }, threadId, change) => { store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: id, name, color }, card: skillsChangeCard(change) }); } });
 // after the save's own reload of cfg, which the same tick finishes
@@ -8773,11 +8768,13 @@ ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => 
     const using = deviceComputers.inUse(threadId);
     if (!using) return null;
     if (!madeByPerson(auth, DESKTOP_MANAGED) || !ownerOrAdmin(auth)) return { status: 403, error: "Only the person whose computer it is sees their browser." };
+    let never = false;
+    const readChoice = async () => { never = (await computerGate.never(using.deviceId)) !== null; };
     const allowed = () => {
-      const bot = store.botByThread(threadId);
-      return bot !== null && computers.threadComputers.refusal(bot.id, threadId, using.deviceId) === null && callerSignedIn(auth);
+      void readChoice().catch(() => {});
+      return !never && store.botByThread(threadId) !== null && callerSignedIn(auth);
     };
-    return { watch: (view, res) => tabView.watch(using.deviceId, { ...view, chat: threadId }, res, { allowed, tabGone: () => deviceComputers.tabGone(threadId) }), act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
+    return { watch: async (view, res) => { await readChoice().catch(() => {}); return tabView.watch(using.deviceId, { ...view, chat: threadId }, res, { allowed, tabGone: () => deviceComputers.tabGone(threadId) }); }, act: (action) => tabView.act(using.deviceId, { ...action, chat: threadId }), close: () => tabView.close(using.deviceId, threadId) };
   },
   current: (botId, session, auth) => {
     const current = store.bot(botId);
@@ -9250,11 +9247,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       endBotChange = await movingBots.beginTurnRequest(internalSender.id, { req, method });
       if (workerWriteRefused(method, path) && openedThread(internalCapability.threadId)) return json(res, 403, { error: WORKER_WRITE_REFUSAL });
-      const scriptRun = scriptRunOf(req.headers), allowedWithoutAsking = (request: AskFirstRequest) =>
-        !request.onlyThePerson && turnMode(internalSender, internalCapability.threadId) === "full" ? "allowed-by-full-access" : undefined;
+      const scriptRun = scriptRunOf(req.headers), allowedWithoutAsking = () =>
+        turnMode(internalSender, internalCapability.threadId) === "full" ? "allowed-by-full-access" : undefined;
       const askedStep = ({ kind, tool, subject: target, change, input, identity, belongsToBot }: AskFirstRequest) => ({ kind, tool, target, input: input === undefined ? change : { inWords: change, arguments: input }, identity, ...(belongsToBot ? { belongsToBot } : {}) });
       const holdForScriptEnd = scriptRun && ((request: AskFirstRequest, calls: HeldCall[]) => {
-        if (allowedWithoutAsking(request) || decidingTurn(internalCapability).mode === "read-only" || permissions.declined(decidingTurn(internalCapability), askedStep(request)) === "refused-until-person-writes") return false;
+        if (allowedWithoutAsking() || decidingTurn(internalCapability).mode === "read-only" || permissions.declined(decidingTurn(internalCapability), askedStep(request)) === "refused-until-person-writes") return false;
         scriptRun.heldForTheEnd.push(...calls);
         return true;
       });
@@ -9268,12 +9265,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         return refusalOf(await askPerson({ ...card, kind: step.kind, input: step.input }));
       };
       const askPerson = async (request: AskFirstRequest): Promise<AskFirstOutcome> => {
-        const allowed = allowedWithoutAsking(request);
+        const allowed = allowedWithoutAsking();
         if (allowed) return allowed;
         const showCard = (card: AskFirstCardRequest) => askFirst(approvalBus, internalSender, internalCapability.threadId, card, ended.signal);
-        const { input: _input, identity: _identity, belongsToBot: _belongsToBot, onlyThePerson, ...asking } = request, held = whoLedOnSupervised(decidingTurn(internalCapability));
+        const { input: _input, identity: _identity, belongsToBot: _belongsToBot, ...asking } = request, held = whoLedOnSupervised(decidingTurn(internalCapability));
         const card: AskFirstCardRequest = held ? { ...asking, held } : asking;
-        if (onlyThePerson) return scriptRun ? scriptRun.ask(card, showCard) : showCard(card);
         const deciding = permissions.decide(decidingTurn(internalCapability), askedStep(request));
         const decided = await (scriptRun ? scriptRun.whileCardIsOpen(deciding) : deciding);
         const ownRule = decided.outcome === "card" && decided.rule?.stoppedBy === "your-rule";
@@ -9353,11 +9349,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
-        const canSelect = Boolean((toolsOfTurn(internalCapability) || source?.generation === internalCapability.generation) && bot && bot.computer !== "off");
+        const canSelect = Boolean((toolsOfTurn(internalCapability) || source?.generation === internalCapability.generation) && bot);
         if (!bot) return json(res, 403, { error: "Computer selection belongs to a direct bot conversation." });
         const requested = method === "POST" ? (await readInternalBody()).surface : undefined;
         const request = directRequestOwners.get(internalCapability.threadId);
-        const refusal = canSelect ? undefined : bot.computer === "off" ? COMPUTER_OFF_REFUSAL : computerPickRefusal(request?.generation === internalCapability.generation ? request.kind : undefined);
+        const refusal = canSelect ? undefined : computerPickRefusal(request?.generation === internalCapability.generation ? request.kind : undefined);
         if (method === "POST" && refusal) return json(res, 403, { error: refusal });
         if (method === "POST" && requested !== "auto" && !parseSurface(requested)) {
           return json(res, 400, { error: "surface must be auto, cloud or browser" });
@@ -9472,7 +9468,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         shown: (id) => !proactive.fence.confines(id) && !lockedThread(id),
         threadBusy, queuedThreadPosition, queuedReason: queuedStatus, jobState: jobLines.stateOf, inReach: (job) => jobInReach(internalCapability.threadId, job), name: nameOfBot,
         questionsChiefMayAnswer: () => personBehind.actsForPerson(internalSender, internalCapability.threadId) ? questionRouting.waitingForPerson(internalSender, store.bots.filter((teammate) => teammate.id !== internalSender.id && !teammate.hidden && canReach(internalSender, teammate)), threadReadable) : [],
-      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createOwnToolStepRoute({ gate: ownToolGate, readBody: readInternalBody }), createTakoScriptRoute({ turn: internalCapability.script, botName: internalSender.name, host: { showStatus: (status) => showStatusFromScript(internalCapability.threadId, status), server: (kind) => serverOfTurn(internalCapability, kind), usedScreen: (surface) => pokeScreenPoller(internalCapability.threadId, true, surface) }, showList: (calls, script) => showHeldCalls(internalSender, internalCapability.threadId, calls, script), live: () => internalCapabilityIsActive(internalCapability), readBody: readInternalBody }), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, refusal: (deviceId) => (runsCommands(false, registry.get(turnSelection(internalSender.id, internalCapability.threadId)?.instanceId ?? "")?.driverKind) ? remoteThreads.whyNotOn : computers.threadComputers.refusal)(internalSender.id, internalCapability.threadId, deviceId), secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
+      }), createToolTimingRoute(usageTrace, internalCapability.threadId), createOwnToolStepRoute({ gate: ownToolGate, readBody: readInternalBody }), createTakoScriptRoute({ turn: internalCapability.script, botName: internalSender.name, host: { showStatus: (status) => showStatusFromScript(internalCapability.threadId, status), server: (kind) => serverOfTurn(internalCapability, kind), usedScreen: (surface) => pokeScreenPoller(internalCapability.threadId, true, surface) }, showList: (calls, script) => showHeldCalls(internalSender, internalCapability.threadId, calls, script), live: () => internalCapabilityIsActive(internalCapability), readBody: readInternalBody }), createTrackedTaskRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), context: trackedTaskContext(internalSender, internalCapability.threadId), members: () => store.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name })), readBody: readInternalBody, changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) }), createAssignmentControlRoute({ from: internalSender, fromThreadId: internalCapability.threadId, ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), readBody: readInternalBody, handle: assignmentControl.handle }), createDeviceToolRoutes({ link: deviceLink, home: () => home?.home() ?? null, ask: askPerson, refusal: (deviceId) => deviceId === deviceLink.id ? Promise.resolve(null) : computerGate.enter(internalCapability, deviceId), secretsFor: (command) => vaultPlaceholders.forCommand(internalCapability, command) }), botDirectory.internalRoutes(internalSender), engineListRoutes({ link: deviceLink, engines: deviceEngines, context: selectionContext }), remoteThreads.internalRoutes({ from: internalSender, fromThreadId: internalCapability.threadId, jobId: jobHelpers.jobOf(internalCapability.handoffId), origin: () => turnOrigin(internalCapability), personWords: (select) => personWordsFor(internalCapability, select), ownsThread: (botId, threadId) => Boolean(connectorThread(botId, threadId)), startRefusal: () => threadDepthHere(internalCapability.threadId) >= MAX_THREAD_DEPTH ? THREAD_DEPTH_REFUSAL : null, ask: askPerson, stopJobs: () => coordinator.stopFromTurn(internalCapability.threadId, internalCapability.generation).map((handOff) => store.bot(handOff.botId)?.name ?? teammateAway(handOff.botId)?.name ?? handOff.botId) })], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/attach-file") {
         const from = internalSender;
         const threadId = internalCapability.threadId;
@@ -10512,7 +10508,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         }
         if (action === "take" && controlLeaseId) {
           const result = computerControl.acquireLease(controlKey, controlLeaseId);
-          trail("takeover.take", { bot: bot.id, computer: currentBot.computer, owned: result.owned, held: result.snapshot.held, acquired: result.acquired });
+          trail("takeover.take", { bot: bot.id, owned: result.owned, held: result.snapshot.held, acquired: result.acquired });
           if (!result.owned && !result.snapshot.held) { humanScreenLeases.get(bot.id)?.release(); humanScreenLeases.delete(bot.id); }
           return json(res, 200, {
             ...result.snapshot,
@@ -10582,7 +10578,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (shared && vpsDefaults().independentScreens && !screen) return json(res, 409, { error: "Wake this bot screen before previewing it" });
         return json(res, 200, await computerPreviews.capture(screen ? `${ownerId}:${screen.target.generation}` : ownerId, () => vps.vpsComputerScreenshot(target.config, ownerId, undefined, screen)));
       }
-      if (action === "provision" && !["cloud", undefined].includes(destinationOf(bot.computer))) return json(res, 409, { error: "Select the VPS computer before waking it" });
       if ((action === "sleep" || action === "remove") && (shared ? sharedComputerInUse(shared) : botHasActiveTurn(botId) || activeVpsThreads.has(ownerId))) {
         return json(res, 409, { error: "This VPS computer is in use; stop its work and release control first" });
       }
@@ -10698,13 +10693,6 @@ for (const row of chatFollowups()) {
 restoreSteeredMessages((botId, threadId) => Boolean(store.taskByThread(botId, threadId)));
 { const recovered = takeStartRecovery(), first = store.bots[0]; if (recovered && first) notify({ kind: "notice", botId: first.id, botName: first.name, threadId: first.threadId, title: serverLine(threadLanguage(first.threadId), "server.chatsRepaired.title"), body: serverLine(threadLanguage(first.threadId), "server.chatsRepaired.body") }); }
 
-{
-  let movedAutoPins = 0;
-  for (const bot of store.bots) {
-    if (bot.computer !== undefined) movedAutoPins += store.clearAutoSurfacePins(bot.id, destinationOf(bot.computer));
-  }
-  if (movedAutoPins) console.log(`Use computer: moved ${movedAutoPins} auto-pinned thread(s) off a place their bot no longer uses`);
-}
 
 const workProbes = {
   turn: () => [...store.bots, ...remoteThreads.hostedBots()].some((bot) => botHasActiveTurn(bot.id)), run: () => Boolean(routines?.hasActiveRuns()),

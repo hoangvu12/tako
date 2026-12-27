@@ -4,11 +4,12 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
 import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
 import { COMPUTER_PURCHASE_REFUSAL } from "../../purchase-gate.ts";
+import { checkerSaysYes } from "../../testing/checker-says-yes.ts";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
@@ -146,12 +147,6 @@ async function startTurn(bot: Bot, text: string) {
   for (const mcp of [connection, screen]) await mcp.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
   return {
     agents: agentsEnv(agents),
-    async change(input: object): Promise<void> {
-      const connected = connectMcp(agents);
-      const { result } = await connected.request("tools/call", { name: "tako_action", arguments: input });
-      await connected.close();
-      expect(result?.isError ?? false, JSON.stringify(result)).toBe(false);
-    },
     async pressEnterOnScreen(): Promise<{ text: string; failed: boolean }> {
       const { result, error } = await screen.request("tools/call", { name: "desktop_act", arguments: { command: "press", combo: "Return", window_id: "w-1" } });
       if (!result) throw new Error(error?.message);
@@ -215,13 +210,14 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await answerSite();
     writeFileSync(join(scratch, "second-ai.json"), JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
     linked = await launchLinkedServers(["home", "desk"], {
-      env: { XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
+      env: { ...checkerSaysYes(scratch), XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
         environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish"), FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: join(scratch, "second-ai.json") },
       } },
     });
     [home, desk] = linked.servers as [LinkedServer, LinkedServer];
+    expect((await api("PATCH", "config", { permissions: { mode: "auto" } })).status).toBe(200);
     expect((await api("POST", "logins", { site: "127.0.0.1", ...LOGIN, bots: "all" })).status).toBe(201);
   }, 120_000);
   afterAll(async () => {
@@ -297,14 +293,13 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await end();
   });
 
-  it("is watched only while it has a tab there and may use that computer, and can still send what it saved there", async () => {
+  it("is in use there only while it has a tab open, and can still send what it saved there", async () => {
     const bot = await botOnDesk("Lan");
-    const { use, change, agents, end } = await startTurn(bot, "Read the form");
+    const { use, agents, end } = await startTurn(bot, "Read the form");
     // Both servers read one disk here. The home never attaches from its own data folder, so this can only come from the other one.
     const notes = join(home.dataDir, "Documents", "Read.txt");
     mkdirSync(dirname(notes), { recursive: true });
     writeFileSync(notes, "what the form asks");
-    const refused = async () => (await watch(bot, (all) => all.some(({ event }) => event === "error"))).at(-1)!.data;
     const inUse = async () => (await api("GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
     await afterTheYes(bot, use("open", { url: `${origin}/form` }));
     expect(await inUse()).toMatchObject({ deviceId: desk.id, watch: "tab" });
@@ -313,14 +308,24 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await inUse()).toBeNull();
     const attached = await fetch(`${agents.TAKO_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ path: notes }) });
     expect(await attached.json()).toMatchObject({ name: "Read.txt" });
+    await end();
+  });
 
-    await use("open", { url: `${origin}/form` });
-    let shows = false;
-    const watching = watch(bot, (all) => { shows ||= all.some(({ event }) => event === "frame"); return false; }).catch(() => "ended");
-    await soon(() => shows).toEqual(true);
-    await change({ action: "bot.set-computer", input: { id: bot.id, computer: home.id } });
-    expect(await watching).toBe("ended");
-    expect(await refused()).toEqual({ retryable: false, message: "The bot isn't working in this browser now." });
+  it("ends the person's view of its tab once that computer is set to Never allow, and shows none after", async () => {
+    const bot = await botOnDesk("Nga");
+    const { use, end } = await startTurn(bot, "Watch the form");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    const setDesk = async (may: "never" | "ask") =>
+      expect((await fetch(`${home.url}/api/computer-use/${desk.id}`, { method: "PUT", headers: { "content-type": "application/json", ...await signInAsPerson(home.url) }, body: JSON.stringify({ may }) })).status).toBe(200);
+    let shown: string[] = [];
+    const view = watch(bot, (seen) => { shown = seen.map(({ event }) => event); return false; }).then(() => "went on", (error: Error) => error.message);
+    await Promise.race([soon(() => shown.includes("frame")).toEqual(true), view.then((how) => { throw new Error(`${how} after ${shown.join()}`); })]);
+
+    await setDesk("never");
+    expect(await view).not.toMatch(/went on|refused/);
+    await expect(watch(bot, (seen) => seen.some(({ event }) => event === "frame"))).rejects.toThrow();
+
+    await setDesk("ask");
     await end();
   });
 
@@ -452,8 +457,6 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
 
   it("presses nothing on the screen while its tab is at a checkout or on its way to one, wherever it saw it last, and looks there without debugging the tab", async () => {
     const bot = await botOnDesk("Van");
-    expect((await api("PATCH", "config", { permissions: { mode: "auto" } })).status).toBe(200);
-    onTestFinished(async () => { await api("PATCH", "config", { permissions: { mode: "full" } }); });
     const browsing = await startTurn(bot, "Look at the kettle");
     await afterTheYes(bot, browsing.use("open", { url: `${origin}/kettle` }));
     await browsing.end();

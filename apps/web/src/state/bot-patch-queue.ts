@@ -43,7 +43,6 @@ export type BotUpdatePatch = Partial<
     | "modelSelection"
   >
 > & {
-  computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
   /** null: talks to every bot again. */
@@ -59,12 +58,11 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "connectorTools" | "connectorScopes" | "peers" | "fallback" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "connectorTools" | "connectorScopes" | "peers" | "fallback" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   peers?: string[];
   fallback?: Bot["fallback"];
-  computer?: Bot["computer"];
   connectorTools?: Bot["connectorTools"];
   connectorScopes?: Bot["connectorScopes"];
 };
@@ -113,7 +111,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     keepThreadModels: _keepThreadModels,
     threadId: _threadId,
     mainThreadChoice,
-    computer,
     connectorTools,
     connectorScopes,
     peers,
@@ -121,8 +118,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     ...fields
   } = patch;
   const normalized: BotStatePatch = { ...fields };
-  if (computer === null) normalized.computer = undefined;
-  else if (computer !== undefined) normalized.computer = computer;
   if (connectorTools === null) normalized.connectorTools = undefined;
   else if (connectorTools !== undefined) normalized.connectorTools = connectorTools;
   if (connectorScopes === null) normalized.connectorScopes = undefined;

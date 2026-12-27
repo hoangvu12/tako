@@ -19,20 +19,26 @@ export interface DeviceCall {
   arguments: Record<string, unknown>;
 }
 
+export type ComputerEntry = "ask" | "never" | null;
+export type ComputerYes = ComputerAnswer | { onlyTurn: string };
+export interface ScreenCall { tool: string; arguments: Record<string, unknown> }
+
 export interface DeviceControl {
   call(deviceId: string, call: DeviceCall, signal: AbortSignal): Promise<DeviceAnswer | { refused: ComputerRefusal }>;
-  allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): Promise<void>;
+  allow(deviceId: string, botId: string, chat: string, answer: Exclude<ComputerYes, "deny">): Promise<void>;
   view(deviceId: string): Promise<ComputerUseView>;
-  change(deviceId: string, botId: string, may: ComputerMay): Promise<ComputerUseView>;
+  change(deviceId: string, may: ComputerMay): Promise<ComputerUseView>;
+  entry(deviceId: string, turn: { bot: string; chat: string; turn: string; screenCall?: ScreenCall }): Promise<ComputerEntry>;
+  neverHere(): boolean;
   picture(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn" | "bot">): Promise<string | null>;
   turnOver(deviceId: string, turn: Pick<DeviceCall, "chat" | "turn"> & { stopped: boolean }): void;
 }
 
 export interface DeviceComputersDeps {
-  control: Pick<DeviceControl, "call" | "allow" | "picture" | "turnOver">;
+  control: Pick<DeviceControl, "call" | "entry" | "allow" | "picture" | "turnOver">;
   nameOf(deviceId: string): string;
   bot(botId: string): DeviceCall["bot"];
-  ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerAnswer>;
+  ask(turn: ComputerTurn, computer: ComputerQuestion): Promise<ComputerYes>;
   changed(turn: ComputerTurn, using: ComputerInUse | null): void;
   tellPerson(turn: ComputerTurn, computer: string, trouble: ComputerTrouble): void;
 }
@@ -57,7 +63,7 @@ export function whyStopped(why: ComputerStop, name: string): string {
 
 export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | { stopped: ComputerStop }>, name: string): string {
   switch (refusal) {
-    case "never": return `The person doesn't let you use ${name}, so nothing ran.`;
+    case "never": return `The person set ${name} to "Never allow" (Settings > Permissions > Computers), so nothing ran. Don't try again while it is set: work on another computer, or ask the person to change it.`;
     case "locked": return `${name} is locked, so nothing ran.`;
     case "offline": return `${name} is offline, so nothing ran.`;
     case "no-app": return `The Tako app isn't open on ${name}, so nothing ran.`;
@@ -65,6 +71,9 @@ export function whyNotUsed(refusal: Exclude<ComputerRefusal, "ask" | { stopped: 
     case "unsupported": return `Bots can't control ${name}'s desktop yet, only Windows so far, so nothing ran. Commands and files there work: run_command with device ${JSON.stringify(name)}.`;
   }
 }
+
+export const whyThreadStopped = (name: string): string =>
+  `The person set ${name} to "Never allow" (Settings > Permissions > Computers), which stopped this thread. Don't start it again while it is set: work on another computer, or ask the person to change it.`;
 
 const refuse = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true, endsScript: true });
 
@@ -199,6 +208,14 @@ export function createDeviceComputers(deps: DeviceComputersDeps) {
     },
     leave,
     deviceOf: (turn: Pick<ComputerTurn, "threadId" | "generation">): string | null => of(turn)?.computer.deviceId ?? null,
+    async whyNotEntered(turn: ComputerTurn, screenCall: ScreenCall, signal: AbortSignal): Promise<string | null> {
+      const entry = of(turn);
+      if (!entry) return null;
+      const { deviceId, name } = entry.computer;
+      const door = await deps.control.entry(deviceId, { bot: turn.botId, chat: turn.threadId, turn: turn.generation, screenCall }).catch(() => null);
+      if (door === "never") return whyNotUsed("never", name);
+      return door === "ask" ? saidNo(entry, signal) : null;
+    },
     /** The device the bot has worked on in this turn, also after it closed its tabs there. */
     usedIn(turn: Pick<ComputerTurn, "threadId" | "generation">): string | null {
       const entry = of(turn);

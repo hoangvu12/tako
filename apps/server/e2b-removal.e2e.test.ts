@@ -113,7 +113,7 @@ describe("removing E2B from Computers", () => {
 
   it("keeps a bot on Auto on the E2B sandbox its Desktop was on when it moves, without trying an SSH box there", async () => {
     const bot = (await api<{ bot: { id: string } }>(desktopD, "/api/bots", { method: "POST", body: { name: "On Auto" } })).body.bot;
-    expect((await api(desktopD, `/api/bots/${bot.id}`, { method: "PATCH", body: { computer: null, browser: false } })).status).toBe(200);
+    expect((await api(desktopD, `/api/bots/${bot.id}`, { method: "PATCH", body: { browser: false } })).status).toBe(200);
     await api(desktopD, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
     const [sandbox] = sandboxesOf(bot.id);
     expect(sandbox, "Auto put its Desktop on E2B, the only computer").toBeDefined();

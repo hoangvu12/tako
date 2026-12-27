@@ -6,7 +6,6 @@ import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
 import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
-import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { browserPages, type BrowserStep, type CallBrowserTool } from "../browser/step-kind.ts";
@@ -151,7 +150,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const requireAccess = () => {
       requireActive(turn);
       const current = store.bot(bot.id);
-      if (!current || !hasOwnBrowser(current) || !browserToolsEnabled(cfg) ||
+      if (!current || current.browser === false || !browserToolsEnabled(cfg) ||
           currentBrowserSession(current.id, current.browserProfile) !== browser.session) {
         throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
       }
@@ -188,7 +187,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   return async function browserCall(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
     const body = await withSecrets(internalCapability, frame);
     const bot = store.bot(internalCapability.botId);
-    if (!bot || !hasOwnBrowser(bot) || !browserToolsEnabled(cfg)) {
+    if (!bot || bot.browser === false || !browserToolsEnabled(cfg)) {
       throw Object.assign(new Error("browser tools are not enabled for this bot"), { status: 403 });
     }
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });

@@ -149,7 +149,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           ...(body.modelSelection !== undefined ? { modelChosen: true as const } : {}),
           mascotExpression: ordinary.mascotExpression ?? undefined,
           avatarUrl: ordinary.avatarUrl || undefined,
-          computer: ordinary.computer ?? undefined, cwd: checkedCwd.cwd ?? undefined,
+          cwd: checkedCwd.cwd ?? undefined,
           peers: ordinary.peers ?? undefined, mcpServers: ordinary.mcpServers ?? undefined, mcpServersOff: ordinary.mcpServersOff ?? undefined,
           browserProfile: ordinary.browserProfile || undefined,
         });

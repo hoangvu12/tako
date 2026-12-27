@@ -275,7 +275,6 @@ bots:                                       # at least one
     soul: TEXT | { file: PATH }             # standing instructions, at most 24,000 bytes
     model: claude/claude-sonnet-5-5         # INSTANCE/MODEL; tako models lists them
     effort: none | low | medium | high | xhigh | max
-    computer: auto | off | ID               # auto: all computers; ID: only that device or connected computer
     cwd: /work/room                         # a full path that exists on the server
     browser: true | false | { enabled: true, profile: guest }
     tools: { allow: [SELECTOR], deny: [SELECTOR] }   # docs/tool-selection.md; {} means every tool

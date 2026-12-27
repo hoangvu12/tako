@@ -26,6 +26,10 @@ export const threadMessage = linkRoute("thread-message",
   }),
   z.object({ label: z.string(), device: z.string(), running: z.boolean() }));
 
+const threadMessagePlace = linkRoute("thread-message-place",
+  z.object({ fromThreadId: z.string().min(1), toThreadId: z.string().min(1) }),
+  z.object({ deviceId: z.string().nullable() }));
+
 type Sent = z.output<typeof threadMessage.output>;
 type Relation = "parent" | "child" | "sibling";
 
@@ -39,7 +43,7 @@ export interface ThreadMessagesDeps {
   store: Pick<Store, "bot" | "taskByThread" | "activePath" | "appendMessage">;
   families: ThreadFamilies;
   threadBusy(botId: string, threadId: string): boolean;
-  whyNotAgainHere(botId: string, threadId: string): string | null;
+  whyNotAgainHere(threadId: string): string | null;
   drainQueue(): void;
 }
 
@@ -54,7 +58,7 @@ export function createThreadMessages({ link, store, families, threadBusy, whyNot
     if (!bot || (!store.taskByThread(botId, threadId) && bot.threadId !== threadId)) throw new DeviceLinkError(404, `Thread ${threadId} was deleted.`);
     const { from } = input;
     const text = `From ${FROM[relation]} ${from.label} on ${from.device} [thread id: ${from.threadId}]:\n\n${input.text}`;
-    const running = threadBusy(botId, threadId), refused = running || relation === "child" ? null : whyNotAgainHere(botId, threadId);
+    const running = threadBusy(botId, threadId), refused = running ? null : whyNotAgainHere(threadId);
     if (refused) throw new DeviceLinkError(409, refused);
     queueSteeredMessage(botId, threadId, text, {
       peerAsk: { botId: from.botId, name: from.botName },
@@ -66,13 +70,29 @@ export function createThreadMessages({ link, store, families, threadBusy, whyNot
     return { label: label(botId, threadId), device: link.name, running };
   }
 
+  const startedOn = (deviceId: string, threadId: string) => families.started.find((record) => record.threadId === threadId && record.deviceId === deviceId);
+  const siblingOf = (sender: ThreadFamilies["started"][number], threadId: string) => families.started.find((record) => record.threadId === threadId && record.threadId !== sender.threadId
+    && record.parent.botId === sender.parent.botId && record.parent.threadId === sender.parent.threadId);
+  const childOf = (bot: BotRecord, threadId: string, childId: string) => families.started.find((record) => record.threadId === childId && record.parent.botId === bot.id && record.parent.threadId === threadId);
+  const startedFrom = (bot: BotRecord, threadId: string) => families.hosted.find((record) => record.threadId === threadId && record.bot.botId === bot.id)?.parentDeviceId;
+
+  link.handle(threadMessagePlace, async ({ fromThreadId, toThreadId }, caller) => {
+    const sender = startedOn(caller.id, fromThreadId);
+    return { deviceId: sender ? sender.parent.threadId === toThreadId ? link.id : siblingOf(sender, toThreadId)?.deviceId ?? null : null };
+  });
+
+  async function deviceOf(from: BotRecord, fromThreadId: string, toThreadId: string): Promise<string | undefined> {
+    const child = childOf(from, fromThreadId, toThreadId), relay = startedFrom(from, fromThreadId);
+    if (child || !relay) return child?.deviceId;
+    return (await link.call(relay, threadMessagePlace, { fromThreadId, toThreadId })).deviceId ?? undefined;
+  }
+
   link.handle(threadMessage, async (input, caller) => {
     const toChild = families.hosted.find((record) => record.threadId === input.toThreadId && record.parentDeviceId === caller.id && record.parent.threadId === (input.siblingOf ?? input.from.threadId));
     if (toChild) return deliver(toChild.bot.botId, toChild.threadId, input.siblingOf ? "sibling" : "parent", input);
-    const sender = input.siblingOf ? undefined : families.started.find((record) => record.threadId === input.from.threadId && record.deviceId === caller.id);
+    const sender = input.siblingOf ? undefined : startedOn(caller.id, input.from.threadId);
     if (sender && input.toThreadId === sender.parent.threadId) return deliver(sender.parent.botId, sender.parent.threadId, "child", input);
-    const sibling = sender && families.started.find((record) => record.threadId === input.toThreadId && record.threadId !== sender.threadId
-      && record.parent.botId === sender.parent.botId && record.parent.threadId === sender.parent.threadId);
+    const sibling = sender && siblingOf(sender, input.toThreadId);
     if (sibling) return link.call(sibling.deviceId, threadMessage, { ...input, siblingOf: sender.parent.threadId });
     throw new DeviceLinkError(403, notFamily(input.toThreadId));
   });
@@ -81,8 +101,7 @@ export function createThreadMessages({ link, store, families, threadBusy, whyNot
     const toThreadId = typeof body.thread_id === "string" ? body.thread_id.trim() : "";
     const text = typeof body.message === "string" ? body.message.trim() : "";
     if (!toThreadId || !text) return { status: 400, body: { error: "thread_id and message are required" } };
-    const child = families.started.find((record) => record.threadId === toThreadId && record.parent.botId === from.id && record.parent.threadId === fromThreadId);
-    const deviceId = child?.deviceId ?? families.hosted.find((record) => record.threadId === fromThreadId && record.bot.botId === from.id)?.parentDeviceId;
+    const deviceId = childOf(from, fromThreadId, toThreadId)?.deviceId ?? startedFrom(from, fromThreadId);
     if (!deviceId) return { status: 403, body: { error: notFamily(toThreadId) } };
     let sent: Sent;
     try {
@@ -101,5 +120,5 @@ export function createThreadMessages({ link, store, families, threadBusy, whyNot
     return { status: 200, body: sent };
   }
 
-  return { send, label };
+  return { send, deviceOf, label };
 }

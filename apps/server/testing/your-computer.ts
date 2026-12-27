@@ -29,3 +29,10 @@ export async function answerYourComputer(base: string, threadId: string, answer:
   const response = await post(`${base}/api/threads/${threadId}/respond`, { requestId, behavior: answer === "deny" ? "deny" : "allow" }, await signInAsPerson(base));
   if (!response.ok) throw new Error(`answering the use-your-computer card failed: ${response.status} ${await response.text()}`);
 }
+
+export async function alwaysAllowBotsOn(servers: ReadonlyArray<{ url: string; id: string }>): Promise<void> {
+  for (const { url, id } of servers) {
+    const response = await fetch(`${url}/api/computer-use/${id}`, { method: "PUT", headers: { "content-type": "application/json", ...await signInAsPerson(url) }, body: JSON.stringify({ may: "always" }) });
+    if (!response.ok) throw new Error(`setting ${id} to Always allow failed: ${response.status} ${await response.text()}`);
+  }
+}

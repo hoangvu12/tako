@@ -29,7 +29,7 @@ export const workerThread = linkRoute("worker-thread",
     botId: z.string().min(1),
     threadId: z.string().min(1),
     from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), label: z.string(), device: z.string() }),
-    action: z.enum(["message", "read", "stop"]),
+    action: z.enum(["message", "read", "stop", "find"]),
     text: z.string().trim().min(1).max(100_000).optional(),
     since: z.string().min(1).optional(),
     offset: z.number().int().min(0).optional(),
@@ -38,7 +38,7 @@ export const workerThread = linkRoute("worker-thread",
     tree: z.boolean().optional(),
     outside: z.boolean().optional(),
   }),
-  z.object({ text: z.string(), label: z.string(), device: z.string(), stopped: z.boolean().optional(),
+  z.object({ text: z.string(), label: z.string(), device: z.string(), deviceId: z.string(), stopped: z.boolean().optional(),
     nested: z.object({ stopped: z.array(z.string()), failed: z.array(z.string()) }).optional() }));
 
 type Request = z.output<typeof workerThread.input>;
@@ -49,7 +49,7 @@ export interface WorkerThreadsDeps {
   link: DeviceLink;
   store: Pick<Store, "botByThread" | "taskByThread" | "activePath" | "appendMessage">;
   families: WorkerFamilies;
-  whyNotAgainHere(botId: string, threadId: string): string | null;
+  whyNotAgainHere(threadId: string): string | null;
   state(botId: string, threadId: string): "running" | "queued" | "waiting-on-you" | "idle";
   answerableQuestion(threadId: string): { requestId: string; question: string } | undefined;
   answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }, passedOn: PassedOnMessage[]): Promise<boolean>;
@@ -69,6 +69,8 @@ const notYours = (threadId: string) =>
 
 export const notYoursToMessage = (threadId: string) =>
   `Thread ${threadId} is not one of yours: message_thread reaches only the threads you started with start_thread and the threads those started, and from a thread started on another device, the thread that started it and its siblings.`;
+
+const changesNothing = ({ action }: Pick<Request, "action">) => action === "read" || action === "find";
 
 const STATE_WORDS = { running: "running", queued: "queued", "waiting-on-you": "waiting on the person", idle: "not running" } as const;
 
@@ -139,7 +141,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     if (exact) {
       if (input.action === "stop" && !input.outside) deps.stopOwed(exact.threadId, by);
       const done = await onDevice(exact.deviceId, { ...input, botId: exact.parent.botId });
-      if (input.action !== "read") deps.stopOwed(exact.threadId, undefined);
+      if (!changesNothing(input)) deps.stopOwed(exact.threadId, undefined);
       if (done?.stopped) deps.stopped(exact.threadId);
       return done;
     }
@@ -157,7 +159,8 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     const { bot, task } = owned(input.threadId)!;
     const label = `#${task.title}`;
     const where = `${label} on ${link.name}`;
-    const done = (text: string): Done => ({ text, label, device: link.name });
+    const done = (text: string): Done => ({ text, label, device: link.name, deviceId: link.id });
+    if (input.action === "find") return done(where);
     if (input.action === "read") return done(read(bot, input.threadId, where, input.since, input.offset));
     if (input.action === "stop") {
       const swept = input.tree ? await stopUnder(bot, input.threadId, { ownJobs: true, outside: input.outside }) : undefined;
@@ -197,7 +200,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
   async function message(bot: BotRecord, input: Request, where: string): Promise<string> {
     const { from } = input;
     const text = input.text!;
-    const state = deps.state(bot.id, input.threadId), refused = state === "idle" ? deps.whyNotAgainHere(bot.id, input.threadId) : null;
+    const state = deps.state(bot.id, input.threadId), refused = state === "idle" ? deps.whyNotAgainHere(input.threadId) : null;
     if (refused) throw new DeviceLinkError(409, `${where} is not running, and this would start it again. ${refused}`);
     const passedOn = newSinceLastHandOver(store.activePath(input.threadId), passedOnFrom(input.origin, input.passedOn));
     const asked = deps.answerableQuestion(input.threadId);
@@ -233,9 +236,9 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
   async function reach(input: Request, asker: Asker, by: StoppedBy): Promise<Done> {
     const local = owned(input.threadId);
     if (local) {
-      const openedByAsker = input.action === "read" && asker.deviceId !== undefined && local.task.openedBy?.botId === asker.botId;
+      const openedByAsker = changesNothing(input) && asker.deviceId !== undefined && local.task.openedBy?.botId === asker.botId;
       if (!openedByAsker && !inTree(input.threadId, asker)) throw new DeviceLinkError(403, notYours(input.threadId));
-      if (input.outside && input.action !== "read" && !local.task.outside) throw new DeviceLinkError(403, OUTSIDE_STAYS_HERE);
+      if (input.outside && !changesNothing(input) && !local.task.outside) throw new DeviceLinkError(403, OUTSIDE_STAYS_HERE);
       return here(input);
     }
     const found = await elsewhere(input, asker, by);
@@ -264,6 +267,18 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       return { status: error.status === 403 || error.status === 404 ? 403 : error.status === 400 ? 400 : 502, body: { error: error.message } };
+    }
+  }
+
+  async function deviceOf(from: BotRecord, fromThreadId: string, threadId: string): Promise<string | undefined> {
+    const started = startedUnder({ botId: from.id }).find((record) => record.threadId === threadId);
+    if (started) return started.deviceId;
+    const input: Request = { botId: from.id, threadId, action: "find", from: { botId: from.id, name: from.name, threadId: fromThreadId, label: "", device: link.name } };
+    try {
+      return (await reach(input, { botId: from.id }, { kind: "bot", botId: from.id, name: from.name })).deviceId;
+    } catch (error) {
+      if (error instanceof DeviceLinkError && (error.status === 403 || error.status === 404)) return undefined;
+      throw error;
     }
   }
 
@@ -338,5 +353,5 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return undefined;
   }
 
-  return { act, stopAll, stopThreads, threadUnder };
+  return { act, deviceOf, stopAll, stopThreads, threadUnder };
 }

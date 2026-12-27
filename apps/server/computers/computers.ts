@@ -95,7 +95,7 @@ export interface ComputersDeps {
   homeStore: Pick<SavedSecretStore, "adopt" | "find" | "list" | "remove">;
   home: HomeVault;
   homeSync(): Pick<ReturnType<typeof startHome>, "state" | "reachable" | "chosenAt" | "versionOnHome"> | undefined;
-  store: Pick<Store, "bots" | "bot" | "computerSetting" | "tasks" | "patchBot" | "appendMessage">;
+  store: Pick<Store, "bots" | "bot" | "tasks" | "patchBot" | "appendMessage">;
   devices: ComputerChoiceDeps["devices"];
   movedAway(botId: string): boolean;
   language(): string | undefined;
@@ -220,7 +220,7 @@ export function startComputers(deps: ComputersDeps) {
     },
     hostsChanged: () => writeSshHosts(current()),
   });
-  const choice = createComputerChoice({ dataDir: deps.dataDir, setting: (botId, threadId) => deps.store.computerSetting(botId, threadId), computers: () => current().computers.map(wire), devices: deps.devices });
+  const choice = createComputerChoice({ dataDir: deps.dataDir, computers: () => current().computers.map(wire), devices: deps.devices });
   serveSshLogins(sshLogin);
   serveComputerHosts({
     async wake(computerId, botId) {
@@ -232,7 +232,6 @@ export function startComputers(deps: ComputersDeps) {
     settleAuto: (botId) => auto.settle(botId),
     autoActivity: (botId) => auto.activity(botId),
     threadComputerAlias: (botId, threadId) => choice.alias(botId, threadId),
-    aliasOf: (computerId) => current().computers.map(wire).find((one) => one.id === computerId)?.alias,
     label(host, owner) {
       const computers = current().computers;
       const decided = owner?.kind === "auto" ? auto.choices().get(owner.botId)?.computerId : owner?.computerId;
@@ -256,7 +255,7 @@ export function startComputers(deps: ComputersDeps) {
     const bot = deps.store.bot(botId);
     if (!bot) return deps.movedAway(botId) ? "leave" : "remove";
     if (bot.movedTo) return "leave";
-    const onThisE2b = bot.computer === computerId || (bot.computer === undefined && (!bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" })));
+    const onThisE2b = !bot.vpsAlias || bot.vpsAlias === aliasOf({ id: computerId, kind: "e2b" });
     return onThisE2b || choice.chosenByThreadsOf(botId).has(computerId) ? "keep" : "pause";
   };
 
@@ -381,6 +380,6 @@ export function startComputers(deps: ComputersDeps) {
     if (known && versionOnHome() !== knownVersion) nextRound();
   }
 
-  return { doc, routes, synced, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId, names: choice.names, refusal: choice.refusal, cloudName: choice.cloudName }, computerName: choice.nameOf,
+  return { doc, routes, synced, choice: choice.route, threadComputers: { of: choice.of, keep: choice.keep, deviceId: choice.deviceId, names: choice.names, cloudName: choice.cloudName }, computerName: choice.nameOf,
     autoChoice: (botId: string) => auto.choices().get(botId), keepAutoChoice: auto.keep };
 }
