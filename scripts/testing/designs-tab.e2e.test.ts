@@ -143,8 +143,8 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await app.until(`document.activeElement?.value === "Pitch for gyms"`, "the field with the name");
     await app.type("  Pitch   for two ");
     await app.press("Enter");
-    await expect.poll(names).toEqual(["Weekend trips", "Opening night poster", "Pitch for two"]);
     await app.until(`!document.querySelector("[role=dialog] form")`, "the closed form");
+    await expect.poll(names).toEqual(["Weekend trips", "Opening night poster", "Pitch for two"]);
     const { designs } = await app.evaluate(`fetch("/api/bots/${app.botId}/designs").then((answer) => answer.json())`);
     expect(designs[2]).toMatchObject({ id: designId(PITCH), name: "Pitch for two" });
 
@@ -166,6 +166,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     expect(await app.evaluate(`document.querySelector("[role=dialog] input").value`)).toBe("Trips for two");
     await unreachable();
     await app.press("Enter");
+    await app.until(`!document.querySelector("[role=dialog] form")`, "the closed form");
     await expect.poll(names).toEqual(["Trips for two", "Opening night poster", "Pitch for gyms"]);
   }, 120_000);
 
@@ -184,8 +185,8 @@ describe.skipIf(!enabled)("the Designs tab", () => {
 
     await choose(TRIPS, "Delete");
     await buttonSaying("Delete", `document.querySelector("[role=alertdialog]")`);
-    await expect.poll(names).toEqual(["Opening night poster", "Pitch for gyms"]);
     await app.until(`!document.querySelector("[role=alertdialog]")`, "the closed question");
+    await expect.poll(names).toEqual(["Opening night poster", "Pitch for gyms"]);
     expect(await app.evaluate(`document.querySelector('${card} img').naturalWidth > 0`)).toBe(true);
     await app.click(card);
     await app.until(`document.querySelector('${CANVAS}')?.textContent.includes("This design was deleted")`, "what became of the Design");
