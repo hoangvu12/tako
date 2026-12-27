@@ -101,15 +101,17 @@ describe("sidebar top row", () => {
     expect(buttons).toBeGreaterThan(spacer);
   });
 
-  it("folded, stacks search and + under the sidebar button, and leaves Apps and the account at the foot", () => {
+  it("folded, keeps only the sidebar button on top, and stacks search and + over Apps and the account at the foot", () => {
     fixture.density = "icons";
     fixture.windowChrome = "mac-inset";
     desktop();
     const html = render();
-    const foot = html.indexOf("data-sidebar-rail-footer");
+    const foot = html.indexOf("data-sidebar-rail-buttons");
     const names = (part: string) => [...part.matchAll(/<button[^>]*?aria-label="([^"]*)"/g)].map(([, name]) => name);
-    expect(names(html.slice(html.indexOf("data-sidebar-top-row"), foot)).slice(0, 3)).toEqual(["Expand sidebar", "Search", "New bot"]);
-    expect(names(html.slice(foot))[0]).toBe("Connect apps");
+    const above = names(html.slice(html.indexOf("data-sidebar-top-row"), foot));
+    expect(above[0]).toBe("Expand sidebar");
+    expect(above).not.toContain("Search");
+    expect(names(html.slice(foot)).slice(0, 3)).toEqual(["Search", "New bot", "Connect apps"]);
     expect(html.indexOf("data-sidebar-account")).toBeGreaterThan(html.indexOf('data-sidebar-nav="apps"'));
     expect(html.match(/aria-label="New bot"/g)).toHaveLength(1);
   });

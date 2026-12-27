@@ -120,13 +120,12 @@ describe("sidebar virtual sections", () => {
     expect(pinnedCircleThreadListVisible(true, "comfortable", 0)).toBe(false);
   });
 
-  it("forces filtered and icon-only views open and non-reorderable", () => {
+  it("forces a filtered view open, and filtered and icon-only views non-reorderable", () => {
     expect(sidebarLayoutInteractive("comfortable", "")).toBe(true);
     expect(sidebarLayoutInteractive("comfortable", "writer")).toBe(false);
     expect(sidebarLayoutInteractive("icons", "")).toBe(false);
-    expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "comfortable", "")).toBe(true);
-    expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "comfortable", "writer")).toBe(false);
-    expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "icons", "")).toBe(false);
+    expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "")).toBe(true);
+    expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "writer")).toBe(false);
   });
 
   it("previews a connection card by its app and state, not the phone fallback line", () => {

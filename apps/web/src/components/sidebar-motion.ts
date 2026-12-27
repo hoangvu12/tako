@@ -70,10 +70,10 @@ function arrivingIn(node: Element, found: Arriving = { fadeInWhole: [], fadeInFi
 
 const fillAt = (el: HTMLElement, share: number) => `color-mix(in srgb, ${getComputedStyle(el).backgroundColor} ${share * 100}%, transparent)`;
 
-function sameScroll(from: Element, to: Element) {
-  const source = [from, ...from.querySelectorAll("*")];
-  const copy = [to, ...to.querySelectorAll("*")];
-  source.forEach((node, index) => { if (node.scrollTop && copy[index]) copy[index]!.scrollTop = node.scrollTop; });
+const withDescendants = (node: Element) => [node, ...node.querySelectorAll("*")];
+
+function scrolledIn(node: Element): Array<{ index: number; top: number }> {
+  return withDescendants(node).flatMap((one, index) => (one.scrollTop ? [{ index, top: one.scrollTop }] : []));
 }
 
 const MARK_DRAWING = "[data-tako-mark] > svg";
@@ -110,7 +110,6 @@ function frameNow(frame: HTMLElement, arriving: Arriving | undefined): HTMLEleme
   for (const { node, name, now } of held) node.style[name] = now;
   const copy = copyOf(frame);
   for (const { node, name, own } of held) node.style[name] = own;
-  copy.querySelectorAll("[data-morph-layer]").forEach((node) => node.remove());
   copy.style.flex = "1 1 0%";
   return copy;
 }
@@ -133,6 +132,7 @@ function sidebarPart(el: HTMLElement): GlidePart {
   const arrived = arrivingNow ? opacityOf(arrivingNow) : 1;
   const left = interrupted?.leaving?.isConnected ? opacityOf(interrupted.leaving) : 0;
   const shown = frame && frameNow(frame, interrupted?.arriving);
+  const scrolled = frame ? scrolledIn(frame) : [];
 
   return {
     beforeCommit(glide) {
@@ -154,8 +154,10 @@ function sidebarPart(el: HTMLElement): GlidePart {
       if (leaving) {
         if (turned && shown) leaving.append(shown);
         glide.layer(el, leaving);
-        if (turned && frame) sameScroll(frame, leaving.firstElementChild!);
-        for (const node of leaving.querySelectorAll<HTMLElement>("[data-morph]")) if (moved.has(node.dataset.morph!)) node.style.visibility = "hidden";
+        if (turned && shown) {
+          const copies = withDescendants(shown);
+          for (const { index, top } of scrolled) copies[index]!.scrollTop = top;
+        }
         glide.play(leaving, [{ opacity: turned ? 1 : left }, { opacity: 0 }], { duration: LEFTOVER_FADE_MS, easing: EASE_OUT, fill: "forwards" });
         const hidden = box.left + parseFloat(leaving.style.width) - edgeBefore;
         glide.play(leaving, [{ clipPath: `inset(0 ${hidden}px 0 0)` }, { clipPath: `inset(0 ${hidden + Math.max(0, delta)}px 0 0)` }], { fill: "forwards" });
@@ -176,7 +178,11 @@ function sidebarPart(el: HTMLElement): GlidePart {
         listFlyers.setAttribute("data-morph-list-flyers", "");
         glide.layer(el, listFlyers);
         glide.play(listFlyers, [{ clipPath: clipOutBars({ top: barsBefore.top, bottom: Math.max(barsBefore.bottom, bars.bottom) }) }, { clipPath: clipOutBars(bars) }], { fill: "forwards" });
+        const uncovered = { top: Math.max(0, barsBefore.top - bars.top), bottom: Math.max(0, barsBefore.bottom - bars.bottom) };
+        const list = el.querySelector(LIST);
+        if (list && (uncovered.top || uncovered.bottom)) glide.play(list, [{ clipPath: clipOutBars(uncovered) }, { clipPath: clipOutBars({ top: 0, bottom: 0 }) }]);
       }
+      const stillShown = new Set<string>();
       const twins = new Map<Node, Element>();
       const mirror = new MutationObserver((changes) => {
         for (const { target } of changes) {
@@ -191,17 +197,25 @@ function sidebarPart(el: HTMLElement): GlidePart {
         const to = node.getBoundingClientRect();
         if (!from || !to.width || !from.width) continue;
         const dx = from.left - to.left, dy = from.top - to.top, scale = from.width / to.width;
-        if (Math.abs(dy) > after.height || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scale - 1) < 0.01)) continue;
+        if (Math.abs(dy) > after.height) continue;
+        const inListNow = Boolean(node.closest(LIST));
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scale - 1) < 0.01) {
+          if (!inListNow || !listAfter || (to.bottom > listAfter.top && to.top < listAfter.bottom)) stillShown.add(key);
+          continue;
+        }
+        stillShown.add(key);
         const flyer = copyOf(node);
         flyer.removeAttribute("data-morph");
         flyer.dataset.morphFly = key;
         Object.assign(flyer.style, { position: "absolute", margin: "0", left: `${to.left - after.left}px`, top: `${to.top - after.top}px`, width: `${to.width}px`, height: `${to.height}px` });
-        (listFlyers && was?.inList && node.closest(LIST) ? listFlyers : unclippedAvatarLayer).append(flyer);
+        (listFlyers && was?.inList && inListNow ? listFlyers : unclippedAvatarLayer).append(flyer);
         mirrorMarks(mirror, twins, node, flyer);
         node.style.visibility = "hidden";
         glide.onEnd(() => { node.style.visibility = ""; });
         glide.play(flyer, [{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }]);
       }
+
+      if (leaving) for (const node of leaving.querySelectorAll<HTMLElement>("[data-morph]")) if (stillShown.has(node.dataset.morph!)) node.style.visibility = "hidden";
 
       const from = turned ? left : arrived;
       const comeIn = { duration: GLIDE_MS * 0.7, delay: GLIDE_MS * 0.15, easing: EASE_OUT, fill: "backwards" } as const;

@@ -57,10 +57,9 @@ export function sidebarLayoutInteractive(density: SidebarDensityMode, query: str
 export function sidebarSectionCollapsed(
   id: SidebarSectionId,
   collapsedIds: SidebarSectionId[],
-  density: SidebarDensityMode,
   query: string,
 ): boolean {
-  return sidebarLayoutInteractive(density, query) && collapsedIds.includes(id);
+  return query.trim().length === 0 && collapsedIds.includes(id);
 }
 
 export function pinnedCircleThreadListVisible(

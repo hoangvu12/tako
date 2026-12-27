@@ -5,7 +5,7 @@ import { DURATION } from "@/lib/motion-presets";
 
 const COLLAPSE_MS = Math.round(DURATION.base * 1000);
 
-export const SectionRows = memo(function SectionRows({ open, animate, children }: { open: boolean; animate: boolean; children: ReactNode }) {
+export const SectionRows = memo(function SectionRows({ open, animate, tight = false, children }: { open: boolean; animate: boolean; tight?: boolean; children: ReactNode }) {
   const [rendered, setRendered] = useState(open);
   const [expanded, setExpanded] = useState(open);
   const lastChildren = useRef<ReactNode>(open ? children : null);
@@ -39,7 +39,7 @@ export const SectionRows = memo(function SectionRows({ open, animate, children }
         unfolded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
     >
-      <div className={cn("flex min-h-0 min-w-0 flex-col gap-1", unfolded ? "overflow-visible" : "overflow-hidden")}>
+      <div className={cn("flex min-h-0 min-w-0 flex-col", !tight && "gap-1", unfolded ? "overflow-visible" : "overflow-hidden")}>
         {open ? children : lastChildren.current}
       </div>
     </div>

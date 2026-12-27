@@ -214,6 +214,18 @@ function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze
   );
 }
 
+const RAIL_PINS_AS_TALL_AS_ONE_ROW_OF_TILES = "min-h-[116px]";
+
+function railSectionMark({ name, line, folded }: { name: string; line: boolean; folded?: number }) {
+  return (
+    <div data-sidebar-rail-mark="" title={name} className="flex h-[30px] shrink-0 items-center justify-center">
+      {folded !== undefined
+        ? <span className="text-[12px] tabular-nums leading-4 tracking-[0.015em] text-ink-secondary">{folded}</span>
+        : line && <span aria-hidden="true" data-sidebar-rail-separator="" className="h-px w-8 bg-hairline/70" />}
+    </div>
+  );
+}
+
 /** grok's row geometry moves on its 200ms curve; bencho's feel on top: the fill eases in over 150ms and a press sinks the
  * row to .985, the barely-there press a list hit all day can take. Reduced motion keeps the fill, drops the sink. */
 // grok's rows stay still while pressed: no squeeze, the row just opens on release
@@ -235,15 +247,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const iconOnly = density === "icons";
   useEffect(() => { if (iconOnly) setRenaming(false); }, [iconOnly]);
   const simpleRow = !iconOnly;
-  const avatarSize = iconOnly ? 36 : 40;
   const visible = useVisibleMessages(bot);
   const last = lastNonReceipt(visible);
   const title = bot.title.trim();
   const rowClass = cn(
-    "flex w-full items-center rounded-xl text-left", SIMPLE_ROW_FOCUS,
-    iconOnly ? "h-[52px] justify-center" : cn("gap-2.5 rounded-[12px] p-2 leading-[normal] tracking-[0.24px] md:h-[58px]", ROW_PRESS),
-    !iconOnly && "max-md:rounded-2xl max-md:py-2.5",
-    simpleRow ? rowSurface(selected) : selected ? "bg-raised" : "hover:bg-raised/50",
+    "flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left leading-[normal] tracking-[0.24px]", SIMPLE_ROW_FOCUS, ROW_PRESS, rowSurface(selected),
+    iconOnly ? "h-[58px]" : "md:h-[58px] max-md:rounded-2xl max-md:py-2.5",
   );
   const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
   const { unread } = useBotUnread(bot);
@@ -266,7 +275,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           <RowGazeAvatar
             bot={bot}
             state={markState}
-            size={avatarSize}
+            size={40}
             motion={mascotMotion?.kind ?? "none"}
             motionKey={mascotMotion?.nonce ?? 0}
             animated={avatarAnimated}
@@ -378,7 +387,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
 
   return (
     <>
-    <div className={cn("group relative", iconOnly && "mx-auto w-[52px]", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
+    <div className={cn("group relative", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
       {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? bot.name : undefined}>
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
       <div
@@ -563,7 +572,7 @@ export function Sidebar({ open, onClose, beside }: {
 
   const q = query.trim().toLowerCase();
   const botOrder = useSidebarBotOrder();
-  const needsYouOn = useSidebarNeedsYou() && simple && !q;
+  const needsYouOn = useSidebarNeedsYou() && !q;
   const now = useRelativeNow();
   useActivityReorder(sidebarRef, !q);
   const sections = useSidebarSections({ simple, rail, density, query: q, label: sectionLabel, sidebarRef });
@@ -630,11 +639,12 @@ export function Sidebar({ open, onClose, beside }: {
   const tabStopId = [rowStop, state.activeView === "chat" ? state.selectedId : null].find((id) => id && matchingBots.some((bot) => bot.id === id)) ?? null;
   const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, ago: shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now")), onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: !phone && bot.id === mainBotId,
     tabStop: simpleDesk && tabStopId ? bot.id === tabStopId : undefined, ...drops.row(bot.id) });
-  const firstGroup = sectionIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !(simple && id === BOTS_SECTION_ID && index === 0));
+  const firstListed = rail && sectionIds[0] === PINNED_SECTION_ID ? 1 : 0;
+  const firstGroup = sectionIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !(id === BOTS_SECTION_ID && index === firstListed));
   const needsYouAt = firstGroup < 0 ? sectionIds.length : firstGroup;
   const needsYouList = needsYou.length > 0 && (
     <div data-sidebar-needs-you="" className="flex flex-col gap-1">
-      <SidebarSectionHeader name={t("needsYou.title")} line collapsed={false} reorderable={false} dragging={false} />
+      {rail ? railSectionMark({ name: t("needsYou.title"), line: needsYouAt > 0 }) : <SidebarSectionHeader name={t("needsYou.title")} line collapsed={false} reorderable={false} dragging={false} />}
       {needsYou.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
     </div>
   );
@@ -653,7 +663,6 @@ export function Sidebar({ open, onClose, beside }: {
     <button
       ref={importReturnRef}
       type="button"
-      data-morph="sidebar-new"
       onClick={() => dispatch({ type: "newBot" })}
       aria-label={t("sidebar.newBotSimple")}
       className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
@@ -662,6 +671,13 @@ export function Sidebar({ open, onClose, beside }: {
       {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
     </button>
   );
+  const searchAndPlus = <>
+    {!phone && <button type="button" data-sidebar-search-toggle onClick={openCommandPalette}
+      aria-label={t("sidebar.grok.search")} title={t("sidebar.grok.search")} className={SIMPLE_TOP_BUTTON}>
+      <Icon name="search" size={16} />
+    </button>}
+    {plusControl}
+  </>;
 
   return (
     <Aside
@@ -695,7 +711,7 @@ export function Sidebar({ open, onClose, beside }: {
         data-sidebar-top-row
         className={cn(
           "flex",
-          rail ? cn("flex-col gap-2.5 pb-2 pl-5", lights ? "pt-3.5" : "pt-2.5") : simpleDesk ? "h-[60px] items-center pl-5 pr-4" : "items-center pl-4 pr-[var(--caption-room,0.5rem)]",
+          rail && lights ? "flex-col gap-2.5 pb-2 pl-5 pt-3.5" : rail || simpleDesk ? "h-[60px] items-center pl-5 pr-4" : "items-center pl-4 pr-[var(--caption-room,0.5rem)]",
           phone && !lights && "h-12 max-md:h-16",
         )}
         style={phone && lights ? { ...windowDragStyle, height: MAC_TRAFFIC_LIGHT_CENTER_Y * 2 } : windowDragStyle}
@@ -711,13 +727,7 @@ export function Sidebar({ open, onClose, beside }: {
         {density !== "icons" && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center justify-end pe-1.5">
           <SidebarSyncing state={state} />
         </div>}
-        <div data-sidebar-top-buttons className={cn("flex w-fit shrink-0 gap-2", rail && "flex-col")} style={windowNoDragStyle}>
-          {!phone && <button type="button" data-sidebar-search-toggle data-morph="sidebar-search" onClick={openCommandPalette}
-            aria-label={t("sidebar.grok.search")} title={t("sidebar.grok.search")} className={SIMPLE_TOP_BUTTON}>
-            <Icon name="search" size={16} />
-          </button>}
-          {plusControl}
-        </div>
+        {!rail && <div data-sidebar-top-buttons className="flex w-fit shrink-0 gap-2" style={windowNoDragStyle}>{searchAndPlus}</div>}
       </div>
 
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
@@ -752,8 +762,8 @@ export function Sidebar({ open, onClose, beside }: {
         })} style={windowNoDragStyle} />}
 
       <RowFaces value={faceFill}>
-      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail ? "scroll-pb-6" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
-        <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail || simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+        <div className={cn("flex flex-col", rail || simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
           {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
@@ -776,9 +786,10 @@ export function Sidebar({ open, onClose, beside }: {
                     ? sectionedBots.filter((bot) => bot.section === sectionName)
                     : [];
             const sectionChiefItems = inGroup(listedChiefs), sectionBotItems = inGroup(listedBots);
-            const headless = simple && id === BOTS_SECTION_ID && index === 0;
+            const headless = id === BOTS_SECTION_ID && index === firstListed;
             const allAway = sectionChiefItems.length + sectionBotItems.length === 0 && listedChiefs.length + listedBots.length > 0;
             const collapsed = !headless && sectionCollapsed(id);
+            const railPins = rail && id === PINNED_SECTION_ID;
             const queued = collapsed ? [...sectionChiefItems, ...sectionBotItems].flatMap((bot) =>
               sidebarBotActivityTasks(bot, state.pendingQueued).filter((task) => task.queued).map((task) => `${bot.name}: ${task.title}`)) : [];
             const attention = collapsed
@@ -790,14 +801,11 @@ export function Sidebar({ open, onClose, beside }: {
               {!allAway && <div
                 data-sidebar-section-id={id}
                 {...layout.zone(id)} data-bot-drop-list={drops.list(id)}
-                className={cn(
-                  "flex flex-col",
-                  "gap-1",
-                )}
+                className={cn("flex flex-col gap-1", railPins && RAIL_PINS_AS_TALL_AS_ONE_ROW_OF_TILES)}
               >
-                {rail && index > 0 && <div aria-hidden="true" data-sidebar-rail-separator="" className="mx-auto my-1.5 h-px w-8 shrink-0 bg-hairline/70" />}
                 {layout.dropLine(id, "before")}
-                {density !== "icons" && !headless && (
+                {rail && !headless && !railPins && railSectionMark({ name: sectionLabel(id, true), line: index > 0, folded: collapsed ? sectionChiefItems.length + sectionBotItems.length : undefined })}
+                {!rail && !headless && (
                   <SidebarSectionHeader
                     name={sectionLabel(id, true)}
                     line
@@ -819,8 +827,8 @@ export function Sidebar({ open, onClose, beside }: {
                 )}
                 {collapsed && queued.length > 0 && <button type="button" onClick={() => toggleSection(id)}
                   title={`${t("task.queued")} · ${queued.join(", ")}`} aria-label={`${t("sidebar.section.expand", { name: sectionLabel(id) })} · ${t("task.queued")} · ${queued.join(", ")}`}
-                  className="mx-3 mb-1 inline-flex h-7 items-center self-start rounded-full bg-raised/50 px-3 text-[13px] font-medium leading-4 text-ink-secondary hover:text-ink">{t("task.queued")} · {queued.length}</button>}
-                <SectionRows open={!collapsed} animate={simpleDesk}>{!collapsed && <>
+                  className={cn("mb-1 inline-flex h-7 items-center rounded-full bg-raised/50 text-[13px] font-medium leading-4 text-ink-secondary hover:text-ink", rail ? "self-center px-2.5" : "mx-3 self-start px-3")}>{rail ? queued.length : `${t("task.queued")} · ${queued.length}`}</button>}
+                <SectionRows open={!collapsed} animate={simpleDesk} tight={railPins}>{!collapsed && <>
                     {headless && primaryHeadless && <BotListItem {...botRow(primary)} />}
                     {sectionChiefItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
                     {id === PINNED_SECTION_ID ? (
@@ -859,6 +867,7 @@ export function Sidebar({ open, onClose, beside }: {
       </p>
 
       <GlassBar edge="bottom">
+      {rail && <div data-sidebar-rail-buttons className="flex flex-col items-start gap-2 pl-5 pt-2" style={windowNoDragStyle}>{searchAndPlus}</div>}
       {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} archived={archivedEntry} />}
       </GlassBar>
       </GlassScrollFrame>

@@ -69,7 +69,7 @@ export function useSidebarSections({ rail, density, query, label, sidebarRef }: 
     announcement,
     announce: setAnnouncement,
     focusHeader,
-    collapsed: (id: string) => sidebarSectionCollapsed(id, collapsedIds, density, query),
+    collapsed: (id: string) => sidebarSectionCollapsed(id, collapsedIds, query),
     toggle: (id: string) => {
       if (!interactive) return;
       setCollapsedIds((current) => { const next = toggleCollapsedSection(current, id); saveCollapsedSections(next); return next; });
