@@ -82,6 +82,7 @@ class GeminiLine extends RelayLine {
   private leaving = false;
   /** The turn the person cut still ends with a "turnComplete". */
   private cutEnds = false;
+  private tellsStarts = false;
   private lastSentAt = Date.now();
   private readonly model: ListedModel;
   private readonly keepOpen: ReturnType<typeof setInterval>;
@@ -141,7 +142,10 @@ class GeminiLine extends RelayLine {
     const { serverContent: content, toolCall, voiceActivity, goAway } = message;
     if (goAway) this.leaving = true;
     if (voiceActivity?.type) this.log(`in voiceActivity ${voiceActivity.type}`);
-    if (voiceActivity?.type === "ACTIVITY_START") this.personInterrupts();
+    if (voiceActivity?.type === "ACTIVITY_START") {
+      this.tellsStarts = true;
+      this.personInterrupts();
+    }
     if (voiceActivity?.type === "ACTIVITY_END") this.personStops();
     if (content) this.receiveContent(content);
     for (const { id, name, args } of toolCall?.functionCalls ?? []) if (id && name) this.toolCalled(id, name, args);
@@ -159,7 +163,8 @@ class GeminiLine extends RelayLine {
     }
     if (inputTranscription?.text) {
       // The words can arrive after the reply to them began, and must not cut it then.
-      if (this.quiet && this.personTurn?.answered !== false) this.personInterrupts();
+      const isLateForSilence = this.tellsStarts && this.personTurn !== null && this.personTurn.id === this.passedOverTurn;
+      if (this.quiet && this.personTurn?.answered !== false && !isLateForSilence) this.personInterrupts();
       this.personSays((this.personTurn?.text ?? "") + inputTranscription.text);
     }
     for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData?.data) this.voiceSounds(Buffer.from(inlineData.data, "base64"));
@@ -191,6 +196,7 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
+    tellsSilence: true,
     models: { answering },
     acts: ({ answering: model = recommended }) => ({ pause: true, words: takesWords(model) }),
     languages: () => GEMINI_LANGUAGES,

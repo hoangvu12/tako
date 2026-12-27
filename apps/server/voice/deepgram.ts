@@ -4,8 +4,8 @@ import { WebSocket, type RawData } from "ws";
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
-import { CALL_TOOLS, calledFor, cutOffAt, ENDING, HOW_TO_CHECK, HOW_TO_DELEGATE, HOW_TO_REPORT, NEWS, receiptFor, isOurOwnMessageEchoed } from "./job-tools.ts";
-import { baseLanguage, codeForCall, FLUX_LANGUAGES, languageBrief, publishedCode, publishedCodes } from "./languages.ts";
+import { briefOf, CALL_TOOLS, calledFor, cutOffAt, ENDING, NEWS, receiptFor, isOurOwnMessageEchoed } from "./job-tools.ts";
+import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
 import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
@@ -79,7 +79,7 @@ const listeningFor = (languages: readonly string[]) => {
   return { type: "deepgram", version: "v2", model: "flux-general-multi-v1.5", ...(hints.length ? { language_hints: hints } : {}) };
 };
 
-const promptFor = (input: OpenCall): string => [input.instructions, HOW_TO_DELEGATE, HOW_TO_REPORT, HOW_TO_CHECK, ...languageBrief(input)].join("\n");
+const promptFor = (input: OpenCall): string => briefOf({ ...input, history: [], speed: 1 });
 
 function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
   const words = wordsWithin(input.words, KEYTERM_LIMIT);
@@ -117,7 +117,10 @@ const refusalIn = (code: string | undefined, model: ListedModel): CallRefused =>
 const logged = ({ type, role, code, description }: ServerMessage): string => ["in", type, role, code, description && withoutSecrets(description)].filter(Boolean).join(" ");
 
 type SpokenLater = { type: "InjectAgentMessage"; behavior: "interrupt" | "queue"; message: string } | { type: "InjectUserMessage"; content: string };
-interface Waiting { message: SpokenLater; result?: { id: string; afterTurns: number } }
+interface Waiting { message: SpokenLater; result?: { id: string; afterTurns: number; isAgain: boolean } }
+interface Asked { id: string; exactly: string | null }
+
+const lettersIn = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "");
 
 class DeepgramLine implements CallLine {
   private readonly ws: WebSocket;
@@ -132,10 +135,10 @@ class DeepgramLine implements CallLine {
   private readonly keepAlive: ReturnType<typeof setInterval>;
   private lastSentAt = Date.now();
   private turn: { id: string; text: string; bytes: number } | null = null;
-  private readonly jobs = new Map<string, string>();
+  private readonly called = new Map<string, { name: string; owed: readonly string[] }>();
   private readonly toSay: Waiting[] = [];
   private saying: Waiting | null = null;
-  private readonly untold: string[] = [];
+  private asked: Asked[] = [];
   private turns = 0;
   private personAskedAt = 0;
   private sayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -172,14 +175,23 @@ class DeepgramLine implements CallLine {
     this.settle(jobId, receiptFor(to));
   }
 
-  answerCalled(id: string, text: string): void {
+  answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void {
+    const owed = this.called.get(id)?.owed ?? [];
     this.settle(id, text);
+    if (then === "stay-silent") this.leaveUntold(owed);
   }
 
-  say({ gist, when, resultId }: SayUpdate): void {
+  private leaveUntold(ids: readonly string[]): void {
+    const resultIds = this.asked.map(({ id }) => id).filter((id) => ids.includes(id));
+    if (!resultIds.length) return;
+    this.asked = this.asked.filter(({ id }) => !resultIds.includes(id));
+    this.on({ type: "untold", resultIds });
+  }
+
+  say({ gist, when, resultId, again = false }: SayUpdate): void {
     this.toSay.push({
       message: { type: "InjectAgentMessage", behavior: when === "now" ? "interrupt" : "queue", message: gist },
-      ...(resultId ? { result: { id: resultId, afterTurns: this.turns } } : {}),
+      ...(resultId ? { result: { id: resultId, afterTurns: this.turns, isAgain: again } } : {}),
     });
     this.sayNext();
   }
@@ -236,6 +248,7 @@ class DeepgramLine implements CallLine {
         this.turn = null;
         this.on({ type: "person-started" });
         if (cut) this.on({ type: "cut-off", turnId: cut.id });
+        if (!this.saying) this.leaveUntold(this.asked.map(({ id }) => id));
         return;
       }
       case "ConversationText": return this.receiveWords(message);
@@ -272,10 +285,13 @@ class DeepgramLine implements CallLine {
     }
     this.personAskedAt = 0;
     const turn = this.openTurn();
-    if (this.isTelling(text)) {
-      if (this.untold.length) this.on({ type: "told", turnId: turn.id, resultIds: this.untold.splice(0) });
-      this.sayTaken();
+    const isTold = ({ exactly }: Asked) => exactly === null ? !this.saying : lettersIn(exactly).includes(lettersIn(text));
+    const resultIds = this.asked.filter(isTold).map(({ id }) => id);
+    if (resultIds.length) {
+      this.asked = this.asked.filter((asked) => !isTold(asked));
+      this.on({ type: "told", turnId: turn.id, resultIds });
     }
+    if (this.isTelling(text)) this.sayTaken();
     turn.text = turn.text ? `${turn.text} ${text}` : text;
     this.on({ type: "voice-words", turnId: turn.id, text: turn.text, final: false });
   }
@@ -322,7 +338,7 @@ class DeepgramLine implements CallLine {
   private receiveCalls({ functions }: ServerMessage): void {
     for (const { id, name, arguments: args, client_side } of functions ?? []) {
       if (!id || !name || client_side === false) continue;
-      this.jobs.set(id, name);
+      this.called.set(id, { name, owed: this.asked.map((asked) => asked.id) });
       const event = calledFor(id, name, args);
       if (event.type === "hang-up-asked") this.settle(id, ENDING);
       this.on(event);
@@ -330,10 +346,10 @@ class DeepgramLine implements CallLine {
   }
 
   private settle(id: string, content: string): void {
-    const name = this.jobs.get(id);
-    if (!name) return;
-    this.jobs.delete(id);
-    this.send({ type: "FunctionCallResponse", id, name, content });
+    const called = this.called.get(id);
+    if (!called) return;
+    this.called.delete(id);
+    this.send({ type: "FunctionCallResponse", id, name: called.name, content });
   }
 
   private sayNext(): void {
@@ -342,9 +358,10 @@ class DeepgramLine implements CallLine {
     if (!next) return;
     if (next.result && Date.now() - this.personAskedAt < REPLY_START_GRACE_MS) return this.sayLater(() => this.sayNext(), LOOK_AGAIN_MS);
     this.toSay.shift();
-    if (next.result && next.result.afterTurns !== this.turns) next.message = { type: "InjectUserMessage", content: NEWS };
+    if (next.result && (next.result.isAgain || next.result.afterTurns !== this.turns)) next.message = { type: "InjectUserMessage", content: NEWS };
     this.saying = next;
-    if (next.result && !this.untold.includes(next.result.id)) this.untold.push(next.result.id);
+    const { result, message } = next;
+    if (result) this.asked = [...this.asked.filter(({ id }) => id !== result.id), { id: result.id, exactly: message.type === "InjectAgentMessage" ? message.message : null }];
     this.send(next.message);
     this.sayLater(() => this.sayTaken(), REFUSAL_WINDOW_MS);
   }
@@ -389,6 +406,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     sound: "relay",
     saysResults: "exact",
     outputRate: OUTPUT_RATE,
+    tellsSilence: true,
     models: { answering },
     acts: () => ({ pause: true, words: true }),
     languages: () => SPOKEN,

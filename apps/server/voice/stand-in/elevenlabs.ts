@@ -65,6 +65,10 @@ export class ElevenLabsStandInCall extends StandInCall {
     this.tell({ type: "client_tool_call", client_tool_call: { tool_name: name, tool_call_id: id, parameters: args, expects_response: true } });
   }
 
+  override async keepsQuiet(): Promise<void> {
+    if (!this.agent.conversation_config.agent.prompt.built_in_tools?.skip_turn) throw new Error("this agent cannot skip a turn");
+  }
+
   protected voiceBegan(): void {
     this.spoken = "";
   }
@@ -108,7 +112,7 @@ export class ElevenLabsStandInCall extends StandInCall {
     this.personTalking = false;
     this.askedToSay.push(text);
     this.tell({ type: "user_transcript", user_transcription_event: { user_transcript: text, event_id: ++this.events } });
-    this.say("Here is what came back.");
+    this.tellsNews();
   }
 
   private open(message: Message): void {

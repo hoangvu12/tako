@@ -1,10 +1,11 @@
 import type { CallTrouble } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallRecord, LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import type { Message, StoreChange } from "../store.ts";
+import type { StoreChange } from "../store.ts";
 import type { CallWords } from "./call-words.ts";
 import type { EndedCall } from "./after-call.ts";
 import type { CallService, OpenCall } from "./contract.ts";
+import type { AnswerLookUp } from "./look-ups/look-ups.ts";
 
 export type CallActivity = "idle" | "working" | "waiting";
 export type CallSendResult = { kind: "started" | "steered"; messageId: string } | { kind: "queued"; queueId: string };
@@ -23,7 +24,7 @@ export interface CallDeps {
   service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
-  chat(threadId: string): readonly Message[];
+  lookUp: AnswerLookUp;
   opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history" | "likely">;
   language(threadId: string, choice: string): string | undefined;
   speakable(text: string): string[];

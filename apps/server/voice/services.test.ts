@@ -5,8 +5,9 @@ import { VOICE_SERVICE_IDS, type VoiceServiceId } from "../../../packages/shared
 import type { VoiceConfig } from "./config.ts";
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
 import { agentInUse, createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
-import { landedOf, NEWS, nothingStarted, TOO_LONG } from "./job-tools.ts";
+import { landedOf, NEWS, nothingStarted, SAY_NOTHING, TOO_LONG } from "./job-tools.ts";
 import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
+import { LOOK_UPS } from "./look-ups/look-ups.ts";
 import { createCallServices } from "./registry.ts";
 import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
@@ -276,17 +277,70 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(remote.askedToSay).toEqual([]);
   }, 30_000);
 
-  it.runIf(id !== "openai")("looks up where the work stands without giving a job, and talks from the answer", async () => {
+  it.runIf(id !== "openai").each(LOOK_UPS.map(({ name }) => name))("looks up with %s without giving a job, and talks from the answer", async (name) => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });
-    expect(JSON.stringify([remote.received, "account" in standIn ? [...(standIn as unknown as { account: { tools: Map<string, Message> } }).account.tools.values()] : []])).toContain('"name":"check_on_work"');
+    expect(JSON.stringify([remote.received, "account" in standIn ? [...(standIn as unknown as { account: { tools: Map<string, Message> } }).account.tools.values()] : []])).toContain(`"name":"${name}"`);
     remote.person("is it done yet");
-    const answer = remote.looksUp();
-    await sees(() => of("look-up")).toEqual([{ type: "look-up", lookUpId: "fc_1" }]);
+    const answer = remote.looksUp(name, { words: "laptops" });
+    await sees(() => of("look-up").map(({ args, ...event }) => ({ ...event, args: typeof args === "string" ? JSON.parse(args) : args }))).toEqual([{ type: "look-up", lookUpId: "fc_1", name, args: { words: "laptops" } }]);
     line.answerCalled("fc_1", "No work is going on.", "speak");
     expect(await answer).toBe("No work is going on.");
     await sees(talk).toEqual(["person: is it done yet", "voice: This is where it stands."]);
     expect(of("job")).toEqual([]);
+  });
+
+  it.runIf(id !== "openai")("ends a turn without a word when nothing is wanted from it, and answers the next one", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, events, of, sees, talk } = await call({ standIn, service });
+    remote.person("Sam, can you close the door please");
+    const quiet = remote.keepsQuiet();
+    if (id !== "elevenlabs") {
+      await sees(() => of("silence")).toMatchObject([{ silenceId: "fc_1" }]);
+      line.answerCalled("fc_1", SAY_NOTHING, "stay-silent");
+    }
+    await quiet;
+    await pause(1_500);
+    expect(remote.saidAloud).toEqual([]);
+    expect(events.filter(({ type }) => type === "job")).toEqual([]);
+    remote.person("and what about you", { say: "I am here." });
+    await sees(talk).toContain("voice: I am here.");
+  });
+
+  it.runIf(id !== "openai")("does not take a result for told in the turn after the voice stayed silent about it, and tells it when asked again", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    const result = { resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" } as const;
+    remote.isQuietWhenNextAskedToSpeak();
+    remote.person("hello", { say: "Hello." });
+    await sees(() => of("person-words").length).toBeGreaterThan(0);
+    line.say(result);
+    await sees(() => remote.askedToSay.length).toBe(1);
+    if (service.tellsSilence) {
+      await sees(() => of("silence").length).toBe(1);
+      line.answerCalled(of("silence")[0]!.silenceId, SAY_NOTHING, "stay-silent");
+      await sees(() => of("untold")).toEqual([{ type: "untold", resultIds: ["r1"] }]);
+    }
+    await pause(500);
+    remote.person("how is the weather", { say: "It is sunny." });
+    await sees(talk).toContain("voice: It is sunny.");
+    expect(of("untold")).toEqual([{ type: "untold", resultIds: ["r1"] }]);
+    expect(of("told")).toEqual([]);
+    line.say({ ...result, again: true });
+    await sees(talk).toContain("voice: Here is what came back.");
+    const [{ turnId } = { turnId: "" }] = of("told");
+    expect(of("voice-words").findLast((event) => event.turnId === turnId)?.text).toBe("Here is what came back.");
+  }, 20_000);
+
+  it.runIf(id === "gemini" || id === "xai")("names the person's turn it stayed silent about, also for words of it that come late", async () => {
+    const { remote, of, sees } = await call(await kit());
+    remote.startTalking();
+    remote.personTalking = false;
+    void remote.keepsQuiet().catch(() => {});
+    await sees(() => of("silence").length).toBe(1);
+    remote.wordsArriveLate("yes");
+    await sees(() => of("person-words").length).toBeGreaterThan(0);
+    expect(new Set(of("person-words").map(({ turnId }) => turnId))).toEqual(new Set([of("silence")[0]!.answersTurn]));
   });
 
   it.runIf(id === "gemini" || id === "xai")("asks for no second reply when the voice said what it is on before it handed the job over", async () => {
@@ -435,7 +489,7 @@ describe("the language of a call", () => {
     const { standIn, service } = await elevenLabsWithItsAgent();
     const own = addOwnAgent(standIn.account, "Reception");
     const tools = () => [...standIn.account.tools].filter(([, tool]) => tool.tool_config.name === "delegate").map(([id, tool]) => [id, tool.tool_config.description]);
-    const ownTool = "own_tool_4", { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
+    const ownTool = [...standIn.account.tools.keys()].at(-1)!, { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
     for (const [id] of tools()) standIn.account.tools.get(id)!.tool_config.description = "as it was";
     await call({ standIn, service });
     await call({ standIn, service: serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true, madeTools: [] }) });
@@ -449,7 +503,7 @@ describe("the language of a call", () => {
     agent.conversation_config.agent.prompt.tool_ids = agent.conversation_config.agent.prompt.tool_ids.filter((id: string) => id !== lookUp);
     await call({ standIn, service });
     const now = [...standIn.account.agents.values()][0]!.conversation_config.agent.prompt.tool_ids.map((id: string) => standIn.account.tools.get(id)?.tool_config.name);
-    expect(now.sort()).toEqual(["check_on_work", "delegate", "end_call"]);
+    expect(now.sort()).toEqual(["check_on_work", "delegate", "end_call", "look_at_commands", "look_at_edits", "look_in_history", "read_chat"]);
     await agents.removeTako();
     expect([standIn.account.agents.size, standIn.account.tools.size]).toEqual([0, 0]);
   });
@@ -463,6 +517,14 @@ describe("the language of a call", () => {
     await call({ standIn, service });
     await agents.removeTako();
     expect([...standIn.account.tools]).toEqual([["theirs", theirs]]);
+  });
+
+  it("tells an own ElevenLabs agent to skip its turn only when its owner turned that on", async () => {
+    const standIn = await using(startElevenLabsStandIn()), id = addOwnAgent(standIn.account, "Reception");
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: true, madeTools: [] });
+    expect((await call({ standIn, service })).remote.openingInstructions).not.toContain("skip_turn");
+    standIn.account.agents.get(id)!.conversation_config.agent.prompt.built_in_tools = { skip_turn: { type: "system", name: "skip_turn" } };
+    expect((await call({ standIn, service })).remote.openingInstructions).toContain("skip_turn");
   });
 
   it("tells an own ElevenLabs agent of looking things up only when its owner gave it the tool", async () => {

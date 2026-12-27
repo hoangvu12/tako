@@ -14,12 +14,12 @@ import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpda
 import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
 import { END_OF, endedFrame, soundOfEnded } from "./ended-call.ts";
 import { withLastWords } from "./call-task.ts";
-import { landedOf, MAX_TASK_CHARS, nothingStarted, TOO_LONG } from "./job-tools.ts";
-import { chatOf, standingOf } from "./look-up.ts";
+import { landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
 import { newCall, type Call, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
+import { callSoFar, standingOf, type Standing } from "./standing.ts";
 import { keptOf, typedForVoice } from "./typed-in-chat.ts";
 import { textHeard, textHeardBy, type VoiceTurn } from "./voice-turn.ts";
 
@@ -35,6 +35,7 @@ const DECISION_ECHO_MS = 4_000;
 const PLAYBACK_LAG_MS = 300;
 const HEARD_ANSWER_MS = 1_000;
 const MAX_ERRORS = 5;
+const LOOKS_IN_A_ROW = 4;
 const MAX_REVOKED_DEVICES = 200;
 const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
 
@@ -320,6 +321,8 @@ export class CallController {
       }
       case "person-started":
         call.personSpokeOverVoice ||= this.audible(call);
+        call.voiceAnswered = false;
+        call.looksInARow = 0;
         call.page?.tell({ type: "person", speaking: true });
         this.touch(call);
         this.cutVoice(call);
@@ -329,7 +332,10 @@ export class CallController {
         return;
       case "person-words": {
         const at = call.personTurns.get(event.turnId);
-        if (at === undefined) call.personTurns.set(event.turnId, this.now());
+        if (at === undefined) {
+          call.personTurns.set(event.turnId, this.now());
+          call.looksInARow = 0;
+        }
         call.heard.add(event.turnId, event.text, event.overVoice ?? (this.audible(call) || (at === undefined && call.personSpokeOverVoice)));
         if (event.final) {
           call.personSpokeOverVoice = false;
@@ -358,6 +364,9 @@ export class CallController {
       case "told":
         call.results.told(event.resultIds, event.turnId);
         return;
+      case "untold":
+        if (!call.goodbye) for (const result of call.results.toAskAgain(event.resultIds)) this.tellResult(call, result, { again: true });
+        return;
       case "cut-off":
         if (call.voiceTurns.at(-1)?.id === event.turnId) this.cutVoice(call, event.heardText);
         return;
@@ -368,9 +377,13 @@ export class CallController {
         return;
       case "look-up":
         call.stats.lookUps += 1;
+        call.looksInARow += 1;
+        if (call.looksInARow > LOOKS_IN_A_ROW) return call.line?.answerCalled(event.lookUpId, SAY_NOTHING, "stay-silent");
         this.touch(call);
-        call.line?.answerCalled(event.lookUpId, this.lookUp(call), "speak");
-        return;
+        return this.countingErrors(call, () => this.lookUp(call, event));
+      case "silence":
+        call.stats.silences += 1;
+        return this.staySilent(call, event);
       case "hang-up-asked":
         this.sayGoodbye(call);
         return;
@@ -392,6 +405,9 @@ export class CallController {
     if (!this.audible(call)) this.keepVoiceTurns(call);
     const turn = { id, text: "", at: this.now(), sentMs: 0, audibleUntil: 0, over: false, played: false };
     call.voiceTurns.push(turn);
+    call.voiceAnswered = true;
+    call.owesWordOnJob = false;
+    if (call.approval && !call.approval.submitted) this.scheduleConsentCheck(call);
     call.page?.tell({ type: "voice", turn: id });
     return turn;
   }
@@ -473,7 +489,17 @@ export class CallController {
       .finally(() => call.onTheWay.delete(jobId)));
   }
 
+  private staySilent(call: Call, { silenceId, answersTurn }: Extract<ServiceEvent, { type: "silence" }>): void {
+    if (!call.jobs.isWaiting) call.heard.dismiss(answersTurn);
+    if (call.owesWordOnJob) {
+      call.owesWordOnJob = false;
+      return call.line?.answerCalled(silenceId, SAY_YOU_ARE_ON_IT, "speak");
+    }
+    call.line?.answerCalled(silenceId, SAY_NOTHING, "stay-silent");
+  }
+
   private take(call: Call, job: CalledJob): void {
+    if (!job.isTaken) call.owesWordOnJob = !call.voiceAnswered;
     if (!job.isTaken) call.line?.took(job.id, call.pendingCall.size ? "running-work" : "new-work");
     job.isTaken = true;
     call.onTheWay.add(job.id);
@@ -490,23 +516,28 @@ export class CallController {
 
   private startNothing(call: Call, jobId: string): void {
     call.stats.nothingNew += 1;
-    call.line?.answerCalled(jobId, nothingStarted(this.standing(call)), "stay-silent");
+    call.line?.answerCalled(jobId, nothingStarted(standingOf(this.standing(call))), "stay-silent");
   }
 
-  private standing(call: Call): string {
+  private standing(call: Call): Standing {
     const now = this.now(), { last } = call.results;
-    return standingOf({
+    return {
       asks: [call.approval, call.question].find((open) => open && !open.submitted)?.asks,
       work: call.workStartedAt !== null && this.mayNarrate(call) ? { workedMs: now - call.workStartedAt, steps: call.workSteps, lastStep: call.lastStep, lastStepAgoMs: now - call.lastStepAt } : null,
       aboutToStart: call.pendingCall.size > 0 || call.queuedIds.size > 0 || call.onTheWay.size > 0,
       lastResult: last ? { text: last.text, agoMs: now - last.at } : null,
-    });
+    };
   }
 
-  private lookUp(call: Call): string {
-    const chat = this.deps.chat(call.state.threadId);
-    const readable = this.deps.settings().readTypedReplies ? chat : chat.filter(({ role, at, requestMessageId }) => at < call.state.startedAt || (role === "bot" && requestMessageId !== undefined && call.followedRequests.has(requestMessageId)));
-    return `${this.standing(call)}\n\n${chatOf(readable)}`;
+  private async lookUp(call: Call, { lookUpId, name, args }: Extract<ServiceEvent, { type: "look-up" }>): Promise<void> {
+    const { botId, threadId, callId, startedAt } = call.state;
+    const mayKnow = ({ kind, role, at, requestMessageId }: Message) => kind !== "text" || at < startedAt || this.deps.settings().readTypedReplies
+      || (role === "bot" && requestMessageId !== undefined && call.followedRequests.has(requestMessageId));
+    const answer = await this.deps.lookUp({ name, args }, { botId, threadId, callId, soFar: callSoFar(this.standing(call)), mayKnow }).catch(() => {
+      this.recordError(call, "look-up");
+      return NOT_LOOKED_UP;
+    });
+    call.line?.answerCalled(lookUpId, answer, "speak");
   }
 
   private async delegate(call: Call, job: CalledJob): Promise<void> {
@@ -601,8 +632,9 @@ export class CallController {
     call.consentTimer = this.later(call, () => {
       call.consentTimer = null;
       if (!call.approval || call.approval.submitted) return;
-      const pending = call.heard.pendingWithoutEcho();
-      return spokenConsent(pending, "live") ? this.decide(call, pending, call.activeJob) : undefined;
+      const pending = call.heard.pendingWithoutEcho(), decision = spokenConsent(pending, "live");
+      const voiceTookIt = call.service.tellsSilence && call.voiceAnswered;
+      return decision === "deny" || (decision === "allow" && voiceTookIt) ? this.decide(call, pending, call.activeJob) : undefined;
     }, CONSENT_SETTLE_MS);
   }
 
@@ -670,6 +702,7 @@ export class CallController {
       } else if (!call.goodbye && this.typedByCaller(call, message)) {
         call.typedTexts.set(message.id, message.text ?? "");
         call.handOvers.typedInChat();
+        call.looksInARow = 0;
         if (!this.deps.settings().readTypedReplies) return;
         const typed = typedForVoice(message.text ?? "", call.line?.takesPictures ?? []);
         call.said.push({ who: "person", text: keptOf(typed) });
@@ -771,10 +804,10 @@ export class CallController {
     const isSaidWhole = call.service.saysResults === "own-words" || !isInChat;
     const result = call.results.add({ id: message.id, text, full, gist: isSaidWhole ? full : null, at: this.now(), isInChat });
     if (!call.results.pageIsStillToCome) this.noteResult(call, result);
-    if (isSaidWhole) this.tellResult(call, result, jobId);
+    if (isSaidWhole) this.tellResult(call, result, { jobId });
     else this.countingErrors(call, async () => {
       result.gist = await this.deps.gist(call.state.botId, text);
-      if (!call.goodbye) this.tellResult(call, result, jobId);
+      if (!call.goodbye) this.tellResult(call, result, { jobId });
     });
     return true;
   }
@@ -783,8 +816,8 @@ export class CallController {
     if (call.service.saysResults === "exact") call.line?.note(landedOf(full), "result");
   }
 
-  private tellResult(call: Call, { id, full, gist }: CallResult, jobId?: string): void {
-    if (!call.results.pageIsStillToCome) call.line?.say({ kind: "result", resultId: id, full, gist: gist ?? full, when: "at-a-pause", ...(jobId ? { jobId } : {}) });
+  private tellResult(call: Call, { id, full, gist }: CallResult, { jobId, again }: Pick<SayUpdate, "jobId" | "again"> = {}): void {
+    if (!call.results.pageIsStillToCome) call.line?.say({ kind: "result", resultId: id, full, gist: gist ?? full, when: "at-a-pause", ...(jobId ? { jobId } : {}), ...(again ? { again } : {}) });
   }
 
   private tellWaitingResults(call: Call): void {

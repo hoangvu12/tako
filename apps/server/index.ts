@@ -222,7 +222,7 @@ import {
 import * as tts from "./tts/index.ts";
 import { CallController } from "./voice/controller.ts"; import { serveCallSound } from "./voice/calls-elsewhere.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE, TASK_NOTE_WITHOUT_SENDS } from "./voice/opening.ts"; import { writeMissingTask } from "./voice/call-task.ts"; import { createAfterCall } from "./voice/after-call.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
-import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
+import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { createLookUps } from "./voice/look-ups/look-ups.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
@@ -456,7 +456,7 @@ import { createVoiceCallRoutes } from "./routes/voice-calls.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
 import { createJobOffers } from "./check-in/offers/index.ts"; import { createJobOfferRoutes } from "./routes/job-offers.ts";
-import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import type { LedgerContext } from "./tracked-tasks.ts";
+import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { botTasks } from "./tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import type { LedgerContext } from "./tracked-tasks.ts";
 import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { reconnectCard, signedOutApps } from "./host/routine-auth.ts";
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts";
@@ -2726,6 +2726,7 @@ const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.
 const localModels = new ModelStore(), localVoice = createVoiceProcess({ modelDir: localModels.dir, log: (line) => console.warn(line) });
 const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "" }), hearing: { engine: localVoice } });
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
+const pullRequest = createPullRequests();
 // the live screen peer to peer (WebRTC) where the network lets it, the relay otherwise; TAKO_SCREEN_DIRECT=off turns it off
 const screenDirect = createScreenDirect({ ports: directPortRange(process.env.TAKO_SCREEN_DIRECT_PORTS), log: (line) => console.log(line) });
 const desktopViewer = createDesktopViewer({
@@ -8467,7 +8468,7 @@ const { react } = createReactions({
 ROUTES.push(createReactionRoutes({ react }));
 // `let` slots are read per request.
 ROUTES.push(createThreadRoutes({
-  pullRequest: createPullRequests(),
+  pullRequest,
   store, userName: userNameFor, sessions,
   sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
   streamCursor: () => `${STREAM_ID}:${lastSeq}`,
@@ -8876,7 +8877,16 @@ const calls = new CallController({
     const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
-  chat: (threadId) => store.activePath(threadId),
+  lookUp: createLookUps({
+    visibleThreads: ({ botId, threadId: called }) => {
+      const bot = store.bot(botId), visible = new Set(!threadReadable(called) ? [called] : bot ? recallThreads(bot) : []);
+      return bot ? (wireBot(bot).tasks ?? []).filter(({ threadId }) => visible.has(threadId)) : [];
+    },
+    visibleTasks: ({ botId, threadId }) => threadReadable(threadId) ? botTasks(botId) : [],
+    isAllHere: ({ botId, threadId }) => !threadReadable(threadId) || (runsHere(botId) && !remoteThreads.families.started.some(({ parent }) => parent.botId === botId)),
+    path: (threadId) => store.activePath(threadId),
+    callWords, commandOutput: runningCommands.output, savedOutput: savedOutputText, pullRequest, now: Date.now,
+  }),
   opening: (botId, threadId) => {
     const bot = calledBot(botId), chat = store.activePath(threadId);
     return {

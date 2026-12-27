@@ -10,11 +10,17 @@ export interface CallPlace {
 
 const SAFE_ID = /^[\w-]{1,120}$/;
 
-/** What both sides said on each call, on this computer only. Security: no bot and no engine reads it. */
+/** What both sides said on each call, kept on this computer. Security: only the people-only route and a look-up on a later call
+ * of the same bot read it, and what the look-up finds goes to the voice service that holds that call. */
 export interface CallWords {
   put(place: CallPlace, turn: CallTurn): void;
   read(place: CallPlace): CallTurn[];
   forgetChat(threadId: string): void;
+}
+
+function turnIn(line: string): CallTurn | null {
+  try { return JSON.parse(line) as CallTurn; }
+  catch { return null; }
 }
 
 export function createCallWords({ dataDir, scrub }: { dataDir: string; scrub(text: string): string }): CallWords {
@@ -33,9 +39,8 @@ export function createCallWords({ dataDir, scrub }: { dataDir: string; scrub(tex
       catch { return []; }
       const turns = new Map<string, CallTurn>();
       for (const line of lines.split("\n")) {
-        if (!line) continue;
-        const turn = JSON.parse(line) as CallTurn;
-        turns.set(turn.id, { ...turn, at: turns.get(turn.id)?.at ?? turn.at });
+        const turn = turnIn(line);
+        if (turn) turns.set(turn.id, { ...turn, at: turns.get(turn.id)?.at ?? turn.at });
       }
       return [...turns.values()].filter((turn) => turn.text).sort((a, b) => a.at - b.at);
     },

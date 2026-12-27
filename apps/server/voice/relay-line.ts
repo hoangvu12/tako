@@ -14,6 +14,7 @@ const OWN_LINE_CUTS_WITHIN_MS = 1_000;
 
 export type TellVoice = (text: string) => void;
 export interface ToolAnswer { id: string; name: string; text: string; wantsReply: boolean; endsCall: boolean }
+interface CalledTool { name: string; announced: boolean; owed: readonly string[] }
 interface VoiceTurn { readonly id: string; text: string }
 export interface PersonTurn { readonly id: string; text: string; answered: boolean }
 
@@ -34,7 +35,8 @@ export abstract class RelayLine implements CallLine {
   private personSeenAt = 0;
   private replyDue = 0;
   private lineSentAt = 0;
-  private readonly called = new Map<string, { name: string; announced: boolean }>();
+  private readonly called = new Map<string, CalledTool>();
+  protected passedOverTurn: string | undefined;
   private news: string[] = [];
   private toTell: string[] = [];
   private playsUntil = 0;
@@ -85,8 +87,10 @@ export abstract class RelayLine implements CallLine {
     const results = update.resultId ? [update.resultId] : [];
     const speak = () => this.askToSpeak(reportOf(update), { results });
     if (update.when === "now") return speak();
-    if (update.kind !== "result" || this.isFree) return void this.typing.then(() => this.atAPause(speak));
-    this.learn(landedOf(update.full));
+    if (!update.again) {
+      if (update.kind !== "result" || this.isFree) return void this.typing.then(() => this.atAPause(speak));
+      this.learn(landedOf(update.full));
+    }
     this.news.push(...results);
     if (this.news.length > results.length) return;
     this.atAPause(() => this.askToSpeak(NEWS, { results: this.news.splice(0) }));
@@ -96,9 +100,11 @@ export abstract class RelayLine implements CallLine {
     const event = calledFor(id, name, args);
     this.log(`in tool ${event.type}`);
     this.settlePerson();
-    this.called.set(id, { name, announced: this.voiceTurn !== null });
+    this.called.set(id, { name, announced: this.voiceTurn !== null, owed: [...this.toTell] });
     if (event.type === "hang-up-asked") this.answerTool(id, ENDING, { endsCall: true });
-    this.on(event);
+    if (event.type !== "silence") return this.on(event);
+    this.passedOverTurn = this.personTurn?.id;
+    this.on({ ...event, answersTurn: this.passedOverTurn });
   }
 
   protected get hasUnansweredTools(): boolean {
@@ -112,6 +118,7 @@ export abstract class RelayLine implements CallLine {
     const wantsReply = !endsCall && !isSilent && !(isReceipt && tool.announced);
     if (wantsReply) this.replyIsDue();
     this.sendToolAnswer({ id, name: tool.name, text, wantsReply, endsCall });
+    if (isSilent) this.leaveUntold(tool.owed);
   }
 
   typedInChat(typed: TypedInChat): void {
@@ -136,6 +143,14 @@ export abstract class RelayLine implements CallLine {
     this.replyIsDue();
     this.lineSentAt = Date.now();
     tell(text);
+  }
+
+  private leaveUntold(asked: readonly string[]): void {
+    const resultIds = this.toTell.filter((id) => asked.includes(id));
+    if (!resultIds.length) return;
+    this.toTell = this.toTell.filter((id) => !resultIds.includes(id));
+    this.replyDue = 0;
+    this.on({ type: "untold", resultIds });
   }
 
   protected atAPause(then: () => void): void {
@@ -200,6 +215,7 @@ export abstract class RelayLine implements CallLine {
     const turn = this.newPersonTurn();
     this.on({ type: "person-started" });
     if (cut) this.on({ type: "cut-off", turnId: cut.id });
+    this.leaveUntold(this.toTell);
     this.nextInPause();
     return turn;
   }

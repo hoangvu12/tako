@@ -29,7 +29,7 @@ const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts"), FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const { good: key } = STAND_IN_KEYS;
-const STEERED_TURN_SETTLES_MS = 2_000, TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
+const STEERED_TURN_SETTLES_MS = 2_000, TURN_SETTLES_MS = 1_500, RESULT_ASKED_AGAIN_AND_PLAYED_MS = 7_000, CUT_VOICE_LINGERS_MS = 300;
 const COMPARISON = "The Falcon weighs less than the Heron and costs a little more.";
 const WRITTEN = "The Falcon weighs 980 g and costs 1,400 in silver. The Heron weighs 1,120 g, costs 1,300 and is not sold in silver.";
 const KEY_FACTS = "Only the Falcon comes in silver, and it is the lighter one. The rest is in the chat.";
@@ -279,7 +279,10 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       await expect.poll(() => remote.talking, { timeout: 5_000 }).toBe(true);
       await pause(500);
       remote.person("the bot has answered already, don't you see it");
-      if (canLookUp) expect(await remote.looksUp()).toMatch(/No work is going on\..*\nYou: The Falcon weighs less than the Heron and costs a little more\.$/s);
+      if (canLookUp) {
+        expect(await remote.looksUp("read_chat")).toMatch(/\nYou: The Falcon weighs less than the Heron and costs a little more\.$/);
+        expect(await remote.looksUp()).toMatch(/^This chat: not working right now\..*The last result came/s);
+      }
       await pause(5_000);
       for (const told of [remote.toldQuietly, remote.askedToSay]) expect(told.filter((text) => text.includes("The Falcon weighs less")).length).toBeLessThanOrEqual(1);
       expect(remote.askedToSay.length).toBeLessThanOrEqual(1);
@@ -290,7 +293,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       const { remote, jobs, isQuiet } = await working();
       await isQuiet();
       remote.person("is it done yet");
-      expect(await remote.looksUp()).toMatch(/still working on it .*No result has come back/);
+      expect(await remote.looksUp()).toMatch(/^This chat: working.*Last step.*compare.*No result has come back/s);
       await pause(1_500);
       expect(await jobs()).toBe(1);
       expect(remote.askedToSay).toEqual([]);
@@ -334,6 +337,25 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       expect((await transcript()).filter(({ notHeard }) => notHeard)).toEqual([]);
     }, 60_000);
 
+    it.runIf(id !== "openai")("asks once more for a result the voice stayed silent about, and does not take the next sentence for it", async () => {
+      const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
+      await isQuiet();
+      remote.isQuietWhenNextAskedToSpeak();
+      remote.person("hello", { say: "Hello." });
+      writeFileSync(workIsDone, "");
+      await remote.learns(SPOKEN_ONLY);
+      await pause(RESULT_ASKED_AGAIN_AND_PLAYED_MS);
+      remote.person("how is the weather", { say: "It is sunny." });
+      await isQuiet();
+      if (id !== "deepgram") await expect.poll(() => remote.askedToSay.length, { timeout: 10_000 }).toBe(2);
+      await isQuiet();
+      await pause(3_000);
+      await end();
+      expect((await transcript()).filter(({ notHeard }) => notHeard)).toEqual([]);
+      expect(remote.saidAloud).toContain(id === "deepgram" ? SPOKEN_ONLY : "Here is what came back.");
+      expect(remote.askedToSay.length).toBeLessThanOrEqual(2);
+    }, 60_000);
+
     it("keeps a result that nobody heard readable in the words of the call", async () => {
       const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
       await isQuiet();
@@ -357,7 +379,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       await remote.learns(KEY_FACTS);
       expect(remote.knows.join(" ")).not.toContain(WRITTEN);
       expect((await chat()).filter(({ role, text }) => role === "bot" && [WRITTEN, KEY_FACTS].includes(text ?? "")).map(({ text, via }) => [text, via])).toEqual([[WRITTEN, undefined], [KEY_FACTS, "call"]]);
-      if (canLookUp) expect(await remote.looksUp()).toContain(`You: ${WRITTEN}`);
+      if (canLookUp) expect(await remote.looksUp("read_chat")).toContain(`You: ${WRITTEN}`);
       rmSync(steers, { force: true });
     }, 60_000);
 

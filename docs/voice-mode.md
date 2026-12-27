@@ -61,8 +61,9 @@ apps/web/src/lib/call/                 apps/server/voice/
   saved key makes none. Either Tako makes a private one, keeps its ids and can remove
   exactly that one again, or the person picks one of their own, which is only ever
   read: it must be private, let a call set its voice and instructions, and have a
-  client tool named `delegate` that waits for an answer. With a second one named
-  `check_on_work`, without parameters, its voice can look things up too. The routes are in
+  client tool named `delegate` that waits for an answer. Its voice can look things up too
+  with client tools named and set up like the rows of `apps/server/voice/look-ups/contract.ts`,
+  and stay silent when the agent's built-in `skip_turn` is on. The routes are in
   `apps/server/routes/elevenlabs-agent.ts`.
 - **The chosen language** goes to each service as that service writes it.
   `apps/server/voice/languages.ts` holds every service's published list; a language
@@ -110,11 +111,39 @@ apps/web/src/lib/call/                 apps/server/voice/
   answered with where the work stands and the request to stay silent: Gemini gets the
   answer as `SILENT`, Grok gets no `response.create`, and Tako's ElevenLabs agent has the
   built-in `skip_turn` for it. Deepgram and an own agent without `skip_turn` have only the words.
-- **Looking up.** With `check_on_work` the voice sees where the work stands and the last
-  eight written messages of the chat, without cards, attachments or what was said on the call
-  (`look-up.ts`). The bot is not woken for it. With reading typed replies off, what was
-  typed during the call and the answers to it are left out; the answers to jobs from the call stay. GPT-Live calls no functions: it gets the results
-  and short notes on the work as they come.
+- **Looking up.** What the bot's computer already knows, the voice looks up itself during the
+  call, and the bot is not woken for it. `LOOK_UPS` in `apps/server/voice/look-ups/look-ups.ts` is
+  the one list: a row there reaches the voice's functions and its instructions on every service.
+
+  | Function | What the voice sees |
+  |---|---|
+  | `check_on_work` | What runs now, in this chat, in other chats and in helpers, with the last step, what waits for the person, the last result of the call and the open tasks |
+  | `read_chat` | The last eight written messages of the chat, without cards, attachments or what was said on the call |
+  | `look_in_history` | Lines with the words asked for, from the bot's chats and its earlier calls |
+  | `look_at_commands` | Commands and test runs, how they ended and what they printed last |
+  | `look_at_edits` | Changed files with the changed lines, never a whole file |
+
+  A look-up reads only the chats the bot itself may recall. A group chat of a messenger app and
+  another bot's chats are never among them. On a call held in such a group's chat it reads that
+  chat alone, and no task of the bot. When the bot or some of its chats are on another computer,
+  only what this one holds is read, and the answer says so. Commands and changed files go back
+  seven days. After four look-ups with nothing said by the person the voice is asked to be silent.
+  A question that was looked up is not handed over as well, also when nothing was found: the
+  voice says that it has no record, and hands the job over when the person then asks for it.
+  With reading typed replies off, what was typed during the call and the answers to it are
+  left out; the answers to jobs from the call stay, and so do the commands run and files
+  changed for a typed job. What a look-up finds goes to the voice
+  service that holds the call. GPT-Live calls no functions: it gets the results and short
+  notes on the work as they come.
+- **Staying silent.** When nothing is wanted from the voice (the person talks to someone else
+  or thinks aloud, or there is only noise), it ends its turn without a word: with
+  `keep_quiet`, answered the same way as a refused hand-over, and at ElevenLabs with the
+  agent's own `skip_turn`. GPT-Live has no function for it and is only told so. Words the voice
+  stayed silent about approve nothing and go with no later job, also when they are written down
+  late. A job the voice has not spoken of yet is not passed over: it is asked once to say it. A
+  silent turn tells no result: the voice is asked for that result once more, at ElevenLabs when the
+  person next speaks, because `skip_turn` is not reported. One it still does not tell goes to the
+  bot after the call.
 - **What the bot answers.** It says the result on the call with `send_message` and
   `to: "call"`, in one or two plain sentences. It posts in the chat as well when the person
   asks for that, or by itself when links, cards, pictures, tables, maps or structured details
@@ -157,11 +186,14 @@ apps/web/src/lib/call/                 apps/server/voice/
   not woken after a call on which the person said nothing.
 - **Questions and approvals** are read out and answered by voice. A spoken yes or no
   for an approval must be clearly one, and is understood in English only. Words
-  heard while the voice still sounds may be its echo and never count as consent.
+  heard while the voice still sounds may be its echo and never count as consent. A yes counts once
+  the voice handed it over or answered it. ElevenLabs and GPT-Live do not report that their voice
+  stayed silent, so there it counts only when handed over. A no counts at once.
 - **What was said** is kept on the home computer beside the chat, shown to people
   only (`GET /api/voice/call/:id/words`), and deleted with the chat. A result that went
-  to the call alone and was not heard to the end is kept there whole, marked as not heard. The bot reads none
-  of it, only the jobs and the last lines it is woken with.
+  to the call alone and was not heard to the end is kept there whole, marked as not heard. The bot's AI reads none
+  of it, only the jobs and the last lines it is woken with. On a later call with the same bot the
+  voice can search it (`look_in_history`), and the lines found go to the voice service of that call.
 - **Talking over the voice** silences the page at once. The page reports how many
   milliseconds came out of the speaker, and the voice's words are cut to match. For
   a cut while sound is still arriving the kept words are an estimate.

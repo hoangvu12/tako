@@ -136,7 +136,7 @@ export class DeepgramStandInCall extends StandInCall {
         if (this.personTalking || this.talking) return this.refuseLate();
         this.askedToSay.push(String(message.content));
         this.tell({ type: "ConversationText", role: "user", content: message.content });
-        return this.say("Here is what came back.");
+        return this.tellsNews();
       case "UpdatePrompt":
         this.toldQuietly.push(String(message.prompt));
         return this.tell({ type: "PromptUpdated" });

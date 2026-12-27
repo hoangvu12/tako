@@ -41,6 +41,9 @@ export interface Call {
   wentLive: boolean;
   heard: Heard;
   personSpokeOverVoice: boolean;
+  voiceAnswered: boolean;
+  owesWordOnJob: boolean;
+  looksInARow: number;
   personTurns: Map<string, number>;
   voiceTurns: VoiceTurn[];
   audibleUntil: number;
@@ -78,7 +81,7 @@ export interface Call {
   consentTimer: Timer | null;
   idleTimer: ReturnType<typeof setInterval> | null;
   unsubscribe: (() => void) | null;
-  stats: { jobs: number; sentToBot: number; answers: number; approvals: number; nothingNew: number; lookUps: number; replies: number; errors: string[] };
+  stats: { jobs: number; sentToBot: number; answers: number; approvals: number; nothingNew: number; lookUps: number; silences: number; replies: number; errors: string[] };
 }
 
 export interface NewCall {
@@ -113,6 +116,9 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     wentLive: false,
     heard: new Heard(),
     personSpokeOverVoice: false,
+    voiceAnswered: false,
+    owesWordOnJob: false,
+    looksInARow: 0,
     personTurns: new Map(),
     voiceTurns: [],
     audibleUntil: 0,
@@ -150,6 +156,6 @@ export function newCall(input: NewCall, service: CallService, deps: CallDeps, no
     consentTimer: null,
     idleTimer: null,
     unsubscribe: null,
-    stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, nothingNew: 0, lookUps: 0, replies: 0, errors: [] },
+    stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, nothingNew: 0, lookUps: 0, silences: 0, replies: 0, errors: [] },
   };
 }

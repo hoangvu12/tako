@@ -91,7 +91,7 @@ export class GeminiStandInCall extends StandInCall {
       if (!clientContent.turnComplete) this.toldQuietly.push(text);
       else {
         this.askedToSay.push(text);
-        this.say("Here is what came back.");
+        this.tellsNews();
       }
     }
     for (const { id, response, scheduling } of toolResponse?.functionResponses ?? []) {

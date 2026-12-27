@@ -23,6 +23,8 @@ export interface CallService {
   /** "exact": reads the given line word for word. "own-words": is told what to report and phrases it. */
   readonly saysResults: "exact" | "own-words";
   readonly outputRate: 16000 | 24000;
+  /** Whether a voice that chooses to say nothing reports it as a `silence`. */
+  readonly tellsSilence: boolean;
   readonly models: Readonly<Partial<Record<Exclude<ModelUse, "hearing">, ModelShelf>>>;
   acts(picks: Picks): { pause: boolean; words: boolean };
   languages(): readonly string[] | "auto";
@@ -59,7 +61,6 @@ export interface CallLine {
   sound(pcm: Uint8Array): void;
   /** The job is with the bot: the voice goes on talking. */
   took(jobId: string, to: "new-work" | "running-work"): void;
-  /** Any other answer to what the voice called: a `job` or a `look-up`. */
   answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void;
   /** To be heard. A `result` reaches an "own-words" voice as soon as its service can take it, also while the person speaks. */
   say(update: SayUpdate): void;
@@ -76,6 +77,8 @@ export interface CallLine {
 export interface SayUpdate {
   /** Only with a `result`: what `told` names it by. */
   resultId?: string;
+  /** A result the voice was asked to tell before and did not. */
+  again?: boolean;
   jobId?: string;
   kind: "result" | "question" | "approval" | "line";
   /** The whole message, clamped; for "own-words". */
@@ -99,9 +102,12 @@ export type ServiceEvent =
   | { type: "voice-stopped"; turnId: string }
   /** The voice began this turn after it was asked to say these results. */
   | { type: "told"; turnId: string; resultIds: readonly string[] }
+  /** The voice was asked to say these results, and that turn passed without a word. */
+  | { type: "untold"; resultIds: readonly string[] }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
   | { type: "job"; jobId: string; writtenTask?: string }
-  | { type: "look-up"; lookUpId: string }
+  | { type: "look-up"; lookUpId: string; name: string; args: unknown }
+  | { type: "silence"; silenceId: string; answersTurn?: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */
   | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; refusedModel?: RefusedModel };

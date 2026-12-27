@@ -9,6 +9,7 @@ export type Message = Record<string, any>;
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
 export const SOUND_SENT_BEFORE_CUT = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
+export const NEWS_TOLD = "Here is what came back.";
 export const LOOKED = "This is where it stands.";
 const ASKS_FOR_SILENCE = /Say nothing now/;
 const REPLY_TO_TOOL = /^It (is under way|goes to the work)/;
@@ -47,6 +48,7 @@ export abstract class StandInCall {
   private loudMs = 0;
   private quietMs = 0;
   private jobsAsked = 0;
+  private isQuietNext = false;
   private chatter: ReturnType<typeof setInterval> | undefined;
 
   constructor(wire: Wire, script: readonly ScriptedTurn[] = []) {
@@ -136,8 +138,22 @@ export abstract class StandInCall {
     return this.calls("delegate", {});
   }
 
-  looksUp(): Promise<string> {
-    return this.calls("check_on_work", {});
+  looksUp(name = "check_on_work", args: object = {}): Promise<string> {
+    return this.calls(name, args);
+  }
+
+  async keepsQuiet(): Promise<void> {
+    await this.calls("keep_quiet", {});
+  }
+
+  isQuietWhenNextAskedToSpeak(): void {
+    this.isQuietNext = true;
+  }
+
+  protected tellsNews(): void {
+    if (!this.isQuietNext) return this.say(NEWS_TOLD);
+    this.isQuietNext = false;
+    void this.keepsQuiet().catch(() => {});
   }
 
   private calls(name: string, args: object, announced?: string): Promise<string> {

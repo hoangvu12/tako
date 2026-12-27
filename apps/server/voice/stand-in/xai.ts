@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 
-import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, NEWS_TOLD, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
@@ -84,12 +84,16 @@ export class XaiStandInCall extends StandInCall {
         } else if (role === "system") this.toldQuietly.push(content[0].text);
         else {
           this.askedToSay.push(content[0].text);
-          this.asked = "Here is what came back.";
+          this.asked = NEWS_TOLD;
         }
         return;
       }
       case "response.create":
         if (this.reply || this.unanswered.size) return this.refuse("conversation_already_has_active_response");
+        if (this.asked === NEWS_TOLD) {
+          this.asked = null;
+          return this.tellsNews();
+        }
         if (this.asked) this.say(this.asked);
     }
   }

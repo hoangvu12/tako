@@ -288,6 +288,7 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
     sound: "direct",
     saysResults: "own-words",
     outputRate: 24_000,
+    tellsSilence: false,
     models: { answering: OPENAI_ANSWERING },
     acts: () => ({ pause: true, words: false }),
     languages: () => "auto",

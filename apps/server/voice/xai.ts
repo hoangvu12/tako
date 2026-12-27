@@ -207,6 +207,7 @@ export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace 
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
+    tellsSilence: true,
     models: { answering: ANSWERING },
     acts: () => ({ pause: false, words: true }),
     languages: () => "auto",

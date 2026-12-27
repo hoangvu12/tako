@@ -5,7 +5,7 @@ import type { RawData, WebSocket } from "ws";
 import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/elevenlabs.ts";
 import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
-import { addFile, AgentTrouble, factsOf, prepareTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { addFile, AgentTrouble, factsOf, prepareTakoAgent, signedAddress, SKIP_TURN, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering, seesPictures } from "./elevenlabs-models.ts";
 import { briefOf, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
@@ -31,8 +31,8 @@ const CREDITS_ANSWER_MS = 5_000;
 const PICTURES_ANSWER_MS = 10_000;
 const PICTURES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const QUIET_MS = 1_500;
-/** An agent replies after every function that answers, unless it calls this built-in one (elevenlabs.io/docs/eleven-agents/customization/tools/system-tools/skip-turn, read 2026-12-27). */
-const HOW_TO_STAY_SILENT = "Do not speak. If you have the function skip_turn, call it now.";
+/** An agent replies after every function that answers, unless it skips the turn. */
+const HOW_TO_STAY_SILENT = `Do not speak. If you have the function ${SKIP_TURN}, call it now.`;
 
 export interface ElevenLabsOptions {
   apiUrl: string;
@@ -64,7 +64,7 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
 /** An agent refuses a call that sets what its owner did not open to calls. */
-const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages, tools }: AgentFacts, whose: AgentInUse["whose"]) => {
+const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages, tools, skipsTurns }: AgentFacts, whose: AgentInUse["whose"]) => {
   const spoken = codeForCall(callLanguages, input.language) ?? (whose === "tako" ? publishedCodes(callLanguages, input.likely)[0] : undefined);
   const tts = {
     ...(input.voice ? { voice_id: input.voice } : {}),
@@ -73,7 +73,7 @@ const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages,
   return {
     type: "conversation_initiation_client_data",
     conversation_config_override: {
-      agent: { prompt: { prompt: briefOf(input, { checks: whose === "tako" || tools.has("check_on_work") }) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
+      agent: { prompt: { prompt: briefOf(input, { has: (tool) => whose === "tako" || tools.has(tool), quietBy: whose === "tako" || skipsTurns ? SKIP_TURN : null }) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
       ...(Object.keys(tts).length ? { tts } : {}),
     },
   };
@@ -281,6 +281,7 @@ export function createElevenLabs({ apiUrl, agent, toolsMade, trace }: ElevenLabs
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
+    tellsSilence: false,
     models: { answering, voice: ELEVENLABS_VOICE },
     acts: () => ({ pause: agent()?.whose === "tako", words: agent()?.whose === "tako" }),
     languages: () => ELEVENLABS_LANGUAGES,

@@ -6,6 +6,10 @@ export class JobsOnTheWay {
   private readonly waiting = new Map<HandOver, ReturnType<typeof setTimeout>>();
   private readonly going = new Set<Promise<void>>();
 
+  get isWaiting(): boolean {
+    return this.waiting.size > 0;
+  }
+
   add(handOver: HandOver): void {
     const timer = setTimeout(() => this.go(handOver, false), TRAILING_WORDS_MS);
     timer.unref();
