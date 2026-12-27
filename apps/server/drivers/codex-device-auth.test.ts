@@ -9,11 +9,12 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 
 const FAKE = `#!/usr/bin/env node
-import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const home = process.env.HOME;
 const mode = process.env.FAKE_AUTH_MODE || 'success';
 const args = process.argv.slice(2);
+const savePidWhole = (name) => { writeFileSync(join(home, name + '.new'), String(process.pid)); renameSync(join(home, name + '.new'), join(home, name)); };
 appendFileSync(join(home, 'calls.jsonl'), JSON.stringify({args, home, codexHome: process.env.CODEX_HOME, marker: process.env.INSTANCE_MARKER}) + '\\n');
 if (args.join(' ') === 'login status') {
   if (mode === 'unconfirmed' && existsSync(join(home, 'authenticated'))) {
@@ -30,7 +31,7 @@ if (args.join(' ') === 'login status') {
     process.stderr.write('Unrecognized login status secret-token\\n'); process.exit(0);
   } else { process.stderr.write('Not logged in\\n'); process.exit(1); }
 } else if (args.join(' ') === 'login --device-auth') {
-  writeFileSync(join(home, 'pid'), String(process.pid));
+  savePidWhole('pid');
   if (mode === 'old') { console.error("error: unexpected argument '--device-auth' found secret-token"); process.exit(2); }
   if (mode === 'disabled') { console.error('Device code authentication is not enabled secret-token'); process.exit(1); }
   if (mode === 'overflow') { console.error('secret-token'.repeat(4000)); setInterval(() => {}, 1000); }
@@ -53,7 +54,7 @@ if (args.join(' ') === 'login status') {
   if (mode === 'logout-fails') { console.error('error: could not remove credentials secret-token'); process.exit(1); }
   if (mode === 'logout-hang' || mode === 'logout-ignore-term') {
     if (mode === 'logout-ignore-term') process.on('SIGTERM', () => {});
-    writeFileSync(join(home, 'logout-pid'), String(process.pid));
+    savePidWhole('logout-pid');
     setInterval(() => {}, 1000);
   }
   else {
