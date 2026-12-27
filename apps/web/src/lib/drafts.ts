@@ -385,10 +385,6 @@ export function leadComposerDraft(id: string, text: string): void {
   if (!getDraft(savedHereIfAllowed(), id).startsWith(text)) prependComposerDraft(id, text);
 }
 
-export function fillEmptyComposerDraft(id: string, text: string): void {
-  if (!getDraft(savedHereIfAllowed(), id).trim()) prependComposerDraft(id, text);
-}
-
 export function appendDraftAttachments(id: string, additions: Attachment[]): void {
   if (additions.length === 0) return;
   markDraftEdited(id);

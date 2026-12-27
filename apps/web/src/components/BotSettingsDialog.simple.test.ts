@@ -468,7 +468,7 @@ describe("the avatar editor", () => {
 describe("the Details tab", () => {
   it("holds routines (or what they are), then the Model card, and no Voice chat", () => {
     const rendered = botTab(makeBot());
-    const order = ['data-panel-empty="routines"', 'data-panel-card="model"', 'data-panel-row="model"'].map((marker) => rendered.html.indexOf(marker));
+    const order = ['data-panel-card="routines"', 'data-panel-card="model"', 'data-panel-row="model"'].map((marker) => rendered.html.indexOf(marker));
     expect(order.every((index) => index > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(rendered.html).toContain('data-panel-sections=""');
@@ -478,14 +478,16 @@ describe("the Details tab", () => {
     expect(switches(rendered.html)).toBe(0);
   });
 
-  it("offers to add a routine, with examples, while the bot has none, and lists them once it has some", () => {
+  it("says where a routine comes from while the bot has none, and lists them once it has some", () => {
     const empty = botTab(makeBot());
-    expect(empty.html).toContain(">Runs on a schedule, or when something happens in an app<");
-    expect(empty.html).toContain(">For example:<");
+    expect(empty.html).toContain(">Routines<");
+    expect(empty.html).toContain(" in the chat to do something on a schedule, or when something happens in an app<");
+    expect(empty.html).not.toContain("Add a routine");
+    expect(empty.html).not.toContain("For example");
     expect(empty.html).not.toContain("data-empty-picture");
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
     const some = botTab(makeBot());
-    expect(some.html).not.toContain('data-panel-empty="routines"');
+    expect(some.html).not.toContain("in the chat to do something on a schedule, or when something happens in an app");
     expect(some.html).toContain(">Routines<");
   });
 

@@ -70,3 +70,25 @@ it("opens one to what it waits for and what happens then", async () => {
   await vi.waitFor(() => expect(document.body.textContent).toContain("https://ci.example/42 to say “Passed”"));
   expect(document.body.textContent).toContain("Tell me it is green.");
 });
+
+it("says where a routine comes from when there is none, naming the bot on that bot's own page, with a button that opens its chat", async () => {
+  setLocale("en");
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ waits: [] }))));
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const opened: string[] = [];
+  const show = (botId?: string) => act(async () => root!.render(createElement(BotEditorStore, {
+    value: { state: { ...initialState, connected: true, bots: [bot("scout", "Scout"), bot("atlas", "Atlas")], routinesLoadState: "ready" as const }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
+    children: createElement(RoutinesSheet, { sheet: { kind: "routines", ...(botId ? { botId } : {}) }, open: true, onClose() {}, onOpenChat: (id: string) => { opened.push(id); }, onOpenSheet() {} }) })));
+  const sentence = "in the chat to do something on a schedule, or when something happens in an app.";
+
+  await show();
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`No routines yetAsk a bot ${sentence}`));
+  expect(document.body.textContent).not.toMatch(/like|for example|inbox/i);
+
+  await show("atlas");
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`No routines yetAsk Atlas ${sentence}`));
+  expect(document.body.textContent).not.toMatch(/like|for example|inbox/i);
+  const ask = [...document.querySelectorAll("button")].find((button) => button.textContent === "Ask Atlas")!;
+  await act(async () => ask.click());
+  expect(opened).toEqual(["atlas"]);
+});

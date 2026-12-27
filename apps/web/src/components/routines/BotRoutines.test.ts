@@ -19,8 +19,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { BotRoutines } = await import("./BotRoutines");
-const { getDraft, setDraft } = await import("@/lib/drafts");
-const { savedHereIfAllowed } = await import("@/lib/saved");
 
 const now = Date.now();
 const scout = { id: "bot-a", name: "Scout", color: "green", threadId: "thread-a", hidden: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, tasks: [{ threadId: "thread-r", title: "Inbox digests" }] } as unknown as Bot;
@@ -96,7 +94,7 @@ describe("a bot's routines in its panel", () => {
 
 describe("a bot's routines that have not loaded", () => {
   const panelText = () => container.textContent ?? "";
-  const empty = "For example:";
+  const empty = "Ask Scout in the chat to do something on a schedule, or when something happens in an app";
 
   it("says it has none only once the list has loaded", () => {
     fixture.state.routines = [];
@@ -145,7 +143,7 @@ describe("what a bot set to happen later on its own", () => {
     fixture.api.mockImplementation(async (path: unknown) => (path === "/api/waits" ? { waits: [wait, { ...wait, id: "wait-b", botId: "bot-b" }] } : {}));
     mount();
     await vi.waitFor(() => expect(followUp("wait-1")).not.toBeNull());
-    expect(container.querySelector('[data-panel-empty="routines"]')).toBeNull();
+    expect(container.textContent).not.toContain("Ask Scout");
     expect(followUp("wait-1")!.textContent).toContain("Likes on the launch post");
     expect(followUp("run-again")!.textContent).toContain("Next likes wave");
     expect(followUp("wait-b")).toBeNull();
@@ -171,64 +169,17 @@ describe("what a bot set to happen later on its own", () => {
     ]);
   });
 
-  it("offers to add one, with three examples, when nothing at all is scheduled", async () => {
+  it("says where a routine comes from, with nothing to press, when nothing at all is scheduled", async () => {
     fixture.state.routines = [];
     mount();
     await settle();
-    expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
-      "Add a routineRuns on a schedule, or when something happens in an app",
-      "“Every weekday at 8, send me a summary of my inbox”",
-      "“Tell me when an email from Harrow Studio arrives”",
-      "“Remind me on Friday at 3 PM to call the dentist”",
-    ]);
+    expect(container.textContent).toBe("RoutinesAsk Scout in the chat to do something on a schedule, or when something happens in an app");
+    expect(container.querySelectorAll("button")).toHaveLength(0);
   });
-});
 
-describe("adding a routine from the bot's panel", () => {
-  const messageBox = () => getDraft(savedHereIfAllowed(), "bot:bot-a:thread-a");
-  const press = (text: string) => flushSync(() => [...container.querySelectorAll("button")].find((button) => button.textContent!.includes(text))!.click());
-  beforeEach(() => setDraft(savedHereIfAllowed(), "bot:bot-a:thread-a", ""));
-
-  it("starts the sentence in the bot's message box and sends nothing", () => {
-    fixture.state.routines = [];
+  it("lists the bot's routines with no row to add one", () => {
     mount();
-    press("Add a routine");
-    expect(messageBox()).toBe("Set up a routine to ");
-    expect(writes()).toEqual([]);
-  });
-
-  it("puts a pressed example there whole, without its quote marks", () => {
-    fixture.state.routines = [];
-    mount();
-    press("Harrow Studio");
-    expect(messageBox()).toBe("Tell me when an email from Harrow Studio arrives");
-    expect(writes()).toEqual([]);
-  });
-
-  it("leaves words already typed there as they are", () => {
-    fixture.state.routines = [];
-    setDraft(savedHereIfAllowed(), "bot:bot-a:thread-a", "half a thought");
-    mount();
-    press("Add a routine");
-    press("dentist");
-    expect(messageBox()).toBe("half a thought");
-  });
-
-  it("is the last row under the bot's routines, without the examples", () => {
-    mount();
-    expect([...container.querySelectorAll("button:not([role=switch])")].map((button) => button.textContent)).toEqual(["Morning summaryEvery day at 9 AM", "Add a routine"]);
-    press("Add a routine");
-    expect(messageBox()).toBe("Set up a routine to ");
-  });
-
-  it("is not offered while the bot's device can't be reached", () => {
-    fixture.state.bots = [{ ...scout, deviceOffline: true }];
-    root = null;
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    flushSync(() => root!.render(createElement(BotRoutines, { bot: { ...scout, deviceOffline: true } as Bot })));
-    expect(container.textContent).toContain("Morning summary");
+    expect([...container.querySelectorAll("button:not([role=switch])")].map((button) => button.textContent)).toEqual(["Morning summaryEvery day at 9 AM"]);
     expect(container.textContent).not.toContain("Add a routine");
   });
 });

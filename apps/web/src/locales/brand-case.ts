@@ -29,7 +29,7 @@ export const KEEP_PHRASES: readonly string[] = [
   "OpenCode Zen and Go", "DeepSeek Harness", "Grok Bot", "Muse Wonder",
   "VS Code", "Node.js", "Wi-Fi",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
-  "1Password", "Harrow Studio", "“Shop”", "Google Meet", "Microsoft Teams",
+  "1Password", "“Shop”", "Google Meet", "Microsoft Teams",
   "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Permissions", "in Full access too", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "“Full access” can approve",
   "that Auto uses", "apply with Auto", "Never ask rules", "Ask first rule", "Auto can't", "Supervised can't", "Read-only can't", "Same as Settings",
 ];
