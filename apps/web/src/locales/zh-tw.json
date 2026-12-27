@@ -790,7 +790,6 @@
   "chat.bar.didNotWork": "未成功",
   "chat.bar.checkApp": "不確定是否成功。請查看 {app}",
   "chat.bar.allowedSession": "已在此工作階段中允許",
-  "chat.bar.allowedTask": "已對此工作允許",
   "chat.bar.computerNotUsed": "{name} 沒有使用 {computer}：回答是否定的，或來得太晚。",
   "chat.line.appConnected": "已連接 {name}",
   "chat.line.instructionsUpdated": "已更新 {name} 的指示",

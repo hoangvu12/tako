@@ -866,7 +866,6 @@
   "chat.bar.didNotWork": "실패함",
   "chat.bar.checkApp": "됐는지 확실하지 않습니다. {app}에서 확인하세요",
   "chat.bar.allowedSession": "이 세션에서 허용",
-  "chat.bar.allowedTask": "이 작업에서 허용",
   "chat.bar.computerNotUsed": "{name}은(는) {computer}을(를) 사용하지 않았습니다. 거절했거나 답이 늦었습니다.",
   "chat.line.appConnected": "{name} 연결됨",
   "chat.line.instructionsUpdated": "{name}의 지침을 업데이트함",

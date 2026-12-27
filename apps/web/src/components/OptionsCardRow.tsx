@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Bot, Message } from "@/state/store";
 import { ApprovalCard, SettledChangeEvent, showsSettledChange } from "./ApprovalCard";
+import { isProposal } from "./AnsweredBar";
 import { SimpleHelperIntro } from "./SimpleHelperIntro";
 import { MessageBoundary } from "./MessageBoundary";
 import { OptionCard, shouldHideOnboardingCard, typedPast } from "./OptionCard";
@@ -15,7 +16,7 @@ export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   const applied: boolean = showsSettledChange(card);
   if (card.stopped || applied) return false;
   if (isQuestionCard(card)) return !card.expired && (card.answered === "answer" || card.dismissed === true || Boolean(card.answeredText));
-  return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true);
+  return Boolean(card.requestId && card.tool) && (!card.dismissed || card.expired === true || (card.answered === "deny" && isProposal(card)));
 }
 
 export function settledCardGoes(m: Message): boolean {

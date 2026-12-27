@@ -140,7 +140,7 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
             {row}
           </button>
         ) : <div className={rowClass}>{row}</div>}
-        {action && <span className="flex shrink-0 items-center pe-3">{action}</span>}
+        {action && <span className="flex shrink-0 items-center pe-2">{action}</span>}
       </div>
       {open && opens && (
         <div className="px-5 pb-4 pt-1">

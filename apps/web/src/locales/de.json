@@ -1249,7 +1249,6 @@
   "chat.bar.didNotWork": "Hat nicht geklappt",
   "chat.bar.checkApp": "Unklar, ob es geklappt hat. Sieh in {app} nach",
   "chat.bar.allowedSession": "Für diese Sitzung erlaubt",
-  "chat.bar.allowedTask": "Für diese Aufgabe erlaubt",
   "chat.bar.computerNotUsed": "{name} hat {computer} nicht benutzt: Die Antwort war Nein oder kam zu spät.",
   "chat.line.appConnected": "{name} verbunden",
   "chat.line.instructionsUpdated": "Anweisungen von {name} aktualisiert",

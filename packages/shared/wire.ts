@@ -713,8 +713,8 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   heldCode?: string;
   /** allowSession: the provider remembers an allow for its session; allowTask: the rest of the task's outside-content asks. */
   allowSession?: boolean; allowTask?: boolean;
-  /** The wider yes the person picked on this card: for the engine's session, or for the rest of the task. Absent after a plain yes. */
-  allowedFor?: "session" | "task";
+  /** The wider yes the person picked on this card: for the engine's session. Absent after a plain yes. */
+  allowedFor?: "session";
   /** The bot this card's action deleted, written once it is gone. */
   deletedBot?: { name: string };
   /** The whole command and its folder, as the engine named them. */

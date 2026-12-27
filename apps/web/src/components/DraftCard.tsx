@@ -34,7 +34,7 @@ function placeOf({ email, messageReview }: DraftCardData): string {
 
 function AppMark({ card }: { card: DraftCardData }) {
   const logo = appLogo(card.email?.app ?? card.messageReview?.app);
-  if (!logo) return card.email ? <Mail size={12} /> : <Send size={12} />;
+  if (!logo) return card.email ? <Mail size={13} /> : <Send size={13} />;
   const size = logo.padded ? 14 : 22;
   return <img src={logo.src} alt="" draggable={false} width={size} height={size} className="max-w-none shrink-0 object-contain" />;
 }

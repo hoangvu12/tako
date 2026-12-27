@@ -88,9 +88,12 @@ describe("askInputSummary", () => {
     expect(askInputSummary({ command: "x".repeat(260) })).toBe("x".repeat(200));
   });
 
-  it("falls back to a url, then to the arguments as JSON, then to nothing", () => {
+  it("falls back to a url, then to a file's path with what is written, then to the arguments as JSON, then to nothing", () => {
     expect(askInputSummary({ url: "https://example.com/docs" })).toBe("https://example.com/docs");
-    expect(askInputSummary({ file_path: "/tmp/notes.md" })).toBe('{"file_path":"/tmp/notes.md"}');
+    expect(askInputSummary({ file_path: "/tmp/notes.md" })).toBe("/tmp/notes.md");
+    expect(askInputSummary({ file_path: "/tmp/notes.md", content: "hello\nthere" })).toBe("/tmp/notes.md\nhello\nthere");
+    expect(askInputSummary({ file_path: "/tmp/notes.md", old_string: "a", new_string: "b" })).toBe("/tmp/notes.md\nb");
+    expect(askInputSummary({ query: "ferry times" })).toBe('{"query":"ferry times"}');
     expect(askInputSummary({})).toBeUndefined();
     expect(askInputSummary(undefined)).toBeUndefined();
     expect(askInputSummary(["ls"])).toBeUndefined();

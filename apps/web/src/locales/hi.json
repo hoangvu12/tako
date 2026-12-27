@@ -446,7 +446,6 @@
   "chat.bar.didNotWork": "काम नहीं हुआ",
   "chat.bar.checkApp": "पक्का नहीं कि यह हुआ। {app} देखें",
   "chat.bar.allowedSession": "इस सत्र के लिए अनुमति",
-  "chat.bar.allowedTask": "इस काम के लिए अनुमति",
   "chat.bar.computerNotUsed": "{name} ने {computer} का उपयोग नहीं किया: जवाब ना था या देर से आया।",
   "chat.line.appConnected": "{name} कनेक्ट किया गया",
   "chat.line.instructionsUpdated": "{name} के निर्देश अपडेट किए गए",

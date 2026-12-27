@@ -820,7 +820,6 @@
   "chat.bar.didNotWork": "うまくいきませんでした",
   "chat.bar.checkApp": "成功したか不明です。{app} を確認してください",
   "chat.bar.allowedSession": "このセッションで許可",
-  "chat.bar.allowedTask": "このタスクで許可",
   "chat.bar.computerNotUsed": "{name} は {computer} を使いませんでした。回答が「いいえ」か、間に合いませんでした。",
   "chat.line.appConnected": "{name} を接続しました",
   "chat.line.instructionsUpdated": "{name} の指示を更新しました",

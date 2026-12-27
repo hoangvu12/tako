@@ -748,7 +748,6 @@
   "chat.bar.didNotWork": "Olmadı",
   "chat.bar.checkApp": "Olup olmadığı belli değil. {app} uygulamasına bakın",
   "chat.bar.allowedSession": "Bu oturum için izinli",
-  "chat.bar.allowedTask": "Bu görev için izinli",
   "chat.bar.computerNotUsed": "{name}, {computer} bilgisayarını kullanmadı: yanıt hayırdı ya da geç geldi.",
   "chat.line.appConnected": "{name} bağlandı",
   "chat.line.instructionsUpdated": "{name} talimatları güncellendi",

@@ -808,7 +808,6 @@
   "chat.bar.didNotWork": "Не получилось",
   "chat.bar.checkApp": "Неясно, получилось ли. Проверьте {app}",
   "chat.bar.allowedSession": "Разрешено на этот сеанс",
-  "chat.bar.allowedTask": "Разрешено для этой задачи",
   "chat.bar.computerNotUsed": "{name} не использовал {computer}: ответ был «нет» или пришёл слишком поздно.",
   "chat.line.appConnected": "Подключено: {name}",
   "chat.line.instructionsUpdated": "Инструкции {name} обновлены",

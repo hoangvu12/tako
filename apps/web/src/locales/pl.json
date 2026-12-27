@@ -797,7 +797,6 @@
   "chat.bar.didNotWork": "Nie udało się",
   "chat.bar.checkApp": "Nie wiadomo, czy się udało. Sprawdź {app}",
   "chat.bar.allowedSession": "Dozwolone w tej sesji",
-  "chat.bar.allowedTask": "Dozwolone dla tego zadania",
   "chat.bar.computerNotUsed": "{name} nie użył {computer}: odpowiedź brzmiała nie albo przyszła za późno.",
   "chat.line.appConnected": "Połączono {name}",
   "chat.line.instructionsUpdated": "Zaktualizowano instrukcje bota {name}",

@@ -552,7 +552,6 @@
   "chat.bar.didNotWork": "Не вдалося",
   "chat.bar.checkApp": "Неясно, чи вдалося. Перевірте {app}",
   "chat.bar.allowedSession": "Дозволено на цей сеанс",
-  "chat.bar.allowedTask": "Дозволено для цього завдання",
   "chat.bar.computerNotUsed": "{name} не використав {computer}: відповідь була «ні» або надійшла запізно.",
   "chat.line.appConnected": "Підключено: {name}",
   "chat.line.instructionsUpdated": "Інструкції {name} оновлено",

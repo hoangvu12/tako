@@ -86,7 +86,7 @@ describe("a settled card in a simple chat", () => {
   });
 
   it("folds a question nobody answered to one grey line that opens to the question and its choices", async () => {
-    await draw(transcript([card("ranOut", { ...question, dismissed: true })]));
+    await draw(transcript([card("ranOut", { ...question, answered: "unavailable", dismissed: true })]));
     expect(shown()).toContain("Pepper didn't get an answer");
     expect(shown()).not.toContain("Home");
     await press("Pepper didn't get an answer");
@@ -154,6 +154,10 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "sent" } })]));
     expect(shown()).toContain("NotionDeleted · Roadmap");
     expect(shown()).not.toContain("PageRoadmap");
+    await press("Deleted");
+    expect(shown()).toContain("Delete page");
+    expect(shown().split("Roadmap")).toHaveLength(3);
+    await press("Deleted");
     await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "failed" } })]));
     expect(shown()).toContain("NotionDidn't work · Delete page: Roadmap");
     expect(shown()).toContain("PageRoadmap");
@@ -163,11 +167,38 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).toContain("NotionExpired · Delete page: Roadmap");
   });
 
-  it("says how far a yes reached: for the session or for the task", async () => {
+  it("says an engine step in plain words, never as raw data: a file's path and what was written, a search's words, a tool's named values", async () => {
+    const step = (tool: string, subtitle: string) => card(tool, { title: "Approval needed", subtitle, options: ["Allow", "Deny"], requestId: tool, requestType: "permission" as const, tool, answered: "allow" });
+    await draw(transcript([step("Write", "/tmp/report.md\nhello\nthere")]));
+    expect(shown()).toContain("FileAllowed once · /tmp/report.md");
+    expect(shown()).not.toContain("hello");
+    await press("Allowed once");
+    expect(shown()).toContain("Write a file");
+    expect(shown()).toContain("hello\nthere");
+    await draw(transcript([step("WebSearch", JSON.stringify({ query: "ferry times" }))]));
+    expect(shown()).toContain("WebAllowed once · ferry times");
+    await draw(transcript([step("mcp__ferries__book_seat", JSON.stringify({ route: "north", seats: 2, options: { window: true, notes: ["quiet", "front"] } }))]));
+    expect(shown()).toContain("ToolAllowed once · Book seat");
+    await press("Allowed once");
+    expect(shown()).toContain("Routenorth");
+    expect(shown()).toContain("OptionsWindow: true, Notes: quiet; front");
+    expect(shown()).not.toMatch(/[{}]/u);
+    await draw(transcript([step("mcp__ferries__leave_note", '{"route":"north","note":"a very lo')]));
+    await press("Allowed once");
+    expect(shown()).toContain("Notea very lo…");
+    expect(shown()).not.toMatch(/[{}]/u);
+  });
+
+  it("keeps the Cancelled bar of a skill the person said no to, also when the server set the card aside", async () => {
+    const skill = { title: "Enable skill \"forward-mail\"?", subtitle: "Forwards the mail.", options: ["Enable", "Deny"], requestId: "sk1", requestType: "permission" as const, tool: "stage_skill",
+      skillRequest: { version: 1 as const, requestId: "sk1", botId: "b1", threadId: "t1", stagedId: "st", action: "create" as const, name: "forward-mail", gist: "", warnings: [], createdAt: 1 } };
+    await draw(transcript([card("skill", { ...skill, answered: "deny", dismissed: true })]));
+    expect(shown()).toContain("SkillCancelled · forward-mail");
+  });
+
+  it("says that a yes reached the whole session", async () => {
     await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "session" })]));
     expect(shown()).toContain("CommandAllowed for this session · ls ~/Desktop");
-    await draw(transcript([card("wide", { ...permission, answered: "allow", allowedFor: "task" })]));
-    expect(shown()).toContain("CommandAllowed for this task · ls ~/Desktop");
   });
 
   it("says that a setting could not be changed, and counts only the bots it did change", async () => {
@@ -205,8 +236,8 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).not.toContain("Allowed once");
     await draw(transcript([card("gone", { ...asked, options: [], autoApplied: true, deletedBot: { name: "Draft helper" } })]));
     expect(shown()).toContain("Draft helperDeleted");
-    await draw(transcript([card("gone", asked)]));
-    expect(shown()).toContain("ActionAllowed once · Delete a bot");
+    await draw(transcript([card("gone", { ...asked, answered: "deny" })]));
+    expect(shown()).toContain("ActionDenied · Delete a bot · Draft helper");
   });
 
   it("says what is gone for good on the bar of a deletion nobody was asked about", async () => {

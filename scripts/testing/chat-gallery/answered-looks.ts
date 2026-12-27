@@ -115,8 +115,12 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
       command({ answered: "deny" }),
       command({ answered: "deny", dismissed: true, expired: true }),
       { title: "Desk PC", subtitle: "git pull --ff-only", tool: RUN_COMMAND_TOOL, answered: "allow", exactCommand: { command: "git pull --ff-only", cwd: "C:\\Users\\alex\\projects\\payouts" } },
-      { title: "Write a file", subtitle: "/home/alex/projects/payouts/report.md", tool: "Write", answered: "allow" },
-      { title: "Fetch a web page", subtitle: "https://status.example.com/payouts", tool: "WebFetch", answered: "deny" },
+      { title: "Approval needed", subtitle: "/home/alex/projects/payouts/report.md\n# Payouts\n\nAll 212 tests pass.", tool: "Write", answered: "allow" },
+      { title: "Approval needed", subtitle: "/home/alex/projects/payouts/report.md\nAll 214 tests pass.", tool: "Edit", answered: "allow" },
+      { title: "Approval needed", subtitle: "https://status.example.com/payouts", tool: "WebFetch", answered: "deny" },
+      { title: "Approval needed", subtitle: JSON.stringify({ query: "payouts provider status" }), tool: "WebSearch", answered: "allow" },
+      { title: "Approval needed", subtitle: JSON.stringify({ route: "north", seats: 2, options: { window: true, notes: ["quiet", "front"] } }), tool: "mcp__ferries__book_seat", answered: "allow" },
+      { title: "Approval needed", subtitle: JSON.stringify({ route: "north", note: "Please keep the two seats by the window on the upper deck, away from the engine room and the café queue, and hold the booking until the tests are green and the report is" }).slice(0, 200), tool: "mcp__ferries__leave_note", answered: "allow" },
     ]),
   },
   {
@@ -144,7 +148,7 @@ const LOOKS: Array<{ id: string; title: string; messages: () => Message[] }> = [
     id: "proposals", title: "Asking cards that were full cards after the answer: routine, skill, profile, bot, tool server",
     messages: () => chat("proposals", "Never mind all of that.", [
       { ...routine({ answered: "deny", dismissed: false }), routineRequest: { ...routine({}).routineRequest!, suggested: undefined }, subtitle: "Morning launch brief\nEvery weekday at 9:00 AM" },
-      { tool: "stage_skill", answered: "deny", subtitle: "Update skill launch-checklist", skillRequest: { version: 1, requestId: "s", botId: NOVA.id, threadId: "t", stagedId: "st", action: "update", name: "launch-checklist", gist: "", warnings: [], createdAt: 1 } },
+      { tool: "stage_skill", answered: "deny", dismissed: true, subtitle: "Update skill launch-checklist", skillRequest: { version: 1, requestId: "s", botId: NOVA.id, threadId: "t", stagedId: "st", action: "update", name: "launch-checklist", gist: "", warnings: [], createdAt: 1 } },
       { tool: "update_profile", answered: "deny", subtitle: "Title: Launch lead", profileRequest: { version: 1, requestId: "p", botId: NOVA.id, threadId: "t", targetBotId: NOVA.id, targetName: "Nova", createdAt: 1, reason: "", changes: { title: "Launch lead" }, before: { title: "" }, expectedRevision: "r" } },
       { tool: "delete_bot", title: "Delete Draft helper", answered: "deny", subtitle: "Draft helper and its chats would be deleted.", teamSetupRequest: { version: 1, requestId: "d", botId: NOVA.id, threadId: "t", reason: "", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], deletion: { botId: "old", name: "Draft helper", expectedRevision: "r" } } as never },
       { tool: "add_mcp_server", title: "Add Linear", answered: "allow", subtitle: "https://mcp.linear.app/sse", mcpRequest: {} as never },

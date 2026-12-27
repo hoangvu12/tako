@@ -915,7 +915,6 @@
   "chat.bar.didNotWork": "未成功",
   "chat.bar.checkApp": "不确定是否成功。请查看 {app}",
   "chat.bar.allowedSession": "已在此会话中允许",
-  "chat.bar.allowedTask": "已对此任务允许",
   "chat.bar.computerNotUsed": "{name}没有使用 {computer}：回答是否定的，或来得太晚。",
   "chat.line.appConnected": "已连接 {name}",
   "chat.line.instructionsUpdated": "已更新 {name} 的指令",

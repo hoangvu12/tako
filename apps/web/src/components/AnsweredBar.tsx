@@ -54,14 +54,28 @@ const inWords = (name: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
+function valueInWords(value: unknown): string {
+  if (Array.isArray(value)) return value.map(valueInWords).join("; ");
+  if (value && typeof value === "object") return Object.entries(value).map(([name, one]) => `${inWords(name)}: ${valueInWords(one)}`).join(", ");
+  return String(value);
+}
+
+const CUT_FIELD = /"((?:[^"\\]|\\.)+)"\s*:\s*(?:"((?:[^"\\]|\\.)*)("?)|([^",{}[\]]+))/gu;
+
+function fieldsCutShort(text: string): [string, string][] | null {
+  if (!text.trimStart().startsWith("{")) return null;
+  const unescaped = (quoted: string) => { try { return JSON.parse(`"${quoted.replace(/\\$/u, "")}"`) as string; } catch { return quoted; } };
+  return [...text.matchAll(CUT_FIELD)].map(([, name = "", words, closed, bare]) => [inWords(unescaped(name)), words === undefined ? (bare ?? "").trim() : `${unescaped(words)}${closed ? "" : "…"}`]);
+}
+
 function fieldsOf(text: string): [string, string][] | null {
   try {
     const input: unknown = JSON.parse(text);
     if (!input || typeof input !== "object" || Array.isArray(input)) return null;
     return Object.entries(input).filter(([, value]) => value !== null && value !== "")
-      .map(([name, value]) => [inWords(name), typeof value === "string" ? value : JSON.stringify(value)]);
+      .map(([name, value]) => [inWords(name), valueInWords(value)]);
   } catch {
-    return null;
+    return fieldsCutShort(text);
   }
 }
 
@@ -74,8 +88,8 @@ function messageIn(text: string): string | undefined {
   }
 }
 
-function Asked({ text }: { text: string }) {
-  const fields = fieldsOf(text);
+function Asked({ text, alreadyNamed }: { text: string; alreadyNamed?: string }) {
+  const fields = fieldsOf(text)?.filter(([, value]) => value !== alreadyNamed);
   if (!fields) return text.trim() ? <Exact text={text} /> : null;
   if (!fields.length) return null;
   return (
@@ -153,7 +167,7 @@ function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
     detail: (
       <>
         {done && target && <p>{action}</p>}
-        {message ? <p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{message}</p> : <Asked text={asked} />}
+        {message ? <p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{message}</p> : <Asked text={asked} alreadyNamed={left === "deleted" && done ? target : undefined} />}
         {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} />
           : done && card.autoApplied && <Unasked words={t(left === "sent" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
       </>
@@ -168,7 +182,7 @@ function sendBar(card: OptionCardData, allowed: boolean): Bar {
   const what = summed.summary || summed.headline.replace(/\s*[?？]$/u, "");
   const sent = sendOutcome(card);
   return {
-    icon: logo ? <AppLogo logo={logo} /> : <Send size={12} />,
+    icon: logo ? <AppLogo logo={logo} /> : <Send size={13} />,
     label: app ?? t("chat.bar.action"),
     what,
     ...(allowed ? { did: { words: sent.line, tone: sent.mark === "done" ? "done" as const : sent.mark === "waiting" ? "expired" as const : "failed" as const } } : {}),
@@ -187,7 +201,7 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
   if (card.computer) {
     const said = { name: botName, computer: card.computer.name }, used = card.answered === "allow" && !card.expired;
     return {
-      icon: <Icon name="display" size={12} />, label: card.computer.name, what: t("chat.bar.usesThisComputer", { name: botName }),
+      icon: <Icon name="display" size={13} />, label: card.computer.name, what: t("chat.bar.usesThisComputer", { name: botName }),
       title: t(used ? "chat.bar.usesComputer" : "approval.computer.line", said), detail: t(used ? "chat.bar.usesComputerDetail" : "chat.bar.computerNotUsed", said),
     };
   }
@@ -195,35 +209,39 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
     const command = card.exactCommand?.command ?? text;
     const folder = card.exactCommand?.cwd ? folderOf(card.exactCommand.cwd) : "", computer = card.tool === RUN_COMMAND_TOOL ? card.title : here;
     const where = folder && computer ? t("chat.bar.inFolderOn", { folder, computer }) : folder ? t("chat.bar.inFolder", { folder }) : computer ? t("chat.bar.onComputer", { computer }) : "";
-    return { icon: <SquareTerminal size={12} />, label: t("chat.bar.command"), what: firstLineOf(command), title: t("approval.tool.runCommand"), detail: <>{where && <p>{where}</p>}<Exact text={command} /></> };
+    return { icon: <SquareTerminal size={13} />, label: t("chat.bar.command"), what: firstLineOf(command), title: t("approval.tool.runCommand"), detail: <>{where && <p>{where}</p>}<Exact text={command} /></> };
   }
   const titled = STEP_TITLE[card.tool ?? ""];
-  if (kind === "file-change") return { icon: <FileText size={12} />, label: t("chat.bar.file"), what: firstLineOf(text), title: t(titled ?? "approval.tool.editFile"), detail: <Exact text={text} /> };
-  if (kind === "browser-commit" || titled) return { icon: <Globe size={12} />, label: t("chat.bar.web"), what: firstLineOf(text), title: t(titled ?? "approval.tool.fetchWebPage"), detail: <Exact text={text} /> };
-  if (card.tool === TAKO_ACTION_CARD && card.autoApplied) return { icon: <ShieldCheck size={12} />, label: t("chat.bar.action"), what: "", did: { words: card.title, tone: "done" }, title: card.title, detail: <>{text.trim() && <Exact text={text} />}<Unasked words={t("chat.bar.deletedUnasked")} /></> };
+  const named = fieldsOf(text)?.[0]?.[1] ?? firstLineOf(text);
+  if (kind === "file-change") {
+    const written = fieldsOf(text) ? "" : text.slice(text.indexOf("\n") + 1 || text.length);
+    return { icon: <FileText size={13} />, label: t("chat.bar.file"), what: named, title: t(titled ?? "approval.tool.editFile"), detail: written ? <><p dir="auto" className="break-words">{named}</p><Exact text={written} /></> : <Asked text={text} /> };
+  }
+  if (kind === "browser-commit" || titled) return { icon: <Globe size={13} />, label: t("chat.bar.web"), what: named, title: t(titled ?? "approval.tool.fetchWebPage"), detail: <Asked text={text} /> };
+  if (card.tool === TAKO_ACTION_CARD && card.autoApplied) return { icon: <ShieldCheck size={13} />, label: t("chat.bar.action"), what: "", did: { words: card.title, tone: "done" }, title: card.title, detail: <>{text.trim() && <Exact text={text} />}<Unasked words={t("chat.bar.deletedUnasked")} /></> };
   const own = (ASK_FIRST_CARDS as readonly string[]).includes(card.tool ?? "");
   const tool = card.tool ? appToolWords(card.tool) ?? inWords(card.tool.replace(/^mcp__[^_]+__/u, "")) : t("approval.tool.takeAction");
-  const what = own ? card.tool === TAKO_ACTION_CARD ? card.title : firstLineOf(text) || card.title : tool;
-  return { icon: <ShieldCheck size={12} />, label: t(own ? "chat.bar.action" : "chat.bar.tool"), what, title: what, detail: text.trim() ? <Exact text={text} /> : undefined };
+  const botToDelete = card.actionKind === "delete-bot" ? /^bot: (.+)$/mu.exec(text)?.[1] : undefined;
+  const what = own ? card.tool === TAKO_ACTION_CARD ? [card.title, botToDelete].filter(Boolean).join(" · ") : named || card.title : tool;
+  return { icon: <ShieldCheck size={13} />, label: t(own ? "chat.bar.action" : "chat.bar.tool"), what, title: what, detail: text.trim() ? <Asked text={text} /> : undefined };
 }
 
-const ALLOWED_FOR = { session: "chat.bar.allowedSession", task: "chat.bar.allowedTask" } as const;
 
 function proposalBar(card: OptionCardData): Bar {
   const text = card.subtitle ?? "", held = tFromServer(card.heldCode, card.held);
   const detail = text.trim() || held ? <>{text.trim() && <Exact text={text} />}{held && <p className="mt-2 text-[13px] leading-[18px] text-warning">{held}</p>}</> : undefined;
   const routine = card.routineRequest?.operation, deleted = card.teamSetupRequest?.deletion;
-  const [icon, label, name] = routine ? [<Icon name="clock" size={12} />, t("side.tab.routine"), routine.action === "create" ? routine.routine.name : ""]
-    : card.skillRequest ? [<ShieldCheck size={12} />, t("composer.command.skillTag"), card.skillRequest.name]
-    : card.profileRequest ? [<ShieldCheck size={12} />, t("settings.profile.title"), card.profileRequest.targetName]
-    : card.modelRequest ? [<ShieldCheck size={12} />, t("settings.title"), card.modelRequest.targetName]
-    : card.mcpRequest ? [<ShieldCheck size={12} />, t("connectApps.mcpServer"), card.title]
-    : [<ShieldCheck size={12} />, t("botPanel.section.bot"), deleted?.name ?? card.title];
+  const [icon, label, name] = routine ? [<Icon name="clock" size={13} />, t("side.tab.routine"), routine.action === "create" ? routine.routine.name : ""]
+    : card.skillRequest ? [<ShieldCheck size={13} />, t("composer.command.skillTag"), card.skillRequest.name]
+    : card.profileRequest ? [<ShieldCheck size={13} />, t("settings.profile.title"), card.profileRequest.targetName]
+    : card.modelRequest ? [<ShieldCheck size={13} />, t("settings.title"), card.modelRequest.targetName]
+    : card.mcpRequest ? [<ShieldCheck size={13} />, t("connectApps.mcpServer"), card.title]
+    : [<ShieldCheck size={13} />, t("botPanel.section.bot"), deleted?.name ?? card.title];
   const what = name || firstLineOf(text) || card.title;
   return { icon, label, what, title: what, detail };
 }
 
-const isProposal = (card: OptionCardData): boolean =>
+export const isProposal = (card: OptionCardData): boolean =>
   Boolean(card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || card.teamSetupRequest || card.mcpRequest);
 
 export function barFor(card: OptionCardData, botName: string, allowed: boolean, here = ""): Bar {
@@ -260,7 +278,7 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
   const answered = bar.did?.words ?? (expired ? t("chat.bar.expired")
     : !allowed ? t(proposal ? "approval.status.cancelled" : "approval.status.denied")
     : card.computer ? t(card.computer.answer === "always" ? "chat.bar.alwaysAllowed" : "chat.bar.allowedChat")
-    : card.allowedFor ? t(ALLOWED_FOR[card.allowedFor])
+    : card.allowedFor ? t("chat.bar.allowedSession")
     : allowedWords ?? (card.script || proposal ? t("approval.status.allowed") : t("chat.bar.allowedOnce")));
   const tone = bar.did?.tone ?? (allowed || saved ? "done" : expired ? "expired" : "closed");
   const via = card.answeredBy?.via;

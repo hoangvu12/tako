@@ -31,7 +31,7 @@ export function ChangedText({ lines }: { lines: readonly ChangedLine[] }) {
     <div dir="auto" className="mb-2 max-h-60 overflow-y-auto rounded-[8px] bg-(--card-code-fill) py-2 text-[13px] leading-5">
       {lines.map(({ line, is }, index) => near(index) ? (
         <div key={index} className={cn("grid grid-cols-[12px_minmax(0,1fr)] gap-2 px-3", is === "added" ? "bg-success/10 text-ink" : is === "removed" ? "bg-danger/10 text-ink-secondary" : "text-ink-tertiary")}>
-          <span className="select-none text-ink-tertiary">{is === "added" ? "+" : is === "removed" ? "−" : ""}</span>
+          <span className={cn("select-none", is === "added" ? "text-ink" : "text-ink-tertiary")}>{is === "added" ? "+" : is === "removed" ? "−" : ""}</span>
           <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{line || " "}</span>
         </div>
       ) : near(index - 1) || index === 0 ? <div key={index} className="px-3 text-ink-tertiary">…</div> : null)}
@@ -156,7 +156,7 @@ export function SettingsAnsweredBar({ change, threadId, requestId, undone, answe
   const allowed = answer === "allowed";
   return (
     <div data-settings-change="" className="flex w-full max-w-[560px] flex-col gap-1">
-      <CardSettledRow icon={<SlidersHorizontal size={12} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
+      <CardSettledRow icon={<SlidersHorizontal size={13} />} label={t("settings.title")} tone={allowed ? "done" : answer === "expired" ? "expired" : "closed"}
         summary={`${t(allowed ? "approval.status.allowed" : answer === "expired" ? "chat.bar.expired" : "approval.status.denied")} · ${said}`} ariaLabel={said}
         title={said} detail={<div className="pt-2"><ChangedSettings change={change} label={said} /></div>}
         action={allowed ? <UndoSlot undone={undone} undoing={undoing} onUndo={threadId && canUndoSettings(change) ? undo : undefined} at="end" className="text-[13px] leading-[18px]" /> : undefined} />

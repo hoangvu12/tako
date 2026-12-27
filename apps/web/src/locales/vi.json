@@ -748,7 +748,6 @@
   "chat.bar.didNotWork": "Không thành công",
   "chat.bar.checkApp": "Chưa rõ đã thành công chưa. Hãy kiểm tra {app}",
   "chat.bar.allowedSession": "Cho phép trong phiên này",
-  "chat.bar.allowedTask": "Cho phép cho việc này",
   "chat.bar.computerNotUsed": "{name} đã không dùng {computer}: câu trả lời là không, hoặc đến quá muộn.",
   "chat.line.appConnected": "Đã kết nối {name}",
   "chat.line.instructionsUpdated": "Đã cập nhật hướng dẫn của {name}",

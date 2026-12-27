@@ -69,6 +69,10 @@ export function askInputSummary(input: unknown): string | undefined {
   if (typeof fields.question === "string") return cut(fields.question, MAX_QUESTION_TEXT);
   if (typeof fields.command === "string") return cut(fields.command, LIMIT);
   if (typeof fields.url === "string") return cut(fields.url, LIMIT);
+  if (typeof fields.file_path === "string") {
+    const written = [fields.content, fields.new_string].find((text) => typeof text === "string");
+    return cut(written ? `${fields.file_path}\n${written}` : fields.file_path, LIMIT);
+  }
   const text = JSON.stringify(fields);
   return text === "{}" ? undefined : cut(text, LIMIT);
 }

@@ -82,6 +82,24 @@ connected app needs a catalogue too: `TAKO_APP_CATALOG_DIR` from
 `startFakeApps()` in `apps/server/testing/fake-apps.ts`, as
 `apps/server/trust-controls.e2e.test.ts` sets it up.
 
+A step the AI engine itself asks about (a shell command, a file it writes or
+edits, a page it fetches, a tool from a tool server) is raised the way the CLI
+raises it. Launch with `FAKE_CLAUDE_MODE=hang`, send the bot a message so a turn
+waits, read `askSocket` from `fake-claude-dump.json` in the data folder, and
+write one line to that socket: `{"t":"ask","id":"<uuid>","tool":"Write","input":{"file_path":"/tmp/report.md","content":"hello"}}`.
+The tool `ask_user` with `{"question":"…","choices":["…","…"]}` raises a
+question. `apps/server/engine-asks.e2e.test.ts` does both.
+
+A question has no time limit: its card waits as long as nobody answers. What
+the person types while it waits is taken as its answer. The line "{bot} didn't
+get an answer" comes when the turn was stopped (`POST /api/bots/<id>/interrupt`
+with the `threadId`) and the person then writes something else.
+
+Every bot is put on Supervised, Auto or Full access with `PATCH /api/config`
+and `{"permissions":{"mode":"supervised"}}` (`"auto"`, `"full"`). A card for a tool server or for
+Chief of staff is answered from a browser only while every bot is idle, so
+wait for running turns to end before pressing it.
+
 The launched page loads the app's own fonts (Geist), so a screenshot compares
 with the desktop app's.
 

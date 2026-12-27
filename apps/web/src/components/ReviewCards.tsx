@@ -137,7 +137,7 @@ const OUTCOME_MARK = {
 export function ReviewRecord({ card }: { card: OptionCardData }) {
   const outcome = reviewOutcome(card);
   return (
-    <CardSettledRow key={outcome.mark} icon={<Mail size={12} />} label={appOf(card)} summary={outcome.line} ariaLabel={t("emailReview.recordTitle", { app: appOf(card) })}
+    <CardSettledRow key={outcome.mark} icon={<Mail size={13} />} label={appOf(card)} summary={outcome.line} ariaLabel={t("emailReview.recordTitle", { app: appOf(card) })}
       tone={outcome.mark === "done" ? "done" : outcome.mark === "waiting" ? "expired" : outcome.mark === "not-done" ? "closed" : "failed"}
       title={t("emailReview.recordTitle", { app: appOf(card) })} detail={<div className="pt-2"><AskDetail text={card.subtitle} /></div>} />
   );
@@ -153,7 +153,7 @@ export function PurchaseRecord({ card }: { card: OptionCardData }) {
   const notBought = t(ranOut ? "purchase.expired" : "purchase.cancelled");
   const title = t("purchase.recordTitle", { merchant: purchase.merchant });
   return (
-    <CardSettledRow icon={<Store size={12} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
+    <CardSettledRow icon={<Store size={13} />} label={<bdi dir="auto">{purchase.merchant}</bdi>} tone={agreed ? "done" : ranOut ? "expired" : "closed"} ariaLabel={title}
       summary={agreed ? `${t(bought ? "purchase.bought" : "purchase.confirmedBar")} · ${purchase.total}` : notBought} title={title}
       detail={(
         <div data-purchase-summary="" className="space-y-3 pt-2">
@@ -170,7 +170,7 @@ export function PurchaseRecord({ card }: { card: OptionCardData }) {
             <p className={`${ORDER_ROW} font-semibold`}><span>{t("purchase.total")}</span><span className="tabular-nums">{purchase.total}</span></p>
           </div>
           {(purchase.paymentMethod || purchase.address || purchase.delivery) && (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {purchase.paymentMethod && <p dir="auto" className={ORDER_FACT}><CreditCard size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{purchase.paymentMethod}</p>}
               {purchase.address && <p dir="auto" className={ORDER_FACT}><MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{purchase.address}</span></p>}
               {purchase.delivery && <p dir="auto" className={ORDER_FACT}><Clock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />{t("purchase.arrivesOn", { date: purchase.delivery })}</p>}

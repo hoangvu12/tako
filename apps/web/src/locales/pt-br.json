@@ -798,7 +798,6 @@
   "chat.bar.didNotWork": "Não funcionou",
   "chat.bar.checkApp": "Não está claro se funcionou. Verifique {app}",
   "chat.bar.allowedSession": "Permitido nesta sessão",
-  "chat.bar.allowedTask": "Permitido para esta tarefa",
   "chat.bar.computerNotUsed": "{name} não usou {computer}: a resposta foi não ou chegou tarde.",
   "chat.line.appConnected": "{name} conectado",
   "chat.line.instructionsUpdated": "Instruções de {name} atualizadas",

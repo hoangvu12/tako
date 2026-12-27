@@ -445,7 +445,6 @@
   "chat.bar.didNotWork": "N'a pas fonctionné",
   "chat.bar.checkApp": "Pas sûr que cela ait fonctionné. Vérifiez {app}",
   "chat.bar.allowedSession": "Autorisé pour cette session",
-  "chat.bar.allowedTask": "Autorisé pour cette tâche",
   "chat.bar.computerNotUsed": "{name} n'a pas utilisé {computer} : la réponse était non ou est arrivée trop tard.",
   "chat.line.appConnected": "{name} connecté",
   "chat.line.instructionsUpdated": "Instructions de {name} mises à jour",

@@ -150,7 +150,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const keepWiderYes = (threadId: string, requestId: string): void => {
     const asked = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId), card = asked?.card;
     if (!asked || !card || card.answered || card.computer) return;
-    store.patchMessage(threadId, asked.id, { card: { ...card, allowedFor: card.allowTask ? "task" : "session" } });
+    store.patchMessage(threadId, asked.id, { card: { ...card, allowedFor: "session" } });
   };
   const yesRefusal = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown, always: boolean): string | null => {
     const card = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card;
