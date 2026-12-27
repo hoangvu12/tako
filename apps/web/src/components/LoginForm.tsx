@@ -5,7 +5,7 @@ import type { LoginBots } from "../../../../packages/shared/logins";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
-import type { LoginFieldsInput } from "@/lib/logins";
+import type { LoginFieldsInput } from "@/state/server-data/logins";
 import { friendlyError } from "@/lib/plain-error";
 
 // Security: the browser is asked not to fill or remember these fields, what was typed is dropped once saved, and a

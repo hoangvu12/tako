@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { useRereadOn } from "@/lib/list-changes";
+import { useLogins } from "@/state/server-data/logins";
 import { useStore } from "@/state/store";
 import { connectorDescription } from "@/lib/app-catalog";
 import { loadAppListings } from "@/lib/app-listings";
@@ -8,9 +8,8 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
-import { listLogins } from "@/lib/logins";
 import { useMcpServers } from "@/lib/mcp-servers";
-import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../packages/shared/connected-apps";
@@ -30,7 +29,7 @@ export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
 const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
 
-const lastKnownByDevice = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
+const lastKnownHosted = new Map<string, HostedConnections>();
 const sessionRowOrder = new Map<string, number>();
 
 function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
@@ -51,7 +50,6 @@ export function prepareConnectApps(): Promise<void> {
     loadAppListings().then((listings) => icons(listings.map(listingEntry))),
     preloadConnectedApps(),
     prefetchRemoteApps(),
-    lastKnownByDevice.onePassword.has(THIS_DEVICE) ? null : listLogins().then((answer) => { if (!lastKnownByDevice.onePassword.has(THIS_DEVICE)) lastKnownByDevice.onePassword.set(THIS_DEVICE, answer.onePassword ?? { connected: false }); }),
   ]).then(() => {});
 }
 
@@ -66,7 +64,6 @@ export interface Apps {
   tokens: TokenApps;
   mailboxes: Mailboxes;
   onePassword: OnePasswordStatus | null;
-  setOnePassword: (status: OnePasswordStatus) => void;
   onePasswordFailed: boolean;
   retryOnePassword: () => void;
   setHosted: (connections: HostedConnections) => void;
@@ -88,16 +85,14 @@ const onOneLine = (description: string) => description.replace(/[.。]$/u, "");
 export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) => void }): Apps {
   const { state } = useStore();
   const device = useOtherDevice()?.id ?? THIS_DEVICE;
-  const request = useDeviceApi();
   const connections = useAppConnections();
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
   const remote = useRemoteApps();
   const mcpServers = useMcpServers().servers;
-  const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownByDevice.hosted.get(device) ?? null);
-  const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => lastKnownByDevice.onePassword.get(device) ?? null);
-  const [onePasswordFailed, setOnePasswordFailed] = useState(false);
-  const [onePasswordTry, setOnePasswordTry] = useState(0);
+  const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownHosted.get(device) ?? null);
+  const logins = useLogins();
+  const onePassword = logins.value?.onePassword ?? null;
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const [waited, setWaited] = useState(false);
 
@@ -106,21 +101,11 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (hosted) lastKnownByDevice.hosted.set(device, hosted);
-    if (onePassword) lastKnownByDevice.onePassword.set(device, onePassword);
-  }, [device, hosted, onePassword]);
-  useEffect(() => {
-    let alive = true;
-    setOnePasswordFailed(false);
-    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); })
-      .catch(() => { if (alive) { setOnePassword(null); setOnePasswordFailed(true); } });
-    return () => { alive = false; };
-  }, [request, onePasswordTry]);
-
-  useRereadOn(["logins"], () => { listLogins(request).then((answer) => setOnePassword(answer.onePassword ?? { connected: false }), () => {}); });
+    if (hosted) lastKnownHosted.set(device, hosted);
+  }, [device, hosted]);
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
-  const ready = (connections.ready && remote.settled && mcpServers !== null) || waited;
+  const ready = (connections.ready && remote.settled && mcpServers !== null && (onePassword !== null || logins.failed)) || waited;
   const ownServers = useMemo(() => (mcpServers ?? [])
     .filter((server) => !server.bot && !remote.appServerNames.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
     .map((server) => server.name), [mcpServers, remote.appServerNames]);
@@ -291,7 +276,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     && (connection(entry) === "connected" || againOf(entry) !== null || vendorAccounts(entry).length > 0);
 
   return {
-    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, onePasswordFailed, retryOnePassword: () => setOnePasswordTry((tries) => tries + 1), setHosted, replacing,
+    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, onePasswordFailed: onePassword === null && logins.failed, retryOnePassword: () => void logins.askAgain(), setHosted, replacing,
     ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

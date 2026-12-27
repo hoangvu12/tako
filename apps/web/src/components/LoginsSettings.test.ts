@@ -1,335 +1,325 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ api: vi.fn(), admin: true as boolean | null, config: null }));
-vi.mock("@/state/store", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/state/store")>(),
-  api: fixture.api,
-  useStore: () => ({ state: { bots: [{ id: "pepper", name: "Pepper" }, { id: "quill", name: "Quill" }], config: fixture.config }, dispatch: vi.fn() }),
-}));
+import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
+import type { LoginSummary } from "../../../../packages/shared/logins";
+import { control, onScreen, press, says, settled, type, until } from "./skills/testing/skills-screen";
+import { close, contactNamed, field, hold, leaveVault, loginNamed, openVault, reads, row, secretNamed, sent, show, vault, writes } from "./vault-testing/vault-screen";
+
 vi.mock("@/lib/sealed-send", () => ({
   sendSealed: async (purpose: string, target: string[], values: Record<string, string>, send: (sealed: unknown) => Promise<unknown>) => {
     const names = Object.keys(values).filter((name) => values[name]).sort();
-    return send(names.length ? { keyId: "k", encapsulatedKey: "E", ciphertext: `${purpose}|${target.join("|")}|${names.join(",")}` } : null);
+    return send(names.length ? `${purpose}|${target.join("|")}|${names.join(",")}` : null);
   },
 }));
-vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
-vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, load: async () => {}, remove: async () => {} }), SavedSecretDialog: () => null }));
-const { LoginsSettings, VaultNewItem } = await import("./LoginsSettings");
+const { VaultNewItem } = await import("./LoginsSettings");
+const { VaultPane } = await import("./SettingsPanes");
 const { loadLocale, setLocale } = await import("@/lib/i18n");
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-let host: HTMLDivElement;
-let root: Root;
+const CARD_LOGIN = loginNamed("l1", "example.com", { hosts: ["example.com", "login.microsoftonline.com"], username: "alice@example.com", hasTotp: true, source: "card", bots: ["pepper"], lastUsedAt: Date.now() - 120_000 });
+const SHARED_LOGIN = loginNamed("l2", "example.org", { hosts: ["crm.example.org"] });
+const TENANT_LOGIN = loginNamed("l3", "okta.com", { hosts: ["acme.okta.com"], exactHost: true, username: "ops" });
+const VAULT_LOGIN = loginNamed("1password:v1:i1:example.com", "example.com", { hosts: ["vault.example.com"], username: "vault-user", source: "1password", createdAt: 0 });
+const ON = { connected: true, vaults: [{ id: "v1", title: "Shared", items: 1, bots: "all" as const }], items: 1 };
+const ALL = ["/api/logins", "/api/saved-secrets", "/api/vault/contacts"];
 
-const CARD_LOGIN = { id: "l1", site: "example.com", hosts: ["example.com", "login.microsoftonline.com"], exactHost: false, username: "alice@example.com", hasTotp: true, source: "card", bots: ["pepper"], createdAt: 1, lastUsedAt: Date.now() - 120_000 };
-const SHARED_LOGIN = { id: "l2", site: "example.org", hosts: ["crm.example.org"], exactHost: false, username: "team", hasTotp: false, source: "settings", bots: "all", createdAt: 2 };
-const TENANT_LOGIN = { id: "l3", site: "okta.com", hosts: ["acme.okta.com"], exactHost: true, username: "ops", hasTotp: false, source: "settings", bots: "all", createdAt: 3 };
-const VAULT_LOGIN = { id: "1password:v1:i1:example.com", site: "example.com", hosts: ["vault.example.com"], exactHost: false, username: "vault-user", hasTotp: false, source: "1password", bots: "all", createdAt: 0 };
-const OFF = { connected: false };
+beforeEach(() => { forgetAnswers(); openVault(); });
+afterEach(leaveVault);
 
-beforeEach(() => {
-  fixture.api.mockReset();
-  fixture.admin = true;
-  fixture.config = null;
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-});
+async function open(...logins: LoginSummary[]) {
+  if (logins.length) vault.logins = logins;
+  show(VaultNewItem, VaultPane);
+  await until(() => control(/^All/) && !document.querySelector("[aria-busy=true]"));
+}
+const typeIn = async (name: string, text: string) => type(await field(name), text);
+const pick = (input: HTMLInputElement) => flushSync(() => input.click());
+const choice = (kind: "radio" | "checkbox", words: string) => until(() => [...document.querySelectorAll("label")].find((label) => label.textContent === words)?.querySelector<HTMLInputElement>(`input[type=${kind}]`));
+const listChanged = (list: "logins" | "saved-secrets" | "contacts") => publishLiveFrame({ kind: "list.changed", list });
 
-async function render() {
-  await act(async () => root.render([createElement(VaultNewItem, { key: "new" }), createElement(LoginsSettings, { key: "list" })]));
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-}
-const button = (label: string) => [...document.body.querySelectorAll("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label)!;
-async function click(label: string) { await act(async () => button(label).click()); }
-async function type(name: string, value: string) {
-  const input = document.body.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
-async function openOnePassword() {
-  await click("New item");
-  await act(async () => [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.getAttribute("aria-label") === "1Password")!.click());
-}
-async function submit() {
-  await act(async () => { document.body.querySelector<HTMLFormElement>("[data-login-form]")!.requestSubmit(); });
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-}
-
-describe("Settings → Logins", () => {
+describe("the vault in Settings", () => {
   it("lists each login by site, the sign-in hosts it also fills on, username, 2FA, source, who may use it and last use", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN, SHARED_LOGIN, TENANT_LOGIN], onePassword: OFF });
-    await render();
-    expect(fixture.api).toHaveBeenCalledWith("/api/logins");
-    const rows = [...document.body.querySelectorAll("[data-login-row]")].map((row) => `${row.textContent} | ${row.getAttribute("data-login-detail")}`);
-    expect(rows[0]).toContain("example.com");
-    expect(rows[0]).toContain("alice@example.com");
-    expect(rows[0]).toContain("Also signs in on login.microsoftonline.com");
-    expect(rows[0]).toContain("2FA");
-    expect(rows[0]).toContain("Saved from a chat · Pepper · Used 2 minutes ago");
-    expect(rows[1]).toContain("Added here · All bots · Not used yet");
-    expect(rows[1]).toContain("Also signs in on crm.example.org");
-    expect(rows[2]).toContain("Only on acme.okta.com");
-    expect(document.body.querySelector("[data-logins-list]")!.querySelectorAll("input")).toHaveLength(0);
+    await open(CARD_LOGIN, SHARED_LOGIN, TENANT_LOGIN);
+    const read = (site: string) => { const found = row(site)!; return `${found.textContent} | ${[...found.querySelectorAll("[title]")].map((one) => one.getAttribute("title")).join()}`; };
+    for (const words of ["example.com", "alice@example.com", "Also signs in on login.microsoftonline.com", "2FA", "Saved from a chat · Pepper · Used 2 minutes ago"]) expect(read("alice@")).toContain(words);
+    for (const words of ["Added here · All bots · Not used yet", "Also signs in on crm.example.org"]) expect(read("example.org")).toContain(words);
+    expect(read("okta.com")).toContain("Only on acme.okta.com");
   });
 
   it("says in the app's language when a login was last used", async () => {
     await loadLocale("de");
     try {
-      fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF });
-      await render();
-      expect(document.body.querySelector("[data-login-row]")!.getAttribute("data-login-detail")).toContain("vor 2 Minuten");
+      vault.logins = [CARD_LOGIN];
+      show(VaultPane);
+      await until(() => [...document.querySelectorAll("[title]")].some((one) => one.getAttribute("title")!.includes("vor 2 Minuten")));
     } finally { setLocale("en"); }
   });
 
   it("adds a login for the bots chosen, and keeps nothing it was typed once saved", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [], onePassword: OFF }).mockResolvedValueOnce({ login: SHARED_LOGIN }).mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    expect(document.body.textContent).toContain("No logins or secrets yet");
-    await click("New item");
-    await click("Add login");
-    await type("site", "crm.example.org");
-    await type("username", "team");
-    await type("password", "fake-typed-pass");
-    await act(async () => { [...document.body.querySelectorAll<HTMLInputElement>('input[type="radio"]')][1]!.click(); });
-    await act(async () => { document.body.querySelector<HTMLInputElement>('fieldset input[type="checkbox"]')!.click(); });
-    await submit();
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins", { method: "POST", body: JSON.stringify({ site: "crm.example.org", username: "team", sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "login.create|crm.example.org|team|password" }, bots: ["pepper"] }) });
-    expect([...document.body.querySelectorAll("[data-login-form]")].filter((el) => !el.closest("[data-leaving]")), "the form has closed").toEqual([]);
+    await open();
+    expect(onScreen()).toContain("No logins or secrets yet");
+    await press("New item");
+    await press("Add login");
+    await typeIn("site", "crm.example.org");
+    await typeIn("username", "team");
+    await typeIn("password", "fake-typed-pass");
+    pick(await choice("radio", "Only these bots"));
+    pick(await choice("checkbox", "Pepper"));
+    await press("Save login");
+    await until(() => row("crm.example.org") && !document.querySelector("[data-login-form]:not([data-leaving] *)"));
+    expect(writes()).toEqual([{ to: "POST /api/logins", body: { site: "crm.example.org", username: "team", sealed: "login.create|crm.example.org|team|password", bots: ["pepper"] } }]);
     expect(document.body.innerHTML).not.toContain("fake-typed-pass");
   });
 
   it("keeps a new login to its exact address when asked", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [], onePassword: OFF }).mockResolvedValueOnce({ login: TENANT_LOGIN }).mockResolvedValueOnce({ logins: [TENANT_LOGIN], onePassword: OFF });
-    await render();
-    await click("New item");
-    await click("Add login");
-    await type("site", "acme.okta.com");
-    await type("password", "fake-tenant-pass");
-    const exact = document.body.querySelector<HTMLInputElement>('input[name="exactHost"]')!;
+    await open();
+    await press("New item");
+    await press("Add login");
+    await typeIn("site", "acme.okta.com");
+    await typeIn("password", "fake-tenant-pass");
+    const exact = await choice("checkbox", "Only on this exact address, not elsewhere on its site");
     expect(exact.checked).toBe(false);
-    expect(exact.closest("label")!.textContent).toBe("Only on this exact address, not elsewhere on its site");
-    await act(async () => { exact.click(); });
-    await submit();
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins", { method: "POST", body: JSON.stringify({ site: "acme.okta.com", username: "", sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "login.create|acme.okta.com||password" }, bots: "all", exactHost: true }) });
+    pick(exact);
+    await press("Save login");
+    await until(() => writes().length);
+    expect(writes()[0]!.body).toEqual({ site: "acme.okta.com", username: "", sealed: "login.create|acme.okta.com||password", bots: "all", exactHost: true });
   });
 
   it("replaces a password, keeps the 2FA key unless asked, and changes who may use it", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF }).mockResolvedValueOnce({ login: CARD_LOGIN }).mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF });
-    await render();
-    await click("Change the login for example.com");
-    expect(document.body.querySelector<HTMLInputElement>('input[name="password"]')!.value).toBe("");
-    await type("password", "fake-new-pass");
-    await act(async () => { document.body.querySelector<HTMLInputElement>('input[type="radio"]')!.click(); });
-    await submit();
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/l1", { method: "PATCH", body: JSON.stringify({ sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "login.update|l1|password" }, bots: "all" }) });
+    await open(CARD_LOGIN);
+    await press("Change the login for example.com");
+    expect((await field("password")).value).toBe("");
+    await typeIn("password", "fake-new-pass");
+    pick(await choice("radio", "All bots"));
+    await press("Save changes");
+    await until(() => writes().length);
+    expect(writes()).toEqual([{ to: "PATCH /api/logins/l1", body: { sealed: "login.update|l1|password", bots: "all" } }]);
   });
 
   it("keeps a login to its sign-in hosts, or lets it fill on its whole site again", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF }).mockResolvedValueOnce({ login: CARD_LOGIN }).mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF });
-    await render();
-    await click("Change the login for example.com");
-    const exact = document.body.querySelector<HTMLInputElement>('input[name="exactHost"]')!;
-    expect(exact.closest("label")!.textContent).toBe("Only on example.com, login.microsoftonline.com, not elsewhere on example.com");
-    await act(async () => { exact.click(); });
-    await submit();
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/l1", { method: "PATCH", body: JSON.stringify({ bots: ["pepper"], exactHost: true }) });
+    await open(CARD_LOGIN);
+    await press("Change the login for example.com");
+    pick(await choice("checkbox", "Only on example.com, login.microsoftonline.com, not elsewhere on example.com"));
+    await press("Save changes");
+    await until(() => writes().length);
+    expect(writes()[0]!.body).toEqual({ bots: ["pepper"], exactHost: true });
   });
 
-  it("deletes only on a second click", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF }).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ logins: [], onePassword: OFF });
-    await render();
-    await click("Change the login for example.com");
-    await click("Delete the login for example.com");
-    expect(fixture.api).toHaveBeenCalledTimes(1);
-    await click("Delete for good");
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/l1", { method: "DELETE" });
+  it("deletes only on a second click, and says in the login's own window and on its row why it could not", async () => {
+    await open(CARD_LOGIN);
+    vault.refused["DELETE /api/logins/l1"] = "The vault is locked.";
+    await press("Change the login for example.com");
+    await press("Delete the login for example.com");
+    expect(writes()).toEqual([]);
+    await press("Delete for good");
+    await until(() => document.querySelector("[role=dialog] [role=alert]")?.textContent === "The vault is locked.");
+    expect(row("example.com")!.textContent).toContain("The vault is locked.");
+    vault.refused = {};
+    await press("Delete for good");
+    await says("No logins or secrets yet");
   });
 
-  it("says in the login's own window why it could not be deleted", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN], onePassword: OFF }).mockRejectedValueOnce(new Error("The vault is locked."));
-    await render();
-    await click("Change the login for example.com");
-    await click("Delete the login for example.com");
-    await click("Delete for good");
-    expect(document.body.querySelector("[data-panel-modal=login] [role=alert]")?.textContent).toBe("The vault is locked.");
+  it("removes a secret on a second click, and keeps its window with the reason when that is refused", async () => {
+    vault.secrets = [secretNamed("s1", "Shop key")];
+    await open();
+    vault.refused["DELETE /api/saved-secrets/s1"] = "Not now.";
+    await press("Shop key");
+    await press("Remove Shop key");
+    await press("Remove for good");
+    await until(() => document.querySelector("[role=dialog] [role=alert]")?.textContent === "Not now.");
+    vault.refused = {};
+    await press("Remove for good");
+    await says("No logins or secrets yet");
   });
 
   it("connects 1Password with a masked token it then forgets, lists its logins read-only, and disconnects", async () => {
-    const on = { connected: true, vaults: [{ id: "v1", title: "Shared with Tako", items: 1, bots: "all" }], items: 1 };
-    fixture.api
-      .mockResolvedValueOnce({ logins: [], onePassword: OFF })
-      .mockResolvedValueOnce({ onePassword: on })
-      .mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: on })
-      .mockResolvedValueOnce({ onePassword: OFF })
-      .mockResolvedValueOnce({ logins: [], onePassword: OFF });
-    await render();
-    expect(document.body.querySelector("[data-onepassword]")).toBeNull();
-    await openOnePassword();
-    expect(document.body.querySelector('[data-panel-modal="onepassword"]')!.textContent).toContain("service account that reads one vault");
-    const field = document.body.querySelector<HTMLInputElement>('input[name="onePasswordToken"]')!;
-    expect(field.type).toBe("password");
-    await type("onePasswordToken", "ops_fake-typed-token");
-    await click("Connect 1Password");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "onepassword.connect||token" } }) });
-    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with Tako · 1 login with a website");
-    expect(document.body.querySelector("[data-vault]")!.textContent).toContain("1 login · All bots");
+    vault.onePasswordLogins = [VAULT_LOGIN];
+    await open();
+    await press("New item");
+    await press("1Password");
+    const token = await field("onePasswordToken");
+    expect(token.type).toBe("password");
+    type(token, "ops_fake-typed-token");
+    await press("Connect 1Password");
+    await says("Connected to Shared · 1 login with a website");
+    expect(writes()).toEqual([{ to: "POST /api/logins/1password", body: { sealed: "onepassword.connect||token" } }]);
     expect(document.body.innerHTML).not.toContain("ops_fake-typed-token");
-    const row = document.body.querySelector('[data-login-row="example.com"]')!;
-    expect(row.getAttribute("data-login-detail")).toContain("From 1Password · All bots");
-    expect(row.querySelectorAll("button")).toHaveLength(0);
-    await click("Disconnect");
-    const sure = document.body.querySelector('[role="alertdialog"]')!;
-    expect(sure.textContent).toContain("Bots can't use its logins until you paste a token again.");
-    expect(fixture.api, "nothing is disconnected before the answer").toHaveBeenCalledTimes(3);
-    await act(async () => { [...sure.querySelectorAll("button")].find((candidate) => candidate.textContent === "Disconnect")!.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fixture.api).toHaveBeenNthCalledWith(4, "/api/logins/1password", { method: "DELETE" });
-    await openOnePassword();
-    expect(document.body.querySelector<HTMLInputElement>('input[name="onePasswordToken"]')!.value).toBe("");
+    expect(row("vault-user")!.querySelectorAll("button")).toHaveLength(0);
+    await until(() => control("Disconnect")?.disabled === false);
+    await press("Disconnect");
+    await says("Bots can't use its logins until you paste a token again.");
+    expect(writes()).toHaveLength(1);
+    flushSync(() => [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((one) => one.textContent === "Disconnect")!.click());
+    await until(() => !row("vault-user") && !onScreen().includes("Connected to Shared"));
   });
 
   it("keeps a 1Password vault to the bots chosen for it, on the same screen", async () => {
-    const vault = { id: "v1", title: "Shared with Tako", items: 2, bots: "all" };
-    const on = { connected: true, vaults: [vault], items: 2 };
-    const narrowed = { ...on, vaults: [{ ...vault, bots: ["quill"] }] };
-    fixture.api
-      .mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: on })
-      .mockResolvedValueOnce({ onePassword: narrowed })
-      .mockResolvedValueOnce({ logins: [{ ...VAULT_LOGIN, bots: ["quill"] }], onePassword: narrowed });
-    await render();
-    const row = () => document.body.querySelector('[data-vault="Shared with Tako"]')!;
-    expect(row().textContent).toContain("2 logins · All bots");
-    await click("Change who can use Shared with Tako");
-    await act(async () => { [...row().querySelectorAll<HTMLInputElement>('input[type="radio"]')][1]!.click(); });
-    await act(async () => { [...row().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')][1]!.click(); });
-    await click("Save changes");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password/vaults/v1", { method: "PATCH", body: JSON.stringify({ bots: ["quill"] }) });
-    expect(row().textContent).toContain("2 logins · Quill");
-    expect(document.body.querySelector('[data-login-row="example.com"]')!.getAttribute("data-login-detail")).toContain("From 1Password · Quill");
+    Object.assign(vault, { onePassword: ON, onePasswordLogins: [VAULT_LOGIN] });
+    await open();
+    await says("1 login · All bots");
+    await press("Change who can use Shared");
+    pick(await choice("radio", "Only these bots"));
+    pick(await choice("checkbox", "Quill"));
+    await press("Save changes");
+    await says("1 login · Quill");
+    expect(writes()).toEqual([{ to: "PATCH /api/logins/1password/vaults/v1", body: { bots: ["quill"] } }]);
   });
 
-  it("New item › 1Password shows the connected 1Password", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: { connected: true, vaults: [{ id: "v1", title: "Shared with Tako", items: 1, bots: "all" }], items: 1 } });
-    await render();
-    const tab = () => [...document.body.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent?.startsWith("1Password"))!;
-    expect(tab().getAttribute("aria-selected")).toBe("false");
-    await openOnePassword();
-    expect(tab().getAttribute("aria-selected")).toBe("true");
+  it("New item, 1Password shows the connected 1Password", async () => {
+    Object.assign(vault, { onePassword: ON, onePasswordLogins: [VAULT_LOGIN], logins: [SHARED_LOGIN] });
+    await open();
+    await press("New item");
+    await press("1Password");
+    await until(() => row("vault-user") && !row("example.org"));
   });
 
-  it("says why 1Password refused a token", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [], onePassword: OFF }).mockRejectedValueOnce(new Error("1Password did not accept the token."));
-    await render();
-    await openOnePassword();
-    await type("onePasswordToken", "ops_fake-wrong");
-    await click("Connect 1Password");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(document.body.querySelector('[data-panel-modal="onepassword"] [role=alert]')!.textContent).toBe("1Password did not accept the token.");
-    await click("Cancel");
-    await openOnePassword();
-    const reopened = [...document.body.querySelectorAll('[data-panel-modal="onepassword"]')].find((dialog) => !dialog.closest("[data-leaving]"))!;
-    expect(reopened.querySelector<HTMLInputElement>('input[name="onePasswordToken"]')!.value).toBe("");
-    expect(reopened.querySelector("[role=alert]")).toBeNull();
+  it("says why 1Password refused a token, and forgets both once closed", async () => {
+    await open();
+    vault.refused["POST /api/logins/1password"] = "1Password did not accept the token.";
+    await press("New item");
+    await press("1Password");
+    await typeIn("onePasswordToken", "ops_fake-wrong");
+    await press("Connect 1Password");
+    await says("1Password did not accept the token.");
+    await press("Cancel");
+    await until(() => !document.querySelector("[role=dialog]"));
+    await press("New item");
+    await press("1Password");
+    expect((await field("onePasswordToken")).value).toBe("");
+    expect(onScreen()).not.toContain("1Password did not accept the token.");
   });
 
-  it("says the logins couldn't be loaded while the server doesn't answer, and shows them on Try again", async () => {
-    fixture.admin = null;
-    fixture.api.mockRejectedValueOnce(new Error("The vault is locked.")).mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("The vault is locked.");
-    await click("Try again");
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(document.body.querySelector('[role="alert"]')).toBeNull();
-    expect(document.body.querySelector("[data-logins-list]")!.textContent).toContain("example.org");
+  it("says the logins couldn't be loaded, still shows the secrets, and gets the logins on Try again", async () => {
+    vault.secrets = [secretNamed("s1", "Shop key")];
+    vault.refused["GET /api/logins"] = "The vault is locked.";
+    await open(SHARED_LOGIN);
+    expect(onScreen()).toContain("Could not load saved logins.");
+    expect(row("Shop key")).toBeDefined();
+    vault.refused = {};
+    await press("Try again");
+    await until(() => row("example.org") && !onScreen().includes("Could not load saved logins."));
   });
 
   it("is for admins only", async () => {
-    fixture.admin = false;
-    await render();
-    expect(fixture.api).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Only an admin of this installation can see and change saved logins.");
+    vault.scopes = ["client"];
+    show(VaultPane);
+    await says("Only an admin of this installation can see and change saved logins.");
+  });
+
+  it("saves a new contact and deletes one after a yes", async () => {
+    vault.contacts = [contactNamed("c1", "Asha Rao")];
+    await open();
+    await press("Add contact");
+    type(await until(() => document.querySelector<HTMLInputElement>('[data-contact-field="name"]')), "Ben");
+    await press("Save");
+    await until(() => control(/^Ben/) && !document.querySelector("[role=dialog]"));
+    await press(/^Asha Rao/);
+    await press("Delete contact");
+    await says("Delete Asha Rao?");
+    flushSync(() => [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((one) => one.textContent === "Delete contact")!.click());
+    await until(() => !control(/^Asha Rao/));
   });
 });
 
-describe("Settings → Vault copy", () => {
-  afterEach(() => { delete (window as { takoDesktop?: unknown }).takoDesktop; });
-  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+describe("opening the vault again", () => {
+  const fill = () => Object.assign(vault, { logins: [SHARED_LOGIN], secrets: [secretNamed("s1", "Shop key")], contacts: [contactNamed("c1", "Asha Rao")] });
+  const isWhole = () => Boolean(row("example.org") && row("Shop key") && control(/^Asha Rao/));
 
-  it("hides Copy to… without the desktop bridge", async () => {
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    expect(document.body.querySelector("[data-vault-copy]")).toBeNull();
+  it("shows the logins, secrets and contacts at once and asks nothing", async () => {
+    fill();
+    await open();
+    await settled();
+    expect(reads()).toEqual(ALL);
+    close();
+    show(VaultPane);
+    expect(isWhole()).toBe(true);
+    await settled();
+    expect(reads()).toEqual(ALL);
   });
 
-  it("hides Copy to… when the person has no other place of their own", async () => {
-    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: null, places: [] }), run: vi.fn() } };
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    await settle();
-    expect(document.body.querySelector("[data-vault-copy]")).toBeNull();
+  it.each([
+    ["logins", () => { vault.logins = [SHARED_LOGIN, CARD_LOGIN]; }, "/api/logins", "alice@example.com"],
+    ["saved-secrets", () => { vault.secrets = [...vault.secrets, secretNamed("s2", "Bank key")]; }, "/api/saved-secrets", "Bank key"],
+    ["contacts", () => { vault.contacts = [...vault.contacts, contactNamed("c2", "Ben")]; }, "/api/vault/contacts", "Ben"],
+  ] as const)("after a change of the %s while it was closed it asks for those alone, with the old ones on screen meanwhile", async (list, change, address, words) => {
+    fill();
+    await open();
+    close();
+    change();
+    listChanged(list);
+    await settled();
+    expect(reads()).toEqual(ALL);
+    const release = hold();
+    show(VaultPane);
+    expect(isWhole()).toBe(true);
+    release();
+    await says(words);
+    expect(reads()).toEqual([...ALL, address].sort());
   });
 
-  it("copies only the items the person picks, to the place they pick", async () => {
-    const places = vi.fn().mockResolvedValue({ here: "local", places: [{ key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" }] });
-    const run = vi.fn().mockResolvedValue({ kept: [{ kind: "login", label: "example.org" }], failed: [] });
-    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places, run, bots: vi.fn().mockResolvedValue([]) } };
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    await settle();
-    await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-vault-copy]")!.click(); });
-    expect(document.body.querySelector("[data-vault-copy-dest]")!.textContent).toContain("Ubuntu VPS");
-    const copy = document.body.querySelector<HTMLButtonElement>("[data-vault-copy-run]")!;
-    expect(copy.disabled).toBe(true);
-    await act(async () => { document.body.querySelector<HTMLInputElement>('[data-vault-copy-items] input[type="checkbox"]')!.click(); });
-    await act(async () => { copy.click(); });
-    await settle();
-    expect(run).toHaveBeenCalledWith({ dest: "server:https://vps.test", logins: ["l2"], secrets: [], secretLabels: [], onePassword: false, bots: [] });
-    expect(document.body.querySelector("[data-vault-copy-done]")!.textContent).toContain("Ubuntu VPS");
+  it("keeps everything when a refresh fails, says so once for the list and once for the contacts, and Try again clears both", async () => {
+    fill();
+    await open();
+    vault.refused = Object.fromEntries(ALL.map((address) => [`GET ${address}`, "Down."]));
+    publishMissedFrames();
+    const again = () => [...document.querySelectorAll<HTMLButtonElement>("button")].filter((one) => one.textContent === "Couldn't refresh. Try again");
+    await until(() => again().length === 2);
+    expect(isWhole()).toBe(true);
+    vault.refused = {};
+    flushSync(() => again().forEach((one) => one.click()));
+    await until(() => again().length === 0);
+    expect(isWhole()).toBe(true);
   });
 
-  it("gives the copies to the bots there the person chooses, none by default", async () => {
-    const run = vi.fn().mockResolvedValue({ kept: [{ kind: "login", label: "example.org" }], failed: [] });
-    const bots = vi.fn().mockResolvedValue([{ id: "moss", name: "Moss" }, { id: "basil", name: "Basil" }]);
-    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "cloud:https://cloud.test", kind: "cloud", label: "My Cloud" }] }), run, bots } };
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    await settle();
-    await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-vault-copy]")!.click(); });
-    await settle();
-    expect(bots).toHaveBeenCalledWith("cloud:https://cloud.test");
-    const dialog = document.body.querySelector("[data-vault-copy-dialog]")!;
-    const moss = [...dialog.querySelectorAll("label")].find((label) => label.textContent === "Moss")!.querySelector("input")!;
-    expect(moss.checked).toBe(false);
-    await act(async () => { dialog.querySelector<HTMLInputElement>('[data-vault-copy-items] input[type="checkbox"]')!.click(); });
-    await act(async () => { moss.click(); });
-    await act(async () => { dialog.querySelector<HTMLButtonElement>("[data-vault-copy-run]")!.click(); });
-    await settle();
-    expect(run).toHaveBeenCalledWith(expect.objectContaining({ dest: "cloud:https://cloud.test", logins: ["l2"], bots: ["moss"] }));
+  it("shows no contact before the list above it is in, so nothing is pushed down", async () => {
+    fill();
+    const answers = globalThis.fetch, gate: { open: () => void } = { open: () => {} };
+    const isOpen = new Promise<void>((done) => { gate.open = done; });
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => { if (input === "/api/logins") await isOpen; return answers(input, init); });
+    show(VaultPane);
+    await until(() => sent.some(({ to }) => to === "GET /api/vault/contacts"));
+    await settled();
+    expect(control("Add contact")).toBeUndefined();
+    gate.open();
+    await until(isWhole);
+  });
+});
+
+describe("copying from the vault to another place", () => {
+  const VPS = { key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" };
+  const REFUSED = "Ubuntu VPS could not keep this login.";
+  const desktop = (vaultCopy: object) => vi.stubGlobal("takoDesktop", { vaultCopy: { places: async () => ({ here: "local", places: [VPS] }), bots: async () => [], ...vaultCopy } });
+
+  it.each([["without the desktop app", null], ["when the person has no other place of their own", { places: async () => ({ here: null, places: [] }) }]])("is not offered %s", async (_, bridge) => {
+    if (bridge) desktop(bridge);
+    await open(SHARED_LOGIN);
+    await settled();
+    expect(control("Copy to…")).toBeUndefined();
+  });
+
+  it("copies only the items the person picks, for the bots there they choose, none by default", async () => {
+    const run = vi.fn(async () => ({ kept: [{ kind: "login", label: "example.org" }], failed: [] }));
+    desktop({ run, bots: async (place: string) => (place === VPS.key ? [{ id: "moss", name: "Moss" }, { id: "basil", name: "Basil" }] : []) });
+    vault.secrets = [secretNamed("s1", "Shop key")];
+    await open(SHARED_LOGIN);
+    await press("Copy to…");
+    const moss = await choice("checkbox", "Moss");
+    expect([moss.checked, control("Copy")!.disabled]).toEqual([false, true]);
+    pick(await choice("checkbox", "example.orgteam"));
+    pick(moss);
+    await press("Copy");
+    await says("Copied 1 to Ubuntu VPS.");
+    expect(run).toHaveBeenCalledWith({ dest: VPS.key, logins: ["l2"], secrets: [], secretLabels: [], onePassword: false, bots: ["moss"] });
   });
 
   it("shows a refusal as one plain sentence and offers Try again", async () => {
-    const run = vi.fn().mockResolvedValue({ kept: [], failed: [{ kind: "login", label: "example.org", error: "Ubuntu VPS could not keep this login." }] });
-    (window as { takoDesktop?: unknown }).takoDesktop = { vaultCopy: { places: vi.fn().mockResolvedValue({ here: "local", places: [{ key: "server:https://vps.test", kind: "server", label: "Ubuntu VPS" }] }), run, bots: vi.fn().mockResolvedValue([]) } };
-    fixture.api.mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
-    await render();
-    await settle();
-    await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-vault-copy]")!.click(); });
-    await act(async () => { document.body.querySelector<HTMLInputElement>('[data-vault-copy-items] input[type="checkbox"]')!.click(); });
-    await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-vault-copy-run]")!.click(); });
-    await settle();
-    expect(document.body.querySelector('[data-vault-copy-dialog] [role="alert"]')!.textContent).toBe("Ubuntu VPS could not keep this login.");
-    expect(document.body.querySelector("[data-vault-copy-run]")!.textContent).toBe("Try again");
+    desktop({ run: async () => ({ kept: [], failed: [{ kind: "login", label: "example.org", error: REFUSED }] }) });
+    await open(SHARED_LOGIN);
+    await press("Copy to…");
+    pick(await choice("checkbox", "example.orgteam"));
+    await press("Copy");
+    await says(REFUSED);
+    expect(control("Try again")!.disabled).toBe(false);
   });
 });

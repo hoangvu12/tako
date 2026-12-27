@@ -3,7 +3,7 @@ import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
-import { connectOnePassword } from "@/lib/logins";
+import { useOnePasswordSaves } from "@/state/server-data/logins";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
@@ -78,6 +78,7 @@ function SecretRequestCardBody({
 }: SecretRequestCardProps) {
   const saveConfig = useBotDeviceConfigSaver(useStore().dispatch);
   const request = useDeviceApi();
+  const onePassword = useOnePasswordSaves();
   const answerFailed = useAnswerFailed();
   const secret = message.secret!;
   const [value, setValue] = useState("");
@@ -183,7 +184,7 @@ function SecretRequestCardBody({
         const next = value.trim();
         const target = secret.target;
         if (isConfigCredentialTarget(target)) await saveConfig(credentialConfigPatch(target, next) as Record<string, unknown>);
-        else await connectOnePassword(next, request);
+        else await onePassword.connect(next);
         setValue("");
         setSavedLocally(true);
       }

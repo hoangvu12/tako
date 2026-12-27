@@ -1,21 +1,18 @@
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
-import { api } from "@/state/store";
+import { useContactRemovals, useSaveContact, useVaultContacts } from "@/state/server-data/vault-contacts";
 import {
   CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact,
 } from "../../../../packages/shared/vault-contacts";
-import { useRereadOn } from "@/lib/list-changes";
 import { askConfirm } from "./ConfirmDialog";
 import { KeptVersions } from "./KeptRows";
-import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow } from "./ListRows";
+import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, rowCls } from "./ListRows";
 import { fieldLabelCls, mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";
-
-const CONTACTS = "/api/vault/contacts";
 
 const LIST_OF: Record<ContactField, "emails" | "phones" | "addresses"> = { email: "emails", phone: "phones", address: "addresses" };
 
@@ -48,30 +45,28 @@ const sent = (draft: Draft): Draft => ({
   addresses: draft.addresses.map((value) => value.trim()).filter(Boolean),
 });
 
-function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | null; onSaved: () => Promise<void>; onClose: () => void }) {
+function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => contact
     ? { name: contact.name, relation: contact.relation, emails: [...contact.emails], phones: [...contact.phones], addresses: [...contact.addresses] }
     : emptyDraft);
-  const [busy, setBusy] = useState(false);
+  const saveContact = useSaveContact(), removals = useContactRemovals();
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (change: () => Promise<unknown>) => {
-    setBusy(true);
+  const isBusy = isSaving || (contact !== null && removals.busy(contact.id));
+
+  const save = async () => {
+    setIsSaving(true);
     setError(null);
     try {
-      await change();
-      await onSaved();
+      await saveContact(contact?.id, sent(draft));
       onClose();
     } catch (cause) {
       setError(friendlyError(cause, t("settings.vault.contacts.saveError")));
     } finally {
-      setBusy(false);
+      setIsSaving(false);
     }
   };
-  const save = () => run(() => api(contact ? `${CONTACTS}/${encodeURIComponent(contact.id)}` : CONTACTS, {
-    method: contact ? "PUT" : "POST",
-    body: JSON.stringify(sent(draft)),
-  }));
   const remove = async () => {
     if (!contact) return;
     const sure = await askConfirm({
@@ -79,7 +74,7 @@ function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | 
       body: t("settings.vault.contacts.deleteBody"),
       confirmLabel: t("settings.vault.contacts.delete"),
     });
-    if (sure) await run(() => api(`${CONTACTS}/${encodeURIComponent(contact.id)}`, { method: "DELETE" }));
+    if (sure && await removals.remove(contact.id)) onClose();
   };
   const setValues = (field: ContactField, values: string[]) => setDraft((current) => ({ ...current, [LIST_OF[field]]: values }));
 
@@ -89,8 +84,8 @@ function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | 
       title={contact ? contact.name : t("settings.vault.contacts.add")}
       saveLabel={t("common.save")}
       canSave={Boolean(draft.name.trim())}
-      busy={busy}
-      error={error}
+      busy={isBusy}
+      error={error ?? (contact && removals.failed(contact.id)) ?? null}
       onSave={save}
       onClose={onClose}
     >
@@ -125,73 +120,48 @@ function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | 
       })}
       {contact && (
         <div className="flex justify-start">
-          <button type="button" data-contact-action="delete" className={mdSecondaryCls} disabled={busy} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</button>
+          <button type="button" data-contact-action="delete" className={mdSecondaryCls} disabled={isBusy} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</button>
         </div>
       )}
     </FormDialog>
   );
 }
 
-type ContactsState = "loading" | "ready" | "failed";
-
-export function useVaultContacts(active = true): {
-  contacts: VaultContact[];
-  state: ContactsState;
-  load: () => Promise<void>;
-  edit: (contact: VaultContact | "new") => void;
-  dialog: ReactNode;
-} {
-  const [contacts, setContacts] = useState<VaultContact[]>([]);
-  const [state, setState] = useState<ContactsState>("loading");
+export function useContactDialog(): { edit: (contact: VaultContact | "new") => void; dialog: ReactNode } {
   const [open, setOpen] = useState<VaultContact | "new" | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const answer = await api<{ contacts: VaultContact[] }>(CONTACTS);
-      setContacts(answer.contacts);
-      setState("ready");
-    } catch {
-      setState("failed");
-    }
-  }, []);
-  useEffect(() => { if (active) void load(); }, [active, load]);
-  useRereadOn(["contacts"], () => { if (active) void load(); });
-
   return {
-    contacts,
-    state,
-    load,
     edit: setOpen,
     dialog: (
       <AnimatePresence>
-        {open && <ContactDialog key={open === "new" ? "new" : open.id} contact={open === "new" ? null : open} onSaved={load} onClose={() => setOpen(null)} />}
+        {open && <ContactDialog key={open === "new" ? "new" : open.id} contact={open === "new" ? null : open} onClose={() => setOpen(null)} />}
       </AnimatePresence>
     ),
   };
 }
 
-export function VaultContacts() {
-  const { contacts, state, load, edit, dialog } = useVaultContacts();
+export function VaultContacts({ isListAboveWaiting = false }: { isListAboveWaiting?: boolean }) {
+  const { value, failed, askAgain } = useVaultContacts();
+  const { edit, dialog } = useContactDialog();
+  const contacts = value?.contacts ?? [];
 
-  if (state === "loading") return null;
+  if (isListAboveWaiting) return null;
   return (
     <>
       <Card data-settings-block="vault-contacts" label={t("settings.vault.contacts.title")}
-        action={state === "ready"
-          ? <LabelAction data-panel-action="add-contact" onClick={() => edit("new")}>{t("settings.vault.contacts.add")}</LabelAction>
-          : <LabelAction data-panel-action="retry-contacts" onClick={() => void load()}>{t("common.tryAgain")}</LabelAction>}
+        action={<span className="flex items-center gap-3">
+          {failed && <LabelAction data-panel-action="retry-contacts" onClick={() => void askAgain()}>{t(value ? "common.notRefreshed" : "common.tryAgain")}</LabelAction>}
+          <LabelAction data-panel-action="add-contact" onClick={() => edit("new")}>{t("settings.vault.contacts.add")}</LabelAction>
+        </span>}
         footnote={t("settings.vault.contacts.footnote")}>
-        {state === "failed" ? (
-          <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow>
-        ) : contacts.length ? contacts.map((contact) => (
+        {!value && (failed ? <NoteRow tone="warn">{t("settings.vault.contacts.loadError")}</NoteRow> : <div aria-busy="true" className={rowCls} />)}
+        {value && !contacts.length && <NoteRow>{t("settings.vault.contacts.empty")}</NoteRow>}
+        {contacts.map((contact) => (
           <Fragment key={contact.id}>
             <NavRow data-settings-open={`contact:${contact.id}`} title={contact.name} hint={contact.relation || undefined}
               value={contactCounts(contact) || undefined} onClick={() => edit(contact)} />
             <KeptVersions of="contact" entry={contact.id} />
           </Fragment>
-        )) : (
-          <NoteRow>{t("settings.vault.contacts.empty")}</NoteRow>
-        )}
+        ))}
       </Card>
       {dialog}
     </>

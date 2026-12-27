@@ -2,15 +2,15 @@ import { useState } from "react";
 
 import type { LoginBots } from "../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
-import { addLogin } from "@/lib/logins";
+import { useLoginSaves } from "@/state/server-data/logins";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { DialogPane, GrokDialog } from "./ui/GrokDialog";
 
-export function AddLoginDialog({ bots, onAdded, onClose }: {
+export function AddLoginDialog({ bots, onClose }: {
   bots: ReadonlyArray<{ id: string; name: string }>;
-  onAdded: () => Promise<void>;
   onClose: () => void;
 }) {
+  const { add } = useLoginSaves();
   const [site, setSite] = useState("");
   const [allowed, setAllowed] = useState<LoginBots>("all");
   const [exactHost, setExactHost] = useState(false);
@@ -20,9 +20,8 @@ export function AddLoginDialog({ bots, onAdded, onClose }: {
         <LoginForm site={{ value: site, onChange: setSite }} compact submitLabel={t("settings.logins.save")} autoFocus
           onCancel={onClose}
           onSubmit={async (fields) => {
-            await addLogin(site, fields, allowed, exactHost);
+            await add(site, fields, allowed, exactHost);
             onClose();
-            await onAdded();
           }}>
           <ExactHostChoice checked={exactHost} onChange={setExactHost} label={t("settings.logins.exactHost")} />
           <LoginBotPicker value={allowed} onChange={setAllowed} bots={bots} />

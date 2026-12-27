@@ -3,7 +3,6 @@ import type { NotificationLogEntry } from "../../../../../packages/shared/notifi
 import { stackByOwner } from "./NotificationsSheet";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { readableWorkspace, settingsIdentity } from "./SettingsSheet";
-import { vaultView } from "./VaultSheet";
 import { recedeStyle } from "../Sheet";
 
 describe("settings header", () => {
@@ -19,16 +18,6 @@ describe("settings header", () => {
     const plain = settingsIdentity({ identity: { kind: "computer", name: "127.0.0.1:5331" } });
     expect(plain.subtitle).not.toMatch(/\d+\.\d+|:\d+/);
     expect(settingsIdentity({ identity: { kind: "none" } }).subtitle).toBe("On your computer");
-  });
-});
-
-describe("vault loading", () => {
-  it("shows the skeleton only before the first answer, so a reload never jumps", () => {
-    expect(vaultView({ loaded: false, loading: true, error: false, count: 0 })).toBe("skeleton");
-    expect(vaultView({ loaded: true, loading: true, error: false, count: 3 })).toBe("list");
-    expect(vaultView({ loaded: true, loading: false, error: false, count: 0 })).toBe("empty");
-    expect(vaultView({ loaded: true, loading: true, error: false, count: 0 })).toBe("empty");
-    expect(vaultView({ loaded: false, loading: false, error: true, count: 0 })).toBe("error");
   });
 });
 

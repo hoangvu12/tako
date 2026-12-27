@@ -8,7 +8,7 @@ vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
   return { ...react, useState: (value: unknown) => {
     const setter = vi.fn(); fixture.setters.push(setter);
-    return [value, setter];
+    return [typeof value === "function" ? value() : value, setter];
   } };
 });
 const dispatch = vi.fn();

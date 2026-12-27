@@ -5,6 +5,9 @@ import { AnimatePresence } from "motion/react";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "../icons";
 import { useStore } from "@/state/store";
+import { useLogins } from "@/state/server-data/logins";
+import { useSavedSecrets } from "@/state/server-data/saved-secrets";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
@@ -221,9 +224,11 @@ export function ComputerPane({ remoteAccess }: { remoteAccess: RemoteAccessCards
 }
 
 export function VaultPane() {
+  const isAllowed = useOwnerOrAdmin() !== false;
+  const lists = [useLogins(isAllowed), useSavedSecrets(isAllowed)];
   return <>
     <LoginsSettings />
-    <VaultContacts />
+    <VaultContacts isListAboveWaiting={isAllowed && lists.some(({ value, failed }) => !value && !failed)} />
   </>;
 }
 

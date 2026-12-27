@@ -20,10 +20,6 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
-vi.mock("@/lib/logins", () => ({ listLogins: async () => {
-  if (fixture.loginsDown) throw new Error("no answer");
-  return { logins: [], onePassword: fixture.onePassword };
-} }));
 vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
 vi.mock("../McpServersPanel", () => ({ McpServersPanel: () => null }));
 vi.mock("../XCard", () => ({ XCard: () => null }));
@@ -32,6 +28,7 @@ vi.mock("../EmailCard", () => ({ EmailCard: () => null }));
 import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-apps";
 
@@ -93,6 +90,10 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   }
   const actions = /^\/api\/connectors\/apps\/(\w+)\/actions$/.exec(path)?.[1];
   if (actions) return ACTIONS[actions] ?? [];
+  if (path === "/api/logins") {
+    if (fixture.loginsDown) throw new Error("no answer");
+    return { logins: [], onePassword: fixture.onePassword };
+  }
   if (path === "/api/connectors/apps") return APPS;
   if (path === "/api/connectors/accounts") {
     if (home.offline) throw new ApiError("Home is offline", 503, { error: "Home is offline", code: "home_offline" });
@@ -177,6 +178,7 @@ const comeBackWith = (code: string, from: { origin?: string; source?: unknown } 
 });
 
 beforeEach(async () => {
+  forgetAnswers();
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
   fixture.api.mockImplementation(serve);
@@ -322,17 +324,24 @@ describe("the Connect Apps window", () => {
   it("says when 1Password's state can't be read, and reads it again from Try again", async () => {
     fixture.loginsDown = true;
     act(() => root.unmount());
+    forgetAnswers();
     root = createRoot(document.body.appendChild(document.createElement("div")));
     await open({ kind: "detail", id: "1password" });
     expect(dialog().querySelector("[data-onepassword] [role=alert]")?.textContent).toBe("Couldn't load this.");
     fixture.loginsDown = false;
     await act(async () => { button("Try again")!.click(); });
-    expect(dialog().querySelector("[data-onepassword] input[type=password]")).not.toBeNull();
+    await vi.waitFor(() => expect(dialog().querySelector("[data-onepassword] input[type=password]")).not.toBeNull());
   });
 
   it("offers nothing on the phone that only the computer can do: a Connect in a row, 1Password's vault choices and its token", async () => {
     const manage = "Choose which bots use each vault in settings";
-    const onePassword = async (status: OnePasswordStatus) => { fixture.onePassword = status; await open({ kind: "detail", id: "1password" }); };
+    const onePassword = async (status: OnePasswordStatus) => {
+      fixture.onePassword = status;
+      act(() => root.unmount());
+      forgetAnswers();
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await open({ kind: "detail", id: "1password" });
+    };
     const vaults: OnePasswordStatus = { connected: true, vaults: [{ id: "v1", title: "Shared", items: 3, bots: "all" }], items: 3 };
 
     await onePassword(vaults);

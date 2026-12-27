@@ -5,8 +5,7 @@ import type { ComputerHelpRef, SignInRequestCardData } from "../../../../package
 import { signInOutcome } from "../../../../packages/shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { cardSaveTarget, saveLoginFromCard } from "@/lib/logins";
-import { useDeviceApi } from "@/lib/other-device";
+import { useSaveLoginFromCard, useSaveTarget } from "@/state/server-data/logins";
 import { canWatchScreens, hasWatchableScreen, useDevices, useIsThisPc } from "@/lib/devices";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
@@ -73,25 +72,24 @@ function useSettleMotion(settled: boolean) {
 
 export function SignInRequestCard({ botId, botName, threadId, message }: CardProps) {
   const { dispatch } = useStore();
-  const botDevice = useDeviceApi();
   const answerFailed = useAnswerFailed();
   const card = message.signIn!;
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [target, setTarget] = useState<{ site: string; signInHost?: string } | null>(null);
+  const [wantsToSave, setWantsToSave] = useState(false);
   const [alsoThere, setAlsoThere] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const error = localError ?? card.error;
   const outcome = signInOutcome(card);
   const ref = { botId, threadId, messageId: message.id, place: card.place };
   const isThisPc = useIsThisPc(card.computer?.deviceId);
+  const { value: target, failed: hasNoTarget } = useSaveTarget(wantsToSave ? ref : null);
+  const saveLogin = useSaveLoginFromCard(ref);
+  const saving = wantsToSave && (target !== null || hasNoTarget);
 
   // A sign-in page on another site is added only when the person ticks it, seeing its host named.
   const startSaving = () => {
-    setSaving(true);
+    setWantsToSave(true);
     setAlsoThere(false);
-    setTarget(null);
-    cardSaveTarget(ref).then(setTarget, () => setTarget(null));
   };
 
   const answer = async (choice: "done" | "cancel") => {
@@ -191,7 +189,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
         </button>
       </> : <>
         {canSave && (
-          <button type="button" onClick={startSaving} disabled={pending !== null} className={cn(cardTertiary(), "me-auto -ms-2")}>
+          <button type="button" onClick={startSaving} disabled={pending !== null || wantsToSave} className={cn(cardTertiary(), "me-auto -ms-2")}>
             {t("signIn.saveLogin")}
           </button>
         )}
@@ -214,14 +212,14 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
       {saving && (
         <div data-testid="sign-in-save">
           <p className="mb-2 text-[13px] leading-snug text-ink-secondary">{t("signIn.save.note", { name: botName, site: target?.site ?? pageHost })}</p>
-          <LoginForm submitLabel={t("signIn.save.submit")} autoFocus onCancel={() => setSaving(false)}
+          <LoginForm submitLabel={t("signIn.save.submit")} autoFocus onCancel={() => setWantsToSave(false)}
             onSubmit={async (fields) => {
               try {
-                await saveLoginFromCard({ botId, threadId, messageId: message.id }, fields, alsoThere ? target?.signInHost : undefined, botDevice);
+                await saveLogin(fields, alsoThere ? target?.signInHost : undefined);
               } catch (cause) {
                 return answerFailed(ref, () => { throw cause; });
               }
-              setSaving(false);
+              setWantsToSave(false);
               returnFocusToComposer();
             }}>
             {target?.signInHost && (
