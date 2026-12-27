@@ -145,7 +145,7 @@ posixOnly("authorization decisions are logged", () => {
   });
 
   it(
-    "an Auto bot's card is logged as the provider's own request",
+    "an Auto bot's card is logged as the second AI's, with the step and the card it belongs to",
     async () => {
       const bot = await makePermissionBot({ name: "Granted", autoApprove: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it" })).status).toBe(202);
@@ -154,14 +154,13 @@ posixOnly("authorization decisions are logged", () => {
       expect(card, "no approval card ever appeared").not.toBeNull();
       const row = await waitForDecision((r) => r.decision === "card-shown" && r.botId === bot.id);
       expect(row, "the card never reached the decision log").not.toBeNull();
-      expect(row!.source).toBe("native-approval");
-      expect(row!.rule).toBeUndefined();
+      expect(row!.source).toBe("second-ai");
       expect(row!.tool).toBe("shell");
       expect(row!.summary).toBe("echo hi");
       expect(row!.botName).toBe("Granted");
       expect(row!.threadId).toBeTruthy();
-      expect(row!.requestId).toBeTruthy();
-      expect(card.card.held).toBe("The provider requires your approval for this action.");
+      expect(row!.requestId).toBe(card.card.requestId);
+      expect(card.card.held).toBe("The second AI couldn't check this, so it asks you.");
       expect(card.card.allowSession).toBe(true);
     },
     60_000,
@@ -274,7 +273,8 @@ posixOnly("authorization decisions are logged", () => {
 
       const row = await waitForDecision((r) => r.threadId === threadId && r.decision === "card-shown");
       expect(row, "the card never reached the decision log").not.toBeNull();
-      expect(row!.source).toBe("native-approval");
+      expect(row!.source).toBe("second-ai");
+      expect(row!.requestId).toBe(card.card.requestId);
       expect(row!.unattended).toBe(true);
       expect(row!.botId).toBe(bot.id);
     },

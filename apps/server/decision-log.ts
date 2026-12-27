@@ -53,6 +53,7 @@ export interface DecisionRow {
   decision: DecisionKind;
   source: DecisionSource;
   rule?: string;
+  why?: string;
   unattended?: boolean;
   actor?: DecisionActor;
   via?: DecisionVia;

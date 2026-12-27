@@ -3638,7 +3638,7 @@ const permissions = createDecide({
     routine: (id) => routines?.listRoutines().find((routine) => routine.id === id),
     wordsPassedOn: ({ threadId, generation = "", handoffId }) => personWordsFor({ threadId, generation, handoffId: handoffId ?? coordinator.active().find((node) => node.threadId === threadId && node.status === "running")?.id }, passOnToFollowUp),
   }),
-  rows: (threadId) => store.activePath(threadId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, row),
+  rows: (threadId) => store.activePath(threadId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
 const stepGate = createStepGate({ decide: permissions.decide, showCard: ({ bot, threadId }, card, ended) => askFirst(approvalBus, store.bot(bot.id)!, threadId, card, ended) });
@@ -5328,7 +5328,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const allowed = (): AutoVerdict => heldAtSafetyFloor(event, { approve: event.tool, source: "second-ai" });
       if (event.ownServer || isOwnTool(event.tool) || (toolKind(event.tool) === "file-change" && changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input))) { answerOrShowCard(allowed()); break; }
       stepsBeingChecked.add(checking);
-      void permissions.decide({ bot, threadId, generation, level: effectiveApprovalMode }, engineStep(event, appCard?.actionKind)).then((decided) => {
+      void permissions.decide({ bot, threadId, generation, level: effectiveApprovalMode }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
         if (!stepsBeingChecked.delete(checking) || shouldIgnoreProviderEvent(event) || directTurnGenerationByThread.get(threadId) !== generation) return;
         if (decided.outcome === "refused") void answerRequest(threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, requestId, "deny", decided.text);
         else if (decided.outcome === "card") answerOrShowCard(verdict, decided);

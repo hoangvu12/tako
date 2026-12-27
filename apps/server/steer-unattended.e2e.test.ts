@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -20,6 +20,7 @@ let base = "";
 let stderr = "";
 let finishGate = "";
 let launches = "";
+let checks = "";
 
 const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
   const res = await fetch(`${base}${path}`, {
@@ -68,11 +69,15 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     finishGate = join(home, "finish.gate");
     launches = join(home, "launches");
     mkdirSync(launches);
+    checks = join(home, "checks.jsonl");
+    const answers = join(home, "answers.json");
+    writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision: "ask", why: "Nobody asked for this.", rule: null }) }));
     writeFileSync(join(data, "config.json"), JSON.stringify({
       instances: {
         claude: {
           driver: "claudeAgent",
-          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_DUMP_DIR: launches },
+          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_DUMP_DIR: launches,
+            FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks },
           config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" },
         },
       },
@@ -148,14 +153,17 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       expect(steer.body.steered).toBeUndefined();
       expect(steer.body.queued).toBe(true);
 
-      const second = ask(conn, "ask-after-steer", "ls -la ./dist");
+      const second = ask(conn, "ask-after-steer", "rm -r ./dist");
       await expect.poll(
         async () => (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer"),
         { timeout: 20_000 },
       ).toBe(true);
       const card = (await threadMessages(runThreadId)).find((m) => m.card?.requestId === "ask-after-steer");
-      expect(card?.card?.answered, "the steered turn auto-approved — the self-POST lifted the unattended mark").toBeUndefined();
+      expect(card?.card?.answered, "the steered turn ran a changing step nobody allowed").toBeUndefined();
       expect(second.answered()).toBe(false);
+      expect(readFileSync(checks, "utf8")).toContain(JSON.stringify('"startedBy": "outside event"').slice(1, -1));
+      await expect.poll(async () => (await api("GET", "/api/decisions")).body.decisions.find((row: { requestId?: string }) => row.requestId === "ask-after-steer"), { timeout: 10_000 })
+        .toMatchObject({ decision: "card-shown", source: "second-ai", unattended: true });
     } finally {
       conn.destroy();
       writeFileSync(finishGate, "finish");

@@ -26,6 +26,7 @@ export interface Step {
   target?: string;
   account?: string;
   identity?: unknown;
+  asked?: { requestId: string; summary: string };
   click?: { page: string; button: string };
 }
 
@@ -77,8 +78,8 @@ export function createDecide(deps: DecideDeps) {
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, input, placeOf(step)])).digest("hex");
     const allowed = allowedInTurn.get(threadId) ?? new Set<string>();
     allowedInTurn.set(threadId, allowed);
-    const log = (decision: DecisionRow["decision"], rule: string, summary?: string) =>
-      deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...(summary ? { summary } : {}) });
+    const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
+      deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
     const card = (held?: string): StepCard => ({ outcome: "card", ...(held ? { held } : {}), send: { key }, allowed: () => { if (!PRESSES.has(step.kind)) allowed.add(sameStep); } });
     const refuse = (rule: string, text: string): StepDecision => {
       log("auto-denied", rule);

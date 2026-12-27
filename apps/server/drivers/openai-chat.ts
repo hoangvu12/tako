@@ -453,11 +453,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       for (const secret of secrets) safe = safe.split(secret).join("[redacted]");
       return redactSecretsInText(safe);
     };
-    const preview = (value: unknown) => toolDetailPreview(JSON.parse(JSON.stringify(value, (_key, part) =>
-      typeof part === "string" ? safeText(part) : part)));
+    const withoutSecrets = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (_key, part) => typeof part === "string" ? safeText(part) : part));
+    const preview = (value: unknown) => toolDetailPreview(withoutSecrets(value));
     const native = (dir: "out" | "in", msg: unknown) => appendNative(turn.threadId, {
       dir, source: options.nativeLog.source,
-      msg: JSON.parse(JSON.stringify(msg, (_key, part) => typeof part === "string" ? safeText(part) : part)),
+      msg: withoutSecrets(msg),
     });
     const grantsKey = JSON.stringify([turn.threadId, turn.botId ?? null]);
     const granted = sessionGrants.get(grantsKey) ?? new Set<string>();
@@ -471,7 +471,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       open: (ask) => emit({
         ...base(turn.threadId, turnId), type: "request.opened", requestType: "permission",
         requestId: ask.id, tool: ask.tool, summary: ask.summary, allowSession: ask.grant !== undefined, ...(ask.sendKey ? { sendKey: ask.sendKey } : {}),
-        input: ask.input, ...(ask.ownServer ? { ownServer: true as const } : {}),
+        input: withoutSecrets(ask.input), ...(ask.ownServer ? { ownServer: true as const } : {}),
       }),
       resolved: (ask, allowed, source) => emit({
         ...base(turn.threadId, turnId), type: "request.resolved", requestId: ask.id,
