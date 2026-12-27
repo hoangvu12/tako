@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import { runControlTako } from "../control-tako.ts";
 import { request } from "../mcp-server.ts";
 import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { clickByName } from "./grok-nav.ts";
 import { openTemplatesWhenFree } from "./grok-templates.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -43,7 +44,7 @@ describe("additive template imports in the real renderer", () => {
     })()`);
     for (const source of ["github", "file"]) {
       await openTemplatesWhenFree(ui);
-      await click("Import");
+      await clickByName(ui, "Import", "tab");
       if (source === "github") {
         await ui("type", "--name", "Template link", "--text", "github.com/fixture/sales-crew");
         await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "Load"');
