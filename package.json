@@ -94,6 +94,7 @@
     "@muse-code/sdk": "1.4.6",
     "@novnc/novnc": "1.7.0",
     "@resvg/resvg-js": "2.6.2",
+    "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-virtual": "^3.14.13",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",

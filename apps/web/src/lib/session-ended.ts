@@ -34,6 +34,10 @@ export function useSessionEnded(): boolean {
   }, sessionEnded, sessionEnded);
 }
 
+export function onSessionEnded(listener: () => void): void {
+  listeners.add(() => { if (ended) listener(); });
+}
+
 export function endedBeforeReload(): boolean {
   try { return savedInWindow().getItem(ENDED_KEY) === "1"; } catch { return false; }
 }

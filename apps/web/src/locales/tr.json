@@ -2978,6 +2978,7 @@
   "settings.import.rowTitle": "Diğer uygulamalardan getir",
   "settings.import.rowHint": "Diğer AI uygulamalarındaki botlar, hafıza ve beceriler",
   "common.tryAgain": "Tekrar dene",
+  "common.notRefreshed": "Yenilenemedi. Tekrar dene",
   "settings.voice.noRecognizer": "Bu cihazda henüz konuşmayı yazıya çevirebilecek bir şey yok. Bir hizmet seçip ayarla.",
   "settings.voice.noneHere": "Burada henüz konuşmayı yazıya çevirebilecek bir şey yok. Botlarının çalıştığı bilgisayarda, ayarlardaki Models bölümüne bir OpenAI veya Groq anahtarı ekle.",
   "settings.voice.language": "Konuştuğun dil",

@@ -2613,6 +2613,7 @@
   "templates.creating": "作成中…",
   "templates.addScoutedHint": "チームを新しいボットとして作成し、作業フォルダをここに設定します。",
   "common.tryAgain": "もう一度試す",
+  "common.notRefreshed": "更新できませんでした。再試行",
   "common.loadFailed": "読み込めませんでした。",
   "app.loading.noBots": "ボットはまだありません",
   "app.loading.connecting": "ボットに接続しています…",

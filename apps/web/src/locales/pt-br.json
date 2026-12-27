@@ -2520,6 +2520,7 @@
   "templates.creating": "Criando…",
   "templates.addScoutedHint": "Cria a equipe como novos bots e aponta a pasta de trabalho deles para cá.",
   "common.tryAgain": "Tentar novamente",
+  "common.notRefreshed": "Não foi possível atualizar. Tentar de novo",
   "common.loadFailed": "Não foi possível carregar.",
   "app.loading.noBots": "Nenhum bot ainda",
   "app.loading.connecting": "Conectando aos seus bots…",

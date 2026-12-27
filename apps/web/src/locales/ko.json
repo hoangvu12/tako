@@ -2782,6 +2782,7 @@
   "templates.creating": "만드는 중…",
   "templates.addScoutedHint": "팀을 새 봇들로 만들고, 작업 폴더를 여기로 지정해요.",
   "common.tryAgain": "다시 시도",
+  "common.notRefreshed": "새로 고치지 못했어요. 다시 시도",
   "common.loadFailed": "불러오지 못했어요.",
   "app.loading.noBots": "아직 봇이 없어요",
   "app.loading.connecting": "봇에 연결하는 중…",

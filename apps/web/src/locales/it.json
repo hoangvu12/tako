@@ -2486,6 +2486,7 @@
   "templates.creating": "Creazione…",
   "templates.addScoutedHint": "Crea il team come nuovi bot e punta qui la loro cartella di lavoro.",
   "common.tryAgain": "Riprova",
+  "common.notRefreshed": "Aggiornamento non riuscito. Riprova",
   "common.loadFailed": "Impossibile caricare.",
   "app.loading.noBots": "Ancora nessun bot",
   "app.loading.connecting": "Connessione ai tuoi bot…",

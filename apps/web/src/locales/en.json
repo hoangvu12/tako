@@ -4434,6 +4434,7 @@
   "templates.creating": "Creating…",
   "templates.addScoutedHint": "Creates the team as new bots, and points their working folder here.",
   "common.tryAgain": "Try again",
+  "common.notRefreshed": "Couldn't refresh. Try again",
   "common.loadFailed": "Couldn't load this.",
   "loading.status": "Loading",
   "loading.line.loading": "Loading",

@@ -3698,6 +3698,7 @@
   "templates.creating": "Wird erstellt…",
   "templates.addScoutedHint": "Erstellt das Team als neue Bots und legt deren Arbeitsordner hierhin.",
   "common.tryAgain": "Erneut versuchen",
+  "common.notRefreshed": "Nicht aktualisiert. Erneut versuchen",
   "common.loadFailed": "Konnte nicht geladen werden.",
   "loading.status": "Wird geladen",
   "loading.line.loading": "Wird geladen",

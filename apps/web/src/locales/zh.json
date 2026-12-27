@@ -2979,6 +2979,7 @@
   "templates.creating": "正在创建…",
   "templates.addScoutedHint": "将这些团队成员创建为新机器人，并把它们的工作文件夹设到这里。",
   "common.tryAgain": "重试",
+  "common.notRefreshed": "无法刷新。重试",
   "common.loadFailed": "无法加载。",
   "app.loading.noBots": "还没有机器人",
   "app.loading.connecting": "正在连接你的机器人…",

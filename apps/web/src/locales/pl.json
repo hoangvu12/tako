@@ -2578,6 +2578,7 @@
   "templates.creating": "Tworzenie…",
   "templates.addScoutedHint": "Tworzy zespół jako nowe boty i ustawia ich folder roboczy tutaj.",
   "common.tryAgain": "Spróbuj ponownie",
+  "common.notRefreshed": "Nie udało się odświeżyć. Spróbuj ponownie",
   "common.loadFailed": "Nie udało się tego wczytać.",
   "app.loading.noBots": "Nie ma jeszcze botów",
   "app.loading.connecting": "Łączenie z twoimi botami…",

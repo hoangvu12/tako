@@ -318,7 +318,7 @@ export const Composer = memo(function Composer({
 
   const slash = composerSlashTrigger(text, caret);
   const locale = activeLocale();
-  const slashSkills = useSlashSkills(bot?.id, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
+  const slashSkills = useSlashSkills(bot, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
   const canLearn = skillAuthoringEnabled(state.config) && supportsAgents(state.instances, bot);
   // the other AI tools' skills wait behind one More row for each / typed
   const [slashMoreAt, setSlashMoreAt] = useState<number | null>(null);

@@ -1,0 +1,24 @@
+import type { ChangedList } from "../../../../../packages/shared/list-changes";
+import type { ServerFrame } from "../../../../../packages/shared/wire";
+
+export type LiveChange = ChangedList | ServerFrame["kind"];
+
+export type Due =
+  | { on: readonly [LiveChange, ...LiveChange[]]; afterMs?: number }
+  | { on?: undefined; afterMs: number };
+
+export interface Read<Answer> {
+  path: string;
+  due: Due;
+  answer(body: unknown): Answer;
+  workedOutFrom?: string;
+  neverRemembered?: true;
+}
+
+type ReadKey = readonly [device: string, path: string];
+export const keyOf = (device: string, read: Pick<Read<unknown>, "path">): ReadKey => [device, read.path];
+
+export interface Kept<Answer> {
+  answer: Answer;
+  workedOutFrom: string | undefined;
+}

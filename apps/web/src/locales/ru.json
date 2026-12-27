@@ -2589,6 +2589,7 @@
   "templates.creating": "Создание…",
   "templates.addScoutedHint": "Создаёт команду как новых ботов и указывает для них эту рабочую папку.",
   "common.tryAgain": "Повторить попытку",
+  "common.notRefreshed": "Не удалось обновить. Повторить",
   "common.loadFailed": "Не удалось загрузить.",
   "app.loading.noBots": "Пока нет ботов",
   "app.loading.connecting": "Подключаемся к вашим ботам…",

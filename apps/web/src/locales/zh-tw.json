@@ -2326,6 +2326,7 @@
   "helperIntro.setup": "還有幾項設定，全部都可自由選擇：",
   "common.done": "完成",
   "common.tryAgain": "重試",
+  "common.notRefreshed": "無法重新整理。再試一次",
   "common.loadFailed": "無法載入。",
   "app.loading.connecting": "正在連線到你的機器人…",
   "app.aria.row": "應用程式：{title}",

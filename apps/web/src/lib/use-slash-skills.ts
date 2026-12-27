@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import { api } from "@/state/store";
-import { SKILLS_FRAME } from "../../../../packages/shared/app-skills";
+import { useMemo } from "react";
+import { useThreadSkills, type SkillsOwner } from "@/state/server-data/bot-skills";
 import type { SlashSkill } from "./composer-commands";
-import { useRereadOn } from "./list-changes";
 
 interface SkillsResponse {
   skills?: Array<{ name?: unknown; description?: unknown; enabled?: unknown; project?: unknown }>;
@@ -20,20 +18,10 @@ export function enabledSlashSkills(body: SkillsResponse | null | undefined): Sla
   });
 }
 
-export function useSlashSkills(botId: string | undefined, threadId: string, active: boolean): SlashSkill[] {
-  const [reads, setReads] = useState(0);
-  useRereadOn([SKILLS_FRAME], () => setReads((count) => count + 1));
-  const [skills, setSkills] = useState<{ botId: string; list: SlashSkill[] } | null>(null);
-  useEffect(() => {
-    if (!botId || !active) return;
-    let cancelled = false;
-    api(`/api/bots/${botId}/skills?threadId=${encodeURIComponent(threadId)}`)
-      .then((body) => { if (!cancelled) setSkills({ botId, list: enabledSlashSkills(body as SkillsResponse) }); })
-      .catch(() => { if (!cancelled) setSkills({ botId, list: [] }); });
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, threadId, active, reads]);
-  useEffect(() => () => setSkills(null), [botId, threadId, active]);
-  return active && skills && skills.botId === botId ? skills.list : [];
+const NONE: SlashSkill[] = [];
+
+export function useSlashSkills(bot: SkillsOwner | undefined, threadId: string, active: boolean): SlashSkill[] {
+  const { value } = useThreadSkills(bot, threadId, active);
+  const skills = useMemo(() => enabledSlashSkills(value), [value]);
+  return active ? skills : NONE;
 }

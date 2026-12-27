@@ -3548,6 +3548,7 @@
   "templates.creating": "Creando…",
   "templates.addScoutedHint": "Crea el equipo como bots nuevos y establece aquí su carpeta de trabajo.",
   "common.tryAgain": "Reintentar",
+  "common.notRefreshed": "No se pudo actualizar. Reintentar",
   "common.loadFailed": "No se pudo cargar.",
   "loading.status": "Cargando",
   "loading.line.loading": "Cargando",
