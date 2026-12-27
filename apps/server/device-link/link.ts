@@ -209,8 +209,6 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     const them = deviceIdentity.safeParse(answer.body);
     if (answer.status !== 200 || !them.success) return null;
     gate.answered(to.address, them.data);
-    online.add(them.data.id);
-    unreachable.delete(them.data.id);
     for (const [peerId, peer] of Object.entries(saved.peers)) {
       if (peerId === them.data.id || peer.address !== to.address) continue;
       delete peer.address;

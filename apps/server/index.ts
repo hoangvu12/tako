@@ -8809,8 +8809,13 @@ function titleByBotsEngine(botId: string, threadId: string, excerpt: string): Pr
   const gate = threadTitleGate(bot);
   return gate.ok ? generateThreadTitle(gate.instance, excerpt, "call") : null;
 }
-const calledBot = (botId: string): Partial<Pick<BotRecord, "title" | "description" | "voices" | "voiceSpeed" | "voiceLanguage">> | undefined =>
-  store.ownBot(botId) ?? deviceBots.botsElsewhere().find(({ id }) => id === botId);
+const readFromTheirDevices = new Map<string, Partial<BotRecord> | undefined>();
+const calledBot = (botId: string): Partial<BotRecord> | undefined => store.ownBot(botId) ?? readFromTheirDevices.get(botId);
+async function readCalledBot(botId: string): Promise<void> {
+  if (store.ownBot(botId)) return;
+  const bot = await deviceBots.botOnItsDevice(botId);
+  if (bot || calls.current()?.botId !== botId) readFromTheirDevices.set(botId, bot);
+}
 const callLanguageOf = (botId: string): string => {
   const own = calledBot(botId)?.voiceLanguage;
   return own && own !== "auto" ? own : cfg.voice?.language ?? "auto";
@@ -8902,7 +8907,11 @@ const calls = new CallController({
   },
   log: (line) => console.log(line),
 });
-deviceBots.onBotChangedElsewhere((botId) => calls.voiceChanged(botId));
+deviceBots.onBotChangedElsewhere((bot) => {
+  if (calls.current()?.botId !== bot.id) return;
+  readFromTheirDevices.set(bot.id, bot);
+  calls.voiceChanged(bot.id);
+});
 serveCallSound(deviceLink, (callId, auth) => calls.soundOf(callId, auth));
 sessions.onSessionRevoked((sessionId) => {
   calls.sessionRevoked(sessionId);
@@ -8948,7 +8957,10 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
   resolveTarget: async (botId, threadId) => {
     const bot = runsHere(botId) || (threadId && remoteThreads.hostedFor(threadId)?.botId === botId) ? store.bot(botId) : undefined;
     const target = threadId ?? bot?.threadId;
-    if (bot && target && store.botByThread(target)?.id === bot.id) return { botId: bot.id, botName: bot.name, threadId: target };
+    if (bot && target && store.botByThread(target)?.id === bot.id) {
+      await readCalledBot(bot.id);
+      return { botId: bot.id, botName: bot.name, threadId: target };
+    }
     const device = await deviceBots.otherDeviceOf(botId, threadId);
     if (device === "home-away" || device === "not-ready") return { trouble: device };
     return device ? { on: device } : { trouble: "gone" };

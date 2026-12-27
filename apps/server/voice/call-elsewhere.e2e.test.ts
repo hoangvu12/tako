@@ -231,7 +231,7 @@ posixOnly("a call to a bot on another computer", () => {
   }, 40_000);
 
   it("reaches a chat that runs on another computer than its bot, in the bot's own voice", async () => {
-    expect((await api(here, "PATCH", `bots/${nova.id}`, { voices: { deepgram: "flux-warren-en" } })).status).toBe(200);
+    expect((await api(here, "PATCH", `bots/${nova.id}`, { voices: { deepgram: "flux-warren-en" }, description: "Counts the reeds at dawn." })).status).toBe(200);
     const opened = await api(here, "POST", `bots/${nova.id}/device-threads`, { device: there.id, threadId: nova.threadId, message: "Do the sums." }, await signInAsPerson(here.url));
     expect(opened.status, JSON.stringify(opened.body)).toBe(201);
     const hosted = async () => (await api(here, "GET", "bots?messages=0")).body.bots.find(({ id }: Bot) => id === nova.id).tasks.find((task: { hostedOn?: string }) => task.hostedOn === there.id) as { threadId: string; busy?: boolean } | undefined;
@@ -240,9 +240,9 @@ posixOnly("a call to a bot on another computer", () => {
       return task && !task.busy && (await lines(task.threadId)).some(({ role, text }) => role === "bot" && text === "Six times seven is 42.");
     }, { timeout: 30_000 }).toBe(true);
     const { threadId } = (await hosted())!;
-    await expect.poll(async () => (await api(there, "GET", "bots?messages=0")).body.bots.find(({ id }: Bot) => id === nova.id)?.voices, { timeout: 10_000 }).toEqual({ deepgram: "flux-warren-en" });
     const { call, line, page } = await talk({ id: nova.id, threadId });
     expect(line.settings!.agent.think.prompt).toContain("You are Nova");
+    expect(line.settings!.agent.think.prompt).toContain("Counts the reeds at dawn.");
     expect(JSON.stringify(line.settings!.agent.speak)).toContain("flux-warren-en");
     expect((await api(here, "PATCH", `bots/${nova.id}`, { voices: { deepgram: "flux-cole-en" } })).status).toBe(200);
     await line.until(() => line.said("UpdateSpeak").some((message) => JSON.stringify(message).includes("flux-cole-en")));
@@ -254,6 +254,20 @@ posixOnly("a call to a bot on another computer", () => {
     const atItsComputer = await api(there, "POST", "voice/call/start", { botId: nova.id, threadId, client: "desktop" });
     expect(atItsComputer, "called at the computer the chat runs on").toMatchObject({ status: 201, body: { call: { botId: nova.id, threadId } } });
     await api(there, "POST", "voice/call/end", { callId: atItsComputer.body.call.callId });
+
+    const botsComputerIsOnline = async (online: boolean) => expect.poll(async () => (await api(there, "GET", "devices")).body.devices.find(({ id }: { id: string }) => id === here.id).online, { timeout: 20_000 }).toBe(online);
+    there.signedOutOfTailscale(true);
+    try {
+      await botsComputerIsOnline(false);
+      const opening = service.nextCall();
+      const started = await api(there, "POST", "voice/call/start", { botId: nova.id, threadId, client: "desktop" });
+      expect(started, "called while the bot's own computer can't be reached").toMatchObject({ status: 201, body: { call: { botId: nova.id, threadId } } });
+      expect(JSON.stringify((await opening).settings!.agent.speak), "the standard voice").not.toContain("flux-cole-en");
+      await api(there, "POST", "voice/call/end", { callId: started.body.call.callId });
+    } finally {
+      there.signedOutOfTailscale(false);
+      await botsComputerIsOnline(true);
+    }
   }, 90_000);
 
   it("ends with the reason when the connection to the other computer breaks, and goes on with the same call once it is back", async () => {

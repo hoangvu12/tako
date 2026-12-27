@@ -4,7 +4,6 @@ import { linkRoute } from "../device-link/route.ts";
 
 const owned = z.object({ id: z.string().min(1), owner: z.string().min(1) });
 const shown = z.unknown().optional();
-const text = z.string().optional().catch(undefined);
 
 export const deviceRow = z.object({ id: z.string().min(1), name: z.string(), alwaysOn: z.boolean() });
 
@@ -16,7 +15,7 @@ export const taskRow = z.object({
 });
 
 export const botRow = owned.extend({
-  name: z.string(), title: text, description: text, voices: z.record(z.string(), z.string()).optional().catch(undefined), voiceSpeed: text, voiceLanguage: text,
+  name: z.string(), title: shown,
   color: shown, mascotExpression: shown, mascotBody: shown, look: shown, takoBody: shown, mascotFaceColor: shown,
   avatarUrl: shown, avatarCrop: shown, avatarZoom: shown, avatarFocusX: shown, avatarFocusY: shown,
   defaultBot: z.object({}).optional(),
