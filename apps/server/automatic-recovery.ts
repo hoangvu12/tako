@@ -34,7 +34,6 @@ export function automaticBackups(bot: { fallback?: unknown[] }, engines: readonl
 
 type CarryOnOptions = {
   context?: DefaultSelectionContext;
-  needsAsk?: (to: SelectableInstance) => boolean;
   held?: (instanceId: string) => boolean;
 };
 
@@ -43,8 +42,7 @@ function carriesOn(engines: readonly SelectableInstance[], from: Pick<ModelSelec
     const engine = engines.find((candidate) => candidate.instanceId === pick.instanceId);
     if (!engine || engine.instanceId === from.instanceId || engine.found || !pick.model.trim()) return false;
     if (!readyToRun(engine) || engine.snapshot.authenticated === false || options.held?.(engine.instanceId)) return false;
-    if (engine.models.default !== pick.model && !engine.models.options.some((model) => model.id === pick.model)) return false;
-    return !options.needsAsk?.(engine);
+    return engine.models.default === pick.model || engine.models.options.some((model) => model.id === pick.model);
   };
 }
 

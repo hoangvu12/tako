@@ -87,7 +87,7 @@ export async function seedBots(base, now, log = console.log) {
       created.bots.push({ id: record.id, name: record.name });
       if (record.section !== SECTION) importSections.add(record.section);
     }
-    await Promise.all(created.bots.map((bot) => call(base, "PATCH", `/api/bots/${bot.id}`, { section: SECTION, approvalMode: "ask" })));
+    await Promise.all(created.bots.map((bot) => call(base, "PATCH", `/api/bots/${bot.id}`, { section: SECTION })));
     const after = await call(base, "GET", "/api/bots?messages=0");
     for (const section of importSections) {
       const empty = section && !sectionsBefore.has(section) && !after.bots.some((bot) => bot.section === section);

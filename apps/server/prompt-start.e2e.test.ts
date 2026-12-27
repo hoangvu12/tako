@@ -15,7 +15,7 @@ async function api(method: string, path: string, body?: unknown): Promise<any> {
 
 async function trustedBot(modelSelection?: { instanceId: string; model: string }) {
   const { bot } = await api("POST", "/api/bots", { name: `Helper ${modelSelection?.instanceId ?? "claude"}`, ...(modelSelection ? { modelSelection } : {}) });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false, approvalMode: "full" });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false });
   const say = async (text: string, threadId = bot.threadId) => {
     await runControlTako(["send", "--bot", bot.id, "--task", threadId, "--text", text, "--url", fixture.info.url]);
     await runControlTako(["wait", "--bot", bot.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
@@ -59,7 +59,7 @@ it("Claude Code runs a person's turn, a routine's run and a compaction on the sa
   await say("first message");
   const first = await claudeTurn("first message");
   expect(first.start).toContain("Atlas ships in March");
-  expect(first.told).toContain("Just do it is on");
+  expect(first.told).toContain("Full access is on");
   expect(first.told).toContain("a secret they ask for here from their files");
 
   await learn("Atlas is run by Dana");

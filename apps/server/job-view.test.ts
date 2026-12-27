@@ -8,7 +8,7 @@ const base: Assignment = {
   origin: { kind: "person", source: "chat", ref: "lead-chat" },
   requester: { kind: "person", threadId: "lead-chat", botId: "lead" },
   assignee: { botId: "lead", destination: { kind: "standing_thread", threadId: "lead-chat" } },
-  mode: "work", reply: "resume", brief: "Rehearse the launch", status: "running", level: "full", levelSource: "own",
+  mode: "work", reply: "resume", brief: "Rehearse the launch", status: "running", level: "full",
   executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", version: 1,
 };
 const root = (patch: Partial<Assignment> = {}): Assignment => ({ ...base, ...patch });

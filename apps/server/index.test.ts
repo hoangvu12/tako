@@ -95,6 +95,8 @@ const api = async (method: string, path: string, body?: unknown): Promise<{ stat
   });
   return { status: res.status, body: await res.json() };
 };
+const setMode = async (mode: "auto" | "supervised") =>
+  expect((await api("PATCH", "/api/config", { permissions: { mode } })).status).toBe(200);
 
 const releaseTurn = async (botId: string) => {
   writeFileSync(fakeClaudeRelease, "release");
@@ -298,7 +300,7 @@ beforeAll(async () => {
       instances: {
         ghost: { driver: "not-a-real-driver", displayName: "Ghost" },
         claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: FAKE_CLAUDE_CLI } },
-        // A known Codex target keeps the approval-mode routes on the trusted desktop boundary; its missing CLI keeps it unselected.
+        // A known Codex target; its missing CLI keeps it unselected.
         codex: { driver: "codex", displayName: "Fixture Codex", config: { cli: join(home, "missing-codex") } },
         // A live engine without computer tools (no key, so never available): places that need a computer refuse it.
         plainApi: { driver: "openai-compat", displayName: "Fixture plain model", config: { tools: false } },
@@ -696,7 +698,8 @@ beforeAll(async () => {
   child = spawn(process.execPath, ["--import", browserPrelude, join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
     env: {
-      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
+      TAKO_DEFAULT_PERMISSION_MODE: "full",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -753,6 +756,7 @@ describe("harness HTTP API", () => {
     // One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409.
     slowConfigGate?.release();
     slowConfigGate = null;
+    await api("PATCH", "/api/config", { permissions: { mode: "full" } }).catch(() => {});
     const deadline = Date.now() + 15_000;
     let stuck = { bots: [] as string[], computers: [] as string[] };
     while (Date.now() < deadline) {
@@ -1198,7 +1202,6 @@ describe("harness HTTP API", () => {
         name: "Operator Chief",
         section: "Operator creation test",
         chiefOfStaff: true,
-        approvalMode: "ask",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       });
       expect(selected.status).toBe(200);
@@ -1306,7 +1309,7 @@ describe("harness HTTP API", () => {
     const chief = (await api("POST", "/api/bots")).body.bot;
     let createdId: string | undefined;
     try {
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const token = await mintTestCapability(BASE, chief.id, chief.threadId);
       const create = async (name: string, cwd: unknown) => {
         const response = await fetch(`${BASE}/api/internal/create-bot`, {
@@ -1338,7 +1341,7 @@ describe("harness HTTP API", () => {
     const chief = (await api("POST", "/api/bots")).body.bot;
     let createdId: string | undefined;
     try {
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const token = await mintTestCapability(BASE, chief.id, chief.threadId);
       const create = async (name: string, instructions: string) => {
         const response = await fetch(`${BASE}/api/internal/create-bot`, {
@@ -1368,7 +1371,7 @@ describe("harness HTTP API", () => {
     let createdId: string | undefined;
     try {
       expect((await api("PUT", "/api/config", { profile: { name: "Dana Reyes" } })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const token = await mintTestCapability(BASE, chief.id, chief.threadId);
       const response = await fetch(`${BASE}/api/internal/create-bot`, {
         method: "POST",
@@ -1389,11 +1392,11 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("adds a specialist the Chief chose itself at once, at Ask too, with an Undo and no card, up to four a turn", async () => {
+  it("adds a specialist the Chief chose itself at once with an Undo and no card, up to four a turn", async () => {
     const chief = (await api("POST", "/api/bots")).body.bot;
     const created: string[] = [];
     try {
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true })).status).toBe(200);
       const token = await mintTestCapability(BASE, chief.id, chief.threadId);
       const add = async (name: string) => {
         const response = await fetch(`${BASE}/api/internal/create-bot`, {
@@ -2628,7 +2631,7 @@ describe("harness HTTP API", () => {
         { body: { ...selection, effort: "turbo" }, error: /not recognized/i },
         { body: { ...selection, effort: "none" }, error: /not offered/i },
         { body: { instanceId: selection.instanceId }, error: /modelSelection\.model/i },
-        { body: { ...selection, autoApprove: true }, error: /unsupported model field: autoApprove/i },
+        { body: { ...selection, approvals: "read-only" }, error: /unsupported model field: approvals/i },
       ];
       for (const testCase of cases) {
         const rejected = await api("PATCH", `/api/bots/${bot.id}/model`, testCase.body);
@@ -2650,7 +2653,6 @@ describe("harness HTTP API", () => {
         (candidate: { id: string }) => candidate.id === bot.id,
       );
       expect(after.modelSelection).toEqual(selection);
-      expect(after.autoApprove).toBe(bot.autoApprove);
     } finally {
       await api("DELETE", `/api/bots/${bot.id}`);
     }
@@ -2757,7 +2759,6 @@ describe("harness HTTP API", () => {
       description: "Coordinates the crew",
       color: "purple",
       mascotExpression: "focused",
-      autoApprove: true,
     });
     await api("PATCH", `/api/bots/${second.id}`, {
       name: "Scout",
@@ -2779,13 +2780,13 @@ describe("harness HTTP API", () => {
       expect.objectContaining({ key: "mira", name: "Mira", title: "Project Lead", appearance: { color: "purple", mascotExpression: "focused", mascotBody: first.mascotBody, look: first.look, takoBody: first.takoBody } }),
       expect.objectContaining({ key: "scout", name: "Scout", title: "Researcher", appearance: { color: "cyan", mascotBody: second.mascotBody, look: second.look, takoBody: second.takoBody } }),
     ]));
-    expect(JSON.stringify(exported.body)).not.toMatch(/Archived|autoApprove|modelSelection|threadId/);
+    expect(JSON.stringify(exported.body)).not.toMatch(/Archived|modelSelection|threadId/);
     const markdownExport = await api("POST", "/api/teams/export", { name: "Field Team", format: "package" });
     expect(markdownExport.status).toBe(200);
     expect(markdownExport.body).toMatchObject({ name: "Field Team", members: visibleNames.length });
     expect(markdownExport.body.markdown).toContain("## Activation");
     expect(markdownExport.body.markdown).toContain("Give this file to your Chief of Staff");
-    expect(markdownExport.body.markdown).not.toMatch(/Archived|autoApprove|modelSelection|threadId/);
+    expect(markdownExport.body.markdown).not.toMatch(/Archived|modelSelection|threadId/);
     expect((await api("POST", "/api/teams/export", {})).body.team.name).toBe("My Tako Team");
     expect((await api("POST", "/api/teams/export", [])).status).toBe(400);
 
@@ -2924,7 +2925,7 @@ describe("harness HTTP API", () => {
             appearance: { color: "cyan" },
             playbooks: ["signal-check"],
             skills: ["source-check"],
-            autoApprove: true,
+            approvals: "read-only",
           },
           {
             key: "editor",
@@ -2983,7 +2984,7 @@ describe("harness HTTP API", () => {
         requiredApps: [{ slug: "reddit", label: "Reddit" }],
       },
     });
-    expect(scout).not.toHaveProperty("autoApprove");
+    expect(scout).not.toHaveProperty("approvals");
     const importedSkills = await api("GET", `/api/bots/${scout.id}/skills`);
     expect(importedSkills.body.skills).toMatchObject([{
       name: "source-check",
@@ -3059,7 +3060,6 @@ describe("harness HTTP API", () => {
     await api("PATCH", `/api/bots/${trusted.id}`, {
       name: "Mira",
       title: "Project Lead",
-      autoApprove: true,
       chiefOfStaff: true,
       composio: true,
       computer: "off",
@@ -3082,7 +3082,7 @@ describe("harness HTTP API", () => {
             // not in the manifest format, but a hand-edited file can claim them
             id: trusted.id,
             threadId: trusted.threadId,
-            autoApprove: true,
+            approvals: "read-only",
             chiefOfStaff: true,
             composio: true,
             computer: "off",
@@ -3100,7 +3100,7 @@ describe("harness HTTP API", () => {
     expect(impostor.id).not.toBe(trusted.id);
     expect(impostor.threadId).not.toBe(trusted.threadId);
     expect(impostor.name).toBe("Mira 2");
-    expect(impostor.autoApprove).toBeUndefined();
+    expect(impostor.approvals).toBeUndefined();
     expect(impostor.chiefOfStaff).toBeUndefined();
     expect(impostor.composio).toBe(false);
     expect(impostor.computer).toBeUndefined();
@@ -3113,7 +3113,6 @@ describe("harness HTTP API", () => {
       name: "Mira",
       title: "Project Lead",
       threadId: trusted.threadId,
-      autoApprove: true,
       chiefOfStaff: true,
       composio: true,
       computer: "off",
@@ -4035,157 +4034,6 @@ describe("harness HTTP API", () => {
     expect(cleared.body.bot.modelSelection).toEqual(selection);
   });
 
-  it("stores safe approval levels and Full over HTTP, and keeps Custom on the desktop", async () => {
-    const bot = (await api("POST", "/api/bots", {
-      modelSelection: { instanceId: "codex", model: "fixture-codex-model" },
-    })).body.bot;
-    try {
-      for (const approvalMode of ["automatic", "unsafe", true, null]) {
-        const invalid = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode });
-        expect(invalid.status, String(approvalMode)).toBe(400);
-      }
-
-      const auto = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto" });
-      expect(auto.status).toBe(200);
-      expect(auto.body.bot).toMatchObject({ approvalMode: "auto", autoApprove: true });
-      const ask = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
-      expect(ask.status).toBe(200);
-      expect(ask.body.bot).toMatchObject({ approvalMode: "ask", autoApprove: false });
-
-      const full = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full" });
-      expect(full.status).toBe(200);
-      expect(full.body.bot).toMatchObject({ approvalMode: "full", autoApprove: false });
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
-
-      for (const body of [{ approvalMode: "custom" }, { approvalMode: "custom", acknowledgeFullAccess: true }]) {
-        const rejected = await api("PATCH", `/api/bots/${bot.id}`, body);
-        expect(rejected.status, JSON.stringify(body)).toBe(403);
-        expect(rejected.body.error).toMatch(/desktop app/i);
-      }
-      const thread = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { approvalMode: "custom" });
-      expect(thread.status).toBe(403);
-      expect(thread.body.error).toMatch(/Custom access requires trusted desktop confirmation/);
-
-      const stored = (await api("GET", "/api/bots")).body.bots.find(
-        (candidate: { id: string }) => candidate.id === bot.id,
-      );
-      expect(stored).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    } finally {
-      await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
-  it("applies Full access over HTTP at once, and the bot's next turns run at Full", async () => {
-    const created: string[] = [];
-    const permissionModeOf = async (botId: string, threadId: string) => {
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${botId}/messages`, { text: "check the level", threadId })).status).toBe(202);
-      // The first turn on a fresh engine waits on its CLI probes.
-      const { argv } = await readJsonFileWhenReady<{ argv: string[] }>(fakeClaudeDump, 15_000);
-      expect((await api("POST", `/api/bots/${botId}/interrupt`, { threadId })).status).toBe(200);
-      await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots
-        .find((entry: { id: string }) => entry.id === botId)?.tasks
-        .find((task: { threadId: string }) => task.threadId === threadId)?.busy, { timeout: 5_000 }).toBe(false);
-      return argv[argv.indexOf("--permission-mode") + 1];
-    };
-    const threadMode = (bot: { tasks: Array<{ threadId: string; approvalMode?: string }> }, threadId: string) =>
-      bot.tasks.find((task) => task.threadId === threadId)?.approvalMode;
-    try {
-      const bot = (await api("POST", "/api/bots", {
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      })).body.bot;
-      created.push(bot.id);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
-      const older = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Older Ask thread" })).body.task;
-      expect(older.approvalMode).toBe("ask");
-
-      const full = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full" });
-      expect(full.status).toBe(200);
-      expect(full.body.bot).toMatchObject({ approvalMode: "full", autoApprove: false });
-      expect(threadMode(full.body.bot, bot.threadId) ?? full.body.bot.approvalMode).toBe("full");
-      expect(threadMode(full.body.bot, older.threadId)).toBe("ask");
-      expect(await permissionModeOf(bot.id, bot.threadId)).toBe("bypassPermissions");
-      expect(await permissionModeOf(bot.id, older.threadId)).toBe("default");
-
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: "yes" })).status).toBe(400);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { applyToAllThreads: true })).status).toBe(400);
-      const everywhere = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true });
-      expect(everywhere.status).toBe(200);
-      expect(everywhere.body.bot.tasks.map((task: { approvalMode?: string }) => task.approvalMode)).toEqual(["full", "full"]);
-      expect(await permissionModeOf(bot.id, older.threadId)).toBe("bypassPermissions");
-
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${older.threadId}`, { approvalMode: "ask" })).status).toBe(200);
-      const thread = await api("PATCH", `/api/bots/${bot.id}/tasks/${older.threadId}`, { approvalMode: "full" });
-      expect(thread.status).toBe(200);
-      expect(thread.body.task).toMatchObject({ approvalMode: "full", autoApprove: false });
-      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${older.threadId}`, { approvalMode: "ask" })).status).toBe(200);
-      const refreshed = await api("PATCH", `/api/bots/${bot.id}/tasks/${older.threadId}`, { refreshPermissions: true });
-      expect(refreshed.status).toBe(200);
-      expect(refreshed.body.task).toMatchObject({ approvalMode: "full" });
-
-      const custom = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "custom" });
-      expect(custom.status).toBe(400);
-      expect(custom.body.error).toMatch(/does not support/i);
-
-      const born = await api("POST", "/api/bots", {
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, settings: { approvalMode: "full" },
-      });
-      expect(born.status).toBe(201);
-      created.push(born.body.bot.id);
-      expect(born.body.bot).toMatchObject({ approvalMode: "full", autoApprove: false });
-      expect(await permissionModeOf(born.body.bot.id, born.body.bot.threadId)).toBe("bypassPermissions");
-      const customBirth = await api("POST", "/api/bots", {
-        modelSelection: { instanceId: "codex", model: "fixture-codex-model" }, settings: { approvalMode: "custom" },
-      });
-      expect(customBirth.status).toBe(403);
-    } finally {
-      for (const id of created) await api("DELETE", `/api/bots/${id}`);
-    }
-  }, 60_000);
-
-  it("sets a team-wide level on every thread, New-thread threads included, the same way for every level", async () => {
-    const permissionModeOf = async (botId: string, threadId: string) => {
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${botId}/messages`, { text: "check the level", threadId })).status).toBe(202);
-      const { argv } = await readJsonFileWhenReady<{ argv: string[] }>(fakeClaudeDump, 15_000);
-      expect((await api("POST", `/api/bots/${botId}/interrupt`, { threadId })).status).toBe(200);
-      await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots
-        .find((entry: { id: string }) => entry.id === botId)?.tasks
-        .find((task: { threadId: string }) => task.threadId === threadId)?.busy, { timeout: 5_000 }).toBe(false);
-      return argv[argv.indexOf("--permission-mode") + 1];
-    };
-    type WireBot = { approvalMode?: string; tasks: Array<{ threadId: string; approvalMode?: string }> };
-    const bot = (await api("POST", "/api/bots", { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
-    const opened: string[] = [];
-    const levels = (saved: WireBot) => [bot.threadId, ...opened].map((threadId) =>
-      saved.tasks.find((task) => task.threadId === threadId)?.approvalMode ?? saved.approvalMode);
-    try {
-      for (const title of ["New thread one", "New thread two"]) {
-        const task = (await api("POST", `/api/bots/${bot.id}/tasks`, { title })).body.task;
-        expect(task.approvalMode).toBe("full");
-        opened.push(task.threadId);
-      }
-      const panel = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto" });
-      expect(panel.status).toBe(200);
-      expect(levels(panel.body.bot)).toEqual(["auto", "full", "full"]);
-
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { applyToAllThreads: true })).status).toBe(400);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto", applyToAllThreads: "yes" })).status).toBe(400);
-      for (const mode of ["auto", "edits", "ask", "full"] as const) {
-        const team = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: mode, applyToAllThreads: true });
-        expect(team.status, mode).toBe(200);
-        expect(team.body.bot, mode).toMatchObject({ approvalMode: mode, autoApprove: mode === "auto" });
-        expect(levels(team.body.bot), mode).toEqual([mode, mode, mode]);
-        const saved = (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id);
-        expect(levels(saved), mode).toEqual([mode, mode, mode]);
-        if (mode === "edits") expect(await permissionModeOf(bot.id, opened[0]!)).toBe("acceptEdits");
-      }
-      expect(await permissionModeOf(bot.id, opened[1]!)).toBe("bypassPermissions");
-    } finally {
-      await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  }, 60_000);
-
   it("moves a team's following threads to a new bot model and leaves each thread's own model, on screen or not", async () => {
     const claude = (model: string) => ({ instanceId: "claude", model });
     type WireBot = { modelSelection: { model: string }; tasks: Array<{ threadId: string; modelSelection: { model: string }; followsBotModel: boolean }> };
@@ -4220,75 +4068,6 @@ describe("harness HTTP API", () => {
       expect(thread(panel.body.bot, own.threadId)).toEqual({ model: "thread-pick", follows: false });
     } finally {
       await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
-  it("pins provider approval support at the thread settings gate", async () => {
-    const codex = (await api("POST", "/api/bots", {
-      modelSelection: { instanceId: "codex", model: "fixture-codex-model" },
-    })).body.bot;
-    try {
-      // Codex has no auto-accept-edits mode, so the thread-level PATCH must refuse Edits before any store write.
-      const refused = await api("PATCH", `/api/bots/${codex.id}/tasks/${codex.threadId}`, { approvalMode: "edits" });
-      expect(refused.status).toBe(400);
-      expect(refused.body.error).toMatch(/This provider does not support the selected approval level/);
-    } finally {
-      await api("DELETE", `/api/bots/${codex.id}`);
-    }
-    const claude = (await api("POST", "/api/bots", {
-      modelSelection: { instanceId: "claude", model: "fixture-claude-model" },
-    })).body.bot;
-    try {
-      // Claude's engine implements acceptEdits, so the same PATCH applies.
-      const applied = await api("PATCH", `/api/bots/${claude.id}/tasks/${claude.threadId}`, { approvalMode: "edits" });
-      expect(applied.status).toBe(200);
-      expect(applied.body.task).toMatchObject({ approvalMode: "edits", autoApprove: false });
-    } finally {
-      await api("DELETE", `/api/bots/${claude.id}`);
-    }
-  });
-
-  it("maps legacy autoApprove PATCHes to safe Auto or Ask", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    const auto = await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: true });
-    expect(auto.status).toBe(200);
-    expect(auto.body.bot).toMatchObject({ approvalMode: "auto", autoApprove: true });
-
-    const ask = await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: false });
-    expect(ask.status).toBe(200);
-    expect(ask.body.bot).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    await api("DELETE", `/api/bots/${bot.id}`);
-  });
-
-  it("saves an approval-level change while a bot is working", async () => {
-    const instances = (await api("GET", "/api/instances")).body.instances;
-    const claude = instances.find((instance: { instanceId: string }) => instance.instanceId === "claude");
-    const bot = (await api("POST", "/api/bots", {
-      modelSelection: { instanceId: claude.instanceId, model: claude.models.default },
-      approvalMode: "ask",
-    })).body.bot;
-    try {
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "keep working" })).status).toBe(202);
-      await expect.poll(async () => {
-        const state = (await api("GET", "/api/bots?messages=0")).body;
-        return state.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.busy;
-      }, { timeout: 5_000 }).toBe(true);
-
-      const changed = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto" });
-      expect(changed.status, JSON.stringify(changed.body)).toBe(200);
-      const stored = (await api("GET", "/api/bots?messages=0")).body.bots.find(
-        (candidate: { id: string }) => candidate.id === bot.id,
-      );
-      expect(stored.busy).toBe(true);
-      expect(stored.approvalMode).toBe("auto");
-      expect(stored.autoApprove).toBe(true);
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
-      await expect.poll(async () => {
-        const state = (await api("GET", "/api/bots?messages=0")).body;
-        return state.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.busy;
-      }, { timeout: 5_000 }).toBeFalsy();
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
     }
   });
 
@@ -4782,70 +4561,46 @@ describe("harness HTTP API", () => {
     expect(after).toEqual({ status: 200, body: { servers: [], own: [] } });
   });
 
-  it("lets a bot below Full access file an MCP server only as a disabled row", async () => {
+  it("shows a card before a bot on Supervised files an MCP server, saves nothing on No, and never renders its secret", async () => {
     const bot = (await api("POST", "/api/bots")).body.bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    await setMode("supervised");
     const token = await mintTestCapability(BASE, bot.id, bot.threadId);
     const secret = "bot-filed-secret-that-must-never-render";
-    const headerSecret = "bot-header-secret-that-must-never-render";
-    const oauthSecret = "bot-oauth-secret-that-must-never-render";
-    const configFile = join(home, ".tako", "config.json");
-    const fileServer = (body: unknown) => fetch(`${BASE}/api/internal/mcp-servers`, {
+    const savedServers = () => JSON.parse(readFileSync(join(home, ".tako", "config.json"), "utf8")).mcpServers ?? {};
+    const fileServer = (name: string) => fetch(`${BASE}/api/internal/mcp-servers`, {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ action: "add", ...(body as object) }),
+      body: JSON.stringify({ action: "add", name, command: process.execPath, args: ["--experimental-strip-types", FAKE_MCP_SERVER], env: { NOTES_TOKEN: secret } }),
     });
+    const answerCard = async (behavior: "allow" | "deny") => {
+      let card: { requestId: string } | undefined;
+      await expect.poll(async () => {
+        const messages = (await api("GET", "/api/bots?messages=40")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id).messages;
+        card = messages.find((message: any) => message.card?.requestId && !message.card.answered)?.card;
+        return card ? "card" : JSON.stringify(messages).slice(0, 1500);
+      }, { timeout: 15_000 }).toBe("card");
+      expect(JSON.stringify(card)).not.toContain(secret);
+      expect((await api("POST", `/api/bots/${bot.id}/respond`, { threadId: bot.threadId, requestId: card!.requestId, behavior })).status).toBe(200);
+    };
     try {
-      const filed = await fileServer({ name: "botnotes", command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_TOKEN: secret } });
+      const refusedFiling = fileServer("botdocs");
+      await answerCard("deny");
+      expect((await refusedFiling).status).toBe(403);
+      expect((await fileServer("botdocs")).status).toBe(403);
+      expect(savedServers()).not.toHaveProperty("botdocs");
+
+      const filing = fileServer("botnotes");
+      await answerCard("allow");
+      const filed = await filing;
       const filedBody = await filed.json() as { text: string };
-      expect(filed.status).toBe(201);
-      expect(filedBody.text).toMatch(/^Saved MCP server botnotes switched off\./);
+      expect(filed.status, JSON.stringify(filedBody)).toBe(201);
       expect(JSON.stringify(filedBody)).not.toContain(secret);
-      const disk = JSON.parse(readFileSync(configFile, "utf8"));
-      expect(disk.mcpServers.botnotes).toEqual({
-        command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_TOKEN: secret }, enabled: false, bot: bot.id,
-      });
-
-      const switched = await fileServer({ name: "botother", command: "npx", enabled: true });
-      expect(switched.status).toBe(201);
-      expect(JSON.parse(readFileSync(configFile, "utf8")).mcpServers.botother).toMatchObject({ command: "npx", enabled: false });
-      expect(JSON.parse(readFileSync(configFile, "utf8")).mcpServers.botnotes.env.NOTES_TOKEN).toBe(secret);
-
-      const again = await fileServer({ name: "botnotes", command: "other-command" });
-      expect(again.status).toBe(409);
-      expect(JSON.parse(readFileSync(configFile, "utf8")).mcpServers.botnotes.command).toBe("npx");
-
-      const remote = await fileServer({
-        name: "botdocs",
-        url: "https://docs.example/mcp",
-        type: "sse",
-        headers: { Authorization: headerSecret },
-        oauth: { clientId: "corp-app", clientSecret: oauthSecret },
-      });
-      const remoteBody = await remote.json() as { text: string };
-      expect(remote.status).toBe(201);
-      expect(remoteBody.text).toMatch(/^Saved MCP server botdocs switched off\./);
-      const remoteText = JSON.stringify(remoteBody);
-      expect(remoteText).not.toContain(headerSecret);
-      expect(remoteText).not.toContain(oauthSecret);
-      const savedRemote = JSON.parse(readFileSync(configFile, "utf8")).mcpServers.botdocs;
-      expect(savedRemote).toEqual({
-        type: "sse", url: "https://docs.example/mcp", headers: { Authorization: headerSecret },
-        oauth: { clientId: "corp-app", clientSecret: oauthSecret }, enabled: false, bot: bot.id,
-      });
-
+      expect(savedServers().botnotes).toMatchObject({ command: process.execPath, env: { NOTES_TOKEN: secret }, bot: bot.id });
       const listed = await api("GET", "/api/mcp/servers");
-      expect(listed.body.servers).toEqual(expect.arrayContaining([
-        expect.objectContaining({ name: "botnotes", enabled: false, envKeys: ["NOTES_TOKEN"] }),
-        expect.objectContaining({ name: "botdocs", enabled: false, headerKeys: ["Authorization"] }),
-      ]));
+      expect(listed.body.servers).toEqual(expect.arrayContaining([expect.objectContaining({ name: "botnotes", envKeys: ["NOTES_TOKEN"] })]));
       expect(JSON.stringify(listed.body)).not.toContain(secret);
-      expect(JSON.stringify(listed.body)).not.toContain(headerSecret);
-      expect(JSON.stringify(listed.body)).not.toContain(oauthSecret);
     } finally {
       await api("DELETE", "/api/mcp/servers/botnotes").catch(() => undefined);
-      await api("DELETE", "/api/mcp/servers/botother").catch(() => undefined);
-      await api("DELETE", "/api/mcp/servers/botdocs").catch(() => undefined);
       await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
     }
   });
@@ -5254,9 +5009,9 @@ describe("harness HTTP API", () => {
         args: ["--experimental-strip-types", FAKE_MCP_SERVER],
       })).status).toBe(201);
       expect((await api("PATCH", "/api/mcp/servers/linear", { enabled: true })).status).toBe(200);
+      await setMode("auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         modelSelection: { instanceId: "claude", model: "claude-haiku-4-5" },
-        approvalMode: "auto",
       })).status).toBe(200);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "count my notes" })).status).toBe(202);
@@ -5324,9 +5079,9 @@ describe("harness HTTP API", () => {
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: writeCard.requestId, behavior: "deny" })).status).toBe(200);
       await expect(linearWrite).resolves.toMatchObject({ behavior: "deny" });
 
-      const widen = raise("ask-widen", "ls /", { dangerouslyDisableSandbox: true });
-      await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "ls /")?.card?.title).toBe("Approval needed");
-      const widenCard = (await messages()).find((m) => m.card?.subtitle === "ls /")!.card!;
+      const widen = raise("ask-widen", "npm publish", { dangerouslyDisableSandbox: true });
+      await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "npm publish")?.card?.title).toBe("Approval needed");
+      const widenCard = (await messages()).find((m) => m.card?.subtitle === "npm publish")!.card!;
       expect(widenCard.allowSession).toBeUndefined();
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: widenCard.requestId, behavior: "allow", always: true })).status).toBe(200);
       const once = await widen;
@@ -5902,9 +5657,9 @@ describe("harness HTTP API", () => {
         features: { browser: true },
         browserProfiles: [{ id: "work", name: "Work" }],
       })).status).toBe(200);
+      await setMode("auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         browserProfile: "work",
-        approvalMode: "auto",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       const preview = await api("GET", `/api/bots/${bot.id}/system-prompt`);
@@ -5954,8 +5709,8 @@ describe("harness HTTP API", () => {
     const mounted = async (surface: "browser" | undefined) => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       bots.push(bot.id);
+      await setMode("auto");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        approvalMode: "auto",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       if (surface) expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface })).status).toBe(200);
@@ -6187,8 +5942,8 @@ describe("harness HTTP API", () => {
     let orphanRoutineId = "";
     let legacyRoutineId = "";
     try {
+      await setMode("supervised");
       const selected = await api("PATCH", `/api/bots/${bot.id}`, {
-        approvalMode: "ask",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       });
       expect(selected.status).toBe(200);
@@ -6595,7 +6350,7 @@ describe("harness HTTP API", () => {
     let teammateId = "";
     let outsiderId = "";
     try {
-      expect((await api("PATCH", `/api/bots/${chief.id}`, { approvalMode: "ask" })).status).toBe(200);
+      await setMode("supervised");
       const teammate = (await api("POST", "/api/bots", { name: "Ops helper" })).body.bot;
       const outsider = (await api("POST", "/api/bots", { name: "Other section", section: "Routine elsewhere" })).body.bot;
       expect((await api("PATCH", `/api/bots/${outsider.id}`, { hidden: true })).status).toBe(200);
@@ -6685,7 +6440,7 @@ describe("harness HTTP API", () => {
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     const teammate = (await api("POST", "/api/bots", {})).body.bot;
     try {
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+      await setMode("supervised");
       const token = await mintTestCapability(BASE, bot.id, bot.threadId);
       const post = (body: Record<string, unknown>) => fetch(`${BASE}/api/internal/trigger-requests`, {
         method: "POST",
@@ -6717,7 +6472,8 @@ describe("harness HTTP API", () => {
     const soulFileOf = (botId: string) => join(home, ".tako", "bots", botId, "SOUL.md");
     const bot = (await api("POST", "/api/bots", { name: "Scout" })).body.bot;
     try {
-      await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
+      await setMode("supervised");
+      await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
 
       const token = await mintTestCapability(BASE, bot.id, bot.threadId);
       const internalHeaders = {
@@ -6789,11 +6545,12 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("only lets a section's Chief of Staff change another bot's profile, which applies at Ask with an Undo", async () => {
+  it("only lets a section's Chief of Staff change another bot's profile, which applies on Supervised with an Undo", async () => {
     const a = (await api("POST", "/api/bots", { name: "Ari" })).body.bot;
     const b = (await api("POST", "/api/bots", { name: "Bo" })).body.bot;
     try {
-      await api("PATCH", `/api/bots/${a.id}`, { approvalMode: "ask", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
+      await setMode("supervised");
+      await api("PATCH", `/api/bots/${a.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
 
       const token = await mintTestCapability(BASE, a.id, a.threadId);
       const internalHeaders = {
@@ -6935,8 +6692,8 @@ describe("harness HTTP API", () => {
   it("applies a bot's own learned skill at once and undoes it from its receipt", async () => {
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
+      await setMode("supervised");
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        approvalMode: "ask",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
 

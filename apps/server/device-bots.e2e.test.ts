@@ -24,7 +24,7 @@ let release: string;
 let writer: { id: string; threadId: string };
 let scout: { id: string; threadId: string };
 
-type ListedBot = { id: string; threadId: string; name: string; approvalMode?: string; section?: string; device?: { id: string; name: string }; deviceOffline?: boolean; unread?: boolean; defaultBot?: unknown; sidebarHidden?: boolean; tasks?: Array<{ threadId: string; activity?: string; unread?: boolean }> };
+type ListedBot = { id: string; threadId: string; name: string; section?: string; device?: { id: string; name: string }; deviceOffline?: boolean; unread?: boolean; defaultBot?: unknown; sidebarHidden?: boolean; tasks?: Array<{ threadId: string; activity?: string; unread?: boolean }> };
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 async function api(server: RestartableServer, method: string, path: string, body?: unknown): Promise<any> {
@@ -112,8 +112,7 @@ describe("one bot list across Devices", () => {
   it("opens a bot on the other Device, shows its card and its unread reply, and clears both from desktop-d", async () => {
     const live: SseRecorder = await openSse(`${desktopD.url}/api/events`);
     try {
-      expect((await api(desktopD, "PATCH", `/api/bots/${scout.id}`, { approvalMode: "ask" })).status).toBe(200);
-      expect(await bot(serverA, scout.id)).toMatchObject({ approvalMode: "ask" });
+      expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
       expect((await api(desktopD, "POST", `/api/bots/${scout.id}/messages`, { text: "Check the repos", threadId: scout.threadId })).status).toBeLessThan(300);
       await expect.poll(async () => (await messages(serverA, scout.threadId)).some((message) => message.role === "user" && message.text === "Check the repos"), POLL).toBe(true);
 
@@ -143,6 +142,7 @@ describe("one bot list across Devices", () => {
       await expect.poll(async () => (await bot(desktopD, scout.id))?.unread, POLL).toBe(false);
     } finally {
       live.close();
+      await api(serverA, "PATCH", "/api/config", { permissions: { mode: "full" } });
     }
   }, 90_000);
 

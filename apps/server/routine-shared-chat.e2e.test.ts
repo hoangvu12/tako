@@ -75,7 +75,7 @@ it("runs several routines of one bot through its starred chat one at a time, eac
     await api("POST", "/api/mcp/servers", { name: "orders", command: process.execPath, args: [mcpScript], enabled: true });
     await api("PATCH", "/api/mcp/servers/orders", { enabled: true });
     const { bot } = await api("POST", "/api/bots", { name: "Shop helper" });
-    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["orders"], approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["orders"] });
     await runControlTako(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
     const routines: any[] = [];
     for (let job = 1; job <= JOBS; job++) {

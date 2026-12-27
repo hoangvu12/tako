@@ -64,7 +64,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "bot.set-connector-tools": { connectorTools: {} }, "bot.set-computer": { computer: null },
   "config.set-vps": { vps: {} }, "config.set-profile": { profile: { name: "Sam" } },
   "bot.set-cwd": () => ({ cwd: server.dataDir }),
-  "bot.set-approval-mode": { approvalMode: "ask" },
   "bot.soul-apply-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
   "bot.soul-discard-file": async ({ bot }) => ({ expectedRevision: (await read(`/api/bots/${bot}/history`)).revision }),
   "bot.history-rollback": async ({ bot }) => {
@@ -90,7 +89,6 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "file.upload": { name: "note.txt", type: "text/plain" },
   "thread.create-with-cwd": () => ({ cwd: server.dataDir }),
   "thread.set-link": { link: "https://example.com" },
-  "thread.set-model-reset-approval": ({ model }) => ({ modelSelection: model }),
   "backup.make": ({ bot, thread }) => ({ botId: bot, threadId: thread }),
   "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
   "custom-domain.set": { domain: "https://tako.example.com" },

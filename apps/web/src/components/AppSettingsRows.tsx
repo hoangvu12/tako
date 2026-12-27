@@ -18,7 +18,7 @@ import {
   parseSidebarBotOrder, setSidebarBotOrder, setSidebarNeedsYou, useSidebarBotOrder, useSidebarNeedsYou,
 } from "@/lib/sidebar-preferences";
 
-function useConfigSave(failed: LocaleKey, send = api) {
+export function useConfigSave(failed: LocaleKey, send = api) {
   const { dispatch } = useStore();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

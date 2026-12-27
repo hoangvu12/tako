@@ -64,7 +64,6 @@ describe.skipIf(process.platform === "win32")("a key stored in the Vault from th
     expect((await api(laptopC, "/api/home", { method: "PUT", body: { home: serverA.id } })).status).toBe(200);
     for (const deadline = Date.now() + 20_000; !(await api<HomeView>(laptopC, "/api/home")).body.reachable && Date.now() < deadline;) await new Promise((resolve) => setTimeout(resolve, 250));
     bot = (await api(laptopC, "/api/bots", { method: "POST", body: { name: "Pip" } })).body.bot;
-    expect((await api(laptopC, `/api/bots/${bot.id}`, { method: "PATCH", body: { approvalMode: "full" } })).status).toBe(200);
   }, 120_000);
 
   afterAll(async () => {

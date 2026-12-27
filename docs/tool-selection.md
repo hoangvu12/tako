@@ -122,9 +122,9 @@ provider contracts.
 
 ## Approvals and access
 
-Selection narrows available tools. Existing approval modes, guest restrictions,
+Selection narrows available tools. The mode on Settings › Permissions, guest restrictions,
 integration permissions and host-control confirmation still apply. Auto or
-Full approval does not re-enable an excluded tool. MCP discovery and calls are
+Full access does not re-enable an excluded tool. MCP discovery and calls are
 both filtered, including URL-backed servers and zero result budgets.
 
 This is tool availability, not a sandbox for commands, file access or

@@ -58,7 +58,7 @@ afterAll(async () => {
 
 describe("list_devices", () => {
   it("lists every Device with its platform, Home, always-on and state, marks the bot's own, says why one can't be reached and when one was last seen, across a restart", async () => {
-    const bot = (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name: "Scout", settings: { approvalMode: "full" } })).bot;
+    const bot = (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name: "Scout" })).bot;
     await api(desktopD, "PUT", "/api/home", { home: serverA.id });
     expect(await callTool(bot, "list_devices", {})).toEqual({ ok: true, text: [
       `- desktop-d (${PLATFORM}, always on): online, the Device you run on`,

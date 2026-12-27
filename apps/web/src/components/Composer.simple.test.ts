@@ -33,7 +33,7 @@ import { Composer, SEND_HOLD_MAX_MS } from "./Composer";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
-  color: "purple", notifications: false, unread: false, busy: false, messages: [], approvalMode: "ask",
+  color: "purple", notifications: false, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
 const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
@@ -43,7 +43,6 @@ let container: HTMLDivElement;
 const render = (props: Parameters<typeof Composer>[0]) => flushSync(() => root.render(createElement(Composer, props)));
 const plus = () => container.querySelector<HTMLElement>("[data-composer-plus]")?.closest("button") ?? null;
 const menu = () => document.body.querySelector<HTMLElement>("[data-composer-menu]");
-const popover = () => document.body.querySelector<HTMLElement>('[data-sidebar-popover-menu="anchored"]');
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => (element as HTMLElement).click());
@@ -242,22 +241,6 @@ describe("the Simple composer in a bot chat", () => {
     render({ bot: busy });
     expect(container.querySelector("[data-composer-stop]")).toBeNull();
     expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
-  });
-
-  it("shows the approval level as a chip only while this conversation overrides the bot, in the panel's words", () => {
-    render({ bot: { ...bot, approvalMode: "full" } });
-    expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    const task = { threadId: bot.threadId, title: "new thread", createdAt: 1 };
-    render({ bot: { ...bot, tasks: [{ ...task, approvalMode: "full" }] } });
-    const chip = container.querySelector("[data-approval-chip]")!;
-    expect(chip.getAttribute("data-approval-chip")).toBe("full");
-    expect(chip.textContent).toBe("Just do it");
-    click(chip.closest("button"));
-    const level = popover()!;
-    expect(level.textContent).toContain("Ask me first");
-    expect(level.querySelector('[data-menu-key="approval:full"] .gi-check')).not.toBeNull();
-    click(level.querySelector('[data-menu-key="approval:ask"]'));
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateTask", botId: "atlas", threadId: "atlas-thread", patch: { approvalMode: "ask" } });
   });
 
   it("shows Work until done as a quiet neutral chip with a × only while it is on, and turns it off from there", () => {

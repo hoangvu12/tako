@@ -37,7 +37,6 @@ engines:
 defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
-  approval: full
   computer: auto
   browser: { enabled: true, profile: guest }
   cwd: /work/visitors/
@@ -60,7 +59,7 @@ bots:
 `));
     expect(team.bots[0]).toEqual({
       name: "Room Lead", team: "Launch Room", chief: true, manages: ["Support"], soul: "Lead the rehearsal.\n",
-      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", approval: "full", computer: "0a1b2c3d4e5f",
+      model: { instanceId: "claude", model: "claude-sonnet-5-5" }, effort: "medium", computer: "0a1b2c3d4e5f",
       cwd: "/work/visitors", browser: { enabled: false }, tools: null,
       skills: [{ name: "launch-report", description: "Write the report.", text: expect.stringContaining("Body."), enabled: true, file: "skills/launch-report/SKILL.md" }],
     });
@@ -105,6 +104,11 @@ bots:
     expect(team.warnings).toEqual([expect.stringContaining('bot "Solo" has no computer set')]);
   });
 
+  it("reads a file exported when bots still had approval levels, and leaves the level out", () => {
+    const team = loadTeamFile(file("version: 1\ndefaults: { approval: auto, computer: off }\nbots: [{ name: Priya, approval: full }]\n"));
+    expect(team.bots).toEqual([{ name: "Priya", computer: "off", manages: [], skills: [] }]);
+  });
+
   it.each([
     ["a literal key", "engines: { claude: { key: sk-ant-abcdefghijklmnopqrstuvwx } }\nbots: [{ name: A }]", "put the key in an environment variable or a file"],
     ["an unknown field", "bots: [{ name: A, colour: blue }]", 'bots[0]: unknown field "colour"'],
@@ -115,7 +119,6 @@ bots:
     ["a model without its engine", "bots: [{ name: A, model: sonnet }]", "must be INSTANCE/MODEL"],
     ["a relative folder", "bots: [{ name: A, cwd: work/a }]", "cwd must be an absolute path on the server"],
     ["a home folder", "bots: [{ name: A, cwd: ~/work }]", "~ is not expanded the same way on the server"],
-    ["Custom approval", "bots: [{ name: A, approval: custom }]", "custom is set in the desktop app"],
     ["a soul file that is not there", "bots: [{ name: A, soul: { file: souls/nobody.md } }]", "souls/nobody.md could not be read (ENOENT)"],
     ["a place instead of a computer", "bots: [{ name: A, computer: browser }]", "bots[0].computer: must be auto (all computers), off, or the id of one device or computer"],
     ["a bad tool selector", 'bots: [{ name: A, tools: { deny: ["Bash"] } }]', "selectors look like native:Bash"],

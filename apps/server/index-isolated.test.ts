@@ -125,7 +125,8 @@ describe("harness HTTP API", () => {
       const serverChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
         cwd: ROOT,
         env: {
-          TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
+          TAKO_DEFAULT_PERMISSION_MODE: "full",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -168,7 +169,7 @@ describe("harness HTTP API", () => {
       });
       expect(created.status).toBe(201);
       const bot = created.body.bot;
-      expect((await isolatedApi("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+      expect((await isolatedApi("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
       requestId = randomUUID();
       expect((await isolatedApi("POST", `/api/bots/${bot.id}/messages`, {
         text: "Ask me one question, then finish without waiting for my answer.",
@@ -315,6 +316,7 @@ describe("harness HTTP API", () => {
       cwd: ROOT,
       env: {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DEFAULT_PERMISSION_MODE: "full",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: isolatedHome,
@@ -472,176 +474,6 @@ describe("harness HTTP API", () => {
     expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);
   }, 75_000);
 
-  it("carries a Full bot's access across engines silently, and keeps Custom bots on Codex", async () => {
-    const isolatedHome = mkdtempSync(join(tmpdir(), "tako-trusted-mode-model-"));
-    const isolatedData = join(isolatedHome, ".tako");
-    const isolatedStatic = join(isolatedHome, "static");
-    const isolatedPort = await freePortBlock([0, 1]);
-    mkdirSync(join(isolatedStatic, "assets"), { recursive: true });
-    mkdirSync(isolatedData, { recursive: true });
-    writeFileSync(join(isolatedStatic, "index.html"), "<!doctype html><title>Trusted mode model test</title>");
-    writeFileSync(join(isolatedStatic, "assets", "smoke.css"), "body{}");
-    writeFileSync(join(isolatedData, "config.json"), JSON.stringify({
-      instances: {
-        codex: { driver: "codex", displayName: "Fixture Codex", config: { cli: join(isolatedHome, "missing-codex") } },
-        claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: FAKE_CLAUDE_CLI } },
-      },
-    }));
-    const trustedBots = (["full", "custom"] as const).map((approvalMode, index) => ({
-      id: `${approvalMode}-model-guard`,
-      threadId: `${approvalMode}-model-thread`,
-      name: `${approvalMode} model guard`,
-      title: "",
-      description: "",
-      notifications: true,
-      color: "blue",
-      unread: false,
-      modelSelection: { instanceId: "codex", model: "fixture-codex-model" },
-      resumeCursors: {},
-      createdAt: index + 1,
-      approvalMode,
-      autoApprove: false,
-    }));
-
-    const carrier = { ...trustedBots[0], id: "full-carry", threadId: "full-carry-thread", name: "full carrier", createdAt: 3 };
-
-    const customThread = { ...trustedBots[0], id: "custom-thread", threadId: "custom-thread-main", name: "custom thread", createdAt: 4,
-      approvalMode: "ask", tasks: [
-        { threadId: "custom-thread-main", title: "Main", createdAt: 4, resumeCursors: {} },
-        { threadId: "custom-thread-own", title: "Own Custom", createdAt: 5, resumeCursors: {}, approvalMode: "custom", autoApprove: false },
-      ] };
-    writeFileSync(join(isolatedData, "bots.json"), JSON.stringify([...trustedBots, carrier, customThread]));
-
-    let isolatedStderr = "";
-    const isolatedChild = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
-      cwd: ROOT,
-      env: {
-        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
-        ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
-        ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
-        ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: isolatedHome,
-        USERPROFILE: isolatedHome,
-        TAKO_PORT: String(isolatedPort),
-        TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
-        TAKO_STATIC_DIR: isolatedStatic,
-        FAKE_CLAUDE_MODE: "hang",
-        FAKE_CLAUDE_DUMP: join(isolatedHome, "fake-claude-dump.json"),
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    isolatedChild.stderr!.on("data", (chunk) => (isolatedStderr += chunk));
-    const isolatedApi = async (method: string, path: string, body?: unknown): Promise<{
-      status: number;
-      body: any;
-    }> => {
-      const response = await fetch(`http://127.0.0.1:${isolatedPort}${path}`, {
-        method,
-        headers: body ? { "content-type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      return { status: response.status, body: await response.json() };
-    };
-
-    try {
-      await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
-      const instances = (await isolatedApi("GET", "/api/instances")).body.instances;
-      const claude = instances.find((instance: { instanceId: string }) => instance.instanceId === "claude");
-      const targetSelection = { instanceId: claude.instanceId, model: claude.models.default };
-
-      const carried = await isolatedApi("PATCH", `/api/bots/${carrier.id}/model`, targetSelection);
-      expect(carried.status, JSON.stringify(carried.body)).toBe(200);
-      const afterCarry = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
-        (candidate: { id: string }) => candidate.id === carrier.id,
-      );
-      expect(afterCarry).toMatchObject({ approvalMode: "full", modelSelection: targetSelection });
-      const carriedThread = afterCarry.tasks.find((task: { threadId: string }) => task.threadId === carrier.threadId);
-      expect(carriedThread.modelSelection).toEqual(targetSelection);
-      expect(carriedThread.approvalMode ?? afterCarry.approvalMode).toBe("full");
-
-      for (const seeded of trustedBots.filter((candidate) => candidate.approvalMode === "custom")) {
-        const rejected = await isolatedApi("PATCH", `/api/bots/${seeded.id}/model`, targetSelection);
-        expect(rejected.status, seeded.approvalMode).toBe(400);
-        expect(rejected.body.error).toMatch(/requires choosing Ask first/i);
-        const scoped = await isolatedApi("PATCH", `/api/bots/${seeded.id}/tasks/${seeded.threadId}`, {
-          modelSelection: targetSelection, updateBotDefault: true, approvalMode: "ask",
-        });
-        expect(scoped.status, seeded.approvalMode).toBe(403);
-        expect(scoped.body.error).toMatch(/Custom approval|resetApprovalToAsk/i);
-        const unchanged = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
-          (candidate: { id: string }) => candidate.id === seeded.id,
-        );
-        expect(unchanged).toMatchObject({
-          approvalMode: seeded.approvalMode,
-          modelSelection: seeded.modelSelection,
-        });
-        expect(unchanged.tasks.find((task: { threadId: string }) => task.threadId === seeded.threadId).modelSelection).toEqual(seeded.modelSelection);
-      }
-
-      const full = trustedBots.find(candidate => candidate.approvalMode === "full")!;
-      const sibling = (await isolatedApi("POST", `/api/bots/${full.id}/tasks`, { title: "Follows the bot" })).body.task;
-      for (const body of [
-        { resetApprovalToAsk: true },
-        { modelSelection: targetSelection, resetApprovalToAsk: "yes" },
-        { modelSelection: targetSelection, resetApprovalToAsk: true, approvalMode: "auto" },
-        { modelSelection: targetSelection, resetApprovalToAsk: true, updateBotDefault: "yes" },
-        { modelSelection: { ...targetSelection, effort: "turbo" }, resetApprovalToAsk: true },
-      ]) {
-        expect((await isolatedApi("PATCH", `/api/bots/${full.id}/tasks/${full.threadId}`, body)).status).toBe(400);
-      }
-      const sameProvider = await isolatedApi("PATCH", `/api/bots/${full.id}/tasks/${full.threadId}`, {
-        modelSelection: { ...full.modelSelection, model: "another-model" },
-      });
-      expect(sameProvider.status).toBe(200);
-      expect(sameProvider.body.task.approvalMode ?? sameProvider.body.bot.approvalMode).toBe("full");
-      const switched = await isolatedApi("PATCH", `/api/bots/${full.id}/tasks/${full.threadId}`, {
-        modelSelection: targetSelection, updateBotDefault: true, resetApprovalToAsk: true,
-      });
-      expect(switched.status).toBe(200);
-      expect(switched.body.bot).toMatchObject({ modelSelection: targetSelection, approvalMode: "ask", autoApprove: false });
-      expect(switched.body.task).toMatchObject({ modelSelection: targetSelection, approvalMode: "ask" });
-      expect(switched.body.bot.tasks.find((task: { threadId: string }) => task.threadId === sibling.threadId))
-        .toMatchObject({ modelSelection: targetSelection, followsBotModel: true, approvalMode: "full" });
-      const created = await isolatedApi("POST", `/api/bots/${full.id}/tasks`, { title: "New defaults" });
-      expect(created.body.task).toMatchObject({ modelSelection: targetSelection, approvalMode: "ask" });
-      const refusedCustom = trustedBots.find(candidate => candidate.approvalMode === "custom")!;
-      expect((await isolatedApi("PATCH", `/api/bots/${refusedCustom.id}/tasks/${refusedCustom.threadId}`, {
-        modelSelection: targetSelection, resetApprovalToAsk: true,
-      })).status).toBe(403);
-
-      const custom = trustedBots.find((candidate) => candidate.approvalMode === "custom")!;
-      for (const body of [
-        { approvalMode: "ask" },
-        { approvalMode: "auto" },
-        { autoApprove: false },
-        { autoApprove: true },
-      ]) {
-        const rejected = await isolatedApi("PATCH", `/api/bots/${custom.id}`, body);
-        expect(rejected.status, JSON.stringify(body)).toBe(403);
-        expect(rejected.body.error).toMatch(/packaged desktop app/i);
-      }
-      const stillCustom = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
-        (candidate: { id: string }) => candidate.id === custom.id,
-      );
-      expect(stillCustom).toMatchObject({ approvalMode: "custom", autoApprove: false });
-      for (const approvalMode of ["ask", "auto", "full"]) {
-        const rejected = await isolatedApi("PATCH", `/api/bots/${customThread.id}`, { approvalMode, applyToAllThreads: true });
-        expect(rejected.status, approvalMode).toBe(403);
-        expect(rejected.body.error).toMatch(/packaged desktop app/i);
-        expect((await isolatedApi("PATCH", `/api/bots/${custom.id}`, { approvalMode, applyToAllThreads: true })).status, approvalMode).toBe(403);
-      }
-      const keptCustom = (await isolatedApi("GET", "/api/bots?messages=0")).body.bots.find(
-        (candidate: { id: string }) => candidate.id === customThread.id,
-      );
-      expect(keptCustom.approvalMode).toBe("ask");
-      expect(keptCustom.tasks.find((task: { threadId: string }) => task.threadId === "custom-thread-own").approvalMode).toBe("custom");
-    } finally {
-      await waitForExit(isolatedChild, { signal: "SIGTERM" });
-      await removeTempDir(isolatedHome);
-    }
-    expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);
-  }, 30_000);
-
   it("keeps credential-card ownership stable while an encrypted phone save is in flight", async () => {
     const isolatedHome = mkdtempSync(join(tmpdir(), "tako-phone-secret-races-"));
     const isolatedData = join(isolatedHome, ".tako");
@@ -724,6 +556,7 @@ describe("harness HTTP API", () => {
         cwd: ROOT,
         env: {
           TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DEFAULT_PERMISSION_MODE: "full",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,
@@ -1005,6 +838,7 @@ describe("harness HTTP API", () => {
         cwd: ROOT,
         env: {
           TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+          TAKO_DEFAULT_PERMISSION_MODE: "full",
           ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           HOME: isolatedHome,

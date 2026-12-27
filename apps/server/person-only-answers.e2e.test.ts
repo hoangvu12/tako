@@ -2,18 +2,14 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
-import { request } from "../../scripts/mcp-server.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 
 it("keeps a question about which of the person's accounts to use for the person, whatever the asking bot sends", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: session.info.url } }) as Promise<any>;
-  const api = (path: string, body?: unknown, method = "POST") =>
-    request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
     const rules = (await cli("new-bot", "--name", "Rules")).bot;
     const mail = (await cli("new-bot", "--name", "Mail")).bot;
-    for (const bot of [rules, mail]) await api(`/api/bots/${bot.id}`, { approvalMode: "full" }, "PATCH");
     const planPath = join(session.info.dataDir, "room-plan.json");
     writeFileSync(planPath, JSON.stringify({
       [rules.id]: { script: [

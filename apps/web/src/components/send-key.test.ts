@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { SEND_KEYS, type SendKey } from "@/lib/send-key";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), instances: [] as unknown[], config: undefined as unknown, pendingQueued: {} as Record<string, unknown[]>, bots: [] as Bot[] }));
@@ -21,7 +20,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 vi.mock("@/components/Avatar", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/Avatar")>(),
   TakoAvatar: () => null,
@@ -39,7 +37,7 @@ const bot: Bot = {
   notifications: true, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: "test", model: "profile-default" },
   tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle",
-    modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "ask" }],
+    modelSelection: { instanceId: "test", model: "thread-model" } }],
 };
 
 let host: HTMLDivElement;

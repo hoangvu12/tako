@@ -10,7 +10,6 @@ export interface SettingChange {
   fromName?: string;
   toName?: string;
   failure?: string;
-  everyChat?: true;
   chatModel?: { threadId: string; modelSelection: unknown };
 }
 
@@ -53,11 +52,6 @@ function modelsOf(value: unknown): string[] {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function settingValue(row: SettingChange, side: "from" | "to", words: SettingWords): string {
-  const value = valueInWords(row, side, words);
-  return side === "to" && row.everyChat ? words.label("settingsCard.everyChat", { value }) : value;
-}
-
-function valueInWords(row: SettingChange, side: "from" | "to", words: SettingWords): string {
   const { shows, whenUnset, emptyLabel } = appSetting(row.setting) as AppSetting;
   const value = row[side] ?? whenUnset;
   if (shows === "switch") return words.label(value === true ? "botPanel.sheet.on" : "botPanel.sheet.off");

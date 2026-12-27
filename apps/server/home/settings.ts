@@ -23,13 +23,13 @@ const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED
   "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
 export const SHARED_SETTINGS = [
   "mainBotId",
-  "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "safetyFloor", "permissions.rules",
+  "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "permissions.mode", "permissions.checkingModel", "permissions.rules",
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
   "onboarding.hintsSeen", "onboarding.reelSeen",
   "anthropic.everyClaudeBot", "tts.provider", "tts.voice", "tts.model", "tts.fishModel", "voice.callService", "voice.dictationService", "voice.language", "voice.readTypedReplies", "voice.idleMinutes", "voice.models", "voice.pause", "voice.words",
 ] as const;
-const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1"]);
+const NEVER_OFFERED_BACK = new Set(["onboarding.hintsSeen", "onboarding.reelSeen", "ui.tako.sidebarCollapsedSections.v1", "permissions.mode"]);
 const APP_ACCOUNT = /^app\.([a-z0-9_-]{1,80})\.account$/u;
 
 const settingSchema = z.object({ value: z.json(), at: z.number(), from: z.string() });

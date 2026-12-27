@@ -1,4 +1,3 @@
-import { approvalModeFor, approvalModeWidens, isApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { threadLinkUrl } from "../../../packages/shared/thread-link.ts";
 import type { WireBot, WireTask } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
@@ -24,7 +23,7 @@ import { readThreadNotifications } from "./notifications.ts";
 export interface TaskRouteDeps {
   store: Pick<Store,
     | "bot" | "bots" | "ownBot" | "taskByThread" | "project" | "projectBotForTask" | "patchTask" | "patchProject" | "tasks"
-    | "switchTaskModel" | "switchTask" | "retitleTask" | "reorderProjects" | "refreshTaskPermissions" | "messagesTail"
+    | "switchTaskModel" | "switchTask" | "retitleTask" | "reorderProjects" | "messagesTail"
     | "messagesFor" | "deleteTasks" | "deleteProject" | "createTask" | "createProject" | "activePath">;
   /** The desktop app owns this server, so a loopback caller is its owner. */
   desktopManaged: boolean;
@@ -36,7 +35,6 @@ export interface TaskRouteDeps {
   titleRegenerations: Pick<Set<string>, "has" | "add" | "delete">;
   directTurnGenerationByThread: ReadonlyMap<string, string>;
   actorKey(auth: RequestAuth & { kind: "session" }): string;
-  supportsApprovalMode(selection: ModelSelection, mode: ApprovalMode): boolean;
   threadBusy(botId: string, threadId: string): boolean;
   broadcast(payload: Record<string, unknown>): void;
   publicBot(bot: BotRecord): WireBot;
@@ -47,8 +45,8 @@ export interface TaskRouteDeps {
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean):
     | { ok: true; selection: ModelSelection }
     | { ok: false; status: number; error: string };
-  checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean,
-    trusted?: boolean, nextTurn?: boolean):
+  checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean, requireAvailableModel?: boolean,
+    nextTurn?: boolean):
     | { ok: true }
     | { ok: false; status: number; error: string };
   threadTitleGate(bot: Pick<BotRecord, "modelSelection">): { ok: true; instance: ProviderInstance } | { ok: false; refusal: string };
@@ -77,7 +75,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
   const {
     store, coordinator, handoffs, threadStarters, phoneSecretSubmissions, titleRegenerations,
     directTurnGenerationByThread, actorKey,
-    supportsApprovalMode, threadBusy, broadcast, publicBot, wireBot, wireTask, pageSize, messagePage, checkedModelSelection,
+    threadBusy, broadcast, publicBot, wireBot, wireTask, pageSize, messagePage, checkedModelSelection,
     checkedTaskModelSwitch, threadTitleGate, generateThreadTitle, settleDirectFollowup, clearTurnDigestState,
     revokeInternalCapabilitiesForThread, stagedSkillCleanupsForThread, rejectDeletedThreadSkillStages,
   } = deps;
@@ -178,12 +176,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
         if (!checked.cwd) return json(res, 400, { error: "Choose an existing working folder, or omit cwd to use the bot's default" });
         cwd = checked.cwd;
       }
-      if (body.approvalMode !== undefined && body.approvalMode !== "ask" && body.approvalMode !== "full") {
-        return json(res, 400, { error: "new task approvalMode must be ask or full" });
-      }
-      if (body.approvalMode === "full") {
-        return json(res, 403, { error: "New Full tasks require the operator's dedicated shared-workspace policy" });
-      }
       if (phoneSecretSubmissions.hasBot(bot.id)) {
         return json(res, 409, { error: "this bot is securely saving a credential: try again when it finishes" });
       }
@@ -203,7 +195,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
           return json(res, 200, { bot: publicBot(store.bot(bot.id)!), task: wireTask(task, kept.modelSelection), kept: true });
         }
       }
-      const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, body.approvalMode, undefined, cwd,
+      const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, undefined, cwd,
         startsSideConversation(store, bot.id));
       if (!task) return json(res, 500, { error: "couldn't create that task" });
       if (auth.kind === "session") threadStarters.set(task.threadId, actorKey(auth));
@@ -260,52 +252,21 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
       const current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
-      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "nextTurn", "fallback", "compactIdle"]);
+      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "requireAvailableModel", "pinnedMessageId", "archivedAt", "pinned", "snoozedUntil", "surface", "link", "nextTurn", "fallback", "compactIdle"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
       if (body.updateBotDefault === true && !ownerOrAdmin(auth)) {
         return json(res, 403, { error: "forbidden: this session may change this thread's model, not the bot's default (needs the admin scope)" });
       }
-      for (const key of ["requireAvailableModel", "updateBotDefault", "resetApprovalToAsk", "nextTurn"] as const) {
+      for (const key of ["requireAvailableModel", "updateBotDefault", "nextTurn"] as const) {
         if (body[key] !== undefined && typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be a boolean` });
       }
       if (body.requireAvailableModel === true && body.modelSelection === undefined) return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
       // a pick made while the thread works: it applies from the next message, and the running turn keeps its model
       const nextTurn = body.nextTurn === true;
-      if (nextTurn && (body.modelSelection === undefined || Object.keys(body).some((key) => !["modelSelection", "updateBotDefault", "resetApprovalToAsk", "requireAvailableModel", "nextTurn"].includes(key)))) {
+      if (nextTurn && (body.modelSelection === undefined || Object.keys(body).some((key) => !["modelSelection", "updateBotDefault", "requireAvailableModel", "nextTurn"].includes(key)))) {
         return json(res, 400, { error: "nextTurn is only for a model pick" });
       }
       if (body.updateBotDefault === true && body.modelSelection === undefined) return json(res, 400, { error: "updateBotDefault requires modelSelection" });
-      if (body.resetApprovalToAsk === true && (body.modelSelection === undefined ||
-        (body.approvalMode !== undefined && body.approvalMode !== "ask") || body.autoApprove === true)) {
-        return json(res, 400, { error: "resetApprovalToAsk requires a model selection and cannot be combined with another approval mode" });
-      }
-      if (body.refreshPermissions !== undefined && body.refreshPermissions !== true) {
-        return json(res, 400, { error: "refreshPermissions must be true" });
-      }
-      if (body.refreshPermissions === true) {
-        const extra = Object.keys(body).filter((key) => key !== "refreshPermissions");
-        if (extra.length) return json(res, 400, { error: "refreshPermissions cannot be combined with other thread settings" });
-        const profile = store.bot(m[1])!;
-        if (profile.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
-        const nextMode = approvalModeFor({ ...profile, approvalGrant: undefined });
-        // Custom never travels over the bot-reachable HTTP surface; only the desktop's private channel copies it.
-        if (nextMode === "custom") {
-          return json(res, 403, { error: "Refresh Custom access from the packaged desktop app" });
-        }
-        if (approvalModeFor(current) === "custom") {
-          return json(res, 403, { error: "Leaving Custom approval requires the packaged desktop app" });
-        }
-        if (!supportsApprovalMode(current.modelSelection, nextMode)) {
-          return json(res, 400, { error: "This provider does not support the selected approval level" });
-        }
-        const widensMode = approvalModeWidens(approvalModeFor(current), nextMode);
-        // Full has no TAKO-side guard here; the narrower levels keep this one.
-        if (nextMode !== "full" && widensMode && auth.kind === "loopback" && !DESKTOP_MANAGED && !req.headers.origin && store.bots.some((bot) => bot.busy)) {
-          return json(res, 409, { error: "Change approval mode from the app or a paired device while bots are working." });
-        }
-        const task = store.refreshTaskPermissions(profile.id, m[2])!;
-        return json(res, 200, { task: wireTask(task, store.bot(profile.id)!.modelSelection), bot: publicBot(store.bot(profile.id)!) });
-      }
       const patch: Parameters<typeof store.patchTask>[2] = {};
       if (body.projectId !== undefined) {
         if (body.projectId === null) patch.projectId = undefined;
@@ -370,37 +331,16 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
         }
       }
       if (body.modelSelection !== undefined) {
-        if (current.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
         const checked = checkedModelSelection(body.modelSelection, { selection: current.modelSelection, busy: !nextTurn && threadBusy(current.id, current.threadId) }, body.requireAvailableModel === true);
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
         patch.modelSelection = checked.selection;
       }
-      if (body.approvalMode !== undefined || body.autoApprove !== undefined) {
-        if (body.autoApprove !== undefined && typeof body.autoApprove !== "boolean") return json(res, 400, { error: "autoApprove must be a boolean" });
-        const mode: unknown = body.approvalMode ?? (body.autoApprove ? "auto" : "ask");
-        if (!isApprovalMode(mode)) return json(res, 400, { error: "approvalMode must be ask, edits, auto, full, or custom" });
-        // A thread PATCH cannot manufacture Custom: it needs the trusted desktop transition.
-        if (mode === "custom") return json(res, 403, { error: "Custom access requires trusted desktop confirmation" });
-        if (approvalModeFor(current) === "custom") return json(res, 403, { error: "Leaving Custom approval requires confirmation in the packaged desktop app" });
-        if (!supportsApprovalMode(patch.modelSelection ?? current.modelSelection, mode)) {
-          return json(res, 400, { error: "This provider does not support the selected approval level" });
-        }
-        if (current.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
-        if (mode === "auto" && approvalModeFor(current) !== "auto" && auth.kind === "loopback" && !DESKTOP_MANAGED && !req.headers.origin && store.bots.some((bot) => bot.busy)) {
-          return json(res, 409, { error: "Change approval mode from the app or a paired device while bots are working." });
-        }
-        patch.approvalMode = mode;
-        patch.autoApprove = mode === "auto";
-      }
       if (patch.modelSelection) {
-        const checked = checkedTaskModelSwitch({ ...current,
-          ...(patch.approvalMode ? { approvalMode: patch.approvalMode, autoApprove: patch.autoApprove } : {}),
-        }, patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true, body.requireAvailableModel === true, false, nextTurn);
+        const checked = checkedTaskModelSwitch(current, patch.modelSelection, body.updateBotDefault === true, body.requireAvailableModel === true, nextTurn);
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
       }
       const task = patch.modelSelection
-        ? store.switchTaskModel(m[1], m[2], patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true,
-          { ...patch, modelChosen: true })!
+        ? store.switchTaskModel(m[1], m[2], patch.modelSelection, body.updateBotDefault === true, { ...patch, modelChosen: true })!
         : store.patchTask(m[1], m[2], patch)!;
       return json(res, 200, { task: wireTask(task, store.bot(m[1])!.modelSelection), bot: publicBot(store.bot(m[1])!) });
     }

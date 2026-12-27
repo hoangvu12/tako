@@ -29,7 +29,7 @@ import { Composer } from "./Composer";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
-  color: "purple", notifications: false, unread: false, busy: false, messages: [], approvalMode: "ask",
+  color: "purple", notifications: false, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
 const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };

@@ -18,7 +18,7 @@ const greeting: Message = { id: "g1", role: "bot", kind: "text", at: new Date(20
 const profile = (extra: Partial<Bot> = {}): Bot => ({
   id: "pepper", threadId: "pepper-thread", name: "Pepper", title: "", description: "", soul: "", color: "green",
   notifications: true, unread: false, busy: false, messages: [greeting], activeLeafId: "g1", modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "pepper-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "pepper-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
   ...extra,
 });
 

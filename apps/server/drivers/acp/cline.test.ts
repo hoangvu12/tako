@@ -10,7 +10,6 @@ import { recordEvents, type EventRecorder } from "../../testing/events.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { BUILT_IN_DRIVERS } from "../builtIn.ts";
 import { ClineAgentDriver } from "./cline.ts";
-import { supportsApprovalMode } from "../../../../packages/shared/approval-mode.ts";
 import { assertToolScopeSupported } from "../../../../packages/shared/tool-scope-support.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "../../testing/fake-acp-cli.ts");
@@ -60,7 +59,7 @@ describe("Cline ACP driver", () => {
     vi.stubEnv("CLINE_API_KEY", "cline-fixture-key");
     vi.stubEnv("TAKO_LICENSE_KEY", "operator-fixture-secret");
     const { turnId } = await instance.adapter.sendTurn({
-      threadId: "cline-chat", text: "hello", model: "cline-default", approvalMode: "ask",
+      threadId: "cline-chat", text: "hello", model: "cline-default", approvalMode: "supervised",
       integrations: { agents: { command: "fixture-mcp", args: ["agents"], env: { TOKEN: "turn-fixture-token" } } },
     });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
@@ -182,7 +181,7 @@ describe("Cline ACP driver", () => {
 
   it("does not execute a permission request after the user rejects it", async () => {
     const { instance, recorder } = await create("permission");
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "cline-deny", text: "edit", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "cline-deny", text: "edit", approvalMode: "supervised" });
     const ask = await recorder.until((event) => event.type === "request.opened");
     expect(await instance.adapter.respondToRequest("cline-deny", ask.requestId!, { behavior: "deny" })).toBe("rejected");
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
@@ -190,7 +189,6 @@ describe("Cline ACP driver", () => {
   });
 
   it("keeps ACP permissions under Full access and cannot inherit a native grant on the next Ask turn", async () => {
-    expect(supportsApprovalMode("clineAgent", "full")).toBe(true);
     const { instance, recorder } = await create("permission");
     const first = await instance.adapter.sendTurn({ threadId: "cline-policy", text: "edit", approvalMode: "full" });
     const fullAsk = await recorder.until((event) => event.type === "request.opened" && event.turnId === first.turnId);
@@ -199,7 +197,7 @@ describe("Cline ACP driver", () => {
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === first.turnId);
     const launch = JSON.parse(readFileSync(join(scratch, "launch.json"), "utf8"));
     expect(launch.argv).toContain("false");
-    const second = await instance.adapter.sendTurn({ threadId: "cline-policy", text: "edit again", approvalMode: "ask" });
+    const second = await instance.adapter.sendTurn({ threadId: "cline-policy", text: "edit again", approvalMode: "supervised" });
     const ask = await recorder.until((event) => event.type === "request.opened" && event.turnId === second.turnId);
     await instance.adapter.respondToRequest("cline-policy", ask.requestId!, { behavior: "deny" });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === second.turnId);

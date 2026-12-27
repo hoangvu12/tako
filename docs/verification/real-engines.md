@@ -58,7 +58,7 @@ TAKO_TEST_INSTANCES='{"real":{"driver":"opencodeGo","displayName":"Real","config
 ```
 
 The driver is `opencodeGo`, `codex` or `piAgent`. Make a bot on the instance
-`real`, set its approval level, send a message, read the cards from
+`real`, choose the mode in Settings under Permissions, send a message, read the cards from
 `GET /api/threads/<id>/messages` and answer with `POST /api/threads/<id>/respond`.
 
 Look at the file or folder the step was about, not only at the card: a card can

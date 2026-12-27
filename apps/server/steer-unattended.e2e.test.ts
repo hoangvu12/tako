@@ -118,7 +118,6 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
   it("keeps asking after the turn POSTs into itself with no session", async () => {
     const bot = (await api("GET", "/api/bots?messages=0")).body.bots[0];
     expect((await api("PATCH", `/api/bots/${bot.id}`, {
-      autoApprove: true,
       modelSelection: { instanceId: "claude", model: "claude-fake" },
     })).status).toBe(200);
     const hook = await api("POST", "/api/webhooks", {

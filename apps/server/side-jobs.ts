@@ -6,6 +6,7 @@ import { z } from "zod";
 import { helperModelAllowed } from "../../packages/shared/wire.ts";
 import type { PermissionReview, ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
 import { checkingModel } from "./permissions/checking-model.ts";
+import type { CheckingModelChoice } from "../../packages/shared/permissions.ts";
 import { refusesModel } from "./quick-model-fallback.ts";
 import { fastModelFor } from "./turn-route.ts";
 import type { UsageRow, UsageTrigger } from "./usage-ledger.ts";
@@ -67,6 +68,7 @@ export interface SideJobsDeps {
   /** Small models each engine instance refused, kept across restarts. */
   smallModels: { refused(instanceId: string): ReadonlySet<string>; remember(instanceId: string, model: string): void };
   book: (row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean) => void;
+  alwaysChecksOn?: () => CheckingModelChoice | null;
   log?: (line: string) => void;
 }
 
@@ -176,6 +178,13 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
   return {
     permissionReviewer(botId) {
       const bot = deps.bot(botId);
+      const fixed = deps.alwaysChecksOn?.();
+      const chosen = fixed && deps.instance(fixed.instanceId);
+      const check = chosen?.enabled ? chosen.reviewPermission?.bind(chosen) : undefined;
+      if (bot && fixed && chosen && check) {
+        const onUsage = booking("permission-check", bot, chosen, { kind: "upkeep", botId: bot.id, job: "permission-check" });
+        return { model: fixed.model, review: (review, options) => check(review, { ...options, model: fixed.model, onUsage }) };
+      }
       const own = bot && deps.instance(bot.modelSelection.instanceId);
       const ask = own?.enabled ? own.reviewPermission?.bind(own) : undefined;
       if (!bot || !own || !ask) return null;

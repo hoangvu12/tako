@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
 import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
@@ -213,11 +213,12 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
   beforeAll(async () => {
     scratch = mkdtempSync("/tmp/tako-open-browser-");
     await answerSite();
+    writeFileSync(join(scratch, "second-ai.json"), JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
     linked = await launchLinkedServers(["home", "desk"], {
       env: { XDG_RUNTIME_DIR: scratch, TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_AGENT_DESKTOP_PATH: join(TESTING, "fake-agent-desktop.ts"), ...(engine.kind === "ready" ? { TAKO_AGENT_BROWSER_PATH: engine.binaryPath } : {}) },
       instances: { claude: {
         driver: "claudeAgent", displayName: "Fixture", config: { cli: join(TESTING, "fake-claude-cli.ts") },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish") },
+        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_DIR: scratch, FAKE_CLAUDE_SLOW_FINISH_GATE: join(scratch, "finish"), FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: join(scratch, "second-ai.json") },
       } },
     });
     [home, desk] = linked.servers as [LinkedServer, LinkedServer];
@@ -451,7 +452,8 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
 
   it("presses nothing on the screen while its tab is at a checkout or on its way to one, wherever it saw it last, and looks there without debugging the tab", async () => {
     const bot = await botOnDesk("Van");
-    expect((await api("PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api("PATCH", "config", { permissions: { mode: "auto" } })).status).toBe(200);
+    onTestFinished(async () => { await api("PATCH", "config", { permissions: { mode: "full" } }); });
     const browsing = await startTurn(bot, "Look at the kettle");
     await afterTheYes(bot, browsing.use("open", { url: `${origin}/kettle` }));
     await browsing.end();

@@ -26,7 +26,7 @@ const RUNTIME_ROW: Assignment = {
   origin: { kind: "person", source: "chat", quote: "Ship it" },
   requester: { kind: "person", threadId: "thread" },
   assignee: { botId: "bot", destination: { kind: "standing_thread", threadId: "thread" } },
-  mode: "work", reply: "resume", brief: "Ship it", status: "completed", outcome: "done", level: "ask", levelSource: "own",
+  mode: "work", reply: "resume", brief: "Ship it", status: "completed", outcome: "done", level: "supervised",
   executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, finishedAt: 2_000, result: "Built", version: 1,
 };
 const RUNTIME_LIVE_ROW: Assignment = {

@@ -37,7 +37,7 @@ const HOUR = 3_600_000;
 const NOW = new Date(2026, 9, 4, 12, 0).getTime();
 
 const thread = (threadId: string, title: string, updatedAt: number): Task =>
-  ({ threadId, title, createdAt: 1, updatedAt, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" });
+  ({ threadId, title, createdAt: 1, updatedAt, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } });
 const reply = (id: string, parentId: string | undefined, text: string): Message =>
   ({ id, parentId, role: "bot", kind: "text", text, at: NOW - HOUR });
 const profile = (id: string, name: string, tasks: Task[], extra: Partial<Bot> = {}): Bot => ({

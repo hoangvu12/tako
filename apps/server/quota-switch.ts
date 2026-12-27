@@ -1,7 +1,6 @@
 // Security invariants: only an "answer" may name an engine (a decline, or typed words matching no option, is "Not now"),
 // so a bot's own shell with decline-only service trust can never switch the engine or resend the person's message.
 // A request the job runtime still holds is never sent again: the runtime reruns its root itself.
-import { approvalModeFor, modelSwitchNeedsAsk } from "../../packages/shared/approval-mode.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import { failedReplyReason } from "./failed-reply-reason.ts";
 import { randomUUID } from "node:crypto";
@@ -159,13 +158,12 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     };
   };
 
-  const takeover = async (engine: QuotaSwitchEngine, bot: BotRecord, current: QuotaSwitchEngine | undefined): Promise<ModelSelection | "timed-out" | null> => {
+  const takeover = async (engine: QuotaSwitchEngine, current: QuotaSwitchEngine | undefined): Promise<ModelSelection | "timed-out" | null> => {
     if (!current || limited.has(engine.instanceId)) return null;
     if (recoveryCapabilityError(
       { driverKind: current.driverKind, capabilities: current.adapter.capabilities },
       { driverKind: engine.driverKind, capabilities: engine.adapter.capabilities },
     )) return null;
-    if (modelSwitchNeedsAsk(approvalModeFor(bot), current.driverKind, engine.driverKind)) return null;
     const instance = await described(engine);
     if (!instance) return "timed-out";
     if (!readyToRun(instance)) return null;
@@ -194,13 +192,13 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const before = store.projectBotForTask(botId, threadId);
     const current = before && engines.find((candidate) => candidate.instanceId === before.modelSelection.instanceId);
     if (!engine || !before || !current) return false;
-    const ready = engine.instanceId === current.instanceId ? selection : await takeover(engine, before, current);
+    const ready = engine.instanceId === current.instanceId ? selection : await takeover(engine, current);
     const bot = store.projectBotForTask(botId, threadId);
     if (!ready || ready === "timed-out" || !bot || build.stale || !store.taskByThread(botId, threadId)) return false;
     const checked = deps.gate(bot, selection);
     if (!checked.ok) return false;
     try {
-      store.switchTaskModel(botId, threadId, checked.selection, false, false, deps.reset?.(bot.modelSelection, checked.selection));
+      store.switchTaskModel(botId, threadId, checked.selection, false, deps.reset?.(bot.modelSelection, checked.selection));
     } catch {
       return false;
     }
@@ -273,7 +271,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       if (failedOn) failedOn.add(aiKey(from));
       if (scope === "engine") limited.add(from.instanceId);
       if (scope === "provider") deps.takeover?.holdProvider?.(from);
-      const backups = (enabled() ? deps.takeover?.backups(bot.id, from, scope, approvalModeFor(thread), threadId) ?? [] : [])
+      const backups = (enabled() ? deps.takeover?.backups(bot.id, from, scope, threadId) ?? [] : [])
         .filter((backup) => !failedOn?.has(aiKey(backup)));
       if (failedOn && !backups.length) return null;
       const resetsAt = scope === "signed-out" ? undefined : scope === "provider" ? undefined : flags?.limitResetsAt ?? (RESETS.has(scope) ? limitResetFromWords(cause ?? "") : undefined);
@@ -315,7 +313,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       }
       if (RESETS.has(scope) && store.taskByThread(bot.id, threadId)) {
         const quoted = request.origin?.kind === "user" ? request.origin.request : undefined;
-        const free = enabled() && (deps.limitMode?.(bot.id) ?? "wait") === "ask" ? deps.takeover?.freeSelection?.(from, scope, approvalModeFor(thread)) : null;
+        const free = enabled() && (deps.limitMode?.(bot.id) ?? "wait") === "ask" ? deps.takeover?.freeSelection?.(from, scope) : null;
         if (free && askFirst(threadId, from, free, request, resetsAt)) {
           tell();
           return null;
@@ -399,7 +397,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     if (!before) return false;
     const current = engines.find((candidate) => candidate.instanceId === before.modelSelection.instanceId);
     if (!current) return refuse("this conversation's own AI is no longer configured here, so no other AI can be checked against it: nothing switched. Choose a model for this conversation instead.", closed);
-    const selection = await takeover(engine, before, current);
+    const selection = await takeover(engine, current);
     const card = offer();
     const bot = store.projectBotForTask(botId, threadId);
     if (!card || !bot) return false;
@@ -410,7 +408,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       const checked = deps.gate(bot, selection);
       if (!checked.ok) return refuse(`could not switch to ${chosen.name}: ${checked.error}`);
       try {
-        store.switchTaskModel(botId, threadId, checked.selection, false, false, deps.reset?.(bot.modelSelection, checked.selection));
+        store.switchTaskModel(botId, threadId, checked.selection, false, deps.reset?.(bot.modelSelection, checked.selection));
       } catch {
         return refuse(`could not switch to ${chosen.name}: the model switch could not be saved.`);
       }

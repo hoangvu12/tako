@@ -11,7 +11,7 @@ const bot: BotAnnouncement = {
   id: "bot", threadId: "thread", name: "Fixture", title: "", description: "",
   notifications: true, unread: false, color: "green",
   modelSelection: { instanceId: "fake", model: "m" },
-  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
+  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
 };
 const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
 const requests: Array<{ path: string; body: unknown }> = [];

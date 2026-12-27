@@ -13,9 +13,8 @@ import { newEventId, newId, reviewAsOnePrompt } from "../contracts.ts";
 import { augmentedPath } from "../env-path.ts";
 import { describeSpawnFailure, execCli, killCliTree, spawnCli, type CliOwner } from "../procs.ts";
 import { redactSecretsInText } from "../redact.ts";
-import { answersAlone } from "./permission-command.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { parseProtocolAskQuestions, questionAnswersById, type ProtocolAskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { EffortLevel } from "../../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
@@ -84,11 +83,11 @@ export function museCatalog(result: unknown, preferred?: string): ModelCatalog |
   return { default: preferred ?? listedDefault ?? options[0].id, options };
 }
 
-export function museApprovalMode(mode: ApprovalMode | undefined): "allowAll" | "promptUnmatched" {
+export function museApprovalMode(mode: TurnMode | undefined): "allowAll" | "promptUnmatched" {
   return mode === "full" ? "allowAll" : "promptUnmatched";
 }
 
-export function museServeArgs(mode: ApprovalMode | undefined): string[] {
+export function museServeArgs(mode: TurnMode | undefined): string[] {
   return ["serve", "--trust-workspace", ...(mode === "full" ? ["--disable-sandbox"] : [])];
 }
 
@@ -478,7 +477,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         case "approval/requested": {
           const approval = params as unknown as MuseApproval;
           if (!active || !Array.isArray(approval.availableChoices)) return;
-          if (state.approvalMode === "allowAll" && answersAlone(approval.subject?.command)) {
+          if (state.approvalMode === "allowAll") {
             const choice = museChoice(approval.availableChoices, "allow");
             if (choice) void decide(state, approval, choice).catch(() => {});
             return;

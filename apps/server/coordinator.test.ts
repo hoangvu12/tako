@@ -17,8 +17,7 @@ function fakeHost(): CoordinatorHost {
     changed: vi.fn(),
     names: vi.fn((node: HandoffView) => ({ requester: "Chief", assignee: node.botId })),
     park: vi.fn(),
-    levelOf: vi.fn(() => ({ level: "ask" as const })),
-    chiefOf: vi.fn(() => false),
+    levelOf: vi.fn(() => "supervised" as const),
   };
 }
 
@@ -28,7 +27,7 @@ describe("RuntimeCoordinator", () => {
     try {
       const coordinator = new RuntimeCoordinator({ dataDir: dir, host: fakeHost(), log: () => {} });
       const chief = { botId: "chief", threadId: "chief-chat" };
-      coordinator.beginTurn({ id: "gen-1", address: chief, brief: "Ship it", level: "ask", origin: { kind: "user", request: "Ship it" } });
+      coordinator.beginTurn({ id: "gen-1", address: chief, brief: "Ship it", level: "supervised", origin: { kind: "user", request: "Ship it" } });
       const node = coordinator.enqueue(chief, "gen-1", undefined, { botId: "builder", threadId: "builder-work" }, "Build it");
       expect(node).toMatchObject({ status: "queued", botId: "builder", parentId: "gen-1" });
       const asked = coordinator.enqueue(chief, "gen-1", undefined, { botId: "tester", threadId: "tester-work" },

@@ -34,7 +34,7 @@ async function start() {
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, "..", ".."),
     env: {
-      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), TAKO_WEBHOOK_PORT: String(PORT + 1),
@@ -98,8 +98,9 @@ posixOnly("a replayed respond for a settled card", () => {
     const created = await api("POST", "/api/bots", { name: "Replayed" });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const bot = created.body.bot as { id: string; threadId: string };
-    const patched = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "grok", model: "fake-model" }, approvalMode: "ask" });
+    const patched = await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "grok", model: "fake-model" } });
     expect(patched.status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
 
     const sent = await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it", threadId: bot.threadId });
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);

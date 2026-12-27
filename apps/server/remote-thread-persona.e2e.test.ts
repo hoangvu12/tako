@@ -236,24 +236,21 @@ describe("a bot's thread on another device", () => {
     return { bot, threadId };
   }
 
+  const everywhere = async (mode: string) => {
+    for (const server of [serverA, desktopD]) expect((await fetch(`${server.url}/api/config`, { method: "PATCH", ...json({ permissions: { mode } }) })).status).toBe(200);
+  };
+
   const rows = async (id: string) => ((await (await fetch(`${serverA.url}/api/threads/${id}/messages`)).json()) as { messages: Array<{ card?: { tool: string; requestId: string }; tool?: { name: string; ok: boolean } }> }).messages;
 
-  it("asks before running a command for an Ask bot, whatever the other device's own bots allow", async () => {
-    const { threadId } = await startAs("Careful", { approvalMode: "ask" }, [{ server: "agents", name: "run_command", input: { device: "desktop-d", command: "echo careful" } }]);
+  it("asks before running a command on Supervised", async () => {
+    await everywhere("supervised");
+    const { threadId } = await startAs("Careful", {}, [{ server: "agents", name: "run_command", input: { device: "desktop-d", command: "echo careful" } }]);
     const card = async () => (await rows(threadId)).find((line) => line.card?.tool === "run_command")?.card;
     await expect.poll(card, { timeout: 15_000 }).toBeDefined();
     await fetch(`${serverA.url}/api/threads/${threadId}/respond`, { method: "POST", ...json({ requestId: (await card())!.requestId, behavior: "deny" }) });
     expect(await serverAResult("did not allow")).toContain("desktop-d");
+    await everywhere("full");
   }, 90_000);
-
-  it("runs an Ask bot's thread at Ask on the other device, even when the thread that started it was raised", async () => {
-    const { bot } = await (await fetch(`${desktopD.url}/api/bots`, { method: "POST", ...json({ name: "Steady", settings: { approvalMode: "ask" } }) })).json() as { bot: Bot };
-    const raise = async () => ((await (await fetch(`${desktopD.url}/api/bots/${bot.id}/tasks/${bot.threadId}`, { method: "PATCH", ...json({ approvalMode: "auto" }) })).json()) as { task?: { approvalMode: string } }).task?.approvalMode;
-    await expect.poll(raise, { timeout: 60_000 }).toBe("auto");
-    const started = await fetch(`${desktopD.url}/api/bots/${bot.id}/device-threads`, { method: "POST", ...json({ device: serverA.id, threadId: bot.threadId, message: "Do Steady." }) });
-    const { threadId } = await started.json() as { threadId: string };
-    await expect.poll(async () => (await bots(serverA)).flatMap((one) => one.tasks as Array<{ threadId: string; approvalMode?: string }>).find((task) => task.threadId === threadId)?.approvalMode, { timeout: 30_000 }).toBe("ask");
-  }, 120_000);
 
   it("gives a bot whose computer is Off no computer tools on the other device", async () => {
     const offered = async (name: string) =>

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 
 import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { sendDecline, sendKey, type SendDecline, type SendRow } from "../../../packages/shared/declined-sends.ts";
 import type { CardRuleField, PermissionRules } from "../../../packages/shared/permission-rules.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
+import { READ_ONLY_STEP } from "../ask-first.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { serverLine } from "../server-lines.ts";
 import type { PermissionReviewer } from "../side-jobs.ts";
@@ -15,7 +16,7 @@ export interface DecidingTurn {
   threadId: string;
   generation?: string;
   handoffId?: string;
-  level: ApprovalMode;
+  mode: TurnMode;
   live?(): boolean;
   /** How long the call that carries a card really waits for the person; null when the card waits until it is answered. */
   cardWaitMs?: number | null;
@@ -44,7 +45,7 @@ export interface StepCard {
 }
 
 export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
-export type StepDecision = { outcome: "level decides" } | { outcome: "go"; underRule?: string } | { outcome: "refused"; text: string } | StepCard;
+export type StepDecision = { outcome: "go"; underRule?: string } | { outcome: "refused"; text: string; readOnly?: true } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "personWordsOldestFirst" | "botQuestionTheyConfirmed" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
@@ -63,6 +64,8 @@ export interface DecideDeps {
 
 const DECLINED_STEP = "Tako did not do this: the person already said no to this exact step in this chat. Do not try it again or do the same thing another way; tell them it was not done, unless they ask you for it again.";
 
+const ONLY_LOOKS: ReadonlySet<ActionKind> = new Set<ActionKind>(["look", "browser-move", "computer-move", "message-bot", "found", "bot-card", "call", "app-note", "words"]);
+
 const STOPPED_STEP = "Tako did not do this: the turn was stopped.";
 export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
 const PRESSES: ReadonlySet<ActionKind> = new Set<ActionKind>(["browser-commit", "computer-commit"]);
@@ -78,19 +81,25 @@ function declinedSince(rows: readonly AnsweredRow[], key: string) {
 export function createDecide(deps: DecideDeps) {
   const allowedInTurn = new Map<string, Set<string>>();
 
-  const decide: Decide = async ({ level, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }, step) => {
-    if (level !== "auto") return { outcome: "level decides" };
+  const decide: Decide = async ({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }, step) => {
     const { asks, what } = ACTION_KINDS[step.kind];
-    if (asks === "never") return { outcome: "go" };
-
     const { bot, threadId } = turn;
+    if (asks !== "person") {
+      if (mode === "full") return { outcome: "go" };
+      if (mode === "read-only" && !ONLY_LOOKS.has(step.kind)) {
+        deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision: "auto-denied", source: "read-only-bot" });
+        return { outcome: "refused", text: READ_ONLY_STEP, readOnly: true };
+      }
+      if (asks === "never" || mode === "read-only") return { outcome: "go" };
+    }
+
     const { input, target, account, click } = step, key = keyOf(step);
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, input, placeOf(step)])).digest("hex");
     const allowed = allowedInTurn.get(threadId) ?? new Set<string>();
     allowedInTurn.set(threadId, allowed);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
-    const around = deps.around({ level, ...turn });
+    const around = deps.around({ mode, ...turn });
     const waits = around.startedBy === "person" || cardWaitMs === null ? {} : { waitsUntil: (deps.now ?? Date.now)() + Math.min(cardWaitMs, UNATTENDED_CARD_WAIT_MS) };
     const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => { if (!PRESSES.has(step.kind)) allowed.add(sameStep); } });
     const refuse = (rule: string, text: string): StepDecision => {
@@ -103,7 +112,7 @@ export function createDecide(deps: DecideDeps) {
     if (before === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (before === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
     const drafted = step.kind === "message";
-    if (asks !== "checked" && !drafted) return card();
+    if ((asks !== "checked" && !drafted) || mode !== "auto") return card();
     if (!drafted && allowed.has(sameStep)) return { outcome: "go" };
 
     const rules = deps.rules(), spoken = deps.language(threadId);
@@ -136,8 +145,8 @@ export function createDecide(deps: DecideDeps) {
     return { ...card(serverLine(spoken, "server.approval.unchecked"), { stoppedBy: "unchecked" }), logged: true };
   };
 
-  const declined = ({ level, threadId }: Pick<DecidingTurn, "level" | "threadId">, step: Step): SendDecline | undefined =>
-    level === "auto" ? declinedSince(deps.rows(threadId), keyOf(step)) : undefined;
+  const declined = ({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): SendDecline | undefined =>
+    mode === "auto" || mode === "supervised" ? declinedSince(deps.rows(threadId), keyOf(step)) : undefined;
 
   return { decide, declined, turnEnded: (threadId: string): void => { allowedInTurn.delete(threadId); } };
 }

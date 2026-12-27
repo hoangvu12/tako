@@ -39,7 +39,7 @@ const instances = [{ instanceId: "test", driverKind: "codex", displayName: "Test
 const scout = (messages: Message[], busy: boolean): Bot => ({
   id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
   busy, messages, modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "t", title: "Poem", createdAt: 1, busy, activity: busy ? "working" : "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "t", title: "Poem", createdAt: 1, busy, activity: busy ? "working" : "idle", modelSelection: { instanceId: "test", model: "m" } }],
 });
 const draw = (bot: Bot) => {
   const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances };

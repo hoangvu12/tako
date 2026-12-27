@@ -3,7 +3,6 @@ import { z } from "zod";
 import { ACTION_KINDS, type ActionKind, type BotKind, type PersonKind } from "../../../packages/shared/action-kinds.ts";
 import { CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, configSecrets } from "../../../packages/shared/saved-secrets.ts";
 import type { DoneIn } from "../../../packages/shared/ways-in.ts";
-import { asksToday } from "./asks-today.ts";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -18,8 +17,7 @@ export interface Action {
   queryFields: readonly string[];
   body: ActionBody;
   kind: ActionKind;
-  asksFirst(input: Record<string, unknown>, byKind?: boolean): boolean;
-  asksEvenWithFullAccess: boolean;
+  asksFirst(input: Record<string, unknown>): boolean;
   cannotUndo: string | null;
   answerNeeded: boolean;
   personOnly: { doneIn: DoneIn } | null;
@@ -34,7 +32,6 @@ interface MoreOptions {
   query?: readonly string[];
   body?: ActionBody;
   asksOnlyWhen?: (input: Record<string, unknown>) => boolean;
-  asksEvenWithFullAccess?: true;
   cannotUndo?: string;
   answerNeeded?: true;
   done?: string;
@@ -44,9 +41,8 @@ const KEY_TYPED_BY_PERSON = "A key is typed by the person, in Settings, never se
 
 export function action(id: string, route: `${Method} /api/${string}`, title: string, fields: Record<string, z.ZodType>, options: Options): Action {
   const [method, path] = route.split(" ") as [Method, string];
-  const asks = asksToday({ id, kind: options.kind });
+  const asks = ACTION_KINDS[options.kind].asks !== "never";
   if (options.asksOnlyWhen && !asks) throw new Error(`${id} says when it asks, but its kind never asks`);
-  if (options.asksEvenWithFullAccess && !asks) throw new Error(`${id} asks even with full access, but its kind never asks`);
   if (options.cannotUndo && !asks) throw new Error(`${id} can't be undone, but its kind never asks`);
   const params = Object.fromEntries([...path.matchAll(/:(\w+)/g)].map(([, name]) => [name!, z.string().min(1)]));
   const taken = Object.keys(fields).find((name) => name in params);
@@ -64,8 +60,7 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
     queryFields: method === "GET" ? Object.keys(fields) : options.query ?? [],
     body: options.body ?? "json",
     kind: options.kind,
-    asksFirst: (input, byKind = false) => (byKind ? ACTION_KINDS[options.kind].asks !== "never" : asks) && (options.asksOnlyWhen?.(input) ?? true),
-    asksEvenWithFullAccess: options.asksEvenWithFullAccess ?? false,
+    asksFirst: (input) => asks && (options.asksOnlyWhen?.(input) ?? true),
     cannotUndo: options.cannotUndo ?? null,
     answerNeeded: options.answerNeeded ?? method === "GET",
     personOnly: options.personOnly ? { doneIn: options.personOnly } : null,

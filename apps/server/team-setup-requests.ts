@@ -58,7 +58,6 @@ export function teamSetupRevision(bot: BotRecord, fields?: TeamSetupFields): str
     return createHash("sha256").update(JSON.stringify({
       ...snapshotMatchingOlderRevisions(bot), section: section(bot.section), modelSelection: bot.modelSelection,
       hidden: Boolean(bot.hidden), chiefOfStaff: Boolean(bot.chiefOfStaff), peers: bot.peers,
-      approvalMode: bot.approvalMode, autoApprove: bot.autoApprove, approvalGrant: bot.approvalGrant,
       receipt: bot.lastTeamSetupReceipt?.requestId,
     })).digest("hex");
   }
@@ -166,7 +165,7 @@ export class TeamSetupRequestService {
     const chief = this.chief(request.botId, request);
     if (!this.options.ownsThread(request.botId, request.threadId)) throw new TeamSetupError("The requesting conversation no longer exists", 409);
     const grant = immediate ? this.options.autoApply?.(request.botId, request.threadId) ?? null : null;
-    if (immediate && (!grant || (request.deletion && grant !== "full-access" && !deletionAllowed))) throw new TeamSetupError("This conversation can no longer apply team setup on its own; ask the owner", 409);
+    if (immediate && (request.deletion ? !deletionAllowed && grant !== "full-access" : !grant)) throw new TeamSetupError("This conversation can no longer apply team setup on its own; ask the owner", 409);
     if (confirming && !immediate && !this.options.store.messagesFor(request.threadId).some((message) => message.card?.requestId === request.requestId && !message.card.answered && !message.card.dismissed)) throw new TeamSetupError("This setup card is no longer pending", 409);
     if (confirming && teamSetupRevision(chief, this.requesterScope(request)) !== request.requesterRevision) throw new TeamSetupError("The Chief's settings changed. This setup was cancelled; review a new proposal.", 409);
     const existingTeams = new Set(this.options.teams().map(section));

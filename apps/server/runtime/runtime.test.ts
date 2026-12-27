@@ -65,14 +65,14 @@ function fakeRunner(script: Script = () => undefined): Fake {
 const chief = { botId: "chief", destination: { kind: "standing_thread" as const, threadId: "chief-chat" } };
 const beginReq = (patch: Partial<BeginRequest> = {}): BeginRequest => ({
   origin: { kind: "person", source: "chat", quote: "Ship the CSV export" },
-  requester: { kind: "person", threadId: "chief-chat", chief: true },
+  requester: { kind: "person", threadId: "chief-chat" },
   assignee: chief, brief: "Ship the CSV export", level: "auto", ...patch,
 });
 const toBot = (botId: string, parentId: string, brief = `Build it, ${botId}`, patch: Partial<EnqueueRequest> = {}): EnqueueRequest => ({
   parentId, origin: { kind: "person", source: "chat" },
-  requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat", chief: true },
+  requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" },
   assignee: { botId, destination: { kind: "work_thread", threadId: `${botId}-work` } },
-  brief, levels: { own: "ask", chief: "auto" }, driverKind: "claudeAgent", ...patch,
+  brief, level: "auto", ...patch,
 });
 
 interface World { store: RuntimeStore; runner: Fake; clock: FakeClock; runtime: Runtime; logs: string[]; limits: Partial<Limits> }
@@ -97,7 +97,7 @@ describe("Runtime: one tree, one lane", () => {
     expect(root.status).toBe("running");
     expect(root.executions).toBe(1);
     const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
-    expect(child).toMatchObject({ status: "queued", depth: 1, rootId: root.id, parentId: root.id, level: "auto", levelSource: "chief" });
+    expect(child).toMatchObject({ status: "queued", depth: 1, rootId: root.id, parentId: root.id, level: "auto" });
     expect(w.runtime.liveEdges()).toEqual([{ sourceBotId: "chief", targetBotId: "builder", state: "queued", threadId: "builder-work" }]);
     w.runtime.tick();
     expect(w.runner.runs).toHaveLength(1);
@@ -184,19 +184,6 @@ describe("Runtime: one tree, one lane", () => {
     for (let i = 0; i < 30; i++) expect(w.runtime.enqueue(toBot(`r${i}`, root.id)).ok).toBe(true);
     w.runner.validateAnswer = "No route to that bot";
     expect(w.runtime.enqueue(toBot("ops", root.id))).toEqual({ ok: false, reason: "No route to that bot" });
-  });
-
-  it("lowers a helper above its asker's level to the asker's, and says so in its envelope", () => {
-    const w = world();
-    const root = w.runtime.begin(beginReq({ level: "edits" }));
-    const helper = ok(w.runtime.enqueue(toBot("builder", root.id, "Build it", { levels: { own: "full" } })));
-    expect(helper).toMatchObject({ level: "edits", levelSource: "asker" });
-    const lower = ok(w.runtime.enqueue(toBot("tester", root.id, "Test it", { levels: { own: "ask" } })));
-    expect(lower).toMatchObject({ level: "ask", levelSource: "own" });
-    const noEdits = ok(w.runtime.enqueue(toBot("writer", root.id, "Write it", { levels: { own: "full" }, driverKind: "codex" })));
-    expect(noEdits).toMatchObject({ level: "ask", levelSource: "asker" });
-    w.runtime.tick();
-    expect(w.runner.runs.find(r => r.a.id === helper.id)?.input.envelope).toContain("Your level for this is Edits, lowered to @chief's level: a helper never runs above the turn that asked for it");
   });
 
   it("keeps a queue entry that cannot start waiting, and expires a question nobody answered, never as completed", async () => {
@@ -595,7 +582,7 @@ describe("Runtime: one tree, one lane", () => {
     const root = w.runtime.begin(beginReq({ requester: ext, origin: { kind: "outside", source: "external_runtime" }, reply: "poll" }));
     const a = ok(w.runtime.enqueue(toBot("a", root.id, "Do A", { requester: ext, reply: "poll" })));
     const b = ok(w.runtime.enqueue(toBot("b", root.id, "Do B", { requester: ext, reply: "poll" })));
-    expect([a.origin.kind, b.level, b.levelSource]).toEqual(["outside", "ask", "own"]);
+    expect([a.origin.kind, b.level]).toEqual(["outside", "auto"]);
     expect(w.runtime.outstanding({ runId: "run-1" }).map(x => x.id)).toEqual([root.id]);
     w.runtime.end(root.id, { ok: true, text: "started two" });
     w.runtime.tick(); await flush(); w.runtime.tick();
@@ -1356,7 +1343,7 @@ describe("Runtime: a teammate's question reaches the requester waiting on it", (
 describe("Runtime: at Full access a question is its requester's to answer, and only what the person alone can do waits on them", () => {
   const runsOf = (w: World, id: string) => w.runner.runs.filter(r => r.a.id === id);
   const full = (botId: string, parentId: string, patch: Partial<EnqueueRequest> = {}) =>
-    toBot(botId, parentId, `Build it, ${botId}`, { levels: { own: "full" }, ...patch });
+    toBot(botId, parentId, `Build it, ${botId}`, { level: "full", ...patch });
   const decides: Script = (a, input) => a.assignee.botId === "builder" && !input.changes?.length
     ? { kind: "needs_input", question: "CSV or Excel?", decide: true } : undefined;
 
@@ -1526,7 +1513,7 @@ describe("Runtime: a job and the threads its turns opened", () => {
     const job = ok(w.runtime.enqueue(toBot("builder", root.id, "Print it", { assignee: { botId: "builder", device: "studio", destination: { kind: "work_thread", threadId: "builder-work" } } })));
     for (const change of [{ id: "c1", text: "In blue" }, { id: "c2", text: "In gold" }, { id: "c3", text: "Twice the size", files: [{ stored: "s1.pdf", name: "sizes.pdf" }] }]) w.runtime.change(job.id, change);
     w.runtime.changeTold(job.id, "c1");
-    w.runtime.mirror(job.id, { status: "completed", outcome: "done", threadId: "builder-work", level: "ask", result: "Got it." }, true);
+    w.runtime.mirror(job.id, { status: "completed", outcome: "done", threadId: "builder-work", level: "supervised", result: "Got it." }, true);
 
     expect(w.store.get(job.id)!.result).toBe(`Got it.\n\n(It had ended when "In gold" and "Twice the size" with sizes.pdf reached it. Send that again with this job's id if it still matters.)`);
     w.runtime.end(root.id, { ok: true, text: "Asked." });

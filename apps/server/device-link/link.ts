@@ -161,7 +161,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
     try {
       const input = entry.input.safeParse(await readBody(req, LINK_BODY_MAX));
-      if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
+      if (!input.success) return json(res, 400, { error: `${saved.peers[caller]?.name ?? "The calling device"} and ${selfIdentity().name} run different versions of Tako. Update Tako on both, then try again.` });
       json(res, 200, await entry.handler(input.data, { id: caller, address, ownAddress }));
     } catch (error) {
       const status = error instanceof DeviceLinkError ? error.status : Number(Reflect.get(Object(error), "status")) || 500;

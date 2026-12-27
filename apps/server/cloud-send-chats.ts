@@ -3,7 +3,6 @@ import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
-import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR, saveNamedAttachment } from "./attachments.ts";
@@ -86,14 +85,12 @@ function sentTask(task: TaskRecord): TaskRecord {
   const { busy: _busy, activity: _activity, turnStartedAt: _started, resumeCursors: _cursors, ...kept } = task as TaskRecord & Record<string, unknown>;
   return kept as unknown as TaskRecord;
 }
-/** A conversation's own settings a move carries: its model, approval, snooze and project. Custom approval never leaves the computer that granted it. */
-const BOT_SETTINGS = ["modelSelection", "approvalMode", "autoApprove", "snoozedUntil", "projectId"] as const;
+/** A conversation's own settings a move carries: its model, snooze and project. */
+const BOT_SETTINGS = ["modelSelection", "snoozedUntil", "projectId"] as const;
 export function conversationSettings(store: Pick<ChatStore, "bot">, head: Pick<ChatHead, "bot" | "threadId">): Record<string, unknown> {
   const bot = store.bot(head.bot);
   const task = bot ? taskOf(bot, head.threadId) : null;
-  const out = task ? pick(task, BOT_SETTINGS) : {};
-  if (out.approvalMode === "custom") { delete out.approvalMode; delete out.autoApprove; }
-  return out;
+  return task ? pick(task, BOT_SETTINGS) : {};
 }
 
 async function attachmentSizes(store: ChatStore, dataDir: string, heads: readonly ChatHead[]): Promise<Array<{ name: string; size: number }>> {
@@ -111,27 +108,20 @@ const settingsSchema = z.object({
   v: z.literal(1),
   conversations: z.array(z.object({ threadId: z.string().regex(/^[\w-]{1,200}$/u), settings: z.object({
     modelSelection: z.object({ instanceId: z.string().max(128), model: z.string().max(500) }).passthrough().optional(),
-    approvalMode: z.enum(["ask", "edits", "auto", "full"]).optional(),
-    autoApprove: z.boolean().optional(),
     snoozedUntil: z.number().finite().min(0).optional(),
     projectId: z.string().max(128).optional(),
   }) })).max(500),
 });
 
 export function adoptConversationSettings(store: CloudSendChatsDeps["store"], conversations: z.infer<typeof settingsSchema>["conversations"],
-  allowed: { instance(id: string): boolean; approval(selection: ModelSelection, mode: ApprovalMode): boolean }): number {
+  instanceExists: (id: string) => boolean): number {
   let changed = 0;
   for (const { threadId, settings } of conversations) {
     const bot = botOf(store, threadId);
     const task = bot && store.taskByThread(bot.id, threadId);
     if (!task) continue;
     const patch: TaskPatch = {};
-    if (task.modelSelection === undefined && settings.modelSelection && allowed.instance(settings.modelSelection.instanceId)) patch.modelSelection = settings.modelSelection as ModelSelection;
-    const selection = patch.modelSelection ?? task.modelSelection ?? bot.modelSelection;
-    if (task.approvalMode === undefined && settings.approvalMode && allowed.approval(selection, settings.approvalMode)) {
-      patch.approvalMode = settings.approvalMode;
-      patch.autoApprove = settings.approvalMode === "auto";
-    }
+    if (task.modelSelection === undefined && settings.modelSelection && instanceExists(settings.modelSelection.instanceId)) patch.modelSelection = settings.modelSelection as ModelSelection;
     if (task.snoozedUntil === undefined && settings.snoozedUntil !== undefined) patch.snoozedUntil = settings.snoozedUntil;
     if (task.projectId === undefined && settings.projectId && bot.projects?.some((project) => project.id === settings.projectId)) patch.projectId = settings.projectId;
     if (Object.keys(patch).length && store.patchTask(bot.id, threadId, patch)) changed++;
@@ -157,9 +147,8 @@ export interface CloudSendChatsDeps {
   store: ChatStore & Pick<Store, "patchMessage" | "taskByThread" | "patchTask"> & { bots: BotRecord[] };
   dataDir: string;
   owner?(auth: RequestAuth): boolean;
-  /** A model this server runs, and an approval level it lets a conversation on that model have. */
+  /** A model this server runs. */
   instanceExists?(id: string): boolean;
-  approvalSupported?(selection: ModelSelection, mode: ApprovalMode): boolean;
   bot?: string;
 }
 
@@ -231,8 +220,7 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
     if (!deps.owner?.(auth)) { json(res, 403, { error: "Only the other computer's owner can set its conversations as they were." }); return true; }
     const parsed = settingsSchema.safeParse(await readBody(req, 1024 * 1024));
     if (!parsed.success) { json(res, 400, { error: "send { v: 1, conversations: [{ threadId, settings }] }" }); return true; }
-    json(res, 200, { v: 1, changed: adoptConversationSettings(store, parsed.data.conversations,
-      { instance: (id) => deps.instanceExists?.(id) ?? false, approval: (selection, mode) => deps.approvalSupported?.(selection, mode) ?? false }) });
+    json(res, 200, { v: 1, changed: adoptConversationSettings(store, parsed.data.conversations, (id) => deps.instanceExists?.(id) ?? false) });
     return true;
   }
   if (path === `${PREFIX}/ids` && method === "GET") {

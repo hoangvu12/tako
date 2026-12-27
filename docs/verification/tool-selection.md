@@ -22,7 +22,7 @@ a fake engine, not live-model planning checks.
 The gate checks cover stdio, HTTP and SSE discovery and execution, pagination,
 original names, malformed settings/protocol input, credential-safe errors,
 zero result budgets and source-free packaged helpers. Adapter checks cover
-fresh and resumed policy, approval modes, instance restrictions, unsupported
+fresh and resumed policy, permission modes, instance restrictions, unsupported
 engines and refusal before prompting. An excluded tool must be absent from
 the provider's definitions **and** absent from the fixture's execution log.
 

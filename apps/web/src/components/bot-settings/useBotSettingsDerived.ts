@@ -1,7 +1,5 @@
-import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { stateForBot } from "@/lib/mascot";
 import { useStore, type Bot } from "@/state/store";
-import { approvalModeFor } from "../../../../../packages/shared/approval-mode";
 import { connectorGrantsState, type ConnectorGrantsState } from "@/lib/connector-grants";
 
 export type BotPatch = Partial<
@@ -25,8 +23,7 @@ export type BotPatch = Partial<
     | "avatarZoom"
     | "avatarFocusX"
     | "avatarFocusY"
-    | "autoApprove"
-    | "approvalMode"
+    | "approvals"
     | "limitMode"
     | "threadsUse"
     | "engineSkills"
@@ -59,13 +56,10 @@ export type BotPatch = Partial<
 
 export function useBotSettingsDerived(bot: Bot) {
   const { state, dispatch } = useStore();
-  const { capabilities } = useDesktopCapabilities();
   const patch = (p: BotPatch) => dispatch({ type: "updateBot", botId: bot.id, patch: p });
   const activeState = stateForBot(bot);
   const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
   const engine = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
-  const approvalMode = approvalModeFor(bot);
-  const trustedModesAvailable = Boolean(window.takoDesktop?.approvals && capabilities.host.packaged);
   const canCoordinate = engine?.capabilities?.agentsMcp === true;
   const canUseConnectedApps = engine?.capabilities?.appsMcp === true || engine?.capabilities?.emailMcp === true;
   const connectedAppsEnabled = bot.composio !== false;
@@ -78,8 +72,6 @@ export function useBotSettingsDerived(bot: Bot) {
   return {
     patch,
     engine,
-    approvalMode,
-    trustedModesAvailable,
     canCoordinate,
     canUseConnectedApps,
     connectedAppsEnabled,

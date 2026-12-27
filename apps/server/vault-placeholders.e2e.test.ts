@@ -136,7 +136,7 @@ describe.skipIf(process.platform === "win32")("Vault secrets by placeholder", ()
     bots.hermes = await create("Hermes", "claude", "claude-sonnet-5");
     bots.vega = await create("Vega", "codex", "fake-model");
     bots.orion = await create("Orion", "pi", "ollama-cloud/glm-5.2");
-    bots.rook = await create("Rook", "claude", "claude-sonnet-5", { approvalMode: "full" });
+    bots.rook = await create("Rook", "claude", "claude-sonnet-5");
     const owners = [bots.atlas.id, bots.vega.id, bots.orion.id];
     await until("Home keeps the token", async () => {
       const saved = await api(serverA, "/api/saved-secrets", { body: { label: "GITHUB_TOKEN", bots: owners, value: TOKEN } });

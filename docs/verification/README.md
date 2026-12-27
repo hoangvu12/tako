@@ -67,12 +67,10 @@ Use only mapped, tested commands:
 - [Reviewed Chief team setup and scoped deletion](team-setup.md)
 - [Tako, everyone's helper](tako.md)
 - [Profile proposal and credential-card lifecycle](proposal-cards.md)
-- [Full Access without duplicate approvals](full-access.md)
 - [Gmail draft creation, send approval and revision](gmail-drafts.md)
 - [Purchases and email review](purchases.md)
 - [The second AI on Auto](second-ai.md)
 - [Real engines with a fake model](real-engines.md)
-- [The safety floor: a never-list no grant can allow](safety-floor.md)
 - [Shared VPS ownership, waiting and control boundaries](computer-wait.md)
 - [Chat UI, driven headlessly](chat-ui.md)
 - [Taking control of a bot's computer](take-control.md)
@@ -232,16 +230,14 @@ The [Claude account recipe](claude-account.md) checks sign-out, cancellation and
 retry against an offline Claude CLI confined to a disposable home.
 
 The [provider recovery recipe](provider-recovery.md) verifies real Grok image
-transport and Claude authentication against loopback APIs, plus scoped thread
-approvals and provider safety errors in an isolated desktop UI.
+transport and Claude authentication against loopback APIs.
 
 The [automatic recovery fixture](automatic-recovery.md) checks opt-in, one-shot
 backup model dispatch after proven pre-prompt ACP failures, preserving the
-conversation, approval level and Stop/new-message precedence.
+conversation and Stop/new-message precedence.
 
-The [skill approval lifecycle recipe](skill-approval-lifecycle.md) checks Deny,
-missing staged records and active-thread deletion in two isolated app windows,
-including the surviving conversation and sending again without deleting the bot.
+The [skill approval lifecycle checks](skill-approval-lifecycle.md) cover a
+deleted thread's pending card and the order its events arrive in.
 
 The [Codex account recipe](codex-account.md) checks account switching against an
 offline Codex CLI whose identity is synthetic and whose credential directory is empty.

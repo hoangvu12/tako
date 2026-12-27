@@ -64,10 +64,10 @@ const instance = await createOpenCodeDriver(async () => ({ default:"fixture/fixt
 const recorder = recordEvents(instance.adapter);
 try {
   let resumeCursor: string | undefined;
-  for (const approvalMode of ["full", "ask", "full"] as const) {
+  for (const approvalMode of ["full", "supervised", "full"] as const) {
     readSucceeded = false;
     const {turnId} = await instance.adapter.sendTurn({threadId:"fixture",text:"Read the receipt outside the workspace.",cwd:workspace,model:"fixture/fixture",approvalMode,resumeCursor});
-    if (approvalMode === "ask") {
+    if (approvalMode === "supervised") {
       const opened = await recorder.until(e => e.turnId === turnId && e.type === "request.opened", 30000);
       await instance.adapter.respondToRequest("fixture", opened.requestId!, {behavior:"deny"});
     }

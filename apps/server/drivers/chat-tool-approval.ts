@@ -1,8 +1,5 @@
 import { newId, type RequestOutcome } from "../contracts.ts";
-import { floorBlockForToolCall, type FloorBlock } from "../safety-floor-gate.ts";
 import type { AskQuestion } from "../../../packages/shared/ask-question.ts";
-import type { ChatToolCallView } from "./chat-mcp-tools.ts";
-import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
 interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string; input?: unknown; ownServer?: true }
 type Source = "user" | "timeout" | "system";
@@ -11,12 +8,6 @@ interface Card {
   kind: "permission" | "question";
   ask: Ask;
   finish(source: Source, decision?: { allowed?: boolean; always?: boolean; message?: string }): void;
-}
-
-export function refusal(block: FloorBlock | null, notice: (line: string) => void): string {
-  if (!block) return `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}`;
-  notice(block.line);
-  return block.reason;
 }
 
 export function createChatToolApproval(options: {
@@ -33,10 +24,6 @@ export function createChatToolApproval(options: {
   const covered = (grant?: string): boolean => grant !== undefined && options.granted?.has(grant) === true;
   return {
     covered,
-    floored(call: { full: boolean; threadId: string; botId?: string; shown: ChatToolCallView; summary?: string }): FloorBlock | null {
-      if (!call.shown.ask || !(call.full || covered(call.shown.grant))) return null;
-      return floorBlockForToolCall({ threadId: call.threadId, botId: call.botId, tool: call.shown.title, summary: call.summary, input: call.shown.input });
-    },
     ask(tool: string, summary: string, { grant, ...more }: Omit<Ask, "id" | "tool" | "summary"> = {}): Promise<boolean> {
       if (closed || options.signal.aborted) return Promise.resolve(false);
       if (covered(grant)) return Promise.resolve(true);

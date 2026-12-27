@@ -42,7 +42,7 @@ describe("the Action catalog", () => {
   it("takes no field an entry doesn't name, so an everyday entry can't carry a risky change", () => {
     const pin = findAction("bot.set-pinned")!;
     expect(pin.input.safeParse({ id: "b1", pinned: true }).success).toBe(true);
-    expect(pin.input.safeParse({ id: "b1", pinned: true, approvalMode: "full" }).success).toBe(false);
+    expect(pin.input.safeParse({ id: "b1", pinned: true, approvals: null }).success).toBe(false);
     const features = findAction("config.set-features")!;
     expect(features.input.safeParse({ features: { quickUpdates: true } }).success).toBe(true);
     expect(features.input.safeParse({ features: { quickUpdates: true, browser: true } }).success).toBe(false);

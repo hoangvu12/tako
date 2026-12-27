@@ -17,7 +17,8 @@ import { noteToolBudget } from "../tool-budgets.ts";
 import { assertImageTransport, chatImageBudget, chatToolImages, chatUserContent, imageTransportAllowed, type ChatContentPart } from "./chat-images.ts";
 import { trimBrowserContext } from "./chat-context-trim.ts"; import { engineRefusedImage } from "../turn-images.ts"; import { boundTurnResults } from "./chat-turn-budget.ts";
 import { promptHalves, volatileContextNote, withContextNote } from "./prompt-split.ts";
-import { createChatToolApproval, refusal } from "./chat-tool-approval.ts";
+import { createChatToolApproval } from "./chat-tool-approval.ts";
+import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 import { chatToolBatches } from "./chat-tool-batches.ts";
 import { ChatProtocolError, ChatReasoningDetails, ChatToolCalls, object, type ChatToolCall } from "./openai-chat-protocol.ts";
 import { completionError, httpErrorDetail, refusedToolCall, refusedToolCallFailure, rejectsReasoningReplay, rejectsToolsParameter, RejectedToolCallError, UnsupportedChatToolsError, UnsupportedReasoningReplayError, type ProviderBody } from "./openai-chat-refusals.ts";
@@ -763,9 +764,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 const shown = session.view(call.function.name, args as Record<string, unknown>); title = shown.title;
                 const shownPreview = preview(shown.input);
                 const full = (turn.approvalModeNow?.() ?? turn.approvalMode) === "full";
-                const floored = approval.floored({ full, threadId: turn.threadId, botId: turn.botId, shown, summary: shownPreview });
-                const allowed = !floored && (full || !shown.ask
-                  || await approval.ask(shown.title, shownPreview ?? "This tool has no arguments.", { grant: shown.grant, sendKey: outboundSendKey(call.function.name, args), input: shown.input, ...(shown.ownServer ? { ownServer: true } : {}) }));
+                const allowed = full || !shown.ask
+                  || await approval.ask(shown.title, shownPreview ?? "This tool has no arguments.", { grant: shown.grant, sendKey: outboundSendKey(call.function.name, args), input: shown.input, ...(shown.ownServer ? { ownServer: true } : {}) });
                 abort.signal.throwIfAborted();
                 if (callAbort.signal.aborted) throw new Error("MCP operation cancelled");
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id,
@@ -787,7 +787,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                   }
                 } else {
                   denials.push(shown.title);
-                  result = { ok: false, text: refusal(floored, (message) => emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message })) };
+                  result = { ok: false, text: `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}` };
                 }
               }
             } catch (error) {

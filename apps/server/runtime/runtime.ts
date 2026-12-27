@@ -3,7 +3,6 @@ import { plainComputerFailure } from "../../../packages/shared/computer-unreacha
 
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import { composeEnvelope } from "./envelope.ts";
-import { askerCap, assignmentLevel } from "./level.ts";
 import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
 import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
@@ -16,7 +15,6 @@ export interface RuntimeOptions {
   clock?: Clock;
   /** Merged over DEFAULT_LIMITS. */
   limits?: Partial<Limits>;
-  level?: typeof assignmentLevel;
   log?: (line: string) => void;
 }
 
@@ -49,7 +47,6 @@ export class Runtime {
   private readonly store: RuntimeStore;
   private readonly runner: TurnRunner;
   private readonly clock: Clock;
-  private readonly level: typeof assignmentLevel;
   private readonly log: (line: string) => void;
   private readonly bootAt: number;
   private opened = false;
@@ -67,7 +64,6 @@ export class Runtime {
     this.runner = runner;
     this.clock = options.clock ?? defaultClock;
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
-    this.level = options.level ?? assignmentLevel;
     this.log = options.log ?? (line => console.error("runtime:", line));
     this.bootAt = this.clock.now();
   }
@@ -127,7 +123,7 @@ export class Runtime {
     const root: Assignment = {
       id, rootId: id, depth: 0, origin: req.origin, requester: req.requester, assignee: req.assignee,
       mode: "work", reply: req.reply ?? "resume", brief: clip(req.brief, BRIEF_MAX), status: "running",
-      level: req.level, levelSource: "own", executions: 1, restarts: 0, createdAt: now, startedAt: now, lastActivityAt: now,
+      level: req.level, executions: 1, restarts: 0, createdAt: now, startedAt: now, lastActivityAt: now,
       result: "", version: 1,
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),
     };
@@ -185,17 +181,12 @@ export class Runtime {
     const lineage = parent ? path(this.store, parent) : [];
     const root = lineage[0];
     const target = req.assignee;
-    const chiefLineage = Boolean(req.requester.chief) || lineage.some(a => a.requester.chief === true);
-    const granted = this.level({ own: req.levels.own, chief: req.levels.chief, origin: (root ?? req).origin.kind, chiefLineage,
-      driverKind: req.driverKind });
-    const level = askerCap(granted.level, parent?.level ?? req.requester.level, req.driverKind);
-    const source = level === granted.level ? granted.source : "asker";
     const node: Assignment = {
       id: req.id ?? randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
       origin: root ? root.origin : req.origin, requester: req.requester, assignee: target, mode,
       reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.files ? { files: req.files } : {}), ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
-      status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
+      status: "queued", level: req.level, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
       ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}),
       version: 1,
     };

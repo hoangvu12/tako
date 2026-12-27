@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
 import { isProjectEmoji, Store, type BotRecord, type TaskPatch } from "./store.ts";
@@ -14,86 +13,6 @@ const savedBots = (): BotRecord[] => JSON.parse(readFileSync(join(DATA_DIR, "bot
 describe("independent bot task state", () => {
   // The shared Vitest setup gives this file its own disposable home.
   beforeEach(() => rmSync(DATA_DIR, { recursive: true, force: true }));
-
-  it("applies an explicit bot-wide approval mode without changing history or provider choices", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({}, { seedMessages: false });
-    const other = store.createBot({}, { seedMessages: false });
-    store.patchBot(other.id, { approvalMode: "ask", autoApprove: false });
-    const first = bot.threadId;
-    store.appendMessage(first, { role: "user", kind: "text", text: "Keep this conversation" });
-    const archived = store.createTask(bot.id, "Archived")!;
-    store.patchTask(bot.id, archived.threadId, { archivedAt: Date.now(), modelSelection: { instanceId: "codex", model: "different" } });
-    store.setResumeCursor(bot.id, "codex", "keep-session", archived.threadId);
-    const history = store.messagesFor(first);
-    store.setAllThreadApprovalMode(bot.id, "full");
-    expect(store.tasks(bot.id).every(task => task.approvalMode === "full")).toBe(true);
-    const restarted = new Store(selection);
-    expect(restarted.bot(bot.id)?.approvalMode).toBe("full");
-    expect(restarted.tasks(bot.id).every(task => task.approvalMode === "full")).toBe(true);
-    expect(restarted.taskByThread(bot.id, archived.threadId)).toMatchObject({
-      archivedAt: archived.archivedAt, modelSelection: { instanceId: "codex", model: "different" }, resumeCursors: { codex: "keep-session" },
-    });
-    expect(restarted.messagesFor(first)).toEqual(history);
-    expect(restarted.createTask(bot.id)?.approvalMode).toBe("full");
-    expect(approvalModeFor(restarted.bot(other.id)!)).toBe("ask");
-    restarted.setAllThreadApprovalMode(bot.id, "ask");
-    expect(new Store(selection).tasks(bot.id).every(task => task.approvalMode === "ask")).toBe(true);
-  });
-
-  it("refreshes one thread's permissions from the bot default and leaves the rest", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({}, { seedMessages: false });
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    const first = bot.threadId;
-    store.patchTask(bot.id, first, { approvalMode: "ask", autoApprove: false });
-    const model = store.projectBotForTask(bot.id, first)?.modelSelection;
-    store.appendMessage(first, { role: "user", kind: "text", text: "Keep this conversation" });
-    const history = store.messagesFor(first);
-    const sibling = store.createTask(bot.id, "Sibling", false)!;
-    store.patchBot(bot.id, { approvalMode: "auto", autoApprove: true });
-    expect(store.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    expect(store.projectBotForTask(bot.id, first)?.modelSelection).toEqual(model);
-    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask" });
-
-    const refreshed = store.refreshTaskPermissions(bot.id, first);
-    expect(refreshed).toMatchObject({ approvalMode: "auto", autoApprove: true });
-    expect(store.projectBotForTask(bot.id, first)?.modelSelection).toEqual(model);
-    expect(store.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    expect(store.bot(bot.id)).toMatchObject({ approvalMode: "auto", autoApprove: true });
-    expect(store.messagesFor(first)).toEqual(history);
-    expect(store.refreshTaskPermissions(bot.id, "missing")).toBeNull();
-
-    const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, first)).toMatchObject({ approvalMode: "auto", autoApprove: true });
-    expect(reloaded.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "ask" });
-    expect(reloaded.messagesFor(first)).toEqual(history);
-
-    reloaded.patchBot(bot.id, {
-      approvalMode: "full",
-      approvalGrant: { requestId: "grant-1", mode: "full", phase: "prepared", threadId: first, threadOnly: true, refreshPermissions: true },
-    });
-    expect(approvalModeFor(reloaded.bot(bot.id)!)).toBe("ask");
-    const caughtUp = reloaded.refreshTaskPermissions(bot.id, sibling.threadId);
-    expect(caughtUp).toMatchObject({ approvalMode: "full", autoApprove: false });
-    expect(reloaded.taskByThread(bot.id, first)?.approvalMode).toBe("auto");
-    expect(reloaded.bot(bot.id)?.approvalMode).toBe("full");
-  });
-
-  it("does not partially elevate any thread when saving the all-threads change fails", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({}, { seedMessages: false });
-    store.patchBot(bot.id, { approvalMode: "ask", autoApprove: false });
-    store.createTask(bot.id, "Second thread");
-    const before = JSON.stringify(bot);
-    const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots").mockImplementation(() => { throw new Error("fixture disk full"); });
-    try {
-      expect(() => store.setAllThreadApprovalMode(bot.id, "full")).toThrow("Couldn't save the threads' permissions");
-      expect(JSON.stringify(bot)).toBe(before);
-      const restarted = new Store(selection);
-      expect(restarted.tasks(bot.id).every(task => approvalModeFor(restarted.projectBotForTask(bot.id, task.threadId)!) === "ask")).toBe(true);
-    } finally { save.mockRestore(); }
-  });
 
   it("does not let a hidden routine execution hold the bot unread", () => {
     const store = new Store(selection);
@@ -130,7 +49,7 @@ describe("independent bot task state", () => {
     expect(persisted.tasks!.find((task) => task.threadId === execution.threadId)?.unread).toBe(false);
   });
 
-  it("persists routine execution identity without sharing context or approval settings", () => {
+  it("persists routine execution identity without sharing context", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const first = store.createTask(bot.id, "First run", false)!;
@@ -140,7 +59,7 @@ describe("independent bot task state", () => {
     store.setResumeCursor(bot.id, "claude", "first-session", first.threadId);
     const reloaded = new Store(selection);
     expect(reloaded.taskByThread(bot.id, first.threadId)).toMatchObject({ routineRunId: "run-1", resumeCursors: { claude: "first-session" } });
-    expect(reloaded.taskByThread(bot.id, second.threadId)).toMatchObject({ routineRunId: "run-2", resumeCursors: {}, approvalMode: "full", autoApprove: false });
+    expect(reloaded.taskByThread(bot.id, second.threadId)).toMatchObject({ routineRunId: "run-2", resumeCursors: {} });
     reloaded.patchTask(bot.id, first.threadId, { routineRunId: undefined });
     expect(new Store(selection).taskByThread(bot.id, first.threadId)?.routineRunId).toBeUndefined();
   });
@@ -200,14 +119,12 @@ describe("independent bot task state", () => {
     for (const folder of [first, second, chosen]) expect(readFileSync(join(folder, "result.txt"), "utf8")).toBe("Keep my project");
   });
 
-  it("keeps own models, approvals, cursor, rewind and pin snapshots across navigation, deletion and reload; other threads follow the bot's model", () => {
+  it("keeps own models, cursor, rewind and pin snapshots across navigation, deletion and reload; other threads follow the bot's model", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const first = bot.threadId;
     store.patchTask(bot.id, first, {
       modelSelection: { instanceId: "codex", model: "first", effort: "high" },
-      approvalMode: "auto",
-      autoApprove: true,
       rewound: true,
       pinnedMessageId: "first-pin",
     });
@@ -215,11 +132,9 @@ describe("independent bot task state", () => {
     store.appendMessage(first, { role: "user", kind: "text", text: "First conversation" });
     store.patchBot(bot.id, {
       modelSelection: { instanceId: "claude", model: "second-default" },
-      approvalMode: "ask",
     });
     const second = store.createTask(bot.id)!;
     expect(second).toMatchObject({
-      approvalMode: "ask",
       resumeCursors: {},
     });
     expect(second.modelSelection).toBeUndefined();
@@ -241,7 +156,6 @@ describe("independent bot task state", () => {
     });
     expect(store.projectBotForTask(bot.id, first)).toMatchObject({
       modelSelection: { instanceId: "codex", model: "first", effort: "high" },
-      approvalMode: "auto",
     });
     expect(store.projectBotForTask(bot.id, second.threadId)).toMatchObject({
       modelSelection: selection(),
@@ -253,7 +167,6 @@ describe("independent bot task state", () => {
     const reloaded = new Store(selection);
     expect(reloaded.projectBotForTask(bot.id, second.threadId)).toMatchObject({
       modelSelection: selection(),
-      approvalMode: "ask",
       resumeCursors: { claude: "second-session" },
       pinnedMessageId: "second-pin",
     });
@@ -372,21 +285,6 @@ describe("independent bot task state", () => {
     expect(migrated.messagesFor(second.threadId).at(-1)?.text).toBe("Second conversation");
     expect(savedBots()[0]!.tasks).toHaveLength(2);
     expect(savedBots()[0]!.tasks!.every((task) => task.modelSelection === undefined)).toBe(true);
-  });
-
-  it("revokes elevated task snapshots along with a stale bot elevation grant", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, { approvalMode: "full", autoApprove: true });
-    const task = store.createTask(bot.id)!;
-    expect(approvalModeFor(store.projectBotForTask(bot.id, task.threadId)!)).toBe("full");
-    store.patchBot(bot.id, {
-      approvalGrant: { requestId: "uncommitted", mode: "full", phase: "prepared" },
-    });
-    expect(approvalModeFor(store.projectBotForTask(bot.id, task.threadId)!)).toBe("ask");
-    const reloaded = new Store(selection);
-    expect(reloaded.taskByThread(bot.id, task.threadId)).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    expect(approvalModeFor(reloaded.projectBotForTask(bot.id, task.threadId)!)).toBe("ask");
   });
 
   it("groups threads in folders without changing models or running state", () => {

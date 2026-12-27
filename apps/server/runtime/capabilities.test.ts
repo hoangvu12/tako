@@ -6,25 +6,25 @@ import { describe, expect, it } from "vite-plus/test";
 import { BUILT_IN_DRIVERS } from "../drivers/builtIn.ts";
 import { ENGINE_KINDS, engineCapabilities, replaysTranscriptNatively, type EngineCapabilities } from "./capabilities.ts";
 
-const chat: EngineCapabilities = { resume: false, full: true, edits: false, stepCap: 64, subagents: false };
-const bare: EngineCapabilities = { resume: true, full: true, edits: false, subagents: false };
+const chat: EngineCapabilities = { resume: false, stepCap: 64, subagents: false };
+const bare: EngineCapabilities = { resume: true, subagents: false };
 
 const EXPECTED: Record<string, EngineCapabilities> = {
-  claudeAgent: { resume: true, full: true, edits: true, subagents: false },
-  codex: { resume: true, full: true, edits: false, subagents: false },
+  claudeAgent: bare,
+  codex: bare,
   piAgent: bare,
-  antigravityAgent: { resume: true, full: true, edits: true, subagents: false },
-  grokAgent: { resume: true, full: true, edits: true, subagents: false },
-  geminiAgent: { resume: true, full: true, edits: true, subagents: false },
+  antigravityAgent: bare,
+  grokAgent: bare,
+  geminiAgent: bare,
   kimiAgent: bare,
   droidAgent: bare,
-  cursorAgent: { resume: true, full: true, edits: false, subagents: false },
-  museCode: { resume: true, full: true, edits: false, subagents: false },
-  opencodeGo: { resume: true, full: true, edits: false, subagents: false },
-  qwenAgent: { resume: true, full: true, edits: true, subagents: false },
+  cursorAgent: bare,
+  museCode: bare,
+  opencodeGo: bare,
+  qwenAgent: bare,
   hermesAgent: bare,
   deepseekAgent: bare,
-  clineAgent: { resume: true, full: true, edits: false, subagents: false },
+  clineAgent: bare,
   copilotAgent: bare,
   customAcp: bare,
   "openai-compat": chat,
@@ -52,8 +52,8 @@ describe("engineCapabilities", () => {
     expect(engineCapabilities(kind)).toEqual(expected);
   });
 
-  it("answers conservatively for an unknown or absent engine, Full aside: every engine runs it", () => {
-    const none: EngineCapabilities = { resume: false, full: true, edits: false, subagents: false };
+  it("answers conservatively for an unknown or absent engine", () => {
+    const none: EngineCapabilities = { resume: false, subagents: false };
     expect(engineCapabilities(undefined)).toEqual(none);
     expect(engineCapabilities("someFutureEngine")).toEqual(none);
     expect(engineCapabilities("constructor")).toEqual(none);

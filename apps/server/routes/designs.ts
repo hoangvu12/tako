@@ -3,7 +3,7 @@ import type { Design, DesignSummary } from "../../../packages/shared/design/desi
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
-import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import { refusalOf, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { readChatFile, type ChatFiles } from "../designs/block-media.ts";
 import type { Exporter } from "../designs/export/exporter.ts";
 import { exportForBot, saveForBot } from "../designs/export/for-bots.ts";
@@ -118,7 +118,7 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       if (!design) return refused(404, unknownTo(designId));
       const which = `${JSON.stringify(design.name)}, ${counted(design.screens)}`;
       const asked = await call.ask({ tool: TAKO_ACTION_CARD, kind: "delete-data", subject: "Delete a Design", change: which, identity: design.id });
-      if (asked === "deny") return refused(403, NOT_ALLOWED);
+      if (asked === "deny" || asked === "refused-read-only") return refused(403, refusalOf(asked)!);
       if (!await writer.remove(botId, design.id)) return refused(404, unknownTo(designId));
       decided({ threadId, botId, botName: bot(botId)!.name, tool: "delete_design", summary: `Delete a Design: ${which}`, asked, gone: { kind: "delete-data", title: "Deleted a Design", change: which } });
       return answered({ text: `${JSON.stringify(design.name)} is deleted. Its cards in the chat keep their pictures.` });

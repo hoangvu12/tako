@@ -123,11 +123,14 @@ describe("work a bot hands on brings the person's own words", () => {
 
   it("and a quoted yes approves nothing in the thread that reads it", async () => {
     const bot = await newBot(desktopD, "Cleaner");
-    expect((await api(desktopD, "PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
+    expect((await api(desktopD, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     script(desktopD, bot,
       { key: "clean", match: ["yes, delete it"], steps: [start("Clean up", "Remove the old export.")], reply: "Started." },
       { key: "remove", match: ["Remove the old export."], approve: { tool_name: "Bash", input: { command: "rm -rf old-export" } }, reply: "Removed.", replyIfDenied: "Not removed." });
     await say(bot, "yes, delete it");
+    const startCard = async () => (await rows(desktopD, bot.threadId)).find((row) => row.card?.requestId && !row.card.answered)?.card;
+    await expect.poll(startCard, { timeout: 60_000 }).toBeDefined();
+    await api(desktopD, "POST", `/api/threads/${bot.threadId}/respond`, { requestId: (await startCard())!.requestId, behavior: "allow" });
     const thread = async () => ((await api(desktopD, "GET", "/api/bots?messages=0")).bots as Array<{ id: string; tasks: Array<{ threadId: string; title: string }> }>).find((one) => one.id === bot.id)!.tasks.find((task) => task.title === "Clean up")?.threadId;
     await expect.poll(thread, { timeout: 60_000 }).toBeDefined();
     const threadId = (await thread())!;

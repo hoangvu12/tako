@@ -35,7 +35,7 @@ const bot: Bot = {
   notifications: true, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: "test", model: "profile-default" },
   tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle",
-    modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "ask" }],
+    modelSelection: { instanceId: "test", model: "thread-model" } }],
 };
 
 let host: HTMLDivElement;

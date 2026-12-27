@@ -201,7 +201,7 @@ posixOnly("mid-turn steering e2e", () => {
     );
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
-      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT) },
+      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -963,8 +963,8 @@ posixOnly("mid-turn steering e2e", () => {
     expect(codexInstance.capabilities.queueing).toBe(true);
     await api("PATCH", `/api/bots/${created.id}`, {
       modelSelection: { instanceId: "codexBusy", model: codexInstance.models.default },
-      approvalMode: "ask",
     });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
 
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first codex turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).busy === true, "the codex turn to start");
@@ -993,13 +993,15 @@ posixOnly("mid-turn steering e2e", () => {
     const bot = await getBot(created.id);
     expect(JSON.stringify(bot.messages)).not.toContain("SIGTERM");
     expect(stderr).not.toContain("signal SIGTERM");
+    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
   }, 40_000);
 
   it("the queue steer endpoint pulls a codex queue into the running turn once the engine can steer", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     const instances = (await api("GET", "/api/instances")).body.instances;
     const model = instances.find((i: any) => i.instanceId === "codexRace").models.default;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codexRace", model }, approvalMode: "ask" });
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codexRace", model } });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
 
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first gated turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).busy === true, "the gated turn to start");
@@ -1029,6 +1031,7 @@ posixOnly("mid-turn steering e2e", () => {
     await api("POST", `/api/bots/${created.id}/interrupt`);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the queue-steered turn to settle");
     expect(stderr).not.toContain("signal SIGTERM");
+    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
   }, 40_000);
 
   it("an engine without live steering keeps its queue through the steer endpoint, then drains after Stop", async () => {

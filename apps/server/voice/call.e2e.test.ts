@@ -54,7 +54,7 @@ posixOnly("a call through a voice service", () => {
   const get = async (path: string) => (await request("GET", path)).body;
   const createBot = async (instanceId = "claude", model = "claude-fake"): Promise<Bot> => {
     const { bot } = (await post("/api/bots", {})).body as { bot: Bot };
-    expect((await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId, model }, approvalMode: "ask" })).status).toBe(200);
+    expect((await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId, model } })).status).toBe(200);
     return bot;
   };
   const lines = async (threadId: string): Promise<Line[]> => (await get(`/api/threads/${threadId}/messages`)).messages;
@@ -128,6 +128,7 @@ posixOnly("a call through a voice service", () => {
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { deepgramKey: STAND_IN_KEYS.good },
+      permissions: { mode: "full" },
       features: { llmThreadTitles: false },
       instances: {
         claude: { ...claude, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_DUMP_DIR: prompts } },
@@ -257,15 +258,20 @@ posixOnly("a call through a voice service", () => {
 
   it("approves a request by voice, and the card says it was decided on the call", async () => {
     const bot = await createBot("asks", "fake-model");
-    const { line, page } = await startCall(bot);
-    line.person("run the check", { delegate: "Run the check" });
-    await page.hearsToTheEnd("Yes or no?");
-    line.person("yes", { delegate: "Yes" });
-    const approved = async () => (await lines(bot.threadId)).find((message) => message.card?.requestId && message.card.answered === "allow")?.card;
-    await expect.poll(approved, { timeout: 20_000 }).toMatchObject({ answeredBy: { kind: "loopback", via: "call" } });
-    const { requestId } = (await approved())!;
-    const decision = async () => (await get("/api/decisions")).decisions.find((row: { requestId?: string; decision: string }) => row.requestId === requestId && row.decision === "user-approved");
-    await expect.poll(decision, { timeout: 10_000 }).toMatchObject({ via: "call" });
+    expect((await request("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+    try {
+      const { line, page } = await startCall(bot);
+      line.person("run the check", { delegate: "Run the check" });
+      await page.hearsToTheEnd("Yes or no?");
+      line.person("yes", { delegate: "Yes" });
+      const approved = async () => (await lines(bot.threadId)).find((message) => message.card?.requestId && message.card.answered === "allow")?.card;
+      await expect.poll(approved, { timeout: 20_000 }).toMatchObject({ answeredBy: { kind: "loopback", via: "call" } });
+      const { requestId } = (await approved())!;
+      const decision = async () => (await get("/api/decisions")).decisions.find((row: { requestId?: string; decision: string }) => row.requestId === requestId && row.decision === "user-approved");
+      await expect.poll(decision, { timeout: 10_000 }).toMatchObject({ via: "call" });
+    } finally {
+      await request("PATCH", "/api/config", { permissions: { mode: "full" } });
+    }
   }, 60_000);
 
   it("answers a bot's question by voice, says when an answer could not be used, and takes the next one", async () => {

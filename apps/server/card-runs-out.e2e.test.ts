@@ -22,7 +22,7 @@ async function inTheApp<T>(path: string): Promise<T> {
 }
 
 beforeAll(async () => {
-  fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_DUMP_DIR: dumps, TAKO_OUTBOUND_HOLD_MS: "1500" });
+  fixture = await launchVerificationServer({ ...process.env, TAKO_DEFAULT_PERMISSION_MODE: "auto", FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_DUMP_DIR: dumps, TAKO_OUTBOUND_HOLD_MS: "1500" });
   const made = await runControlTako(["new-bot", "--name", "Scout", "--url", fixture.info.url]) as { bot: { id: string } };
   bot = (await inTheApp<{ bots: Array<typeof bot> }>("/api/bots?messages=0")).bots.find(({ id }) => id === made.bot.id)!;
   await runControlTako(["send", "--bot", bot.id, "--text", "Order the kettle.", "--url", fixture.info.url]);

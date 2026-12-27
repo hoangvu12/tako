@@ -83,7 +83,6 @@ it.each([false, true])("starts independent work immediately and frees the Chief 
     const b = await readChief();
     return !b.busy && b.waitingForTeammates && b.tasks.find((t: any) => t.threadId === f.chief.activeTaskId)?.waitingForTeammates;
   }, { timeout: 30_000 }).toBe(true);
-  await f.api(`/api/bots/${f.chief.id}/tasks/${f.chief.activeTaskId}`, { approvalMode: "ask" }, "PATCH");
   expect(f.nodes().find((n: any) => n.botId === f.lead.id).status).toBe("running");
   writeFileSync(childGate, "complete the fixture teammate");
   await expect.poll(() => f.nodes().find((n: any) => n.botId === f.chief.id)?.status, { timeout: 15_000 }).toBe("completed");
@@ -148,7 +147,6 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a fo
   };
   try {
     await api("PATCH", `/api/bots/${f.chief.id}`, { parkDirectMessages: true });
-    await api("PATCH", `/api/bots/${f.chief.id}/tasks/${threadId}`, { approvalMode: "ask" });
     f.plan[f.lead.id] = { gateFile: gate, reply: "The gated CSV export check passed" };
     f.plan[f.chief.id].failResumed = action === "failed resume";
     f.save();
@@ -168,7 +166,6 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a fo
     expect(waiting.messages.find((message: any) => message.text === "Assigned to Engineering").requestMessageId).toBe(accepted.message.id);
     await expect.poll(() => f.nodes().find((node: any) => node.botId === f.lead.id)?.status, { timeout: 15_000 }).toBe("running");
     const child = f.nodes().find((node: any) => node.botId === f.lead.id);
-    await api("PATCH", `/api/bots/${f.chief.id}/tasks/${threadId}`, { approvalMode: "ask" });
     const target = { threadId, messageId: waiting.messageId, expectedActiveLeafId: waiting.activeLeafId,
       expectedTurnId: waiting.activeTurnId, expectedExecutionId: waiting.executionId };
     if (action === "failed root") {

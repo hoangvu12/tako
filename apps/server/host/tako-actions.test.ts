@@ -7,7 +7,7 @@ import { createSettingsCards } from "./settings-card.ts";
 
 const actingAs = () => ({ kind: "loopback" as const, scopes: ["admin" as const, "client" as const] });
 
-async function run(action: string, input: Record<string, unknown>, { othersWords = false, computerRefusal = null, nameOf = () => undefined, ask = vi.fn(async () => "allow" as const) }: { othersWords?: boolean; computerRefusal?: string | null; nameOf?: (kind: string, id: string) => string | undefined; ask?: TakoActionsContext["ask"] } = {}) {
+async function run(action: string, input: Record<string, unknown>, { computerRefusal = null, nameOf = () => undefined, ask = vi.fn(async () => "allow" as const) }: { computerRefusal?: string | null; nameOf?: (kind: string, id: string) => string | undefined; ask?: TakoActionsContext["ask"] } = {}) {
   const actions = createTakoActions({
     actingAs, ownerOf: (_kind, id, botId) => (id === botId ? undefined : "Nils"),
     device: (id) => ({ id, name: "Desk" }), nameOf, decided: () => {}, showChangedSettings: () => {}, showDeletedBot: () => {}, card: () => undefined, computerSetting: () => undefined, computerRefusal: () => computerRefusal, continueWithComputers: () => false,
@@ -16,7 +16,7 @@ async function run(action: string, input: Record<string, unknown>, { othersWords
   });
   let answer: { status: number; body: { text?: string; error?: string } } | undefined;
   await actions.internal({
-    method: "POST", path: TAKO_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g", othersWords,
+    method: "POST", path: TAKO_ACTION_PATH, res: {} as ServerResponse, bot: { id: "b1", name: "Lead" }, threadId: "t", generation: "g",
     json: (_res, status, body) => { answer = { status, body: body as { text?: string; error?: string } }; },
     readBody: async () => ({ action, input }), ask, withStoredAvatar: async (_auth, input) => input,
   });
@@ -74,7 +74,7 @@ describe("tako_action when someone else's words lead the turn", () => {
     ["bot.create", { name: "Writer", soul: "Be brief." }],
   ])("asks before %s with %j, and changes nothing on a no", async (action, input) => {
     const ask = vi.fn(async () => "deny" as const);
-    expect((await run(action, input, { othersWords: true, ask })).status).toBe(403);
+    expect((await run(action, input, { ask })).status).toBe(403);
     expect(ask).toHaveBeenCalledOnce();
   });
 
@@ -82,7 +82,7 @@ describe("tako_action when someone else's words lead the turn", () => {
     ["bot.set-color", { id: "b2", color: "teal" }],
   ])("runs %s with %j without asking", async (action, input) => {
     const ask = vi.fn(async () => "deny" as const);
-    expect((await run(action, input, { othersWords: true, ask })).status).toBe(200);
+    expect((await run(action, input, { ask })).status).toBe(200);
     expect(ask).not.toHaveBeenCalled();
   });
 

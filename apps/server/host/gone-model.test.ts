@@ -3,7 +3,7 @@ import { Store, type BotRecord } from "../store.ts";
 import { createGoneModel } from "./gone-model.ts";
 
 function fixture(options: { fallback?: { instanceId: string; model: string }[]; settling?: boolean; store?: Store } = {}) {
-  const bot = { id: "b1", name: "Pepper", modelSelection: { instanceId: "gw", model: "gpt-x" }, approvalMode: "ask", ...(options.fallback ? { fallback: options.fallback } : {}) };
+  const bot = { id: "b1", name: "Pepper", modelSelection: { instanceId: "gw", model: "gpt-x" }, ...(options.fallback ? { fallback: options.fallback } : {}) };
   const rows: any[] = [], moved: any[] = [], followed: string[][] = [];
   const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", enabled: true, models: { default: "sonnet", options: [] }, adapter: { capabilities: {} } };
   const gone = createGoneModel({
@@ -56,7 +56,7 @@ describe("a bot whose model is gone from here", () => {
 
 describe("a bot whose added account was removed", () => {
   function accounts(options: { mainSignedIn?: boolean } = {}) {
-    const bot = { id: "b1", name: "Pepper", modelSelection: { instanceId: "claude-0b5c", model: "opus", effort: "high" }, approvalMode: "ask" };
+    const bot = { id: "b1", name: "Pepper", modelSelection: { instanceId: "claude-0b5c", model: "opus", effort: "high" } };
     const rows: any[] = [], moved: any[] = [];
     const engine = (instanceId: string, driverKind: string, models: string[]) => ({ instanceId, driverKind, displayName: instanceId, enabled: true,
       models: { default: models[0], options: models.map((id) => ({ id, label: id })) }, adapter: { capabilities: {} } });

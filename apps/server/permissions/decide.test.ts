@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import "../server-line-packs.ts";
 import { createDecide, type DecideDeps, type Step } from "./decide.ts";
 
+const LOOK: Step = { kind: "look", tool: "read_file", input: {} };
+const PURCHASE: Step = { kind: "buy", tool: "confirm_purchase", input: { total: "$20" } };
+const DELETE_BOT: Step = { kind: "delete-bot", tool: "tako_action", input: { action: "bot.delete", id: "b2" } };
 const COMMAND: Step = { kind: "remote-command", tool: "run_command", input: { command: "rm old.log" }, target: "Laptop" };
 type Row = ReturnType<DecideDeps["rows"]>[number];
 
 type Answer = "allow" | "ask" | { decision: "allow" | "ask"; rule?: string; matchedRule?: string };
 const NOON = Date.UTC(2026, 11, 27, 12);
 
-function onAuto({ answer = async () => "allow", level = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; level?: ApprovalMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
+function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
   const rows: Row[] = [], asked: string[] = [];
   const { decide, turnEnded } = createDecide({
     reviewer: () => ({ model: "fake", review: async (question) => {
@@ -22,7 +25,7 @@ function onAuto({ answer = async () => "allow", level = "auto", limitMs, rules =
     around: () => ({ personWordsOldestFirst: ["Clean up."], startedBy, readOutsideTextSincePersonWrote: false }),
     rows: () => rows, rules: () => rules, now: () => NOON, language: () => undefined, log: () => {}, limitMs,
   });
-  const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", level };
+  const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode };
   return {
     asked, turnEnded,
     step: (step: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, step),
@@ -38,16 +41,36 @@ const keyOf = async (auto: ReturnType<typeof onAuto>, step?: Step) => {
 };
 
 describe("whether a step goes, asks or is refused", () => {
-  it.each(["ask", "edits", "full", "custom"] as const)("leaves everything to the level %s, unchecked", async (level) => {
-    const auto = onAuto({ level });
-    expect(await auto.step()).toEqual({ outcome: "level decides" });
-    expect(auto.asked).toEqual([]);
+  it("lets everything go at Full access, a purchase and a bot deletion included", async () => {
+    const full = onAuto({ mode: "full" });
+    for (const step of [COMMAND, PURCHASE, DELETE_BOT]) expect(await full.step(step)).toEqual({ outcome: "go" });
+    expect(full.asked).toEqual([]);
+  });
+
+  it("asks the person before every change at Supervised, the same one too, and lets a look go", async () => {
+    const supervised = onAuto({ mode: "supervised" });
+    for (const step of [COMMAND, COMMAND, PURCHASE, DELETE_BOT]) expect(await supervised.step(step)).toMatchObject({ outcome: "card" });
+    expect(await supervised.step(LOOK)).toEqual({ outcome: "go" });
+    expect(supervised.asked).toEqual([]);
+  });
+
+  it("refuses a Read-only bot's changes in words it can pass on, and lets it look", async () => {
+    const readOnly = onAuto({ mode: "read-only" });
+    for (const step of [COMMAND, PURCHASE, DELETE_BOT, { kind: "own-memory", tool: "remember", input: {} } satisfies Step]) {
+      expect(await readOnly.step(step)).toMatchObject({ outcome: "refused", text: expect.stringContaining("set to Read-only") });
+    }
+    expect(await readOnly.step(LOOK)).toEqual({ outcome: "go" });
+    expect(readOnly.asked).toEqual([]);
+  });
+
+  it.each(["auto", "full", "supervised", "read-only"] as const)("leaves what only the person can do to a card on %s", async (mode) => {
+    expect(await onAuto({ mode }).step({ kind: "type-secret", tool: "ask_secret", input: {} })).toMatchObject({ outcome: "card" });
   });
 
   it("follows the table before the second AI is asked", async () => {
     const auto = onAuto();
-    expect(await auto.step({ kind: "look", tool: "read_file", input: {} })).toEqual({ outcome: "go" });
-    expect(await auto.step({ kind: "buy", tool: "confirm_purchase", input: {} })).toMatchObject({ outcome: "card" });
+    expect(await auto.step(LOOK)).toEqual({ outcome: "go" });
+    expect(await auto.step(PURCHASE)).toMatchObject({ outcome: "card" });
     expect(auto.asked).toEqual([]);
   });
 

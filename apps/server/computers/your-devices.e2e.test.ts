@@ -18,6 +18,7 @@ import { askMountedComputer } from "../testing/mounted-computer.ts";
 import { agentsEnv, connectMcp } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
 import { openSse } from "../testing/sse.ts";
+import { YOUR_COMPUTER_TOOL } from "../../../packages/shared/your-computer.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
@@ -112,6 +113,11 @@ async function answerSettings(bot: Bot, behavior: "allow" | "deny"): Promise<voi
   await soon(async () => Boolean(await open())).toEqual(true);
   expect((await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: (await open())!.requestId, behavior }, await signInAsPerson(home.url))).status).toBe(200);
 }
+async function allowStep(bot: Bot): Promise<void> {
+  const open = async () => (await threadOf(bot)).find(({ card }) => card?.requestId && card.tool !== YOUR_COMPUTER_TOOL && !card.settingsChange && !card.answered)?.card;
+  await soon(async () => Boolean(await open())).toEqual(true);
+  expect((await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: (await open())!.requestId, behavior: "allow" }, await signInAsPerson(home.url))).status).toBe(200);
+}
 async function scriptedBot(name: string): Promise<Bot> {
   const { bot } = (await api(home, "POST", "bots", { name, greeting: false })).body;
   expect((await api(home, "PATCH", `bots/${bot.id}`, { modelSelection: { instanceId: "scripted", model: "claude-sonnet-5" } })).status).toBe(200);
@@ -154,6 +160,7 @@ const openSessions = () => {
   return used.filter((tool) => tool === "desktop_session_start").length - used.filter((tool) => tool === "desktop_session_end").length;
 };
 beforeEach(async () => {
+  expect((await api(home, "PATCH", "config", { permissions: { mode: "full" } })).status).toBe(200);
   await soon(openSessions).toEqual(0);
   for (const server of linked.servers) for (const file of [askedFile(server), app(server, "told.jsonl")]) rmSync(file, { force: true });
 });
@@ -226,11 +233,13 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it.each(["full", "ask"])("asks for a computer when it has none, and goes on with the request once the person said yes (approval: %s)", async (approvalMode) => {
-    const bot = await scriptedBot(`Off ${approvalMode}`);
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off", approvalMode, applyToAllThreads: true })).status).toBe(200);
+  it.each(["supervised", "full"])("asks for a computer when it has none, and goes on with the request once the person said yes (mode: %s)", async (mode) => {
+    const bot = await scriptedBot(`Off ${mode}`);
+    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
+    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     await askToCall(bot, [{ ...useComputer(bot, null), unless: CONTINUED }, { ...pick("desktop-d"), for: CONTINUED }, { ...click, for: CONTINUED }]);
     await answerSettings(bot, "allow");
+    if (mode === "supervised") await allowStep(bot);
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => answers().length).toEqual(3);
     expect(answers()[0]).toEqual({ text: expect.stringContaining("End this turn now"), failed: false });
@@ -276,9 +285,10 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it.each(["full", "ask"])("stays without a computer after a no, and its request goes on (approval: %s)", async (approvalMode) => {
-    const bot = await scriptedBot(`No ${approvalMode}`);
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off", approvalMode, applyToAllThreads: true })).status).toBe(200);
+  it.each(["supervised", "full"])("stays without a computer after a no, and its request goes on (mode: %s)", async (mode) => {
+    const bot = await scriptedBot(`No ${mode}`);
+    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
+    expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: "off" })).status).toBe(200);
     await askToCall(bot, [useComputer(bot, null), pick("desktop-d")]);
     await answerSettings(bot, "deny");
     await soon(() => answers().length).toEqual(2);
@@ -323,9 +333,9 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
     await endTurn(bot);
   });
 
-  it.each(["ask", "full"])("gets onto no device the person's setting leaves out, and asks nothing for it (approval: %s)", async (approvalMode) => {
-    const bot = await scriptedBot(`Kept ${approvalMode}`), message = "Look around over there", mark = join(scratch, `ran-${approvalMode}`);
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode, applyToAllThreads: true })).status).toBe(200);
+  it.each(["supervised", "full"])("gets onto no device the person's setting leaves out, and asks nothing for it (mode: %s)", async (mode) => {
+    const bot = await scriptedBot(`Kept ${mode}`), message = "Look around over there", mark = join(scratch, `ran-${mode}`);
+    expect((await api(home, "PATCH", "config", { permissions: { mode } })).status).toBe(200);
     const ways = [
       runOn("desktop-d", `echo reached > '${mark}'`),
       { name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Look around", message } },
@@ -349,7 +359,6 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
 
   it("does not start its finished thread on such a device again", async () => {
     const bot = await scriptedBot("Tam");
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     await askToCall(bot, [{ name: "start_thread", server: "agents", input: { device: "desktop-d", title: "Sort the photos", message: "Sort them there" }, for: "Press the button" }]);
     await soon(() => answers().length).toEqual(1);
     const threadId = /\[thread id: ([\w-]+)\]/.exec(answers()[0]!.text)![1]!;
@@ -378,7 +387,6 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
 
   it("runs commands on the computer it lives on whatever the setting, and on the one it is limited to", async () => {
     const bot = await scriptedBot("Quinn");
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     for (const [setting, device] of [["off", "server-a"], [desk.id, "desktop-d"]] as const) {
       await setComputer(bot, setting);
       await askToCall(bot, [runOn(device, "echo reached")]);
@@ -399,7 +407,7 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
       expect((await api(home, "PATCH", "config", { openaiCompat: { key: "synthetic-fixture-key", url: `${provider.origin}/v1`, model: "fixture-model" } })).status).toBe(200);
       const shellOf = async (name: string, setting: string) => {
         const { bot } = (await api(home, "POST", "bots", { name, greeting: false, modelSelection: { instanceId: "openaiCompat", model: "fixture-model" } })).body;
-        expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: setting, approvalMode: "full", applyToAllThreads: true }, person)).status).toBe(200);
+        expect((await api(home, "PATCH", `bots/${bot.id}`, { computer: setting }, person)).status).toBe(200);
         const before = provider.requests.length;
         expect((await api(home, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Check the disk" }, person)).status).toBe(202);
         const answered = () => provider.requests.slice(before).find(({ body }) => body.messages.at(-1).role === "tool")?.body;
@@ -416,7 +424,6 @@ describe("a bot limited to one computer", { timeout: 90_000 }, () => {
 
   it("is held to it in a thread on another device, and to a limit set while that thread works", async () => {
     const { bot } = (await api(home, "POST", "bots", { name: "Ines", greeting: false })).body;
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     await alwaysAllow(bot, desk, home);
     const free = await threadOnDesk(bot, "Work over there before the limit");
     expect((await choose(desk, free.mounted, "desktop-d")).status).toBe(200);
@@ -560,7 +567,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("leaves the last step of a purchase to the person, in a script too", async () => {
     const bot = await botOn(desk, "Lin");
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api(home, "PATCH", "config", { permissions: { mode: "supervised" } })).status).toBe(200);
     const computer = await turn(bot, "Order the kettle on my computer");
     const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
     await answerYourComputer(home.url, bot.threadId);
@@ -577,7 +584,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("takes the last step of a purchase once after the person confirmed it", async () => {
     const bot = await botOn(desk, "Pia");
-    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api(home, "PATCH", "config", { permissions: { mode: "supervised" } })).status).toBe(200);
     const { computer, agents } = await mountedFor(bot, "Order one kettle on my computer");
     const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
     await answerYourComputer(home.url, bot.threadId);

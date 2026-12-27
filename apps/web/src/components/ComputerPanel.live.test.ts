@@ -104,7 +104,7 @@ describe("Computer panel screenshot fallback and live frames", () => {
   it("keeps waiting on live frames when the bot opens a second conversation", async () => {
     const posts = captured.posts;
     flushSync(() => screen({ png: "AGAIN" }));
-    render({ ...bot, tasks: [...bot.tasks!, { threadId: "sibling", title: "Other", createdAt: 2, approvalMode: "ask" }] } as Bot);
+    render({ ...bot, tasks: [...bot.tasks!, { threadId: "sibling", title: "Other", createdAt: 2 }] } as Bot);
     await vi.advanceTimersByTimeAsync(5_000);
     await settle();
     expect(captured.posts).toBe(posts);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
+import { TURN_MODES } from "../../../packages/shared/permissions.ts";
 import type { Coordinator, HandoffView } from "../coordinator.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute, type LinkCaller } from "../device-link/route.ts";
@@ -27,7 +27,7 @@ const jobOpen = linkRoute("bot-job-open", z.object({
   id: z.string().min(1), botId: z.string().min(1), outside: z.boolean(), text: z.string().min(1), title: z.string().optional(), redoOf: z.string().optional(),
   mode: z.enum(["work", "consult", "notify"]), reply: z.enum(["resume", "poll", "none"]), origin: originSchema,
   files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), doneWhen: z.string().optional(), expecting: z.boolean().optional(), outputSchema: z.record(z.string(), z.unknown()).optional(),
-  from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), level: z.enum(APPROVAL_MODES), peers: z.array(z.string()).optional() }),
+  from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), level: z.enum(TURN_MODES), peers: z.array(z.string()).optional() }),
 }), jobState);
 const jobStateOf = linkRoute("bot-job-state", z.object({ id: z.string().min(1) }), jobState);
 const jobChange = linkRoute("bot-job-change", z.object({ id: z.string().min(1), change }), jobState.extend({ taken: z.boolean() }));

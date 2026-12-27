@@ -9,9 +9,9 @@ import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const FAKE_MCP = fileURLToPath(new URL("./testing/fake-mcp-server.ts", import.meta.url));
 
-async function onAsk(run: (f: {
+async function onSupervised(run: (f: {
   api: (method: string, path: string, body?: unknown, expected?: number, token?: string) => Promise<any>;
-  dump: () => any; config: () => any; iris: { id: string; threadId: string }; card: () => Promise<any>; parkOnCard: () => Promise<any>; idle: () => Promise<void>;
+  config: () => any; iris: { id: string; threadId: string }; card: () => Promise<any>; adding: () => Promise<{ shown: any; added: Promise<Response> }>;
 }) => Promise<void>) {
   const scratch = mkdtempSync(join(tmpdir(), "tako-mcp-card-"));
   const gate = join(scratch, "finish");
@@ -29,55 +29,48 @@ async function onAsk(run: (f: {
   const config = () => JSON.parse(readFileSync(join(fixture.info.dataDir, "config.json"), "utf8"));
   try {
     const iris = (await api("POST", "/api/bots", { name: "Iris" }, 201)).bot;
-    await api("PATCH", `/api/bots/${iris.id}`, { approvalMode: "ask" });
-    const card = async () => (await api("GET", `/api/threads/${iris.threadId}/messages`)).messages.find((message: any) => message.card?.mcpRequest);
-    const idle = () => expect.poll(async () => (await api("GET", "/api/bots")).bots.every((bot: any) => !bot.busy), { timeout: 20_000 }).toBe(true);
-    const parkOnCard = async () => {
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    const card = async () => (await api("GET", `/api/threads/${iris.threadId}/messages`)).messages.find((message: any) => message.card?.requestId && message.kind === "options");
+    const adding = async () => {
       await api("POST", `/api/bots/${iris.id}/messages`, { threadId: iris.threadId, text: "Add the notes server", sendId: "mcp-card-e2e-send-0001" }, 202);
       let first: any;
       await expect.poll(() => { first = dump(); return JSON.stringify(first?.prompt ?? "").includes("Add the notes server"); }, { timeout: 20_000 }).toBe(true);
       const token: string = agentsEnv(first.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
-      const added = await api("POST", "/api/internal/mcp-servers", { action: "add", name: "notes", command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_MCP] }, 201, token);
-      expect(added.text).toContain("A card is now visible to the person. End this turn and wait for the decision.");
-      expect(config().mcpServers.notes.enabled).toBe(false);
-      writeFileSync(gate, "");
+      const added = fetch(`${fixture.info.url}/api/internal/mcp-servers`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "add", name: "notes", command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_MCP] }),
+      });
       let shown: any;
-      await expect.poll(async () => { shown = await card(); return shown?.card.title; }, { timeout: 20_000 }).toBe("Turn on notes?");
-      await idle();
-      return shown;
+      await expect.poll(async () => { shown = await card(); return shown?.card.answered; }, { timeout: 20_000 }).toBeUndefined();
+      await expect.poll(async () => { shown = await card(); return Boolean(shown); }, { timeout: 20_000 }).toBe(true);
+      return { shown, added };
     };
-    await run({ api, dump, config, iris, card, parkOnCard, idle });
+    await run({ api, config, iris, card, adding });
   } finally {
+    writeFileSync(gate, "");
     await fixture.close();
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
-it("a bot on Ask adds a server switched off, the person taps Turn on, and the bot resumes with the test result and the server's tools", () => onAsk(async ({ api, dump, config, iris, card, parkOnCard, idle }) => {
-  const shown = await parkOnCard();
-  expect(shown.card).toMatchObject({ options: ["Turn on", "Cancel"], tool: "mcp_server", mcpRequest: { action: "enable", name: "notes" } });
-  expect(shown.card.subtitle).toMatch(/fake-mcp-server\.ts\nRuns on this computer\. Once on, only Iris can use its tools\.$/u);
-  expect(config().mcpServers.notes.bot).toBe(iris.id);
+it("on Supervised a bot's new server waits for the person's yes, and is then on for that bot alone", () => onSupervised(async ({ api, config, iris, card, adding }) => {
+  const { shown, added } = await adding();
+  expect(shown.card).toMatchObject({ title: "Change which tools it may use", options: ["Allow once", "Deny"] });
+  expect(shown.card.subtitle).toContain("name: notes");
+  expect(config().mcpServers?.notes).toBeUndefined();
 
-  const answered = await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "allow" });
-  expect(answered).toMatchObject({ ok: true, alreadySettled: false, result: { state: "applied" } });
-  expect(config().mcpServers.notes.enabled).toBe(true);
-
-  let resumed: any;
-  await expect.poll(() => { resumed = dump(); return JSON.stringify(resumed?.prompt ?? "").includes("Tako app MCP server decision"); }, { timeout: 20_000 }).toBe(true);
-  expect(JSON.stringify(resumed.prompt)).toContain("Test: it started and listed its tools: read_notes.");
-  expect(resumed.mcpConfig.mcpServers.notes, "the resumed turn already has the server").toBeDefined();
-  await expect.poll(async () => (await card()).card.mcpRequest.resumed, { timeout: 20_000 }).toBe(true);
+  await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "allow" });
+  const answer = await added;
+  expect([answer.status, (await answer.json() as { text: string }).text]).toEqual([201, expect.stringContaining("Added MCP server notes and turned it on. Test: it started and listed its tools: read_notes.")]);
+  expect(config().mcpServers.notes).toMatchObject({ enabled: true, bot: iris.id });
   expect((await card()).card.answered).toBe("allow");
-  await idle();
-  expect((await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "allow" })).alreadySettled).toBe(true);
 }), 90_000);
 
-it("Stop closes the open card, and a later Turn on applies nothing", () => onAsk(async ({ api, config, iris, card, parkOnCard }) => {
-  const shown = await parkOnCard();
-  await api("POST", `/api/bots/${iris.id}/interrupt`, { threadId: iris.threadId });
-  await expect.poll(async () => (await card()).card.dismissed, { timeout: 20_000 }).toBe(true);
-  expect((await card()).card.answered).toBe("unavailable");
-  expect((await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "allow" })).alreadySettled).toBe(true);
-  expect(config().mcpServers.notes.enabled).toBe(false);
+it("on Supervised a no leaves the server out", () => onSupervised(async ({ api, config, iris, card, adding }) => {
+  const { shown, added } = await adding();
+  await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "deny" });
+  const answer = await added;
+  expect([answer.status, (await answer.json() as { error: string }).error]).toEqual([403, expect.stringContaining("The person did not allow this, so nothing changed.")]);
+  expect(config().mcpServers?.notes).toBeUndefined();
+  expect((await card()).card.answered).toBe("deny");
 }), 90_000);

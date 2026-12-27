@@ -111,7 +111,7 @@ it("keeps an API engine's prefix stable, sends every earlier turn without a summ
     await api("PATCH", "/api/mcp/servers/orders", { enabled: true });
     const { bot } = await control(["new-bot", "--name", "Shop helper"]);
     await control(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model"]);
-    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["orders"], approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["orders"] });
     const turnStarts: number[] = [], sentAt: number[] = [];
     const send = async (words: string) => {
       turnStarts.push(main.length);

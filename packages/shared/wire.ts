@@ -2,7 +2,7 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
-import type { ApprovalMode } from "./approval-mode.ts";
+import type { BotApprovals } from "./permissions.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CardRuleField } from "./permission-rules.ts";
 import type { TurnDigest } from "./digest.ts";
@@ -172,8 +172,6 @@ export interface WireTask extends TaskCompactionFields {
   /** true: the thread runs on its bot's model and moves with it; false: a
    * person picked this thread's model. Derived at projection, never stored. */
   followsBotModel?: boolean; /** This conversation's own backups, in order; absent: its bot's, empty: No backup. */ fallback?: Array<{ instanceId: string; model: string }>;
-  approvalMode?: ApprovalMode;
-  autoApprove?: boolean;
   unread?: boolean;
   /** The newest message on screen the last time the person read this
    * conversation. The New divider goes after it. */
@@ -324,10 +322,6 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   vpsAlias?: string;
   /** where its tasks run their tools; absent = each task's own folder. Its .claude/settings.json (else the bot folder's) applies in all. */
   cwd?: string;
-  /** Auto mode: the bot approves its own tool permissions. */
-  autoApprove?: boolean;
-  /** Canonical approval level. Missing resolves through autoApprove. */
-  approvalMode?: ApprovalMode;
   /** Speak this bot's replies aloud as they settle, without being asked. */
   speakReplies?: boolean;
   /** How replies are shaped. Absent = "default". */
@@ -371,6 +365,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
    * none. Grants never travel in shareable exports. */
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
+  /** "read-only": this bot looks and changes nothing, whatever the mode in Settings. Absent: it follows that mode. */
+  approvals?: BotApprovals;
   /** Backups for a limited, signed-out or failing AI, in order. Absent: automatic; empty: No backup (patch null: automatic). */
   fallback?: Array<{ instanceId: string; model: string }>;
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and

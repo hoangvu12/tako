@@ -56,7 +56,7 @@ const cli = process.env.TAKO_CLINE_NATIVE_PATH;
         { behavior: JSON.stringify(event).includes("read_notes") ? "allow" : "deny" });
     });
     const { turnId } = await instance.adapter.sendTurn({ threadId: "native-fixture", cwd: home,
-      text: "Read the fixture notes, then say Native Cline fixture completed.", model: "cline-default", approvalMode: "ask",
+      text: "Read the fixture notes, then say Native Cline fixture completed.", model: "cline-default", approvalMode: "supervised",
       integrations: { custom: { fixture: { command: process.execPath,
         args: ["--experimental-strip-types", fileURLToPath(new URL("../../apps/server/testing/fake-mcp-server.ts", import.meta.url))], env: { FAKE_MCP_CALL_FILE: callFile } } } } });
     expect(await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId, 40_000)).toMatchObject({ ok: true });
@@ -112,7 +112,7 @@ const cli = process.env.TAKO_CLINE_NATIVE_PATH;
     instance = await ClineAgentDriver.create({ instanceId: "native-permissions", displayName: "Cline", enabled: true,
       environment: env, config: { cli: cli!, fullAuto: false } });
     const recorder = recordEvents(instance.adapter);
-    let mode: "ask" | "full" = "ask";
+    let mode: "supervised" | "full" = "supervised";
     instance.adapter.onEvent(event => {
       if (event.type !== "request.opened") return;
       permissions.push(mode);
@@ -120,7 +120,7 @@ const cli = process.env.TAKO_CLINE_NATIVE_PATH;
       // recipe permits only a harmless marker in the owned temporary directory.
       void instance!.adapter.respondToRequest("native-permissions", event.requestId, { behavior: mode === "full" ? "allow" : "deny" });
     });
-    for (const [index, policy] of (["ask", "full", "ask"] as const).entries()) {
+    for (const [index, policy] of (["supervised", "full", "supervised"] as const).entries()) {
       mode = policy;
       marker = join(home, `command-${index}.txt`);
       calls = 0;
@@ -133,7 +133,7 @@ const cli = process.env.TAKO_CLINE_NATIVE_PATH;
       expect(existsSync(marker)).toBe(mode === "full");
       if (mode === "full") expect(readFileSync(marker, "utf8")).toBe("fixture");
     }
-    expect(permissions).toEqual(["ask", "full", "ask"]);
+    expect(permissions).toEqual(["supervised", "full", "supervised"]);
     const evidence = join(process.cwd(), ".tako-scratch", "verify-evidence");
     mkdirSync(evidence, { recursive: true });
     writeFileSync(join(evidence, "cline-native-permissions.json"), JSON.stringify({ platform: process.platform,

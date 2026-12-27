@@ -11,6 +11,8 @@ import { HELD_NOTE } from "./auto-approve.ts";
 import { appendDecision } from "./decision-log.ts";
 import type { Attachment } from "./email/attachments.ts";
 import type { EmailCards } from "./email/cards.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
+import { READ_ONLY_STEP } from "./ask-first.ts";
 import type { StepDecision } from "./permissions/decide.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
@@ -83,15 +85,16 @@ type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messag
 type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
-  hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; fullAccess: boolean; active: () => boolean;
+  /** Full access sends at once and a Read-only bot never sends; otherwise a send is checked or waits on its card. */
+  hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; mode: TurnMode; active: () => boolean;
     nonSendingCalls?: number;
     attachments?: Attachment[];
     holdForScriptEnd?: (call: HeldCall) => void;
     step?: { declined?: SendDecline; decide(): Promise<StepDecision> };
     emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
-  /** The "Confirm purchase" card for a purchase the bot makes in its browser; it waits for the person's tap. */
-  confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; active: () => boolean }): Promise<OutboundHoldAnswer>;
+  /** The "Confirm purchase" card for a purchase the bot makes in its browser; it waits for the person's tap, except at Full access, which confirms at once. */
+  confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean }): Promise<OutboundHoldAnswer>;
 }
 
 export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
@@ -151,7 +154,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, mode, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -164,6 +167,11 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "email-alone" });
         return refuseOutbound(EMAIL_ALONE);
       }
+      if (mode === "read-only") {
+        appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "read-only-bot" });
+        return refuseOutbound(READ_ONLY_STEP);
+      }
+      if (mode === "full") return { ok: true };
       if (ask.kind === "purchase") {
         const until = purchasePasses.get(threadId);
         purchasePasses.delete(threadId);
@@ -173,7 +181,6 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         return confirmed ? { ok: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
       const { app, calls, summary } = outboundCard(outboundCalls);
-      if (fullAccess && !declines.includes("needs-new-card")) return { ok: true };
       const decided = step && !holdForScriptEnd ? await step.decide() : undefined;
       if (decided && !active()) return refuseOutbound(TURN_ENDED);
       if (decided?.outcome === "go") return { ok: true, ...(decided.underRule ? { underRule: decided.underRule } : {}) };
@@ -220,7 +227,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     showSendResult(threadId, cardId, result) {
       if (cardId) patchCard(threadId, cardId, { sendResult: result });
     },
-    async confirmPurchase({ bot, threadId, summary, active }) {
+    async confirmPurchase({ bot, threadId, summary, mode, active }) {
+      if (mode === "read-only") return { ok: false, text: READ_ONLY_STEP };
+      if (mode === "full") {
+        purchasePasses.set(threadId, Date.now() + PURCHASE_PASS_MS);
+        return { ok: true };
+      }
       const text = purchaseText(summary);
       const asked = await askOnCard(bot, threadId, CONFIRM_PURCHASE_TOOL, text, active, {
         title: PURCHASE_TITLE, subtitle: text, options: PURCHASE_OPTIONS, purchase: summary, outboundRequest: { tool: CONFIRM_PURCHASE_TOOL, app: null, purchase: true },
@@ -234,10 +246,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
 
 export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string } | { ok: false; text: string; waits?: true };
 
-export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; decide?: () => Promise<StepDecision>; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
+export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; mode: TurnMode; decide?: () => Promise<StepDecision>; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
   const { bot, active, mail, holdForScriptEnd, ...rest } = input;
   if (!bot) return { ok: false, text: "This bot no longer exists." };
-  const answer = await hold.hold({ bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], fullAccess: rest.fullAccess, ...(rest.decide ? { step: { decide: rest.decide } } : {}), emailDetails: async () => mail, active, holdForScriptEnd });
+  const answer = await hold.hold({ bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], mode: rest.mode, ...(rest.decide ? { step: { decide: rest.decide } } : {}), emailDetails: async () => mail, active, holdForScriptEnd });
   if (!answer.ok) return answer;
   return { ok: true, asked: Boolean(answer.approvedCardId), ...(answer.underRule ? { underRule: answer.underRule } : {}) };
 }

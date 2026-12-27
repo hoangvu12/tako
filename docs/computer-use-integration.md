@@ -21,7 +21,7 @@ A server without the app has no screen a bot could use: nobody could see or stop
 
 ## Permission and Stop
 
-- The person is asked once per bot and computer, at every approval level: Deny, Allow for this chat, Always allow. The
+- The person is asked once per bot and computer, in every mode: Deny, Allow for this chat, Always allow. The
   answer is kept on the computer it is about (`computer-use.json` in its data folder), and that computer checks it before
   every call, as the bot's own server does.
 - While a bot uses the PC, the app shows a bar with the bot's name on it. Its Stop button and Esc end the running call and

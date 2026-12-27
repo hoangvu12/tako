@@ -33,7 +33,10 @@ afterAll(async () => {
   await removeTempDir(root);
 }, 60_000);
 
-beforeEach(() => { apps.calls.length = 0; });
+beforeEach(async () => {
+  apps.calls.length = 0;
+  await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } });
+});
 
 async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}, expected = 200): Promise<T> {
   const response = await fetch(`${server.url}${path}`, {
@@ -48,7 +51,7 @@ async function api<T = any>(path: string, init: { method?: string; body?: unknow
 
 async function create(name: string, settings: Record<string, unknown> = {}): Promise<Bot> {
   const { bot } = await api("/api/bots", { body: { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } } }, 201);
-  await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { approvalMode: "ask", composio: true, browserProfile: "guest", ...settings } });
+  await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { composio: true, browserProfile: "guest", ...settings } });
   return { id: bot.id, threadId: bot.threadId };
 }
 
@@ -111,7 +114,8 @@ it("puts a script's only email on the usual card, where the person can still cha
 }, 90_000);
 
 it("sends messages at once where the bot has full access", async () => {
-  const fay = await create("Fay", { approvalMode: "full" });
+  await api("/api/config", { method: "PATCH", body: { permissions: { mode: "full" } } });
+  const fay = await create("Fay");
   const { ok, text } = await script(fay, `for (const words of ["one", "two"]) await tako("run_app_action", { app: "slack", action: "slack_post_message", input: { channel: "C1", text: words } });`);
   expect(ok, text).toBe(true);
   expect(ran()).toEqual([["slack", "slack_post_message", { channel: "C1", text: "one" }], ["slack", "slack_post_message", { channel: "C1", text: "two" }]]);
@@ -127,7 +131,7 @@ it("changes nothing in an app the bot may only read", async () => {
 }, 90_000);
 
 it.skipIf(process.platform === "win32")("works in the bot's browser", async () => {
-  await api("/api/config", { method: "PATCH", body: { features: { browser: true } } });
+  await api("/api/config", { method: "PATCH", body: { features: { browser: true }, permissions: { mode: "full" } } });
   const ida = await create("Ida");
   const { ok, text } = await script(ida, `
     await tako("agent_browser_eval", { script: "document.querySelector('#email').value = 'ida'" });

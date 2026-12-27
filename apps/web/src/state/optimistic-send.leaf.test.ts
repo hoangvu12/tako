@@ -7,7 +7,7 @@ const rows: Message[] = [
 ];
 const bot = (activeLeafId: string | null | undefined): Bot => ({
   id: "bot", threadId: "thread", name: "Nova", title: "", description: "", notifications: true, color: "green", unread: false,
-  busy: false, activity: "idle", modelSelection: { instanceId: "default", model: "m" }, approvalMode: "ask",
+  busy: false, activity: "idle", modelSelection: { instanceId: "default", model: "m" },
   messages: rows, activeLeafId,
 } as Bot);
 const sent = (activeLeafId: string | null | undefined) => {

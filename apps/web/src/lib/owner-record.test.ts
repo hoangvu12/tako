@@ -11,8 +11,8 @@ const listed = {
   id: "scout", threadId: "main", name: "Scout", title: "", unread: false, color: "green",
   modelSelection: { instanceId: "fake", model: "m" }, tasks: [{ threadId: "main", title: "Main", createdAt: 1 }], deviceOffline: false, fromIndex: true,
 } as unknown as BotAnnouncement;
-const record = { ...listed, fromIndex: undefined, description: "Keeps the ledger", notifications: true, approvalMode: "edits", computer: "off", threadId: "elsewhere",
-  tasks: [{ threadId: "main", title: "Main", createdAt: 1, approvalMode: "full" }, { threadId: "other", title: "Other", createdAt: 2 }] };
+const record = { ...listed, fromIndex: undefined, description: "Keeps the ledger", notifications: true, computer: "off", threadId: "elsewhere",
+  tasks: [{ threadId: "main", title: "Main", createdAt: 1 }, { threadId: "other", title: "Other", createdAt: 2 }] };
 
 afterEach(() => { initialState.bots = []; vi.unstubAllGlobals(); });
 
@@ -40,12 +40,12 @@ it("reads a listed bot's settings from its Owner when it opens, and a later Inde
   const { asked, seen, root } = await open(() => new Response(JSON.stringify({ bot: record })));
   expect(asked).toEqual(["/api/bots/scout"]);
   expect(seen.record).toBe("here");
-  expect(seen.state!.bots[0]).toMatchObject({ description: "Keeps the ledger", approvalMode: "edits", computer: "off", threadId: "main" });
-  expect(seen.state!.bots[0]!.tasks).toEqual([{ threadId: "main", title: "Main", createdAt: 1, approvalMode: "full" }]);
+  expect(seen.state!.bots[0]).toMatchObject({ description: "Keeps the ledger", computer: "off", threadId: "main" });
+  expect(seen.state!.bots[0]!.tasks).toEqual([{ threadId: "main", title: "Main", createdAt: 1 }]);
 
   act(() => seen.dispatch!({ type: "botPatched", bot: { ...listed, name: "Ranger", unread: true, tasks: [{ threadId: "main", title: "Plans", createdAt: 1 }] } }));
-  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", unread: true, description: "Keeps the ledger", approvalMode: "edits", computer: "off" });
-  expect(seen.state!.bots[0]!.tasks).toEqual([{ threadId: "main", title: "Plans", createdAt: 1, approvalMode: "full" }]);
+  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", unread: true, description: "Keeps the ledger", computer: "off" });
+  expect(seen.state!.bots[0]!.tasks).toEqual([{ threadId: "main", title: "Plans", createdAt: 1 }]);
   expect(seen.record).toBe("here");
   expect(asked).toHaveLength(1);
   act(() => root.unmount());
@@ -59,7 +59,7 @@ it("keeps the settings on screen while the whole list is read again, and then sh
   await act(async () => seen.dispatch!({ type: "hydrate", bots: [{ ...listed, name: "Ranger", messages: [] }], computerControl: {} }));
   expect(asked).toHaveLength(2);
   expect(seen.record).toBe("here");
-  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", description: "Keeps the ledger", approvalMode: "edits", computer: "off" });
+  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", description: "Keeps the ledger", computer: "off" });
 
   await act(async () => secondAnswer.resolve(new Response(JSON.stringify({ bot: { ...record, name: "Ranger", description: "Counts the stock" } }))));
   await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });

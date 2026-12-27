@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, mascotFaceColorSchema } from "../../../packages/shared/bot-avatar.ts";
 import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
+import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
@@ -57,7 +58,6 @@ export const BOTS: readonly Action[] = [
   action("bot.set-cwd", "PATCH /api/bots/:id", "Set a bot's working folder", { cwd: z.string() }, { kind: "access-setting" }),
   action("bot.set-park-direct-messages", "PATCH /api/bots/:id", "Queue direct messages behind delegated work", { parkDirectMessages: z.boolean() }, { kind: "small-change" }),
   action("bot.set-chief", "PATCH /api/bots/:id", "Make or remove the Chief of Staff", { chiefOfStaff: z.boolean() }, { kind: "access-setting" }),
-  action("bot.set-approval-mode", "PATCH /api/bots/:id", "Set a bot's approval level", { approvalMode: z.string(), applyToAllThreads: z.boolean().optional() }, { kind: "permission-rule" }),
   action("bot.set-computer", "PATCH /api/bots/:id", "Choose the computers a bot may use: null for all, \"off\", or the id of one device or computer", { computer: z.string().nullable() }, { kind: "access-setting" }),
   action("bot.set-vps-alias", "PATCH /api/bots/:id", "Move a bot's cloud desktop to another VPS server", { vpsAlias: z.string() }, { kind: "other-device" }),
   action("bot.set-cloud-backend", "PATCH /api/bots/:id", "Choose a bot's cloud backend", { cloudBackend: z.unknown() }, { kind: "access-setting" }),
@@ -68,6 +68,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-composio", "PATCH /api/bots/:id", "Turn connected apps on or off for a bot", { composio: z.boolean() }, { kind: "access-setting" }),
   action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()).optional(), mcpServersOff: z.array(z.string()).optional() }, { kind: "access-setting" }),
   action("bot.set-tool-scope", "PATCH /api/bots/:id", "Set a bot's tool selection", { toolScope: z.unknown() }, { kind: "access-setting" }),
+  action("bot.set-approvals", "PATCH /api/bots/:id", "Choose whether a bot follows the mode in Settings or is read-only", { approvals: z.enum(BOT_APPROVALS) }, { kind: "permission-choice", personOnly: { place: "bot-approvals" } }),
   action("bot.set-peers", "PATCH /api/bots/:id", "Choose which bots a bot may talk to", { peers: z.unknown().optional(), acknowledgePeerScope: z.boolean().optional() }, { kind: "access-setting" }),
   action("bot.set-reads-other-chats", "PATCH /api/bots/:id", "Let a bot read other chats", { readsOtherChats: z.boolean() }, { kind: "access-setting" }),
   action("device-move.plan", "GET /api/device-moves/:botId/plan", "See what a bot would leave behind if it moved to another device", { deviceId: z.string() }, { kind: "look", otherDevice: true }),

@@ -218,7 +218,7 @@ describe("the sidecar in front of an unmodified harness", () => {
 
     const { body } = await device("GET", "/api/bots");
     const botId = body.bots[0].id;
-    expect((await device("PATCH", `/api/bots/${botId}`, { body: { autoApprove: true } })).status).toBe(403);
+    expect((await device("PATCH", `/api/bots/${botId}`, { body: { approvals: "read-only" } })).status).toBe(403);
   });
 
   it("lets a device answer an approval, and manage its own chats", async () => {
@@ -262,8 +262,7 @@ describe("the sidecar in front of an unmodified harness", () => {
       expect((await device("PATCH", path, { token, body: appearance })).status).toBe(401);
     }
     for (const protectedPatch of [
-      { autoApprove: true },
-      { approvalMode: "full" },
+      { approvals: "read-only" },
       { soul: "not permitted" },
       { computer: "local" },
       { modelSelection: { instanceId: "ghost", model: "other" } },
@@ -282,7 +281,7 @@ describe("the sidecar in front of an unmodified harness", () => {
     const ids = async () => ((await device("GET", "/api/bots")).body.bots as Array<{ id: string }>).map((bot) => bot.id);
     const before = await ids();
     const settings: Array<[string, unknown]> = [
-      ["approvalMode", "full"], ["approvalMode", "ask"], ["chiefOfStaff", true], ["computer", "local"],
+      ["chiefOfStaff", true], ["computer", "local"],
       ["cwd", "/"], ["peers", []], ["mcpServers", ["github"]], ["browserProfile", "guest"],
       ["toolScope", { allow: ["native:*"] }], ["composio", true], ["browser", true],
     ];
@@ -350,10 +349,10 @@ describe("the sidecar in front of an unmodified harness", () => {
     const bot = body.bots[0];
     const refused = await device("PATCH", `/api/bots/${bot.id}`, {
       headers: { "x-tako-companion": "0" },
-      body: { color: "coral", autoApprove: true },
+      body: { color: "coral", approvals: "read-only" },
     });
     expect(refused.status).toBe(403);
-    expect(refused.body.error).toContain("autoApprove");
+    expect(refused.body.error).toContain("approvals");
     const refreshed = await device("GET", "/api/bots");
     expect(refreshed.body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).toEqual(bot);
   });

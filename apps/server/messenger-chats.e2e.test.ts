@@ -41,7 +41,7 @@ async function onTelegram(name: string) {
   const telegram = await startFakeTelegram({ token: TELEGRAM_TOKEN });
   cleanups.push(() => telegram.close());
   const bots = await scriptedBots({ FAKE_CLAUDE_VERSION: "2.1.284", TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TELEGRAM_POLL_SECONDS: "1" });
-  const bot = await bots.bot(bots.servers[0]!, name, "ask");
+  const bot = await bots.bot(bots.servers[0]!, name);
   const connected = await bots.api(bot.server, "PUT", `bots/${bot.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
   expect(connected.status, JSON.stringify(connected.body)).toBe(200);
   telegram.message({ from: OWNER, text: `/start ${connected.body.pairCode}`, entities: [{ type: "bot_command", offset: 0, length: 6 }] });
@@ -95,12 +95,14 @@ it("carries the owner's one chat between the app and Telegram, with late results
   await bots.settled(desk);
   expect(got()).toHaveLength(2);
 
+  await bots.mode(desk.server, "supervised");
   write("write the invitation");
   await soon(() => got()[2]).toEqual(expect.stringContaining("What should the first line say?"));
   write("Dear all, come and see us");
   await soon(() => got().at(-1)).toEqual("Invitation written.");
   const answered = bots.turns().find((turn) => turn.planKey === "question") as unknown as { approval: unknown };
   expect(JSON.stringify(answered.approval)).toContain("Dear all, come and see us");
+  await bots.mode(desk.server, "full");
   const before = got().length;
 
   write("list the museums");

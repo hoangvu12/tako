@@ -20,6 +20,6 @@ export const makeBot = (patch: Partial<Bot> = {}): Bot => ({
   id: "scout", threadId: "thread", name: "Scout", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: "claude", model: "m" },
-  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
+  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
   ...patch,
 }) as unknown as Bot;

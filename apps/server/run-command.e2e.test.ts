@@ -29,8 +29,9 @@ async function api<T>(server: LinkedServer, method: string, path: string, body?:
   return JSON.parse(text) as T;
 }
 
-async function newBot(name: string, approvalMode: "ask" | "auto" | "full"): Promise<{ id: string; threadId: string }> {
-  return (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name, settings: { approvalMode } })).bot;
+async function newBot(name: string, mode: "supervised" | "auto" | "full"): Promise<{ id: string; threadId: string }> {
+  await api(desktopD, "PATCH", "/api/config", { permissions: { mode } });
+  return (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name })).bot;
 }
 
 const rows = async (threadId: string): Promise<Row[]> => (await api<{ messages: Row[] }>(desktopD, "GET", `/api/threads/${threadId}/messages?limit=200`)).messages;
@@ -95,7 +96,7 @@ describe("run_command in a script", () => {
   }
 
   it("runs every command on that Device after one yes, with the script on the card", async () => {
-    const bot = await newBot("Script asks", "ask");
+    const bot = await newBot("Script asks", "supervised");
     const { ok, text } = await runScript(bot, script(["echo heron", "echo osprey"]), "allow");
     expect(ok, text).toBe(true);
     expect(text).toContain("heron");
@@ -104,7 +105,7 @@ describe("run_command in a script", () => {
   }, 120_000);
 
   it("runs none after a no", async () => {
-    const bot = await newBot("Script denied", "ask");
+    const bot = await newBot("Script denied", "supervised");
     const { ok, text } = await runScript(bot, script(["echo heron", "echo osprey"]), "deny");
     expect(ok).toBe(false);
     expect(text).toContain("did not allow running this on server-a");
@@ -163,7 +164,7 @@ describe("run_command on another Device", () => {
   }, 180_000);
 
   it("asks the person first at Ask, showing the Device and the exact command, and runs only once allowed", async () => {
-    const bot = await newBot("Asker", "ask");
+    const bot = await newBot("Asker", "supervised");
     const marker = join(scratch, "allowed.txt");
     const command = windows ? `Set-Content -LiteralPath '${marker}' yes; Write-Output ran` : `echo yes > '${marker}'; echo ran`;
     const answer = (behavior: "allow" | "deny") => async () => {

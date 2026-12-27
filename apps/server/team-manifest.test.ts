@@ -146,8 +146,6 @@ describe("team manifests", () => {
             appearance: { color: "red" },
             id: "bot-1",
             threadId: "thread-1",
-            approvalMode: "full",
-            autoApprove: true,
             chiefOfStaff: true,
             composio: true,
             computer: "off",

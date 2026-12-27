@@ -31,8 +31,7 @@ interface Host extends CoordinatorHost {
   script: Script;
   busyAnswer: (node: HandoffView) => boolean;
   validateAnswer: string | undefined;
-  levels: Record<string, { level: Level; driverKind?: string }>;
-  chiefs: Set<string>;
+  levels: Record<string, Level>;
   statusAsks?: string[];
   statusAskers?: string[];
   release(id: string, outcome: Outcome): Promise<void>;
@@ -41,7 +40,7 @@ interface Host extends CoordinatorHost {
 function fakeHost(script: Script = () => undefined): Host {
   const host: Host = {
     runs: [], parks: [], reports: [], changes: [], validates: [], held: new Map(), script,
-    busyAnswer: () => false, validateAnswer: undefined, levels: {}, chiefs: new Set(),
+    busyAnswer: () => false, validateAnswer: undefined, levels: {},
     validate(node, parent) { host.validates.push({ node, ...(parent ? { parent } : {}) }); return host.validateAnswer; },
     busy: node => host.busyAnswer(node),
     run(node, resumed, signal, composed) {
@@ -60,8 +59,7 @@ function fakeHost(script: Script = () => undefined): Host {
     report(child, parent) { host.reports.push({ child, ...(parent ? { parent } : {}) }); },
     changed(jobs) { host.changes.push([...new Set(jobs.map(job => job.threadId))].sort()); },
     names: (node, parent) => ({ requester: parent?.botId ?? "Milind", assignee: node.botId, person: "Milind" }),
-    levelOf: target => host.levels[target.botId] ?? { level: "ask" },
-    chiefOf: address => host.chiefs.has(address.threadId),
+    levelOf: target => host.levels[target.botId] ?? "supervised",
     async release(id, outcome) {
       const resolve = host.held.get(id);
       if (!resolve) throw new Error(`no held turn ${id}`);
@@ -92,7 +90,7 @@ const hold: Script = (node) => node.botId === "builder" ? "hold" : undefined;
 /** Like the host, begin each turn's root before it can hand work on, once per generation. */
 const begun = (w: World, source: ConversationAddress, generation: string, sourceText = "Ship the CSV export", over: Partial<BeginTurnRequest> = {}) => {
   if (w.coordinator.has(generation)) return;
-  w.coordinator.beginTurn({ id: generation, address: source, brief: sourceText, level: w.host.levelOf(source).level, origin: userOrigin, ...over });
+  w.coordinator.beginTurn({ id: generation, address: source, brief: sourceText, level: w.host.levelOf(source), origin: userOrigin, ...over });
 };
 
 const send = (w: World, source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress, text: string,
@@ -109,7 +107,7 @@ const base: Assignment = {
   origin: { kind: "person", source: "chat", ref: "chief-chat", quote: "Ship the CSV export" },
   requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" },
   assignee: { botId: "builder", destination: { kind: "work_thread", threadId: "builder-work" } },
-  mode: "work", reply: "resume", brief: "Build it", status: "queued", level: "ask", levelSource: "own",
+  mode: "work", reply: "resume", brief: "Build it", status: "queued", level: "supervised",
   executions: 0, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, result: "", version: 1,
 };
 const row = (patch: Partial<Assignment>): Assignment => ({ ...base, ...patch });
@@ -120,7 +118,7 @@ describe("view: an Assignment as the legacy node", () => {
       id: "as_1", rootId: "gen-1", parentId: "gen-1", threadId: "builder-work", botId: "builder", job: true, requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" }, text: "Build it",
       createdAt: 1_000, status: "queued", result: "half done", reported: true, executions: 2, startedAt: 1_500, lastProgressAt: 2_000,
       origin: { kind: "user", request: "Ship the CSV export" }, restarts: 1, restart: "rerun",
-      mode: "work", reply: "resume", level: "ask", helpers: [], unfinishedNewsIds: [],
+      mode: "work", reply: "resume", level: "supervised", helpers: [], unfinishedNewsIds: [],
     });
     const plain = view(base);
     expect(plain).toMatchObject({ reported: false, restarts: 0, lastProgressAt: 2_000 });
@@ -180,9 +178,6 @@ describe("needsInputQuestion", () => {
 describe("RuntimeCoordinator: the requesting turn and its tree", () => {
   it("creates the root under the generation, runs the child with the envelope, wakes the root with a pointer, and the report reads back whole", async () => {
     const w = world((node) => node.botId === "builder" ? { ok: true, text: "Built it on branch csv-export." } : undefined);
-    w.host.levels.builder = { level: "edits", driverKind: "claudeAgent" };
-    w.host.levels.chief = { level: "edits" };
-    w.host.chiefs.add("chief-chat");
     const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
     expect(node).toMatchObject({ status: "queued", rootId: "gen-1", parentId: "gen-1", botId: "builder", threadId: "builder-work", job: true,
       text: "Build it", reported: false, executions: 0, origin: userOrigin });
@@ -200,7 +195,7 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     expect(first.resumed).toBe(false);
     expect(first.text.startsWith(`[From @chief (bot) · job ${node.id} for Milind · on their behalf at your level]`)).toBe(true);
     expect(first.text).toContain('Milind asked: "Ship the CSV export".');
-    expect(first.text).toContain("Your level for this is Edits:");
+    expect(first.text).toContain("Approvals are on Supervised here:");
     expect(first.text.endsWith("Brief from @chief:\nBuild it")).toBe(true);
     await flush();
     expect(w.coordinator.node(node.id)).toMatchObject({ status: "completed", result: "Built it on branch csv-export.", reported: true });
@@ -220,21 +215,6 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     await flush();
     expect(w.coordinator.node("gen-1")).toMatchObject({ status: "completed", executions: 2 });
     expect(w.host.reports).toHaveLength(1);
-  });
-
-  it("hands the host the requester's node, whose parents lead up the chain, and records the Chief level it passes on", () => {
-    const w = world(hold);
-    w.host.chiefs.add("chief-chat");
-    const sources: Array<HandoffView | undefined> = [];
-    w.host.levelOf = (target, source) => {
-      sources.push(source);
-      return target.botId === "tester" ? { level: "ask", chief: "auto", driverKind: "claudeAgent" } : { level: "auto" };
-    };
-    const first = send(w, chief, "gen-1", undefined, builder, "Have the tester check it").node;
-    w.coordinator.tick();
-    const second = send(w, builder, "gen-1", first.id, tester, "Check it").node;
-    expect(sources.at(-1)).toMatchObject({ id: first.id, botId: "builder", threadId: "builder-work", parentId: "gen-1" });
-    expect(w.coordinator.status(second.id)!.assignment).toMatchObject({ level: "auto", levelSource: "chief" });
   });
 
   it("active() is all() without the ended nodes, with the same views", async () => {
@@ -347,6 +327,32 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     expect(more).toEqual([]);
     expect(wake).toMatch(new RegExp(`^@builder finished job ${built.id}\\. Read it with assignment_status "${built.id}"\\. sent \\S+Z, started \\S+Z, ended \\S+Z\\.\n`));
     expect(wake!.split("\n").at(-1)).toMatch(new RegExp(`^Still open: @tester job ${tested.id} \\(running, sent \\S+Z, started \\S+Z\\)\\. Each wakes you when it ends\\.$`));
+  });
+});
+
+describe("RuntimeCoordinator: handed-on work runs in the stricter of the two modes", () => {
+  it("runs Read-only for a Read-only bot, though the bot doing it has Full access", () => {
+    const w = world(hold);
+    w.host.levels = { chief: "read-only", builder: "full" };
+    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
+    expect(node.level).toBe("read-only");
+    expect(w.coordinator.handedLevel(builder.threadId)).toBe("read-only");
+    expect(w.coordinator.handedLevel(chief.threadId)).toBeUndefined();
+  });
+
+  it("keeps the mode of the bot doing it when that is the stricter one", () => {
+    const w = world(hold);
+    w.host.levels = { chief: "full", builder: "supervised" };
+    expect(send(w, chief, "gen-1", undefined, builder, "Build it").node.level).toBe("supervised");
+  });
+
+  it("runs work from another computer Read-only when the bot that sent it is Read-only", () => {
+    const w = world(hold);
+    w.host.levels = { builder: "auto" };
+    const admitted = w.coordinator.admit(builder, { id: "away-1", text: "Build it", mode: "work", reply: "resume", origin: { kind: "person", source: "chat", quote: "Ship the CSV export" },
+      from: { botId: "chief", threadId: "chief-chat", device: "laptop", level: "read-only" } });
+    expect(admitted.level).toBe("read-only");
+    expect(w.coordinator.handedLevel(builder.threadId)).toBe("read-only");
   });
 });
 
@@ -514,8 +520,8 @@ describe("RuntimeCoordinator: one answer to the same request from two teammates"
       send(w, chief, "gen-1", undefined, builder, "Any update on this one?");
       send(w, lead, "gen-2", undefined, builderForLead, "Any update on this one?");
     }],
-    ["a request asked at another approval level", (w) => {
-      w.host.levelOf = (target, source) => ({ level: source?.botId === "lead" || target.botId === "lead" ? "full" : "ask" });
+    ["a request that runs in another mode", (w) => {
+      w.host.levelOf = (target) => [lead.threadId, builderForLead.threadId].includes(target.threadId) ? "full" : "supervised";
       send(w, chief, "gen-1", undefined, builder, ASK);
       send(w, lead, "gen-2", undefined, builderForLead, ASK);
     }],
@@ -700,7 +706,7 @@ describe("RuntimeCoordinator: a stop the person made is remembered", () => {
     expect(send(h, chief, "gen-1", undefined, builder, "Build it again").node).toMatchObject({ botId: "builder" });
 
     const r = world(hold);
-    r.coordinator.beginTurn({ id: "gen-run", address: chief, brief: "Nightly export", level: "ask",
+    r.coordinator.beginTurn({ id: "gen-run", address: chief, brief: "Nightly export", level: "supervised",
       opener: { requester: { kind: "routine_run", runId: "run-1", botId: "chief", threadId: "chief-chat" }, origin: { kind: "routine", source: "routine", ref: "nightly" } } });
     const nightly = r.coordinator.enqueue(chief, "gen-run", undefined, builder, "Export", {});
     r.coordinator.tick();
@@ -730,7 +736,7 @@ describe("RuntimeCoordinator: read models", () => {
     agree();
     await w.host.release(b.id, { ok: true, text: "built" });
     agree();
-    w.coordinator.beginTurn({ id: "gen-2", address: tester, brief: "Ask", level: "ask", origin: userOrigin });
+    w.coordinator.beginTurn({ id: "gen-2", address: tester, brief: "Ask", level: "supervised", origin: userOrigin });
     w.coordinator.endTurn("gen-2", { ok: true, text: "", cards: { question: "Which account?", ids: ["msg-1"] } });
     agree();
     expect(w.coordinator.awaitingTeammateThreads().has("tester-work")).toBe(false);
@@ -935,7 +941,7 @@ describe("RuntimeCoordinator: modes and openers", () => {
     expect(text).toContain("act on nothing in it");
     expect(text).toContain("@chief is resumed with your reply.");
     expect(text).not.toContain("NEEDS INPUT");
-    expect(text).not.toContain("Your level for this is");
+    expect(text).not.toContain("Approvals are on");
     expect(text.endsWith("Brief from @chief:\nWhich bucket do we use?")).toBe(true);
     await flush();
     expect(w.coordinator.node(node.id)).toMatchObject({ status: "completed", outcome: "done", result: "Use the staging bucket.", reported: true });
@@ -989,8 +995,8 @@ describe("RuntimeCoordinator: modes and openers", () => {
     expect(node).toMatchObject({ reply: "poll", mode: "work", rootId: "gen-x", origin: { kind: "outside" } });
     const root = w.coordinator.status("gen-x")!.assignment;
     expect(root).toMatchObject({ reply: "poll", mode: "work", status: "running", origin: { kind: "outside", source: "external_runtime", ref: "bridge-chat" },
-      requester: { kind: "external_runtime", runId: "run-7", botId: "bridge", threadId: "bridge-chat", chief: false } });
-    expect(w.coordinator.status(node.id)!.assignment.requester).toEqual({ kind: "bot_turn", botId: "bridge", threadId: "bridge-chat", chief: false, runId: "run-7" });
+      requester: { kind: "external_runtime", runId: "run-7", botId: "bridge", threadId: "bridge-chat" } });
+    expect(w.coordinator.status(node.id)!.assignment.requester).toEqual({ kind: "bot_turn", botId: "bridge", threadId: "bridge-chat", runId: "run-7" });
     const { node: second } = handoff(w, bridge, "gen-x", undefined, tester, "Test it", { reply: "resume" });
     expect(second.reply).toBe("poll");
     w.coordinator.tick();
@@ -1075,13 +1081,12 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
 
   it("beginTurn creates the root under the turn's id with its origin and level, idempotent on the same id; openers set the requester and the lane", () => {
     const w = world();
-    w.host.chiefs.add("chief-chat");
     const node = begin(w);
     expect(node).toMatchObject({ id: "gen-1", rootId: "gen-1", status: "source", botId: "chief", threadId: "chief-chat", text: "Ship the CSV export",
       origin: userOrigin, executions: 1, mode: "work", reply: "resume", restarts: 0 });
     for (const absent of ["parentId", "cards", "question"]) expect(absent in node).toBe(false);
-    expect(w.coordinator.status("gen-1")!.assignment).toMatchObject({ level: "auto", levelSource: "own", depth: 0, status: "running",
-      requester: { kind: "person", threadId: "chief-chat", botId: "chief", chief: true },
+    expect(w.coordinator.status("gen-1")!.assignment).toMatchObject({ level: "auto", depth: 0, status: "running",
+      requester: { kind: "person", threadId: "chief-chat", botId: "chief" },
       origin: { kind: "person", source: "chat", ref: "chief-chat", quote: "Ship the CSV export" } });
     expect(w.host.levels.chief).toBeUndefined();
     expect(begin(w, "gen-1", { brief: "Something else", level: "full" })).toMatchObject({ id: "gen-1", text: "Ship the CSV export", executions: 1 });
@@ -1092,12 +1097,12 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     const external: HandoffOpener = { requester: { kind: "external_runtime", runId: "run-7" }, origin: { kind: "outside", source: "external_runtime", ref: "bridge-chat" } };
     expect(begin(w, "gen-x", { address: bridge, opener: external, origin: undefined })).toMatchObject({ reply: "poll", origin: { kind: "outside" } });
     expect(w.coordinator.status("gen-x")!.assignment).toMatchObject({ reply: "poll",
-      requester: { kind: "external_runtime", runId: "run-7", botId: "bridge", threadId: "bridge-chat", chief: false },
+      requester: { kind: "external_runtime", runId: "run-7", botId: "bridge", threadId: "bridge-chat" },
       origin: { kind: "outside", source: "external_runtime", ref: "bridge-chat" } });
     const routine: HandoffOpener = { requester: { kind: "routine_run", runId: "run-42" }, origin: { kind: "routine", source: "routine", ref: "routine-1" } };
     expect(begin(w, "gen-r", { address: { botId: "chief", threadId: "routine-chat" }, opener: routine })).toMatchObject({ reply: "resume", origin: { kind: "outside" } });
     expect(w.coordinator.status("gen-r")!.assignment).toMatchObject({ reply: "resume",
-      requester: { kind: "routine_run", runId: "run-42", botId: "chief", threadId: "routine-chat", chief: false }, origin: { kind: "routine", source: "routine", ref: "routine-1" } });
+      requester: { kind: "routine_run", runId: "run-42", botId: "chief", threadId: "routine-chat" }, origin: { kind: "routine", source: "routine", ref: "routine-1" } });
     const { node: child } = send(w, chief, "gen-1", undefined, builder, "Build it");
     expect(child).toMatchObject({ rootId: "gen-1", parentId: "gen-1" });
     expect(w.coordinator.all().map(n => n.id)).toEqual(["gen-1", "gen-2", "gen-x", "gen-r", child.id]);
@@ -1375,12 +1380,12 @@ describe("RuntimeCoordinator: every turn a root (beginTurn, endTurn, answerNode,
     const host = fakeHost();
     const logs: string[] = [];
     const coordinator = new RuntimeCoordinator({ dataDir: ":memory:", host, log: line => logs.push(line), now: () => now });
-    coordinator.beginTurn({ id: "gen-old", address: chief, brief: "Old", level: "ask" });
+    coordinator.beginTurn({ id: "gen-old", address: chief, brief: "Old", level: "supervised" });
     coordinator.endTurn("gen-old", { ok: true, text: "done" });
     now = t0 + DAY + 6 * 60 * 60_000;
-    coordinator.beginTurn({ id: "gen-mid", address: { botId: "chief", threadId: "mid-chat" }, brief: "Mid", level: "ask" });
+    coordinator.beginTurn({ id: "gen-mid", address: { botId: "chief", threadId: "mid-chat" }, brief: "Mid", level: "supervised" });
     coordinator.endTurn("gen-mid", { ok: true, text: "done" });
-    coordinator.beginTurn({ id: "gen-parked", address: { botId: "chief", threadId: "parked-chat" }, brief: "Parked", level: "ask" });
+    coordinator.beginTurn({ id: "gen-parked", address: { botId: "chief", threadId: "parked-chat" }, brief: "Parked", level: "supervised" });
     coordinator.endTurn("gen-parked", { ok: true, text: "", cards: { question: "Connect GitHub", ids: ["msg-1"] } });
     expect(coordinator.all().map(n => n.id)).toEqual(["gen-old", "gen-mid", "gen-parked"]);
     expect(logs).toEqual([]);
@@ -1560,8 +1565,8 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
 
   it("at Full access wakes its requester with a pointer to the question, and the asker waits for an answer when the requester sends none", async () => {
     const w = world(asks("Two formats would work.\nNEEDS INPUT: CSV or Excel?"));
-    w.host.levels.builder = { level: "full" };
-    w.host.levels.chief = { level: "full" };
+    w.host.levels.builder = "full";
+    w.host.levels.chief = "full";
     const { node } = send(w, chief, "gen-1", undefined, builder, "Export the report");
     ended(w, "gen-1");
     w.coordinator.tick(); await flush();
@@ -1580,8 +1585,8 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
 
   it("at Full access keeps a question about which of the person's accounts to use for the person, not its requester", async () => {
     const w = world(asks("No mail account is connected.\nNEEDS INPUT: Which email account should be connected — Gmail or another provider?\nDefault: Gmail"));
-    w.host.levels.builder = { level: "full" };
-    w.host.levels.chief = { level: "full" };
+    w.host.levels.builder = "full";
+    w.host.levels.chief = "full";
     const { node } = send(w, chief, "gen-1", undefined, builder, "Get the mail working");
     ended(w, "gen-1");
     w.coordinator.tick(); await flush();
@@ -1596,8 +1601,8 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
 
   it("keeps handing a teammate's question to its requester at Full access, however many it has answered", async () => {
     const w = world((node) => node.botId === "builder" ? { ok: true, text: "PDF export is blocked here.\nNEEDS INPUT: Can you give me a shell for this?" } : undefined);
-    w.host.levels.builder = { level: "full" };
-    w.host.levels.chief = { level: "full" };
+    w.host.levels.builder = "full";
+    w.host.levels.chief = "full";
     const { node } = send(w, chief, "gen-1", undefined, builder, "Make the PDF");
     ended(w, "gen-1");
     for (let round = 0; round < 3; round += 1) {
@@ -1609,7 +1614,7 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
 
   it("puts only what the person alone can give to the person at Full access, and every question to the person below it", async () => {
     const full = world(asks("NEEDS INPUT: Please sign in to the bank portal so I can download the statement."));
-    full.host.levels.builder = { level: "full" };
+    full.host.levels.builder = "full";
     const { node: signIn } = send(full, chief, "gen-1", undefined, builder, "Get the statement");
     ended(full, "gen-1");
     full.coordinator.tick(); await flush();
@@ -1617,7 +1622,7 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
     expect(full.coordinator.node(signIn.id)?.decide).toBeUndefined();
 
     const ask = world(asks("NEEDS INPUT: CSV or Excel?\nDefault: CSV"));
-    ask.host.levels.builder = { level: "ask" };
+    ask.host.levels.builder = "supervised";
     const { node: asked } = send(ask, chief, "gen-1", undefined, builder, "Export the report");
     ended(ask, "gen-1");
     ask.coordinator.tick(); await flush();
@@ -1627,8 +1632,8 @@ describe("RuntimeCoordinator: who answers a teammate's question", () => {
 
   it("puts a question to the person at Full access when an outside event started the work: its brief is not the person's authority", async () => {
     const w = world(asks("NEEDS INPUT: CSV or Excel?\nDefault: CSV"));
-    w.host.levels.builder = { level: "full" };
-    w.host.levels.chief = { level: "full" };
+    w.host.levels.builder = "full";
+    w.host.levels.chief = "full";
     begun(w, chief, "gen-1", "A webhook asked for the export", { origin: undefined });
     const { node } = send(w, chief, "gen-1", undefined, builder, "Export the report");
     ended(w, "gen-1");

@@ -61,7 +61,7 @@ describe("quota switch", () => {
   const thread = () => store.projectBotForTask(bot.id, bot.threadId)!;
   const begin = (threadId = bot.threadId, record: Partial<QuotaRequest> = {}) => {
     const id = `g${++turns}`;
-    coordinator.beginTurn({ id, address: { botId: bot.id, threadId }, brief: "asked", level: "ask", origin: { kind: "user", request: "asked" } });
+    coordinator.beginTurn({ id, address: { botId: bot.id, threadId }, brief: "asked", level: "supervised", origin: { kind: "user", request: "asked" } });
     requests.set(threadId, { generations: new Set([id]), turnId: `turn-${id}`, origin: { kind: "user", request: "asked" }, ...record });
     return { id, event: { threadId, turnId: `turn-${id}`, ok: false, stopReason: "quota" } };
   };
@@ -127,7 +127,7 @@ describe("quota switch", () => {
         validate: () => undefined, busy: () => teammateSays === undefined, run: async () => teammateSays!,
         report: () => {}, changed: () => {}, park: () => parked(),
         names: (node, parent) => ({ requester: parent?.botId ?? "Omkar", assignee: node.botId, person: "Omkar" }),
-        levelOf: () => ({ level: "ask" }), chiefOf: () => false,
+        levelOf: () => "supervised",
       },
     });
     deps = {
@@ -377,13 +377,13 @@ describe("quota switch", () => {
 
     it("never moves to an AI known to be at its own limit, until a turn on it works again", async () => {
       const codexThread = store.createTask(bot.id, undefined, false)!.threadId;
-      store.switchTaskModel(bot.id, codexThread, CODEX, false, false);
+      store.switchTaskModel(bot.id, codexThread, CODEX, false);
       const onCodex = store.projectBotForTask(bot.id, codexThread)!;
       await ranOut(begin(codexThread), "usage limit reached", true, onCodex);
       await limited({ messageId: said("hi") });
       expect(thread().modelSelection).toEqual(CURSOR);
       quota.turnSucceeded(onCodex, codexThread);
-      store.switchTaskModel(bot.id, bot.threadId, defaultSelection(), false, false);
+      store.switchTaskModel(bot.id, bot.threadId, defaultSelection(), false);
       await limited({ messageId: said("hi again") });
       expect(thread().modelSelection).toEqual(CODEX);
     });
@@ -831,7 +831,7 @@ describe("quota switch", () => {
 
     it("sends nothing again into a thread that is already working on the chosen engine", async () => {
       const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
-      store.switchTaskModel(bot.id, bot.threadId, { instanceId: "codex", model: "codex-default" }, false, false);
+      store.switchTaskModel(bot.id, bot.threadId, { instanceId: "codex", model: "codex-default" }, false);
       begin(bot.threadId, { messageId: said("how's the weather") });
       store.setTaskActivity(bot.id, bot.threadId, "working");
 
@@ -845,7 +845,7 @@ describe("quota switch", () => {
 
     it("still resends into an idle thread the person had already moved to the chosen engine", async () => {
       const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
-      store.switchTaskModel(bot.id, bot.threadId, { instanceId: "codex", model: "codex-default" }, false, false);
+      store.switchTaskModel(bot.id, bot.threadId, { instanceId: "codex", model: "codex-default" }, false);
 
       expect(await answer(card, "Codex")).toBe("answered");
 
@@ -857,7 +857,7 @@ describe("quota switch", () => {
     it("switches nothing when the chosen engine ran into its own limit while the card was open", async () => {
       const card = (await failed(QUOTA, { messageId: said("hi") }))!;
       const codexThread = store.createTask(bot.id, undefined, false)!.threadId;
-      store.switchTaskModel(bot.id, codexThread, { instanceId: "codex", model: "codex-default" }, false, false);
+      store.switchTaskModel(bot.id, codexThread, { instanceId: "codex", model: "codex-default" }, false);
       await ranOut(begin(codexThread), QUOTA, true, store.projectBotForTask(bot.id, codexThread)!);
 
       await answer(card, "Codex");
@@ -928,7 +928,7 @@ describe("quota switch", () => {
       it("resends nothing a teammate's open question would take as its answer, and says so", async () => {
         const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
         const chief = mate();
-        coordinator.beginTurn({ id: "chief-turn", address: chief, brief: "plan the week", level: "ask" });
+        coordinator.beginTurn({ id: "chief-turn", address: chief, brief: "plan the week", level: "supervised" });
         coordinator.enqueue(chief, "chief-turn", undefined, here(), "Which quarter do you need?");
         const asked = new Promise<void>((resolve) => { parked = resolve; });
         teammateSays = { ok: true, text: "NEEDS INPUT: Which quarter do you mean?" };

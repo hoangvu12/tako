@@ -174,7 +174,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
 }), hostTimeout(60_000));
 
 const askMeFirst = async (f: any) => {
-  for (const id of [f.clive.id, f.mira.id]) expect((await f.api("PATCH", `/api/bots/${id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
+  expect((await f.api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
 };
 
 it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, carries the person's answer into her next turn, and resumes the Chief with the result", () => scenario(async (f) => {

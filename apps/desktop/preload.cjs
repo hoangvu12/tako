@@ -199,10 +199,6 @@ const bridge = {
     keepAwakePluggedIn: (enabled) => ipcRenderer.invoke("routines:keep-awake", { pluggedIn: Boolean(enabled) }),
   },
   /** Secrets stay in the main process; the renderer sees only status and narrow actions. */
-  /** Full/Custom never go through the loopback API, only the embedded server's private utilityProcess port. */
-  approvals: {
-    setMode: (botId, mode, options) => ipcRenderer.invoke("approvals:set-trusted-mode", botId, mode, options),
-  },
   /** While held, the reload and menu shortcuts go to the page. */
   holdKeys: (held) => ipcRenderer.send("keys:hold", held === true),
   speechStart: (options) => ipcRenderer.invoke("speech:start", options),

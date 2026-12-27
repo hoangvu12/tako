@@ -66,7 +66,7 @@ const TEXT_ROWS = 4;
 const bot: Bot = {
   id: "nova", threadId: "nova-thread", name: "Nova", title: "", description: "", color: "purple",
   notifications: true, unread: false, busy: false, messages, activeLeafId: "m6", modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "nova-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "nova-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
 };
 
 let root: Root;

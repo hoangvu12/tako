@@ -118,7 +118,7 @@ posixOnly("authorization decisions are logged", () => {
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, "..", ".."),
       env: {
-        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+        TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home,
@@ -137,6 +137,7 @@ posixOnly("authorization decisions are logged", () => {
       if (Date.now() > deadline) throw new Error(`server never came up. stderr:\n${stderr}`);
       await new Promise((r) => setTimeout(r, 150));
     }
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
   }, 40_000);
 
   afterAll(async () => {
@@ -145,31 +146,9 @@ posixOnly("authorization decisions are logged", () => {
   });
 
   it(
-    "an Auto bot's card is logged as the second AI's, with the step and the card it belongs to",
-    async () => {
-      const bot = await makePermissionBot({ name: "Granted", autoApprove: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it" })).status).toBe(202);
-
-      const card = await waitForBotCard(bot.id);
-      expect(card, "no approval card ever appeared").not.toBeNull();
-      const row = await waitForDecision((r) => r.decision === "card-shown" && r.botId === bot.id);
-      expect(row, "the card never reached the decision log").not.toBeNull();
-      expect(row!.source).toBe("second-ai");
-      expect(row!.tool).toBe("shell");
-      expect(row!.summary).toBe("echo hi");
-      expect(row!.botName).toBe("Granted");
-      expect(row!.threadId).toBeTruthy();
-      expect(row!.requestId).toBe(card.card.requestId);
-      expect(card.card.held).toBe("The second AI couldn't check this, so it asks you.");
-      expect(card.card.allowSession).toBeUndefined();
-    },
-    60_000,
-  );
-
-  it(
     "a card and the human's allow write two rows",
     async () => {
-      const bot = await makePermissionBot({ name: "Askme", approvalMode: "ask" });
+      const bot = await makePermissionBot({ name: "Askme" });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it" })).status).toBe(202);
 
       const card = await waitForBotCard(bot.id);
@@ -199,7 +178,7 @@ posixOnly("authorization decisions are logged", () => {
   it(
     "a human deny writes its row too",
     async () => {
-      const bot = await makePermissionBot({ name: "Refused", approvalMode: "ask" });
+      const bot = await makePermissionBot({ name: "Refused" });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it" })).status).toBe(202);
 
       const card = await waitForBotCard(bot.id);
@@ -247,9 +226,9 @@ posixOnly("authorization decisions are logged", () => {
   );
 
   it(
-    "a webhook turn's card is logged as unattended, in the bot's own mode",
+    "a webhook turn's card is logged as unattended",
     async () => {
-      const bot = await makePermissionBot({ name: "Nightshift", autoApprove: true });
+      const bot = await makePermissionBot({ name: "Nightshift" });
 
       const hook = await api("POST", "/api/webhooks", {
         name: "Nightly build",
@@ -273,7 +252,7 @@ posixOnly("authorization decisions are logged", () => {
 
       const row = await waitForDecision((r) => r.threadId === threadId && r.decision === "card-shown");
       expect(row, "the card never reached the decision log").not.toBeNull();
-      expect(row!.source).toBe("second-ai");
+      expect(row!.source).toBe("no-grant");
       expect(row!.requestId).toBe(card.card.requestId);
       expect(row!.unattended).toBe(true);
       expect(row!.botId).toBe(bot.id);

@@ -6,7 +6,6 @@ import { Store, UNTITLED_TASK } from "./store.ts";
 import { RoutineManager } from "./routines.ts";
 import { importTeamBackup } from "./team-backup.ts";
 import { parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
-import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
 import { takoBodyId } from "../../packages/shared/tako-looks.ts";
 import { soulFile, soulHash } from "./bot-folder.ts";
 import { botScope, factsIn } from "./memory-library.ts";
@@ -86,7 +85,6 @@ describe("importing a team backup an older version saved", () => {
     Object.assign(backup.bots[1]!, { toolScope: { allow: [] } });
     const restored = importTeamBackup(store, routines, backup, selection());
     expect(restored.bots.find((bot) => bot.name === "Mira 2")).toMatchObject({ toolScope: scope, composio: false, connectorTools: {} });
-    expect(approvalModeFor(restored.bots.find((bot) => bot.name === "Mira 2")!)).toBe("full");
     expect(restored.bots.find((bot) => bot.name === "Scout 2")).toHaveProperty("toolScope", { allow: [] });
     Object.assign(backup.bots[0]!, { toolScope: { allow: null } });
     expect(() => parseTeamBackup(backup)).toThrow();
@@ -157,7 +155,6 @@ describe("importing a team backup an older version saved", () => {
     // one Chief per workspace (5199eb9df): Ava stays it, and no imported bot takes the role from her
     expect(importedChief).toMatchObject({ section: "Engineering 2", chiefOfStaff: false, description: "Full instructions\n".repeat(400), composio: false, resumeCursors: {}, playbooks: [PLAYBOOK] });
     expect([importedChief.computer, importedChief.browser], "it may use computers like a new bot").toEqual([undefined, undefined]);
-    expect(approvalModeFor(importedChief)).toBe("full");
     expect(result.bots.find((bot) => bot.name === "Ava 2")).toMatchObject({ section: "Operations 2", chiefOfStaff: false });
     expect(store.bots.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([otherChief.id]);
     expect(new Store(selection).bots.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([otherChief.id]);
@@ -275,14 +272,12 @@ describe("importing a team backup an older version saved", () => {
     const { store, routines, chief } = fixture();
     const backup = file();
     const source = backup.bots[0]!;
-    Object.assign(source, { id: chief.id, threadId: chief.threadId, cwd: "/tmp", composio: true, approvalMode: "full", autoApprove: true, browser: true, computer: "off", resumeCursors: { fixture: "secret-session" } });
+    Object.assign(source, { id: chief.id, threadId: chief.threadId, cwd: "/tmp", composio: true, browser: true, computer: "off", resumeCursors: { fixture: "secret-session" } });
     Object.assign(source.tasks[0].messages[0], { kind: "options", queued: true, card: { requestId: "live-approval" }, attachments: [{ path: "/etc/passwd" }] });
     const imported = importTeamBackup(store, routines, backup, selection()).bots.find((bot) => bot.name === "Mira 2")!;
     expect(imported.id).not.toBe(chief.id);
     expect(imported.threadId).not.toBe(chief.threadId);
-    expect(imported.approvalMode).toBeUndefined();
     expect(imported).not.toHaveProperty("cwd");
-    expect(approvalModeFor(imported)).toBe("full");
     expect(JSON.stringify([imported, store.messagesFor(imported.threadId)])).not.toMatch(/live-approval|secret-session|\/etc\/passwd/);
   });
 

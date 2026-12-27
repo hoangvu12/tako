@@ -25,7 +25,7 @@ const pepper = (messages: Message[]): Bot => ({
   id: "pepper", threadId: "main", name: "Pepper", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages, activeLeafId: messages.at(-1)!.id, modelSelection: { instanceId: "test", model: "m" },
   tasks: [
-    { threadId: "main", title: "Chat", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" },
+    { threadId: "main", title: "Chat", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } },
   ],
 });
 

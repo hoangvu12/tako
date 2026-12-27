@@ -86,8 +86,8 @@ afterAll(async () => {
 }, 60_000);
 
 describe("threads on another device", () => {
-  it("at Ask, shows a card naming the Device and the thread, and starts nothing there until the person allows it", async () => {
-    const patch = (approvalMode: string) => fetch(`${desktopD.url}/api/bots/${desktopDBot}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode, applyToAllThreads: true }) });
+  it("on Supervised, shows a card naming the Device and the thread, and starts nothing there until the person allows it", async () => {
+    const patch = (mode: string) => fetch(`${desktopD.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ permissions: { mode } }) });
     const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
     type Card = { tool?: string; title: string; subtitle: string; requestId: string; answered?: string };
     const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: Card }> }).messages
@@ -99,7 +99,7 @@ describe("threads on another device", () => {
       expect(await serverATitles()).not.toContain("Asked first");
       await fetch(`${desktopD.url}/api/threads/${main}/respond`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: card.requestId, behavior }) });
     };
-    expect((await patch("ask")).status).toBe(200);
+    expect((await patch("supervised")).status).toBe(200);
     rmSync(files().release, { force: true });
     try {
       const [denied] = await Promise.all([desktopDTurn([startOnServerA("Asked first")]), answer("deny")]).then(([texts]) => texts);
@@ -119,7 +119,7 @@ describe("threads on another device", () => {
   }, 240_000);
 
   it("on Auto, starts nothing there when the second AI can't check it and the person says no", async () => {
-    const patch = (approvalMode: string) => fetch(`${desktopD.url}/api/bots/${desktopDBot}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode, applyToAllThreads: true }) });
+    const patch = (mode: string) => fetch(`${desktopD.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ permissions: { mode } }) });
     const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
     const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: { tool?: string; held?: string; requestId: string; answered?: string } }> }).messages
       .map((message) => message.card).find((card) => card?.tool === "device_thread" && !card.answered);
@@ -132,6 +132,17 @@ describe("threads on another device", () => {
       expect(await serverATitles()).not.toContain("Never started");
     } finally {
       expect((await patch("full")).status).toBe(200);
+    }
+  }, 120_000);
+
+  it("starts nothing there for a Read-only bot, and tells the bot why", async () => {
+    const approvals = (value: string) => fetch(`${desktopD.url}/api/bots/${desktopDBot}`, { method: "PATCH", headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", origin: desktopD.url }, body: JSON.stringify({ approvals: value }) });
+    expect((await approvals("read-only")).status).toBe(200);
+    try {
+      expect((await desktopDTurn([startOnServerA("Only looking")]))[0]).toContain("this bot is set to Read-only");
+      expect(await serverATitles()).not.toContain("Only looking");
+    } finally {
+      expect((await approvals("settings")).status).toBe(200);
     }
   }, 120_000);
 

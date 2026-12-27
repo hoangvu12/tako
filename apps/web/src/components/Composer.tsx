@@ -40,7 +40,6 @@ import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
-import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
 import {
   appendPastedText,
@@ -68,10 +67,9 @@ import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMP
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { ApprovalDock, useShownApproval } from "./ApprovalPager";
 import { approvalsByPlace } from "./PendingApproval";
-import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
+import { ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { X } from "../icons";
 import { PhonePlus } from "./PhonePlus";
-import { useThreadApproval } from "./thread-approval";
 import { useTypedYes } from "./use-typed-yes";
 import { usePillHeight, useSlideOnChange, useStackedField } from "./composer-wrap";
 import "@/styles/composer.css";
@@ -486,7 +484,6 @@ export const Composer = memo(function Composer({
     const timeout = window.setTimeout(() => setSteering(false), 20_000);
     return () => window.clearTimeout(timeout);
   }, [busy, pendingCount, steering]);
-  const { choice: approvalChoice } = useThreadApproval(bot);
   const uploadImage = useCallback(async (file: File): Promise<Attachment | null> => {
     const optimistic = optimisticImageAttachment(file);
     if (!optimistic) return null;
@@ -848,7 +845,6 @@ export const Composer = memo(function Composer({
               {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={bot && !bot.sidebarHidden && window.takoDesktop?.point ? () => void window.takoDesktop?.point?.start(bot.id) : undefined} />}
               {/* a mode's chip shows only while it is on, so a choice made in the + menu or the bot panel stays in view */}
               {goal?.on && typedGoalText === null && <GoalToggle {...goal} compact={simpleDock} />}
-              {simpleDock && approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
             </div>
           )}
           <MentionTextarea

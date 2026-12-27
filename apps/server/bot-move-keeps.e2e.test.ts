@@ -173,10 +173,10 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await toolServerOn()).toBe(false);
   }, 240_000);
 
-  it("a bot with full access cannot confirm what stays behind: the person sees the list and answers", async () => {
+  it("a bot cannot confirm what stays behind: on Supervised the person sees the list and answers", async () => {
     const [lead, bot] = [await made("Lead"), await made("Plover")];
+    await ok(laptopC, "PATCH", "/api/config", { permissions: { mode: "supervised" } });
     await ok(laptopC, "POST", "/api/webhooks", { name: "Orders", prompt: "Read it.", botId: bot.id });
-    await ok(laptopC, "PATCH", `/api/bots/${lead.id}`, { approvalMode: "full", applyToAllThreads: true });
     const start = { action: "device-move.start", input: { botId: bot.id, deviceId: desktopF.id } };
     const answer = async (behavior: "allow" | "deny") => {
       await says(laptopC, lead, `Move Plover, ${behavior}.`, [

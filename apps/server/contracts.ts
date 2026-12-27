@@ -1,6 +1,6 @@
 // Ported from upstream's provider contracts with Promises for Effect and listeners for Stream; shapes and names are kept.
 
-import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
 import type { WireCommand } from "../../packages/shared/bot-work.ts";
 import type { ToolIdentity, ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { EffortLevel } from "../../packages/shared/wire.ts";
@@ -114,10 +114,10 @@ export interface SendTurnInput {
   botId?: string;
   text: string;
   /** Reasserted every turn so a resumed native session cannot keep a stale, more permissive mode. */
-  approvalMode?: ApprovalMode;
-  /** The conversation's level right now, which the person may change while the turn runs. A driver that gates its own
+  approvalMode?: TurnMode;
+  /** The mode right now, which the person may change while the turn runs. A driver that gates its own
    * tool calls reads it before each one; a native engine keeps `approvalMode` until its next turn. */
-  approvalModeNow?: () => ApprovalMode;
+  approvalModeNow?: () => TurnMode;
   /** How long this turn's approval cards wait for an answer; absent, the engine's own rule. */
   approvalWaitMs?: number;
   /** Fresh owner selection, independent of execution approval and resume state. */

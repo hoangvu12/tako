@@ -26,7 +26,7 @@ const messages: Message[] = [
 const pepper: Bot = {
   id: "pepper", threadId: "pepper-thread", name: "Pepper", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages, activeLeafId: "m4", modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "pepper-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "pepper-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
 };
 const state: AppState = {
   ...initialState,

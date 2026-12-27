@@ -60,21 +60,21 @@ describe("at Full access a question asked with an ask tool", () => {
   it("is not asked in work the person started and a bot handed on: the bot takes its default or hands the question to its requester", () => {
     const w = world();
     w.node({ status: "running", origin: { kind: "user", request: "Export the report" } });
-    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", level: "full", question: "CSV or Excel?" }))
-      .toBe("Not asked: at this level nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. "
+    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", fullAccess: true, question: "CSV or Excel?" }))
+      .toBe("Not asked: at Full access nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. "
         + "If you truly cannot choose, end your turn with NEEDS INPUT: and the question: @Fuchs answers it, or asks the person.");
   });
 
   it("still reaches the person when only they can give it, below Full access, in their own chat, and in work an outside event started", () => {
     const w = world();
     w.node({ status: "running" });
-    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", level: "full", question: "Please sign in to the bank portal" })).toBeUndefined();
-    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", level: "full", question: "Soll ich die Rechnung bezahlen?" })).toBeUndefined();
-    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", level: "ask", question: "CSV or Excel?" })).toBeUndefined();
-    expect(w.routing.notAsked({ botId: "dachs", threadId: "chat", level: "full", question: "CSV or Excel?" })).toBeUndefined();
+    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", fullAccess: true, question: "Please sign in to the bank portal" })).toBeUndefined();
+    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", fullAccess: true, question: "Soll ich die Rechnung bezahlen?" })).toBeUndefined();
+    expect(w.routing.notAsked({ botId: "dachs", threadId: "work", fullAccess: false, question: "CSV or Excel?" })).toBeUndefined();
+    expect(w.routing.notAsked({ botId: "dachs", threadId: "chat", fullAccess: true, question: "CSV or Excel?" })).toBeUndefined();
     const hooked = world();
     hooked.node({ status: "running", origin: { kind: "outside" } });
-    expect(hooked.routing.notAsked({ botId: "dachs", threadId: "work", level: "full", question: "CSV or Excel?" })).toBeUndefined();
+    expect(hooked.routing.notAsked({ botId: "dachs", threadId: "work", fullAccess: true, question: "CSV or Excel?" })).toBeUndefined();
   });
 });
 
@@ -83,8 +83,8 @@ describe("at Full access, in a turn the owner drove in their own chat", () => {
 
   const own = (question: string, labels = ["This one", "That one"]) =>
     ({ ownAsk: true as const, summary: question, questions: [{ question, options: labels.map((label) => ({ label })) }] });
-  const ask = (w: ReturnType<typeof world>, question: string, asked: Parameters<ReturnType<typeof world>["routing"]["notAsked"]>[0]["asked"] = own(question), level: "full" | "ask" | "auto" = "full") =>
-    w.routing.notAsked({ botId: "dachs", threadId: "chat", level, question, asked });
+  const ask = (w: ReturnType<typeof world>, question: string, asked: Parameters<ReturnType<typeof world>["routing"]["notAsked"]>[0]["asked"] = own(question), fullAccess = true) =>
+    w.routing.notAsked({ botId: "dachs", threadId: "chat", fullAccess, question, asked });
 
   it("answers the first reversible choice of a request with decide-and-carry-on, and lets a second ask through", () => {
     const w = world({ ownerDriven: ["chat"] });
@@ -103,8 +103,7 @@ describe("at Full access, in a turn the owner drove in their own chat", () => {
       expect(ask(w, question), question).toBeUndefined();
     }
     expect(ask(w, "What should I do with the old drafts?", own("What should I do with the old drafts?", ["Delete them", "Keep them"]))).toBeUndefined();
-    expect(ask(w, "Table or bullets?", undefined, "ask")).toBeUndefined();
-    expect(ask(w, "Table or bullets?", undefined, "auto")).toBeUndefined();
+    expect(ask(w, "Table or bullets?", undefined, false)).toBeUndefined();
     expect(ask(world(), "Table or bullets?")).toBeUndefined();
   });
 
@@ -114,7 +113,7 @@ describe("at Full access, in a turn the owner drove in their own chat", () => {
     expect(ask(world({ ownerDriven: ["chat"] }), question, native)).toBeUndefined();
     expect(ask(world({ ownerDriven: ["chat"] }), question, { ownAsk: true, summary: question, questions: [{ question, options: [] }] })).toBeUndefined();
     expect(ask(world({ ownerDriven: ["chat"] }), question, { ownAsk: true, summary: question, choices: ["README"] })).toBeUndefined();
-    expect(world({ ownerDriven: ["chat"] }).routing.notAsked({ botId: "dachs", threadId: "chat", level: "full", question })).toBeUndefined();
+    expect(world({ ownerDriven: ["chat"] }).routing.notAsked({ botId: "dachs", threadId: "chat", fullAccess: true, question })).toBeUndefined();
   });
 });
 

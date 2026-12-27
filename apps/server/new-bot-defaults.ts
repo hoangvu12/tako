@@ -35,7 +35,6 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   cloudBackend: z.literal("vps").optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),
-  approvalMode: z.enum(["ask", "auto", "full", "custom"]).optional(),
   chiefOfStaff: z.boolean().optional(),
   peers: strings(1000, 100).nullable().optional(),
   composio: z.boolean().optional(),
@@ -52,7 +51,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
 
 const withoutRetiredTemplateFields = (value: unknown) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const { managedSections: _sections, alwaysAllow: _tools, approvePeerComms: _peers, ...rest } = value as Record<string, unknown>;
+  const { managedSections: _sections, alwaysAllow: _tools, approvePeerComms: _peers, approvalMode: _level, ...rest } = value as Record<string, unknown>;
   return typeof rest.look === "string" ? { ...rest, look: takoLookId(rest.look) } : rest;
 };
 

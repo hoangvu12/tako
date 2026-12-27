@@ -68,8 +68,7 @@ It uses the disposable `control-tako ui` launcher, not the running app. Set
 `TAKO_UI_E2E=1` to install the pinned browser if unavailable.
 
 This browser fixture verifies renderer interaction and persistence, not
-packaged Electron privileges, actual operating-system access, or the
-provider-specific execution of elevated approval modes.
+packaged Electron privileges or actual operating-system access.
 
 ## Creation drafts and defaults
 
@@ -85,7 +84,6 @@ Automated coverage:
 
 ```sh
 pnpm exec vp test run apps/server/new-bot-defaults.test.ts apps/server/new-bot-defaults.e2e.test.ts apps/web/src/lib/bot-creation-draft.test.ts apps/web/src/lib/create-configured-bot.test.ts apps/web/src/lib/new-bot.test.ts apps/web/src/state/bot-creation.test.ts
-node --test apps/desktop/approval-trusted-mode.node-test.mjs
 ```
 
 The HTTP tests launch a fresh temporary server. They cover defaults persistence,

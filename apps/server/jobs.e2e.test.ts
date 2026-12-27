@@ -73,7 +73,7 @@ it("at Ask before every action the start shows one card, and Allow starts the jo
   const dump = () => { try { return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")); } catch { return {}; } };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     const transcript = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
     await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Watch the deals group for me", "--url", fixture.info.url]);
     let token = "";

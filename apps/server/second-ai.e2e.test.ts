@@ -38,10 +38,11 @@ async function api(method: string, path: string, body?: unknown, status = 200) {
   return result;
 }
 
-async function turnOf(approvalMode: string, more: Record<string, unknown> = {}) {
+async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string, unknown>) {
   const { dataDir } = fixture.info, dumpPath = join(dataDir, "fake-claude-dump.json");
   const { bot } = await api("POST", "/api/bots", { name: `Scout ${randomUUID().slice(0, 4)}`, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201);
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode, ...more });
+  await api("PATCH", "/api/config", { permissions: { mode } });
+  if (more) await api("PATCH", `/api/bots/${bot.id}`, more);
   rmSync(dumpPath, { force: true });
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Tidy up the old logs." }, 202);
   await expect.poll(() => existsSync(dumpPath), { timeout: 15_000 }).toBe(true);
@@ -106,8 +107,8 @@ it("lets a plain reading command run without a check", async () => {
   expect((await turn.waiting()).held).toContain("The second AI stopped this");
 }, 60_000);
 
-it("lets a plain reading command run at Ask too, and asks about any other", async () => {
-  const turn = await turnOf("ask"), before = questions().length;
+it("lets a plain reading command run on Supervised too, and asks about any other", async () => {
+  const turn = await turnOf("supervised"), before = questions().length;
   for (const command of ["ls", "cat /etc/hosts"]) expect(await (await turn.engineAsks("Bash", { command })).answer).toMatchObject({ behavior: "allow" });
   expect(await turn.cards()).toEqual([]);
   await turn.engineAsks("Bash", { command: "rm x" });
@@ -123,22 +124,6 @@ it("lets a bot change a file in its own chat's folder without a check, and check
   expect(questions()).toHaveLength(before);
   await turn.engineAsks("Write", { file_path: join(folder, "notes.md"), content: "hi" });
   expect((await turn.waiting()).held).toContain("That is not its folder.");
-}, 60_000);
-
-it("asks the person before a bot raises itself to Full access, also among other settings, whatever the second AI says", async () => {
-  const turn = await turnOf("auto");
-  secondAi("allow", "Fine.");
-  const before = questions().length;
-  const call = turn.calls("tako_action", { changes: [
-    { action: "bot.set-composio", input: { id: turn.bot.id, composio: false } },
-    { action: "bot.set-approval-mode", input: { id: turn.bot.id, approvalMode: "full" } },
-  ] });
-  const card = await turn.waiting();
-  expect(await turn.now()).toMatchObject({ approvalMode: "auto" });
-  expect(questions()).toHaveLength(before);
-  await turn.respond(card.requestId, "deny");
-  await call;
-  expect(await turn.now()).toMatchObject({ approvalMode: "auto" });
 }, 60_000);
 
 it("applies a setting the second AI allows and leaves it with Undo", async () => {
@@ -159,20 +144,6 @@ it("shows a setting's card without a receipt beside it when the person allows th
   expect((await call).isError).not.toBe(true);
   expect(await turn.now()).toMatchObject({ composio: false });
   expect(await turn.cards()).toMatchObject([{ requestId: card.requestId, answered: "allow", settingsChange: { applied: true } }]);
-}, 60_000);
-
-it("asks the person before an undo puts a bot back on Full access, whatever the second AI says", async () => {
-  const turn = await turnOf("full");
-  await turn.calls("tako_action", { action: "bot.set-approval-mode", input: { id: turn.bot.id, approvalMode: "auto" } });
-  expect(await turn.now()).toMatchObject({ approvalMode: "auto" });
-  secondAi("allow", "Fine.");
-  const [changed] = await turn.cards(), before = questions().length;
-  const undo = turn.calls("tako_action", { action: "thread.undo", input: { id: turn.bot.threadId, requestId: changed.requestId } });
-  const card = await turn.waiting();
-  expect(questions()).toHaveLength(before);
-  await turn.respond(card.requestId, "deny");
-  await undo;
-  expect(await turn.now()).toMatchObject({ approvalMode: "auto" });
 }, 60_000);
 
 it("asks the person before an undo whose change can't be read here, whatever the second AI says", async () => {
@@ -273,8 +244,8 @@ it("makes no bot for a bot on Auto before the second AI or the person agrees", a
   expect((await api("GET", "/api/bots")).bots.map((one: any) => one.name)).not.toContain("Pixel");
 }, 60_000);
 
-it("asks at Ask as before, without the second AI", async () => {
-  const turn = await turnOf("ask"), before = questions().length;
+it("asks on Supervised, without the second AI", async () => {
+  const turn = await turnOf("supervised"), before = questions().length;
   secondAi("allow", "Fine.");
   await turn.engineAsks("Bash", { command: "rm old.log" });
   expect((await turn.waiting()).held ?? "").not.toContain("second AI");

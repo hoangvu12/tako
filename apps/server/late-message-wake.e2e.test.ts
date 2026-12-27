@@ -11,7 +11,7 @@ afterEach(async () => { await bots.close(); }, 60_000);
 
 async function leadWritesToWorkingHelper(env: NodeJS.ProcessEnv, helperTurn: object = {}): Promise<{ lead: ScriptedBot; helper: ScriptedBot }> {
   bots = await launchScriptedBots(["desktop-d"], { env: { ...LATE, ...env } });
-  const lead = await bots.bot(bots.servers[0]!, "Lead", "full");
+  const lead = await bots.bot(bots.servers[0]!, "Lead");
   bots.script(lead,
     { key: "lead-start", match: ["LEAD-START"], steps: [{ tool: "start_thread", arguments: { title: "Helper", message: "HELPER-COUNT: count the boxes" } }], reply: "Started." },
     { key: "helper-count", match: ["HELPER-COUNT"], readyFile: bots.gate("counting"), gateFile: bots.gate("counted"), reply: "Forty boxes.", ...helperTurn },

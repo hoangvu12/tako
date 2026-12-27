@@ -188,7 +188,7 @@ describe("configuration boundaries", () => {
     expect(parseConfigPatch({ newBots: { effort: "medium" } })).toEqual({ newBots: { effort: "medium" } });
     expect(parseConfigPatch({ newBots: { effort: null } })).toEqual({ newBots: { effort: null } });
     expect(() => parseConfigPatch({ newBots: { effort: "turbo" } })).toThrow("newBots");
-    expect(() => parseConfigPatch({ newBots: { approvalMode: "full" } })).toThrow("newBots");
+    expect(() => parseConfigPatch({ newBots: { approvals: null } })).toThrow("newBots");
   });
 
   it("round-trips an opaque model variant without converting omission to none", () => {

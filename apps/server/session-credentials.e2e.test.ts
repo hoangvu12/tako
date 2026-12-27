@@ -121,7 +121,7 @@ it("keeps a thread's Claude process and ACP session across turns, with agents an
   expect(established).toEqual(["session/new"]);
 }), 120_000);
 
-it("honours a thread's credential only while its turns run, and retires it on Stop, a lower approval level and bot deletion", () => fixture(async (f) => {
+it("honours a thread's credential only while its turns run, and retires it on Stop and bot deletion", () => fixture(async (f) => {
   const { bot } = await f.cli("new-bot", "--name", "Credential holder");
   const thread = bot.activeTaskId;
   await f.turn(bot, thread, "Warm up.");
@@ -147,18 +147,10 @@ it("honours a thread's credential only while its turns run, and retires it on St
   expect(await f.agents(restarted)).toBe(200);
   await f.finish(bot, thread);
 
-  expect((await f.api("PATCH", `/api/bots/${bot.id}/tasks/${thread}`, { approvalMode: "edits" })).status).toBe(200);
-  await f.turn(bot, thread, "Edit freely.");
-  const raised = f.launches().at(-1).token;
-  expect((await f.api("PATCH", `/api/bots/${bot.id}/tasks/${thread}`, { approvalMode: "ask" })).status).toBe(200);
-  const before = f.launches().length;
-  await f.hold(bot, thread, "Ask first now.");
-  await expect.poll(() => f.launches().length, { timeout: 15_000 }).toBe(before + 1);
-  const lowered = f.launches().at(-1).token;
-  expect(lowered).not.toBe(raised);
-  expect(await f.agents(raised)).toBe(401);
-  expect(await f.agents(lowered)).toBe(200);
+  await f.hold(bot, thread, "Keep going.");
+  const running = f.launches().at(-1).token;
+  await expect.poll(() => f.agents(running), { timeout: 15_000 }).toBe(200);
 
   expect((await f.api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
-  expect(await f.agents(lowered)).toBe(401);
+  expect(await f.agents(running)).toBe(401);
 }), 120_000);

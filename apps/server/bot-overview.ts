@@ -1,7 +1,7 @@
 import type { BotRecord } from "./store.ts";
 import type { Routine } from "./routines.ts";
 import type { RoutineRequestSchedule } from "../../packages/shared/routine-request.ts";
-import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
 import { hasOwnBrowser, onlyComputer } from "../../packages/shared/computers.ts";
 import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
 
@@ -41,13 +41,13 @@ export interface OverviewFacts {
     | "soul"
     | "computer"
     | "cwd"
-    | "approvalMode"
     | "peers"
     | "composio"
     | "connectorTools"
     | "browser"
     | "chiefOfStaff"
   >;
+  mode: TurnMode;
   routines: Array<{
     id: string;
     name: string;
@@ -209,9 +209,9 @@ function reachesLines(facts: OverviewFacts): string[] {
 
 function wontLines(facts: OverviewFacts): string[] {
   const lines: string[] = [];
-  const mode = approvalModeFor(facts.bot);
-  if (mode === "ask") lines.push("Command approvals use Ask mode; saved permissions and provider rules still apply.");
-  if (mode === "custom") lines.push("Command approvals follow the provider's custom configuration.");
+  const { mode } = facts;
+  if (mode === "read-only") lines.push("Read-only: looks, but changes nothing.");
+  if (mode === "supervised") lines.push("Asks you before every change.");
   if (facts.bot.peers?.length === 0) lines.push("Cannot initiate contact with other bots.");
   if (!couldUseApps(facts) || (facts.connectedApps.authoritative && facts.connectedApps.services.length === 0)) {
     lines.push("Has no connected apps.");

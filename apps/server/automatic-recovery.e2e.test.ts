@@ -142,7 +142,8 @@ it("recovers once on the same thread with its history and permissions, leaving t
     const route = `/api/bots/${bot.id}/tasks/${threadId}`;
     const send = (text: string) => control("send", "--bot", bot.id, "--task", threadId, "--text", text);
     const wait = () => control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
-    await api("PATCH", route, { modelSelection: { ...primary, instanceId: "history" }, approvalMode: "ask" });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
+    await api("PATCH", route, { modelSelection: { ...primary, instanceId: "history" } });
     await send("REMEMBER_AUTOMATIC_RECOVERY_7Q");
     expect((await wait()).status).toBe("settled");
     await api("PATCH", route, { modelSelection: primary, updateBotDefault: true });
@@ -172,9 +173,7 @@ it("recovers once on the same thread with its history and permissions, leaving t
     const after = await state();
     const task = after.tasks.find((entry: any) => entry.threadId === threadId);
     expect(task).toMatchObject({ modelSelection: backup, busy: false });
-    expect(task.approvalMode).toBe(beforeTask.approvalMode);
     expect(after.modelSelection).toEqual(primary);
-    expect(after.approvalMode).toBe(before.approvalMode);
     expect(after.tasks.find((entry: any) => entry.threadId === sibling.threadId).modelSelection).toEqual(primary);
     await control("messages", "--bot", bot.id, "--task", threadId, "--limit", "20");
     evidence.push({ beforeTask, task, messages, receipt });
@@ -261,7 +260,6 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     await api("PATCH", `/api/bots/${specialist.id}/tasks/${specialist.activeTaskId}`, {
       modelSelection: primary, updateBotDefault: true,
     });
-    await api("PATCH", `/api/bots/${specialist.id}`, { approvalMode: "ask" });
     const brief = "VERIFY_RECOVERED_SPECIALIST_2W";
     const specialistReply = "SPECIALIST_BACKUP_VERIFIED_3X";
     const finalReply = "Chief received the recovered specialist result";
@@ -301,7 +299,7 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     const fleet = await api("GET", "/api/bots");
     const after = fleet.bots.find((bot: any) => bot.id === specialist.id);
     expect(after.modelSelection).toEqual(primary);
-    expect(after.tasks.find((task: any) => task.threadId === child.threadId)).toMatchObject({ modelSelection: backup, approvalMode: "ask", busy: false });
+    expect(after.tasks.find((task: any) => task.threadId === child.threadId)).toMatchObject({ modelSelection: backup, busy: false });
     expect(fleet.bots.find((bot: any) => bot.id === chief.id)).toMatchObject({ busy: false, waitingForTeammates: false });
     await control("messages", "--bot", chief.id, "--task", chief.activeTaskId, "--limit", "20");
     await control("messages", "--bot", specialist.id, "--task", child.threadId, "--limit", "20");
@@ -419,7 +417,7 @@ it.each(["workspace", "bot"])("uses the configured %s backup when Claude refuses
     const { bot } = await control("new-bot", "--name", "Signed out primary");
     const threadId = bot.activeTaskId;
     await api("PATCH", `/api/bots/${bot.id}/tasks/${threadId}`, {
-      modelSelection: backup, updateBotDefault: true, approvalMode: "ask",
+      modelSelection: backup, updateBotDefault: true,
     });
     if (scope === "bot") await api("PATCH", `/api/bots/${bot.id}`, {
       fallback: [{ ...backup, model: "claude-opus-5" }, healthy],
@@ -444,7 +442,7 @@ it.each(["workspace", "bot"])("uses the configured %s backup when Claude refuses
     expect(after.modelSelection).toEqual(backup);
     expect(after.tasks.find((task: any) => task.threadId === sibling.threadId).modelSelection).toEqual(backup);
     expect(after.tasks.find((task: any) => task.threadId === threadId))
-      .toMatchObject({ modelSelection: healthy, approvalMode: "ask", busy: false });
+      .toMatchObject({ modelSelection: healthy, busy: false });
   });
 }, 90_000);
 
@@ -452,7 +450,7 @@ it("preserves the sign-in error when automatic recovery is disabled", async () =
   await withRecoveryFixture({ backupFails: true, codexBackup: true }, async ({ api, control }) => {
     await api("PUT", "/api/config", { automaticRecovery: { enabled: false, backup: { instanceId: "codex", model: "gpt-fake-default" } } });
     const { bot } = await control("new-bot", "--name", "Sign in manually");
-    await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.activeTaskId}`, { modelSelection: backup, approvalMode: "ask" });
+    await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.activeTaskId}`, { modelSelection: backup });
     await control("send", "--bot", bot.id, "--text", "NO_SIGN_OUT_RECOVERY_4B");
     expect((await control("wait", "--bot", bot.id, "--timeout", "30")).status).toBe("failed");
     const { messages } = await control("messages", "--bot", bot.id, "--limit", "30");

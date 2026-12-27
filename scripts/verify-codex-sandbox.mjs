@@ -43,7 +43,7 @@ requires_openai_auth=false
       environment: { HOME: home, USERPROFILE: home, CODEX_HOME: home } });
     const recorder = recordEvents(instance.adapter);
     let cursor;
-    for (const mode of ["ask", "auto", "full", "ask", "custom"]) {
+    for (const mode of ["supervised", "auto", "full", "supervised"]) {
       const threadId = `sandbox-${network}-${mode}-${results.length}`;
       const { turnId } = await instance.adapter.sendTurn({ threadId, text: "Reply briefly.", system: "Synthetic permission check.",
         cwd, model: "fixture::gpt-5.6-luna", effort: "low", approvalMode: mode, ...(cursor ? { resumeCursor: cursor } : {}) });
@@ -69,7 +69,7 @@ requires_openai_auth=false
     await instance.dispose();
     instance = undefined;
   }
-  assert.equal(captures.length, 10);
+  assert.equal(captures.length, 8);
   writeFileSync(join(root, "results.json"), JSON.stringify({ results, requests: captures.length }, null, 2));
   console.log(`Evidence: ${root}`);
 } finally {

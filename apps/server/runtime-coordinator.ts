@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, JobFromAway, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
+import { stricterMode } from "../../packages/shared/permissions.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import { composeChange, composeEnded, composeHelperResults, composeHelperToTell, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
@@ -12,7 +13,7 @@ import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
 import { personOnly, requesterDecides } from "./runtime/questions.ts";
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./runtime/status-reply.ts";
 import { awaited, childrenSince, hasNews, helperResults, helping, isJob, isTerminal, path } from "./runtime/tree.ts";
-import type { Assignment, AwayState, Change, EndResult, JobFile, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
+import type { Assignment, AwayState, Change, EndResult, JobFile, Level, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
 import { sameRequest } from "./same-request.ts";
 
 const WRONG_CONVERSATION = "The handoff belongs to a different conversation";
@@ -30,8 +31,6 @@ const NEEDS_INPUT = /^needs input:/i;
 
 const PRUNE_AFTER_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_EVERY_MS = 24 * 60 * 60_000;
-
-const address = (a: Assignment): ConversationAddress => ({ threadId: a.assignee.destination.threadId, botId: a.assignee.botId });
 
 const sameConversation = (a: Assignment, source: ConversationAddress): boolean =>
   a.assignee.destination.threadId === source.threadId && a.assignee.botId === source.botId;
@@ -175,8 +174,7 @@ export class RuntimeCoordinator implements Coordinator {
     const wanted: Reply = mode === "notify" ? "none" : options.reply ?? "resume";
     const reply: Reply = wanted === "none" ? "none" : root.reply === "poll" ? "poll" : wanted;
     const requester: Requester = { kind: "bot_turn", botId: parent.assignee.botId, threadId: parent.assignee.destination.threadId,
-      chief: this.host.chiefOf(address(parent)), ...(parent.id === root.id && root.requester.runId !== undefined ? { runId: root.requester.runId } : {}) };
-    const level = this.host.levelOf(target, view(parent));
+      ...(parent.id === root.id && root.requester.runId !== undefined ? { runId: root.requester.runId } : {}) };
     const result = this.runtime.enqueue({
       parentId: parent.id,
       origin: parent.origin,
@@ -191,8 +189,7 @@ export class RuntimeCoordinator implements Coordinator {
       ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),
       ...(options.expecting ? { expecting: true } : {}),
       ...(options.outputSchema ? { outputSchema: options.outputSchema } : {}),
-      levels: { own: level.level, ...(level.chief !== undefined ? { chief: level.chief } : {}) },
-      ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
+      level: stricterMode(this.host.levelOf(target), parent.level),
     });
     if (!result.ok) throw new Error(result.reason);
     return view(result.assignment);
@@ -200,13 +197,12 @@ export class RuntimeCoordinator implements Coordinator {
 
   admit(target: ConversationAddress, job: JobFromAway): HandoffView {
     this.ready();
-    const { from, text, ...rest } = job;
-    const level = this.host.levelOf(target);
+    const { from: { level, ...from }, text, ...rest } = job;
     const result = this.runtime.enqueue({
       ...rest, brief: text,
       requester: { kind: "bot_turn", ...from },
       assignee: { botId: target.botId, destination: { kind: "standing_thread", threadId: target.threadId } },
-      levels: { own: level.level }, ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
+      level: stricterMode(this.host.levelOf(target), level),
     });
     if (!result.ok) throw new Error(result.reason);
     return view(result.assignment);
@@ -365,8 +361,8 @@ export class RuntimeCoordinator implements Coordinator {
       id: req.id,
       origin: opener?.origin ?? runtimeOrigin(req.origin, address),
       requester: opener
-        ? { ...opener.requester, botId: opener.requester.botId ?? address.botId, threadId: opener.requester.threadId ?? address.threadId, chief: this.host.chiefOf(address) }
-        : { kind: "person", threadId: address.threadId, botId: address.botId, chief: this.host.chiefOf(address) },
+        ? { ...opener.requester, botId: opener.requester.botId ?? address.botId, threadId: opener.requester.threadId ?? address.threadId }
+        : { kind: "person", threadId: address.threadId, botId: address.botId },
       assignee: { botId: address.botId, destination: { kind: "standing_thread", threadId: address.threadId } },
       brief: req.brief.slice(0, BRIEF_MAX),
       level: req.level,
@@ -467,6 +463,14 @@ export class RuntimeCoordinator implements Coordinator {
   activeDirect(threadId: string): boolean {
     this.ready();
     return this.live().some(n => n.assignee.destination.threadId === threadId);
+  }
+
+  handedLevel(threadId: string): Level | undefined {
+    this.ready();
+    return this.live()
+      .filter(n => n.assignee.destination.threadId === threadId && (n.parentId !== undefined || n.requester.device !== undefined))
+      .map(n => n.level)
+      .reduce<Level | undefined>((strictest, level) => strictest ? stricterMode(strictest, level) : level, undefined);
   }
 
   worksForBot(threadId: string): boolean {

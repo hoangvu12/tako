@@ -338,7 +338,7 @@ describe("VPS computer preparation", () => {
 
   it("keeps a conversation-only cloud pin read-only while the bot chats", async () => {
     fixture.container = "stopped";
-    await open(makeBot({ busy: true, tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask", surface: "cloud", surfaceAuto: true }] } as Partial<Bot>));
+    await open(makeBot({ busy: true, tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, surface: "cloud", surfaceAuto: true }] } as Partial<Bot>));
     expect(fixture.posts).toEqual([]);
     expect(spinning()).toBe(false);
   });

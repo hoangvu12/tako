@@ -20,7 +20,7 @@ const MINUTE = 60_000;
 const NOW = new Date(2026, 11, 17, 21, 40).getTime();
 
 const task = (threadId: string, minutesAgo: number, extra: Partial<Task> = {}): Task =>
-  ({ threadId, title: "Chat", createdAt: 1, updatedAt: NOW - minutesAgo * MINUTE, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask", ...extra });
+  ({ threadId, title: "Chat", createdAt: 1, updatedAt: NOW - minutesAgo * MINUTE, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, ...extra });
 const said = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", text, at: NOW - 60 * MINUTE });
 const bot = (id: string, section: string | undefined, minutesAgo: number, extra: Partial<Bot> = {}, taskExtra: Partial<Task> = {}): Bot => ({
   id, threadId: `${id}-thread`, name: id[0]!.toUpperCase() + id.slice(1), title: "", description: "", color: "green",

@@ -38,10 +38,8 @@ export class BotCreationDraft {
   }
 
   patch(value: BotUpdatePatch & Partial<BotDefaultsProfile> & { acknowledgePeerScope?: boolean }) {
-    const { acknowledgePeerScope, applyToAllThreads: _all, keepThreadModels: _keep,
-      autoApprove, ...profile } = value;
+    const { acknowledgePeerScope, keepThreadModels: _keep, ...profile } = value;
     if (acknowledgePeerScope !== undefined) this.consent.acknowledgePeerScope = acknowledgePeerScope;
-    if (autoApprove !== undefined && profile.approvalMode === undefined) profile.approvalMode = autoApprove ? "auto" : "ask";
     this.template.profile = { ...this.template.profile, ...profile };
     this.changed();
   }

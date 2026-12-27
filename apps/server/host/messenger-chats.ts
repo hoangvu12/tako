@@ -31,7 +31,7 @@ export function createMessengerChats(deps: MessengerChatsDeps): MessengerChats {
     groupOf: (threadId) => taskOf(threadId)?.chatGroup,
     findGroupThread: (botId, app, chatId) => store.tasks(botId).find((task) => task.chatGroup?.app === app && task.chatGroup.chatId === chatId)?.threadId ?? null,
     openGroupThread(botId, app, chatId, title) {
-      const made = store.createTask(botId, title, false, undefined, undefined, "ask");
+      const made = store.createTask(botId, title, false);
       if (made) store.patchTask(botId, made.threadId, { chatGroup: { app, chatId }, outside: true });
       return made?.threadId ?? null;
     },

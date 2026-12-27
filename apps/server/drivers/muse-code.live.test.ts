@@ -51,13 +51,13 @@ describe.skipIf(!live)("Muse Code (live)", () => {
     expect(instance.models.options.map(option => option.id)).toContain("muse-wonder-1.0");
     expect(await instance.snapshot()).toMatchObject({ state: "available", authenticated: true });
 
-    const first = await run(instance, { threadId: "live-1", text: "Reply with exactly: wonder ok", model: "muse-wonder-1.0", cwd, approvalMode: "ask", effort: "low" });
+    const first = await run(instance, { threadId: "live-1", text: "Reply with exactly: wonder ok", model: "muse-wonder-1.0", cwd, approvalMode: "supervised", effort: "low" });
     expect(first.completed).toMatchObject({ ok: true });
     expect(text(first.events).toLowerCase()).toContain("wonder ok");
     const session = first.events.find(event => event.type === "session.started") as { sessionId: string } | undefined;
     expect(session?.sessionId).toBeTruthy();
 
-    const second = await run(instance, { threadId: "live-1", text: "Run the shell command `echo tako-muse-check` and tell me its output.", cwd, approvalMode: "ask", effort: "low" },
+    const second = await run(instance, { threadId: "live-1", text: "Run the shell command `echo tako-muse-check` and tell me its output.", cwd, approvalMode: "supervised", effort: "low" },
       (event) => { void instance.adapter.respondToRequest("live-1", event.requestId!, { behavior: "allow" }); });
     expect(second.completed).toMatchObject({ ok: true });
     expect(text(second.events)).toContain("tako-muse-check");
@@ -69,7 +69,7 @@ describe.skipIf(!live)("Muse Code (live)", () => {
     await instance.dispose(); // an app restart: the old host is gone
     const restarted = await create();
     const third = await run(restarted, { threadId: "live-1", text: "What exact word did the command print? Answer with just it.", cwd,
-      approvalMode: "ask", effort: "low", resumeCursor: session!.sessionId });
+      approvalMode: "supervised", effort: "low", resumeCursor: session!.sessionId });
     expect(third.completed).toMatchObject({ ok: true });
     expect(text(third.events)).toContain("tako-muse-check");
   }, 300_000);

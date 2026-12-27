@@ -25,7 +25,6 @@ export const DESKTOP_ANSWERS = answers(
   [action("desktop.set-app-menu-entry"), ["appMenuEntry.set"]],
   [action("desktop.app-update.download"), ["appUpdate.download"]],
   [action("desktop.app-update.restart"), ["appUpdate.restart"]],
-  [action("bot.set-approval-mode"), ["approvals.setMode"]],
   [action("engine.install"), ["openInstallTerminal"]],
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
   [tool("run_command"), ["revealInFolder", "openHtmlInBrowser"]],

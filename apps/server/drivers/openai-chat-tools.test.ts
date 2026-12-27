@@ -403,7 +403,7 @@ describe("independent read-only tool batches", () => {
       ? sse(response, [chunk({ tool_calls: [readCall("first", 0), readCall("second", 1)] }, "tool_calls")]) : answer(response));
     const release = f.holdRpc("first");
     try {
-      await f.start({ approvalMode: "ask" });
+      await f.start({ approvalMode: "supervised" });
       await f.decide();
       await f.rpcStarted.promise;
       expect(f.recorder.events.filter((event) => event.type === "request.opened")).toHaveLength(1);

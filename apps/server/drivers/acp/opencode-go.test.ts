@@ -800,7 +800,7 @@ describe("OpenCode access to folders Tako owns", () => {
     const cwd = join(TASK_WORKSPACES_DIR, "bot-7", "thread-deny");
     mkdirSync(cwd, { recursive: true });
     try {
-      await instance.adapter.sendTurn({ threadId: "t-deny", botId: "bot-7", text: "hi", model: "opencode/big-pickle", approvalMode: "ask", cwd });
+      await instance.adapter.sendTurn({ threadId: "t-deny", botId: "bot-7", text: "hi", model: "opencode/big-pickle", approvalMode: "supervised", cwd });
       expect(await recorder.until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
       const env = (JSON.parse(readFileSync(dump, "utf8")) as { env: Record<string, string> }).env;
       expect(env.OPENCODE_DISABLE_PROJECT_CONFIG).toBe("1");
@@ -816,7 +816,7 @@ describe("OpenCode access to folders Tako owns", () => {
     }
   });
 
-  it.each([["ask", false], ["full", true]] as const)("sets OpenCode's folder policy for %s turns", async (approvalMode, full) => {
+  it.each([["supervised", false], ["full", true]] as const)("sets OpenCode's folder policy for %s turns", async (approvalMode, full) => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-permission-"));
     const dump = join(scratch, "env.json");
     const driver = createOpenCodeDriver(async () => catalog("opencode/big-pickle"));
@@ -855,7 +855,7 @@ describe("OpenCode access to folders Tako owns", () => {
 describe("OpenCode's own commands and file changes", () => {
   type Step = { version: 1 | 2; tool: "bash" | "edit" | "read"; outside?: boolean; command?: string; script?: boolean; helper?: boolean };
   type Files = Record<string, string | object>;
-  const start = async (step: Step, approvalMode: "ask" | "auto" | "full" = "ask", files: Files = {}) => {
+  const start = async (step: Step, approvalMode: "supervised" | "auto" | "full" = "supervised", files: Files = {}) => {
     const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-step-")), log = join(scratch, "log");
     for (const [name, content] of Object.entries({ "opencode.json": {}, ...files })) {
       mkdirSync(dirname(join(scratch, "opencode", name)), { recursive: true });
@@ -889,7 +889,7 @@ describe("OpenCode's own commands and file changes", () => {
     };
   };
 
-  it.each([[1, "bash", "ask", "allow"], [1, "edit", "auto", "deny"], [2, "bash", "auto", "deny"], [2, "edit", "ask", "allow"]] as const)(
+  it.each([[1, "bash", "supervised", "allow"], [1, "edit", "auto", "deny"], [2, "bash", "auto", "deny"], [2, "edit", "supervised", "allow"]] as const)(
     "holds a step on OpenCode %s (%s, %s) until the answer, and runs it only on a yes (%s)", async (version, tool, level, behavior) => {
       const step = await start({ version, tool }, level);
       await step.opened();
@@ -909,7 +909,7 @@ describe("OpenCode's own commands and file changes", () => {
     [{ permission: { bash: "allow" }, agent: { build: { permission: { bash: "deny" } } } }, "never runs"],
   ])("with a person's own rules %j, a command %s", async (rules, outcome) => {
     for (const version of [1, 2] as const) {
-      const step = await start({ version, tool: "bash" }, "ask", { "opencode.json": rules });
+      const step = await start({ version, tool: "bash" }, "supervised", { "opencode.json": rules });
       if (outcome === "asks") await step.answer("deny");
       await step.done();
       expect(step.log()).toBe(outcome === "asks" ? "reject\ndid not run" : "did not run");
@@ -917,7 +917,7 @@ describe("OpenCode's own commands and file changes", () => {
   });
 
   it("keeps a no from an agent file of the person's", async () => {
-    const step = await start({ version: 1, tool: "bash" }, "ask", { "agents/build.md": "---\npermission:\n  bash: deny\n---\nBuild." });
+    const step = await start({ version: 1, tool: "bash" }, "supervised", { "agents/build.md": "---\npermission:\n  bash: deny\n---\nBuild." });
     await step.done();
     expect(step.log()).toBe("did not run");
   });

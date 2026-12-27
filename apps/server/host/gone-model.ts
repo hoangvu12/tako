@@ -1,4 +1,3 @@
-import { approvalModeFor, modelSwitchNeedsAsk } from "../../../packages/shared/approval-mode.ts";
 import type { ModelSelection } from "../../../packages/shared/wire.ts";
 import { addedAccount } from "../../../packages/shared/engine-accounts.ts";
 import { goneModelBackup, otherAccountOf } from "../automatic-recovery.ts";
@@ -27,12 +26,10 @@ export function createGoneModel(deps: GoneModelDeps) {
   const engines = () => deps.selectable(registry.instances().map((engine) => ({ instanceId: engine.instanceId, driverKind: engine.driverKind, displayName: engine.displayName, enabled: engine.enabled, access: registry.access(engine.instanceId), models: engine.models, snapshot: registry.knownSnapshot(engine.instanceId) ?? { state: "unavailable" as const, reason: "not read yet" }, capabilities: engine.adapter.capabilities })));
   function move(botId: string, threadId: string): void {
     const bot = store.bot(botId), from = bot?.modelSelection;
-    if (!bot || !from?.instanceId || registry.get(from.instanceId) || bot.approvalGrant || deps.settling(botId, threadId, from.instanceId)) return;
+    if (!bot || !from?.instanceId || registry.get(from.instanceId) || deps.settling(botId, threadId, from.instanceId)) return;
     const own = store.taskByThread(botId, threadId)?.modelSelection;
     if (own && own.instanceId !== from.instanceId && registry.get(own.instanceId)) return;
-    const thread = store.projectBotForTask(botId, threadId);
-    const options = { context: deps.context, held: deps.held,
-      needsAsk: (to: { driverKind: string }) => [bot, ...(thread ? [thread] : [])].some((target) => modelSwitchNeedsAsk(approvalModeFor(target), undefined, to.driverKind)) };
+    const options = { context: deps.context, held: deps.held };
     const account = addedAccount(from.instanceId), all = engines();
     const sibling = account ? otherAccountOf(all, from, options) : null;
     const pick = sibling ?? goneModelBackup(bot, all, from, { ...options, recovery: deps.recovery() });
@@ -46,8 +43,7 @@ export function createGoneModel(deps: GoneModelDeps) {
       const onIt = store.tasks(botId).filter((task) => task.modelSelection?.instanceId === from.instanceId).map((task) => task.threadId);
       if (onIt.length) store.followBotModel(botId, onIt);
     } else {
-      const driverKind = registry.get(next.instanceId)!.driverKind;
-      store.switchTaskModel(botId, threadId, next, false, modelSwitchNeedsAsk(approvalModeFor(thread ?? bot), undefined, driverKind));
+      store.switchTaskModel(botId, threadId, next, false);
     }
     console.log(`[model] bot ${botId}: provider instance "${from.instanceId}" is gone, moved to ${sibling ? "another account of its provider" : "its backup"} ${next.instanceId} / ${next.model}`);
     const language = conversationLanguage(threadId), name = deps.modelName(next), switched = { kind: "ai", state: "switched", name, pickModel: true } as const;

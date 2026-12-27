@@ -60,6 +60,3 @@ export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): Des
   return capabilities;
 }
 
-export function askResetBridge() {
-  return typeof window === "undefined" ? undefined : window.takoDesktop?.approvals;
-}

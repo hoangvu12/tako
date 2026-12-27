@@ -119,7 +119,7 @@ describe("ACP threads sharing one agent process", () => {
   it("gives a thread with another spawn contract, and every thread of a driver that does not share, its own process", async () => {
     const f = await fixture();
     await f.run("thread-a");
-    await f.run("thread-b", { approvalMode: "ask" });
+    await f.run("thread-b", { approvalMode: "supervised" });
     expect(f.spawned).toHaveLength(2);
     const g = await fixture({ shareProcess: false });
     await Promise.all([g.run("thread-a"), g.run("thread-b")]);
@@ -196,7 +196,7 @@ describe("ACP threads sharing one agent process", () => {
     expect(f.spawned).toHaveLength(1);
     expect(f.spawned[0]!.exitCode).toBeNull();
     // A second process with a different spawn contract pushes the first shared process over the cap.
-    await f.run("thread-c", { approvalMode: "ask" });
+    await f.run("thread-c", { approvalMode: "supervised" });
     expect(f.spawned).toHaveLength(2);
     await exited(f.spawned[0]!);
     expect(f.spawned[1]!.exitCode).toBeNull();

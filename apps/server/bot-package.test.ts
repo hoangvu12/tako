@@ -27,8 +27,8 @@ const validPackage: any = {
         description: "Own the brief.",
         appearance: { color: "purple" },
         playbooks: ["source-check"],
-        approvalMode: "full",
-        autoApprove: true,
+        approvals: "read-only",
+        alwaysAllow: ["Bash"],
       },
     ],
     chiefOfStaff: "lead",
@@ -119,8 +119,8 @@ describe("bot packages", () => {
   });
   it("parses the complete portable structure and strips authority fields", () => {
     const parsed = parsePackageV1(validPackage);
-    expect(parsed.package.agents[0]).not.toHaveProperty("approvalMode");
-    expect(parsed.package.agents[0]).not.toHaveProperty("autoApprove");
+    expect(parsed.package.agents[0]).not.toHaveProperty("approvals");
+    expect(parsed.package.agents[0]).not.toHaveProperty("alwaysAllow");
     expect(memberFromAgent(parsed.package.agents[0]!)).toEqual({
       key: "lead",
       name: "Ada",
@@ -134,8 +134,8 @@ describe("bot packages", () => {
     const markdown = renderBotPackageMarkdown(parsePackageV1(validPackage));
     expect(markdown).toContain("## Activation");
     expect(markdown).toContain("Give this file to your Chief of Staff");
-    expect(markdown).not.toContain("autoApprove");
-    expect(markdown).not.toContain("approvalMode");
+    expect(markdown).not.toContain("approvals");
+    expect(markdown).not.toContain("alwaysAllow");
     expect(parsePackageV1(markdown).package).toMatchObject({
       id: "research-desk",
       chiefOfStaff: "lead",

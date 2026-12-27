@@ -14,7 +14,6 @@ vi.mock("./DesktopCapabilities", () => ({
   useCaptionChrome: () => ({}),
 }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: () => null }));
 vi.mock("@/lib/user-bubble-preference", () => ({ useColorUserBubbles: () => fixture.colorMine }));
 
 const { ChatView } = await import("./ChatView");
@@ -27,7 +26,7 @@ const bot: Bot = {
     { id: "b", role: "bot", kind: "text", at: 2, text: "hello back" },
   ],
   modelSelection: { instanceId: "test", model: "profile-default" },
-  tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "thread-model" } }],
 };
 
 afterEach(() => { fixture.colorMine = false; vi.unstubAllGlobals(); });

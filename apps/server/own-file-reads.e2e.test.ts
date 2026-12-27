@@ -39,7 +39,7 @@ it.skipIf(process.platform === "win32")("answers a bot's plain reads of its own 
   };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Own files fixture", soul: "Answer plainly.", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201)).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     const own = join(dataDir, "workspaces", bot.id);
     const revision = join(own, "skills", ".revisions", "a".repeat(64));
     mkdirSync(revision, { recursive: true });

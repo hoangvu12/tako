@@ -17,8 +17,8 @@ describe("renderer trail", () => {
   });
 
   it("a bot update keeps no words a person wrote", () => {
-    const event = trailForAction({ type: "updateBot", botId: "b1", patch: { name: "ana", instructions: "be kind", autoApprove: true } });
-    expect(event?.fields).toMatchObject({ key: "name,instructions,autoApprove", values: { autoApprove: true } });
+    const event = trailForAction({ type: "updateBot", botId: "b1", patch: { name: "ana", instructions: "be kind", notifications: true } });
+    expect(event?.fields).toMatchObject({ key: "name,instructions,notifications", values: { notifications: true } });
     expect(JSON.stringify(event)).not.toMatch(/ana"|be kind/);
   });
 });

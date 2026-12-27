@@ -8,7 +8,7 @@ const root: Assignment = {
   origin: { kind: "person", source: "chat", ref: "chief-chat" },
   requester: { kind: "person", threadId: "chief-chat" },
   assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "chief-chat" } },
-  mode: "work", reply: "resume", brief: "Tell the builder", status: "waiting", level: "ask", levelSource: "own",
+  mode: "work", reply: "resume", brief: "Tell the builder", status: "waiting", level: "supervised",
   executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, result: "", version: 1,
 };
 const child: Assignment = {

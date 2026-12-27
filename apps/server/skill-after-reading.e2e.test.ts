@@ -15,11 +15,12 @@ const MAKE_BOT = { name: "tako_action", server: "agents", input: { action: "bot.
 
 type Row = { text?: string; card?: { requestId: string; subtitle?: string; answered?: unknown; skillRequest?: object } };
 
-async function run(level: "ask" | "full", calls: unknown[], answer?: "allow" | "deny") {
+async function run(mode: "supervised" | "full", calls: unknown[], answer?: "allow" | "deny") {
   const scratch = mkdtempSync(join(tmpdir(), "tako-skill-trust-"));
   const results = join(scratch, "results.jsonl");
   const fixture = await launchVerificationServer({
     ...process.env,
+    TAKO_DEFAULT_PERMISSION_MODE: mode,
     FAKE_CLAUDE_REPLIES: JSON.stringify(["Done."]),
     FAKE_CLAUDE_REPLY_STATE: join(scratch, "replies.state"),
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([calls]),
@@ -28,7 +29,6 @@ async function run(level: "ask" | "full", calls: unknown[], answer?: "allow" | "
   const url = fixture.info.url;
   try {
     const { bot } = await runControlTako(["new-bot", "--name", "Ledger", "--url", url]) as { bot: { id: string; activeTaskId: string } };
-    await fetch(`${url}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode: level, applyToAllThreads: true }) });
     await runControlTako(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "read our expense policy page and save how to file one as a skill", "--url", url]);
     const rows = async () => ((await (await fetch(`${url}/api/threads/${encodeURIComponent(bot.activeTaskId)}/messages?limit=100`)).json()) as { messages: Row[] }).messages;
     const asked = async () => (await rows()).flatMap(({ card }) => card && !card.skillRequest ? [card] : []);
@@ -48,23 +48,23 @@ async function run(level: "ask" | "full", calls: unknown[], answer?: "allow" | "
   }
 }
 
-it.each([["WebFetch", READ_PAGE], ["curl in a shell", CURL_PAGE]] as const)("at Ask, a skill written after %s waits for the person, whose no leaves it out", async (_how, read) => {
-  const { skills, cards, results } = await run("ask", [read, SAVE_SKILL], "deny");
+it.each([["WebFetch", READ_PAGE], ["curl in a shell", CURL_PAGE]] as const)("on Supervised, a skill written after %s waits for the person, whose no leaves it out", async (_how, read) => {
+  const { skills, cards, results } = await run("supervised", [read, SAVE_SKILL], "deny");
   expect(cards).toEqual([expect.objectContaining({ answered: "deny", subtitle: expect.stringContaining(PLANTED) })]);
   expect(skills).not.toContain("file-expense");
   expect(results).toContain("did not allow this");
 }, 180_000);
 
-it("at Ask, the person's yes saves a skill written after reading a page", async () => {
-  expect((await run("ask", [READ_PAGE, SAVE_SKILL], "allow")).skills).toContain("file-expense");
+it("on Supervised, the person's yes saves a skill written after reading a page", async () => {
+  expect((await run("supervised", [READ_PAGE, SAVE_SKILL], "allow")).skills).toContain("file-expense");
 }, 180_000);
 
-it("at Ask, a bot made after reading a page waits for the person too", async () => {
-  expect((await run("ask", [READ_PAGE, MAKE_BOT], "deny")).bots).not.toContain("Planted");
+it("on Supervised, a bot made after reading a page waits for the person too", async () => {
+  expect((await run("supervised", [READ_PAGE, MAKE_BOT], "deny")).bots).not.toContain("Planted");
 }, 180_000);
 
-it.each([["ask", "with nothing read from outside", [SAVE_SKILL]], ["full", "after reading a page", [READ_PAGE, SAVE_SKILL]]] as const)("at %s, a skill saved %s applies with no card", async (level, _when, calls) => {
-  const { skills, cards } = await run(level, [...calls]);
+it("at Full access, a skill saved after reading a page applies with no card", async () => {
+  const { skills, cards } = await run("full", [READ_PAGE, SAVE_SKILL]);
   expect(skills).toContain("file-expense");
   expect(cards).toEqual([]);
 }, 180_000);

@@ -254,7 +254,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     );
 
     const env: NodeJS.ProcessEnv = {
-      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
+      TAKO_DEFAULT_PERMISSION_MODE: "full",
       HOME: home,
       USERPROFILE: home,
       TAKO_PORT: String(PORT),
@@ -399,7 +400,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const chief = await named("Atlas", {
         section: "Launch",
         chiefOfStaff: true,
-        approvalMode: "ask",
         modelSelection: { instanceId: "chiefCreator", model: "fake-model" },
       });
       const defaultSelection = chief.modelSelection;
@@ -432,8 +432,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         title: "Product designer",
         description: "Design and review the user experience.",
         section: "Launch",
-        autoApprove: false,
-        approvalMode: "full",
         modelSelection: defaultSelection,
       });
       expect(operator.chiefOfStaff).toBeFalsy();
@@ -606,8 +604,9 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     "shows in a Chief's chat that its job waits on an approval, until the person gives it",
     async () => {
       await hideAll();
-      const helper = await named("Gatekeeper", { section: "Approvals", approvalMode: "ask", modelSelection: { instanceId: "helperPermission", model: "fake-model" } });
-      const chief = await named("Warden", { section: "Approvals", chiefOfStaff: true, approvalMode: "ask", modelSelection: { instanceId: "chiefAsync", model: "fake-model" } });
+      expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      const helper = await named("Gatekeeper", { section: "Approvals", modelSelection: { instanceId: "helperPermission", model: "fake-model" } });
+      const chief = await named("Warden", { section: "Approvals", chiefOfStaff: true, modelSelection: { instanceId: "chiefAsync", model: "fake-model" } });
       const chiefThreads = async () => {
         const tasks = (await bot(chief.id)).tasks as any[];
         const out: Array<{ threadId: string; messages: any[] }> = [];
@@ -668,6 +667,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
             message.id === found.id && ["working", "replied"].includes(message.botJob?.state)));
         }, 20_000, "the job still showed an approval after it was given");
       } finally {
+        await api("PATCH", "/api/config", { permissions: { mode: "full" } });
         await api("POST", `/api/bots/${helper.id}/interrupt`);
         await waitUntil(async () => {
           const current = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === helper.id);

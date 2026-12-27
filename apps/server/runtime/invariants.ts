@@ -32,7 +32,7 @@ export function replayStatus(events: readonly AssignmentEvent[]): Status | undef
   return status;
 }
 
-const levelOf = (event: AssignmentEvent): string | undefined => /level (\w+)/.exec(event.detail ?? "")?.[1];
+const levelOf = (event: AssignmentEvent): string | undefined => /level ([\w-]+)/.exec(event.detail ?? "")?.[1];
 
 export function checkInvariants(store: RuntimeStore, live: { running: Set<string>; parked: Set<string> }): string[] {
   const problems: string[] = [];

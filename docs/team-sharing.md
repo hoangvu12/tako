@@ -26,10 +26,8 @@ Import is additive: everything becomes new records in a new team (numbered if
 the name is taken). Nothing in the file can change a bot or team
 you already have.
 
-- Bots start at the default approval level, **Full access** (Ask on a hosted
-  company workspace), with no connected-app access and the installation's
-  default model. A suggested approval level in the file is recorded, never
-  applied.
+- Bots run in the one mode you picked on Settings › Permissions, with no
+  connected-app access and the installation's default model.
 - Skills arrive **switched off**; routines arrive **paused**.
 - Each connection becomes a new MCP server that is **switched off** with
   empty values, named after the connection (`crm`, or `crm-2` when `crm` is

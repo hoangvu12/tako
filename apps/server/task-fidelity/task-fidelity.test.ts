@@ -24,7 +24,7 @@ describe("the task-fidelity cases", () => {
     const names = (id: string) => worldTools(byId(id).world).map((t) => t.name);
     expect(names("slack-team-update-open")).toContain("run_app_action");
     expect(names("web-lookup")).not.toContain("find_app_actions");
-    expect(worldPrompt(byId("team-update-full-access").world)).toContain("Just do it is on");
+    expect(worldPrompt(byId("team-update-full-access").world)).toContain("Full access is on");
   });
 });
 

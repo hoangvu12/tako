@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ApprovalMode } from "../../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../../packages/shared/permissions.ts";
 import { ensureDirs } from "../../config.ts";
 import type { ProviderDriver } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
@@ -30,11 +30,11 @@ describe("remaining ACP approval mappings", () => {
   const cases: {
     driver: ProviderDriver<AcpConfig>;
     argv: string[];
-    native?: Partial<Record<ApprovalMode, string[]>>;
+    native?: Partial<Record<TurnMode, string[]>>;
   }[] = [
     { driver: OpenCodeDriver, argv: ["acp"] },
-    { driver: GeminiAgentDriver, argv: ["--acp"], native: { full: ["--yolo"] } },
-    { driver: QwenAgentDriver, argv: ["--acp"], native: { full: ["--yolo"], auto: ["--approval-mode", "default"] } },
+    { driver: GeminiAgentDriver, argv: ["--acp"], native: { full: ["--yolo"], auto: ["--approval-mode", "default"], supervised: ["--approval-mode", "default"], "read-only": ["--approval-mode", "default"] } },
+    { driver: QwenAgentDriver, argv: ["--acp"], native: { full: ["--yolo"], auto: ["--approval-mode", "default"], supervised: ["--approval-mode", "default"], "read-only": ["--approval-mode", "default"] } },
     { driver: KimiAgentDriver, argv: ["acp"] },
     { driver: HermesAgentDriver, argv: ["acp"] },
     { driver: DroidAgentDriver, argv: ["exec", "-o", "acp"] },
@@ -66,7 +66,7 @@ describe("remaining ACP approval mappings", () => {
     const recorder = recordEvents(instance.adapter);
     const pidOf = () => JSON.parse(readFileSync(dump, "utf8")).pid as number;
     try {
-      for (const approvalMode of ["full", "auto", "ask"] as const) {
+      for (const approvalMode of ["full", "auto", "supervised"] as const) {
         const pidBefore = existsSync(dump) ? pidOf() : null;
         const methodsBefore = existsSync(rpcDump) ? (JSON.parse(readFileSync(rpcDump, "utf8")) as string[]).length : 0;
         const { turnId } = await instance.adapter.sendTurn({

@@ -102,8 +102,6 @@ describe("ModelRequestService", () => {
     expect(proposal.detail).toContain("Default AI and model:");
     expect(proposal.detail).toContain("Loses peer coordination and every team tool");
     expect(proposal.detail).toContain("coordinate_bots");
-    expect(proposal.detail).toContain("Loses approval levels: edits.");
-    expect(proposal.detail).toContain("Gains approval levels: custom.");
     const result = service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposal.requestId, behavior: "allow" });
     expect(result).toMatchObject({ claimed: true, state: "applied", targetBotId: bot.id });
     expect(bot.modelSelection).toEqual({ instanceId: "codex", model: "gpt-fixture" });
@@ -121,7 +119,6 @@ describe("ModelRequestService", () => {
     });
     expect(proposal.detail).toContain("Default AI and model:");
     expect(proposal.detail).not.toContain("peer coordination");
-    expect(proposal.detail).not.toContain("approval levels");
   });
 
   it("fails closed when the default moved after the card was prepared", () => {
@@ -290,7 +287,7 @@ describe("a bot's model changes below Full access", () => {
     expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "opus" });
 
     const second = service.submit({ botId: bot.id, threadId: bot.threadId, selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked" });
-    refusal = "Wait for the approval-level confirmation before changing this bot's model";
+    refusal = "Wait before changing this bot's model";
     expect(service.undo({ botId: bot.id, threadId: bot.threadId, requestId: second.requestId }))
       .toMatchObject({ state: "invalid", error: refusal });
     expect(bot.modelSelection).toEqual({ instanceId: "codex", model: "gpt-fixture" });

@@ -39,7 +39,7 @@ it("imports a preset file and creates bots from its presets", async () => {
     expect(await ok("GET", "/api/bot-presets")).toEqual({ presets: [] });
     await ok("PATCH", "/api/config", { newBotDefaults: {
       profile: { name: "Sky", title: "Support", soul: "Be kind. The portal password=Presets-Fixture-77 stays private.\n", color: "blue",
-        approvalMode: "auto", composio: true, browser: true, mcpServers: [], parkDirectMessages: true },
+        composio: true, browser: true, mcpServers: [], parkDirectMessages: true },
       memory: { "MEMORY.md": "- Customers first.\n", "memory/tone.md": "Warm.\n" },
       skills: [{ name: "follow-up", description: "follow-up steps.", source: "fixture", text: skill("follow-up"), enabled: true, warnings: [] }],
       routines: [{ name: "Daily", prompt: "Check the inbox.", schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
@@ -59,10 +59,9 @@ it("imports a preset file and creates bots from its presets", async () => {
     const fromFileSkills = (await ok("GET", `/api/bots/${fromFile.bot.id}/skills`)).skills;
     expect(fromFileSkills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
     expect(JSON.stringify(await ok("GET", `/api/bots/${fromFile.bot.id}/library`))).toContain("Warm.");
-    const bots = (await ok("GET", "/api/bots")).bots as Array<{ id: string; installedPackage?: Record<string, unknown>; approvalMode?: string }>;
+    const bots = (await ok("GET", "/api/bots")).bots as Array<{ id: string; installedPackage?: Record<string, unknown> }>;
     const created = bots.find((bot) => bot.id === fromFile.bot.id)!;
     expect(created.installedPackage).toMatchObject({ id: "support-agent", source: "file", presetKey: "support" });
-    expect(created.approvalMode).toBe("full");
     const withDefaults = await ok("POST", "/api/bots", { name: "Sky 3", preset: fileId });
     expect((await ok("GET", `/api/bots/${withDefaults.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
 

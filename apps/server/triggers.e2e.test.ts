@@ -7,7 +7,7 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 // chat with no card to confirm; the webhook's address reaches the bot that owns it but never the transcript; the person's
 // Copy address is the same link and works through the real receiver; runs show on the one live card; Undo removes what
 // the bot made.
-it("sets up schedule and webhook triggers from chat at Ask, with no confirmation, no leaked secret, and a working link", async () => {
+it("sets up schedule and webhook triggers from chat with no confirmation, no leaked secret, and a working link", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const evidence: unknown[] = [{ fixture: fixture.info }];
   const planPath = join(fixture.info.dataDir, "room-plan.json");
@@ -27,8 +27,6 @@ it("sets up schedule and webhook triggers from chat at Ask, with no confirmation
   const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
     const { bot } = await cli("new-bot", "--name", "Trigger fixture");
-    // At Ask: before Triggers v2 a bot's own routine applied here but a teammate's or a 21st waited on a card.
-    await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
     const threadId = bot.activeTaskId as string;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages?limit=200`)).messages as any[];
     const turn = async (text: string, steps: unknown[], reply = "Done.") => {

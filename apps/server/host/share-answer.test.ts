@@ -8,7 +8,7 @@ import { createShareAnswer } from "./share-answer.ts";
 const PRIVATE = join("/data", "task-workspaces");
 const node = (id: string, parentId: string | undefined, threadId: string): HandoffView => ({
   id, rootId: "root", ...(parentId ? { parentId } : {}), threadId, botId: "bolt", job: true, requester: { kind: "bot_turn" }, text: "", createdAt: 0, status: "running",
-  result: "", reported: false, executions: 1, helpers: [], unfinishedNewsIds: [], restarts: 0, mode: "consult", reply: "resume", level: "ask",
+  result: "", reported: false, executions: 1, helpers: [], unfinishedNewsIds: [], restarts: 0, mode: "consult", reply: "resume", level: "supervised",
 });
 
 function rule(over: { pinned?: Record<string, string | null>; botFolder?: string } = {}) {

@@ -54,11 +54,10 @@ import type {
 import { newEventId, newId, reviewAsOnePrompt, TurnNotStartedError } from "../../contracts.ts";
 import { conversationLanguage, serverLine } from "../../server-lines.ts";
 import { augmentedPath } from "../../env-path.ts";
-import { supportsApprovalMode } from "../../../../packages/shared/approval-mode.ts";
 import { MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../../packages/shared/ask-question.ts";
 
 import { appendNative } from "../native.ts";
-import { sessionAllowKeys, acpShellRequest, answersAlone, permissionLaunchCwd } from "../permission-command.ts"; import { safetyFloorOn } from "../../safety-floor-gate.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
+import { sessionAllowKeys, acpShellRequest, permissionLaunchCwd } from "../permission-command.ts"; import { acpReadPaths } from "../../own-file-reads.ts";
 import { openQuestionRequest, questionRequestFor, type AcpQuestionRequest } from "./question-requests.ts";
 import { commandSummary, toolDetailPreview } from "../../tool-summary.ts";
 import { namesDesktopTool } from "../../computers/device-control/desktop-tools.ts";
@@ -725,8 +724,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
 
           const toolCall = support.permissionToolCall?.(params.toolCall ?? {}) ?? params.toolCall ?? {};
           const isQuestion = String(toolCall.toolCallId ?? "").startsWith("interaction_");
-          const { commandLine } = acpShellRequest(false, toolCall.rawInput, undefined);
-          if (current.turnConfig.fullAuto && current.turn.approvalMode === undefined && !isQuestion && answersAlone(commandLine)) {
+          if (current.turnConfig.fullAuto && current.turn.approvalMode === undefined && !isQuestion) {
             const allow = optionFor("allow");
             if (!allow) missing("allow");
             return send({
@@ -746,7 +744,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           // Security: one allow_always on a tool-directory call_tool would pre-approve every tool on that server.
           const { rawSummary, sendKey, isDirectoryCall } = acpDirectoryPermission(toolCall, tool, current.directoryServers, isQuestion);
           const operationKeys = isQuestion || isDirectoryCall ? [] : sessionAllowKeys(toolCall, kind);
-          if (operationKeys.length && answersAlone(commandLine) && operationKeys.every((key) => sessionAllows.get(threadId)?.has(key))) {
+          if (operationKeys.length && operationKeys.every((key) => sessionAllows.get(threadId)?.has(key))) {
             const allow = optionFor("allow");
             if (allow) {
               if (stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);
@@ -773,7 +771,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             clearTimeout(timer);
             const want = behavior === "allow" ? "allow" : "reject";
             const forSession = want === "allow" && always === true && !isQuestion && !isDirectoryCall;
-            const agentRemembers = forSession && !safetyFloorOn() && !support.allowAlwaysOutlivesSession ? optionAlways : null;
+            const agentRemembers = forSession && !support.allowAlwaysOutlivesSession ? optionAlways : null;
             const picked = askQuestions
               ? questionAnswersByQuestion(message ?? "", askQuestions)[askQuestions[0]!.question] ?? message
               : message;
@@ -1015,7 +1013,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         if (active.has(threadId)) throw new Error("a turn is already running on this thread");
         const turnConfig = turn.approvalMode === undefined
           ? config
-          : { ...config, fullAuto: turn.approvalMode === "full" && supportsApprovalMode(DRIVER_KIND, "full") };
+          : { ...config, fullAuto: turn.approvalMode === "full" };
         const turnId = retryOf ?? newId();
         const cwd = turn.cwd ?? turnConfig.workspace ?? homedir();
         const env = childEnv(turnConfig);
@@ -1717,7 +1715,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         const cwd = mkdtempSync(join(await support.oneShotFolder?.() ?? tmpdir(), "tako-acp-memory-"));
         try {
           const model = rung && (support.resolveTurnModel?.(rung.model, env) ?? rung.model);
-          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "ask", cwd, model } as SendTurnInput;
+          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "supervised", cwd, model } as SendTurnInput;
           support.applyTurnEnv?.(env, { model, requestedModel: rung?.model, fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [] });
           const launch = support.resolveCommand ? await support.resolveCommand(env, turnConfig, instanceId) : { command: turnConfig.cli };
           const spawnEnv = launch.env ?? env;

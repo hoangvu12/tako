@@ -20,6 +20,20 @@ delete process.env.HERMES_HOME;
 process.env.TAKO_COMPANION_DIR = join(home, ".tako-companion");
 
 process.env.TAKO_DISABLE_MODEL_CATALOG_FETCH = "1";
+process.env.TAKO_DEFAULT_PERMISSION_MODE = "full";
+process.env.TAKO_DEV_TRUST_LOCAL_BROWSER ??= "1";
+
+const sendAsItIs = globalThis.fetch;
+const savesPermissions = (url: string, init: RequestInit | undefined) =>
+  (init?.method === "PATCH" || init?.method === "PUT") && URL.canParse(url) && new URL(url).pathname === "/api/config" && typeof init.body === "string" && init.body.includes('"permissions"');
+const fromThePersonsPage = (url: string, init: RequestInit | undefined): RequestInit => {
+  const headers = new Headers(init?.headers);
+  headers.set("sec-fetch-site", "same-origin");
+  headers.set("origin", new URL(url).origin);
+  return { ...init, headers };
+};
+globalThis.fetch = (input, init) => sendAsItIs(input, typeof input === "string" && savesPermissions(input, init) ? fromThePersonsPage(input, init) : init);
+
 // cursor-agent 2026.06.04 probes the macOS login keychain (`cursor-keychain-probe`) on startup when SSH env vars are set,
 // popping a "Keychain Not Found" dialog under the throwaway HOME above.
 process.env.CURSOR_AGENT_CLI_ASSUME_SSH = "0";

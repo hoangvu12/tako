@@ -1,8 +1,9 @@
-import { appSlug, changesApp, onlyGets, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
 import type { ConnectorCall, SendResult } from "../../../packages/shared/outbound.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { AppConnectError } from "../app-accounts/connect-error.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import { AppAccountError } from "../app-accounts/errors.ts";
@@ -48,7 +49,7 @@ export interface AppDoorDeps {
   accounts: AppAccounts;
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   choices(): AccountChoices;
-  fullAccess(botId: string, threadId: string): boolean;
+  mode(botId: string, threadId: string): TurnMode;
   testRun(threadId: string): boolean;
   unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "showSendResult">;
@@ -202,17 +203,17 @@ export function createAppDoor(deps: AppDoorDeps) {
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; text?: string; waits?: true; asked?: true }> {
-    const full = deps.fullAccess(turn.botId, turn.threadId);
+    const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
     const decide = () => deps.decideStep(bot, turn.threadId, step);
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], fullAccess: full, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : {};
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
-    if (answeredByFence || !changesApp(call) || (full && (!call.app.raw || onlyGets(call)))) return {};
-    if (turn.script && call.app.effect === "delete") {
+    if (answeredByFence || !changesApp(call) || mode === "full") return {};
+    if (turn.script && call.app.effect === "delete" && mode !== "read-only") {
       turn.script.heldForTheEnd.push({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
     }
@@ -221,10 +222,10 @@ export function createAppDoor(deps: AppDoorDeps) {
     const alreadyAnswered = turn.script?.hasAnswerFor(onceForScript) === true;
     const checked = await (turn.script ? turn.script.whileCardIsOpen(decide()) : decide());
     const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
-    const decided: StepDecision = alreadyAnswered && !ownRule ? { outcome: "level decides" } : checked;
-    if (decided.outcome === "refused") return { text: decided.text };
-    if (decided.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : {};
-    const stopped = decided.outcome === "card" ? decided : undefined;
+    const decided = alreadyAnswered && !ownRule ? undefined : checked;
+    if (decided?.outcome === "refused") return { text: decided.text };
+    if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : {};
+    const stopped = decided;
     let changeCard: string | undefined;
     const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(turn.script && repeats && !ownRule ? { script: turn.script.words } : {}) });
     const refused = await (turn.script ? turn.script.askOnce(ownRule ? undefined : onceForScript, askOnCard, (answer) => answer !== null) : askOnCard());

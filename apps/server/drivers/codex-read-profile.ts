@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 
 import { under } from "../conversation-folders.ts";
 import { plainRecord } from "./codex-app-approval.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { CODEX_WORKSPACE_PROFILE, codexWorkspaceFilesystem, type EngineReadScope } from "./engine-read-scope.ts";
 
 /** The profile keeps what config.toml's `[sandbox_workspace_write]` gives the legacy sandbox (codex-cli 0.167). */
@@ -40,9 +40,8 @@ export interface CodexApprovalParams {
   fallback?: Omit<CodexApprovalParams, "fallback">;
 }
 
-/** Codex persists these on its native thread, so they are explicit on start, resume and every turn.
- * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. */
-export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope?: EngineReadScope, codexConfig?: unknown): CodexApprovalParams {
+/** Codex persists these on its native thread, so they are explicit on start, resume and every turn. */
+export function namedApprovalParams(mode: TurnMode, scope?: EngineReadScope, codexConfig?: unknown): CodexApprovalParams {
   if (mode === "full") {
     return {
       thread: {

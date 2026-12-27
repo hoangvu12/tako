@@ -11,7 +11,7 @@ export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "co
   registry: Pick<ProviderRegistry, "instances" | "access">;
   providerConfigs(): InstanceConfigMap;
   checkedTaskModelSwitch(
-    current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean,
+    current: BotRecord, raw: unknown, updateBotDefault: boolean, requireAvailableModel?: boolean,
   ): ReturnType<QuotaSwitchDeps["gate"]>;
   threadBusy(botId: string, threadId: string): boolean;
   directRequestOwners: { get(threadId: string): QuotaRequest | undefined };
@@ -33,7 +33,7 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
     store, coordinator, turnStops,
     registry: { instances: () => connectedOnly(registry.instances(), providerConfigs()) }, takeover, limitMode, hold, carryOn, language,
     access: instanceId => providerConfigs()[instanceId]?.access ?? registry.access(instanceId),
-    gate: (thread, selection) => checkedTaskModelSwitch(thread, selection, false, false, true),
+    gate: (thread, selection) => checkedTaskModelSwitch(thread, selection, false, true),
     busy: threadBusy,
     request: threadId => directRequestOwners.get(threadId),
     resend: (botId, threadId, message, replyTo, spoken) => startOrQueueDirectMessage(botId, threadId, message.text ?? "", replyTo, undefined, message.sender, undefined, spoken.via, spoken.callId, undefined, undefined, undefined, message),

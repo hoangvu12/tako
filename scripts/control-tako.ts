@@ -175,6 +175,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // One log line per browser call and preview frame.
   if (parentEnv.TAKO_BROWSER_TIMING === "1") childEnv.TAKO_BROWSER_TIMING = "1";
   for (const key of ["TAKO_CODEX_WARM", "TAKO_QUOTA_SWITCH", "TAKO_DISK_RESERVE_MB", "TAKO_IDLE_COMPACT_AFTER_MS", "TAKO_OUTBOUND_HOLD_MS"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];
+  const startingMode = parentEnv.TAKO_DEFAULT_PERMISSION_MODE ?? process.env.TAKO_DEFAULT_PERMISSION_MODE;
+  if (startingMode) childEnv.TAKO_DEFAULT_PERMISSION_MODE = startingMode;
   // OpenAI-compatible chat engines' retry waits, scaled down so a fixture provider's rate limit fails in milliseconds.
   if (/^0?\.\d+$/.test(parentEnv.FAKE_CHAT_RETRY_SCALE ?? "")) childEnv.FAKE_CHAT_RETRY_SCALE = parentEnv.FAKE_CHAT_RETRY_SCALE;
   // The built-in voice's downloaded models, so a fixture with a throwaway home does not fetch them again.

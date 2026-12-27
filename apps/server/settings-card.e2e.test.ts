@@ -47,13 +47,16 @@ const now = async () => {
   const { talkingStyle } = await api<{ talkingStyle?: string }>("GET", "/api/config");
   return { composio, replyStyle, soul, talkingStyle };
 };
+const mode = (mode: "full" | "supervised") => api("PATCH", "/api/config", { permissions: { mode } });
 const appsOff = () => ({ action: "bot.set-composio", input: { id: bot.id, composio: false } });
+const personWritesAgain = () => api("POST", `/api/bots/${bot.id}/messages`, { text: "Try that again.", threadId: bot.threadId });
 
 beforeAll(async () => {
   fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_DUMP_DIR: dumps });
   ({ bot } = await runControlTako(["new-bot", "--name", "Scout", "--url", fixture.info.url]) as { bot: typeof bot });
   bot = await ofBot() as unknown as typeof bot;
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true, composio: true, replyStyle: "default", soul: "Be kind.\nBe brief." });
+  await api("PATCH", `/api/bots/${bot.id}`, { composio: true, replyStyle: "default", soul: "Be kind.\nBe brief." });
+  await mode("supervised");
   await api("PATCH", "/api/config", { talkingStyle: "casual" });
   await runControlTako(["send", "--bot", bot.id, "--text", "Change a few settings.", "--url", fixture.info.url]);
   await vi.waitFor(() => expect(existsSync(fixture.fixtureDumpPath)).toBe(true), { timeout: 15_000 });
@@ -89,6 +92,9 @@ it("asks about several settings on one card, changes them all, and Undo puts eve
   await answer(refused, "deny");
   expect(await refusal).toContain("did not allow this");
   expect(await now()).toEqual(before);
+  expect(await act({ changes })).toContain("did not allow this");
+  expect(await openCard()).toBeUndefined();
+  await personWritesAgain();
 
   const change = act({ changes });
   const card = await asked();
@@ -140,7 +146,7 @@ it("changes its own model while it works, and Undo puts back the bot's and the o
 it("waits for the person before it allows itself more computers, with Full access too", async () => {
   const mayUse = async (computer: string | null) => { await api("PATCH", `/api/bots/${bot.id}`, { computer }); return (to: string | null) => act({ action: "bot.set-computer", input: { id: bot.id, computer: to } }); };
   const { devices: [device] } = await api<{ devices: Array<{ id: string; name: string }> }>("GET", "/api/devices");
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "full", applyToAllThreads: true });
+  await mode("full");
 
   for (const [from, to, inWords] of [["off", device!.id, `Off → ${device!.name}`], ["off", null, "Off → All computers"], [device!.id, null, `${device!.name} → All computers`]] as const) {
     const change = (await mayUse(from))(to), card = await asked();
@@ -156,11 +162,13 @@ it("waits for the person before it allows itself more computers, with Full acces
   expect((await ofBot()).computer).toBe(device!.id);
   expect(await openCard()).toBeUndefined();
 
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
+  await mode("supervised");
 }, 60_000);
 
 it("waits for the person before it undoes a limit on its computers, with Full access too, and for no other undo", async () => {
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, composio: true, approvalMode: "full", applyToAllThreads: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, composio: true });
+  await mode("full");
   const undoes = (card: Card) => act({ action: "thread.undo", input: { id: bot.threadId, requestId: card.requestId } });
   await act(appsOff());
   expect(await undoes((await cards()).at(-1)!)).toContain("done");
@@ -181,7 +189,7 @@ it("waits for the person before it undoes a limit on its computers, with Full ac
   await answer(await asked(), "allow");
   expect(await allowed).toContain("done");
   expect(await ofBot()).not.toHaveProperty("computer");
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
+  await mode("supervised");
 }, 60_000);
 
 it("gives a bot it makes no more computers than it may use itself", async () => {
@@ -190,13 +198,15 @@ it("gives a bot it makes no more computers than it may use itself", async () => 
     expect(await act({ action: "bot.create", input: { name } })).toContain("done");
     return (await api<{ bots: Array<{ name: string; computer?: string }> }>("GET", "/api/bots?messages=0")).bots.find((made) => made.name === name)!.computer;
   };
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", approvalMode: "full", applyToAllThreads: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
+  await mode("full");
   expect(await computerOfOneItMakes("Made on Off")).toBe("off");
   await api("PATCH", `/api/bots/${bot.id}`, { computer: box.id });
   expect(await computerOfOneItMakes("Made on one box")).toBe(box.id);
   await api("DELETE", `/api/computers/${box.id}`);
   expect(await computerOfOneItMakes("Made after the box is gone")).toBe("off");
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: null, approvalMode: "ask", applyToAllThreads: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
+  await mode("supervised");
 }, 60_000);
 
 it("is answered by the person only: a routine's run and a bot handed work can't press it", async () => {
@@ -236,14 +246,10 @@ it("is answered by the person only: a routine's run and a bot handed work can't 
   await waiting;
 }, 90_000);
 
-it("says on the card when an approval level goes to every chat, and what an undo a bot asks for puts back", async () => {
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
-  const everywhere = act({ action: "bot.set-approval-mode", input: { id: bot.id, approvalMode: "edits", applyToAllThreads: true } });
-  const card = await asked();
-  expect(card.subtitle).toMatch(/→ .+, in every chat/u);
-  await answer(card, "deny");
-  await everywhere;
-  await act({ action: "bot.set-title", input: { id: bot.id, title: "Baker" } });
+it("says on the card what an undo a bot asks for puts back", async () => {
+  const naming = act({ action: "bot.set-title", input: { id: bot.id, title: "Baker" } });
+  await answer(await asked(), "allow");
+  await naming;
   const undoing = act({ action: "thread.undo", input: { id: bot.threadId, requestId: (await cards()).at(-1)!.requestId } });
   const undoCard = await asked();
   expect(undoCard.subtitle).toContain("Baker");
@@ -286,11 +292,13 @@ it("asks before it replaces the main bot, and Undo goes back to the automatic on
 }, 60_000);
 
 it("does not undo over a later change", async () => {
+  await mode("full");
   await act({ action: "bot.set-title", input: { id: bot.id, title: "Writer" } });
   const titled = (await cards()).at(-1)!;
   await api("PATCH", `/api/bots/${bot.id}/profile`, { title: "Editor" });
   expect((await send("POST", `/api/threads/${bot.threadId}/undo`, { requestId: titled.requestId })).status).toBe(409);
   expect(await ofBot()).toMatchObject({ title: "Editor" });
+  await mode("supervised");
 }, 60_000);
 
 it("leaves a card with Undo for a theme it changed without asking", async () => {

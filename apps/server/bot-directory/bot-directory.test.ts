@@ -12,7 +12,7 @@ it("still names the bots of a device that just went off, when the device that is
     home: () => "laptop",
     bots: () => [],
     lastKnown: () => [{ id: "cedar", name: "Cedar", owner: "studio", device: "studio", online: false, color: "teal" }],
-    runsCommands: () => true, skills: () => [], mcpServers: () => [], approvalMode: () => "ask", automations: () => 0, engines: async () => [],
+    runsCommands: () => true, skills: () => [], mcpServers: () => [], automations: () => 0, engines: async () => [],
   });
 
   expect((await directory.members()).members).toMatchObject([{ id: "cedar", name: "Cedar", device: "studio" }]);

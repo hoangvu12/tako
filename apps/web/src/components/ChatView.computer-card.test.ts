@@ -68,7 +68,7 @@ async function draw(messages: Message[], how: Partial<Bot> = {}, chat: Partial<T
     id: "scout", threadId: "t", name: "Scout", title: "", description: "", color: "green", notifications: true, unread: false,
     busy: true, activity: "working", turnStartedAt: START, messages: [ask, ...messages], modelSelection: { instanceId: "test", model: "m" }, ...how,
   } as Bot;
-  bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, approvalMode: "ask", ...chat }];
+  bot.tasks = [{ threadId: "t", title: "Sheet", createdAt: 1, busy: bot.busy, activity: bot.activity, turnStartedAt: bot.turnStartedAt ?? undefined, modelSelection: bot.modelSelection, ...chat }];
   const rightSide = besideIt.reduce((side, tab) => reduceRightSide(side, { type: "openTab", tab }, bot.id), initialState.rightSide!);
   const state: AppState = { ...initialState, connected: true, selectedId: bot.id, bots: [bot], instances, rightSide };
   const dispatch = (action: Action) => { sent.push(action); };

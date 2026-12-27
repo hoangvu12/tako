@@ -32,7 +32,7 @@ turn them back on when the person returns (`apps/server/host/away-guard.ts`).
    shows its trouble.
 2. **Read-and-draft runs** (`access: "read-and-draft"`), in
    `apps/server/read-and-draft.ts`. Everything is allow-only:
-   - the run runs at Ask, and the server refuses every request in it outright,
+   - the run runs as Supervised, and the server refuses every request in it outright,
      never as a card;
    - its Tako routes are conversation reads, its own results, the
      engine's hooks and the connected-apps relay;

@@ -70,7 +70,10 @@ beforeAll(async () => {
   }, { timeout: 60_000, interval: 500 });
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   takoBot = ((await api(serverA, "GET", "/api/bots?messages=0", undefined, { "x-tako-own-only": "1" })).body.bots as Array<typeof takoBot & { defaultBot?: unknown }>).find((bot) => bot.defaultBot)!;
-  expect((await api(serverA, "PATCH", `/api/bots/${takoBot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
+  expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+  await vi.waitFor(async () => {
+    for (const server of [serverA, laptopB]) expect((await api(server, "GET", "/api/config")).body.permissions).toMatchObject({ mode: "supervised" });
+  }, { timeout: 30_000, interval: 250 });
 }, 180_000);
 
 afterAll(async () => {
@@ -78,7 +81,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("bots list engines and models, here or on another Device", () => {
-  it("lists every engine on this Device with its id, whether it can run and its default model, at Ask, with no card and nothing changed", async () => {
+  it("lists every engine on this Device with its id, whether it can run and its default model, on Supervised, with no card and nothing changed", async () => {
     const before = configs();
     const shown = (await cards()).length;
     const [engines, models] = await takoBotTurn("T52-HERE", [
@@ -96,7 +99,7 @@ describe("bots list engines and models, here or on another Device", () => {
   }, 240_000);
 
   it("reads laptop-b's Pi models from laptop-b, and start_thread there takes one of them as written", async () => {
-    expect((await api(serverA, "PATCH", `/api/bots/${takoBot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
+    expect((await api(serverA, "PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
     const [onB] = await takoBotTurn("T52-ON-B", [{ tool: "list_models", arguments: { engine: "pi", device: "laptop-b" } }]);
     expect(onB!.text).toContain("Pi (pi) on laptop-b");
     const ids = modelIds(onB!.text);

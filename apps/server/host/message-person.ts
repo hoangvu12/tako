@@ -52,7 +52,7 @@ export async function messagePerson({ inbox, hold, store }: MessagePersonDeps, c
   const rows = store.messagesFor(ctx.threadId);
   let approvedCardId: string | undefined;
   if (sendDecline(rows, key) && !hasUnusedApproval(rows, key)) {
-    const answer = await hold.hold({ bot: ctx.bot, threadId: ctx.threadId, tool: call.slug, calls: [call], fullAccess: false, active: ctx.active });
+    const answer = await hold.hold({ bot: ctx.bot, threadId: ctx.threadId, tool: call.slug, calls: [call], mode: "auto", active: ctx.active });
     if (!answer.ok) return ctx.json(ctx.res, 409, { error: answer.text });
     approvedCardId = answer.approvedCardId;
   }

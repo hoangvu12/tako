@@ -63,15 +63,6 @@ describe("bots.json saves", () => {
     expect(task.usage).toMatchObject({ input: 10, output: 5, turns: 1 });
   });
 
-  it("write a permission change at once, even inside a batch", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({ name: "Pepper" });
-    batchSaves(() => {
-      store.patchTask(bot.id, bot.threadId, { approvalMode: "ask" });
-      expect(new Store(selection).taskByThread(bot.id, bot.threadId)?.approvalMode).toBe("ask");
-    });
-  });
-
   it("keep a change whose batched save failed, and the next save writes it", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Pepper" });

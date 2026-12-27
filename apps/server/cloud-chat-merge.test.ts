@@ -78,7 +78,7 @@ describe("planning across bots", () => {
     side([{ ...bots[0]!, tasks: [task("main"), ...extraTasks] }], threads);
 
   it("adds a conversation My Cloud never had with only what a conversation is, and skips chats of bots it lacks", () => {
-    const carried = task("new", { title: "Plan", createdAt: 100, projectId: "p1", approvalMode: "full", autoApprove: true, cwd: "/Users/me/work",
+    const carried = task("new", { title: "Plan", createdAt: 100, projectId: "p1", cwd: "/Users/me/work",
       modelSelection: { instanceId: "local-llm", model: "m" }, resumeCursors: { claude: "session" }, lastInstanceId: "claude", unread: true, pinned: true,
       surface: { kind: "this-computer" } as never, handedMessages: {}, appliedCompactionId: "x" });
     const desktop = side(

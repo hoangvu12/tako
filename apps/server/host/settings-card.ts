@@ -32,7 +32,7 @@ export interface SettingsCardsDeps {
 }
 
 const BOTS = "/api/bots?messages=0";
-const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgePeerScope"]);
+const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "acknowledgePeerScope"]);
 const MOVES = new Set(["home.home", "bot-device.deviceId"]);
 export const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
 export const finishingAfterTheirAnswerLast = <Item>(items: readonly Item[], rowOf: (item: Item) => SettingChange): Item[] =>
@@ -70,7 +70,7 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
   return found.length && found.every(({ setting }) => appSetting(setting)) ? found : null;
 }
 
-export const isAlreadySo = (row: SettingChange): boolean => !row.everyChat && same(row.from, row.to);
+export const isAlreadySo = (row: SettingChange): boolean => same(row.from, row.to);
 
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
 export const allowMoreComputers = (rows: readonly SettingChange[]): boolean =>
@@ -145,7 +145,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
       const owner = ofId === undefined ? undefined : { id: ofId, name: deps.nameOf(setting.startsWith("device.") ? "device" : "bot", ofId) ?? ofId };
       const row = { setting, ...(owner ? { owner } : {}), ...(step.device ? { otherDevice: step.device } : {}) };
       const chatModel = setting === "bot.modelSelection" && step.input.keepThreadModels !== true ? await modelOfItsOpenChat(ofId!) : undefined;
-      return named({ ...row, from: await valueOf(row), to, ...(chatModel ? { chatModel } : {}), ...(setting === "bot.approvalMode" && step.input.applyToAllThreads === true ? { everyChat: true as const } : {}) });
+      return named({ ...row, from: await valueOf(row), to, ...(chatModel ? { chatModel } : {}) });
     })))).catch((error: unknown) => {
       if (error instanceof SettingUnread) return { unread: { status: error.status, error: error.message } };
       throw error;

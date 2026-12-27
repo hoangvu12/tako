@@ -142,12 +142,12 @@ describe("preset store", () => {
     expect(listed[1]).toMatchObject({ packageName: "Sales skills", release: "2.0.1", bot: { name: "Sky", title: "Support", appearance: { color: "blue" } },
       skills: [{ name: "objection-handling", description: "Answer common objections." }], playbooks: [], notes: [] });
 
-    Object.assign(stored.presets[0].bot, { approvalMode: "full", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "off" });
+    Object.assign(stored.presets[0].bot, { approvals: "read-only", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "off" });
     stored.presets[1].seed = { memory: { "memory/log/2026-09-24.md": "chat" } };
     writeFileSync(app.presetFile, JSON.stringify(stored));
     const after = app.presets.listBotPresets(app.presetStore);
     expect(after).toHaveLength(1);
-    expect(JSON.stringify(after)).not.toMatch(/approvalMode|modelSelection|cwd|computer/);
+    expect(JSON.stringify(after)).not.toMatch(/approvals|modelSelection|cwd|computer/);
     expect(app.presetStore.resolve(stored.presets[1].id)).toBeNull();
   });
 });
@@ -170,7 +170,7 @@ describe("creating a bot from a preset", () => {
     expect(record.installedPackage).toEqual({ id: "sales-desk", name: "Sales desk", release: "1.3.0", requiredApps: [], source: "file",
       installId: imported.installId, presetKey: "support" });
     expect(record.modelSelection).toEqual({ instanceId: "claude", model: "default-model" });
-    for (const field of ["approvalMode", "autoApprove", "computer", "cwd", "composio", "mcpServers", "browser"] as const) {
+    for (const field of ["approvals", "computer", "cwd", "composio", "mcpServers", "browser"] as const) {
       expect(record).not.toHaveProperty(field);
     }
   });

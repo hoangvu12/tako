@@ -15,7 +15,7 @@ export function saveHandoffs(dataDir: string, rows: readonly SavedHandoff[]): vo
     for (const row of rows) {
       store.insert({
         depth: row.parentId ? 1 : 0, origin: { kind: "outside", source: "chat", ref: row.requester.threadId ?? row.assignee.destination.threadId },
-        mode: "work", reply: "resume", level: "ask", levelSource: "own", restarts: 0, lastActivityAt: row.startedAt ?? row.createdAt, result: "", version: 1, ...row,
+        mode: "work", reply: "resume", level: "supervised", restarts: 0, lastActivityAt: row.startedAt ?? row.createdAt, result: "", version: 1, ...row,
       }, { kind: "enqueued", at: row.createdAt });
       if (row.status !== "queued") store.update(store.get(row.id)!, { kind: "started", at: row.createdAt });
     }

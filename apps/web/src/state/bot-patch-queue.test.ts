@@ -37,7 +37,7 @@ describe("bot patch queue", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("starts approval, model and connector grant changes immediately instead of debouncing execution settings", async () => {
+  it("starts model and connector grant changes immediately instead of debouncing execution settings", async () => {
     const send = vi.fn(async () => bot());
     const queue = createBotPatchQueue({
       send,
@@ -46,17 +46,6 @@ describe("bot patch queue", () => {
       onError: vi.fn(),
     });
 
-    queue.enqueue("bot-1", { approvalMode: "ask" }, bot({ approvalMode: "auto" }));
-    await vi.runAllTicks();
-    expect(send).toHaveBeenCalledWith(
-      "bot-1",
-      { approvalMode: "ask" },
-      expect.any(AbortSignal),
-      expect.objectContaining({ approvalMode: "auto" }),
-      false,
-    );
-
-    await queue.flush("bot-1");
     queue.enqueue(
       "bot-1",
       { modelSelection: { instanceId: "codex", model: "gpt-5.6-sol" } },
@@ -67,7 +56,6 @@ describe("bot patch queue", () => {
       "bot-1",
       { modelSelection: { instanceId: "codex", model: "gpt-5.6-sol" } },
       expect.any(AbortSignal),
-      expect.objectContaining({ id: "bot-1" }),
       false,
     );
 
@@ -82,71 +70,8 @@ describe("bot patch queue", () => {
       "bot-1",
       { connectorTools: { gmail: { tools: ["GMAIL_SEND_EMAIL"] } } },
       expect.any(AbortSignal),
-      expect.objectContaining({ id: "bot-1" }),
       false,
     );
-  });
-
-  it("aborts an in-flight trusted grant when a newer approval level arrives", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const signals: AbortSignal[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch, signal) => {
-        sent.push(patch);
-        signals.push(signal);
-        if (sent.length === 1) {
-          await new Promise<never>((_resolve, reject) => {
-            signal.addEventListener(
-              "abort",
-              () => reject(new DOMException("superseded", "AbortError")),
-              { once: true },
-            );
-          });
-        }
-        return bot({ approvalMode: patch.approvalMode });
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: vi.fn(),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue(
-      "bot-1",
-      { approvalMode: "full" },
-      bot({ approvalMode: "ask" }),
-    );
-    await vi.runAllTicks();
-    expect(signals[0]?.aborted).toBe(false);
-
-    queue.enqueue("bot-1", { approvalMode: "ask" }, bot({ approvalMode: "full" }));
-    expect(signals[0]?.aborted).toBe(true);
-    await vi.runAllTicks();
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([
-      { approvalMode: "full" },
-      { approvalMode: "ask" },
-    ]);
-  });
-
-  it("still saves a name changed in the same moment as an approval level that was replaced", async () => {
-    let saved = bot();
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch, signal) => {
-        if (patch.approvalMode === "full") await new Promise<never>((_resolve, reject) => {
-          signal.addEventListener("abort", () => reject(new DOMException("superseded", "AbortError")), { once: true });
-        });
-        return saved = { ...saved, ...patch as Partial<Bot> };
-      },
-      reconcile: async () => saved,
-      onAuthoritative: vi.fn(),
-      onError: vi.fn(),
-    });
-    queue.enqueue("bot-1", { name: "Nova" }, bot());
-    queue.enqueue("bot-1", { approvalMode: "full" }, bot());
-    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
-    await queue.flush("bot-1");
-    expect(saved).toMatchObject({ name: "Nova", approvalMode: "ask" });
   });
 
   describe("an edit made during a save, when the page is left", () => {
@@ -425,58 +350,6 @@ describe("bot patch queue", () => {
     await vi.advanceTimersByTimeAsync(400);
     await queue.flush("bot-1");
     expect(sent).toEqual([{ mainThreadChoice: "thread-2" }]);
-  });
-
-  it("keeps the all-threads scope out of optimistic bot state", async () => {
-    const sent: BotUpdatePatch[] = [];
-    const overlays: BotUpdatePatch[] = [];
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: (_bot, overlay) => overlays.push(overlay),
-      onError: vi.fn(),
-    });
-
-    queue.enqueue(
-      "bot-1",
-      { approvalMode: "full", applyToAllThreads: true },
-      bot(),
-    );
-    queue.enqueue("bot-1", { title: "Ops" }, bot());
-    expect(queue.overlayFor("bot-1")).toEqual({ approvalMode: "full", title: "Ops" });
-    await vi.advanceTimersByTimeAsync(400);
-    await queue.flush("bot-1");
-
-    expect(sent).toEqual([
-      { approvalMode: "full", applyToAllThreads: true },
-      { title: "Ops" },
-    ]);
-    for (const overlay of overlays) expect(overlay).not.toHaveProperty("applyToAllThreads");
-  });
-
-  it("never widens a quick switch from Full back to Ask to every thread", async () => {
-    const sent: BotUpdatePatch[] = [];
-    let release!: () => void;
-    const queue = createBotPatchQueue({
-      send: async (_botId, patch) => {
-        sent.push(patch);
-        if (sent.length === 1) await new Promise<void>((resolve) => { release = resolve; });
-        return bot();
-      },
-      reconcile: async () => bot(),
-      onAuthoritative: vi.fn(),
-      onError: vi.fn(),
-    });
-    queue.enqueue("bot-1", { title: "Ops" }, bot());
-    await vi.advanceTimersByTimeAsync(400);
-    queue.enqueue("bot-1", { approvalMode: "full", applyToAllThreads: true }, bot());
-    queue.enqueue("bot-1", { approvalMode: "ask" }, bot());
-    release();
-    await queue.flush("bot-1");
-    expect(sent).toEqual([{ title: "Ops" }, { approvalMode: "ask" }]);
   });
 
   it("sends null to allow all computers but normalizes it to an absent state field", async () => {

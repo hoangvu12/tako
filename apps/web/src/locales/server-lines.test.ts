@@ -377,7 +377,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["packages/shared/plain-time-zone.ts", "every day"],
   ],
   "teammates": [
-    ["apps/server/host/delegated-level.ts", "… : handed on by  … ,  … a Chief of Staff on  …"],
     ["apps/server/store.ts", "needs your input"],
     ["apps/server/store.ts", "reached its turn limit"],
   ],
@@ -434,7 +433,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
   ],
   "questions, approvals and setup cards": [
     ["apps/server/auto-approve.ts", "the second AI’s yes"],
-    ["apps/server/auto-approve.ts", "“Just do it”"],
+    ["apps/server/auto-approve.ts", "Full access"],
     ["apps/server/auto-approve.ts", "The provider rejected this action despite  … ."],
     ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you."],
     ["apps/server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],

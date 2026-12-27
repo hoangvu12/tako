@@ -43,10 +43,10 @@ test("a server's answer is kept only in the shape main relies on", () => {
   assert.equal(parseSendSummary(null), null);
 });
 
-test("a bot's fields reach the other computer without Custom approval and without naming bots the other computer lacks", () => {
-  const ember = { id: "ember", soul: "Be brief.", approvalMode: "custom", peers: ["juno", "kit"], modelSelection: { instanceId: "claude", model: "m", extra: 1 }, cwd: "/Users/amit/work" };
+test("a bot's fields reach the other computer without naming bots the other computer lacks", () => {
+  const ember = { id: "ember", soul: "Be brief.", approvals: "read-only", peers: ["juno", "kit"], modelSelection: { instanceId: "claude", model: "m", extra: 1 }, cwd: "/Users/amit/work" };
   const body = botPatch(ember, ["soul", "access", "team", "model"], new Set(["juno"]));
-  assert.deepEqual(body, { soul: "Be brief.", peers: ["juno"], modelSelection: { instanceId: "claude", model: "m" }, requireAvailableModel: true });
+  assert.deepEqual(body, { soul: "Be brief.", approvals: "read-only", peers: ["juno"], modelSelection: { instanceId: "claude", model: "m" }, requireAvailableModel: true });
   assert.ok(!Object.values(BOT_PARTS).flat().includes("cwd"), "a working folder is this computer's");
 });
 

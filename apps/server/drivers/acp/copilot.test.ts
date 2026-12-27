@@ -254,7 +254,7 @@ describe("GitHub Copilot ACP driver", () => {
     vi.stubEnv("COPILOT_ALLOW_ALL", "true");
     vi.stubEnv("GITHUB_TOKEN", "server-wide-fixture-token");
     const { instance, recorder } = await create({ GH_TOKEN: "engine-fixture-token", copilot_allow_all: "true" });
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-chat", text: "hello", model: "claude-haiku-4.5", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-chat", text: "hello", model: "claude-haiku-4.5", approvalMode: "supervised" });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     expect(recorder.events.every((event) => event.provider === "copilotAgent")).toBe(true);
     const launch = JSON.parse(readFileSync(join(scratch, "launch.json"), "utf8"));
@@ -268,7 +268,7 @@ describe("GitHub Copilot ACP driver", () => {
   it("turns Copilot's session/request_permission into an approval card and answers with the person's choice", async () => {
     const answer = join(scratch, "permission.txt");
     const { instance, recorder } = await create({ FAKE_ACP_MODE: "permission", FAKE_ACP_PERMISSION_ANSWER: answer });
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-permission", text: "edit", model: "auto", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-permission", text: "edit", model: "auto", approvalMode: "supervised" });
     const ask = await recorder.until((event) => event.type === "request.opened");
     expect(ask.provider).toBe("copilotAgent");
     expect(await instance.adapter.respondToRequest("copilot-permission", ask.requestId!, { behavior: "deny" })).toBe("rejected");
@@ -359,7 +359,7 @@ describe("GitHub Copilot ACP driver", () => {
   it("runs Auto when the session leaves the model currentValue unset, then still confirms an explicit model", async () => {
     const { instance, recorder } = await create({ FAKE_ACP_OMIT_MODEL_VALUE: "auto" });
     for (const model of ["auto", "claude-haiku-4.5"]) {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-auto", text: `on ${model}`, model, approvalMode: "ask" });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-auto", text: `on ${model}`, model, approvalMode: "supervised" });
       await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     }
     expect(prompts().map((entry) => entry.model)).toEqual(["auto", "claude-haiku-4.5"]);
@@ -368,7 +368,7 @@ describe("GitHub Copilot ACP driver", () => {
 
   it("falls back to Auto, with a notice, when the plan no longer offers the saved model", async () => {
     const { instance, recorder } = await create();
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-gone", text: "hello", model: "retired-model", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "copilot-gone", text: "hello", model: "retired-model", approvalMode: "supervised" });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     expect(prompts().at(-1)).toMatchObject({ model: "auto" });
     expect(recorder.events.some((event) => event.type === "runtime.notice" && /retired-model isn't available anymore/.test(String((event as { message?: unknown }).message)))).toBe(true);
@@ -376,7 +376,7 @@ describe("GitHub Copilot ACP driver", () => {
 
   it("reports a missing login as a sign-in step, not a raw RPC error", async () => {
     const { instance, recorder } = await create({ FAKE_ACP_MODE: "auth-required" });
-    await instance.adapter.sendTurn({ threadId: "copilot-signed-out", text: "hello", model: "auto", approvalMode: "ask" }).catch(() => undefined);
+    await instance.adapter.sendTurn({ threadId: "copilot-signed-out", text: "hello", model: "auto", approvalMode: "supervised" }).catch(() => undefined);
     const error = await recorder.until((event) => event.type === "runtime.error");
     expect(String((error as { message?: unknown }).message)).toBe("GitHub Copilot needs you to sign in again.");
     expect(existsSync(join(scratch, "launch.json.prompts.jsonl"))).toBe(false);
@@ -396,7 +396,7 @@ describe("GitHub Copilot ACP driver", () => {
 
   it("goes signed out in the engine's own status once a turn is refused for the login", async () => {
     const { instance, recorder } = await create({ FAKE_ACP_MODE: "auth-required" });
-    await instance.adapter.sendTurn({ threadId: "copilot-refused", text: "hello", model: "auto", approvalMode: "ask" }).catch(() => undefined);
+    await instance.adapter.sendTurn({ threadId: "copilot-refused", text: "hello", model: "auto", approvalMode: "supervised" }).catch(() => undefined);
     await recorder.until((event) => event.type === "turn.completed");
     expect((await instance.snapshot()).authenticated).toBe(false);
   });

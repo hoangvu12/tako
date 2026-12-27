@@ -9,7 +9,7 @@ const bot: BotAnnouncement = {
   id: "bot", threadId: "thread", name: "Fixture", title: "", description: "",
   notifications: true, unread: false, color: "green",
   modelSelection: { instanceId: "fake", model: "saved" },
-  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1, approvalMode: "ask" }],
+  tasks: [{ threadId: "thread", title: "Thread", createdAt: 1 }],
 };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const deferred = () => {
@@ -29,7 +29,7 @@ function mount(request: typeof fetch) {
   renderToStaticMarkup(createElement(StoreProvider, null, createElement(Capture)));
   return {
     profile: () => dispatch({ type: "updateBot", botId: "bot", patch: { title: "Updated" } }),
-    update: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { approvalMode: "auto" } }),
+    update: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { modelSelection: { instanceId: "codex", model: "other-model" } } }),
     move: () => dispatch({ type: "updateTask", botId: "bot", threadId: "thread", patch: { projectId: null } }),
     send: () => dispatch({ type: "send", botId: "bot", threadId: "thread", text: "Continue" }),
   };
@@ -37,7 +37,7 @@ function mount(request: typeof fetch) {
 afterEach(() => { initialState.bots = []; vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("thread setting save recovery", () => {
-  it("does not let a successful queued folder move mask a failed approval save", async () => {
+  it("does not let a successful queued folder move mask a failed model save", async () => {
     const firstWrite = deferred();
     const secondWrite = deferred();
     let writes = 0;
@@ -49,7 +49,7 @@ describe("thread setting save recovery", () => {
     controls.update();
     controls.move();
     controls.send();
-    firstWrite.resolve(response({ error: "Approval save failed" }, 500));
+    firstWrite.resolve(response({ error: "Model save failed" }, 500));
     await flush();
     expect(writes).toBe(2);
     secondWrite.resolve(response({ bot }));

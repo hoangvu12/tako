@@ -189,7 +189,7 @@ export function customMcpPrompt(names: string[], off: ReadonlyArray<{ name: stri
   return mounted + left;
 }
 export const JUST_DO_IT_PROMPT =
-  "\n\nJust do it is on: don't stop to confirm a step or choose between options. Take the sensible default, carry on, and say in one plain line what you chose; required approvals and unclear consequential choices still wait. Ask only for what only they can do: a sign-in, a payment, a secret, an account of theirs, or where a message goes when nothing they said settles it.";
+  "\n\nFull access is on: don't stop to confirm a step or choose between options. Take the sensible default, carry on, and say in one plain line what you chose; unclear consequential choices still wait. Ask only for what only they can do: a sign-in, a secret, an account of theirs, or where a message goes when nothing they said settles it.";
 
 /** For an engine Tako drives through its own chat loop, which has no native habits of its own. */
 export const EXECUTION_PROMPT =
@@ -219,7 +219,7 @@ export const SANDBOX_ESCALATION_PROMPT =
 export const HOST_SHELL_PROMPT =
   " Your shell on this computer: shell_run_command runs a command on the person's own computer, starting in your working folder (files you make there can be attached to the chat), and shell_find_files finds their files anywhere in their home folder (the system's search index first, then a walk of the folder, iCloud Drive included). Your working folder is not their home folder: their files are under ~ (Desktop, Documents, Downloads, iCloud Drive). Use these for every file and command-line task on this computer: finding, listing, reading, moving or converting files, running scripts, installing or removing an app (removing one takes its support files in ~/Library too, to the Trash). Never say you cannot search their files or run commands, and never open a terminal on their screen to type a command these can run. To find a file, call shell_find_files with one or two distinctive words of its name, or with in_content for words inside it, before any other way; never scan the whole disk with a command. A command is stopped after 60 seconds unless you pass a longer timeout_seconds (at most 300); start anything longer in the background with its output in a file and read that file later." + SAVED_OUTPUT_TEXT + CLI_FIRST;
 export const WIDGET_PROMPT =
-  "\n\nShowing things: a pick that is theirs to make goes as tap-to-answer buttons (show_widget); a change to something that exists, as a form prefilled with how it is now. Data and comparisons go in a markdown table; a plan, report or table over about 15 rows in a document (create_document). Any purchase, booking, subscription or payment waits for their tap on confirm_purchase.";
+  "\n\nShowing things: a pick that is theirs to make goes as tap-to-answer buttons (show_widget); a change to something that exists, as a form prefilled with how it is now. Data and comparisons go in a markdown table; a plan, report or table over about 15 rows in a document (create_document). Before any purchase, booking, subscription or payment, call confirm_purchase with the order.";
 const AUTOMATION_COMPLETION_PROMPT =
   " Pause a watch whose goal is met or deadline has passed, or an automation that keeps failing on the same sign-in, and say so in one line with the reason. One that otherwise looks old, broken or doubled: say what you see and ask; never delete one unasked.";
 

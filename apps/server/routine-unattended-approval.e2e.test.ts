@@ -35,7 +35,7 @@ async function setup() {
     `await import(${JSON.stringify(new URL("./testing/fake-claude-cli.ts", import.meta.url).href)});`,
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+  await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
   const { routine } = await api("POST", "/api/routines", {
     name: "Inbox brief", prompt: "Search my inbox and summarise it.", botId: bot.id, timeoutMinutes: 5,
     schedule: { type: "cron", expression: "0 7 * * *", timeZone: "Europe/London" },
@@ -91,7 +91,6 @@ it("waits for the person, tells them at once, and stops saying nobody answered t
 it("keeps a run's approval open for 30 minutes and a chat's for the engine's 15, then says it expired", async () => {
   const { dataDir, api, bot, routine, run, askIn, cardIn } = await setup();
   const { bot: desk } = await api("POST", "/api/bots", { name: "Desk bot" });
-  await api("PATCH", `/api/bots/${desk.id}`, { approvalMode: "ask" });
   await askIn(() => api("POST", `/api/bots/${desk.id}/messages`, { text: "Read my inbox.", threadId: desk.threadId }), "mcp__apps__chat_action");
   await askIn(() => api("POST", `/api/routines/${routine.id}/run`), "mcp__apps__run_action");
   await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "waiting" });

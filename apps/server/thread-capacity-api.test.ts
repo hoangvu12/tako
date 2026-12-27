@@ -459,7 +459,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   it("counts approval waits, drains FIFO when raised or a turn finishes, and preserves active work when lowered", async () => {
     await limit(1);
     const { botId, threads: [first, second, third, fourth] } = await botWithThreads(4);
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${first}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     expect((await send(botId, first, "APPROVAL_HOLDS_SLOT")).body.queued).toBeUndefined();
     const launchedFirst = await dump(first);
     const answers = await permission(first, "capacity-approval");

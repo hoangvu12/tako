@@ -9,6 +9,7 @@ import { useDeleteAllThreads } from "../BotMenuDelete";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { SoulField } from "../SoulField";
 import { LIMIT_MODES, THREADS_USE } from "../../../../../packages/shared/wire";
+import { ApprovalsRow } from "./ApprovalsRow";
 import { BackupAis, MAX_BACKUPS } from "./BackupAis";
 import { radioArrows, CheckRow, PillRow } from "./rows";
 import { BotConversations } from "./Conversations";
@@ -70,6 +71,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
             <SelectPill data-panel-select="use-computer" aria-label={t("botPanel.useComputer")} value={computers.chosen} options={computers.options}
               onChange={(computer) => derived.patch({ computer: computer === ALL_COMPUTERS ? null : computer })} />
           </PillRow>
+          <ApprovalsRow bot={bot} onChange={(approvals) => derived.patch({ approvals })} />
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
           <NavRow data-panel-page="folder" title={t("botPanel.page.folder")} value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")} tooltip={bot.cwd ?? undefined} onClick={open("folder")} />

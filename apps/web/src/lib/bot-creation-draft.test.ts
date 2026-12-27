@@ -11,12 +11,12 @@ describe("isolated creation draft", () => {
   });
   it("keeps profile and routine edits local until commitment", async () => {
     const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn());
-    draft.patch({ name: "Ada", approvalMode: "full", applyToAllThreads: true });
+    draft.patch({ name: "Ada", notifications: false });
     expect(draft.consent).toEqual({});
     await draft.request("/api/routines", { method: "POST", body: JSON.stringify({ botId: draft.id,
       name: "Status", prompt: "Check status", schedule: { type: "daily", time: "09:00", weekdays: [1] } }) });
     const template = draft.export();
-    expect(template.profile).toEqual({ name: "Ada", approvalMode: "full" });
+    expect(template.profile).toEqual({ name: "Ada", notifications: false });
     expect(template.routines[0]).not.toHaveProperty("botId");
     expect(template.routines[0]).not.toHaveProperty("id");
   });

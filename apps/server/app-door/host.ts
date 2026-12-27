@@ -33,7 +33,7 @@ export interface AppsHostDeps {
   notify(notification: Notification | null): void;
   decide(row: Omit<DecisionRow, "at">): void;
   bot(id: string, threadId?: string): DoorBot | null | undefined;
-  fullAccess(botId: string, threadId: string): boolean;
+  mode: AppDoorDeps["mode"];
   decideStep: AppDoorDeps["decideStep"];
   declinedStep: AppDoorDeps["declinedStep"];
   testRun(threadId: string): boolean;
@@ -58,7 +58,7 @@ function keepFiles(folder: string, files: readonly AppFile[]): string[] {
 export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
-    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, unattended: deps.unattended,
+    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), mode: deps.mode, testRun: deps.testRun, unattended: deps.unattended,
     hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), recordUnasked: createUnaskedRecord({ store, language: deps.language }), decide,
     files: {
       read(botId, threadId, paths) {

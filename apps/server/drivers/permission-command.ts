@@ -1,8 +1,6 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
-import { safetyFloorClears } from "../safety-floor-gate.ts";
-
 /** Approval identity preserves every command byte, including whitespace and
  * newlines. Callers must supply native shell input, never a display preview. */
 export function permissionCommand(command: unknown, cwd: unknown): { command: string; cwd: string } | undefined {
@@ -13,20 +11,15 @@ export function permissionCommand(command: unknown, cwd: unknown): { command: st
 
 const BARE_WORD = /^[\w@%+=:,./-]+$/;
 
-/** Codex's legacy execCommandApproval sends argv, not a line: it is quoted for POSIX sh so the floor reads what runs. */
-function floorCommandLine(command: unknown): string | undefined {
+/** Codex's legacy execCommandApproval sends argv, not a line: it is quoted for POSIX sh. */
+function commandLineOf(command: unknown): string | undefined {
   if (typeof command === "string") return command.trim() ? command : undefined;
   if (!Array.isArray(command) || !command.length || !command.every((word) => typeof word === "string")) return undefined;
   return command.map((word: string) => BARE_WORD.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`).join(" ");
 }
 
 export function shellRequest(command: unknown, cwd: unknown): { command: ReturnType<typeof permissionCommand>; commandLine: string | undefined } {
-  return { command: permissionCommand(command, cwd), commandLine: floorCommandLine(command) };
-}
-
-/** Whether a driver may answer a request itself with nobody looking; when false it must raise the request instead. */
-export function answersAlone(command: unknown): boolean {
-  return safetyFloorClears(floorCommandLine(command));
+  return { command: permissionCommand(command, cwd), commandLine: commandLineOf(command) };
 }
 
 export function permissionLaunchCwd(cwd: string): string | undefined {
@@ -53,10 +46,10 @@ export function acpPermissionCommand(rawInput: unknown, launchCwd: string | unde
 }
 
 /** shellRequest for an ACP tool call: only a shell-typed call gets the descriptor, but any call naming a command
- * line carries it for the safety floor. */
+ * line carries it. */
 export function acpShellRequest(isShellCommand: boolean, rawInput: unknown, launchCwd: string | undefined): ReturnType<typeof shellRequest> {
   const input = rawInput && typeof rawInput === "object" && !Array.isArray(rawInput) ? rawInput as Record<string, unknown> : {};
-  const lines = new Set(COMMAND_KEYS.flatMap((key) => floorCommandLine(input[key]) ?? []));
+  const lines = new Set(COMMAND_KEYS.flatMap((key) => commandLineOf(input[key]) ?? []));
   return { command: isShellCommand ? acpPermissionCommand(rawInput, launchCwd) : undefined, commandLine: lines.size ? [...lines].join("\n") : undefined };
 }
 

@@ -72,7 +72,7 @@ it("keeps a routine's turn its own when the person writes in the starred chat mi
     await api("POST", "/api/mcp/servers", { name: "words", command: process.execPath, args: [mcpScript], enabled: true });
     await api("PATCH", "/api/mcp/servers/words", { enabled: true });
     const { bot } = await api("POST", "/api/bots", { name: "Pepper" });
-    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["words"], approvalMode: "full" });
+    await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["words"] });
     await runControlTako(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model", "--url", fixture.info.url]);
     const { routine } = await api("POST", "/api/routines", {
       name: "Durian", prompt: ROUTINE, botId: bot.id, enabled: false,

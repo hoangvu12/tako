@@ -5,6 +5,7 @@ import type { ProgressSink } from "../install-progress.ts";
 import { installScriptEngine, scriptInstallerOf, type ScriptInstaller } from "../engine-script-install.ts";
 import { withScratchFolders } from "../scratch-folders.ts";
 import { withLocalContext } from "../drivers/local-inject.ts";
+import { stepsGoUnasked } from "./steps-unasked.ts";
 import { engineStatusFile, snapshotFrom } from "./engine-status-file.ts";
 import { withUnaskedStops } from "./unasked-stop.ts";
 import { withWslNotice } from "./wsl-launch.ts";
@@ -14,6 +15,7 @@ import { onBatteryPower } from "../power-source.ts";
 import { CLI_ENGINE_LIST_REFRESH_MS, ENGINE_LIST_REFRESH_MS, refreshStaleModelLists, type ReadsWithoutFreshList } from "../startup-model-catalog.ts";
 import { clientInstall } from "../contracts.ts";
 import { DEFAULT_FLEET } from "../instance-fleets.ts";
+import { checkingModel } from "../permissions/checking-model.ts";
 import type {
   AnyProviderDriver,
   EngineAccess,
@@ -25,6 +27,8 @@ import type {
   ProviderSnapshot,
   StandaloneRelease,
 } from "../contracts.ts";
+
+const NONE_REFUSED: ReadonlySet<string> = new Set();
 
 export interface ShadowInstance {
   instanceId: InstanceId;
@@ -592,6 +596,7 @@ export class ProviderRegistry {
           displayName: inst.displayName ?? inst.driverKind,
           snapshot,
           models: inst.models,
+          ...(inst.reviewPermission && inst.models.default ? { quickCheckModel: checkingModel(inst.models, inst.models.default, NONE_REFUSED) } : {}),
           ...(inst.modelsUnconfirmed ? { modelsUnconfirmed: true } : {}),
           ...(inst.modelsProblem ? { modelsProblem: inst.modelsProblem } : {}),
           capabilities: {
@@ -608,6 +613,8 @@ export class ProviderRegistry {
             localComputerMcp: inst.adapter.capabilities.localComputerMcp === true,
             cancelActiveTool: inst.adapter.capabilities.cancelActiveTool === true,
             backgroundText: inst.generateText !== undefined || inst.generateMemoryText !== undefined,
+            permissionCheck: inst.reviewPermission !== undefined,
+            stepsUnasked: stepsGoUnasked(inst.driverKind, snapshot.state === "available" ? snapshot.version : undefined),
           },
           access: driver?.metadata.access ?? "subscription",
           install: withServerInstall(driver?.install, npmPresent, this.appStandaloneCopy(driver, cli ?? cliDefaultOf(driver))),

@@ -1,5 +1,5 @@
 import { BOT_FIELDS } from "../../device-move/bot-fields.ts";
-import { action, answers, no, tool } from "./answers.ts";
+import { action, answers, no, person, tool } from "./answers.ts";
 
 const BEFORE = "bot field ";
 export const botField = (way: string): string | null => (way.startsWith(BEFORE) ? way.slice(BEFORE.length) : null);
@@ -16,7 +16,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-main-thread"), fields("mainThreadChoice")],
   [action("bot.set-peers"), fields("peers")],
   [action("bot.set-reads-other-chats"), fields("readsOtherChats")],
-  [action("bot.set-approval-mode"), fields("approvalMode")],
   [action("bot.set-avatar"), fields("avatarCrop avatarFocusX avatarFocusY avatarUrl avatarZoom")],
   [action("bot.set-browser"), fields("browser")],
   [action("bot.set-cache-keep-warm"), fields("cacheKeepWarm")],
@@ -52,7 +51,8 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-browser-profile"), fields("browserProfile")],
   [action("bot.set-cwd"), fields("cwd")],
   [tool("manage_bot_skills"), fields("skillsOff")],
-  [no("the server writes it down as it works"), fields("activity approvalGrant autoApprove busy createdAt defaultBot id lastProfileRequestId lastTeamSetupReceipt mainThreadId modelChosen movedTo resumeCursors rewound soulDrift soulHash threadId waitingForTeammates welcomed")],
+  [person({ place: "bot-approvals" }, "how much a bot may do without asking is the person's to choose"), fields("approvals")],
+  [no("the server writes it down as it works"), fields("activity busy createdAt defaultBot id lastProfileRequestId lastTeamSetupReceipt mainThreadId modelChosen movedTo resumeCursors rewound soulDrift soulHash threadId waitingForTeammates welcomed")],
   [no("the server sets it when a bot holds something back for review; opening Review learnings clears it"), fields("learningsUnseen")],
   [no("the list the thread Actions change"), fields("tasks")],
   [no("the list the folder Actions change"), fields("projects")],

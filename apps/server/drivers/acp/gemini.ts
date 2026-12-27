@@ -49,13 +49,6 @@ export function geminiAuthMethod(methods: Array<{ id?: string }>, env: Record<st
   return ids[0] ?? null;
 }
 
-/** `--approval-mode auto_edit` approves edits, `--yolo` everything; Gemini has no automatic reviewer, so Auto stays Ask. */
-export function geminiApprovalArgs(fullAuto: boolean, approvalMode: string | undefined): string[] {
-  if (fullAuto) return ["--yolo"];
-  if (approvalMode === "edits") return ["--approval-mode", "auto_edit"];
-  return [];
-}
-
 const support: AcpSupport = {
   driverKind: "geminiAgent",
   displayName: "Gemini",
@@ -77,8 +70,10 @@ const support: AcpSupport = {
   loginNote:
     "Gemini CLI needs a GEMINI_API_KEY, a Vertex AI setup, or an enterprise Code Assist login: consumer Google logins stopped working on 2026-06-18 (use the Antigravity engine for those accounts)",
 
-  // --acp is stable; --experimental-acp still works but warns.
-  spawnArgs: (config, turn) => ["--acp", ...geminiApprovalArgs(config.fullAuto, turn.approvalMode), ...(turn.model ? ["-m", turn.model] : [])],
+  // --acp is stable; --experimental-acp still works but warns. Without `--approval-mode` Gemini CLI takes the mode of
+  // the person's own settings (`general.defaultApprovalMode`):
+  // https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md
+  spawnArgs: (config, turn) => ["--acp", ...(config.fullAuto ? ["--yolo"] : ["--approval-mode", "default"]), ...(turn.model ? ["-m", turn.model] : [])],
   credentialEnv: ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
 
   pickAuthMethod: geminiAuthMethod,

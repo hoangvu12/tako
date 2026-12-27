@@ -114,7 +114,7 @@ describe("a tool call a local model wrote as text", () => {
 
   it("asks before running it, as for any other call", async () => {
     const f = await fixture((_body, response, round) => round === 1 ? say(response, TAGGED) : say(response, "Done."));
-    await f.start({ approvalMode: "ask" });
+    await f.start({ approvalMode: "supervised" });
     const ask = await f.recorder.until((event) => event.type === "request.opened");
     expect(f.effects()).toEqual([]);
     expect(ask).toMatchObject({ requestType: "permission" });
@@ -125,7 +125,7 @@ describe("a tool call a local model wrote as text", () => {
     const f = await fixture((_body, response, round) => round === 1 ? say(response, TAGGED) : say(response, "Done."));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await f.start({ approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await f.start({ approvalMode: "supervised", approvalWaitMs: 30 * 60_000 });
       await f.recorder.until((e) => e.type === "request.opened");
       await vi.advanceTimersByTimeAsync(29 * 60_000);
       expect(f.recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
@@ -245,7 +245,7 @@ describe("a local model repeating itself", () => {
 
   it("a person's no is never argued with", async () => {
     const f = await fixture((_body, response, round) => round === 1 ? structured(response, "audit_write", "call-1") : say(response, "I could not."));
-    await f.start({ approvalMode: "ask" });
+    await f.start({ approvalMode: "supervised" });
     const ask = await f.recorder.until((event) => event.type === "request.opened");
     await f.respond(ask.requestId!, "deny");
     expect(await f.completed()).toMatchObject({ ok: false });

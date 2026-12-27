@@ -154,7 +154,7 @@ it("allows an open approval with a 👍 on its card and denies one with a 👎",
   let broker: Socket | undefined;
   try {
     const bot = (await api("POST", "/api/bots", { name: "Pusher" }, 201)).bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Push the branch." }, 202);
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
     const socketPath = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).askSocket as string;

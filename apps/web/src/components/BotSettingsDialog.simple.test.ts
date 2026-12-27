@@ -214,7 +214,7 @@ beforeEach(() => {
   onOpen.mockReset();
   onClose.mockReset();
   fixture.derived = {
-    patch, approvalMode: "ask", engine: engine(), trustedModesAvailable: false, activeState: "idle",
+    patch, engine: engine(), activeState: "idle",
     botRoutines: [], canCoordinate: true, sectionName: "general", mascotMotion: null,
     canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true, browserEnabled: true,
   };

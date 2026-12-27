@@ -45,8 +45,6 @@ describe("package export", () => {
           composio: true,
           connectorTools: { gmail: { tools: "*" } },
           cwd: "/private/path",
-          approvalMode: "full",
-          autoApprove: true,
           installedPackage: {
             id: "source",
             name: "Source",
@@ -152,7 +150,7 @@ describe("package export", () => {
         agents: [{ skills: ["source-check"] }],
       },
     });
-    expect(JSON.stringify(exported)).not.toMatch(/private-id|private-thread|private-engine|secret-model|secret-session|private\/path|private-attachment|approvalMode|autoApprove|connectorTools|nextRunAt/);
+    expect(JSON.stringify(exported)).not.toMatch(/private-id|private-thread|private-engine|secret-model|secret-session|private\/path|private-attachment|connectorTools|nextRunAt/);
   });
 
   it.each([

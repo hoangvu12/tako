@@ -50,7 +50,6 @@ it("answers the next message on the same Codex after the bot sent its last reply
   };
   const { bot } = await api("POST", "/api/bots", { name: "Scout" });
   await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "codex", model: "fake-model" } });
-  await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { approvalMode: "full" });
   const replies = async () => {
     const row = (await api("GET", "/api/bots")).bots.find((one: any) => one.id === bot.id);
     return row.busy ? "busy" : row.messages.filter((message: any) => message.role === "bot" && message.text === "It's 4.2 GB.").length;

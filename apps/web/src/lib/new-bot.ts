@@ -42,7 +42,7 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], r
   template.profile.name = freeName(template.profile.name!.trim(), bots);
   if (section !== undefined) template.profile.section = section;
   const draft = new BotCreationDraft(template, () => {});
-  return createConfiguredBot(draft, request, undefined, undefined, choices?.look, choices?.body);
+  return createConfiguredBot(draft, request, undefined, choices?.look, choices?.body);
 }
 
 export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bots: readonly Bot[], dispatch: (action: Action) => void,

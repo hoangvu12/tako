@@ -71,7 +71,6 @@ beforeAll(async () => {
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   takoBot = ((await api(serverA, "GET", "/api/bots?messages=0", undefined, { "x-tako-own-only": "1" })).body.bots as Array<typeof takoBot & { defaultBot?: unknown }>).find((bot) => bot.defaultBot)!;
   expect(takoBot.modelSelection.instanceId).toBe("claude");
-  expect((await api(serverA, "PATCH", `/api/bots/${takoBot.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
 }, 180_000);
 
 afterAll(async () => {

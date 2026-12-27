@@ -23,7 +23,7 @@ it("keeps a question nobody answered on Today after its turn ends, and a late an
   console.log(`late-question Today fixture: ${fixture.info.logPath}`);
   try {
     const bot = (await cli("new-bot", "--name", "Asker")).bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     const threadId = (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === bot.id).threadId as string;
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages`)).body.messages as any[];
     const busy = async () => Boolean((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === bot.id)?.busy);

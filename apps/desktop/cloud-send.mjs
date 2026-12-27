@@ -21,7 +21,6 @@ export function botPatch(bot, parts, cloudBots) {
     const names = BOT_PARTS[part];
     if (names) Object.assign(body, pick(bot, names));
   }
-  if (body.approvalMode === "custom") delete body.approvalMode;
   if (Array.isArray(body.peers)) body.peers = body.peers.filter((id) => cloudBots.has(id));
   if (record(body.modelSelection)) body.modelSelection = pick(body.modelSelection, ["instanceId", "model", "effort", "variant"]);
   if (parts.includes("model") && record(body.modelSelection)) body.requireAvailableModel = true;

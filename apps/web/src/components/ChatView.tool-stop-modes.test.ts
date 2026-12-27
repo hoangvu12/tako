@@ -33,7 +33,7 @@ function mount(messages: Message[], advanced: boolean) {
     id: "juniper", threadId: "juniper-thread", name: "Juniper", title: "", description: "", color: "red",
     notifications: true, unread: false, busy, turnStartedAt: busy ? at + 500 : undefined, messages, activeLeafId: messages.at(-1)!.id,
     modelSelection: { instanceId: "api", model: "m" },
-    tasks: [{ threadId: "juniper-thread", title: "Thread", createdAt: 1, busy, activity: busy ? "working" : "idle", turnStartedAt: busy ? at + 500 : null, modelSelection: { instanceId: "api", model: "m" }, approvalMode: "full" }],
+    tasks: [{ threadId: "juniper-thread", title: "Thread", createdAt: 1, busy, activity: busy ? "working" : "idle", turnStartedAt: busy ? at + 500 : null, modelSelection: { instanceId: "api", model: "m" } }],
   } as Bot;
   const state: AppState = {
     ...initialState,

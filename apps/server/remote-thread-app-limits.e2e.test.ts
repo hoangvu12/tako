@@ -62,7 +62,7 @@ beforeAll(async () => {
   } });
   [home, far, third] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   for (const { url } of [far, third]) for (const app of ["slack", "gmail"]) expect((await fetch(`${url}/api/connectors/apps/${app}/key`, { method: "POST", ...json({ values: apps.key }) })).status).toBe(201);
-  const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Limited", settings: { approvalMode: "full" } }) });
+  const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Limited" }) });
   bot = ((await created.json()) as { bot: typeof bot }).bot;
   expect((await fetch(`${home.url}/api/bots/${bot.id}`, { method: "PATCH", ...json({ connectorScopes: { apps: { slack: "read" } } }) })).status).toBe(200);
 }, 240_000);
@@ -96,7 +96,7 @@ it("a bot's plain threads on other devices keep its app limits, also below them,
 }, 240_000);
 
 it("a tool the bot is denied stays denied in the threads opened from its thread on another device", async () => {
-  const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Denied", settings: { approvalMode: "full", toolScope: { deny: ["mcp:agents:session_search"] } } }) });
+  const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Denied", settings: { toolScope: { deny: ["mcp:agents:session_search"] } } }) });
   const { bot: denied } = (await created.json()) as { bot: typeof bot };
   await runControlTako(["send", "--bot", denied.id, "--text", "Start the search work.", "--url", home.url]);
   const ran: Record<string, boolean> = {};

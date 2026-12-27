@@ -3,7 +3,7 @@ import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reactions.ts";
@@ -16,7 +16,7 @@ import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
 import { doneInWords, findPlaces } from "../app-places.ts";
 import { allowsMoreComputers } from "../../../packages/shared/computers.ts";
-import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import { refusalOf, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { oneLine } from "./text-clip.ts";
 import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
@@ -64,7 +64,7 @@ type Prepared = PreparedCall | { status: number; error: string };
 
 export interface GoneForGood { kind: ActionKind; title: string; change: string }
 
-export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny">; gone?: GoneForGood }
+export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny" | "refused-read-only">; gone?: GoneForGood }
 
 export interface TakoActionsDeps {
   actingAs(): RequestAuth;
@@ -91,8 +91,7 @@ export interface TakoActionsContext {
   threadId: string;
   generation: string;
   readBody: () => Promise<unknown>;
-  level?: ApprovalMode;
-  othersWords?: boolean;
+  mode?: TurnMode;
   ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
   holdForScriptEnd?: (request: AskFirstRequest, calls: HeldAction[]) => boolean;
   withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -106,7 +105,6 @@ const errorOf = (answer: RouteAnswer) => {
   return typeof error === "string" && error.trim() ? error.slice(0, 300) : `It answered ${answer.status}.`;
 };
 
-const asksByKind = ({ level, othersWords }: Pick<TakoActionsContext, "level" | "othersWords">) => level === "auto" || othersWords === true;
 const readerOf = ({ threadId, bot }: Pick<TakoActionsContext, "threadId" | "bot">) => ({ language: conversationLanguage(threadId), botName: bot.name });
 
 export function createTakoActions(deps: TakoActionsDeps) {
@@ -220,21 +218,21 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack), kind = (action.id === "thread.undo" && !undone) || putBack.some(changesPermissions) ? "permission-rule" : action.kind;
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
     const leftThere = staysBehindText(staysBehind), belongsToBot = belongsTo(call, ctx.bot.id), namesIt = !belongsToBot || change.includes(`bot: ${belongsToBot}`);
-    const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
+    const askEachTime = staysBehind.length > 0 || unseen || widens;
     const deletedName = action.id === "bot.delete" ? deps.nameOf("bot", String(input.id)) : undefined, requestId = randomUUID();
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind, subject: subjectOf(call, conversationLanguage(ctx.threadId)), change: `${undone ? change : changeInWords(call, true)}${namesIt ? "" : `\nbelongs to: ${belongsToBot}`}`, ...(belongsToBot ? { belongsToBot } : {}), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
       ...(call.device ? { identity: call.device.id } : {}),
-      ...(askEachTime ? { evenWithFullAccess: true } : { oncePerScript: action.id }),
+      ...(askEachTime ? {} : { oncePerScript: action.id }),
       ...(deletedName ? { requestId } : {}),
       ...(widens ? { onlyThePerson: true, settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
-    const asksFirst = action.asksFirst(input, asksByKind(ctx)), gone = goneAfter(call, conversationLanguage(ctx.threadId));
+    const asksFirst = action.asksFirst(input) || (ctx.mode === "read-only" && action.method !== "GET"), gone = goneAfter(call, conversationLanguage(ctx.threadId));
     if (asksFirst && !action.answerNeeded && ctx.holdForScriptEnd?.(request, [held(call, { title: action.title, text: request.change })])) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
     const asked = asksFirst ? await ctx.ask(request) : undefined;
-    if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
+    if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const answer = await withinMakersComputers(ctx, call, auth, await run(widens && asked === "allow" ? allowedByPerson(auth) : auth, call));
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
     if (action.method !== "GET") logDone(ctx, call, change, asked, gone);
@@ -255,23 +253,22 @@ export function createTakoActions(deps: TakoActionsDeps) {
 
   async function changeSettings(ctx: TakoActionsContext, calls: readonly PreparedCall[], perCall: SettingChange[][], auth: RequestAuth) {
     const requestId = randomUUID(), leavesBehind = leftBehind(calls);
-    const extraFor = (made: readonly PreparedCall[]) => ({ byBotId: ctx.bot.id, ...(leavesBehind ? { leavesBehind } : {}), ...(made.some(({ input }) => input.applyToAllThreads === true) ? { cannotUndo: true as const } : {}) });
-    const wanted: SettingsChange = { rows: groupedByPlace(perCall.flat()), ...extraFor(calls) };
+    const extra = { byBotId: ctx.bot.id, ...(leavesBehind ? { leavesBehind } : {}) };
+    const wanted: SettingsChange = { rows: groupedByPlace(perCall.flat()), ...extra };
     if (wanted.rows.every(isAlreadySo)) return ctx.json(ctx.res, 200, { text: `Nothing to change:\n${settingsInWords(wanted, undefined).subtitle}` });
     const words = settingsInWords(wanted, conversationLanguage(ctx.threadId));
     const widens = changesWhatTheBotMayDo(wanted.rows);
-    const asking = calls.filter(({ action, input }) => action.asksFirst(input, asksByKind(ctx))), firstToAsk = asking.find(({ action }) => ACTION_KINDS[action.kind].asks === "card") ?? asking[0], mustAsk = widens || firstToAsk !== undefined, widensComputers = allowMoreComputers(wanted.rows), goesOnAfterwards = leavesBehind || widensComputers || wanted.rows.some(finishesAfterItsAnswer);
+    const asking = calls.filter(({ action, input }) => action.asksFirst(input)), firstToAsk = asking.find(({ action }) => ACTION_KINDS[action.kind].asks === "card") ?? asking[0], mustAsk = widens || firstToAsk !== undefined || ctx.mode === "read-only", widensComputers = allowMoreComputers(wanted.rows), goesOnAfterwards = leavesBehind || widensComputers || wanted.rows.some(finishesAfterItsAnswer);
     const request: AskFirstRequest = {
       tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted, input: calls.map(({ action, input, device }) => ({ action: action.id, ...input, ...(device ? { on: device.name } : {}) })),
       ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, widensComputers]) }),
-      ...(leavesBehind || widensComputers ? { evenWithFullAccess: true } : {}),
       ...(widensComputers ? { onlyThePerson: true } : {}),
     };
     if (mustAsk && !goesOnAfterwards && ctx.holdForScriptEnd?.(request, calls.map((call, index) => heldSetting(ctx, call, perCall[index]!)))) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
     const asked = mustAsk ? await ctx.ask(request) : undefined;
-    if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
+    if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
     const afterTheirAnswer = asked === "allow" ? await deps.settings.rowsOf(calls, auth) : perCall;
     const leftAlone = (index: number): RouteAnswer | undefined => {
       if ("unread" in afterTheirAnswer) return { status: afterTheirAnswer.unread.status, body: afterTheirAnswer.unread };
@@ -290,7 +287,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       else refused ??= { status: answer.status, error: `${call.title}: ${errorOf(answer)}` };
       outcomes.set(call, own.map((row) => (went(answer) ? row : { ...row, failure: errorOf(answer) })));
     }
-    const change: SettingsChange = { rows: groupedByPlace(await deps.settings.rowsAsSavedNow(calls.flatMap((call) => outcomes.get(call)!), auth)), ...extraFor(made), applied: true };
+    const change: SettingsChange = { rows: groupedByPlace(await deps.settings.rowsAsSavedNow(calls.flatMap((call) => outcomes.get(call)!), auth)), ...extra, applied: true };
     if (asked !== undefined || change.rows.some((row) => !row.failure)) deps.showChangedSettings(ctx.bot, ctx.threadId, requestId, change);
     if (refused && change.rows.every((row) => row.failure)) return ctx.json(ctx.res, refused.status, { error: refused.error });
     if (change.rows.some((row) => row.setting === "bot.computer" && row.owner?.id === ctx.bot.id && row.from === "off" && row.to !== "off" && !row.failure)) {
@@ -309,7 +306,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       const body = parsed.data;
       const reader = readerOf(ctx);
       if ("search" in body) {
-        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices, ctx.level)), ...findPlaces(body.search, reader)];
+        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices, ctx.mode)), ...findPlaces(body.search, reader)];
         return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
       }
       const auth = deps.actingAs();

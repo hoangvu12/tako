@@ -6,7 +6,7 @@ import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import { switchEveryBot, type DeviceModels, type ModelPick } from "@/lib/model-for-all";
 import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
-import { useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
+import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { ModelVariantOption } from "../../../../packages/shared/runtime-events";
 import { configuredModelInstances, isCustomOnly, modelsAwaitEngine, signInRefusedHere } from "@/lib/engine-rail";
@@ -24,7 +24,6 @@ import { offersLocalModels, probeLocalModels } from "./local-model-probe";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useCloseWhenOff } from "./OfflineDevice";
 import { StoreRefContext } from "@/state/store-ref-context";
-import { approvalModeFor, modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
 import { useMenuMotion } from "./MenuMotion";
@@ -136,9 +135,6 @@ export function ModelPicker({
   const mayChangeBot = ownerOrAdmin === true;
   const [scope, setScope] = useState<PickerScope>("bot");
   const updatesBotDefault = !threadId || mayChangeBot;
-  const [pendingSwitch, setPendingSwitch] = useState<{ botId: string; threadId: string;
-    selection: ModelSelection; updateBotDefault: boolean; name: string; toast?: string;
-    all?: ModelPick } | null>(null);
   const request = useDeviceApi();
   const otherDevices = JSON.stringify(onlineDevicesBeside(bot, state.bots));
   const modelReads = useRef(new Map<string, Promise<DeviceModels>>());
@@ -328,25 +324,12 @@ export function ModelPicker({
       close(true);
       return;
     }
-    const target = currentTaskBot(profile, threadId ?? bot.threadId);
-    if (modelSwitchNeedsAsk(approvalModeFor(target),
-      state.instances.find((candidate) => candidate.instanceId === target.modelSelection.instanceId)?.driverKind,
-      botModelInstance?.driverKind)) {
-      close(false);
-      if (working) return setToast({ text: t("model.picker.stopFirst", { model: botModelName }), tone: "error" });
-      setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId, selection: profile.modelSelection, updateBotDefault: false, name: botModelName });
-      return;
-    }
     close(true);
     dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: false, selection: profile.modelSelection, ...(working ? { nextTurn: true } : {}) });
     if (working) setToast({ text: t("model.picker.nextMessage", { model: botModelName }), tone: "done" });
   };
 
-  const driverOf = (instanceId: string) => state.instances.find((candidate) => candidate.instanceId === instanceId)?.driverKind;
-  const asksFor = (target: Bot, instance: InstanceInfo) =>
-    modelSwitchNeedsAsk(approvalModeFor(target), driverOf(target.modelSelection.instanceId), instance.driverKind);
-
-  const applyAll = async (picked: ModelPick, confirmed: boolean, done: (outcome: PickOutcome) => void) => {
+  const applyAll = async (picked: ModelPick, done: (outcome: PickOutcome) => void) => {
     const { instance, model, variant } = picked;
     const run = new AbortController();
     runForAll.current = run;
@@ -355,19 +338,15 @@ export function ModelPicker({
       opened: { botId: bot.id, threadId: threadId ?? bot.threadId },
       bots: () => latestBots.current(),
       modelsOf: readModels,
-      save: ({ bot: one, threadId: thread, selection: next, resetsApproval }) => new Promise((onSettled) => {
+      save: ({ bot: one, threadId: thread, selection: next }) => new Promise((onSettled) => {
         dispatch({ type: "setModel", botId: one.id, threadId: thread, updateBotDefault: true, selection: next, onSettled,
-          ...(resetsApproval ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
+          ...(one.busy ? { nextTurn: true } : {}) });
       }),
       saveForNewBots: (device, defaultModelSelection) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection }) })
         .then(() => ({ saved: true as const }), (error: unknown) => ({ saved: false as const, reason: friendlyError(error) })),
       closed: run.signal,
-    }, confirmed);
+    });
     setWaitingStarKey(null);
-    if (outcome.result === "needsConfirm") {
-      setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId, selection, updateBotDefault: true, name: modelName(instance, model, variant), all: picked });
-      return done("asked");
-    }
     if (outcome.result === "stopped") {
       if (!outcome.text) return;
       setToast({ text: outcome.text, tone: "error" });
@@ -379,19 +358,9 @@ export function ModelPicker({
   };
 
   const commit = (instance: InstanceInfo, model: string, variant: string | undefined, to: PickerScope, done: (outcome: PickOutcome) => void, toastText?: string) => {
-    if (to === "all" && mayChangeBot) return void applyAll({ instance, model, variant, pickedFrom: { device: bot.device?.id ?? THIS_DEVICE, models: state.instances } }, false, done);
+    if (to === "all" && mayChangeBot) return void applyAll({ instance, model, variant, pickedFrom: { device: bot.device?.id ?? THIS_DEVICE, models: state.instances } }, done);
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
-    const targets = [currentTaskBot(profile, threadId ?? bot.threadId), ...(updatesBotDefault ? [profile] : [])];
-    if (targets.some((target) => asksFor(target, instance))) {
-      if (working) {
-        setToast({ text: t("model.picker.stopFirst", { model: modelName(instance, model) }), tone: "error" });
-        return done("asked");
-      }
-      setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId,
-        selection: nextSelection, updateBotDefault: updatesBotDefault, name: modelName(instance, model), ...(toastText ? { toast: toastText } : {}) });
-      return done("asked");
-    }
     dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: updatesBotDefault, selection: nextSelection, ...(working ? { nextTurn: true } : {}) });
     if (updatesBotDefault && threadId) setChangedBotModel(true);
     if (toastText) setToast({ text: toastText, tone: "done" });
@@ -690,34 +659,6 @@ export function ModelPicker({
               return refreshInstances().catch(() => {});
             }, (cause: unknown) => setToast({ text: friendlyError(cause), tone: "error" }))
             .finally(() => setDisconnecting(null));
-        }}
-      />
-      <ConfirmDialog
-        open={pendingSwitch !== null}
-        title={t("model.providerSwitch.title")}
-        body={t(pendingSwitch?.updateBotDefault ? "confirm.modelSwitchBot" : "confirm.modelSwitchThread")}
-        tone="neutral"
-        confirmLabel={t("model.providerSwitch.confirm")}
-        onCancel={() => setPendingSwitch(null)}
-        onConfirm={() => {
-          if (pendingSwitch?.all && pendingSwitch.botId === bot.id) {
-            void applyAll(pendingSwitch.all, true, () => {});
-            setPendingSwitch(null);
-            return;
-          }
-          if (!pendingSwitch || pendingSwitch.botId !== bot.id || pendingSwitch.threadId !== (threadId ?? bot.threadId)) {
-            setPendingSwitch(null); return;
-          }
-          if (working) {
-            setToast({ text: t("model.picker.stopFirst", { model: pendingSwitch.name }), tone: "error" });
-            setPendingSwitch(null); return;
-          }
-          if (pendingSwitch.toast) setToast({ text: pendingSwitch.toast, tone: "done" });
-          dispatch({ type: "setModel", botId: pendingSwitch.botId, threadId: pendingSwitch.threadId,
-            selection: pendingSwitch.selection, updateBotDefault: pendingSwitch.updateBotDefault,
-            resetApprovalToAsk: true });
-          if (pendingSwitch.updateBotDefault && threadId) setChangedBotModel(true);
-          setPendingSwitch(null);
         }}
       />
     </div>

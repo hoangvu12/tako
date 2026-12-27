@@ -48,10 +48,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const canPersist = vi.fn((): { ok: true } | { ok: false; status: number; error: string } => ({ ok: true }));
   const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100,
     canPersist, ownsThread: () => sourceExists, targetBusy, deleteBot, autoApply, validateChange, newBotDefaults: () => ({}),
-    validateModel: (selection, current) => {
-      if (!({ claude: ["sonnet", "opus"], codex: ["gpt-fixture"] }[selection.instanceId]?.includes(selection.model))) return "Model is not in the current catalog";
-      return current?.approvalMode === "full" && selection.instanceId !== current.modelSelection.instanceId ? "Existing permissions are incompatible" : null;
-    },
+    validateModel: (selection) => ({ claude: ["sonnet", "opus"], codex: ["gpt-fixture"] }[selection.instanceId]?.includes(selection.model) ? null : "Model is not in the current catalog"),
     ...(caps ? { driverCapabilities: (instanceId: string) => caps[instanceId] } : {}),
   });
   const propose = (operations: unknown[], newTeams: string[] = []) => service.propose({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams } });
@@ -63,6 +60,16 @@ const specialist = (key: string, section: string, modelSelection = { instanceId:
   fields: { name: key, title: "Specialist", soul: "Finish the assigned work.", section, modelSelection } });
 
 describe("reviewed Chief team setup", () => {
+  it("deletes at once in every mode, since the card for this deletion comes before the call", async () => {
+    for (const grant of ["level", "full-access"] as const) {
+      const h = harness();
+      h.autoApply.mockReturnValue(grant);
+      expect(await h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User asked to remove Ada" }))
+        .toMatchObject({ state: "applied", applied: true });
+      expect(h.store.bots.some((bot) => bot.id === h.peer.id)).toBe(false);
+    }
+  });
+
   it("lets a bot that is not a Chief make one bot in its own sidebar section and nothing more", async () => {
     const h = harness();
     h.autoApply.mockReturnValue("level");
@@ -120,15 +127,12 @@ describe("reviewed Chief team setup", () => {
     expect(card.detail).toContain("Default AI and model");
     expect(card.detail).toContain("Loses peer coordination and every team tool");
     expect(card.detail).toContain("coordinate_bots");
-    expect(card.detail).toContain("Loses approval levels: edits.");
-    expect(card.detail).toContain("Gains approval levels: custom.");
   });
   it("renders nothing extra for a model-only change on the same engine", () => {
     const h = harness({ claude: { driverKind: "claudeAgent", agentsMcp: true } });
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "claude", model: "opus" } } }]);
     expect(card.detail).toContain("Default AI and model");
     expect(card.detail).not.toContain("peer coordination");
-    expect(card.detail).not.toContain("approval levels");
   });
   it("keeps one Chief for the workspace and permits explicit replacement regardless of operation order", async () => {
     const h = harness();
@@ -231,7 +235,7 @@ describe("reviewed Chief team setup", () => {
     expect(h.store.bots).toEqual(before); expect(h.apply).not.toHaveBeenCalled();
     expect((await h.resolve(request.requestId))?.result.state).toBe("denied");
   });
-  it.each(["approvalMode", "autoApprove", "managedSections", "peers", "composio", "cwd"])("rejects injected %s with no card", (field) => {
+  it.each(["approvals", "managedSections", "peers", "composio", "cwd"])("rejects injected %s with no card", (field) => {
     const h = harness();
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { [field]: true } }])).toThrow();
     expect(h.messages).toHaveLength(0);
@@ -298,9 +302,8 @@ describe("reviewed Chief team setup", () => {
     expect((await h.resolve(card.requestId))?.result).toMatchObject({ state: "cancelled", error: "@Ada changed. This setup was cancelled; review a new proposal." });
     expect(h.apply).not.toHaveBeenCalled();
   });
-  it("preserves existing elevated permissions and peer allowlists", () => {
-    const h = harness(); h.peer.approvalMode = "full";
-    expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex", model: "gpt-fixture" } } }])).toThrow(/incompatible/);
+  it("preserves peer allowlists", () => {
+    const h = harness();
     h.chief.peers = [];
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { title: "X" } }])).toThrow(/peer scope/);
   });
@@ -378,7 +381,7 @@ describe("team setup that applies on its own", () => {
   });
 
   it("waits on the owner's card when the turn is not the owner's, and applies only after their answer", async () => {
-    const h = harness(); h.chief.approvalMode = "full";
+    const h = harness();
     const response = await h.submit([specialist("Mira", "Work")]);
     expect(response).toMatchObject({ applied: false, state: "pending" });
     expect(h.apply).not.toHaveBeenCalled();
@@ -493,7 +496,7 @@ describe("team setup that applies on its own", () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
     await expect(h.submit([specialist("Mira", "Nowhere")])).rejects.toThrow(/no longer exists/);
     await expect(h.submit([specialist("Mira", "Work", { instanceId: "claude", model: "unknown" })])).rejects.toThrow(/catalog/);
-    await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }])).rejects.toThrow();
+    await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvals: null } }])).rejects.toThrow();
     await expect(h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).rejects.toThrow(/authorized/);
     h.peer.busy = true;
     await expect(h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" })).rejects.toThrow(/working/);

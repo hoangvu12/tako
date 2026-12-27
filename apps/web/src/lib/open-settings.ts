@@ -75,7 +75,7 @@ export function consumeVoiceServiceTarget(): void {
 export function openPlace({ target }: AppPlace, botId: string, dispatch: (action: Action) => void): void {
   switch (target.kind) {
     case "settings": return dispatch({ type: "toggleAppSettings", open: true, section: target.section, markedLabel: target.labelOnPage });
-    case "bot": return target.row === "computer" ? openBotPanel(dispatch, "access", { botId }) : dispatch(openBotSettings({ id: botId, row: target.row }));
+    case "bot": return target.row === "computer" || target.row === "approvals" ? openBotPanel(dispatch, "access", { botId }) : dispatch(openBotSettings({ id: botId, row: target.row }));
     case "apps": return dispatch({ type: "togglePlugins", open: true, surface: "apps" });
   }
 }

@@ -17,7 +17,7 @@ const api = (path: string, init?: { method: string; body: unknown }) => evaluate
 
 await visible("Message Pepper");
 const info = JSON.parse(readFileSync(handle, "utf8")) as { botId: string; home: string; logPath: string };
-assert.equal((await api(`/api/bots/${info.botId}`, { method: "PATCH", body: { approvalMode: "ask" } })).status, 200);
+assert.equal((await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } })).status, 200);
 
 const dump = join(info.home, "fake-claude-dump.json");
 rmSync(dump, { force: true });

@@ -40,7 +40,7 @@ const bot: Bot = {
   notifications: true, unread: false, busy: true, messages: [],
   modelSelection: { instanceId: "test", model: "profile-default" },
   tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle",
-    modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "ask" }],
+    modelSelection: { instanceId: "test", model: "thread-model" } }],
 };
 
 describe("the header's right side", () => {

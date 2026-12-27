@@ -79,8 +79,7 @@ describe("importing a whole team", () => {
         requiredApps: [expect.objectContaining({ slug: "hubspot" })] },
     });
     expect(lead.avatarUrl).toMatch(/^\/api\/attachments\/[\w-]+\.png$/);
-    expect(lead).not.toHaveProperty("approvalMode");
-    expect(lead).not.toHaveProperty("autoApprove");
+    expect(lead).not.toHaveProperty("approvals");
     expect(lead.installedPackage?.installId).toMatch(/^[0-9a-f-]{36}$/);
     expect(new Set(result.bots.map((bot) => bot.installedPackage?.installId)).size).toBe(1);
     expect(result.routines).toEqual([

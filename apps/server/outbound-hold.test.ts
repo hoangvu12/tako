@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Notification } from "../../packages/shared/notification.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
+import { READ_ONLY_STEP } from "./ask-first.ts";
 import { flushDecisionLog, readDecisions } from "./decision-log.ts";
 import { DECLINED_BEFORE, sendKey } from "../../packages/shared/declined-sends.ts";
 import { APP_PURCHASE_REFUSAL, createOutboundHold, EMAIL_ALONE, holdOwnEmail, type OutboundHold, type OutboundHoldDeps } from "./outbound-hold.ts";
@@ -69,7 +71,7 @@ function setup(bot: HoldBot) {
     holdMs: 1_000,
     notify: (notification) => notified.push(notification),
   };
-  const input = { bot, threadId: "t1", tool: "GOOGLEDRIVE_SHARE_FILE", calls, fullAccess: false };
+  const input = { bot, threadId: "t1", tool: "GOOGLEDRIVE_SHARE_FILE", calls, mode: "auto" as TurnMode };
   return { hold: createOutboundHold(deps), waiting, dataDir, appended, patches, activity, notified, outboundRequests, input };
 }
 
@@ -180,32 +182,63 @@ describe("a send below Full access", () => {
   });
 });
 
-describe("Full access", () => {
-  it("sends every time without a card or a daily limit, an email too", async () => {
+describe("the mode the person picked", () => {
+  const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
+  const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 2, price: "$9.00" }], total: "$23.00" };
+
+  it("Full access sends every time at once, an email too, with no card and without asking the second AI", async () => {
     const held = setup(bot());
-    for (let sent = 0; sent < 26; sent++) await expect(held.hold.hold({ ...held.input, fullAccess: true, active: () => true }), `send ${sent + 1}`).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold({ ...held.input, fullAccess: true, calls: [appCall("gmail/gmail_send_email", EMAIL)], active: () => true })).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold({ ...held.input, tool: "slack/slack_post_message", calls: [appCall("slack/slack_post_message", { channel: "launch", text: "Hi" })], fullAccess: true, active: () => true })).resolves.toEqual({ ok: true });
+    let asked = 0;
+    const full = { ...held.input, mode: "full" as const, active: () => true, step: { decide: async (): Promise<StepDecision> => { asked += 1; return { outcome: "refused", text: "no" }; } } };
+    for (let sent = 0; sent < 26; sent++) await expect(held.hold.hold(full), `send ${sent + 1}`).resolves.toEqual({ ok: true });
+    await expect(held.hold.hold({ ...full, calls: [appCall("gmail/gmail_send_email", EMAIL)] })).resolves.toEqual({ ok: true });
+    await expect(held.hold.hold({ ...full, tool: "slack/slack_post_message", calls: [appCall("slack/slack_post_message", { channel: "launch", text: "Hi" })] })).resolves.toEqual({ ok: true });
+    expect(asked).toBe(0);
     expect([held.appended, held.waiting, held.notified]).toEqual([[], [], []]);
     expect(held.outboundRequests.pending("t1")).toEqual([]);
   });
 
-  it("does not ask the second AI", async () => {
+  it("Supervised asks on a card", async () => {
     const held = setup(bot());
-    let asked = 0;
-    await held.hold.hold({ ...held.input, fullAccess: true, active: () => true, step: { decide: async () => { asked += 1; return { outcome: "refused", text: "no" }; } } });
-    expect(asked).toBe(0);
+    const pending = held.hold.hold({ ...held.input, mode: "supervised", active: () => true });
+    expect(held.appended[0]?.message.card).toMatchObject({ title: "Send on your behalf?" });
+    held.outboundRequests.resolve({ threadId: "t1", requestId: held.appended[0]!.message.card!.requestId as string, behavior: "allow" });
+    await expect(pending).resolves.toEqual({ ok: true, approvedCardId: "m1" });
+  });
+
+  it("a Read-only bot sends nothing and is told so in words, with no card", async () => {
+    const held = setup(bot());
+    await expect(held.hold.hold({ ...held.input, mode: "read-only", active: () => true })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
+    expect(held.appended).toEqual([]);
+  });
+
+  it("a purchase is confirmed at once at Full access, waits on its card at Supervised, and a Read-only bot is refused in words", async () => {
+    const full = setup(bot());
+    await expect(full.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "full", active: () => true })).resolves.toEqual({ ok: true });
+    await expect(full.hold.hold({ ...full.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "full", active: () => true })).resolves.toEqual({ ok: true });
+    expect(full.appended).toEqual([]);
+
+    const supervised = setup(bot());
+    const waiting = supervised.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "supervised", active: () => true });
+    expect(supervised.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", purchase: summary });
+    supervised.outboundRequests.resolve({ threadId: "t1", requestId: supervised.appended[0]!.message.card!.requestId as string, behavior: "allow" });
+    await expect(waiting).resolves.toMatchObject({ ok: true });
+
+    const readOnly = setup(bot());
+    await expect(readOnly.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "read-only", active: () => true })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
+    await expect(readOnly.hold.hold({ ...readOnly.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "read-only", active: () => true })).resolves.toEqual({ ok: false, text: READ_ONLY_STEP });
+    expect(readOnly.appended).toEqual([]);
   });
 });
 
 describe("purchases and emails on their own cards", () => {
   const requestOf = (held: ReturnType<typeof setup>) => held.appended.at(-1)!.message.card!.requestId as string;
 
-  it("an app call that buys is refused until the person confirms its order summary, at Full access and when the second AI would allow it", async () => {
+  it("an app call that buys is refused until the person confirms its order summary, also when the second AI would allow it", async () => {
     const held = setup(bot());
     const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
-    for (const fullAccess of [true, false]) {
-      await expect(held.hold.hold({ ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, fullAccess, active: () => true, step: decides({ outcome: "go", underRule: "Buy what I need." }) }))
+    for (const mode of ["auto", "supervised"] as const) {
+      await expect(held.hold.hold({ ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode, active: () => true, step: decides({ outcome: "go", underRule: "Buy what I need." }) }))
         .resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
     }
     expect(held.appended, "no card without the order summary").toEqual([]);
@@ -215,11 +248,11 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot());
     const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
     const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 2, price: "$9.00" }], total: "$23.00" };
-    const confirming = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, active: () => true });
+    const confirming = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true });
     expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", options: ["Confirm purchase", "Cancel"], purchase: summary });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
     await confirming;
-    const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, fullAccess: false };
+    const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order };
     await expect(held.hold.hold({ ...buy, threadId: "t2", active: () => true }), "another conversation").resolves.toMatchObject({ ok: false });
     await expect(held.hold.hold({ ...buy, active: () => true })).resolves.toEqual({ ok: true });
     await expect(held.hold.hold({ ...buy, active: () => true }), "the pass is spent").resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
@@ -231,11 +264,11 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot());
     const order = [{ slug: "STRIPE_CREATE_PAYMENT_INTENT", arguments: { amount: 500 } }];
     const summary = { merchant: "Acme", items: [{ name: "Mug", quantity: 1 }], total: "$5.00" };
-    const cancelled = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, active: () => true });
+    const cancelled = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
     await expect(cancelled).resolves.toMatchObject({ ok: false });
     await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
-    const confirmed = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, active: () => true });
+    const confirmed = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
     await confirmed;
     vi.advanceTimersByTime(11 * 60_000);
@@ -246,7 +279,7 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot());
     const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5.", attachments: ["/work/plan.pdf"] } };
     const files = [{ filename: "plan.pdf", path: "/work/plan.pdf", size: 2048, sha256: "x" }];
-    const send = { threadId: "t1", call, mail: { files, ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example", inReplyTo: "Lunch · ana@example.com" } }, fullAccess: false, active: () => true };
+    const send = { threadId: "t1", call, mail: { files, ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example", inReplyTo: "Lunch · ana@example.com" } }, mode: "auto" as const, active: () => true };
     await expect(holdOwnEmail(held.hold, { ...send, bot: bot() })).resolves.toEqual({ ok: false, waits: true, text: "it waits" });
     expect(held.waiting).toMatchObject([{
       threadId: "t1", call, files, ownMailbox: "me@shop.example", inReplyToId: "<1@x>",
@@ -254,7 +287,7 @@ describe("purchases and emails on their own cards", () => {
     }]);
 
     await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), decide: decides({ outcome: "go" }).decide }), "the person gave the words and who gets them").resolves.toEqual({ ok: true, asked: false });
-    await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), fullAccess: true }), "Full access").resolves.toEqual({ ok: true, asked: false });
+    await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), mode: "full" }), "Full access").resolves.toEqual({ ok: true, asked: false });
     expect(held.waiting).toHaveLength(1);
   });
 
@@ -262,7 +295,7 @@ describe("purchases and emails on their own cards", () => {
     const held = setup(bot()), kept: HeldCall[] = [];
     const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5." } };
     const mail = { files: [], ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example" } };
-    await expect(holdOwnEmail(held.hold, { bot: bot(), threadId: "t1", call, mail, fullAccess: false, active: () => true, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
+    await expect(holdOwnEmail(held.hold, { bot: bot(), threadId: "t1", call, mail, mode: "auto", active: () => true, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
     expect(kept).toMatchObject([{ kind: "send", call, title: "Send an email from me@shop.example", mail: { ownMailbox: "me@shop.example", inReplyToId: "<1@x>" } }]);
     expect(kept[0]!.text).toContain("See you at 5.");
     expect([held.waiting, held.appended]).toEqual([[], []]);
@@ -317,14 +350,14 @@ describe("purchases and emails on their own cards", () => {
     expect(calls[0]!.arguments.content).toBe("<p>Hi</p>");
   });
 
-  it("an email goes out in a call of its own, at every level: anything beside it sends nothing and shows no card", async () => {
+  it("an email goes out in a call of its own, in every mode that sends: anything beside it sends nothing and shows no card", async () => {
     const mail = appCall("gmail/gmail_send_email", EMAIL);
     const post = appCall("twitter/create-tweet", { text: "We launched." });
     const order = { slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } };
     for (const [batch, nonSendingCalls] of [[[mail, { ...mail }], 0], [[post, mail], 0], [[order, mail], 0], [[mail], 1]] as const) {
-      for (const fullAccess of [true, false]) {
+      for (const mode of ["full", "auto", "supervised"] as const) {
         const held = setup(bot());
-        await expect(held.hold.hold({ ...held.input, calls: [...batch], nonSendingCalls, fullAccess, active: () => true })).resolves.toEqual({ ok: false, text: EMAIL_ALONE });
+        await expect(held.hold.hold({ ...held.input, calls: [...batch], nonSendingCalls, mode, active: () => true })).resolves.toEqual({ ok: false, text: EMAIL_ALONE });
         expect(held.appended).toEqual([]);
         await flushDecisionLog(held.dataDir);
       }
@@ -363,7 +396,7 @@ describe("purchases and emails on their own cards", () => {
   it("confirm_purchase waits on its summary card", async () => {
     const held = setup(bot());
     const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1, price: "$40.00" }], total: "$45.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St" };
-    const pending = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, active: () => true });
+    const pending = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "auto", active: () => true });
     expect(held.appended[0]?.message.card).toMatchObject({ title: "Confirm purchase", purchase: summary, tool: "confirm_purchase" });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
     await expect(pending).resolves.toEqual({ ok: true });
@@ -372,12 +405,12 @@ describe("purchases and emails on their own cards", () => {
 });
 
 describe("a declined send is final for the chat", () => {
-  it("asks on a new card once the person writes again, even at Full access", async () => {
+  it("asks on a new card once the person writes again", async () => {
     const state = setup(bot());
     const first = state.hold.hold({ ...state.input, active: () => true });
     state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[0]!.message.card!.requestId as string, behavior: "deny" });
     await expect(first).resolves.toMatchObject({ ok: false });
-    const input = { ...state.input, fullAccess: true };
+    const input = state.input;
     state.appended.push({ threadId: "t1", message: { id: "m2", role: "user", kind: "text", text: "thanks" } });
 
     const again = state.hold.hold({ ...input, active: () => true });
@@ -385,7 +418,7 @@ describe("a declined send is final for the chat", () => {
     state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[2]!.message.card!.requestId as string, behavior: "allow" });
     await expect(again).resolves.toMatchObject({ ok: true, approvedCardId: "m3" });
 
-    await expect(state.hold.hold({ ...input, calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true })).resolves.toEqual({ ok: true });
+    await expect(state.hold.hold({ ...input, mode: "full", calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true })).resolves.toEqual({ ok: true });
     expect(state.appended).toHaveLength(3);
   });
 

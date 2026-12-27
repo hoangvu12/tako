@@ -92,7 +92,6 @@ import { installOwnerResync, installServerSessions, reportOwnListeners } from ".
 const { desktopCapabilities } = capabilitiesModule;
 const require = createRequire(import.meta.url);
 const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
-const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
 const { DESKTOP_MUTATION_HEADER, desktopServerHeaders } = require("./desktop-server-auth.cjs");
 const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./window-state.cjs");
 
@@ -262,7 +261,6 @@ let desktopPrefs = null;
 const utilityServerExits = new WeakMap();
 const UTILITY_SERVER_STOP_TIMEOUT_MS = 6_500;
 const UTILITY_SERVER_BOOT_STOP_TIMEOUT_MS = 30_000;
-const trustedApprovalMode = createTrustedApprovalModeCoordinator({ randomId: randomUUID });
 const desktopMutationToken = randomBytes(32).toString("base64url");
 const desktopLaunchId = randomUUID();
 const companionMutationToken = randomBytes(32).toString("base64url");
@@ -668,7 +666,7 @@ async function startServerOn(port) {
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
-      if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message)) return;
+      if (desktopCommands.receive(proc, message)) return;
       if (browsersFlush.receive(message)) return;
       if (receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session) || loginHandoff.receive(proc, message)) return;
     } catch (error) {
@@ -684,7 +682,7 @@ async function startServerOn(port) {
   let exited = null;
   proc.once("exit", (code) => {
     exited = { code, problem: stderrTail.problem() }; lastServerExit = exited;
-    trustedApprovalMode.rejectProcess(proc); computerUse.serverExited();
+    computerUse.serverExited();
     resolveServerExit();
     slog(`exited code=${exitCodeText(code)}${exited.problem ? `: ${exited.problem}` : ""}`);
   });
@@ -742,7 +740,7 @@ async function startDevServer() {
     entry: path.join(root, "apps", "server", "dev-server.ts"),
     env: { ...process.env, TAKO_PORT: String(SERVER_PORT), TAKO_DATA_DIR: desktopDataDir(), ...agentDesktopEnv },
     port: SERVER_PORT,
-    connectToApp: (proc) => { serverProc = proc; if (!proc.__takoDevWired) { proc.__takoDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
+    connectToApp: (proc) => { serverProc = proc; if (!proc.__takoDevWired) { proc.__takoDevWired = true; proc.once("exit", computerUse.serverExited); proc.on("message", (message) => { if (serverProc !== proc) return; try { if (desktopCommands.receive(proc, message) || receiveApiKeysSealed(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -1675,14 +1673,6 @@ async function saveApiKey(name, value) {
   });
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || `Could not save credential (HTTP ${response.status})`);
 }
-
-ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mode", (_event, botId, mode, options) => {
-  // A separately launched dev server is outside this trust path: never degrade this grant to loopback HTTP.
-  if (!app.isPackaged || !serverProc) {
-    throw new Error("Full and Custom approval modes require the embedded desktop server");
-  }
-  return trustedApprovalMode.request(serverProc, botId, mode, options);
-}));
 
 app.whenReady().then(async () => {
   if (await offerMoveToApplications({ app, ask: options => dialog.showMessageBox(options), memory: jsonFile(path.join(app.getPath("userData"), "move-to-applications.json")), home: os.homedir(), execPath: process.execPath,

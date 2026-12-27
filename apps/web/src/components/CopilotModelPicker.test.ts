@@ -6,7 +6,6 @@ import { Children, createElement, isValidElement, type ChangeEvent, type Compone
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
-import { modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
 import { Select } from "./Select";
 import { resolveCopilotModels } from "../../../server/drivers/acp/copilot";
 
@@ -111,15 +110,9 @@ it("offers the picked Copilot model's own effort levels", () => {
     updateBotDefault: true, selection: { instanceId: "githubCopilot", model: "gpt-5.6-luna", variant: "high" } });
 });
 
-it("moves between Claude and Copilot without an approval reset", () => {
+it("moves between Claude and Copilot", () => {
   fixture.instances = [claude(), copilot()];
   const toCopilot = modelSelectionForPick(bot("claude", "claude-sonnet-5").modelSelection, copilot(), "claude-haiku-4.5");
   expect(toCopilot).toEqual({ instanceId: "githubCopilot", model: "claude-haiku-4.5" });
   expect(modelSelectionForPick(toCopilot, claude(), "claude-sonnet-5")).toEqual({ instanceId: "claude", model: "claude-sonnet-5" });
-  for (const mode of ["ask", "auto", "full"] as const) {
-    expect(modelSwitchNeedsAsk(mode, "claudeAgent", "copilotAgent")).toBe(false);
-    expect(modelSwitchNeedsAsk(mode, "copilotAgent", "customAcp")).toBe(false);
-    expect(modelSwitchNeedsAsk(mode, "customAcp", "claudeAgent")).toBe(false);
-    expect(modelSwitchNeedsAsk(mode, "copilotAgent", "claudeAgent")).toBe(false);
-  }
 });

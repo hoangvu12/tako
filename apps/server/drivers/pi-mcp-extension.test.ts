@@ -304,7 +304,7 @@ describe("Pi MCP extension registration", () => {
   });
 
   it("holds a command, a file change and an unknown tool until the person answers, and never a look", async () => {
-    scopeConfig(undefined, { approvalMode: "ask" });
+    scopeConfig(undefined, { approvalMode: "supervised" });
     const f = scopedApi(["bash"]);
     await extension(f.api);
     const answers: Array<(allowed: boolean) => void> = [];
@@ -423,7 +423,7 @@ describe("Pi MCP extension registration", () => {
     const remote = await startFakeHttpMcp({ tools: whopLikeCatalog(300) });
     try {
       const servers = buildMcpServers({ threadId: "pi-whop", text: "Go", integrations: { custom: { whop: { type: "http", url: remote.url, headers: {} } } } });
-      scopeConfig(undefined, { mcpServers: servers, approvalMode: "ask" });
+      scopeConfig(undefined, { mcpServers: servers, approvalMode: "supervised" });
       const tools: RegisteredTool[] = [];
       const handlers = new Map<string, ShutdownHandler>();
       await extension({ registerTool(tool) { tools.push(tool); }, on(event, handler) { handlers.set(event, handler); } });
@@ -449,7 +449,7 @@ describe("Pi MCP extension registration", () => {
     const remote = await startFakeHttpMcp({ tools: catalog });
     try {
       const servers = buildMcpServers({ threadId: "pi-whop-scoped", text: "Go", toolScope, integrations: { custom: { whop: { type: "http", url: remote.url, headers: {} } } } });
-      scopeConfig(toolScope, { mcpServers: servers, approvalMode: "ask" });
+      scopeConfig(toolScope, { mcpServers: servers, approvalMode: "supervised" });
       const f = scopedApi(["read", "whop_search_tools", "whop_describe_tool", "whop_call_tool"]);
       await extension(f.api);
       try {

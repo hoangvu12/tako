@@ -63,16 +63,16 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", mcpServersOff: "unset at first", fallback: "unset at first", peers: "unset at first",
-  limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
-  look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first", approvalMode: "unset at first",
+  approvals: "unset at first", limitMode: "unset at first", threadsUse: "unset at first", replyStyle: "unset at first", voice: "unset at first", voices: "unset at first", voiceSpeed: "unset at first", voiceLanguage: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
+  look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start",
   createdAt: "there from the start",
   learningsUnseen: "not a setting",
   soul: "named by itself", engineSkills: "on unless turned off", skillsOff: "not a setting", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
   browserProfile: "named by itself",
-  avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", autoApprove: "not a setting", vpsAlias: "not a setting",
+  avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
-  unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", approvalGrant: "not a setting", lastProfileRequestId: "not a setting",
+  unread: "not a setting", rewound: "not a setting", pinnedMessageId: "not a setting", resumeCursors: "not a setting", lastProfileRequestId: "not a setting",
   lastTeamSetupReceipt: "not a setting", soulHash: "not a setting", soulDrift: "not a setting", waitingForTeammates: "not a setting", mainThreadChoice: "not a setting", mainThreadId: "not a setting",
   hidden: "not a setting", welcomed: "not a setting", chiefOfStaff: "not a setting", defaultBot: "not a setting", 
   installedPackage: "not a setting",
@@ -121,7 +121,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
   whole("computer", chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && surface === "local"));
-  whole("customAccess", [bot, ...chats].some(({ approvalMode }) => approvalMode === "custom"));
   return out.sort((a, b) => SHOWN_IN_ORDER.indexOf(a.kind) - SHOWN_IN_ORDER.indexOf(b.kind));
 }
 
@@ -155,7 +154,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   signInFile: "server.moves.stays.signInFile",
   link: "server.moves.stays.link",
   computer: "server.moves.stays.computer",
-  customAccess: "server.moves.stays.customAccess",
   instructions: "server.moves.stays.instructions",
   skill: "server.moves.stays.skill",
   task: "server.moves.stays.task",

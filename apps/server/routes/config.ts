@@ -20,7 +20,7 @@ import {
   type AppConfig,
 } from "../config.ts";
 import type { InstanceConfigMap, ModelSelection } from "../contracts.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { pressedByPerson, type RequestAuth } from "../request-auth.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealConfig } from "../sealed-fields.ts";
 import type { JsonValue } from "../schema.ts";
@@ -69,6 +69,7 @@ export interface ConfigRouteDeps {
   apiKeys: Pick<ApiKeys, "saveKeysAndReturnRest" | "use">;
   /** Opens API keys a remote app sealed for this server; a plain one comes only from this computer's own app. */
   sealer: CardSealer;
+  desktopManaged: boolean;
 }
 
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
@@ -89,6 +90,9 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       if (!opened.ok) return json(res, opened.status, opened.body);
       const body = opened.body;
       const patch = parseConfigPatch(body as JsonValue);
+      if ((patch.permissions?.mode !== undefined || patch.permissions?.checkingModel !== undefined) && !pressedByPerson(auth, req, deps.desktopManaged)) {
+        return json(res, 403, { error: "Only the person chooses how much bots ask before they act, in Settings under Permissions." });
+      }
       if (patch.defaultModelSelection !== undefined || patch.newBotDefaults?.profile.modelSelection) patch.defaultModelChosen = true;
       else delete patch.defaultModelChosen;
       if (patch.newBotDefaults) {

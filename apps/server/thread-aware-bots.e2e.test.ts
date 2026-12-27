@@ -179,7 +179,7 @@ beforeAll(async () => {
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
     env: {
-      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
@@ -187,6 +187,7 @@ beforeAll(async () => {
       TAKO_PORT: String(port),
       TAKO_WEBHOOK_PORT: String(port + 1),
       TAKO_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      TAKO_DEFAULT_PERMISSION_MODE: "full",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -318,13 +319,12 @@ describe("start_thread on yourself", () => {
     const sonnet = { instanceId: "gated", model: "claude-sonnet-5" };
     const opus = { instanceId: "gated", model: "claude-opus-5" };
     try {
-      expect((await api("PATCH", `/api/bots/${pm.id}`, { approvalMode: "edits" })).status).toBe(200);
       expect((await api("PATCH", `/api/bots/${pm.id}/tasks/${pm.threadId}`, { modelSelection: opus })).status).toBe(200);
       const token = await heldTurn(pm, "Split this into separate jobs.");
       const opened = await api("POST", "/api/internal/threads", { title: "Same model", message: "go" }, token);
       expect(opened.status).toBe(201);
       release(opened.body.threadId);
-      expect(await taskOf(pm.id, opened.body.threadId)).toMatchObject({ modelSelection: opus, approvalMode: "edits" });
+      expect(await taskOf(pm.id, opened.body.threadId)).toMatchObject({ modelSelection: opus });
       expect((await botState(pm.id)).modelSelection).toMatchObject(sonnet);
       const handed = await coordinated(token, qa.id, "Check it.");
       release(handed.threadId);
@@ -333,16 +333,16 @@ describe("start_thread on yourself", () => {
       await expect.poll(async () => (await botState(pm.id))?.busy, { timeout: 15_000 }).toBe(false);
 
       const fresh = await api("POST", `/api/bots/${pm.id}/tasks`, { title: "From scratch" });
-      expect(fresh.body.task).toMatchObject({ modelSelection: sonnet, approvalMode: "edits" });
+      expect(fresh.body.task).toMatchObject({ modelSelection: sonnet });
       const retired = { instanceId: "retired", model: "old-model" };
       expect((await api("PATCH", `/api/bots/${pm.id}/tasks/${fresh.body.task.threadId}`,
-        { modelSelection: retired, resetApprovalToAsk: true })).status).toBe(200);
+        { modelSelection: retired })).status).toBe(200);
       const elsewhere = await api("POST", "/api/internal/threads", { title: "Retired engine", message: "go" },
         await mintedToken(pm.id, fresh.body.task.threadId));
       expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(201);
       release(elsewhere.body.threadId);
       await expect.poll(async () => (await taskOf(pm.id, elsewhere.body.threadId))?.modelSelection, { timeout: 15_000 }).toEqual(sonnet);
-      expect(await botState(pm.id)).toMatchObject({ modelSelection: sonnet, approvalMode: "edits" });
+      expect(await botState(pm.id)).toMatchObject({ modelSelection: sonnet });
     } finally {
       await cleanup([pm.id, qa.id]);
     }
@@ -353,7 +353,7 @@ describe("coordinate_bots on a teammate", () => {
   it("still notifies when a job asks the person a question, with a link to the chat between the two bots", async () => {
     const pm = await createBot("Pam", "gated");
     const sage = await createBot("Sage", "curious", "fake-model");
-    for (const bot of [pm, sage]) expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     const stream = await openSse(`${base}/api/events`);
     try {
       const token = await heldTurn(pm, "Ask Sage.");
@@ -367,6 +367,7 @@ describe("coordinate_bots on a teammate", () => {
       const card = (await messages(opened.threadId)).findLast((message) => message.kind === "options" && Boolean(message.card));
       expect(card?.card).toMatchObject({ title: "Your bot has a question" });
     } finally {
+      await api("PATCH", "/api/config", { permissions: { mode: "full" } });
       stream.close();
       await cleanup([pm.id, sage.id]);
     }

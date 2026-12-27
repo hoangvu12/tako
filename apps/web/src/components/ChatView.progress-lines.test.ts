@@ -33,7 +33,7 @@ const messages: Message[] = [
 const bot: Bot = {
   id: "milo", threadId: "tako-thread", name: "Tako", title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages, activeLeafId: "answer", modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: "tako-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "tako-thread", title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
 };
 
 const transcript = (container: HTMLElement) => container.querySelector<HTMLElement>("[role=log]")!;

@@ -49,8 +49,6 @@ import type { ToolScope } from "../../../../packages/shared/tool-scope";
 import type { ModelVariantOption, RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { TakoColor, TakoMotion } from "@/lib/mascot";
 import type { BotAvatarCrop } from "../../../../packages/shared/bot-avatar";
-import { approvalModeFor, type ApprovalMode } from "../../../../packages/shared/approval-mode";
-import { askResetBridge, desktopCapabilitiesNow } from "@/lib/desktop";
 import { sameModelSelection } from "../../../../packages/shared/thread-model";
 import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
@@ -205,8 +203,6 @@ export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallba
   cwd?: string | null;
   modelSelection?: ModelSelection;
   followsBotModel?: boolean;
-  approvalMode?: ApprovalMode;
-  autoApprove?: boolean;
   activity?: Bot["activity"];
   busy?: boolean;
   turnStartedAt?: number;
@@ -246,7 +242,7 @@ export interface TaskUsage {
   context?: { tokens?: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "mascotFaceColor" | "look" | "takoBody" | "engineSkills" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;
@@ -279,8 +275,6 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   autoStartVps?: boolean;
   vpsAlias?: string;
   cwd?: string;
-  autoApprove?: boolean;
-  approvalMode?: ApprovalMode;
   speakReplies?: boolean;
   replyStyle?: import("../../../../packages/shared/wire").WireBot["replyStyle"];
   voice?: string;
@@ -331,13 +325,6 @@ export interface BotProject {
 
 export type ProjectUpdatePatch = { name?: string; emoji?: string | null };
 
-export function threadApprovalModes(bot: Pick<Bot, "approvalMode" | "autoApprove" | "tasks">): ApprovalMode[] {
-  return (bot.tasks ?? []).map((task) => approvalModeFor({
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
-  }));
-}
-
 export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
   const task = bot.tasks?.find((candidate) => candidate.threadId === threadId);
   if (!task) return bot;
@@ -345,8 +332,6 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
     ...bot,
     threadId,
     modelSelection: task.modelSelection ?? bot.modelSelection,
-    approvalMode: task.approvalMode ?? (task.autoApprove === undefined ? bot.approvalMode : undefined),
-    autoApprove: task.autoApprove ?? bot.autoApprove,
     activity: task.activity ?? bot.activity,
     busy: task.busy ?? (task.activity ? task.activity === "working" || task.activity === "waiting-on-you" : bot.busy),
     unread: task.unread ?? bot.unread,
@@ -356,9 +341,8 @@ export function currentTaskBot(bot: Bot, threadId = bot.threadId): Bot {
   };
 }
 
-export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMode" | "autoApprove" | "pinnedMessageId">> & {
+export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "pinnedMessageId">> & {
   updateBotDefault?: boolean;
-  resetApprovalToAsk?: boolean;
   /** with modelSelection: the pick lands while the thread works, for its next message */
   nextTurn?: boolean;
   projectId?: string | null;
@@ -370,8 +354,8 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMod
 };
 
 function taskPatchFields(patch: TaskUpdatePatch): Partial<Task> {
-  const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, resetApprovalToAsk, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
-  return { ...fields, ...(resetApprovalToAsk ? { approvalMode: "ask", autoApprove: false } : {}),
+  const { updateBotDefault: _modelDefault, nextTurn: _nextTurn, projectId, archivedAt, snoozedUntil, surface, pinned, link, fallback, ...fields } = patch;
+  return { ...fields,
     ...(projectId === undefined ? {} : { projectId: projectId ?? undefined }),
     ...(archivedAt === undefined ? {} : { archivedAt: archivedAt ?? undefined }),
     ...(snoozedUntil === undefined ? {} : { snoozedUntil: snoozedUntil ?? undefined }),
@@ -616,7 +600,6 @@ export type Action =
       choices?: { name: string; color: TakoColor; look: TakoLookId; body: TakoBodyId } }
   | { type: "botCreationPending"; on: boolean }
   | { type: "updateTask"; botId: string; threadId: string; patch: TaskUpdatePatch }
-  | { type: "refreshTaskPermissions"; botId: string; threadId: string }
   | { type: "followBotModel"; botId: string; onSettled?: (result: { busy: number }) => void }
   | { type: "createProject"; botId: string; name: string; emoji?: string | null; onCreated?: (project: BotProject) => void; onError?: (message: string) => void }
   | { type: "updateProject"; botId: string; projectId: string; patch: ProjectUpdatePatch; onSaved?: () => void; onError?: (message: string) => void }
@@ -636,7 +619,7 @@ export type Action =
   | ({ type: "computerControl"; botId: string } & ComputerControlState)
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
   /** `nextTurn`: picked while the thread works, so the running reply keeps its model and the next message uses this one. */
-  | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
+  | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; nextTurn?: boolean }
     & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (answer: SaveAnswer) => void }))
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
@@ -1200,7 +1183,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "setModel":
       if (action.threadId) {
         const picked = reducer(state, { type: "updateTask", botId: action.botId, threadId: action.threadId,
-          patch: { modelSelection: action.selection, resetApprovalToAsk: action.resetApprovalToAsk } });
+          patch: { modelSelection: action.selection } });
         return updateBot(picked, action.botId, (bot) => ({ ...bot, tasks: bot.tasks?.map((task) => task.threadId !== action.threadId ? task
           : { ...task, followsBotModel: Boolean(action.updateBotDefault) || sameModelSelection(action.selection, bot.modelSelection) }) }));
       }
@@ -1349,7 +1332,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         : state;
       const next = action.patch.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.botId) } : animated;
       const {
-        applyToAllThreads: _allThreads,
         keepThreadModels: _keepThreadModels, threadId: _threadId, mainThreadChoice,
         computer,
         connectorTools,
@@ -1542,7 +1524,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "cancelRoutineRun":
     case "markRoutineRunSeen":
     case "markAllRoutineRunsSeen":
-    case "refreshTaskPermissions":
     case "followBotModel":
       return state;
   }
@@ -1611,114 +1592,16 @@ export { api, ApiError, liveCallFromFrame, nextLiveCallLookup };
 export { MESSAGE_PAGE_SIZE };
 
 
-type TrustedApprovalBridge = {
-  setMode(
-    botId: string,
-    mode: ApprovalMode,
-    options?: { threadId?: string; threadOnly?: boolean; allThreads?: boolean; refreshPermissions?: boolean },
-  ): Promise<BotAnnouncement>;
-};
-
-export function desktopApprovalBridge(): TrustedApprovalBridge | undefined {
-  if (typeof window === "undefined" || !window.takoDesktop?.approvals) return undefined;
-  return desktopCapabilitiesNow().host.packaged ? window.takoDesktop.approvals : undefined;
-}
-
-export async function persistTaskApproval(
-  botId: string, threadId: string, patch: TaskUpdatePatch,
-  bridge: TrustedApprovalBridge | undefined,
-  request: (path: string, init?: RequestInit) => Promise<{ bot: BotAnnouncement }> = api,
-): Promise<BotAnnouncement> {
-  const { approvalMode, autoApprove, ...ordinary } = patch;
-  const mode = approvalMode ?? (autoApprove === undefined ? undefined : autoApprove ? "auto" : "ask");
-  if (mode === "custom" && !bridge) throw new Error("This approval change requires the packaged desktop app");
-  if (mode && bridge) {
-    if (Object.keys(ordinary).length) await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify(ordinary) });
-    return bridge.setMode(botId, mode, { threadId, threadOnly: true });
-  }
-  const result = await request(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify({ ...ordinary, approvalMode, autoApprove }) });
-  return result.bot;
-}
-
-/** Custom authority never goes over the bot-accessible HTTP API; entering grants it after ordinary fields, leaving revokes it first. */
 export async function persistBotUpdate(
   botId: string,
   patch: BotUpdatePatch,
   signal: AbortSignal,
   request: (path: string, init?: RequestInit) => Promise<{ bot: BotAnnouncement }> = api,
-  trustedApprovals: TrustedApprovalBridge | undefined = desktopApprovalBridge(),
-  currentBot?: BotAnnouncement,
   leaving = false,
 ): Promise<BotAnnouncement> {
-  const {
-    approvalMode,
-    applyToAllThreads,
-    ...ordinaryPatch
-  } = patch;
-  const leavesCustom = approvalMode !== undefined && approvalMode !== "custom" &&
-    (approvalModeFor(currentBot ?? {}) === "custom" ||
-      (applyToAllThreads === true && threadApprovalModes(currentBot ?? {}).includes("custom")));
-  const viaBridge = approvalMode === "custom" || leavesCustom ||
-    (approvalMode === "full" && trustedApprovals !== undefined);
-
-  if (!viaBridge) {
-    const body = JSON.stringify(
-      approvalMode === undefined ? ordinaryPatch : {
-        ...ordinaryPatch,
-        approvalMode,
-        ...(applyToAllThreads ? { applyToAllThreads: true } : {}),
-      },
-    );
-    const result = await request(`/api/bots/${botId}`, { method: "PATCH", body, signal, keepalive: leaving && keepaliveFits(body) });
-    return result.bot;
-  }
-
-  if (!trustedApprovals || approvalMode === undefined) {
-    throw new Error("This approval-level change requires the packaged desktop app");
-  }
-
-  const trustedOptions = applyToAllThreads ? { allThreads: true } : {};
-
-  const rejectCancelledTrustedGrant = async () => {
-    if (!signal.aborted) return;
-    // IPC cannot cancel a grant already at the embedded server: revoke an aborted Full/Custom grant before reporting cancellation.
-    if (approvalMode === "full" || approvalMode === "custom") {
-      try {
-        await trustedApprovals.setMode(botId, "ask", trustedOptions);
-      } catch (error) {
-        throw new Error(
-          `The cancelled ${approvalMode === "full" ? "“Just do it”" : "Custom approval"} grant could not be revoked: ${
-            friendlyError(error)
-          }`,
-        );
-      }
-    }
-    throw new DOMException("The bot update was cancelled", "AbortError");
-  };
-
-  if (leavesCustom) {
-    const modeBot = await trustedApprovals.setMode(botId, approvalMode, trustedOptions);
-    await rejectCancelledTrustedGrant();
-    if (Object.keys(ordinaryPatch).length === 0) return modeBot;
-    const result = await request(`/api/bots/${botId}`, {
-      method: "PATCH",
-      body: JSON.stringify(ordinaryPatch),
-      signal,
-    });
-    return result.bot;
-  }
-
-  if (Object.keys(ordinaryPatch).length > 0) {
-    await request(`/api/bots/${botId}`, {
-      method: "PATCH",
-      body: JSON.stringify(ordinaryPatch),
-      signal,
-    });
-  }
-  if (signal.aborted) throw new DOMException("The bot update was cancelled", "AbortError");
-  const modeBot = await trustedApprovals.setMode(botId, approvalMode, trustedOptions);
-  await rejectCancelledTrustedGrant();
-  return modeBot;
+  const body = JSON.stringify(patch);
+  const result = await request(`/api/bots/${botId}`, { method: "PATCH", body, signal, keepalive: leaving && keepaliveFits(body) });
+  return result.bot;
 }
 
 /** Non-optimistic: local state changes only after the server removed the bot and any computer only it owned. */
@@ -1831,7 +1714,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const botPatchQueue = useMemo(
     () => {
       return createBotPatchQueue({
-        send: (botId, patch, signal, currentBot, leaving) => persistBotUpdate(botId, patch, signal, (path, init) => api(path, init), desktopApprovalBridge(), currentBot, leaving),
+        send: (botId, patch, signal, leaving) => persistBotUpdate(botId, patch, signal, (path, init) => api(path, init), leaving),
         reconcile: async (botId, signal) => {
           const result: { bots: BotAnnouncement[] } = await api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`, { signal });
           const listed = result.bots.find((candidate) => candidate.id === botId) ?? null;
@@ -1890,14 +1773,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!persisted) return;
         const expectedSelection = expected.modelSelection;
         if (
-          approvalModeFor(persisted) !== approvalModeFor(expected) ||
           (persisted.memoryEnabled !== false) !== (expected.memoryEnabled !== false) ||
           persisted.modelSelection.instanceId !== expectedSelection.instanceId ||
           persisted.modelSelection.model !== expectedSelection.model ||
           persisted.modelSelection.effort !== expectedSelection.effort ||
           persisted.modelSelection.variant !== expectedSelection.variant
         ) {
-          throw new Error("The approval level, memory setting, or model could not be saved, so this work was not started");
+          throw new Error("The memory setting or model could not be saved, so this work was not started");
         }
       })]);
       if (threadId) await taskWrites.get(threadId)?.execution;
@@ -1905,16 +1787,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch, onSettled?: (answer: SaveAnswer) => void) => {
       const previous = taskWrites.get(threadId);
-      const defaults = patch.updateBotDefault || patch.approvalMode !== undefined
+      const defaults = patch.updateBotDefault
         ? [...taskWrites.values()].filter((write) => write.botId === botId) : [];
       const promise = Promise.all([previous?.promise, ...defaults.map((write) => write.promise)].map((save) => save?.catch(() => {})))
-        .then(async () => {
-          const askBridge = patch.resetApprovalToAsk ? askResetBridge() : undefined;
-          if (askBridge) return askBridge.setMode(botId, "ask", {
-            threadId, modelSelection: patch.modelSelection, updateBotDefault: Boolean(patch.updateBotDefault),
-          });
-          return persistTaskApproval(botId, threadId, patch, desktopApprovalBridge());
-        });
+        .then(async () => (await api<{ bot: BotAnnouncement }>(`/api/bots/${botId}/tasks/${threadId}`, { method: "PATCH", body: JSON.stringify(patch) })).bot);
       const execution = Promise.all([previous?.execution, promise]);
       void execution.catch(() => {});
       const pending = { botId, updatesDefault: Boolean(patch.updateBotDefault || previous?.updatesDefault), patch: { ...previous?.patch, ...patch }, promise, execution };
@@ -2190,7 +2066,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
-              // A failed settings flush stops the response so work never resumes under a stale approval level.
+              // A failed settings flush stops the response so work never resumes under a stale permission mode.
               if (action.onError) action.onError(friendlyError(error), () => showError(error));
               else showError(error);
             });
@@ -2302,7 +2178,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             persistTaskPatch(action.botId, action.threadId, {
               modelSelection: action.selection,
               ...(action.updateBotDefault ? { updateBotDefault: true } : {}),
-              ...(action.resetApprovalToAsk ? { resetApprovalToAsk: true } : {}),
               ...(action.nextTurn ? { nextTurn: true } : {}),
             }, action.onSettled);
             break;
@@ -2318,32 +2193,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "updateTask":
           persistTaskPatch(action.botId, action.threadId, action.patch);
           break;
-        case "refreshTaskPermissions": {
-          const bot = stateRef.current.bots.find((candidate) => candidate.id === action.botId);
-          const task = bot?.tasks?.find((candidate) => candidate.threadId === action.threadId);
-          if (!bot || !task) {
-            showError(new Error("That thread is no longer available"));
-            break;
-          }
-          const mode = approvalModeFor(bot);
-          const current = approvalModeFor(currentTaskBot(bot, action.threadId));
-          const bridge = desktopApprovalBridge();
-          const viaBridge = mode === "custom" || current === "custom" || (mode === "full" && bridge !== undefined);
-          const refreshed = viaBridge
-            ? bridge
-              ? bridge.setMode(action.botId, mode, {
-                threadId: action.threadId, threadOnly: true, refreshPermissions: true,
-              })
-              : Promise.reject(new Error("This approval change requires the packaged desktop app"))
-            : api<{ bot: BotAnnouncement }>(`/api/bots/${action.botId}/tasks/${action.threadId}`, {
-              method: "PATCH",
-              body: JSON.stringify({ refreshPermissions: true }),
-            }).then((result) => result.bot);
-          void refreshed.then((updated) => {
-            if (updated) rawDispatch({ type: "botPatched", bot: withTaskWrites(updated) });
-          }).catch(showError);
-          break;
-        }
         case "followBotModel":
           void api<{ bot: BotAnnouncement; busy?: number }>(`/api/bots/${action.botId}/threads/follow-model`, { method: "POST", body: "{}" })
             .then(({ bot, busy }) => { rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) }); action.onSettled?.({ busy: busy ?? 0 }); })

@@ -98,7 +98,7 @@ export function createInternalAiKeyRoutes(deps: {
     const lines = [lead, never];
     if (outcome.switched.length) lines.push(`${list(outcome.switched)} now ${outcome.switched.length === 1 ? "uses" : "use"} it with ${done.model}.`);
     lines.push(...keptModel);
-    if (outcome.needs_ok.length) lines.push(`${list(outcome.needs_ok)} stayed on ${outcome.needs_ok.length === 1 ? "its" : "their"} current AI: the switch would reset ${outcome.needs_ok.length === 1 ? "its" : "their"} permissions to Ask, which the person confirms by picking "${done.displayName}" in that bot's model menu.`);
+    if (outcome.needs_ok.length) lines.push(`${list(outcome.needs_ok)} stayed on ${outcome.needs_ok.length === 1 ? "its" : "their"} current AI: the person switches ${outcome.needs_ok.length === 1 ? "it" : "them"} by picking "${done.displayName}" in that bot's model menu.`);
     if (outcome.failed.length) lines.push(`${list(outcome.failed)} could not be switched right now; try again once ${outcome.failed.length === 1 ? "it is" : "they are"} free.`);
     if (unknown.length) lines.push(`No bot is called ${list(unknown)}.`);
     lines.push("Tell the person in one or two short lines which bots use it now.");

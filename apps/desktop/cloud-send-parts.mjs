@@ -5,7 +5,7 @@ export const BOT_PARTS = Object.freeze({
   soul: ["soul"],
   look: ["color", "mascotExpression", "mascotBody", "look", "takoBody", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"],
   model: ["modelSelection"],
-  access: ["approvalMode"],
+  access: ["approvals"],
   voice: ["speakReplies", "replyStyle", "voice", "voiceNotes"],
   tools: ["browser", "composio", "connectorTools", "connectorScopes", "xResearch", "mcpServers", "toolScope"],
   memory: ["memoryEnabled"],

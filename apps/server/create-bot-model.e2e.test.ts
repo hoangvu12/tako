@@ -29,7 +29,7 @@ it("Chief creation uses the workspace default or a validated explicit model and 
     await api("PATCH", "/api/config", { newBotDefaults: { profile: { modelSelection: defaultModel, computer: "off", autoStartVps: false }, memory: {}, skills: [], routines: [] } });
     const chiefModel = { instanceId: "claude", model: claude.models.default };
     const chief = (await api("POST", "/api/bots", { name: "Chief", section: "Design", modelSelection: chiefModel }, 201)).bot;
-    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask", connectorScopes: { apps: { gmail: "read" } } });
+    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, connectorScopes: { apps: { gmail: "read" } } });
     await api("POST", `/api/bots/${chief.id}/messages`, { text: "Prepare a specialist." }, 202);
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
@@ -67,7 +67,7 @@ it("Chief creation uses the workspace default or a validated explicit model and 
     expect(bots.find((bot: any) => bot.id === chief.id).modelSelection).toEqual(chiefModel);
     for (const [id, modelSelection] of [[first.id, defaultModel], [second.id, explicit]]) {
       expect(bots.find((bot: any) => bot.id === id)).toMatchObject({
-        section: "Design", modelSelection, approvalMode: "full", autoApprove: false, connectorScopes: { apps: { gmail: "read" } },
+        section: "Design", modelSelection, connectorScopes: { apps: { gmail: "read" } },
         computer: "off", autoStartVps: false,
         soul: "Complete assigned work.",
       });

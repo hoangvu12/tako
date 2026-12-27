@@ -6,10 +6,8 @@ import {
   HELD_NOTE,
   approvalHeldNote,
   approvalHeldReason,
-  approvalModeForOrigin,
   autoVerdict,
   deliverFullAccessApproval,
-  delegatedApprovalMode,
 } from "./auto-approve.ts";
 
 describe("Full access delivery", () => {
@@ -34,7 +32,7 @@ describe("Full access delivery", () => {
 
 describe("autoVerdict", () => {
   it("leaves a send the person declined before to them, also at Full access", () => {
-    for (const mode of ["ask", "edits", "auto", "custom", "full"] as const) {
+    for (const mode of ["supervised", "auto", "read-only", "full"] as const) {
       expect(autoVerdict(mode, "message_person", { needsCardAfterDecline: true }).approve, mode).toBeNull();
     }
   });
@@ -46,66 +44,59 @@ describe("autoVerdict", () => {
     });
   });
 
-  it("hands an Auto request to the second AI and leaves a Custom one with the person", () => {
+  it("hands an Auto request to the second AI", () => {
     for (const tool of ["Bash", "WebFetch", "WebSearch", "mcp__linear__delete_issue"]) {
       expect(autoVerdict("auto", tool), tool).toEqual({ approve: null, source: "second-ai" });
     }
-    expect(autoVerdict("custom", "Bash")).toEqual({ approve: null, source: "native-approval" });
   });
 
-  it("never judges the action itself: Ask and Edits card everything the provider asks about", () => {
+  it("answers nothing for a Read-only bot but a read", () => {
+    expect(autoVerdict("read-only", "Bash")).toEqual({ approve: null, source: "read-only-bot" });
+    expect(autoVerdict("read-only", "mcp__linear__list_issues")).toEqual({ approve: null, source: "read-only-bot" });
+    expect(autoVerdict("read-only", "mcp__notion__notion-search", { readOnly: true }).source).toBe("read-only");
+    expect(autoVerdict("read-only", "Read", { ownFilesRead: true }).source).toBe("own-files");
+  });
+
+  it("never judges the action itself: Supervised cards everything the provider asks about", () => {
     for (const summary of ["wc -l notes.md", "rm -rf build", "cat ~/.ssh/id_rsa"]) {
-      expect(autoVerdict("ask", summary)).toEqual({ approve: null, source: "no-grant" });
-      expect(autoVerdict("edits", summary)).toEqual({ approve: null, source: "no-grant" });
+      expect(autoVerdict("supervised", summary)).toEqual({ approve: null, source: "no-grant" });
     }
   });
 
   it("holds a sandbox widening for the person, and on Auto for the second AI", () => {
-    for (const mode of ["ask", "edits", "custom"] as const) {
-      expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
-        .toEqual({ approve: null, source: "explicit-approval-block" });
-    }
+    expect(autoVerdict("supervised", "shell", { requiresExplicitApproval: true }))
+      .toEqual({ approve: null, source: "explicit-approval-block" });
     expect(autoVerdict("auto", "shell", { requiresExplicitApproval: true })).toEqual({ approve: null, source: "second-ai" });
   });
 
-  it("leaves an added server's own question to the person on every level but Full", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+  it("leaves an added server's own question to the person in every mode but Full access", () => {
+    for (const mode of ["supervised", "auto"] as const) {
       expect(autoVerdict(mode, "mcp__linear", { serverAsksPerson: true }), mode).toEqual({ approve: null, source: "explicit-approval-block" });
     }
   });
 
-  it("answers a bot's plain read of its own files at every level, but never a sandbox widening or a question", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+  it("answers a bot's plain read of its own files in every mode, but never a sandbox widening or a question", () => {
+    for (const mode of ["supervised", "auto"] as const) {
       expect(autoVerdict(mode, "Bash", { ownFilesRead: true }), mode).toEqual({ approve: "approved Bash (its own files)", source: "own-files" });
     }
-    expect(autoVerdict("ask", "Read", { ownFilesRead: true })).toEqual({ approve: "approved Read (its own files)", source: "own-files" });
-    expect(autoVerdict("ask", "Bash", { ownFilesRead: true, requiresExplicitApproval: true })).toEqual({ approve: null, source: "explicit-approval-block" });
-    expect(autoVerdict("ask", "AskUserQuestion", { ownFilesRead: true })).toEqual({ approve: null, source: "no-grant" });
+    expect(autoVerdict("supervised", "Read", { ownFilesRead: true })).toEqual({ approve: "approved Read (its own files)", source: "own-files" });
+    expect(autoVerdict("supervised", "Bash", { ownFilesRead: true, requiresExplicitApproval: true })).toEqual({ approve: null, source: "explicit-approval-block" });
+    expect(autoVerdict("supervised", "AskUserQuestion", { ownFilesRead: true })).toEqual({ approve: null, source: "no-grant" });
     expect(autoVerdict("full", "Read", { ownFilesRead: true }).source).toBe("full-access");
-    expect(autoVerdict("ask", "Bash", { ownFilesRead: false })).toEqual({ approve: null, source: "no-grant" });
-  });
-});
-
-describe("approvalModeForOrigin", () => {
-  it("runs peer-started Custom turns as Auto and leaves every other mode alone", () => {
-    expect(approvalModeForOrigin("custom", { peerInitiated: true })).toBe("auto");
-    expect(approvalModeForOrigin("custom", { peerInitiated: false })).toBe("custom");
-    for (const mode of ["ask", "edits", "auto", "full"] as const) {
-      expect(approvalModeForOrigin(mode, { peerInitiated: true })).toBe(mode);
-    }
+    expect(autoVerdict("supervised", "Bash", { ownFilesRead: false })).toEqual({ approve: null, source: "no-grant" });
   });
 });
 
 describe("held notes", () => {
-  it("explains a provider's own request and a sandbox change, and nothing else", () => {
-    expect(approvalHeldNote({ source: "native-approval", permission: true })).toBe("approval.held.native");
-    expect(approvalHeldNote({ source: "explicit-approval-block", permission: true })).toBe("approval.held.sandbox");
+  it("explains a send and a sandbox change, and nothing else", () => {
+    expect(approvalHeldNote({ source: "outbound-guard", permission: true })).toBe("approval.held.outbound");
+    expect(approvalHeldNote({ source: "explicit-approval-block", permission: true })).toBe("approval.held.limits");
     expect(approvalHeldNote({ source: "second-ai", permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: "no-grant", permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: undefined, permission: true })).toBeUndefined();
-    expect(approvalHeldNote({ source: "native-approval", permission: false })).toBeUndefined();
-    expect(approvalHeldReason({ source: "native-approval", permission: true }))
-      .toBe("The provider requires your approval for this action.");
+    expect(approvalHeldNote({ source: "outbound-guard", permission: false })).toBeUndefined();
+    expect(approvalHeldReason({ source: "outbound-guard", permission: true }))
+      .toBe("This sends something on your behalf, so it asks you first.");
   });
 
   // Both ways: the client translates every note by key, and a catalog note the server no longer sends describes behaviour that has gone.
@@ -118,7 +109,7 @@ describe("held notes", () => {
 describe("tools that ask a person", () => {
   // The backstop for a question arriving typed as a permission: approving runs the tool with no answers, and the model is
   // told "The user did not answer the questions."
-  const modes = ["ask", "edits", "auto", "custom", "full"] as const;
+  const modes = ["supervised", "auto", "read-only", "full"] as const;
 
   it("never answers AskUserQuestion for the person, even under Full access", () => {
     for (const mode of modes) {
@@ -131,39 +122,5 @@ describe("tools that ask a person", () => {
       expect(autoVerdict(mode, "ask_user").approve, mode).toBeNull();
       expect(autoVerdict(mode, "mcp__tako__ask_user").approve, mode).toBeNull();
     }
-  });
-});
-
-describe("delegatedApprovalMode", () => {
-  const base = { senderIsChief: true, senderMode: "full" as const, sameBot: false, recipientMode: "ask" as const, recipientDriverKind: "claudeAgent" };
-  it("passes a Full-access Chief's access to the teammate it delegates to", () => {
-    expect(delegatedApprovalMode(base)).toBe("full");
-    for (const recipientDriverKind of ["codex", "claudeAgent", "antigravityAgent", "cursorAgent", "grokAgent", "opencodeGo"]) {
-      expect(delegatedApprovalMode({ ...base, recipientDriverKind })).toBe("full");
-    }
-  });
-  it("passes an Approve-for-me or Auto-accept-edits Chief's level on too", () => {
-    expect(delegatedApprovalMode({ ...base, senderMode: "auto" })).toBe("auto");
-    expect(delegatedApprovalMode({ ...base, senderMode: "edits" })).toBe("edits");
-    expect(delegatedApprovalMode({ ...base, senderMode: "custom", recipientDriverKind: "codex" })).toBe("auto");
-  });
-  it("passes nothing on from an ordinary bot, a Chief on Ask, or a bot to itself", () => {
-    expect(delegatedApprovalMode({ ...base, senderIsChief: false })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, senderMode: "ask" })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, sameBot: true })).toBeNull();
-  });
-  it("never lowers a teammate, and leaves one on Custom with its own config", () => {
-    expect(delegatedApprovalMode({ ...base, senderMode: "auto", recipientMode: "full" })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, senderMode: "auto", recipientMode: "auto" })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, senderMode: "full", recipientMode: "auto" })).toBe("full");
-    expect(delegatedApprovalMode({ ...base, senderMode: "edits", recipientMode: "auto" })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, recipientMode: "custom", recipientDriverKind: "codex" })).toBeNull();
-  });
-  it("steps down to the next level the teammate's engine has", () => {
-    expect(delegatedApprovalMode({ ...base, recipientDriverKind: "hermesAgent" })).toBe("full");
-    expect(delegatedApprovalMode({ ...base, recipientDriverKind: undefined })).toBe("full");
-    // Codex has no Auto-accept edits (its Ask already writes the workspace).
-    expect(delegatedApprovalMode({ ...base, senderMode: "edits", recipientDriverKind: "codex" })).toBeNull();
-    expect(delegatedApprovalMode({ ...base, senderMode: "auto", recipientDriverKind: "codex" })).toBe("auto");
   });
 });

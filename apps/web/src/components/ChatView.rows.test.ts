@@ -69,7 +69,7 @@ const running = messages.at(-1)!;
 const profile = (id: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", color: "green",
   notifications: true, unread: false, busy: false, messages: [], modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: `${id}-thread`, title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: `${id}-thread`, title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
   ...extra,
 });
 

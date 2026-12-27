@@ -16,7 +16,7 @@ function assignment(id: string, patch: Partial<Assignment> = {}): Assignment {
     origin: { kind: "person", source: "chat", quote: "Ship it" },
     requester: { kind: "person", threadId: "chief-chat" },
     assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "chief-chat" } },
-    mode: "work", reply: "resume", brief: "Ship it", status: "queued", level: "ask", levelSource: "own",
+    mode: "work", reply: "resume", brief: "Ship it", status: "queued", level: "supervised",
     executions: 0, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", version: 1,
     ...patch,
   };

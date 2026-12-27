@@ -110,17 +110,6 @@ async function answerCard(threadId: string, behavior: "allow" | "deny"): Promise
   return card.card;
 }
 
-async function grantLevelsWhileStopped(): Promise<void> {
-  await server.stop();
-  const botsFile = join(server.dataDir, "bots.json"), saved = JSON.parse(readFileSync(botsFile, "utf8")) as any[];
-  for (const [id, { id: botId }] of Object.entries(bots)) {
-    const record = saved.find((row) => row.id === botId), approvalMode = id.endsWith("full") ? "full" : "ask";
-    for (const target of [record, ...record.tasks]) Object.assign(target, { approvalMode, autoApprove: false });
-  }
-  writeFileSync(botsFile, JSON.stringify(saved));
-  await server.start();
-}
-
 beforeAll(async () => {
   app = await startStandInApp();
   server = await launchRestartableServer({ env: { TAKO_APP_CATALOG_DIR: app.catalogDir } });
@@ -133,7 +122,6 @@ beforeAll(async () => {
     const { bot } = await api("POST", "/api/bots", { name: `${engine.name} ${level}`, modelSelection: { instanceId: idOf(engine, level), model: engine.model } });
     bots[idOf(engine, level)] = { id: bot.id, threadId: bot.threadId };
   }
-  await grantLevelsWhileStopped();
 }, 120_000);
 
 afterAll(async () => {
@@ -143,6 +131,7 @@ afterAll(async () => {
 
 describe("a bot and its connected apps, on every engine", () => {
   it("asks for an app, goes on by itself once it is connected, then finds, reads and runs an action", async () => {
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     const started = await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "ask"), { id: botId, threadId } = bots[id]!;
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text: "Add the launch to my notes" });
@@ -180,22 +169,21 @@ describe("a bot and its connected apps, on every engine", () => {
     expect(app.notes.map((note) => note.text).toSorted()).toEqual(["First note", ...ENGINES.map((engine) => `Launch, from ${engine.name}`)].toSorted());
   }, 120_000);
 
-  it("at Full access a change runs, and a direct API call that isn't a read still waits for the person", async () => {
+  it("at Full access a change and a direct API call that isn't a read both run, with no card", async () => {
+    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
     const before = app.notes.length;
     await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "full"), { id: botId, threadId } = bots[id]!;
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text: "Note the launch" });
       const now = await engineTools(engine, id, () => busy(threadId));
       expect(await now.use("run_app_action", { app: "stand-in", action: "add_note", input: { text: "At Full access" } }), id).toEqual(worked);
+      expect(await now.use("run_app_action", { app: "stand-in", action: "custom_api_call", input: { method: "POST", path: "/notes", body: { text: "Directly" } } }), id).toEqual(worked);
       expect((await rows(threadId)).filter((row) => row.card)).toEqual([]);
-      const direct = now.use("run_app_action", { app: "stand-in", action: "custom_api_call", input: { method: "POST", path: "/notes", body: { text: "Directly" } } });
-      expect((await answerCard(threadId, "deny")).appAction).toMatchObject({ app: "Stand-in", target: "/notes" });
-      expect((await direct).failed).toBe(true);
       expect(await now.use("run_app_action", { app: "stand-in", action: "custom_api_call", input: { method: "GET", path: "/notes" } }), id).toEqual(worked);
       await now.close();
       await finishTurn(id, threadId);
     }));
-    expect(app.notes.slice(before).map((note) => note.text)).toEqual(ENGINES.map(() => "At Full access"));
+    expect(app.notes.slice(before).map((note) => note.text).toSorted()).toEqual(ENGINES.flatMap(() => ["At Full access", "Directly"]).toSorted());
   }, 90_000);
 
   it("a test run of a routine reads and changes nothing", async () => {

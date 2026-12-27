@@ -6,7 +6,7 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
-it("Clive sets up multi-provider teams at Ask with no card, keeps existing threads through setup and a deletion the person confirms on its card, and adds a specialist it picked itself at once, with an Undo", async () => {
+it("Clive sets up multi-provider teams with no card, keeps existing threads through setup and a deletion the person confirms on its card on Supervised, and adds a specialist it picked itself at once, with an Undo", async () => {
   const gates = mkdtempSync(join(tmpdir(), "tako-team-setup-gates-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates }, undefined, undefined, undefined, undefined, ["codex"]);
@@ -31,7 +31,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(codex).toBeDefined();
     const selection = (instance: any) => ({ instanceId: instance.instanceId, model: instance.models.default });
     const chief = (await api("POST", "/api/bots", { name: "Clive", title: "Chief of Staff", section: "Operations", modelSelection: selection(claude) }, 201)).bot;
-    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask", connectorTools: { slack: { tools: ["SLACK_SEND_MESSAGE"] } } });
+    await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, connectorTools: { slack: { tools: ["SLACK_SEND_MESSAGE"] } } });
     const state = async () => (await api("GET", "/api/bots")).bots;
     const initialBotIds = new Set((await state()).map((bot: any) => bot.id));
     const start = async (text: string) => {
@@ -65,7 +65,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     const created = saved.filter((bot: any) => !initialBotIds.has(bot.id));
     expect(created.map((bot: any) => bot.name).sort()).toEqual(["Mira", "Patch", "Quill"]);
     const engineer = created.find((bot: any) => bot.name === "Patch");
-    expect(engineer).toMatchObject({ title: "Implementation and verification engineer", section: "Engineering", modelSelection: selection(codex), approvalMode: "full", autoApprove: false });
+    expect(engineer).toMatchObject({ title: "Implementation and verification engineer", section: "Engineering", modelSelection: selection(codex) });
     for (const bot of created) expect(bot.connectorTools, bot.name).toEqual({ slack: { tools: ["SLACK_SEND_MESSAGE"] } });
     expect(saved.find((bot: any) => bot.id === chief.id).managedSections).toBeUndefined();
     const notice = saved.find((bot: any) => bot.id === chief.id).messages.find((message: any) => message.card?.requestId === applied.requestId).card;
@@ -89,6 +89,7 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect((await api("POST", `/api/threads/${chief.threadId}/undo`, { requestId: applied.requestId }, 409)).code).toBe("changed-since");
     expect((await state()).some((bot: any) => bot.name === "Mira")).toBe(true);
 
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     token = await start("Delete Patch as requested.");
     const deleting = api("POST", "/api/internal/bot-deletion-requests", { targetBotId: engineer.id, reason: "User explicitly requested deletion" }, 201, token);
     const askingCard = async () => ((await api("GET", `/api/threads/${chief.threadId}/messages`)).messages as any[]).find((message) => message.card?.actionKind === "delete-bot" && !message.card.answered)?.card;
@@ -101,13 +102,14 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect((await state()).some((bot: any) => bot.id === engineer.id)).toBe(false);
     await finish();
     expect(await decisionReplies(deletion.requestId)).toBe(0);
+    await api("PATCH", "/api/config", { permissions: { mode: "full" } });
     expect((await state()).filter((bot: any) => initialBotIds.has(bot.id)).map((bot: any) => bot.id).sort())
       .toEqual([...initialBotIds].sort());
 
     token = await start("Does the team need anyone else?");
     const picked = await api("POST", "/api/internal/create-bot", { name: "Scout", role: "Research scout", instructions: "Find and check sources.", suggestion: true, greet: false }, 201, token);
     expect(picked).toMatchObject({ state: "applied", applied: true, name: "Scout" });
-    expect((await state()).find((bot: any) => bot.name === "Scout")).toMatchObject({ approvalMode: "full" });
+    expect((await state()).map((bot: any) => bot.name)).toContain("Scout");
     await finish();
     expect(await decisionReplies(picked.requestId)).toBe(0);
     expect(await api("POST", `/api/threads/${chief.threadId}/undo`, { requestId: picked.requestId })).toEqual({ ok: true, undone: true });

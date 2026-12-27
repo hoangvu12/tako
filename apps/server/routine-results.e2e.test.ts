@@ -27,8 +27,7 @@ it("runs every routine in the bot's main chat as an ordinary turn, with no run c
   try {
     expect((await control(["doctor"]) as any).ok).toBe(true);
     const { bot } = await control(["new-bot", "--name", "Results fixture"]) as any;
-    // On Ask, so a run's permission request waits on its card.
-    await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+    await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
     const main = (await currentBot(bot.id)).threadId as string;
     const { routine } = await api("POST", "/api/routines", {
       name: "Persistent report", prompt: "Report this run's state.", botId: bot.id, enabled: false,

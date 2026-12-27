@@ -40,10 +40,10 @@ describe("Muse Code driver", () => {
     expect(museModelLabel("muse-spark-1.3-contributor")).toBe("Muse Spark 1.3 Contributor");
   });
 
-  it("runs Full without asking or sandbox, and lets Muse ask on every other level", () => {
+  it("runs Full without asking or sandbox, and lets Muse ask in every other mode", () => {
     expect(museApprovalMode("full")).toBe("allowAll");
     expect(museServeArgs("full")).toEqual(["serve", "--trust-workspace", "--disable-sandbox"]);
-    for (const mode of ["ask", "auto", undefined] as const) {
+    for (const mode of ["supervised", "read-only", "auto", undefined] as const) {
       expect(museApprovalMode(mode)).toBe("promptUnmatched");
       expect(museServeArgs(mode)).toEqual(["serve", "--trust-workspace"]);
     }

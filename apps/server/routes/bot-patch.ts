@@ -1,8 +1,8 @@
 
 import { isVoiceSpeed, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { callVoicesSchema } from "../voice/config.ts";
-import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
+import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { allowsMoreComputers, onlyComputer } from "../../../packages/shared/computers.ts";
@@ -14,12 +14,11 @@ import type { CacheKeepWarm } from "../cache-keepwarm.ts";
 import { cloudBackendChangeError, vpsBotAliasChangeError, vpsLeftBehindNotice, VPS_BOT_ALIAS_CHANGE_ERROR, VPS_BOT_ALIAS_LIFECYCLE_ERROR, VPS_BOT_ALIAS_RESOURCES_ERROR } from "../cloud-backend.ts";
 import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import type { createApprovalModeSupport } from "../harness-capabilities.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
-import { pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
+import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
 import { mainBotRefusal } from "./main-bot.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
@@ -43,7 +42,6 @@ export interface BotPatchRouteDeps {
   browserRuntime: Pick<BrowserRuntime, "heldBy">;
   browserLive: Pick<BrowserLive, "closeForBot">;
   cacheKeepWarm: Pick<CacheKeepWarm, "refresh">;
-  supportsApprovalMode: ReturnType<typeof createApprovalModeSupport>;
   activeVpsThreads: { has(botId: string): boolean };
   maxWorkspaceBots: number;
   desktopManaged: boolean;
@@ -52,7 +50,6 @@ export interface BotPatchRouteDeps {
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
-  engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   currentBrowserSession(botId: string, profile: string | undefined): string;
   stopOnDevices: StopOnDevices;
   nameOfComputer(id: string): string | undefined;
@@ -63,10 +60,10 @@ export interface BotPatchRouteDeps {
 
 export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, supportsApprovalMode, activeVpsThreads,
+    store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
-    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, stopOnDevices, nameOfComputer,
+    checkedModelSelection, currentBrowserSession, stopOnDevices, nameOfComputer,
     assertComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
@@ -129,12 +126,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       const modelWaitsForTheTurn = (task: BotRecord) => body.nextTurn !== true && threadBusy(task.id, task.threadId);
       const movedTask = selectedTask && !(body.keepThreadModels === true &&
         store.taskByThread(selectedTask.id, selectedTask.threadId)?.modelSelection !== undefined) ? selectedTask : null;
-      if (
-        existingBot?.approvalGrant &&
-        (rawSelection !== undefined || body.approvalMode !== undefined || body.autoApprove !== undefined)
-      ) {
-        return json(res, 409, { error: "wait for the approval-level change to finish before changing this setting", code: "approval_pending" });
-      }
       if (body.requireAvailableModel === true && rawSelection === undefined) {
         return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
       }
@@ -227,6 +218,11 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           if (!scopes) return json(res, 400, { error: "connectorScopes must be { apps: { <toolkit>: read | write } } or null" });
           patch.connectorScopes = scopes;
         }
+      }
+      if (body.approvals !== undefined) {
+        if (!madeByPerson(auth, deps.desktopManaged) && !fromBrowser(req)) return json(res, 403, { error: "Only the person chooses whether a bot is read-only, on the bot's Advanced tab." });
+        if (!(BOT_APPROVALS as readonly unknown[]).includes(body.approvals)) return json(res, 400, { error: "approvals must be settings or read-only" });
+        patch.approvals = body.approvals === "read-only" ? "read-only" : undefined;
       }
       if (body.composio !== undefined) {
         if (typeof body.composio !== "boolean") return json(res, 400, { error: "composio must be true or false" });
@@ -411,72 +407,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.hidden === true && existingBot?.chiefOfStaff && body.chiefOfStaff !== false) {
         return json(res, 400, { error: "choose another Chief of Staff before hiding this bot" });
       }
-      if (body.autoApprove !== undefined) {
-        if (typeof body.autoApprove !== "boolean") return json(res, 400, { error: "autoApprove must be true or false" });
-      }
-      let requestedApprovalMode: ApprovalMode;
-      if (body.approvalMode !== undefined) {
-        if (!isApprovalMode(body.approvalMode)) {
-          return json(res, 400, {
-            error: "approvalMode must be ask, auto, full, or custom",
-          });
-        }
-        requestedApprovalMode = body.approvalMode;
-      } else if (body.autoApprove !== undefined) {
-        // Older clients' boolean can choose only Auto or Ask, never Full access.
-        requestedApprovalMode = body.autoApprove ? "auto" : "ask";
-      } else {
-        requestedApprovalMode = approvalModeFor(existingBot ?? {});
-      }
-      const currentApprovalMode = approvalModeFor(existingBot ?? {});
-      if (body.approvalMode !== undefined || body.autoApprove !== undefined) {
-        patch.approvalMode = requestedApprovalMode;
-        // Older paired apps read autoApprove as exactly Auto.
-        patch.autoApprove = requestedApprovalMode === "auto";
-      }
-      const targetSelection = normalizedSelection ?? existingBot?.modelSelection;
-      if (normalizedSelection && movedTask) {
-        const mode = approvalModeFor(movedTask);
-        if (mode === "custom" &&
-          (!supportsApprovalMode(normalizedSelection, mode) || engineSwitchNeedsAsk(mode, movedTask.modelSelection, normalizedSelection))) {
-          return json(res, 400, { error: "Choose Ask for the selected thread before changing providers with elevated permissions" });
-        }
-      }
-      if (
-        requestedApprovalMode === "custom" &&
-        (body.approvalMode !== undefined || normalizedSelection !== undefined) &&
-        (!targetSelection || !supportsApprovalMode(targetSelection, requestedApprovalMode) ||
-          (existingBot && normalizedSelection && engineSwitchNeedsAsk(requestedApprovalMode, existingBot.modelSelection, normalizedSelection)))
-      ) {
-        return json(res, 400, {
-          error: "This provider does not support the selected approval level, or changing providers requires choosing Ask first",
-        });
-      }
-      // Full access applies from any client that can reach this API; Custom moves only through the
-      // desktop's private channel because it holds restrictions the person wrote.
-      const requiresPrivateApprovalTransition =
-        (requestedApprovalMode === "custom" && currentApprovalMode !== "custom") ||
-        (currentApprovalMode === "custom" && requestedApprovalMode !== "custom");
-      if (requiresPrivateApprovalTransition) {
-        return json(res, 403, {
-          error: "This approval-level change can only be made from the packaged desktop app",
-        });
-      }
-      if (body.applyToAllThreads !== undefined) {
-        if (typeof body.applyToAllThreads !== "boolean") return json(res, 400, { error: "applyToAllThreads must be true or false" });
-        if (body.applyToAllThreads && (body.approvalMode === undefined || requestedApprovalMode === "custom")) {
-          return json(res, 400, { error: "applyToAllThreads goes with an approvalMode other than custom" });
-        }
-      }
-      if (body.applyToAllThreads === true && existingBot) {
-        const threads = store.tasks(existingBot.id);
-        if (threads.some((task) => approvalModeFor(store.projectBotForTask(existingBot.id, task.threadId) ?? {}) === "custom")) {
-          return json(res, 403, { error: "A thread on Custom approval can only leave it from the packaged desktop app" });
-        }
-        if (threads.some((task) => !supportsApprovalMode(task.modelSelection ?? targetSelection, requestedApprovalMode))) {
-          return json(res, 400, { error: "Every thread's provider must support this approval level" });
-        }
-      }
       // null: every bot; an array (even empty) is the explicit wiring. Narrowing is free;
       // widening needs acknowledgePeerScope, since any loopback caller (a bot with Bash) gets admin.
       if (body.peers !== undefined) {
@@ -560,7 +490,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         bot = store.patchBot(m[1], patch);
       }
       if (!bot) return json(res, 404, { error: "no such bot" });
-      if (body.applyToAllThreads === true && requestedApprovalMode !== "custom") store.setAllThreadApprovalMode(bot.id, requestedApprovalMode);
       if (body.cacheKeepWarm !== undefined) cacheKeepWarm.refresh();
       if (computerSpecified && requestedComputer !== undefined) store.clearAutoSurfacePins(m[1], destinationOf(requestedComputer));
       if (normalizedSelection && movedTask) store.patchTask(bot.id, movedTask.threadId, { modelSelection: undefined, modelChosen: undefined });

@@ -22,7 +22,7 @@ A preset is an allowlist. It can carry only:
 - skills (the `SKILL.md` text only, never scripts);
 - starter notes (`MEMORY.md` and topic notes).
 
-It has no field for a model, a folder, a computer, an approval level,
+It has no field for a model, a folder, a computer,
 connected apps, MCP servers, a browser, peers or routines. Whatever you have
 chosen for those in the review (or in your New bot defaults) stays as it is, so
 a preset can never widen what a bot may do. Every stored preset is read

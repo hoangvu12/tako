@@ -16,8 +16,8 @@ export interface EnqueuePort {
   enqueue(req: EnqueueRequest): EnqueueResult;
 }
 
-export type ChildSpec = Omit<EnqueueRequest, "parentId" | "origin" | "requester" | "levels"> &
-  Partial<Pick<EnqueueRequest, "origin" | "requester" | "levels">>;
+export type ChildSpec = Omit<EnqueueRequest, "parentId" | "origin" | "requester" | "level"> &
+  Partial<Pick<EnqueueRequest, "origin" | "requester" | "level">>;
 
 export interface TurnContext {
   a: Assignment;
@@ -70,7 +70,6 @@ export interface RecordedEnqueue {
 
 export interface BotInfo {
   name: string;
-  chief?: boolean;
 }
 
 interface Hung {
@@ -287,7 +286,7 @@ export class FakeRunner implements TurnRunner {
   }
 
   childRequest(a: Assignment, spec: ChildSpec): EnqueueRequest {
-    const { origin, requester, levels, ...rest } = spec;
+    const { origin, requester, level, ...rest } = spec;
     return {
       parentId: a.id,
       origin: origin ?? clone(a.origin),
@@ -295,9 +294,8 @@ export class FakeRunner implements TurnRunner {
         kind: "bot_turn",
         botId: a.assignee.botId,
         threadId: a.assignee.destination.threadId,
-        chief: this.bots[a.assignee.botId]?.chief === true,
       },
-      levels: levels ?? { own: "ask" },
+      level: level ?? "supervised",
       ...rest,
     };
   }

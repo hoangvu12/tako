@@ -99,7 +99,7 @@ for (const entry of TASKS) {
   const threadId = `everyday-${TASKS.indexOf(entry)}`;
   const seen = recorder.events.length;
   const started = performance.now();
-  const { turnId } = await instance.adapter.sendTurn({ threadId, text: entry.name, model: "fixture-model", approvalMode: entry.ask ? "ask" : "full", integrations: { agents, custom } });
+  const { turnId } = await instance.adapter.sendTurn({ threadId, text: entry.name, model: "fixture-model", approvalMode: entry.ask ? "supervised" : "full", integrations: { agents, custom } });
   const answered = new Set<string>();
   for (;;) {
     const event = await recorder.until((candidate: { type: string; turnId?: string; requestId?: string }) => recorder.events.indexOf(candidate) >= seen

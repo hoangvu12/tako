@@ -65,7 +65,7 @@ requires_openai_auth=false
     const threadId = "mcp-startup";
     const before = execOutputs.length;
     const { turnId } = await instance.adapter.sendTurn({ threadId, text: "Reply briefly.", cwd, model: "fixture::gpt-6.1-terra",
-      effort: "low", approvalMode: "ask", integrations, ...(cursor ? { resumeCursor: cursor } : {}) });
+      effort: "low", approvalMode: "supervised", integrations, ...(cursor ? { resumeCursor: cursor } : {}) });
     const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId, 60000);
     assert.equal(done.ok, true, JSON.stringify(recorder.events.filter((event) => event.turnId === turnId)));
     cursor = recorder.events.find((event) => event.turnId === turnId && event.type === "session.started").sessionId;

@@ -1345,7 +1345,7 @@ describe("ACP turns (fake CLI)", () => {
     await create(GrokAgentDriver, "permission");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", cwd: scratch, approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", cwd: scratch, approvalMode: "supervised", approvalWaitMs: 30 * 60_000 });
       await recorder.until((e) => e.type === "request.opened");
       await vi.advanceTimersByTimeAsync(29 * 60_000);
       expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
@@ -1364,7 +1364,7 @@ describe("ACP turns (fake CLI)", () => {
     await create(GrokAgentDriver, "permission");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await instance.adapter.sendTurn({ threadId: "t-unanswered", text: "go", cwd: scratch, approvalMode: "ask" });
+      await instance.adapter.sendTurn({ threadId: "t-unanswered", text: "go", cwd: scratch, approvalMode: "supervised" });
       await recorder.until((e) => e.type === "request.opened");
       await vi.advanceTimersByTimeAsync(15 * 60_000);
       await recorder.until((e) => e.type === "request.resolved");
@@ -1693,23 +1693,13 @@ describe("ACP turns (fake CLI)", () => {
     });
   });
 
-  it("maps Auto-accept edits to Grok's native acceptEdits", async () => {
-    await create(GrokAgentDriver);
-    const dump = join(scratch, "grok-edits.json");
-    process.env.FAKE_ACP_DUMP = dump;
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-grok-edits", text: "go", approvalMode: "edits" });
-    await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
-    const argv = JSON.parse(readFileSync(dump, "utf8")).argv as string[];
-    expect(argv[argv.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
-  });
-
   it.each([false, true])("returns rejected when an allow has no native permission option (always: %s)", async (always) => {
     process.env.FAKE_ACP_PERMISSION_OPTIONS = JSON.stringify([{ optionId: "reject", kind: "reject_once" }]);
     const answer = join(scratch, "reject-only-answer.txt");
     process.env.FAKE_ACP_PERMISSION_ANSWER = answer;
     await create(GrokAgentDriver, "permission");
     const threadId = "t-reject-only";
-    await instance.adapter.sendTurn({ threadId, text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId, text: "go", approvalMode: "supervised" });
     const opened = await recorder.until((event) => event.type === "request.opened");
     expect(await instance.adapter.respondToRequest(threadId, "unknown-request", { behavior: "allow" })).toBe("unavailable");
     expect(await instance.adapter.respondToRequest(threadId, opened.requestId!, { behavior: "allow", always })).toBe("rejected");
@@ -1725,7 +1715,7 @@ describe("ACP turns (fake CLI)", () => {
     const answer = join(scratch, "permission-answer.txt");
     process.env.FAKE_ACP_PERMISSION_ANSWER = answer;
     await create(GrokAgentDriver, "permission");
-    await instance.adapter.sendTurn({ threadId: "t-always-native", text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-always-native", text: "go", approvalMode: "supervised" });
     const opened = await recorder.until((e) => e.type === "request.opened");
     expect(opened).toHaveProperty("allowSession", true);
     await instance.adapter.respondToRequest("t-always-native", (opened as { requestId: string }).requestId, { behavior: "allow", always: true });
@@ -1738,19 +1728,19 @@ describe("ACP turns (fake CLI)", () => {
     const answer = join(scratch, "permission-answer-once.txt");
     process.env.FAKE_ACP_PERMISSION_ANSWER = answer;
     await create(GrokAgentDriver, "permission");
-    await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "go", approvalMode: "supervised" });
     const opened = await recorder.until((e) => e.type === "request.opened");
     await instance.adapter.respondToRequest("t-always-memory", (opened as { requestId: string }).requestId, { behavior: "allow", always: true });
     await recorder.until((e) => e.type === "turn.completed");
     expect(readFileSync(answer, "utf8")).toBe("allow-once");
 
-    const second = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "again", approvalMode: "ask", resumeCursor: "fake-acp-session" });
+    const second = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "again", approvalMode: "supervised", resumeCursor: "fake-acp-session" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
     expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(1);
     expect(readFileSync(answer, "utf8")).toBe("allow-once");
 
     await instance.adapter.stopAll();
-    const third = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "fresh", approvalMode: "ask" });
+    const third = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "fresh", approvalMode: "supervised" });
     const reopened = await recorder.until((e) => e.type === "request.opened" && e.turnId === third.turnId);
     await instance.adapter.respondToRequest("t-always-memory", (reopened as { requestId: string }).requestId, { behavior: "deny" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === third.turnId);
@@ -1820,9 +1810,8 @@ describe("ACP turns (fake CLI)", () => {
   });
 
   it.each([
-    ["ask", true, "default"],
+    ["supervised", true, "default"],
     ["full", true, "bypassPermissions"],
-    ["custom", true, "default"],
     ["auto", false, "default"],
   ] as const)("Grok %s with agents mounted=%s overrides a legacy full-auto setting", async (approvalMode, mounted, nativeMode) => {
     instance = await GrokAgentDriver.create({
@@ -1934,7 +1923,7 @@ describe("ACP turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const argv = JSON.parse(readFileSync(dump, "utf8")).argv as string[];
-    expect(argv).toEqual(["--acp", "-m", "gemini-test"]);
+    expect(argv).toEqual(["--acp", "--approval-mode", "default", "-m", "gemini-test"]);
   });
 
   it("rejects a second turn while one is in flight", async () => {
@@ -1992,7 +1981,7 @@ describe("ACP turns (fake CLI)", () => {
   it("does not expire an agent while a person is answering an approval", async () => {
     process.env.TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";
     await create(GrokAgentDriver, "permission");
-    await instance.adapter.sendTurn({ threadId: "t-idle-approval", text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-idle-approval", text: "go", approvalMode: "supervised" });
     const opened = await recorder.until(e => e.type === "request.opened");
     await new Promise(resolve => setTimeout(resolve, 450));
     expect(recorder.events.some(e => e.type === "turn.completed")).toBe(false);

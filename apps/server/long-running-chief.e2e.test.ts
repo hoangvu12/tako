@@ -85,9 +85,8 @@ async function chiefJob(test: (f: any) => Promise<void>) {
     };
     const cli = (...args: string[]) => runControlTako([...args, "--url", url]) as Promise<any>;
     const bot = async (name: string, section: string) => {
-      const made = (await cli("new-bot", "--name", name, "--section", section)).bot;
-      expect((await api("PATCH", `/api/bots/${made.id}`, { approvalMode: "ask" })).status).toBe(200);
-      return made;
+      expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+      return (await cli("new-bot", "--name", name, "--section", section)).bot;
     };
     const clive = await bot("Clive", "Leadership");
     const mira = await bot("Mira", "Engineering");

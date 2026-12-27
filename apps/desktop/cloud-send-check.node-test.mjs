@@ -121,7 +121,7 @@ test("a move's check finds files kept beside, finished runs and conversations' s
     ...here,
     files: [{ path: "workspaces/ember/notes.md", size: 5, sha256: "theirs" }, { path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "f1" }],
     runs: [{ id: "run-1", routine: "r1" }],
-    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, projectId: "p1", approvalMode: "ask" } } : head),
+    conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, projectId: "p1" } } : head),
   };
   const removed = new Set(["bot:juno", "t-juno"]);
   assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "kept beside, removed there, or of a routine a move never carried: nothing is missing");

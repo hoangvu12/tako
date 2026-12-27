@@ -6,7 +6,7 @@ const messages = [line("you", "user"), line("first-unread"), line("newest")];
 const pepper = (lastReadMessageId: string): Bot => ({
   id: "pepper", threadId: "t", name: "Pepper", title: "", description: "", color: "green", notifications: true, unread: false, busy: false,
   messages, activeLeafId: "newest", transcriptStale: true, modelSelection: { instanceId: "i", model: "m" },
-  tasks: [{ threadId: "t", title: "Thread", createdAt: 1, busy: false, activity: "idle", unread: false, lastReadMessageId, modelSelection: { instanceId: "i", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: "t", title: "Thread", createdAt: 1, busy: false, activity: "idle", unread: false, lastReadMessageId, modelSelection: { instanceId: "i", model: "m" } }],
 } as Bot);
 const snapshot = (state: AppState) => reducer(state, { type: "transcriptSnapshot", threadId: "t", messages, hasMore: false, generation: 0, heldAtStart: [] });
 

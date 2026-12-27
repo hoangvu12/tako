@@ -188,16 +188,6 @@ export function qwenDebugLogPath(env: Record<string, string | undefined>, sessio
   return join(base, "debug", `${sessionId}.txt`);
 }
 
-/** Qwen Code's approval ladder (qwen --help, 0.24): `--approval-mode default` asks, `auto-edit` approves
- * edits, `--yolo` approves everything. Ask sends nothing, for older CLIs; Auto
- * names `default`, since without it Qwen 0.24 takes the mode of the person's own settings. */
-export function qwenApprovalArgs(fullAuto: boolean, approvalMode: string | undefined): string[] {
-  if (fullAuto) return ["--yolo"];
-  if (approvalMode === "auto") return ["--approval-mode", "default"];
-  if (approvalMode === "edits") return ["--approval-mode", "auto-edit"];
-  return [];
-}
-
 const support: AcpSupport = {
   driverKind: "qwenAgent",
   displayName: "Qwen",
@@ -217,7 +207,9 @@ const support: AcpSupport = {
     docsUrl: "https://qwenlm.github.io/qwen-code-docs/en/users/overview/",
   },
   // A raw -m changes the model only within the saved provider; ACP switches and confirms the whole route.
-  spawnArgs: (config, turn) => ["--acp", ...qwenApprovalArgs(config.fullAuto, turn.approvalMode)],
+  // Qwen Code 0.24 (qwen --help): `--yolo` approves everything and `--approval-mode default` asks; without either it
+  // takes the mode of the person's own settings.
+  spawnArgs: (config) => ["--acp", ...(config.fullAuto ? ["--yolo"] : ["--approval-mode", "default"])],
   // Qwen's live session/load returns its cached MCP clients, ignoring fresh credentials.
   restartOnMcpChange: true,
   selectModel: { configId: "model" },

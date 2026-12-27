@@ -484,9 +484,7 @@ const support: AcpSupport = {
   // (Grok 1.0.6; -m first is taken as a TUI option and ignored). xai-org/grok-build@37949780 crates/codegen/xai-grok-pager-bin/src/main.rs:1259-1273.
   spawnArgs: (config, turn) => [
     "--permission-mode",
-    config.fullAuto
-      ? "bypassPermissions"
-      : turn.approvalMode === "edits" ? "acceptEdits" : "default",
+    config.fullAuto ? "bypassPermissions" : "default",
     "agent",
     ...(turn.toolScope !== undefined ? ["--no-leader"] : []),
     ...(turn.model ? ["-m", turn.model] : []),

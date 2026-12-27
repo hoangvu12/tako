@@ -417,42 +417,36 @@ describe("Store", () => {
   });
 
   it("commits a confirmed model switch once, moving followers safely and rolling back failed writes", () => {
-    const store = new Store(selection, undefined, (instanceId) => ({ claude: "claudeAgent", codex: "codex" })[instanceId]);
+    const store = new Store(selection);
     const bot = store.createBot();
-    store.patchBot(bot.id, { approvalMode: "full" });
     const first = store.activeTask(bot.id)!;
     const sibling = store.createTask(bot.id)!;
     const picked = store.createTask(bot.id)!;
     const opus = { instanceId: "claude", model: "claude-opus-5" };
-    store.switchTaskModel(bot.id, picked.threadId, opus, false, false);
+    store.switchTaskModel(bot.id, picked.threadId, opus, false);
     const next = { instanceId: "codex", model: "fixture-model" };
     const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots");
-    store.switchTaskModel(bot.id, first.threadId, next, false, true);
+    store.switchTaskModel(bot.id, first.threadId, next, false);
     expect(save).toHaveBeenCalledTimes(1);
-    expect(store.projectBotForTask(bot.id, first.threadId)).toMatchObject({ modelSelection: next, approvalMode: "ask" });
-    expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
-    expect(sibling).toMatchObject({ approvalMode: "full" });
+    expect(store.projectBotForTask(bot.id, first.threadId)).toMatchObject({ modelSelection: next });
+    expect(bot).toMatchObject({ modelSelection: selection() });
     expect(sibling.modelSelection).toBeUndefined();
-    delete sibling.approvalMode;
-    delete sibling.autoApprove;
     save.mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("Couldn't save the thread's AI");
-    expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
+    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true)).toThrow("Couldn't save the thread's AI");
+    expect(bot).toMatchObject({ modelSelection: selection() });
     expect(sibling.modelSelection).toBeUndefined();
-    store.switchTaskModel(bot.id, first.threadId, next, true, true);
-    expect(bot).toMatchObject({ modelSelection: next, approvalMode: "ask" });
+    store.switchTaskModel(bot.id, first.threadId, next, true);
+    expect(bot).toMatchObject({ modelSelection: next });
     expect(first.modelSelection).toBeUndefined();
-    expect(sibling).toMatchObject({ approvalMode: "full" });
     expect(store.projectBotForTask(bot.id, sibling.threadId)?.modelSelection).toEqual(next);
-    expect(picked).toMatchObject({ modelSelection: opus, approvalMode: "full" });
+    expect(picked).toMatchObject({ modelSelection: opus });
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({ modelSelection: next, approvalMode: "ask" });
-    expect(reloaded.taskByThread(bot.id, sibling.threadId)).toMatchObject({ approvalMode: "full" });
-    expect(reloaded.taskByThread(bot.id, picked.threadId)).toMatchObject({ modelSelection: opus, approvalMode: "full" });
+    expect(reloaded.bot(bot.id)).toMatchObject({ modelSelection: next });
+    expect(reloaded.taskByThread(bot.id, picked.threadId)).toMatchObject({ modelSelection: opus });
   });
 
   it("createBot seeds a greeting without promising engine-specific tools", () => {
-    const store = new Store(selection, undefined, undefined, "en");
+    const store = new Store(selection, undefined, "en");
     const bot = store.createBot();
 
     const messages = store.messagesFor(bot.threadId);
@@ -466,7 +460,7 @@ describe("Store", () => {
   });
 
   it("offers Set me up on a blank bot's greeting, never on one given a role or instructions", () => {
-    const store = new Store(selection, undefined, undefined, "en");
+    const store = new Store(selection, undefined, "en");
     const greeting = (bot: BotRecord) => store.messagesFor(bot.threadId)[0];
     expect(greeting(store.createBot())).toMatchObject({ role: "bot", kind: "text", setupOffer: true });
     expect(greeting(store.createBot({ soul: "Only water the garden." }))?.setupOffer).toBeUndefined();
@@ -476,7 +470,7 @@ describe("Store", () => {
 
   it("puts the setup card's answers, in the app's language, on a blank bot's greeting only", () => {
     let language = "en";
-    const store = new Store(selection, undefined, undefined, () => language);
+    const store = new Store(selection, undefined, () => language);
     const greeting = (bot: BotRecord) => store.messagesFor(bot.threadId)[0];
     expect(greeting(store.createBot())?.setupChoices).toEqual([
       "Research and digging into topics", "Keeping an eye on things for me", "Email, calendar and messages",
@@ -489,7 +483,7 @@ describe("Store", () => {
 
   it("reads the current language when creating a bot", () => {
     let language = "en";
-    const store = new Store(selection, undefined, undefined, () => language);
+    const store = new Store(selection, undefined, () => language);
     language = "pt-BR";
 
     const bot = store.createBot();
@@ -498,7 +492,7 @@ describe("Store", () => {
 
   it("greets the person by the first name they have given by the time the bot is created", () => {
     let person: string | undefined;
-    const store = new Store(selection, undefined, undefined, "en", () => person);
+    const store = new Store(selection, undefined, "en", () => person);
     const greeting = (name: string) => store.messagesFor(store.createBot({ name }).threadId)[0]?.text;
 
     expect(greeting("Ivy")).toBe("Hi, I'm Ivy. What's on your plate?");
@@ -723,22 +717,6 @@ describe("Store", () => {
     expect(saved[2].turnSucceeded).toBe(false);
   });
 
-  it("creates explicitly scoped tasks atomically without inheriting remembered grants or changing siblings", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, { approvalMode: "full", autoApprove: false });
-    const old = store.activeTask(bot.id)!;
-    const before = structuredClone(old);
-    const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots");
-    const ask = store.createTask(bot.id, "Explicit Ask", true, undefined, undefined, "ask")!;
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(ask).toMatchObject({ approvalMode: "ask", autoApprove: false });
-    const full = store.createTask(bot.id, "Authorized Full", true, undefined, undefined, "full")!;
-    expect(full).toMatchObject({ approvalMode: "full", autoApprove: false });
-    expect(old).toEqual(before);
-    expect(bot).toMatchObject({ approvalMode: "full", autoApprove: false });
-  });
-
   it("writes per-turn marks (usage, unread) to bots.json once a second at most, not once per turn", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Busy marks" });
@@ -910,66 +888,6 @@ describe("Store", () => {
     expect(messages.at(-1)).toMatchObject({ role: "user", text: "hi there" });
   });
 
-  it("revokes an unconfirmed elevated approval grant before startup work", () => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    store.patchBot(bot.id, {
-      approvalMode: "full",
-      approvalGrant: {
-        requestId: "123e4567-e89b-42d3-a456-426614174000",
-        mode: "full",
-        phase: "confirmed",
-      },
-    });
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({
-      approvalMode: "ask",
-      autoApprove: false,
-    });
-    expect(reloaded.bot(bot.id)).not.toHaveProperty("approvalGrant");
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
-    expect(persisted.find((candidate) => candidate.id === bot.id)).toMatchObject({
-      approvalMode: "ask",
-      autoApprove: false,
-    });
-    expect(persisted.find((candidate) => candidate.id === bot.id)).not.toHaveProperty("approvalGrant");
-  });
-
-  it.each(["prepared", "confirmed", "activated", "committed"] as const)("revokes a thread-scoped grant after restart in phase %s", (phase) => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const target = store.createTask(bot.id, "Target")!;
-    store.patchBot(bot.id, { approvalMode: "full", approvalGrant: {
-      requestId: "123e4567-e89b-42d3-a456-426614174000", mode: "full", phase, threadId: target.threadId,
-    } });
-    store.patchTask(bot.id, target.threadId, { approvalMode: "full" });
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.approvalMode).toBe("ask");
-    expect(reloaded.bot(bot.id)?.approvalGrant).toBeUndefined();
-    expect(reloaded.projectBotForTask(bot.id, target.threadId)?.approvalMode).toBe("ask");
-  });
-
-  it.each(["prepared", "confirmed", "activated", "committed"] as const)("recovers a composer-only grant in phase %s without downgrading other threads", (phase) => {
-    const store = new Store(selection);
-    const bot = store.createBot();
-    const target = store.createTask(bot.id, "Target")!;
-    const sibling = store.createTask(bot.id, "Other work")!;
-    store.patchBot(bot.id, { approvalMode: "full", approvalGrant: {
-      requestId: "123e4567-e89b-42d3-a456-426614174000", mode: "custom", phase, threadId: target.threadId, threadOnly: true,
-    } });
-    store.patchTask(bot.id, target.threadId, { approvalMode: "custom" });
-    store.patchTask(bot.id, sibling.threadId, { approvalMode: "full" });
-    expect(store.projectBotForTask(bot.id, sibling.threadId)?.approvalGrant).toBeUndefined();
-    expect(store.projectBotForTask(bot.id, target.threadId)?.approvalGrant?.phase).toBe(phase);
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)?.approvalMode).toBe("full");
-    expect(reloaded.bot(bot.id)?.approvalGrant).toBeUndefined();
-    expect(reloaded.projectBotForTask(bot.id, target.threadId)?.approvalMode).toBe("ask");
-    expect(reloaded.projectBotForTask(bot.id, sibling.threadId)?.approvalMode).toBe("full");
-  });
-
   it("uses the user's VPS backend for new bots and normalizes legacy patches", () => {
     const store = new Store(selection);
     const bot = store.createBot();
@@ -1048,7 +966,7 @@ describe("Store", () => {
     const first = bot.threadId;
     const second = store.createTask(bot.id, "Second")!;
     const chosen = { instanceId: "opencodeGo", model: "provider/model", variant: "low" };
-    store.switchTaskModel(bot.id, first, chosen, false, false);
+    store.switchTaskModel(bot.id, first, chosen, false);
     expect(store.projectBotForTask(bot.id, second.threadId)!.modelSelection).toEqual(selection());
     store.patchBot(bot.id, { modelSelection: { ...chosen, variant: "minimal" } });
     const future = store.createTask(bot.id, "Future")!;
@@ -1063,7 +981,7 @@ describe("Store", () => {
     const bot = store.createBot();
     const parent = { instanceId: "opencodeGo", model: "provider/model", variant: "low" };
     const handed = structuredClone(parent);
-    const child = store.createTask(bot.id, "Child", false, undefined, undefined, undefined, handed)!;
+    const child = store.createTask(bot.id, "Child", false, undefined, undefined, handed)!;
     handed.model = "provider/changed-later";
     const fresh = store.createTask(bot.id, "Fresh", false)!;
     const reloaded = new Store(selection);
@@ -1078,7 +996,7 @@ describe("Store", () => {
     const first = bot.threadId;
     const second = store.createTask(bot.id, "Second")!;
     const pinned = { instanceId: "claude", model: "claude-opus-4-5" };
-    store.switchTaskModel(bot.id, first, pinned, false, false);
+    store.switchTaskModel(bot.id, first, pinned, false);
     const next = { instanceId: "codex", model: "gpt-5-codex" };
     expect(store.applyModelDefault(bot.id, next)?.modelSelection).toEqual(next);
     expect(store.projectBotForTask(bot.id, first)!.modelSelection).toEqual(pinned);
@@ -2134,7 +2052,7 @@ describe("Store task working folder", () => {
   it("persists a new task's explicit folder before its first turn without changing the bot default", () => {
     const store = new Store(selection);
     const bot = store.createBot({ cwd: "/tmp/default-project" });
-    const task = store.createTask(bot.id, "Explicit project", true, undefined, undefined, undefined, undefined, "/tmp/chosen-project")!;
+    const task = store.createTask(bot.id, "Explicit project", true, undefined, undefined, undefined, "/tmp/chosen-project")!;
     expect(task.cwd).toBe("/tmp/chosen-project");
     expect(bot.cwd).toBe("/tmp/default-project");
     const reloaded = new Store(selection);
@@ -2300,7 +2218,6 @@ describe("soul", () => {
       connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] }, slack: { tools: "*" } },
       connectorScopes: { apps: { gmail: "read", slack: "write" } } });
     expect(grantsOf(new Store(selection).bot("helper")!)).toEqual(grantsOf(helper));
-    expect(helper).toMatchObject({ autoApprove: false });
     chief.connectorScopes!.apps.gmail = "write";
     (chief.connectorTools!.gmail.tools as string[]).push("GMAIL_SEND_EMAIL");
     expect(helper.connectorScopes?.apps.gmail, "a copy, not the Chief's own record").toBe("read");
@@ -2372,14 +2289,13 @@ describe("soul", () => {
     }
   });
 
-  it("reviewed setup freezes legacy thread settings and persists its new section and its receipt on reload", () => {
+  it("reviewed setup persists its new section and its receipt on reload", () => {
     const store = new Store(selection);
     const chief = store.createBot({ name: "Clive", section: "Operations" });
     const bot = store.createBot({ name: "Patch", section: "Operations" });
     store.patchBot(chief.id, { chiefOfStaff: true });
-    store.patchBot(bot.id, { approvalMode: "edits", autoApprove: false });
     const task = bot.tasks![0];
-    delete task.modelSelection; delete task.approvalMode; delete task.autoApprove;
+    delete task.modelSelection;
     const name = "T".repeat(60);
     const request: TeamSetupRequest = { version: 1, requestId: "setup-reload", botId: chief.id, threadId: chief.threadId,
       reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [name], operations: [
@@ -2396,7 +2312,6 @@ describe("soul", () => {
     expect(reloaded.bot(chief.id)).not.toHaveProperty("managedSections");
     expect(reloaded.bot(chief.id)?.lastTeamSetupReceipt?.requestId).toBe(request.requestId);
     expect(reloaded.bot(bot.id)).toMatchObject({ section: name, modelSelection: { instanceId: "codex", model: "fixture" } });
-    expect(reloaded.bot(bot.id)?.tasks?.[0]).toMatchObject({ approvalMode: "ask", autoApprove: false });
     expect(reloaded.bot(bot.id)?.tasks?.[0].modelSelection).toBeUndefined();
     expect(reloaded.projectBotForTask(bot.id, bot.threadId)?.modelSelection).toEqual({ instanceId: "codex", model: "fixture" });
     expect(() => reloaded.applyTeamSetup({ ...request, requestId: "too-long", newTeams: ["X".repeat(61)] })).toThrow(/scope/);

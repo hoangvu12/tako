@@ -187,7 +187,7 @@
     },
     {
       "file": "apps/server/bot-jobs-elsewhere.e2e.test.ts",
-      "test": "wakes a bot's thread there with its subagent's result once the bot's own device answers, also after a restart there or while it still counts as online, at the thread's own level, and passes on a refusal",
+      "test": "wakes a bot's thread there with its subagent's result once the bot's own device answers, also after a restart there or while it still counts as online, and passes on a refusal",
       "owner": "hoangvu12",
       "reason": "Its late-refused turn did not run within 60 s in release run 51658864774 (Dec 24); green on the rerun and 36 of 36 alone (runs 51661181738, 51661185286, 51661188823); cause not known.",
       "since": "2026-12-24",

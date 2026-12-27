@@ -73,7 +73,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
       await api("PATCH", `/api/mcp/servers/notes${mode}`, { enabled: true });
       const { bot } = await control(["new-bot", "--name", `Notes ${mode}`]);
       await control(["set-model", "--bot", bot.id, "--instance", "openaiCompat", "--model", "fixture-model"]);
-      await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: [`notes${mode}`], approvalMode: "full" });
+      await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: [`notes${mode}`] });
       expect((await control(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Note that the dentist is Friday at 3pm."])).success).toBe(true);
       const settled = await control(["wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30"]);
       const messages = await control(["messages", "--bot", bot.id, "--task", bot.activeTaskId, "--limit", "20"]);

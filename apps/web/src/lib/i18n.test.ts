@@ -108,10 +108,10 @@ describe("t", () => {
 
 describe("tFromServer", () => {
   it("translates a key the catalog knows", () => {
-    locales["zz"] = { "approval.held.native": "Der Anbieter verlangt deine Zustimmung." };
+    locales["zz"] = { "approval.held.limits": "Der Anbieter verlangt deine Zustimmung." };
     try {
       setLocale("zz");
-      expect(tFromServer("approval.held.native", "The provider requires your approval for this action."))
+      expect(tFromServer("approval.held.limits", "The provider requires your approval for this action."))
         .toBe("Der Anbieter verlangt deine Zustimmung.");
     } finally {
       delete locales["zz"];

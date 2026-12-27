@@ -182,7 +182,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     const step = async (threadId: string, does: object, over: Record<string, unknown> = {}, environment: Record<string, string> = {}) => {
       const log = join(scratch, "step.log");
       await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_STEP: JSON.stringify(does), FAKE_CODEX_STEP_LOG: log, ...environment } });
-      await instance.adapter.sendTurn({ threadId, text: "go", approvalMode: "ask", cwd: scratch, ...over });
+      await instance.adapter.sendTurn({ threadId, text: "go", approvalMode: "supervised", cwd: scratch, ...over });
       return () => existsSync(log) ? readFileSync(log, "utf8").trim() : "";
     };
     const opened = async () => await recorder.until((event) => event.type === "request.opened") as { requestId: string };
@@ -380,7 +380,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     expect(recorder.events.some((event) => event.type === "runtime.error" && /outside the selected configuration/.test(event.message))).toBe(true);
   });
 
-  it.each(["ask", "custom", "full"] as const)("preserves shell exclusions for scoped %s turns on new and resumed threads", async (approvalMode) => {
+  it.each(["supervised", "full"] as const)("preserves shell exclusions for scoped %s turns on new and resumed threads", async (approvalMode) => {
     const dump = join(scratch, "shell-policy.json"); vi.stubEnv("FAKE_CODEX_DUMP", dump);
     const policy = { inherit: "all", ignore_default_excludes: true, exclude: ["USER_SECRET_*"],
       include_only: ["*"], set: { SAFE_FIXTURE_LABEL: "retained" } };
@@ -543,21 +543,8 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const notices = recorder.events.filter((event) => event.type === "runtime.error" && event.message.includes("automatic review"));
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ threadId: "app-thread", message: expect.stringContaining("git status --short") });
-    expect(notices[0]?.type === "runtime.error" && notices[0].message).toMatch(/Ask.*Auto|Auto.*Ask/);
+    expect(notices[0]?.type === "runtime.error" && notices[0].message).toMatch(/Supervised.*Auto|Auto.*Supervised/);
     expect(recorder.events.find((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
-  });
-
-  it("names Custom rather than Auto when Custom uses native automatic review", async () => {
-    vi.stubEnv("FAKE_CODEX_REVIEW_EVENTS", JSON.stringify([{
-      method: "item/autoApprovalReview/completed",
-      params: { threadId: "codex-thread-1", turnId: "turn-1", reviewId: "custom-1", review: { status: "timedOut" } },
-    }]));
-    await create({ mode: "review-events", fullAuto: true });
-    await instance.adapter.sendTurn({ threadId: "app-thread", text: "check", approvalMode: "custom" });
-    await recorder.until((event) => event.type === "turn.completed");
-    const notices = recorder.events.filter((event) => event.type === "runtime.error" && event.message.includes("automatic review"));
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ message: expect.stringContaining("Retry stays Custom") });
   });
 
   it.each([
@@ -663,7 +650,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(instance.adapter.capabilities.guestTurns).toBe("confined");
     const dump = join(scratch, "dump.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
-    await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "ask", guestConfined: true });
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised", guestConfined: true });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; calls: Array<{ method: string; params: any }> };
     for (const override of ["features.shell_tool=false", "features.unified_exec=false", "features.view_image=false"]) {
@@ -671,7 +658,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     }
     expect(seen.calls.find((call) => call.method === "thread/start")?.params.environments).toEqual([]);
     expect(seen.calls.find((call) => call.method === "turn/start")?.params.environments).toEqual([]);
-    await instance.adapter.sendTurn({ threadId: "t-owner", text: "ls", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-owner", text: "ls", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised" });
     await recorder.until((e) => e.type === "turn.completed" && e.threadId === "t-owner");
     const owner = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; calls: Array<{ method: string; params: any }> };
     expect(owner.argv).not.toContain("features.shell_tool=false");
@@ -682,7 +669,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await create({ environment: { FAKE_CODEX_IGNORE_FEATURES: "1" } });
     const dump = join(scratch, "dump.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
-    await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "ask", guestConfined: true });
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "cat /proc/1/environ", system: "You are Testy.", model: "gpt-5.6-sol", approvalMode: "supervised", guestConfined: true });
     await recorder.until((e) => e.type === "turn.completed");
     const failed = recorder.events.find((e) => e.type === "turn.completed") as { state?: string; errorMessage?: string } | undefined;
     const seen = (existsSync(dump) ? JSON.parse(readFileSync(dump, "utf8")) : { calls: [] }) as { calls: Array<{ method: string }> };
@@ -923,7 +910,8 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
   });
 
   it.each([
-    ["ask", "on-request", "workspace-write", "workspaceWrite"],
+    ["supervised", "on-request", "workspace-write", "workspaceWrite"],
+    ["read-only", "on-request", "workspace-write", "workspaceWrite"],
     ["auto", "on-request", "workspace-write", "workspaceWrite"],
     ["full", "never", "danger-full-access", "dangerFullAccess"],
   ] as const)(
@@ -967,7 +955,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       return { completed, calls: JSON.parse(readFileSync(dump, "utf8")).calls as Call[] };
     };
 
-    it.each(["ask", "auto"] as const)("runs %s in a profile that hides the data folder but this bot's own folders", async (approvalMode) => {
+    it.each(["supervised", "auto"] as const)("runs %s in a profile that hides the data folder but this bot's own folders", async (approvalMode) => {
       vi.stubEnv("TAKO_CODEX_WARM", "0");
       await create({ mode: "resume" });
       const cwd = join(DATA_DIR, "task-workspaces", "b-own", `t-${approvalMode}`);
@@ -1005,7 +993,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
     it("falls back to the legacy sandbox, without the profile, when Codex refuses it", async () => {
       await create({ environment: { FAKE_CODEX_REJECT_PERMISSIONS: "1" } });
-      const { completed, calls } = await turnCalls("t-profile-fallback", { approvalMode: "ask" });
+      const { completed, calls } = await turnCalls("t-profile-fallback", { approvalMode: "supervised" });
       expect(completed).toMatchObject({ ok: true });
       const starts = calls.filter((call) => call.method === "thread/start");
       expect(starts).toHaveLength(2);
@@ -1019,7 +1007,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
     it("refuses the turn when Codex reports full access for the profile", async () => {
       await create({ environment: { FAKE_CODEX_RESOLVED_SANDBOX: JSON.stringify({ type: "dangerFullAccess" }) } });
-      const { completed, calls } = await turnCalls("t-profile-widened", { approvalMode: "ask" });
+      const { completed, calls } = await turnCalls("t-profile-widened", { approvalMode: "supervised" });
       expect(completed).toMatchObject({ ok: false });
       expect(calls.some((call) => call.method === "turn/start")).toBe(false);
     });
@@ -1035,7 +1023,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       excludeTmpdirEnvVar: true, excludeSlashTmp: true,
     };
     vi.stubEnv("FAKE_CODEX_RESOLVED_SANDBOX", JSON.stringify(sandbox));
-    await instance.adapter.sendTurn({ threadId: "t-resolved", text: "continue", approvalMode: "ask",
+    await instance.adapter.sendTurn({ threadId: "t-resolved", text: "continue", approvalMode: "supervised",
       ...(resumed ? { resumeCursor: "codex-thread-1" } : {}) });
     await recorder.until((event) => event.type === "turn.completed");
     expect(recorder.events.at(-1)).toMatchObject({ ok: true });
@@ -1048,7 +1036,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const dump = join(scratch, "invalid-sandbox.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
     vi.stubEnv("FAKE_CODEX_RESOLVED_SANDBOX", JSON.stringify(sandbox));
-    await instance.adapter.sendTurn({ threadId: "t-invalid-sandbox", text: "continue", approvalMode: "ask",
+    await instance.adapter.sendTurn({ threadId: "t-invalid-sandbox", text: "continue", approvalMode: "supervised",
       ...(resumed ? { resumeCursor: "codex-thread-1" } : {}) });
     await recorder.until((event) => event.type === "turn.completed");
     expect(recorder.events.at(-1)).toMatchObject({ ok: false });
@@ -1059,7 +1047,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(calls.some((call: { method: string }) => call.method === "turn/start")).toBe(false);
   });
 
-  it("reapplies Full, Auto, and Ask across thread start and resume", async () => {
+  it("reapplies Full, Auto, and Supervised across thread start and resume", async () => {
     const model = "gpt-5.6-sol";
     await create({ mode: "resume", fullAuto: true, environment: { FAKE_CODEX_REJECT_PERMISSIONS: "1" } });
     const dump = join(scratch, "approval-transitions.json");
@@ -1068,7 +1056,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     for (const [approvalMode, approvalPolicy, sandbox, turnSandbox] of [
       ["full", "never", "danger-full-access", "dangerFullAccess"],
       ["auto", "on-request", "workspace-write", "workspaceWrite"],
-      ["ask", "on-request", "workspace-write", "workspaceWrite"],
+      ["supervised", "on-request", "workspace-write", "workspaceWrite"],
     ] as const) {
       const resumed = approvalMode !== "full";
       const { turnId } = await instance.adapter.sendTurn({
@@ -1121,121 +1109,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(nativeLog).not.toContain("canary-header-6061");
   });
 
-  it("reasserts the effective config.toml settings for Custom", async () => {
-    await create({ mode: "resume", fullAuto: true });
-    const dump = join(scratch, "custom.json");
-    vi.stubEnv("FAKE_CODEX_DUMP", dump);
-    mkdirSync(NATIVE_DIR, { recursive: true });
-
-    await instance.adapter.sendTurn({
-      threadId: "t-custom",
-      text: "continue",
-      approvalMode: "custom",
-      resumeCursor: "codex-thread-custom",
-    });
-    await recorder.until((event) => event.type === "turn.completed");
-
-    const calls = JSON.parse(readFileSync(dump, "utf8")).calls as Array<{
-      method: string;
-      params: Record<string, unknown>;
-    }>;
-    expect(calls.find((call) => call.method === "config/read")?.params).toMatchObject({
-      cwd: expect.any(String),
-      includeLayers: false,
-    });
-    expect(calls.find((call) => call.method === "thread/resume")?.params).toMatchObject({
-      threadId: "codex-thread-custom",
-      approvalPolicy: "never",
-      approvalsReviewer: "auto_review",
-      sandbox: "read-only",
-    });
-    expect(calls.find((call) => call.method === "turn/start")?.params).toMatchObject({
-      approvalPolicy: "never",
-      approvalsReviewer: "auto_review",
-      sandboxPolicy: { type: "readOnly" },
-    });
-    const nativeLog = readFileSync(join(NATIVE_DIR, "t-custom.ndjson"), "utf8");
-    expect(nativeLog).toContain("[effective config omitted]");
-    expect(nativeLog).not.toContain("innocuous-config-secret-7a9c");
-  });
-
-  it.each([
-    ["thread/start", undefined],
-    ["thread/resume", "codex-thread-profile"],
-  ] as const)("reasserts a named Custom permission profile through %s and turn/start", async (
-    threadMethod,
-    resumeCursor,
-  ) => {
-    await create({ mode: "config-profile" });
-    const threadId = `t-custom-profile-${threadMethod.replace("/", "-")}`;
-    const dump = join(scratch, `${threadId}.json`);
-    vi.stubEnv("FAKE_CODEX_DUMP", dump);
-    mkdirSync(NATIVE_DIR, { recursive: true });
-
-    await instance.adapter.sendTurn({
-      threadId,
-      text: "continue with my profile",
-      approvalMode: "custom",
-      ...(resumeCursor ? { resumeCursor } : {}),
-    });
-    await recorder.until((event) => event.type === "turn.completed");
-
-    const calls = JSON.parse(readFileSync(dump, "utf8")).calls as Array<{
-      method: string;
-      params: Record<string, unknown>;
-    }>;
-    expect(calls.find((call) => call.method === "initialize")?.params).toMatchObject({
-      capabilities: { experimentalApi: true },
-    });
-    const threadParams = calls.find((call) => call.method === threadMethod)?.params;
-    expect(threadParams).toMatchObject({
-      permissions: "private-operator-profile",
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-    });
-    expect(threadParams).not.toHaveProperty("sandbox");
-    const turnParams = calls.find((call) => call.method === "turn/start")?.params;
-    expect(turnParams).toMatchObject({
-      permissions: "private-operator-profile",
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-    });
-    expect(turnParams).not.toHaveProperty("sandboxPolicy");
-  });
-
-  it("falls back to the safe legacy Custom settings when profiles are unsupported", async () => {
-    await create({ mode: "config-profile-unsupported" });
-    const dump = join(scratch, "custom-profile-fallback.json");
-    vi.stubEnv("FAKE_CODEX_DUMP", dump);
-
-    await instance.adapter.sendTurn({
-      threadId: "t-custom-profile-fallback",
-      text: "continue safely",
-      approvalMode: "custom",
-      resumeCursor: "codex-thread-profile-fallback",
-    });
-    await recorder.until((event) => event.type === "turn.completed");
-
-    const calls = JSON.parse(readFileSync(dump, "utf8")).calls as Array<{
-      method: string;
-      params: Record<string, unknown>;
-    }>;
-    const resumes = calls.filter((call) => call.method === "thread/resume");
-    expect(resumes).toHaveLength(2);
-    expect(resumes[0]?.params).toMatchObject({ permissions: "private-operator-profile" });
-    expect(resumes[1]?.params).toMatchObject({
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-      sandbox: "read-only",
-    });
-    expect(calls.find((call) => call.method === "turn/start")?.params).toMatchObject({
-      approvalPolicy: "on-request",
-      approvalsReviewer: "user",
-      sandboxPolicy: { type: "readOnly" },
-    });
-  });
-
-  it.each(["ask", "auto", "full", "custom"] as const)("stops before replacing unknown native instructions in %s mode", async (approvalMode) => {
+  it.each(["supervised", "auto", "full"] as const)("stops before replacing unknown native instructions in %s mode", async (approvalMode) => {
     await create({ mode: "config-read-error" });
     const dump = join(scratch, "custom-config-error.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -1989,7 +1863,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(JSON.parse(readFileSync(dump, "utf8")).argv).toContain("mcp_servers.email.tool_timeout_sec=140");
   });
 
-  it.each(["ask", "auto"] as const)("pre-allows peer-agent comms without exposing its token in %s mode", async (approvalMode) => {
+  it.each(["supervised", "auto"] as const)("pre-allows peer-agent comms without exposing its token in %s mode", async (approvalMode) => {
     await create();
     const dump = join(scratch, "agents.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -2025,7 +1899,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(instance.adapter.capabilities.agentsMcp).toBe(true);
   });
 
-  it.each(["ask", "auto"] as const)("pre-allows the built-in browser while preserving the native %s reviewer", async (approvalMode) => {
+  it.each(["supervised", "auto"] as const)("pre-allows the built-in browser while preserving the native %s reviewer", async (approvalMode) => {
     await create();
     const dump = join(scratch, "browser.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -2701,7 +2575,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
         text: `message-${index}`,
         system,
         ...(index > 0 ? { resumeCursor: cursor } : {}),
-        approvalMode: "custom",
+        approvalMode: "supervised",
       });
       await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       const calls = JSON.parse(readFileSync(dump, "utf8")).calls as Array<{
@@ -2720,7 +2594,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     }
   });
 
-  it.each(["ask", "auto", "full", "custom"] as const)("preserves configured native rules and keeps them private in %s mode", async (approvalMode) => {
+  it.each(["supervised", "auto", "full"] as const)("preserves configured native rules and keeps them private in %s mode", async (approvalMode) => {
     vi.stubEnv("TAKO_CODEX_WARM", "0");
     await create({ mode: "resume" });
     vi.stubEnv("FAKE_CODEX_INSTRUCTIONS", "Private native rules.");
@@ -3030,7 +2904,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await create({ mode: "permissions-approval" });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "supervised", approvalWaitMs: 30 * 60_000 });
       await recorder.until((e) => e.type === "request.opened");
       await vi.advanceTimersByTimeAsync(29 * 60_000);
       expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);
@@ -3135,7 +3009,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     });
   });
 
-  it("does not turn Custom never + read-only into blanket permission grants", async () => {
+  it("asks the person before granting Codex additional permissions in Supervised", async () => {
     await create({ mode: "permissions-approval" });
     const dump = join(scratch, "custom-permissions-approval.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -3143,7 +3017,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await instance.adapter.sendTurn({
       threadId: "t-custom-permissions",
       text: "use the network",
-      approvalMode: "custom",
+      approvalMode: "supervised",
     });
     const opened = await recorder.until((event) => event.type === "request.opened");
     expect(opened).toMatchObject({
@@ -4177,7 +4051,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     it("moves the thread to a new app-server when its approval level changed, since Codex keeps a loaded thread's settings", async () => {
       await create({ mode: "resume" });
       vi.stubEnv("FAKE_CODEX_DUMP", join(scratch, "warm-changed.json"));
-      const first = await turn("t-warm-changed", { approvalMode: "ask" });
+      const first = await turn("t-warm-changed", { approvalMode: "supervised" });
       const second = await turn("t-warm-changed", { approvalMode: "full", resumeCursor: "codex-thread-1" });
       expect(second.completed).toMatchObject({ ok: true });
       expect(second.seen.pid).not.toBe(first.seen.pid);
@@ -4189,10 +4063,10 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       await create({ mode: "resume" });
       vi.stubEnv("FAKE_CODEX_DUMP", join(scratch, "warm-new-file.json"));
       const appeared = join(DATA_DIR, `appeared-${process.pid}.json`);
-      const first = await turn("t-warm-new-file", { approvalMode: "ask" });
+      const first = await turn("t-warm-new-file", { approvalMode: "supervised" });
       writeFileSync(appeared, "{}");
       try {
-        const second = await turn("t-warm-new-file", { approvalMode: "ask", resumeCursor: "codex-thread-1" });
+        const second = await turn("t-warm-new-file", { approvalMode: "supervised", resumeCursor: "codex-thread-1" });
         expect(second.completed).toMatchObject({ ok: true });
         expect(second.seen.pid).not.toBe(first.seen.pid);
         expect(second.seen.calls.find((call) => call.method === "thread/resume")?.params.config.permissions["tako-workspace"].filesystem[appeared]).toBe("none");

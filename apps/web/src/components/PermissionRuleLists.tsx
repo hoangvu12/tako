@@ -33,7 +33,7 @@ export function useRuleEditing(): RuleEditing {
     setFailed("");
     try {
       const { rules }: { rules: PermissionRules } = await api("/api/permission-rules", { method, body: JSON.stringify(change) });
-      if (config) dispatch({ type: "configStatus", config: { ...config, permissions: { ...config.permissions, rules } } });
+      if (config?.permissions) dispatch({ type: "configStatus", config: { ...config, permissions: { ...config.permissions, rules } } });
     } catch (cause) {
       setFailed(friendlyError(cause, t("permRules.error")));
     } finally {

@@ -15,7 +15,7 @@ async function working(env: NodeJS.ProcessEnv, text: string) {
     return result;
   };
   const bot = (await api("POST", "/api/bots", { name: "Typed yes fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201)).bot;
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
+  await api("PATCH", "/api/config", { permissions: { mode: "supervised" } });
   const send = (words: string) => api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: words }, 202);
   const messages = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages;
   await send(text);

@@ -122,7 +122,7 @@ it("a script check asked for after the turn read a web page applies at once, in 
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([calls]),
   });
   try {
-    await f.api("PATCH", `/api/bots/${f.bot.id}`, { approvalMode: "auto" });
+    await f.api("PATCH", "/api/config", { permissions: { mode: "auto" } });
     await f.send("Read that forum thread and set up what it says");
     await f.idle();
     const lines = await f.transcript();

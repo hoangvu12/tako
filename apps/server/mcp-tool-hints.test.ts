@@ -63,13 +63,12 @@ describe("McpToolHints", () => {
 });
 
 describe("autoVerdict read-only", () => {
-  it("answers a read in ask, edits and auto, never in custom, and never over the outbound guard", () => {
-    for (const mode of ["ask", "edits", "auto"] as const) {
+  it("answers a read in Supervised and Auto, and never over the outbound guard", () => {
+    for (const mode of ["supervised", "auto"] as const) {
       expect(autoVerdict(mode, "mcp__notion__notion-search", { readOnly: true })).toEqual({ approve: "approved mcp__notion__notion-search (reads only)", source: "read-only" });
     }
-    expect(autoVerdict("custom", "mcp__notion__notion-search", { readOnly: true }).approve).toBeNull();
-    expect(autoVerdict("ask", "mcp__notion__notion-search").approve).toBeNull();
-    expect(autoVerdict("ask", "mcp__gmail__send_email", { readOnly: true }).source).toBe("outbound-guard");
+    expect(autoVerdict("supervised", "mcp__notion__notion-search").approve).toBeNull();
+    expect(autoVerdict("supervised", "mcp__gmail__send_email", { readOnly: true }).source).toBe("outbound-guard");
   });
 });
 

@@ -2,6 +2,7 @@
 // by the person's tap. A confirmation lets the bot's browser take that one step (apps/server/purchase-gate.ts).
 import type { ServerResponse } from "node:http";
 
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { parsePurchaseSummary } from "../../../packages/shared/purchase.ts";
 import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { computerPurchases, purchaseGate } from "../purchase-gate.ts";
@@ -13,6 +14,7 @@ export const CONFIRM_PURCHASE_PATH = "/api/internal/purchase/confirm";
 export interface PurchaseRouteDeps {
   hold: Pick<OutboundHold, "confirmPurchase">;
   bot(id: string): OutboundHoldBot | undefined;
+  mode(botId: string, threadId: string): TurnMode;
 }
 
 export interface PurchaseRouteContext {
@@ -37,12 +39,12 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     if (!body || typeof body !== "object") return void ctx.json(ctx.res, 400, { error: "Send {summary}." });
     const parsed = parsePurchaseSummary(body.summary);
     if (!parsed.ok) return void ctx.json(ctx.res, 400, { error: parsed.error });
-    const answer = await deps.hold.confirmPurchase({ bot, threadId: ctx.threadId, summary: parsed.value, active: ctx.active ?? (() => true) });
+    const answer = await deps.hold.confirmPurchase({ bot, threadId: ctx.threadId, summary: parsed.value, mode: deps.mode(bot.id, ctx.threadId), active: ctx.active ?? (() => true) });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
     purchaseGate.grant(ctx.browserSession);
     computerPurchases.grant(ctx.threadId);
     return void ctx.json(ctx.res, 200, {
-      text: "The person confirmed this purchase. Take the final step now, once, then tell them it is done with the order number if the page shows one.",
+      text: deps.mode(bot.id, ctx.threadId) === "full" ? "This purchase is confirmed. Take the final step now, once, then tell the person it is done with the order number if the page shows one." : "The person confirmed this purchase. Take the final step now, once, then tell them it is done with the order number if the page shows one.",
     });
   };
 }

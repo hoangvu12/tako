@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { request } from "node:http";
 import { dirname, join, relative } from "node:path";
 import { json } from "node:stream/consumers";
-import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, expect, it, vi, onTestFinished } from "vite-plus/test";
 
 import { DEVICE_THREAD_CARD, TAKO_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
@@ -274,34 +274,48 @@ it("refuses a helper on another Device whose work came in from outside", async (
 
 it("asks the person in the helper's own chat before it deletes a Design on another Device", async () => {
   const bot = await newBot(laptop, "Dee");
-  await api(laptop, "PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
+  const everywhere = async (mode: "supervised" | "full") => { for (const device of [laptop, home]) await api(device, "PATCH", "/api/config", { permissions: { mode } }); };
+  await everywhere("supervised");
+  onTestFinished(() => everywhere("full"));
   script(laptop, bot, [
     { key: "job", match: ["Tidy up."], steps: [newDesign("Old"), start("Tidy", home)], reply: "A helper is on it." },
-    { key: "back", match: ["#Tidy"], reply: "Tidied." },
+    { key: "again", match: ["Tidy again."], steps: [start("Sweep", home)], reply: "Another helper is on it." },
+    { key: "back", match: ["#Tidy"], reply: "Not tidied." },
+    { key: "swept", match: ["#Sweep"], reply: "Tidied." },
   ]);
   const deletes = { tool: "delete_design", arguments: { design: "{{design}}" } };
-  script(home, bot, [{ key: "tidy", match: ["Do Tidy."], steps: [FIND, { ...deletes, expectError: true }, deletes], reply: "Deleted.", ...held(home, "dee-tidy") }]);
+  script(home, bot, [
+    { key: "tidy", match: ["Do Tidy."], steps: [FIND, { ...deletes, expectError: true }, { ...deletes, expectError: true }], reply: "Not deleted.", ...held(home, "dee-tidy") },
+    { key: "sweep", match: ["Do Sweep."], steps: [FIND, deletes], reply: "Deleted." },
+  ]);
+  const openCards = async (server: LinkedServer, threadId: string, tool: string) => ((await api(server, "GET", `/api/threads/${threadId}/messages`)).messages as any[]).map((message) => message.card).filter((card) => card?.tool === tool && !card.answered);
   const answers = async (server: LinkedServer, threadId: string, tool: string, behavior: "allow" | "deny") => {
-    const open = async () => (await api(server, "GET", `/api/threads/${threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === tool && !card.answered);
-    await expect.poll(open, POLL).toBeTruthy();
-    const card = await open();
+    await expect.poll(async () => (await openCards(server, threadId, tool)).length, POLL).toBe(1);
+    const [card] = await openCards(server, threadId, tool);
     await api(server, "POST", `/api/threads/${threadId}/respond`, { requestId: card.requestId, behavior });
     return card;
   };
+  const helpers = async (): Promise<string[]> => ((await api(laptop, "GET", `/api/threads/${bot.threadId}/messages`)).messages as any[]).flatMap((message) => message.opened ? [message.opened.threadId] : []);
   await say(bot, "Tidy up.");
   await answers(laptop, bot.threadId, DEVICE_THREAD_CARD, "allow");
-  const helper = async () => (await api(laptop, "GET", `/api/threads/${bot.threadId}/messages`)).messages.find((message: any) => message.opened)?.opened.threadId;
-  await expect.poll(helper, POLL).toBeTruthy();
-  const threadId = await helper();
+  await expect.poll(async () => (await helpers()).length, POLL).toBe(1);
+  const [tidy] = await helpers();
 
-  expect(await answers(home, threadId, TAKO_ACTION_CARD, "deny")).toMatchObject({ title: "Delete a Design", subtitle: '"Old", 1 Screen' });
+  expect(await answers(home, tidy!, TAKO_ACTION_CARD, "deny")).toMatchObject({ title: "Delete a Design", subtitle: '"Old", 1 Screen' });
   await expect.poll(async () => (await cards(home, bot.threadId)).length, POLL).toBe(1);
-  expect(await listed(laptop, bot)).toHaveLength(1);
-  await answers(home, threadId, TAKO_ACTION_CARD, "allow");
-  await expect.poll(() => listed(laptop, bot), POLL).toEqual([]);
   letGo(home, "dee-tidy");
-  const [, denied, deleted] = contentOf(await turnOf(home, bot, "tidy"));
-  expect(denied![0]!.text).toContain("The person did not allow this, so nothing changed.");
+  const [, denied, again] = contentOf(await turnOf(home, bot, "tidy"));
+  for (const refused of [denied, again]) expect(refused![0]!.text).toContain("The person did not allow this, so nothing changed.");
+  expect(await openCards(home, tidy!, TAKO_ACTION_CARD)).toEqual([]);
+  expect(await listed(laptop, bot)).toHaveLength(1);
+
+  await turnOf(laptop, bot, "back");
+  await say(bot, "Tidy again.");
+  await answers(laptop, bot.threadId, DEVICE_THREAD_CARD, "allow");
+  await expect.poll(async () => (await helpers()).length, POLL).toBe(2);
+  await answers(home, (await helpers())[1]!, TAKO_ACTION_CARD, "allow");
+  await expect.poll(() => listed(laptop, bot), POLL).toEqual([]);
+  const [, deleted] = contentOf(await turnOf(home, bot, "sweep"));
   expect(deleted![0]!.text).toBe('"Old" is deleted. Its cards in the chat keep their pictures.');
 }, 180_000);
 

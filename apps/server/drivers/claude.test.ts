@@ -351,7 +351,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   it("gates every eligible MCP mount while preserving guest and instance restrictions", async () => {
     const dump = join(scratch, "scope-mcp.json"); process.env.FAKE_CLAUDE_DUMP = dump;
     await create("echo", { FAKE_CLAUDE_VERSION: "2.1.284" }, { tools: ["Read"], disallowedTools: ["Write"] });
-    await instance.adapter.sendTurn({ threadId: "scope-mcp", text: "Fixture", approvalMode: "ask", guestConfined: true, toolScope: { allow: ["native:*", "mcp:agents:list_bots"] }, integrations: {
+    await instance.adapter.sendTurn({ threadId: "scope-mcp", text: "Fixture", approvalMode: "supervised", guestConfined: true, toolScope: { allow: ["native:*", "mcp:agents:list_bots"] }, integrations: {
       agents: { command: "node", args: ["agents"], env: {} }, browser: { command: "node", args: ["browser"], env: {} },
     } });
     await recorder.until((event) => event.type === "turn.completed");
@@ -800,7 +800,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     writeFileSync(join(person, "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "owners-own-hook" }] }] } }));
     const dump = join(scratch, "dump-guest.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    await instance.adapter.sendTurn({ threadId: "t-guest", text: "hello", approvalMode: "ask", guestConfined: true, cwd: folder, claudeUserSetupDir: person,
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "hello", approvalMode: "supervised", guestConfined: true, cwd: folder, claudeUserSetupDir: person,
       integrations: { browser: { command: process.execPath, args: ["fixture-browser"], env: {} } } });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: any; mcpConfig: any };
@@ -820,12 +820,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
   it("stops a guest's turn when the CLI kept a shell, and refuses one too old to confine it", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_KEEP_BASH: "1" });
-    await instance.adapter.sendTurn({ threadId: "t-kept", text: "hello", approvalMode: "ask", guestConfined: true, confinedWhy: "This routine was made before this update." });
+    await instance.adapter.sendTurn({ threadId: "t-kept", text: "hello", approvalMode: "supervised", guestConfined: true, confinedWhy: "This routine was made before this update." });
     await recorder.until((e) => e.type === "turn.completed");
     expect(JSON.stringify(recorder.events)).toContain("kept its shell, so it can't run this turn. Update Claude Code. This routine was made before this update.");
     expect(recorder.events.find((e) => e.type === "turn.completed")).toMatchObject({ ok: false });
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.250" });
-    const refused = await instance.adapter.sendTurn({ threadId: "t-old", text: "hello", approvalMode: "ask", guestConfined: true })
+    const refused = await instance.adapter.sendTurn({ threadId: "t-old", text: "hello", approvalMode: "supervised", guestConfined: true })
       .then(() => recorder.until((e) => e.type === "turn.completed").then((event) => JSON.stringify(event) + JSON.stringify(recorder.events)), (error: unknown) => String(error));
     expect(refused).toContain("too old to run this turn without a shell");
   });
@@ -882,11 +882,11 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.env.TAKO_TTS_KEY).toBeUndefined();
   });
 
-  it.each(["claude-sonnet-5", "claude-fable-5"])("reapplies Full, Auto, and Ask on the same resumed %s conversation", async (model) => {
+  it.each(["claude-sonnet-5", "claude-fable-5"])("reapplies each mode on the same resumed %s conversation", async (model) => {
     await create(undefined, {}, { permissionMode: "bypassPermissions" });
     const dump = join(scratch, "approval-transitions.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    for (const [approvalMode, nativeMode] of [["full", "bypassPermissions"], ["auto", "default"], ["edits", "acceptEdits"], ["ask", "default"]] as const) {
+    for (const [approvalMode, nativeMode] of [["full", "bypassPermissions"], ["auto", "default"], ["supervised", "default"], ["read-only", "default"]] as const) {
       const { turnId } = await instance.adapter.sendTurn({
         threadId: "t-mode-transitions",
         text: "hello",
@@ -1223,7 +1223,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     }
   });
 
-  it.each(["ask", "auto"] as const)("pre-allows the agents comms proxy while retaining native %s approval", async (approvalMode) => {
+  it.each(["supervised", "auto"] as const)("pre-allows the agents comms proxy while retaining native %s approval", async (approvalMode) => {
     await create();
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
@@ -1808,7 +1808,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       process.env.FAKE_CLAUDE_DUMP = dump;
       await create("echo", { FAKE_CLAUDE_VERSION: "2.1.284" });
       const { thread, file } = botFolders("guest", { hooks: { PreToolUse: [guard] }, env: { GUARD_LEVEL: "strict" } });
-      await instance.adapter.sendTurn({ threadId: "t-bot-settings-guest", text: "hi", cwd: thread, botSettingsFile: file, approvalMode: "ask", guestConfined: true });
+      await instance.adapter.sendTurn({ threadId: "t-bot-settings-guest", text: "hi", cwd: thread, botSettingsFile: file, approvalMode: "supervised", guestConfined: true });
       await recorder.until((e) => e.type === "turn.completed");
       const seen = JSON.parse(readFileSync(dump, "utf8"));
       expect(seen.argv).toContain("--restricted");
@@ -1886,7 +1886,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "user-setup.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump, ANTHROPIC_API_KEY: "bot-key" }, { configDir: account });
 
-    await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "hi", system: "You are Writer.", approvalMode: "ask", claudeUserSetupDir: person, claudeMcpNames: [["My Notes", "my-notes"]] });
+    await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "hi", system: "You are Writer.", approvalMode: "supervised", claudeUserSetupDir: person, claudeMcpNames: [["My Notes", "my-notes"]] });
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
@@ -1908,7 +1908,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.settings.env).not.toHaveProperty("CLAUDE_CONFIG_DIR");
     expect(seen.env).toMatchObject({ ANTHROPIC_API_KEY: "bot-key", CLAUDE_CONFIG_DIR: account });
 
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "supervised" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
     const off = JSON.parse(readFileSync(dump, "utf8"));
     expect(off.pid).not.toBe(seen.pid);
@@ -1923,7 +1923,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "own-setup.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump });
     const turn = async (ownEngineSetup: boolean) => {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, ownEngineSetup });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "supervised", claudeUserSetupDir: person, ownEngineSetup });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       const { argv, settings } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: Record<string, any> };
       const added = argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []));
@@ -1947,7 +1947,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "engine-skills.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump });
     const reachable = async (engineSkills: boolean) => {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-engine-skills", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, engineSkills });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-engine-skills", text: "hi", approvalMode: "supervised", claudeUserSetupDir: person, engineSkills });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
       const added = argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []));
@@ -1965,7 +1965,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "typo.json");
     const settingsWith = async (doctor: string, text: string) => {
       await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_DOCTOR: doctor });
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-typo", text, approvalMode: "ask", claudeUserSetupDir: person });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-typo", text, approvalMode: "supervised", claudeUserSetupDir: person });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       return JSON.parse(readFileSync(dump, "utf8")).settings as Record<string, any>;
     };
@@ -3517,7 +3517,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await instance.adapter.sendTurn({
       threadId: "t-perm-abc",
       text: "go",
-      approvalMode: "ask",
+      approvalMode: "supervised",
     });
     await recorder.until((e) => e.type === "session.started");
 
@@ -3740,7 +3740,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(env.MAX_THINKING_TOKENS).toBeUndefined();
     const turnDump = join(scratch, "own-thinking-turn.json");
     process.env.FAKE_CLAUDE_DUMP = turnDump;
-    await instance.adapter.sendTurn({ threadId: "t-own-thinking", text: "go", approvalMode: "ask", model: "claude-sonnet-5" });
+    await instance.adapter.sendTurn({ threadId: "t-own-thinking", text: "go", approvalMode: "supervised", model: "claude-sonnet-5" });
     await vi.waitFor(() => expect(existsSync(turnDump)).toBe(true));
     const turn = JSON.parse(readFileSync(turnDump, "utf8")) as { argv: string[] };
     expect(turn.argv[turn.argv.indexOf("--model") + 1]).toBe("claude-sonnet-5");

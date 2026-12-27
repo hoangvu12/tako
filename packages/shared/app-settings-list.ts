@@ -74,12 +74,11 @@ export const BOT_SETTINGS = {
   autoStartVps: { label: "botAccess.cloud.startVps", shows: "switch", whenUnset: true },
   cwd: { label: "botPanel.page.folder", shows: "text", whenUnset: null, emptyLabel: "botPanel.ui.botAccessFolderPrivate", alwaysAsks: true },
   section: { label: "botPanel.page.team", shows: "text", whenUnset: null, emptyLabel: "sidebar.grok.unassigned" },
-  approvalMode: { label: "botPanel.ui.permissionsApprovalTitle", shows: { ask: "approvalMode.ask.label", edits: "approvalMode.edits.label", auto: "approvalMode.auto.label", full: "approvalMode.full.label", custom: "approvalMode.custom.label" }, whenUnset: "ask", alwaysAsks: true },
   peers: { label: "botPanel.sheet.peers", shows: "named", whenUnset: null, emptyLabel: "model.picker.allBots", alwaysAsks: true },
   readsOtherChats: { label: "permissions.readsOtherChats.title", shows: "switch", whenUnset: true, alwaysAsks: true },
   chiefOfStaff: { label: "botPanel.ui.permissionsChiefTitle", shows: "switch", whenUnset: false, alwaysAsks: true, cannotUndoBecause: "the bot that was Chief before lost the role" },
 
-  autoApprove: { notOnCard: "the older half of approvalMode" },
+  approvals: { notOnCard: "only the person changes it" },
   avatarUrl: { notOnCard: "a picture, not a value" },
   avatarCrop: { notOnCard: "a picture, not a value" },
   avatarZoom: { notOnCard: "a picture, not a value" },
@@ -199,8 +198,7 @@ export const CONFIG_SETTINGS = {
   cliStartup: NO_ROW,
   decisions: NO_ROW,
   loopGuard: NO_ROW,
-  permissions: { fields: { rules: { notOnCard: "a bot proposes one rule at a time with its own Action; the person edits the lists" } } },
-  safetyFloor: NO_ROW,
+  permissions: { fields: { mode: { notOnCard: "only the person changes it" }, checkingModel: { notOnCard: "only the person changes it" }, rules: { notOnCard: "a bot proposes one rule at a time with its own Action; the person edits the lists" } } },
   mcp: NO_ROW,
   threads: NO_ROW,
   context: NO_ROW,
@@ -282,7 +280,7 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
 type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
   | typeof MAIN_BOT_SETTING | typeof CHECK_IN_SETTINGS
   | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
-export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat" | "botPanel.useComputer.removed";
+export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "botPanel.useComputer.removed";
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
 
@@ -306,6 +304,6 @@ export function appSetting(id: string): AppSetting | undefined {
 }
 
 export const SETTING_LABELS: ReadonlySet<string> = new Set([
-  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "settingsCard.everyChat", "botPanel.useComputer.removed",
+  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "botPanel.useComputer.removed",
   ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.inTitle ? [entry.inTitle] : []), ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
 ]);

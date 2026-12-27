@@ -102,7 +102,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   it("holds a job behind the working bot's approval while that card holds its last slot, says so, and delivers it once", async () => {
     const chief = (await tool("create_bot", { name: "Mailbox Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Mailbox Peer", instance_id: "claude", model: models[1] })).bot;
-    await api("PATCH", `/api/bots/${peer.id}/tasks/${peer.activeTaskId}`, { approvalMode: "ask" });
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     await control(["send", "--bot", peer.id, "--text", "Hold this review until I approve the check."]);
     const answers = await permission(models[1], "mailbox-approval");
     await expect.poll(async () => (await botState(peer.id)).activity).toBe("waiting-on-you");
@@ -148,7 +148,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   it("shows an approval a job waits on, and tells the asking bot that an unanswered one did not run", async () => {
     const chief = (await tool("create_bot", { name: "Release Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Release Peer", instance_id: "claude", model: models[1] })).bot;
-    expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     await control(["send", "--bot", chief.id, "--text", "Ask the reviewer to run the release checks, then report back."]);
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
     const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], title: "Release checks", message: "RELEASE_CHECKS: run the release checks." });
@@ -276,14 +276,13 @@ describe("independent bot tasks through the isolated control surface", () => {
     const created = await tool("create_bot", { name: "Phone approval fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     const threadA = created.bot.activeTaskId;
-    await api("PATCH", `/api/bots/${botId}/tasks/${threadA}`, { approvalMode: "ask" });
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     await control(["send", "--bot", botId, "--task", threadA, "--text", "Hold thread A for approval"]);
     const answersA = await permission(models[0], "phone-approval-a");
 
     const second = await tool("create_task", { bot_id: botId, title: "Phone background B" });
     const threadB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", threadB, "--instance", "claude", "--model", models[1]]);
-    await api("PATCH", `/api/bots/${botId}/tasks/${threadB}`, { approvalMode: "ask" });
     await control(["send", "--bot", botId, "--task", threadB, "--text", "Hold thread B for approval"]);
     const answersB = await permission(models[1], "phone-approval-b");
     await expect.poll(async () => (await botState(botId)).tasks.filter((task: any) => task.activity === "waiting-on-you").length).toBe(2);
@@ -327,23 +326,20 @@ describe("independent bot tasks through the isolated control surface", () => {
     const created = await tool("create_bot", { name: "Independent fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
     const taskA = created.bot.activeTaskId;
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskA}`, { approvalMode: "ask" })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskA, "--text", "ONLY_A"]);
     const launchedA = await dump(models[0]);
 
     const second = await tool("create_task", { bot_id: botId, title: "Independent B" });
     const taskB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
-    // This settings action models the trusted app's same-origin request.
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskB}`, { approvalMode: "auto" })).status).toBe(409);
-    for (const approvalMode of ["auto", "full"]) expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskB}`, { approvalMode }, true)).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskB, "--text", "ONLY_B"]);
     const launchedB = await dump(models[1]);
     expect(launchedA.pid).not.toBe(launchedB.pid);
     expect(launchedA.argv[launchedA.argv.indexOf("--model") + 1]).toBe(models[0]);
     expect(launchedB.argv[launchedB.argv.indexOf("--model") + 1]).toBe(models[1]);
     expect(launchedA.argv[launchedA.argv.indexOf("--permission-mode") + 1]).toBe("default");
-    expect(launchedB.argv[launchedB.argv.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
+    expect(launchedB.argv[launchedB.argv.indexOf("--permission-mode") + 1]).toBe("default");
     evidence.push({ providerSelections: [models[0], models[1]], distinctProcesses: true });
     expect(launchedA.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskA)));
     expect(launchedB.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskB)));
@@ -470,10 +466,10 @@ describe("independent bot tasks through the isolated control surface", () => {
     evidence.push({ parallelThreadsInOneProjectFolder: true, botId, taskA, taskB });
   }, 45_000);
 
-  it("runs an unattended task in the bot's own level, still carding what the provider asks, while a sibling runs attended", async () => {
+  it("runs an unattended task on Auto, still carding what the provider asks, while a sibling runs attended", async () => {
     const created = await tool("create_bot", { name: "Unattended fixture", instance_id: "claude", model: models[0] });
     const botId = created.bot.id;
-    expect((await api("PATCH", `/api/bots/${botId}`, { approvalMode: "auto" })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { permissions: { mode: "auto" } })).status).toBe(200);
     const hook = await api("POST", "/api/webhooks", { name: "Fixture event", prompt: "UNATTENDED_ONLY", botId, runOn: "here" });
     expect(hook.status).toBe(201);
     const delivered = await fetch(hook.body.credential.url, { method: "POST", body: "{}", headers: { "content-type": "application/json" } });

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
 import type { TraceDetail, TraceList, TraceNode, TraceTool, TraceTurn } from "../../packages/shared/usage-trace.ts";
@@ -25,6 +25,10 @@ beforeAll(async () => {
       environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_TOOL_RESULTS: results, FAKE_CLAUDE_DUMP: dump } },
   } });
 }, 120_000);
+
+beforeEach(async () => {
+  await fetch(`${server.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json", origin: server.url, "sec-fetch-site": "same-origin" }, body: JSON.stringify({ permissions: { mode: "full" } }) });
+});
 
 afterAll(async () => {
   await server?.close();
@@ -56,9 +60,8 @@ async function script(bot: Bot, code: string, more: { timeout_ms?: number; title
 }
 
 async function asksFirst(name: string): Promise<Bot> {
-  const bot = await create(name);
-  expect((await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { approvalMode: "ask" } })).status).toBe(200);
-  return bot;
+  expect((await api("/api/config", { method: "PATCH", body: { permissions: { mode: "supervised" } } })).status).toBe(200);
+  return create(name);
 }
 
 const factsOf = async (bot: Bot): Promise<string[]> => (await api(`/api/bots/${bot.id}/library`)).body.facts.map((fact: { text: string }) => fact.text).sort();
@@ -178,19 +181,21 @@ it("posts in the chat and goes on after its messages", async () => {
   expect(messages.flatMap((message) => message.role === "bot" && message.text?.endsWith("is in") ? [message.text] : [])).toEqual(["Heron is in", "Osprey is in"]);
 }, 90_000);
 
-const modeOf = async (bot: Bot) => ((await api("/api/bots")).body.bots as Array<{ id: string; approvalMode?: string }>).find(({ id }) => id === bot.id)!.approvalMode;
+const browserOf = async (bot: Bot) => ((await api("/api/bots")).body.bots as Array<{ id: string; browser?: boolean }>).find(({ id }) => id === bot.id)!.browser;
+const setBrowser = async (bot: Bot, browser: boolean) => expect((await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { browser } })).status).toBe(200);
 
 it("changes a setting of several bots after one yes at the end, except one the person changed meanwhile", async () => {
   const mira = await asksFirst("Mira"), nils = await asksFirst("Nils"), olga = await asksFirst("Olga");
+  for (const bot of [nils, olga]) await setBrowser(bot, false);
   const { ok, text } = await script(mira, `
-    for (const id of ${JSON.stringify([nils.id, olga.id])}) await tako("tako_action", { action: "bot.set-approval-mode", input: { id, approvalMode: "auto" } });`);
+    for (const id of ${JSON.stringify([nils.id, olga.id])}) await tako("tako_action", { action: "bot.set-browser", input: { id, browser: true } });`);
   expect(ok, text).toBe(true);
-  expect(await modeOf(nils)).toBe("ask");
+  expect(await browserOf(nils)).toBe(false);
   expect((await lists(mira))[0]!.title).toBe("Make 2 changes?");
-  expect((await api(`/api/bots/${olga.id}`, { method: "PATCH", body: { approvalMode: "full" } })).status).toBe(200);
+  await setBrowser(olga, true);
   await answerOnlyCard(mira, "allow");
   await expect.poll(() => outcomes(mira), { timeout: 30_000 }).toEqual(["done", expect.stringContaining("changed while the card waited")]);
-  expect([await modeOf(nils), await modeOf(olga)]).toEqual(["auto", "full"]);
+  expect(await browserOf(nils)).toBe(true);
 }, 90_000);
 
 it("starts a background job after one yes, and goes on with the script", async () => {
@@ -308,7 +313,6 @@ it("deletes nothing and asks nothing when the script fails after its deletes", a
 
 it("deletes at once where the bot has full access", async () => {
   const finn = await create("Finn"), olds = [await create("Old Four")];
-  expect((await api(`/api/bots/${finn.id}`, { method: "PATCH", body: { approvalMode: "full" } })).status).toBe(200);
   const { ok, text } = await script(finn, DELETE(olds));
   expect(ok, text).toBe(true);
   expect(await lists(finn)).toEqual([]);

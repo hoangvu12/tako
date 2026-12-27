@@ -12,7 +12,7 @@ import { PASS } from "./table.ts";
 const person: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
 
 function setup(options: { canSetUp?: boolean; sendFails?: Error; hold?: Promise<void> } = {}) {
-  const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }), undefined, undefined, "en");
+  const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }), undefined, "en");
   const bot = store.createBot({ name: "Ava" });
   const sent: string[] = [];
   // As the messages route does: the person's line is stored, then its turn reads it as setup or as typed.

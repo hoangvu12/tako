@@ -1,16 +1,18 @@
 # Purchases and email review
 
 A purchase (an order, a booking, a subscription, a payment, money sent) waits on a
-**Confirm purchase** card with its order summary, whether the bot buys through a
-connected app, its browser or a computer. At Full access the browser and the
-computer press Pay without asking. An app call that buys is refused until the
-person confirmed a `confirm_purchase` summary in that conversation, which lets
-one such call through. Below Full access an email a bot sends through Gmail,
-Outlook or a mailbox connected by address and password shows as a **Send this
-email?** card with its recipients, subject and whole text, which the person can
-edit before **Send email**; on Auto the second AI may let it through when a Never
-ask rule covers it or the person gave the exact words and who gets them. At Full
-access it goes out.
+**Confirm purchase** card with its order summary in Auto and Supervised, whether
+the bot buys through a connected app, its browser or a computer: an app call that
+buys is refused until the person confirmed a `confirm_purchase` summary in that
+conversation, which lets one such call through. At Full access nothing asks: the
+browser and the computer press Pay, an app call that buys runs, and
+`confirm_purchase` confirms at once with no card. A Read-only bot is refused in
+words. In Auto and Supervised an email a bot sends through Gmail, Outlook or a
+mailbox connected by address and password shows as a **Send this email?** card
+with its recipients, subject and whole text, which the person can edit before
+**Send email**; on Auto the second AI may let it through when a Never ask rule
+covers it or the person gave the exact words and who gets them. At Full access
+it goes out.
 
 ## Run
 
@@ -54,13 +56,15 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
 - `apps/server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
   one step only after the person's tap; Cancel leaves the browser refusing;
   "buy without asking" stands only on a quote of the person's own latest
-  message, and still posts the card as a record.
+  message, and still posts the card as a record; at Full access it confirms
+  with no card, at Supervised it waits on the card, and a Read-only bot is
+  refused in words.
 - `apps/server/outbound-hold.test.ts`: an app tool that buys is refused, with no card,
-  until the person confirmed an order summary in that conversation, at Full
-  access and when the second AI would allow it; one confirmation (or a recorded "without
+  until the person confirmed an order summary in that conversation, also when
+  the second AI would allow it, and runs at once at Full access; one confirmation (or a recorded "without
   asking" one) lets exactly one such call through within ten minutes, a
   cancelled one none; an email from the person's own mailbox waits on the same
-  review card below Full access, named by its address, and goes out as edited;
+  review card in Auto and Supervised, named by its address, and goes out as edited;
   at Full access an email and a 26th send in a row go out with no card.
 - `apps/web/src/components/ReviewCards.dom.test.ts`: the cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same

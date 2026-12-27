@@ -19,7 +19,7 @@ it("applies independent creation templates through the real isolated HTTP routes
     const offSkill = { ...skill, name: "off-skill", enabled: false, text: skill.text.replace("fixture-skill", "off-skill") };
     const defaults = {
       profile: { name: "", title: "Template", description: "Description", soul: "Standing instructions",
-        notifications: false, computer: "off", approvalMode: "ask", mascotExpression: null },
+        notifications: false, computer: "off", mascotExpression: null },
       memory: { "MEMORY.md": "Synthetic default memory" }, skills: [skill, offSkill],
       routines: [{ name: "Review", prompt: "Review status", enabled: false,
         schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
@@ -48,7 +48,6 @@ it("applies independent creation templates through the real isolated HTTP routes
     await api("POST", "/api/bots", { useDefaults: "false" }, 400);
     await api("POST", "/api/bots", { name: 42 }, 400);
     await api("POST", "/api/bots", { settings: null }, 400);
-    await api("POST", "/api/bots", { settings: { approvalMode: "unknown" } }, 400);
     const blank = (await api("POST", "/api/bots", { name: "", section: null }, 201)).bot;
     expect(blank.name).not.toBe("");
     expect(blank.section ?? "").toBe("");
@@ -60,13 +59,6 @@ it("applies independent creation templates through the real isolated HTTP routes
     await api("PATCH", "/api/config", { browserProfiles: [] });
     expect((await api("GET", "/api/bot-defaults")).defaults.profile.browserProfile).toBeUndefined();
     expect((await api("POST", "/api/bots", { name: "After profile removal" }, 201)).bot.browserProfile).toBeUndefined();
-    await api("PATCH", "/api/config", { newBotDefaults: { profile: { approvalMode: "full" } } });
-    expect((await api("POST", "/api/bots", {}, 201)).bot.approvalMode).toBe("full");
-    await api("PATCH", "/api/config", { newBotDefaults: { profile: { approvalMode: "custom" } } });
-    const count = (await api("GET", "/api/bots")).bots.length;
-    await api("POST", "/api/bots", {}, 403);
-    expect((await api("GET", "/api/bots")).bots).toHaveLength(count);
-    expect((await api("POST", "/api/bots", { settings: { approvalMode: "ask" } }, 201)).bot.approvalMode).toBe("ask");
     const chosen = { color: "plum", look: "moustache", takoBody: "tall" };
     await api("PATCH", "/api/config", { newBotDefaults: { profile: chosen } });
     expect((await api("GET", "/api/bot-defaults")).defaults.profile).toEqual(chosen);

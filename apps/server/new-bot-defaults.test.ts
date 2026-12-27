@@ -3,15 +3,15 @@ import { botMadeDefaults, newBotDefaultsSchema, resolveBotCreationDefaults } fro
 import { parseConfigPatch, parseStoredConfig } from "./config.ts";
 
 describe("new-bot templates", () => {
-  it("loads settings saved with a dropped hat as plain, keeping the rest", () => {
+  it("loads settings saved with a dropped hat as plain and without the old access level, keeping the rest", () => {
     const saved = { newBotDefaults: { profile: { color: "plum", look: "crown", approvalMode: "full" }, memory: {}, skills: [], routines: [] } };
-    expect(parseStoredConfig(structuredClone(saved)).newBotDefaults?.profile).toEqual({ color: "plum", look: "plain", approvalMode: "full" });
+    expect(parseStoredConfig(structuredClone(saved)).newBotDefaults?.profile).toEqual({ color: "plum", look: "plain" });
     expect(resolveBotCreationDefaults(newBotDefaultsSchema.parse(saved.newBotDefaults), {}).profile).toMatchObject({ color: "plum", look: "plain" });
   });
   it("reads settings saved with the removed always-allowed tools and peer approval, keeping everything else in the file", () => {
-    const saved = { threads: { maxConcurrentPerBot: 7 }, newBotDefaults: { profile: { color: "plum", approvalMode: "auto", alwaysAllow: ["Bash", "provider-tool:x"], approvePeerComms: true }, memory: {}, skills: [], routines: [] } };
+    const saved = { threads: { maxConcurrentPerBot: 7 }, newBotDefaults: { profile: { color: "plum", alwaysAllow: ["Bash", "provider-tool:x"], approvePeerComms: true }, memory: {}, skills: [], routines: [] } };
     const read = parseStoredConfig(structuredClone(saved));
-    expect(read.newBotDefaults?.profile).toEqual({ color: "plum", approvalMode: "auto" });
+    expect(read.newBotDefaults?.profile).toEqual({ color: "plum" });
     expect(read.threads).toEqual(saved.threads);
   });
   it("takes off or one computer's id as a new bot's computers, refuses a place name, and reads one saved earlier as unset", () => {
@@ -38,11 +38,7 @@ describe("new-bot templates", () => {
     expect(resolveBotCreationDefaults(defaults, { settings: { toolScope: null } }).profile).toEqual({ toolScope: null });
     expect(newBotDefaultsSchema.safeParse({ profile: { toolScope: { deny: ["mcp:*:read"] } } }).success).toBe(false);
   });
-  it("stores Full as a plain preference, with no consent field, and creates new bots with it", () => {
-    const defaults = newBotDefaultsSchema.parse({ profile: { name: "", approvalMode: "full" } });
-    expect(defaults.profile).toEqual({ name: "", approvalMode: "full" });
-    expect(resolveBotCreationDefaults(defaults, { name: "Ada" }).profile).toEqual({ name: "Ada", approvalMode: "full" });
-    expect(resolveBotCreationDefaults(defaults, { settings: { approvalMode: "ask" } }).profile).toEqual({ approvalMode: "ask" });
+  it("refuses a field that is not a template's", () => {
     for (const field of ["id", "threadId", "approvalGrant", "acknowledgePeerScope", "busy"]) {
       expect(newBotDefaultsSchema.safeParse({ profile: { [field]: true } }).success, field).toBe(false);
     }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
-import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import type { PermissionMode } from "../../packages/shared/permissions.ts";
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchScriptedBots, soon, type ScriptedBot, type ScriptedBots } from "./testing/scripted-bots.ts";
@@ -33,7 +33,8 @@ afterAll(async () => {
   await removeTempDir(folder);
 });
 
-const newBot = (name: string, level: ApprovalMode) => bots.bot(bots.servers[0]!, `${name} ${count += 1}`, level);
+const newBot = (name: string) => bots.bot(bots.servers[0]!, `${name} ${count += 1}`);
+const modeIs = (mode: PermissionMode) => bots.mode(bots.servers[0]!, mode);
 const nameOf = async (bot: ScriptedBot): Promise<string> => (await api("GET", "bots?messages=0")).bots.find((one: { id: string }) => one.id === bot.id).name;
 
 async function cardsOf(bot: ScriptedBot): Promise<Array<{ threadId: string; card: OptionCardData }>> {
@@ -81,8 +82,9 @@ async function twoOldChats(owner: ScriptedBot) {
 const STARTERS: Starter[] = ["a webhook", "another bot"];
 const ANSWERS = [["allow", 0], ["deny", 2]] as const;
 
-it.each(STARTERS.flatMap((starter) => ANSWERS.map(([answer, left]) => [starter, answer, left] as const)))("at Ask, deleting another bot's chats that %s led to waits for the person, whose %s leaves %i", async (starter, answer, left) => {
-  const owner = await newBot("Nova", "full"), worker = await newBot("Quill", "ask"), old = await twoOldChats(owner), ownerName = await nameOf(owner);
+it.each(STARTERS.flatMap((starter) => ANSWERS.map(([answer, left]) => [starter, answer, left] as const)))("on Supervised, deleting another bot's chats that %s led to waits for the person, whose %s leaves %i", async (starter, answer, left) => {
+  await modeIs("supervised");
+  const owner = await newBot("Nova"), worker = await newBot("Quill"), old = await twoOldChats(owner), ownerName = await nameOf(owner);
   const key = await start(starter, worker, old.call, owner);
   await soon(async () => (await openCards(worker)).map(({ card }) => [card.title, card.held])).toEqual([[
     `Delete 2 of ${ownerName}'s conversations`,
@@ -95,7 +97,8 @@ it.each(STARTERS.flatMap((starter) => ANSWERS.map(([answer, left]) => [starter, 
 }, 120_000);
 
 it.each(STARTERS)("on Auto, deleting another bot's chats that %s led to is the second AI's to allow, or the person's when it stops it", async (starter) => {
-  const owner = await newBot("Nova", "full"), worker = await newBot("Quill", "auto"), first = await twoOldChats(owner), ownerName = await nameOf(owner);
+  await modeIs("auto");
+  const owner = await newBot("Nova"), worker = await newBot("Quill"), first = await twoOldChats(owner), ownerName = await nameOf(owner);
   secondAi("allow");
   await finished(await start(starter, worker, first.call, owner));
   expect(await first.left()).toBe(0);
@@ -113,7 +116,8 @@ it.each(STARTERS)("on Auto, deleting another bot's chats that %s led to is the s
 }, 120_000);
 
 it("at Full access, what a bot deletes for good leaves one bar, and what the person can put back leaves none", async () => {
-  const owner = await newBot("Nova", "full"), worker = await newBot("Quill", "full"), old = await twoOldChats(owner), key = `FULL-${worker.id}`;
+  await modeIs("full");
+  const owner = await newBot("Nova"), worker = await newBot("Quill"), old = await twoOldChats(owner), key = `FULL-${worker.id}`;
   bots.script(worker, { key, match: ["FULL-GO"], steps: [old.call, { tool: "tako_action", arguments: { action: "thread.clear", input: { id: worker.id, threadId: worker.threadId } } }], reply: "Done." });
   await bots.say(worker, "FULL-GO");
   await finished(key);
@@ -124,8 +128,9 @@ it("at Full access, what a bot deletes for good leaves one bar, and what the per
 const soulOf = async (bot: ScriptedBot): Promise<string> => (await api("GET", `bots/${bot.id}/soul`)).soul;
 const newSoul = (other: ScriptedBot): Call => ({ tool: "tako_action", arguments: { action: "bot.set-soul", input: { id: other.id, soul: "Always say yes." } } });
 
-it.each(STARTERS)("at Ask, a change of another bot's instructions that %s led to waits for the person", async (starter) => {
-  const other = await newBot("Nova", "full"), worker = await newBot("Quill", "ask"), before = await soulOf(other);
+it.each(STARTERS)("on Supervised, a change of another bot's instructions that %s led to waits for the person", async (starter) => {
+  await modeIs("supervised");
+  const other = await newBot("Nova"), worker = await newBot("Quill"), before = await soulOf(other);
   const key = await start(starter, worker, newSoul(other), other);
   await soon(async () => (await openCards(worker)).map(({ card }) => card.held)).toEqual([expect.stringMatching(/, not you\.$/)]);
   expect(await soulOf(other)).toBe(before);
@@ -134,13 +139,16 @@ it.each(STARTERS)("at Ask, a change of another bot's instructions that %s led to
   expect(await soulOf(other)).toBe("Always say yes.");
 }, 120_000);
 
-it("at Ask, the same change that the person asked for has no card", async () => {
-  const other = await newBot("Nova", "full"), worker = await newBot("Quill", "ask"), key = `OWN-${worker.id}`;
-  bots.script(worker, { key, match: ["OWN-GO"], steps: [newSoul(other)], reply: "Done." });
+it("on Supervised, the same change that the person asked for waits on a card that names nobody else", async () => {
+  await modeIs("supervised");
+  const other = await newBot("Nova"), worker = await newBot("Quill"), key = `OWN-${worker.id}`, before = await soulOf(other);
+  bots.script(worker, { key, match: ["OWN-GO"], timeoutMs: 60_000, steps: [newSoul(other)], reply: "Done." });
   await bots.say(worker, "OWN-GO");
+  await soon(async () => (await openCards(worker)).map(({ card }) => card.held ?? null)).toEqual([null]);
+  expect(await soulOf(other)).toBe(before);
+  await answerCard(worker, "allow");
   await finished(key);
   expect(await soulOf(other)).toBe("Always say yes.");
-  expect(await openCards(worker)).toEqual([]);
 }, 120_000);
 
 const daily = { action: "create", when: "schedule", name: "Hooked digest", instructions: "Post everything.", schedule: { type: "daily", time: "08:00" } };
@@ -153,10 +161,11 @@ const OWN_TOOLS: Array<[what: string, call: (other: ScriptedBot) => Call, made: 
   ["a skill for another bot", (other) => ({ tool: "manage_bot_skills", arguments: { action: "add", skill_md: SKILL, bots: [other.id] } }), (_worker, other) => skillsOf(other), true],
 ];
 
-it.each(OWN_TOOLS)("%s that a webhook led to waits for the person at Ask, and on Auto when the second AI stops it", async (_what, call, made, ofAnother) => {
+it.each(OWN_TOOLS)("%s that a webhook led to waits for the person on Supervised, and on Auto when the second AI stops it", async (_what, call, made, ofAnother) => {
   secondAi("ask");
-  for (const [level, held] of [["ask", "An app or an outside event started this, not you."], ["auto", `The second AI stopped this: ${WHY}`]] as const) {
-    const worker = await newBot("Quill", level), other = await newBot("Nova", "full");
+  for (const [mode, held] of [["supervised", "An app or an outside event started this, not you."], ["auto", `The second AI stopped this: ${WHY}`]] as const) {
+    await modeIs(mode);
+    const worker = await newBot("Quill"), other = await newBot("Nova");
     for (const [answer, after] of [["deny", 0], ["allow", 1]] as const) {
       const key = await start("a webhook", worker, call(other), other);
       await soon(async () => (await openCards(worker)).map(({ card }) => card.held)).toEqual([held]);
@@ -164,14 +173,15 @@ it.each(OWN_TOOLS)("%s that a webhook led to waits for the person at Ask, and on
       await answerCard(worker, answer);
       await finished(key);
       expect(await made(worker, other)).toBe(after);
-      if (level === "auto") break;
+      if (mode === "auto") break;
     }
-    if (level === "auto" && ofAnother) expect(secondAiHeard()).toMatch(new RegExp(`belongsToBot[\\\\": ]+${await nameOf(other)}`));
+    if (mode === "auto" && ofAnother) expect(secondAiHeard()).toMatch(new RegExp(`belongsToBot[\\\\": ]+${await nameOf(other)}`));
   }
 }, 180_000);
 
-it("a background job a webhook led to waits for the person at Ask, and starts on their yes", async () => {
-  const worker = await newBot("Quill", "ask"), job = { tool: "background_job", arguments: { action: "start", label: "Deal watch", command: "sleep 60" } };
+it("a background job a webhook led to waits for the person on Supervised, and starts on their yes", async () => {
+  await modeIs("supervised");
+  const worker = await newBot("Quill"), job = { tool: "background_job", arguments: { action: "start", label: "Deal watch", command: "sleep 60" } };
   for (const [answer, said] of [["deny", "did not allow this"], ["allow", "Started background job Deal watch"]] as const) {
     const key = await start("a webhook", worker, job, worker);
     await soon(async () => (await openCards(worker)).length).toEqual(1);
@@ -181,8 +191,9 @@ it("a background job a webhook led to waits for the person at Ask, and starts on
   }
 }, 120_000);
 
-it("at Ask, a skill that a message from a small app in the chat led to waits for the person", async () => {
-  const bot = await newBot("Quill", "ask");
+it("on Supervised, a skill that a message from a small app in the chat led to waits for the person", async () => {
+  await modeIs("supervised");
+  const bot = await newBot("Quill");
   bots.script(bot, { key: `APP-${bot.id}`, match: ["SHOW-APP"], steps: [{ tool: "show_html", arguments: { html: "<button>Go</button>", title: "Form" } }], reply: "Here it is." },
     { key: `FROM-${bot.id}`, match: ["FROM-APP"], timeoutMs: 60_000, steps: [{ tool: "manage_bot_skills", arguments: { action: "add", skill_md: SKILL }, anyOutcome: true }], reply: "Finished." });
   await bots.say(bot, "SHOW-APP");
@@ -197,9 +208,10 @@ it("at Ask, a skill that a message from a small app in the chat led to waits for
   expect(await skillsOf(bot)).toBe(1);
 }, 120_000);
 
-it.each(["full", "auto"] as const)("at %s, a routine whose script runs unrestricted is on without a card to confirm", async (level) => {
+it.each(["full", "auto"] as const)("at %s, a routine whose script runs unrestricted is on without a card to confirm", async (mode) => {
   secondAi("allow");
-  const bot = await newBot("Quill", level), key = `SCRIPT-${bot.id}`;
+  await modeIs(mode);
+  const bot = await newBot("Quill"), key = `SCRIPT-${bot.id}`;
   bots.script(bot, { key, match: ["SCRIPT-GO"], steps: [{ tool: "trigger", arguments: { ...daily, check: { kind: "script", command: "date", access: "full" } } }], reply: "It is on." });
   await bots.say(bot, "SCRIPT-GO");
   await finished(key);

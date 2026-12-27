@@ -45,7 +45,7 @@ one **Test bots** section: Nova (research), Quill (copy), Rivet (engineer), Tall
 - **Routines**: six, all off, with past runs in the log. **Webhooks**: Storefront CI failed, Payment received, New
   support email (a "post" webhook: it writes into Echo's chat with no AI turn).
 
-Every test bot is on **Ask me first**, and its instructions say its history is sample data.
+Every test bot's instructions say its history is sample data.
 
 ## Test bots in your own app
 
@@ -55,7 +55,7 @@ pnpm test-bots --remove   # delete only what it added
 pnpm test-bots --url http://127.0.0.1:PORT   # another server on this computer
 ```
 
-It uses only the server's HTTP API while it runs (a team backup import, then section, approval level, skills,
+It uses only the server's HTTP API while it runs (a team backup import, then section, skills,
 routines, webhooks, reactions and unread marks) and never changes, renames or deletes anything it did not create. It
 records what it created, by id, in `~/.tako-test-bots/manifest-<workspace id>.json`; `--remove` deletes exactly
 those, keeps a test bot you moved out of **Test bots**, and deletes the section only when nothing else is in it.

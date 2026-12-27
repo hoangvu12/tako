@@ -34,13 +34,13 @@ const REPORT = {
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => { for (const step of cleanup.splice(0).reverse()) await step(); });
 
-function setup(options: { servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; approval?: "ask" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean } = {}) {
+function setup(options: { servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; mode?: "supervised" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean } = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "tako-chat-apps-mcp-"));
   cleanup.push(() => removeTempDir(dataDir));
   const threads = new Map<string, Message[]>();
   const rows = (threadId: string) => threads.get(threadId) ?? threads.set(threadId, []).get(threadId)!;
   let next = 1;
-  const bot = { id: "bot-scout", name: "Scout", color: "blue", threadId: THREAD, approvalMode: options.approval ?? "ask", ...(options.scope ? { toolScope: options.scope } : {}) } as unknown as BotRecord;
+  const bot = { id: "bot-scout", name: "Scout", color: "blue", threadId: THREAD, ...(options.scope ? { toolScope: options.scope } : {}) } as unknown as BotRecord;
   const store: ChatAppsMcpStore = {
     bot: (id: string) => (id === bot.id ? bot : undefined),
     botByThread: (threadId: string) => (threadId === THREAD ? bot : undefined),
@@ -63,7 +63,7 @@ function setup(options: { servers?: Record<string, Record<string, unknown>>; sco
   const apps: ChatApps = createChatApps({ store: store as never, dataDir, sweeps: false, references: () => [] });
   const lines: string[] = [];
   const mcp: ChatAppsMcp = createChatAppsMcp({
-    store, apps,
+    store, apps, mode: () => options.mode ?? "supervised",
     storedServers: () => servers,
     mountedServers: () => Object.fromEntries(Object.entries(servers).filter(([, server]) => server.enabled !== false).map(([name, server]) => {
       const { enabled: _enabled, apps: _apps, ...spec } = server;
@@ -167,7 +167,7 @@ describe("access", () => {
 });
 
 describe("rpc", () => {
-  it("runs read-only and app-only tools at any level, and declines the rest outside Full access with no card (rule 15)", async () => {
+  it("runs read-only and app-only tools in any mode, and declines the rest outside Full access with no card (rule 15)", async () => {
     const { record, rpc, lines } = setup();
     await record();
     expect(await rpc("m1", "tools/call", { name: "show_board", arguments: { cards: 5 } })).toEqual({
@@ -189,7 +189,7 @@ describe("rpc", () => {
   }, 30_000);
 
   it("runs a write in Full access without asking", async () => {
-    const { record, rpc } = setup({ approval: "full" });
+    const { record, rpc } = setup({ mode: "full" });
     await record();
     expect(await rpc("m1", "tools/call", { name: "paint_board", arguments: { color: "blue" } })).toMatchObject({ status: 200, body: { content: [{ type: "text", text: "Painted blue" }] } });
     expect(await rpc("m1", "tools/call", { name: "wipe_board", arguments: {} })).toMatchObject({ status: 200 });

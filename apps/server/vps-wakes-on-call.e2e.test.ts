@@ -77,7 +77,7 @@ beforeAll(async () => {
       PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui,
-      TAKO_TEST_VPS_STATE: vpsStateFile,
+      TAKO_TEST_VPS_STATE: vpsStateFile, TAKO_DEFAULT_PERMISSION_MODE: "full",
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});

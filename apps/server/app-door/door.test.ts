@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
 import type { AppRun, AppRunResult } from "../app-actions/contract.ts";
@@ -29,7 +29,7 @@ afterEach(async () => {
   }
 });
 
-interface Card { id: string; requestId: string; held?: string; autoApplied?: true; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string } }
+interface Card { id: string; requestId: string; held?: string; autoApplied?: boolean; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string } }
 interface Setup {
   bot?: Partial<DoorBot>;
   accounts?: ConnectedAccount[];
@@ -40,16 +40,17 @@ interface Setup {
   unattended?: { mayDraft(threadId: string, to: string | undefined): boolean; drafted?(threadId: string): void };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   person?: (card: Card) => "allow" | "deny" | { text: string } | null;
-  level?: ApprovalMode;
+  level?: "auto" | "read-only";
   secondAi?: () => { decision: "allow" | "ask"; why: string } | Promise<never>;
 }
 
 const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
-function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, language, unattended, answer, person = () => "allow", level = "ask", secondAi }: Setup = {}) {
+function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, language, unattended, answer, person = () => "allow", level, secondAi }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
   dirs.push(dataDir);
-  const state = { bot: { id: "b1", name: "Scout", color: "green", ...given } as DoorBot, full, active: true };
+  const mode: TurnMode = full ? "full" : level ?? "supervised";
+  const state = { bot: { id: "b1", name: "Scout", color: "green", ...given } as DoorBot, active: true };
   const apps = appsForTests(answer), home = accountsForTests(connected);
   const checks: number[] = [], cards: Card[] = [], waiting: unknown[] = [], decisions: Omit<DecisionRow, "at">[] = [];
   const rows: { id: string; card: Card & { answered?: string } }[] = [];
@@ -80,10 +81,10 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), language: () => language, log: decide, limitMs: 200,
   });
   const door = createAppDoor({
-    decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, level }, step),
-    declinedStep: (_bot, threadId, step) => permissions.declined({ threadId, level }, step),
+    decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
+    declinedStep: (_bot, threadId, step) => permissions.declined({ threadId, mode }, step),
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
-    fullAccess: () => state.full, testRun: () => testRun, unattended: fence, hold,
+    mode: () => mode, testRun: () => testRun, unattended: fence, hold,
     askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language }), decide,
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });
@@ -96,6 +97,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
 }
 
 const says = (decision: "allow" | "ask", why: string) => () => ({ decision, why });
+const CHECKED = { level: "auto" as const, secondAi: says("allow", "Fine.") };
 const text = (answer: DoorAnswer) => answer.ok ? "" : answer.text;
 const questions = (cards: Card[]) => cards.filter((card) => !card.autoApplied);
 const RAW_GET = { method: "GET", path: "/v1/things" }, RAW_POST = { method: "POST", path: "/v1/things" };
@@ -228,6 +230,24 @@ describe("a bot on Auto", () => {
   });
 });
 
+describe("a Read-only bot", () => {
+  it("is refused a delete, a change and a mail in a script at once, with nothing left to approve at the end", async () => {
+    const { door, turn, cards, ran, waiting } = world({ level: "read-only" });
+    const heldForTheEnd: unknown[] = [];
+    const script = { heldForTheEnd, hasAnswerFor: () => false, whileCardIsOpen: <T>(work: Promise<T>) => work, askOnce: (_key: unknown, ask: () => unknown) => ask(), words: "the script" };
+    const inScript = { ...turn, script } as never;
+    for (const wanted of [
+      { app: "notes", action: "delete_note", input: { id: "n1" } },
+      { app: "notes", action: "addNote", input: { title: "Launch plan" } },
+      { app: "gmail", action: "gmail_send_email", input: { to: "a@example.com", subject: "Hi", body: "Hello" } },
+    ]) expect(text(await door.run(inScript, wanted))).toContain("this bot is set to Read-only");
+    expect(heldForTheEnd).toEqual([]);
+    expect(cards).toEqual([]);
+    expect(waiting).toEqual([]);
+    expect(ran()).toEqual([]);
+  });
+});
+
 describe("what waits for the person", () => {
   it("below Full access a change and a delete wait, a read does not", async () => {
     const { call, cards, ran } = world();
@@ -265,20 +285,20 @@ describe("what waits for the person", () => {
     expect(refused.rows[0]!.card).toMatchObject({ sendResult: { state: "failed" } });
   });
 
-  it("at Full access a change runs, a delete leaves an answered record of itself in the chat, and a raw call that isn't a read still asks", async () => {
+  it("at Full access a change runs, a delete leaves an answered record of itself in the chat, and a raw call runs unasked too", async () => {
     const { call, cards, ran } = world({ full: true, person: () => "deny" });
     expect(await call("notes", "addNote")).toMatchObject({ ok: true });
     expect(await call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
     expect(cards).toEqual([]);
     expect(await call("notes", "delete_note", { id: "n1" })).toMatchObject({ ok: true });
     expect(cards.splice(0)).toEqual([expect.objectContaining({ tool: "notes/delete_note", actionKind: "app-delete", appAction: expect.objectContaining({ app: "Notes" }), subtitle: expect.stringContaining("n1"), options: [], answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]);
-    expect(await call("notes", "custom_api_call", RAW_POST)).toMatchObject({ ok: false });
-    expect(await call("notes", "custom_api_call", { path: "/v1/things" })).toMatchObject({ ok: false });
-    expect(cards.map((card) => card.appAction)).toEqual([{ app: "Notes", action: "Make a change", target: "/v1/things" }, expect.objectContaining({ app: "Notes" })]);
-    expect(ran()).toEqual(["notes/addNote", "notes/custom_api_call", "notes/delete_note"]);
+    expect(await call("notes", "custom_api_call", RAW_POST)).toMatchObject({ ok: true });
+    expect(await call("notes", "custom_api_call", { path: "/v1/things" })).toMatchObject({ ok: true });
+    expect(cards.filter((card) => !card.autoApplied)).toEqual([]);
+    expect(ran()).toEqual(["notes/addNote", "notes/custom_api_call", "notes/delete_note", "notes/custom_api_call", "notes/custom_api_call"]);
   });
 
-  it("a raw GET asks below Full access; one that sends asks as a send there and goes at Full access", async () => {
+  it("a raw GET asks below Full access; one that sends asks as a send there, and at Full access every raw call goes", async () => {
     const asks = world({ person: () => "deny" });
     expect(await asks.call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: false });
     expect(asks.cards).toHaveLength(1);
@@ -296,8 +316,8 @@ describe("what waits for the person", () => {
     for (const path of ["/v1/posts/7/comments", "/v3/senders", "/v1/things?q=send+message"]) expect(await reads.call("notes", "custom_api_call", { method: "GET", path }), path).toMatchObject({ ok: true });
     expect(reads.cards).toEqual([]);
     const changes = world({ full: true, person: () => "deny" });
-    expect(await changes.call("slack", "custom_api_call", { method: "POST", path: "/chat.postMessage" })).toMatchObject({ ok: false });
-    expect(changes.cards.map((card) => card.appAction?.action)).toEqual(["Make a change"]);
+    expect(await changes.call("slack", "custom_api_call", { method: "POST", path: "/chat.postMessage" })).toMatchObject({ ok: true });
+    expect(questions(changes.cards)).toEqual([]);
   });
 
   it("a mail waits as a draft below Full access and goes out at Full access", async () => {
@@ -373,11 +393,14 @@ describe("what waits for the person", () => {
     expect(cards.map((card) => card.title === "Send on your behalf?")).toEqual([true, false]);
   });
 
-  it("a purchase needs its confirmed summary at every level, and a yes to something else is not one", async () => {
-    const { call, hold, state, cards, ran } = world({ full: true });
+  it("below Full access a purchase needs its confirmed summary, and a yes to something else is not one; at Full access it runs", async () => {
+    const full = world({ full: true });
+    expect(await full.call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
+    expect(full.ran()).toEqual(["shop/create_payment"]);
+    const { call, hold, state, cards, ran } = world(CHECKED);
     expect(text(await call("shop", "create_payment", { amount: 5 }))).toBe(APP_PURCHASE_REFUSAL);
     expect(cards).toEqual([]);
-    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, active: () => true });
+    await hold.confirmPurchase({ bot: state.bot, threadId: "t1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: false });
     expect(ran()).toEqual(["shop/create_payment"]);

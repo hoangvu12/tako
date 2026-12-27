@@ -4,7 +4,6 @@ import { basename, dirname, join, posix, resolve } from "node:path";
 
 import { stringify as stringifyYaml } from "yaml";
 
-import { approvalModeFor } from "../../../packages/shared/approval-mode.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { lineDiff } from "../../../packages/shared/line-diff.ts";
 import { mask, redactSecretsInText } from "../../../packages/shared/redact.ts";
@@ -19,7 +18,6 @@ import { everyTool, loadTeamFile, type DesiredBot, type TeamFile } from "./team-
 type Rec = Record<string, any>;
 const enc = encodeURIComponent;
 const key = (name: string | undefined) => (name ?? "").trim().toLowerCase();
-const APPROVAL_LABEL: Record<string, string> = { ask: "Ask", edits: "Accept edits", auto: "Auto", full: "Full access", custom: "Custom" };
 
 export interface ApplyOptions {
   apply: boolean;
@@ -71,12 +69,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
       changes.push(`model ${current.instanceId}/${current.model}${current.effort ? ` (${current.effort})` : ""} → ${instanceId}/${model}${effort ? ` (${effort})` : ""}`);
     }
   }
-  const approval = approvalModeFor(echo);
-  if (desired.approval && approval !== desired.approval) {
-    patch.approvalMode = desired.approval;
-    patch.applyToAllThreads = true;
-    changes.push(`approval ${APPROVAL_LABEL[approval]} → ${APPROVAL_LABEL[desired.approval]}`);
-  }
   const computer = echo.computer ?? "auto";
   if (desired.computer && computer !== desired.computer) {
     patch.computer = desired.computer === "auto" ? null : desired.computer;
@@ -101,7 +93,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
 const describeNew = (bot: DesiredBot) => [
   bot.chief === true ? `Chief of ${bot.team ?? "General"}` : bot.team ? `team ${bot.team}` : "",
   bot.model ? `${bot.model.instanceId}/${bot.model.model}` : "",
-  bot.approval ? APPROVAL_LABEL[bot.approval] : "",
   bot.computer && bot.computer !== "auto" ? `computer ${bot.computer}` : "",
 ].filter(Boolean).join(" · ");
 
@@ -389,9 +380,6 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
       entry.model = `${bot.modelSelection.instanceId}/${bot.modelSelection.model}`;
       if (bot.modelSelection.effort) entry.effort = bot.modelSelection.effort;
     }
-    const approval = approvalModeFor(bot);
-    if (approval === "custom") skipped.push(`${bot.name}: its Custom approval level is set in the desktop app, not in a team file`);
-    else entry.approval = approval;
     if (bot.computer) entry.computer = bot.computer;
     if (bot.cwd) entry.cwd = bot.cwd;
     if (bot.browser === false || bot.browserProfile) entry.browser = { enabled: bot.browser !== false, ...(bot.browserProfile ? { profile: bot.browserProfile } : {}) };

@@ -1066,7 +1066,7 @@ describe("PiDriver turns (fake CLI)", () => {
 
   it("shows what a gated tool call would send on its approval, with secrets masked", async () => {
     await create("confirm");
-    await instance.adapter.sendTurn({ threadId: "t-confirm-detail", text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-confirm-detail", text: "go", approvalMode: "supervised" });
     const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string; summary: string };
     expect(opened.summary).toContain("Allow mail:send?");
     expect(opened.summary).toContain("ana@example.test");
@@ -1086,7 +1086,7 @@ describe("PiDriver turns (fake CLI)", () => {
   ])("asks about Pi's own step %j like any engine's, and passes the answer back", async (step, asked) => {
     const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-step-")), "dump.jsonl");
     await create("confirm", { FAKE_PI_STEP: JSON.stringify(step), FAKE_PI_DUMP: dump });
-    await instance.adapter.sendTurn({ threadId: "t-step", text: "go", approvalMode: "ask", cwd: process.cwd() });
+    await instance.adapter.sendTurn({ threadId: "t-step", text: "go", approvalMode: "supervised", cwd: process.cwd() });
     const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string };
     expect(opened).toMatchObject({ requestType: "permission", input: step.input, ...asked });
     await instance.adapter.respondToRequest("t-step", opened.requestId, { behavior: "allow" });
@@ -1096,7 +1096,7 @@ describe("PiDriver turns (fake CLI)", () => {
   it("takes only the card's yes for a yes: words written back leave the step undone", async () => {
     const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-words-")), "dump.jsonl");
     await create("confirm", { FAKE_PI_STEP: JSON.stringify({ tool: "bash", input: { command: "git push" } }), FAKE_PI_DUMP: dump });
-    await instance.adapter.sendTurn({ threadId: "t-words", text: "go", approvalMode: "ask" });
+    await instance.adapter.sendTurn({ threadId: "t-words", text: "go", approvalMode: "supervised" });
     const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string };
     expect(await instance.adapter.respondToRequest("t-words", opened.requestId, { behavior: "answer", message: "what does it do?" })).toBe("rejected");
     await vi.waitFor(() => expect(dumpRows<{ uiResponse?: unknown }>(dump).find((row) => row.uiResponse)?.uiResponse).toMatchObject({ id: "ask-confirm", cancelled: true }));
@@ -1107,7 +1107,7 @@ describe("PiDriver turns (fake CLI)", () => {
     await create("confirm");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "ask", approvalWaitMs: 30 * 60_000 });
+      await instance.adapter.sendTurn({ threadId: "t-approval-wait", text: "go", approvalMode: "supervised", approvalWaitMs: 30 * 60_000 });
       await recorder.until((e) => e.type === "request.opened");
       await vi.advanceTimersByTimeAsync(29 * 60_000);
       expect(recorder.events.some((e) => e.type === "request.resolved")).toBe(false);

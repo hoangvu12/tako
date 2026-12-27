@@ -15,7 +15,7 @@ turns, and checks the prompt and model delivered to the provider boundary:
   ordinary request disables it, even if no profile card was confirmed.
 - A pinned thread's model change with `updateBotDefault: true` updates that
   thread and the bot default used by future threads. It does not
-  change a selected sibling, other saved model choices, or approval levels.
+  change a selected sibling or other saved model choices.
 - Without that flag, only the selected thread changes. Invalid requests are rejected.
 - Prompts carry the same saved identity and standing rules,
   plus explicit current/shared/sibling file locations. Old files are retained;

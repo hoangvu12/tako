@@ -71,7 +71,6 @@ describe("a moved Bot, through the real package path", () => {
     const bot = app.store.bot(result.bots[0]!.id)!;
     expect(bot).toMatchObject({ name: "Desk", title: "Front desk", composio: false, connectorTools: {} });
     expect(bot.soul).toContain("Answer the door.");
-    expect(bot.approvalMode ?? null).not.toBe("auto");
 
     expect(result.routines).toHaveLength(1);
     expect(app.routines.listRoutines()[0]).toMatchObject({ name: "Desk: Open up", enabled: false, botId: bot.id, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Asia/Tokyo" } });

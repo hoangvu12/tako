@@ -53,15 +53,15 @@ import { codexSideForks, mcpCatalog, type McpCatalog } from "./codex-side-fork.t
 import { augmentedPath } from "../env-path.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
 import { appendNative } from "./native.ts";
-import { answersAlone, permissionLaunchCwd, shellRequest } from "./permission-command.ts";
+import { permissionLaunchCwd, shellRequest } from "./permission-command.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { codexDeveloperInstructions, forgetCodexVolatile, syncCodexInstructions } from "./codex-instructions.ts";
 import { volatileContextNote, withContextNote } from "./prompt-split.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 import { codexAccountEmail, codexHome } from "./codex-identity.ts";
-import { boundedLabel, containsControlCharacter, mcpAppApprovalForm, plainRecord } from "./codex-app-approval.ts";
+import { boundedLabel, mcpAppApprovalForm, plainRecord } from "./codex-app-approval.ts";
 import { archivedNativeCodexThread, CODEX_MISSING_CREDENTIALS, CODEX_SIGN_IN_EXPIRED, codexLimitFacts, codexNotSignedIn, CodexRpcError, codexSignInExpired, codexAccountRefusedModel, codexSignInDead, codexSignInRefused, codexErrorCode, codexPolicyRefusal, codexRequestFailureCode, codexUsageCode, codexUserError, missingNativeCodexThread, type CodexRoute } from "./codex-errors.ts";
 import { codexLoginCheck, codexLoginStatus, enterCodexRenewal, codexSignInIdentity, storedCodexLogin } from "./codex-login.ts";
 import { keyRejected, noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
@@ -72,7 +72,7 @@ import { parseProtocolAskQuestions, questionChoices } from "../../../packages/sh
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { AllowedSteps, answerStepsDuringTurn, CODEX_STEPS_UNASKED, codexStepHook, DENY_TIMEOUT_NOTE } from "./codex-steps.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
-import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { additionalPermissionSummary, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
@@ -152,61 +152,6 @@ function extendShellExclusions(policy: Record<string, unknown>, patterns: readon
     ...Object.entries(table).filter(([pattern]) => !ours.has(pattern.toLowerCase())),
     ...patterns.map(pattern => [pattern, "exclude"]),
   ]) };
-}
-
-function legacyCustomApprovalParams(config: Record<string, unknown>): CodexApprovalParams {
-  const approvalPolicy = effectiveApprovalPolicy(config.approval_policy);
-  const approvalsReviewer = effectiveApprovalsReviewer(config.approvals_reviewer);
-  const sandbox = config.sandbox_mode === "workspace-write" ||
-    config.sandbox_mode === "danger-full-access" ||
-    config.sandbox_mode === "read-only"
-    ? config.sandbox_mode
-    : "read-only";
-  let sandboxPolicy: Record<string, unknown>;
-  if (sandbox === "danger-full-access") sandboxPolicy = { type: "dangerFullAccess" };
-  else if (sandbox === "read-only") sandboxPolicy = { type: "readOnly" };
-  else {
-    const workspace = config.sandbox_workspace_write && typeof config.sandbox_workspace_write === "object"
-      ? config.sandbox_workspace_write as Record<string, unknown>
-      : {};
-    sandboxPolicy = {
-      type: "workspaceWrite",
-      ...(Array.isArray(workspace.writable_roots) ? { writableRoots: workspace.writable_roots } : {}),
-      ...(typeof workspace.network_access === "boolean" ? { networkAccess: workspace.network_access } : {}),
-      ...(typeof workspace.exclude_slash_tmp === "boolean" ? { excludeSlashTmp: workspace.exclude_slash_tmp } : {}),
-      ...(typeof workspace.exclude_tmpdir_env_var === "boolean"
-        ? { excludeTmpdirEnvVar: workspace.exclude_tmpdir_env_var }
-        : {}),
-    };
-  }
-  return {
-    thread: { approvalPolicy, approvalsReviewer, sandbox },
-    turn: { approvalPolicy, approvalsReviewer, sandboxPolicy },
-  };
-}
-
-function configuredPermissionProfile(config: Record<string, unknown>): string | null {
-  if (typeof config.default_permissions !== "string") return null;
-  const profile = config.default_permissions.trim();
-  if (!profile || profile.length > 240 || containsControlCharacter(profile)) return null;
-  return profile;
-}
-
-function customApprovalParams(raw: unknown): CodexApprovalParams {
-  const config = plainRecord(raw) ?? {};
-  const fallback = legacyCustomApprovalParams(config);
-  const permissions = configuredPermissionProfile(config);
-  const approvalPolicy = effectiveApprovalPolicy(config.approval_policy);
-  const approvalsReviewer = effectiveApprovalsReviewer(config.approvals_reviewer);
-  // Codex 0.151 profiles define the sandbox but not the approval policy: reassert both approval
-  // fields so a resumed Full thread cannot keep `never`.
-  return permissions
-    ? {
-        thread: { permissions, approvalPolicy, approvalsReviewer },
-        turn: { permissions, approvalPolicy, approvalsReviewer },
-        fallback,
-      }
-    : fallback;
 }
 
 function permissionProfileUnsupported(error: unknown): boolean {
@@ -426,7 +371,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       let warmRetried = false;
       const stopSignal = new AbortController();
       const { threadId } = turn;
-      const approvalMode: ApprovalMode = turn.approvalMode ?? (config.fullAuto ? "full" : "ask");
+      const approvalMode: TurnMode = turn.approvalMode ?? (config.fullAuto ? "full" : "supervised");
       for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) {
         if ("url" in server) continue;
         const reserved = Object.entries(server.env).find(([key, value]) => !HARNESS_SET_MCP_ENV.has(key) && isReservedMcpEnvEntry(key, value));
@@ -435,7 +380,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
       }
       let autoAcceptPermissions = approvalMode === "full";
-      const stepHook = approvalMode === "full" || approvalMode === "custom" ? null : await codexStepHook();
+      const stepHook = approvalMode === "full" ? null : await codexStepHook();
       const chatgptTurn = ownLogin &&
         decodeCodexSelection(turn.model || models.default).modelProvider === OFFICIAL_CODEX_PROVIDER;
       const route: CodexRoute = plan ? "plan" : chatgptTurn ? "own" : "other";
@@ -893,7 +838,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           (params.additionalPermissions != null || params.networkApprovalContext != null)
         );
         const stepAllowed = !requiresExplicitApproval && allowedSteps.has(params.itemId);
-        if (isPermission && (stepAllowed || (autoAcceptPermissions && answersAlone(shell)))) {
+        if (isPermission && (stepAllowed || autoAcceptPermissions)) {
           return send({
             jsonrpc: "2.0",
             id: msg.id,
@@ -961,7 +906,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const reviewNotice = (status: "warning" | "timedOut" | "denied", action?: any) => {
         if (status === "warning") {
           emit({ ...base(threadId, turnId), type: "runtime.error",
-            message: `Codex automatic review reported a timeout. Check what ran before retrying. Retry stays ${retryMode}. Select Ask for human approval in approval settings.`,
+            message: `Codex automatic review reported a timeout. Check what ran before retrying. Retry stays ${retryMode}. Pick Supervised in Settings to approve each step yourself.`,
           });
           return;
         }
@@ -969,7 +914,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const target = command ? `: "${command.slice(0, 30)}"` : " for the requested action";
         const outcome = status === "timedOut" ? "timed out" : "denied";
         emit({ ...base(threadId, turnId), type: "runtime.error",
-          message: `Codex automatic review ${outcome}${target}. Action did not run. Retry stays ${retryMode}. Select Ask for human approval in approval settings.`,
+          message: `Codex automatic review ${outcome}${target}. Action did not run. Retry stays ${retryMode}. Pick Supervised in Settings to approve each step yourself.`,
         });
       };
       // Each bot's Codex reads auth.json when it starts, possibly while another one rewrites it.
@@ -1403,16 +1348,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           effectiveConfig,
           stableInstructions ?? turn.system ?? "",
         );
-        let approvalParams: CodexApprovalParams;
-        if (approvalMode === "custom") {
-          // Omitting these on a resumed thread would keep the previous named mode.
-          approvalParams = customApprovalParams(effectiveConfig);
-        } else {
-          const cwd = turn.cwd ?? homedir();
-          approvalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
-            dataDir: DATA_DIR, home: homedir(), cwd, botId: turn.botId, threadId,
-          }), effectiveConfig);
-        }
+        let approvalParams: CodexApprovalParams = namedApprovalParams(approvalMode, approvalMode === "full" ? undefined : engineReadScope({
+          dataDir: DATA_DIR, home: homedir(), cwd: turn.cwd ?? homedir(), botId: turn.botId, threadId,
+        }), effectiveConfig);
         const skillsOff = codexSkillsOff(env, turn);
         const stepTrust = await stepHook?.trustConfig(request, turn.cwd ?? homedir());
         const threadConfig = () => ({ config: { ...selectionConfig.config, ...skillsOff, ...approvalParams.config, ...stepTrust } });

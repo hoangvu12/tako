@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-features.ts";
 import { LOOKS_PER_DAY } from "../../../packages/shared/check-in.ts";
+import { PERMISSION_MODES } from "../../../packages/shared/permissions.ts";
 import { SPOKEN_PROGRESS } from "../../../packages/shared/spoken-progress.ts";
 import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
 import { action, type Action } from "./action.ts";
@@ -44,6 +45,8 @@ export const DEVICES: readonly Action[] = [
   action("kept.list", "GET /api/kept-values", "See what other devices had for settings, contacts and mailboxes where a later change won", {}, { kind: "look" }),
   action("kept.use", "POST /api/kept-values/:id/use", "Use another device's earlier version of a setting, contact or mailbox", {}, { kind: "app-upkeep" }),
   action("kept.remove", "DELETE /api/kept-values/:id", "Remove another device's earlier version of a setting, contact or mailbox", {}, { kind: "delete-data", cannotUndo: "Removed another device's earlier version of a setting, contact or mailbox" }),
+  action("permissions.set-mode", "PATCH /api/config", "Choose how much bots ask before they act: Auto, Full access or Supervised", { permissions: z.strictObject({ mode: z.enum(PERMISSION_MODES) }) }, { kind: "permission-choice", personOnly: { place: "permissions" } }),
+  action("permissions.set-checking-model", "PATCH /api/config", "Choose the model that checks bots' steps in Auto", { permissions: z.strictObject({ checkingModel: z.strictObject({ instanceId: z.string(), model: z.string() }).nullable() }) }, { kind: "permission-choice", personOnly: { place: "permissions" } }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { kind: "small-change" }),
   action("config.set-spoken-progress", "PATCH /api/config", "Choose what a call says while a bot works", { spokenProgress: z.enum(SPOKEN_PROGRESS) }, { kind: "small-change" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { kind: "small-change" }),

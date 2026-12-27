@@ -28,7 +28,7 @@ it("holds a message the person declined on a new card at Full access, and never 
   try {
     const bot = (await api("POST", "/api/bots", { name: "Declined message fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).bot;
     const thread = `/api/threads/${bot.threadId}`;
-    const level = (approvalMode: string) => api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { approvalMode });
+    const level = (mode: string) => api("PATCH", "/api/config", { permissions: { mode } });
     const rows = async (): Promise<any[]> => (await api("GET", `${thread}/messages?limit=100`)).messages;
     const delivered = async () => (await rows()).filter((row) => row.inbox?.kind === "message").map((row) => row.text);
     const respond = (requestId: string, behavior: "allow" | "deny") => api("POST", `${thread}/respond`, { requestId, behavior });
@@ -67,7 +67,7 @@ it("holds a message the person declined on a new card at Full access, and never 
       return card;
     };
 
-    await level("ask");
+    await level("supervised");
     const first = await personWrites("Tell me when the deck is ready.");
     await first.engineAsks("deny");
     expect((await first.send()).status).toBe(409);

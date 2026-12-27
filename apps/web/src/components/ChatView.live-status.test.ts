@@ -44,7 +44,7 @@ const busyBot = (messages: Message[], busy = true): Bot => ({
   notifications: true, unread: false, busy, activity: busy ? "working" : "idle", turnStartedAt: busy ? started : undefined, messages,
   modelSelection: { instanceId: "test", model: "profile-default" },
   tasks: [{ threadId: THREAD, title: "Dashboard", createdAt: 1, busy, activity: busy ? "working" : "idle", turnStartedAt: busy ? started : undefined,
-    modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "full" }],
+    modelSelection: { instanceId: "test", model: "thread-model" } }],
 });
 const ask: Message = { id: "ask", role: "user", kind: "text", at: started, text: "Build me a sales dashboard" };
 const intro: Message = { id: "intro", role: "bot", kind: "text", at: started + 5_000, text: "I'll build the dashboard now.", turnId: "t1" };

@@ -214,7 +214,7 @@ machine). Changing keys needs a session with full access.
 ## The team file
 
 A team file says what the workspace should have: teams, bots
-with their standing instructions, models, approval levels and computers,
+with their standing instructions, models and computers,
 skills, and the engines they run on. Write it in YAML or JSON.
 
 ```sh
@@ -275,7 +275,6 @@ bots:                                       # at least one
     soul: TEXT | { file: PATH }             # standing instructions, at most 24,000 bytes
     model: claude/claude-sonnet-5-5         # INSTANCE/MODEL; tako models lists them
     effort: none | low | medium | high | xhigh | max
-    approval: ask | edits | auto | full     # a new bot starts at full; Custom is set in the desktop app
     computer: auto | off | ID               # auto: all computers; ID: only that device or connected computer
     cwd: /work/room                         # a full path that exists on the server
     browser: true | false | { enabled: true, profile: guest }
@@ -334,7 +333,6 @@ engines:
 defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
-  approval: full                             # nobody is there to answer a permission card
   computer: auto                             # its built-in browser needs a bot that may use a computer
   browser: { enabled: true, profile: guest } # a fresh temporary profile per bot
   cwd: /work/visitors                        # where screenshots go (create it first)

@@ -214,7 +214,8 @@ choose a subset; switching them all off means none. **Use every enabled server**
 restores the default, including future additions. Stop all of that bot’s running
 turns before changing this selection; the next turn gets the
 new list. The list does not filter project-local `.mcp.json` files and is not a
-shell sandbox. Individual tool approvals depend on the engine and approval mode.
+shell sandbox. Individual tool approvals depend on the engine and the mode on
+Settings › Permissions.
 
 ### A bot's own servers, and servers that don't start
 
@@ -255,7 +256,7 @@ on a bot's turn, like the Test button gives it; command servers keep eight.
 
 Known limits:
 
-- **Codex with a ChatGPT plan, on Decide for me, has every call checked.**
+- **Codex with a ChatGPT plan, on Auto, has every call checked.**
   Codex lets a server's read-only tools run without asking, but here every
   tool runs through the one tool that runs them all, which cannot carry each
   tool's own read-only hint. Each Whop call goes to the second AI.
@@ -336,7 +337,7 @@ plugins, permission rules and env, the sign-in names included. So a command you
 allowed there runs unasked, also when the bot asks first, and a gateway or key you
 set there is used by every Claude account in Tako.
 
-Tako's own settings win where both set the same one: the bot's approval level, the
+Tako's own settings win where both set the same one: the mode on Settings › Permissions, the
 model picked for it, and the env names Tako sets for the turn. A setting Claude
 Code would refuse (`claude doctor` names it) is left out.
 

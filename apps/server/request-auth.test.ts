@@ -218,7 +218,7 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ pinned: true, color: "green" })).toBeNull();
     expect(clientBotPatchViolation({ avatarCrop: "mascot", avatarZoom: 1, avatarFocusX: 0.5, avatarFocusY: 0.5, avatarUrl: null })).toBeNull();
     expect(clientBotPatchViolation({ avatarCrop: "square", name: "Renamed" })).toBe("name");
-    expect(clientBotPatchViolation({ unread: true, autoApprove: true })).toBe("autoApprove");
+    expect(clientBotPatchViolation({ unread: true, approvals: null })).toBe("approvals");
     expect(clientBotPatchViolation({ cwd: "/" })).toBe("cwd");
     // X research counts against the Cloud plan's X calls: a paired phone may not switch it on.
     expect(clientBotPatchViolation({ xResearch: true })).toBe("xResearch");
@@ -236,7 +236,7 @@ describe("scopes", () => {
   it("lets a bot's maker without the admin scope say who it is and how it looks, never what it may do or whom it directs", () => {
     const profile = { name: "Scout", title: "Trips", soul: "Plans trips.", color: "teal", avatarCrop: "square", voice: "alloy", modelSelection: { instanceId: "claude", model: "m" } };
     expect(adminOnlyBotSetting(profile)).toBeNull();
-    for (const field of ["approvalMode", "autoApprove", "chiefOfStaff", "managedSections", "computer", "cwd", "peers",
+    for (const field of ["approvals", "chiefOfStaff", "managedSections", "computer", "cwd", "peers",
       "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "preset", "defaultBot", "installedPackage"]) {
       expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
     }

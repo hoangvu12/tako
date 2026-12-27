@@ -25,6 +25,7 @@ import { PROVIDER_ICON_PRESETS, providerIconError } from "../../packages/shared/
 import { helperStoredShape, type HelperConfig } from "./side-jobs.ts";
 import { loopGuardConfigSchema, type LoopGuardConfig } from "./host/loop-guard-config.ts";
 import { RULE_MAX_CHARS, RULES_PER_LIST, type PermissionRules } from "../../packages/shared/permission-rules.ts";
+import { PERMISSION_MODES, type CheckingModelChoice, type PermissionMode } from "../../packages/shared/permissions.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
@@ -158,6 +159,7 @@ const threadsPatchSchema = threadsConfigSchema.extend({
   eventLogRetentionDays: threadsConfigSchema.shape.eventLogRetentionDays.nullable(),
 });
 const ruleListSchema = z.array(z.string().trim().min(1).max(RULE_MAX_CHARS)).max(RULES_PER_LIST);
+const checkingModelChoiceSchema = z.object({ instanceId: z.string().trim().min(1).max(200), model: z.string().trim().min(1).max(200) }).strict();
 const appConfigSchema = z.object({
   /** Set only by the verified domain endpoint, never by a config patch. */
   customDomain: z.string().optional(),
@@ -228,8 +230,7 @@ const appConfigSchema = z.object({
   /** Minimum days of decision-log month files kept; TAKO_DECISION_RETENTION_DAYS wins. */
   decisions: z.object({ retentionDays: z.number().int().min(1).max(3650).optional() }).strict().optional(),
   loopGuard: loopGuardConfigSchema.optional(),
-  permissions: z.object({ rules: z.object({ askFirst: ruleListSchema, neverAsk: ruleListSchema }).strict().optional() }).strict().optional(),
-  safetyFloor: z.object({ enabled: z.boolean().optional() }).strict().optional(), // off by default: safetyFloorEnabled in apps/server/safety-floor-gate.ts
+  permissions: z.object({ mode: z.enum(PERMISSION_MODES).optional(), checkingModel: z.preprocess((choice) => (choice === "" ? null : choice), checkingModelChoiceSchema.nullable()).optional(), rules: z.object({ askFirst: ruleListSchema, neverAsk: ruleListSchema }).strict().optional() }).strict().optional(),
   features: featureConfigSchema.optional(),
   onboarding: onboardingConfigSchema.optional(),
   browserEngine: browserEngineConfigSchema.optional(),
@@ -289,9 +290,8 @@ export interface AppConfig extends HelperConfig {
   openrouter?: { key?: string };
   decisions?: { retentionDays?: number };
   loopGuard?: LoopGuardConfig;
-  /** rules: what every bot asks about first and never asks about, in the person's own words; they count in Auto. */
-  permissions?: { rules?: PermissionRules };
-  safetyFloor?: { enabled?: boolean };
+  /** mode: how much every bot asks before it acts; checkingModel: the model that checks in Auto; absent is Auto with each bot's own account. rules: what every bot asks about first and never asks about, in the person's own words; they count in Auto. */
+  permissions?: { mode?: PermissionMode; checkingModel?: CheckingModelChoice | null; rules?: PermissionRules };
   openaiCompat?: { key?: string; url?: string; model?: string; provider?: string };
   /** Ignored legacy credential retained in existing configuration files. */
   /** A named host from the user's SSH config. Authentication stays with SSH. */
@@ -468,7 +468,7 @@ export function ensureDirs() {
   dropTakosCodexCopies(DATA_DIR);
 }
 
-const RETIRED_SECTIONS = ["box", "decider", "memory", "live"] as const;
+const RETIRED_SECTIONS = ["box", "decider", "memory", "live", "safetyFloor"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
 const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"] as const;
 
@@ -695,7 +695,7 @@ export function saveConfig(
   const before = configSaveListeners.size ? structuredClone(disk) : disk;
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "features", "decisions", "loopGuard", "permissions", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "features", "decisions", "loopGuard", "permissions", "onboarding", "browserEngine", "newBots"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

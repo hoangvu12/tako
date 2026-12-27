@@ -46,7 +46,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     };
     writeFileSync(planPath, JSON.stringify(plan));
     const askMeFirst = async () => {
-      for (const id of [clive.id, mira.id]) expect((await api("PATCH", `/api/bots/${id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
+      expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     };
     const say = async (botId: string, threadId: string, text: string) => {
       const sent = await api("POST", `/api/bots/${botId}/messages`, { text, threadId });

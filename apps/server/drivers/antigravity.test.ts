@@ -7,7 +7,7 @@ import * as tar from "tar";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR, ensureDirs } from "../config.ts";
-import { TurnNotStartedError, type ProviderInstance } from "../contracts.ts";
+import type { ProviderInstance } from "../contracts.ts";
 import { installFailureReason } from "../install-failure.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { writeStartupModelCache } from "../startup-model-catalog.ts";
@@ -54,7 +54,6 @@ import {
   antigravityAccountIneligible,
   antigravityFallbackModel,
   STATIC_ANTIGRAVITY_MODELS,
-  antigravityPermissionMode,
   neutralizeAntigravitySlashCommands,
 } from "./antigravity.ts";
 
@@ -198,7 +197,7 @@ describe("Antigravity sign-in lifecycle", () => {
       expect(instance.signOut).toBeTypeOf("function");
 
       // Open a pooled session so signOut proves it stops active/pooled processes before logging out.
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "signout-thread", text: "hi", approvalMode: "ask", cwd: fake.directory });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "signout-thread", text: "hi", approvalMode: "supervised", cwd: fake.directory });
       await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
 
       await instance.signOut!();
@@ -1003,19 +1002,13 @@ describe("Antigravity driver over shared ACP", () => {
     await instance?.dispose();
   });
 
-  it("uses managed setup and picks the permission mode the session offers", () => {
+  it("uses managed setup", () => {
     expect(AntigravityDriver.defaultConfig()).toEqual({ cli: "agy", fullAuto: false, workspace: undefined });
     expect(AntigravityDriver.install?.docsUrl).toContain("antigravity.google");
     if (resolveAntigravityReleaseAsset()) expect(AntigravityDriver.install?.managed?.downloadBytes).toBeGreaterThan(0);
-    const cliModes = ["default", "accept-edits", "auto", "plan"];
-    expect(antigravityPermissionMode("full", cliModes)).toBe("default");
-    expect(antigravityPermissionMode("edits", cliModes)).toBe("accept-edits");
-    expect(antigravityPermissionMode("edits", ["default", "plan"])).toBe("default");
-    expect(antigravityPermissionMode("auto", cliModes)).toBe("default");
-    expect(antigravityPermissionMode("ask", cliModes)).toBe("default");
   });
 
-  it.each(["ask", "edits", "auto", "full"] as const)("runs an authenticated %s turn with explicit mode and session-scoped MCP", async (approvalMode) => {
+  it.each(["supervised", "read-only", "auto", "full"] as const)("runs an authenticated %s turn with explicit mode and session-scoped MCP", async (approvalMode) => {
     ensureDirs();
     const fake = fakeRuntime();
     const dump = join(fake.directory, "dump.json");
@@ -1077,7 +1070,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(dumpState.env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash");
     const calls = JSON.parse(readFileSync(`${dump}.config.json`, "utf8"));
     expect(calls).toEqual([
-      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "edits" ? "accept-edits" : "default" } },
+      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: "default" } },
       { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "thinking_level", value: "high" } },
     ]);
     const mcp = JSON.parse(readFileSync(`${dump}.mcp.json`, "utf8"));
@@ -1115,24 +1108,24 @@ describe("Antigravity driver over shared ACP", () => {
     await instance.startupModelRefresh;
     rmSync(launches, { force: true });
     recorder = recordEvents(instance.adapter);
-    const run = async (approvalMode: "ask" | "auto" | "edits", model: string, threadId = "thread-pooled") => {
+    const run = async (approvalMode: "supervised" | "auto", model: string, threadId = "thread-pooled") => {
       const { turnId } = await instance!.adapter.sendTurn({
         threadId, text: "hello", approvalMode, model, cwd: fake.directory,
       });
       expect(await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
     };
     // An earlier conversation's session lists the models this account offers.
-    await run("ask", "gemini-3.8-flash-high", "thread-earlier");
-    await run("ask", "gemini-3.8-flash-high");
+    await run("supervised", "gemini-3.8-flash-high", "thread-earlier");
+    await run("supervised", "gemini-3.8-flash-high");
     await run("auto", "gemini-3.8-flash-high");
-    await run("edits", "gemini-3.8-flash-low");
+    await run("auto", "gemini-3.8-flash-low");
     expect(Number(readFileSync(launches, "utf8"))).toBe(2);
     expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash-high");
     expect(JSON.parse(readFileSync(`${dump}.config.json`, "utf8")).map((call: any) => [call.params.configId, call.params.value])).toEqual([
       ["mode", "default"],
       ["mode", "default"],
       ["model", "gemini-3.8-flash-low"],
-      ["mode", "accept-edits"],
+      ["mode", "default"],
     ]);
   });
 
@@ -1164,7 +1157,7 @@ describe("Antigravity driver over shared ACP", () => {
       config: { cli: fake.executable, fullAuto: false },
     });
     recorder = recordEvents(instance.adapter);
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-ineligible", text: "hello", approvalMode: "ask", cwd: fake.directory });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-ineligible", text: "hello", approvalMode: "supervised", cwd: fake.directory });
     const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     expect(done).toMatchObject({ ok: false });
     const error = recorder.events.find((event) => event.type === "runtime.error" && event.turnId === turnId);
@@ -1200,7 +1193,7 @@ describe("Antigravity driver over shared ACP", () => {
       config: { cli: fake.executable, fullAuto: false },
     });
     recorder = recordEvents(instance.adapter);
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-verify", text: "hello", approvalMode: "ask", cwd: fake.directory });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-verify", text: "hello", approvalMode: "supervised", cwd: fake.directory });
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     const error = recorder.events.find((event) => event.type === "runtime.error" && event.turnId === turnId);
     expect(error).toMatchObject({ message: ANTIGRAVITY_VERIFY_ACCOUNT, accountCheck: { url: "https://accounts.google.com/signin/continue" } });
@@ -1237,7 +1230,7 @@ describe("Antigravity driver over shared ACP", () => {
         config: { cli: fake.executable, fullAuto: false },
       });
       recorder = recordEvents(instance.adapter);
-      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-${instanceId}`, text: "hello", approvalMode: "ask", cwd: fake.directory });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-${instanceId}`, text: "hello", approvalMode: "supervised", cwd: fake.directory });
       const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       return { done, tokenFile, events: recorder.events.filter((event) => event.turnId === turnId) };
     };
@@ -1318,7 +1311,7 @@ describe("Antigravity driver over shared ACP", () => {
         config: { cli: fake.executable, fullAuto: false },
       });
       recorder = recordEvents(instance.adapter);
-      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-${instanceId}`, text: "hello", approvalMode: "ask", cwd: fake.directory });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-${instanceId}`, text: "hello", approvalMode: "supervised", cwd: fake.directory });
       const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       const prompts = readFileSync(requests, "utf8").split("\n").filter((line) => line.includes('"session/prompt"')).length;
       return { done, prompts, events: recorder.events.filter((event) => event.turnId === turnId) };
@@ -1383,7 +1376,7 @@ describe("Antigravity driver over shared ACP", () => {
     });
     recorder = recordEvents(instance.adapter);
     const run = async (threadId: string, model: string) => {
-      const { turnId } = await instance!.adapter.sendTurn({ threadId, text: "hello", approvalMode: "ask", model, cwd: fake.directory });
+      const { turnId } = await instance!.adapter.sendTurn({ threadId, text: "hello", approvalMode: "supervised", model, cwd: fake.directory });
       const done = await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       return { done, events: recorder!.events.filter((event) => event.turnId === turnId) };
     };
@@ -1424,7 +1417,7 @@ describe("Antigravity driver over shared ACP", () => {
     });
     recorder = recordEvents(instance.adapter);
     for (const [index, model] of ["gemini-3.8-flash", "gemini-3.8-flash-medium"].entries()) {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-retired-${index}`, text: "hello", approvalMode: "ask", model, cwd: fake.directory });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: `thread-retired-${index}`, text: "hello", approvalMode: "supervised", model, cwd: fake.directory });
       const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       const events = recorder.events.filter((event) => event.turnId === turnId);
       expect(events.filter((event) => event.type === "runtime.error")).toEqual([]);
@@ -1467,7 +1460,7 @@ describe("Antigravity driver over shared ACP", () => {
       recorder = recordEvents(instance.adapter);
       const run = async (model: string, resumeCursor?: string) => {
         const { turnId } = await instance!.adapter.sendTurn({
-          threadId: "thread-retired-saved", text: "hello", approvalMode: "ask", model, cwd: fake.directory, ...(resumeCursor ? { resumeCursor } : {}),
+          threadId: "thread-retired-saved", text: "hello", approvalMode: "supervised", model, cwd: fake.directory, ...(resumeCursor ? { resumeCursor } : {}),
         });
         const done = await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
         const events = recorder!.events.filter((event) => event.turnId === turnId);
@@ -1579,8 +1572,7 @@ describe("Antigravity driver over shared ACP", () => {
     const promptModes = () => readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n")
       .map((line) => JSON.parse(line).mode as string);
     const sequence = [
-      ["auto", "default"], ["auto", "default"], ["ask", "default"], ["full", "default"],
-      ["ask", "default"], ["auto", "default"], ["edits", "accept-edits"], ["ask", "default"],
+      ["auto", "default"], ["supervised", "default"], ["full", "default"], ["read-only", "default"],
     ] as const;
     for (const [index, [approvalMode, native]] of sequence.entries()) {
       const { turnId } = await instance.adapter.sendTurn({
@@ -1602,76 +1594,12 @@ describe("Antigravity driver over shared ACP", () => {
       .toHaveLength(sequence.length - 1);
   });
 
-  it.each(["empty", "error"] as const)(
-    "never prompts a pooled session whose stricter mode was not confirmed (%s answer), and replaces its process",
-    async (answer) => {
-      ensureDirs();
-      const fake = fakeRuntime();
-      const dump = join(fake.directory, "dump.json");
-      const launches = join(fake.directory, "launches");
-      const modeAck = join(fake.directory, "mode-ack");
-      const instanceId = `antigravity-unconfirmed-downgrade-${answer}`;
-      signedIn(instanceId);
-      instance = await AntigravityDriver.create({
-        instanceId,
-        displayName: "Antigravity",
-        environment: {
-          FAKE_ACP_AUTH_METHOD: "oauth-personal",
-          FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-          FAKE_ACP_MODES: "default,accept-edits",
-          FAKE_ACP_DUMP: dump,
-          FAKE_ACP_LAUNCH_COUNT_FILE: launches,
-          FAKE_ACP_MODE_ACK_FILE: modeAck,
-        },
-        enabled: true,
-        config: { cli: fake.executable, fullAuto: false },
-      });
-      await instance.startupModelRefresh;
-      rmSync(launches, { force: true });
-      recorder = recordEvents(instance.adapter);
-      const promptModes = () => existsSync(`${dump}.prompts.jsonl`)
-        ? readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line).mode as string)
-        : [];
-      const turn = (approvalMode: "edits" | "ask", index: number, startupRecovery = false) => instance!.adapter.sendTurn({
-        threadId: "thread-unconfirmed-downgrade",
-        text: `turn ${index}`,
-        approvalMode,
-        model: "gemini-3.8-flash-high",
-        cwd: fake.directory,
-        ...(index ? { resumeCursor: "fake-acp-session" } : {}),
-        ...(startupRecovery ? { startupRecovery } : {}),
-      });
-      const run = async (approvalMode: "edits" | "ask", index: number) => {
-        const { turnId } = await turn(approvalMode, index);
-        return recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
-      };
-      expect(await run("edits", 0)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["accept-edits"]);
-      // The owner switches to Ask; the runtime does not confirm the switch.
-      writeFileSync(modeAck, answer);
-      expect(await run("ask", 1)).toMatchObject({ ok: false });
-      expect(promptModes()).toEqual(["accept-edits"]);
-      writeFileSync(modeAck, "");
-      expect(await run("ask", 2)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["accept-edits", "default"]);
-      expect(Number(readFileSync(launches, "utf8"))).toBe(2);
-      expect(await run("edits", 3)).toMatchObject({ ok: true });
-      writeFileSync(modeAck, answer);
-      await expect(turn("ask", 4, true)).rejects.toBeInstanceOf(TurnNotStartedError);
-      expect(promptModes()).toEqual(["accept-edits", "default", "accept-edits"]);
-      writeFileSync(modeAck, "");
-      expect(await run("ask", 5)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["accept-edits", "default", "accept-edits", "default"]);
-      expect(Number(readFileSync(launches, "utf8"))).toBe(3);
-    },
-  );
-
   it.each([
     ["question", undefined, undefined],
     ["question", "full", undefined],
     ["permission", "full", undefined],
-    ["permission", "ask", "CommandLine"],
-    ["permission", "ask", "conflicting commands"],
+    ["permission", "supervised", "CommandLine"],
+    ["permission", "supervised", "conflicting commands"],
   ] as const)("keeps Antigravity %s requests interactive with mode %s and input %s", async (requestKind, approvalMode, commandInput) => {
     ensureDirs();
     const fake = fakeRuntime();
@@ -1762,7 +1690,7 @@ describe("Antigravity driver over shared ACP", () => {
       config: { cli: fake.executable, fullAuto: false },
     });
     recorder = recordEvents(instance.adapter);
-    for (const [approvalMode, expected] of [["full", "default"], ["edits", "default"], ["auto", "default"], ["ask", "default"]] as const) {
+    for (const [approvalMode, expected] of [["full", "default"], ["read-only", "default"], ["auto", "default"], ["supervised", "default"]] as const) {
       const { turnId } = await instance.adapter.sendTurn({
         threadId: "thread-cli15-modes",
         text: `turn ${approvalMode}`,
@@ -1861,7 +1789,7 @@ describe("Antigravity driver over shared ACP", () => {
     const first = await instance.adapter.sendTurn({
       threadId: "thread-resume-cmds",
       text: "turn 1 /ephemeral-cmd",
-      approvalMode: "ask",
+      approvalMode: "supervised",
       model: "gemini-3.8-flash",
       cwd: fake.directory,
       integrations: { agents: { command: "agents-mcp", args: [], env: { TAKO_COMMS_TOKEN: "turn-1" } } },
@@ -1873,7 +1801,7 @@ describe("Antigravity driver over shared ACP", () => {
     const second = await instance.adapter.sendTurn({
       threadId: "thread-resume-cmds",
       text: "turn 2 /ephemeral-cmd",
-      approvalMode: "ask",
+      approvalMode: "supervised",
       model: "gemini-3.8-flash",
       resumeCursor: "fake-acp-session",
       cwd: fake.directory,
@@ -1918,7 +1846,7 @@ describe("Antigravity driver over shared ACP", () => {
     });
     const turn = async (text: string, integrations: Integrations, resumeCursor?: string) => {
       const { turnId } = await started.adapter.sendTurn({
-        threadId: "thread-apps", text, approvalMode: "ask", model: "gemini-3.8-flash", cwd: fake.directory, integrations,
+        threadId: "thread-apps", text, approvalMode: "supervised", model: "gemini-3.8-flash", cwd: fake.directory, integrations,
         ...(resumeCursor ? { resumeCursor, recoveryText: `Earlier in this chat: hi\n\n${text}` } : {}),
       });
       expect(await events.until((event) => event.type === "turn.completed" && event.turnId === turnId)).toMatchObject({ ok: true });
@@ -2006,7 +1934,7 @@ describe("Antigravity driver over shared ACP", () => {
       threadId: "thread-slash-guard",
       system: "Standing rules with /learn and /custom-workflow and https://example.com/learn",
       text: "why did `/learn` pop up? check /plan and /Users/me/learn/SKILL.md",
-      approvalMode: "ask",
+      approvalMode: "supervised",
       model: "gemini-3.8-flash",
       cwd: fake.directory,
     });
@@ -2063,7 +1991,7 @@ describe("Antigravity background waits", () => {
     });
     recorder = recordEvents(instance.adapter);
     const threadId = `thread-${instanceId}`;
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "wait for it", approvalMode: "ask", cwd: fake.directory });
+    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "wait for it", approvalMode: "supervised", cwd: fake.directory });
     const said = () => recorder!.events
       .filter((event) => event.turnId === turnId && event.type === "item.completed" && event.itemType === "assistant_text")
       .map((event) => (event as { text: string }).text.trim());

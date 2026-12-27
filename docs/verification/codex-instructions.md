@@ -2,7 +2,7 @@
 
 The driver sends bot rules as `developerInstructions` on thread start and
 resume. Ordinary turn input contains only the current message and images.
-The effective native `developer_instructions` are read for every approval mode
+The effective native `developer_instructions` are read in every mode
 and retained after the bot rules in that block. Removing bot rules does not
 remove the user's native configured rules. Effective configuration and outgoing
 developer blocks are omitted from diagnostic logs. If configuration cannot be
@@ -10,7 +10,7 @@ read, the turn fails before changing native history instead of overwriting
 unknown instructions. The turn preserves the complete sandbox returned by native
 start/resume, including network access, writable roots and temporary-directory
 exclusions. Named permission profiles remain the policy selector when supported;
-legacy fallback still uses the configured approval mode.
+legacy fallback still uses the mode on Settings › Permissions.
 Codex 0.147.0 and 0.153.4 retain the original developer message on resume, even
 when configuration changes. Therefore a changed instruction block also needs a
 `thread/inject_items` developer update before the next user turn.

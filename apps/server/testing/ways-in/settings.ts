@@ -63,6 +63,5 @@ export const SETTING_ANSWERS = answers(
     setting.helper
     setting.loopGuard
     setting.mcp
-    setting.safetyFloor
     setting.threads`)],
 );

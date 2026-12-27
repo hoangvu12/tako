@@ -7,7 +7,7 @@ import type { NewBotDefaults } from "../../../../packages/shared/new-bot-default
 
 const defaults = (): NewBotDefaults => ({
   profile: {
-    name: "Suggested", modelSelection: { instanceId: "claude", model: "opus" }, approvalMode: "ask",
+    name: "Suggested", modelSelection: { instanceId: "claude", model: "opus" },
     computer: "off", cwd: "/work/site", composio: true, color: "green",
   },
   memory: { "MEMORY.md": "- The person's own default note" },
@@ -73,7 +73,7 @@ describe("readyBotTemplate", () => {
   it("never changes the person's model, approval level, computer, folder or apps", () => {
     const { profile } = readyBotTemplate(defaults(), books);
     expect(profile).toMatchObject({
-      modelSelection: { instanceId: "claude", model: "opus" }, approvalMode: "ask", computer: "off", cwd: "/work/site", composio: true,
+      modelSelection: { instanceId: "claude", model: "opus" }, computer: "off", cwd: "/work/site", composio: true,
     });
   });
 
@@ -111,9 +111,8 @@ describe("the social media manager", () => {
     expect(social.routines![0]!.prompt).toContain("as drafts");
   });
 
-  it("brings its notes and leaves the person's approval level, so publishing asks as their other bots do", () => {
+  it("brings its notes", () => {
     const template = readyBotTemplate(defaults(), social);
-    expect(template.profile.approvalMode).toBe("ask");
     expect(template.memory["memory/social.md"]).toContain("title: Social media");
     expect(template.memory["MEMORY.md"]).toContain("memory/social.md");
   });

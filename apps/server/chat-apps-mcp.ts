@@ -1,4 +1,4 @@
-import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
 import { APP_LIMITS, APP_MIME, appBlockedText, mcpAppFallbackText, oneLine, type AppBlockedReason, type AppCan, type AppDocument, type AppPayload, type AppToolResult } from "../../packages/shared/app.ts";
 import { mcpAppNetwork } from "../../packages/shared/app-frame/csp.ts";
 import { allowsTool, canUseMcpServer } from "../../packages/shared/tool-scope.ts";
@@ -26,14 +26,14 @@ const REMOTE_ERROR_CHARS = 1_000;
 /** A command server started through `npx` may first have to fetch its package. */
 const BACKGROUND_PROBE_MS = 45_000;
 const AUTOMATIC_PROBE_EVERY_MS = 10 * 60_000;
-export const APP_WRITE_DECLINED = "This bot asks before it changes anything, so its apps can only look. Ask the bot to make the change, or set it to “Just do it”.";
+export const APP_WRITE_DECLINED = "This bot asks before it changes anything, so its apps can only look. Ask the bot to make the change, or pick Full access in Settings, Permissions.";
 
 type Json = Record<string, unknown>;
 function isRecord(value: unknown): value is Json {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
+export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "messagesFor" | "appendMessage" | "patchMessage">;
 
 export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn">;
 
@@ -43,6 +43,7 @@ export interface ChatAppsMcpDeps {
   storedServers(): Record<string, unknown>;
   mountedServers(bot: BotRecord): Record<string, McpServerSpec>;
   oauth: ChatAppsMcpOAuth;
+  mode(botId: string): TurnMode;
   dataDir?: string;
   catalog?: McpAppCatalog;
   connections?: AppConnections;
@@ -242,11 +243,6 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     return { can: { ...CLOSED }, blocked: { reason, text: appBlockedText(reason, ref?.serverTitle ?? ref?.server) } };
   }
 
-  const approvalOf = (botId: string, threadId: string): "full" | "confirm" => {
-    const task = store.projectBotForTask(botId, threadId);
-    return task && approvalModeFor({ ...task, threadId }) === "full" ? "full" : "confirm";
-  };
-
   /** Nothing configured and nothing secret-shaped reaches the view. */
   const serverErrorText = (detail: string, server: McpServerSpec): string => {
     let text = detail.slice(0, REMOTE_ERROR_CHARS * 4);
@@ -293,12 +289,12 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     let problems: string[] | undefined;
     try { problems = validate && !validate(callArgs) ? schemaProblems(validate.errors) : undefined; } catch { problems = undefined; }
     if (problems?.length) return rpcError(400, -32602, `Invalid arguments: ${problems.join("; ")}`);
-    // A change follows the bot's approval level: it runs at Full access, and at any other level, where the bot
+    // A change runs at Full access; in any other mode, where the bot
     // itself would ask first, it is declined. Tako draws no Allow card of its own.
     const annotations = isRecord(tool.annotations) ? tool.annotations : {};
     const runs = annotations.readOnlyHint === true
       || (!visibility.includes("model") && annotations.destructiveHint !== true)
-      || approvalOf(bot.id, request.threadId) === "full";
+      || deps.mode(bot.id) === "full";
     if (!runs) return rpcError(403, -32000, APP_WRITE_DECLINED);
     const result = await connections.request(name, server, "tools/call", { name: tool.name, arguments: callArgs }, AbortSignal.timeout(RPC_CALL_MS), extension);
     return { status: 200, body: isRecord(result) ? result : { content: [] } };

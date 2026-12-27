@@ -66,6 +66,19 @@ it("the first time, the later choice is used on both, what only one had reaches 
   }, SHOWS);
 }, 60_000);
 
+it("the mode another device had before a later choice won is not offered back", async () => {
+  const [desk, book] = await desktopAndLaptop(
+    { config: { language: "de", permissions: { mode: "full" } }, changedAt: { language: 100, "permissions.mode": 100 } },
+    { config: { language: "fr", permissions: { mode: "supervised" } }, changedAt: { language: 200, "permissions.mode": 200 } },
+  );
+  await vi.waitFor(() => {
+    for (const one of [desk, book]) {
+      expect(one.here.config).toMatchObject({ language: "fr", permissions: { mode: "supervised" } });
+      expect(one.settings.kept.list().map(({ name }) => name)).toEqual(["language"]);
+    }
+  }, SHOWS);
+}, 60_000);
+
 it("a config file that can't be read or is gone clears nothing on any device, and the shared settings come back when it can be written", async () => {
   const [desk, book] = await desktopAndLaptop({ config: { language: "de", talkingStyle: "native" } }, { config: {} });
   await vi.waitFor(() => { expect(book.here.config).toMatchObject({ language: "de", talkingStyle: "native" }); }, SHOWS);
@@ -88,4 +101,12 @@ it("a setting one device can't take now stays the person's choice everywhere els
   book.here.refuses = undefined;
   desk.choose({ language: "fr" });
   await vi.waitFor(() => { expect(book.here.config).toMatchObject({ language: "fr", talkingStyle: "casual" }); }, SHOWS);
+}, 60_000);
+
+it("the permission mode chosen on one device is the mode on the other", async () => {
+  const [desk, book] = await desktopAndLaptop({ config: {} }, { config: {} });
+  desk.choose({ permissions: { mode: "supervised" } });
+  await vi.waitFor(() => { expect(book.here.config.permissions).toEqual({ mode: "supervised" }); }, SHOWS);
+  book.choose({ permissions: { mode: "full" } });
+  await vi.waitFor(() => { expect(desk.here.config.permissions).toEqual({ mode: "full" }); }, SHOWS);
 }, 60_000);

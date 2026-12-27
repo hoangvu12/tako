@@ -1,6 +1,5 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { antigravityAccount, clearAntigravityAccountCache } from "./antigravity-account.ts";
 import type {
   DriverCreateInput,
@@ -59,11 +58,6 @@ export function antigravityFallbackModel(sessionConfig: unknown, catalogDefault:
 }
 
 const HARNESS_ANSWERS_MODE = "default";
-
-export function antigravityPermissionMode(approvalMode: ApprovalMode | undefined, offeredModes: readonly string[]): string {
-  if (approvalMode === "edits" && offeredModes.includes("accept-edits")) return "accept-edits";
-  return HARNESS_ANSWERS_MODE;
-}
 
 // Antigravity CLI 1.5+ parses slash commands anywhere in `session/prompt` text
 // (not only at column 0), injecting built-in workflows such as `/learn` -> `learning_proposal.md`.
@@ -334,20 +328,19 @@ const support: AcpSupport = {
     }
   },
 
-  configureSession: async ({ request, sessionId, turn, configOptions }) => {
+  configureSession: async ({ request, sessionId, configOptions }) => {
     if (!Array.isArray(configOptions) || !configOptions.some((option) => option?.id === "mode")) {
       return;
     }
-    const wanted = antigravityPermissionMode(turn.approvalMode, offeredModels({ configOptions }, "mode"));
     const result = await request("session/set_config_option", {
       sessionId,
       configId: "mode",
-      value: wanted,
+      value: HARNESS_ANSWERS_MODE,
     });
     const mode = Array.isArray(result?.configOptions)
       ? result.configOptions.find((option: any) => option?.id === "mode")?.currentValue
       : undefined;
-    if (mode !== wanted) throw new Error(`Antigravity did not apply ${wanted} permission mode.`);
+    if (mode !== HARNESS_ANSWERS_MODE) throw new Error(`Antigravity did not apply ${HARNESS_ANSWERS_MODE} permission mode.`);
   },
 };
 

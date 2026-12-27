@@ -84,7 +84,7 @@ it("shows a thread that runs on another device and a change made at home in the 
   const streams: SseRecorder[] = [];
   try {
     expect((await s.api(desktopD, "PUT", "home", { home: desktopD.id })).status).toBe(200);
-    const bot = await s.bot(desktopD, "Writer", "full");
+    const bot = await s.bot(desktopD, "Writer");
     for (const title of ["Second", "Third"]) expect((await s.api(desktopD, "POST", `bots/${bot.id}/tasks`, { title, select: false })).status).toBe(201);
     s.script(bot,
       { key: "start", match: ["Count them elsewhere."], steps: [{ tool: "start_thread", arguments: { title: "Count files", message: "Count the files.", device: "server-a" } }], reply: "Started." },

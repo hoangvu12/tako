@@ -24,7 +24,7 @@ const profile = (id: string, messages: Message[], unread: boolean): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", color: "green",
   notifications: true, unread, busy: false, messages, activeLeafId: messages.at(-1)?.id,
   modelSelection: { instanceId: "test", model: "m" },
-  tasks: [{ threadId: `${id}-thread`, title: "Thread", createdAt: 1, busy: false, activity: "idle", unread, modelSelection: { instanceId: "test", model: "m" }, approvalMode: "ask" }],
+  tasks: [{ threadId: `${id}-thread`, title: "Thread", createdAt: 1, busy: false, activity: "idle", unread, modelSelection: { instanceId: "test", model: "m" } }],
 });
 
 let state: AppState;

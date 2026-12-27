@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, expect, it, onTestFinished } from "vite-plus/test";
 
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
@@ -12,7 +12,7 @@ let server: LinkedServer;
 
 const ask = (to: ScriptedBot, title: string, message: string, more: object = {}) => ({ arguments: { bot_ids: [to.id], title, message, ...more } });
 const ended = { match: ["Read it with assignment_status"], repeat: true, reply: "Read it." };
-const pair = async (name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> => [await bots.bot(server, `${name} Desk`), await bots.bot(server, `${name} Press`, level)];
+const pair = async (name: string): Promise<[ScriptedBot, ScriptedBot]> => [await bots.bot(server, `${name} Desk`), await bots.bot(server, `${name} Press`)];
 const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLines(bot)).map((line) => [line.title, line.state]));
 const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
 
@@ -82,8 +82,10 @@ it.concurrent("asks in words, takes the answer as part of the same job, and does
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it.concurrent("leaves a permission card open when the asking bot sends more to the job", async () => {
-  const [desk, press] = await pair("Card", "ask");
+it("leaves a permission card open when the asking bot sends more to the job", async () => {
+  const [desk, press] = await pair("Card");
+  await bots.mode(server, "supervised");
+  onTestFinished(() => bots.mode(server, "full"));
   bots.script(desk,
     { key: "perm-go", match: ["PERM-GO"], steps: [ask(press, "Export", "PERM-EXPORT: remove the old export")], reply: "Asked." },
     { key: "perm-read", ...ended });
@@ -104,8 +106,10 @@ it.concurrent("leaves a permission card open when the asking bot sends more to t
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
-it.concurrent("shows the person where a question waits, and takes the asking bot's words as its answer", async () => {
-  const [desk, press] = await pair("Size", "ask");
+it("shows the person where a question waits, and takes the asking bot's words as its answer", async () => {
+  const [desk, press] = await pair("Size");
+  await bots.mode(server, "supervised");
+  onTestFinished(() => bots.mode(server, "full"));
   bots.script(desk,
     { key: "size-go", match: ["SIZE-GO"], steps: [ask(press, "Banner", "SIZE-BANNER: print the banner")], reply: "Asked." },
     { key: "size-waits", match: ["waiting on"], reply: "It waits on you." },
@@ -305,28 +309,4 @@ it.concurrent("lets the person read a chat between two bots, but not write in it
   expect(refused.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403, 403]);
   expect(await bots.messages(server, threadId)).toEqual(before);
   expect((await bots.tasks(press)).find((task) => task.threadId === threadId)!.unread).toBeFalsy();
-}, 120_000);
-
-it.concurrent.each([
-  { name: "Raise", asker: { approvalMode: "full", chiefOfStaff: true }, own: "ask", inJob: "bypassPermissions", after: "default" },
-  { name: "Lower", asker: { approvalMode: "ask" }, own: "full", inJob: "default", after: "bypassPermissions" },
-] as const)("runs a job's subagent at the level the job has, and at the working bot's own once the job is done ($name)", async ({ name, asker, own, inJob, after }) => {
-  const desk = await bots.bot(server, `${name} Desk`), press = await bots.bot(server, `${name} Press`, own), id = name.toUpperCase();
-  expect((await bots.api(server, "PATCH", `bots/${desk.id}`, { ...asker, applyToAllThreads: true })).status).toBe(200);
-  bots.script(desk, { key: `${name}-go`, match: [`${id}-GO`], steps: [ask(press, "Roof", `${id}-ROOF: build it`)], reply: "Asked." }, { key: `${name}-read`, ...ended });
-  bots.script(press,
-    { key: `${name}-roof`, match: [`${id}-ROOF`], steps: [{ tool: "start_thread", arguments: { title: "Beams", message: `${id}-BEAMS: cut them` } }], reply: "I've started a subagent." },
-    { key: `${name}-beams`, match: [`${id}-BEAMS`], reply: "Cut." },
-    { key: `${name}-done`, match: ["#Beams finished"], repeat: true, reply: "The roof is on." });
-  await bots.say(desk, `${id}-GO`);
-  await soon(() => bots.answers(desk)).toEqual(["The roof is on."]);
-  const beams = (await bots.tasks(press)).find((task) => task.title === "Beams")!.threadId;
-  bots.script(press,
-    { key: `${name}-more`, match: [`${id}-MORE`], steps: [{ tool: "message_thread", arguments: { thread_id: beams, message: `${id}-LONGER: longer ones` } }], reply: "On it." },
-    { key: `${name}-longer`, match: [`${id}-LONGER`], reply: "Cut longer." });
-  await bots.say(press, `${id}-MORE`);
-
-  await soon(() => bots.ran(`${name}-longer`)).toEqual(1);
-  expect(bots.levels(`${name}-beams`, `${name}-longer`)).toEqual([inJob, after]);
-  expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);

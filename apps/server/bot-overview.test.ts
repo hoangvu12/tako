@@ -4,6 +4,7 @@ import { buildBotOverview, connectedAppsFacts, grantsSummary, setupSteps, soulLe
 
 function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
   return {
+    mode: "full",
     bot: {
       name: "Kiwi",
       title: "Tracker",
@@ -30,7 +31,7 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
 }
 
 const WONT_ORDER = [
-  "Command approvals use Ask mode; saved permissions and provider rules still apply.",
+  "Asks you before every change.",
   "Cannot initiate contact with other bots.",
   "Has no connected apps.",
   "Can't use a computer.",
@@ -55,33 +56,30 @@ describe("buildBotOverview", () => {
     expect(buildBotOverview(listed).reaches).toContain("Talks only to the bots chosen for it.");
     expect(buildBotOverview(listed).reaches.join(" ")).not.toContain("department");
   });
-  it("yields all six wont lines in order and no does lines for a bot on Ask", () => {
-    const overview = buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, approvalMode: "ask" } }));
+  it("yields all six wont lines in order and no does lines on Supervised", () => {
+    const overview = buildBotOverview(baseFacts({ mode: "supervised" }));
     expect(overview.wont).toEqual(WONT_ORDER);
     expect(overview.does).toEqual([]);
   });
 
-  it("describes a fresh bot at the default level, Full access", () => {
+  it("describes a bot at Full access", () => {
     expect(buildBotOverview(baseFacts()).wont).toEqual(WONT_ORDER.slice(1, -1));
   });
 
   it("drops only the first wont line at Auto", () => {
-    expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, approvalMode: "auto" } })).wont).toEqual(WONT_ORDER.slice(1));
+    expect(buildBotOverview(baseFacts({ mode: "auto" })).wont).toEqual(WONT_ORDER.slice(1));
   });
 
-  it("drops the first wont line at Full access", () => {
-    const bot = { ...baseFacts().bot, approvalMode: "full" as const };
-    expect(buildBotOverview(baseFacts({ bot })).wont).not.toContain(WONT_ORDER[0]);
-    expect(buildBotOverview(baseFacts({ bot: { ...bot, approvalMode: "custom" } })).wont)
-      .toContain("Command approvals follow the provider's custom configuration.");
+  it("says a Read-only bot looks but changes nothing", () => {
+    expect(buildBotOverview(baseFacts({ mode: "read-only" })).wont).toEqual(["Read-only: looks, but changes nothing.", ...WONT_ORDER.slice(1)]);
   });
 
   it("does not promise duplicate profile approvals in Full Access", () => {
-    const bot = { ...baseFacts().bot, peers: undefined, approvalMode: "full" as const };
+    const bot = { ...baseFacts().bot, peers: undefined };
     const full = buildBotOverview(baseFacts({ bot })).wont;
     expect(full).not.toContain("Profile proposal cards require your approval.");
-    for (const approvalMode of ["ask", "custom"] as const) {
-      const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode } })).wont;
+    for (const mode of ["supervised", "auto"] as const) {
+      const reviewed = buildBotOverview(baseFacts({ bot, mode })).wont;
       expect(reviewed).toContain("Profile proposal cards require your approval.");
     }
     expect(buildBotOverview(baseFacts({ bot: { ...bot, peers: [] } })).wont)

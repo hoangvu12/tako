@@ -5,7 +5,6 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { approvalModeFor } from "../../../packages/shared/approval-mode.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import type { VerbContext } from "./context.ts";
 import { Output } from "./output.ts";
@@ -78,10 +77,10 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
 
 const lead: DesiredBot = {
   name: "Room Lead", team: "Launch Room", chief: true, manages: [], title: "Launch rehearsal lead", soul: "Lead the rehearsal.\n",
-  model: { instanceId: "claude", model: "claude-sonnet-5" }, approval: "full", computer: "off", cwd: "/work/room", tools: { deny: [] },
+  model: { instanceId: "claude", model: "claude-sonnet-5" }, computer: "off", cwd: "/work/room", tools: { deny: [] },
   skills: [{ name: "launch-report", description: "Write it.", text: "---\nname: launch-report\ndescription: Write it.\n---\nBody\n", enabled: true, file: "skills/launch-report/SKILL.md" }],
 };
-const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer", approval: "full", computer: "0a1b2c3d4e5f",
+const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer", computer: "0a1b2c3d4e5f",
   browser: { enabled: true, profile: "guest" }, tools: { deny: ["mcp:mail:*"] }, skills: [] };
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
@@ -97,8 +96,8 @@ describe("team apply", () => {
     const plan = await reconcile(client, file(), options({ apply: false }));
     expect(plan.lines).toEqual([
       'team "Launch Room": create',
-      'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · Full access · computer off)',
-      'bot "Priya": create (team Launch Room · Full access · computer 0a1b2c3d4e5f)',
+      'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · computer off)',
+      'bot "Priya": create (team Launch Room · computer 0a1b2c3d4e5f)',
     ]);
     expect(plan).toMatchObject({ created: 3, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
@@ -112,7 +111,6 @@ describe("team apply", () => {
     ]);
     expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room", computer: "0a1b2c3d4e5f",
       browserProfile: "guest", toolScope: { deny: ["mcp:mail:*"] } });
-    expect(approvalModeFor(state.bots.find((bot) => bot.name === "Priya")!)).toBe("full");
     expect(state.bots.find((bot) => bot.name === "Room Lead")).toMatchObject({ chiefOfStaff: true, soul: "Lead the rehearsal.", cwd: "/work/room" });
 
     writes.length = 0;
@@ -140,11 +138,11 @@ describe("team apply", () => {
     const { client, writes } = workspace();
     await reconcile(client, file(), options());
     writes.length = 0;
-    const changed = file({ bots: [{ ...lead, soul: "Lead the rehearsal.\nWrite report.md.\n" }, { ...priya, title: "Careful buyer", approval: "auto" }] });
+    const changed = file({ bots: [{ ...lead, soul: "Lead the rehearsal.\nWrite report.md.\n" }, { ...priya, title: "Careful buyer" }] });
     const result = await reconcile(client, changed, options());
     expect(result.lines).toEqual([
       'bot "Room Lead": update soul 1 line changed',
-      'bot "Priya": update title "Skeptical buyer" → "Careful buyer"; approval Full access → Auto',
+      'bot "Priya": update title "Skeptical buyer" → "Careful buyer"',
     ]);
     expect(writes).toEqual(["PATCH /api/bots/bot-1", "PATCH /api/bots/bot-2"]);
   });
@@ -211,12 +209,12 @@ describe("team apply", () => {
     // someone else's Priya, in Sales, listed before the team's own
     const { client, writes, state } = workspace({ sections: ["Sales", "Launch Room"], bots: [
       { id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell." },
-      { id: "room-priya", name: "Priya", section: "Launch Room", title: "Buyer", approvalMode: "ask" }] });
+      { id: "room-priya", name: "Priya", section: "Launch Room", title: "Buyer" }] });
     const applied = await reconcile(client, file(), options());
-    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; approval Ask → Full access; computer auto → 0a1b2c3d4e5f; browser profile its own → guest; tools changed');
+    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; computer auto → 0a1b2c3d4e5f; browser profile its own → guest; tools changed');
     expect(state.bots.find((bot) => bot.id === "sales-priya")).toEqual({ id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell.",
       busy: false, description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-    expect(state.bots.find((bot) => bot.id === "room-priya")).toMatchObject({ title: "Skeptical buyer", approvalMode: "full" });
+    expect(state.bots.find((bot) => bot.id === "room-priya")).toMatchObject({ title: "Skeptical buyer" });
     writes.length = 0;
     expect(await reconcile(client, file(), options())).toMatchObject({ lines: [], writes: 0 });
   });
@@ -258,7 +256,7 @@ describe("team apply", () => {
 });
 
 describe("botPatch", () => {
-  const echo = { id: "b1", name: "Priya", section: "Launch Room", title: "Skeptical buyer", description: "", approvalMode: "full",
+  const echo = { id: "b1", name: "Priya", section: "Launch Room", title: "Skeptical buyer", description: "",
     computer: "0a1b2c3d4e5f", browserProfile: "guest", toolScope: { deny: ["native:Bash", "native:Write"] }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5", effort: "high" } };
 
   const same: DesiredBot = { ...priya, tools: { deny: ["native:Write", "native:Bash"] } };

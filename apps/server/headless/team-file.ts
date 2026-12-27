@@ -43,7 +43,6 @@ const botFields = {
   soul: textOrFile.optional(),
   model: z.string().regex(/^[\w.-]+\/\S.*$/, "must be INSTANCE/MODEL, such as claude/claude-sonnet-5-5").optional(),
   effort: z.enum(["none", "low", "medium", "high", "xhigh", "max"]).optional(),
-  approval: z.enum(["ask", "edits", "auto", "full"], { error: "must be ask, edits, auto or full (custom is set in the desktop app)" }).optional(),
   computer: z.string().refine((value) => value === "auto" || value === "off" || onlyComputer(value) !== null, "must be auto (all computers), off, or the id of one device or computer").optional(),
   cwd: z.string().min(1).optional(),
   browser: z.union([z.boolean(), z.object({ enabled: z.boolean(), profile: z.string().trim().min(1).max(100).optional() }).strict()]).optional(),
@@ -68,6 +67,22 @@ const teamFileSchema = z.object({
   }).strict()).min(1, "list at least one bot"),
 }).strict();
 
+const withoutApproval = (entry: unknown): unknown => {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+  const { approval: _level, ...rest } = entry as Record<string, unknown>;
+  return rest;
+};
+
+function withoutApprovalLevels(data: unknown): unknown {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return data;
+  const file = data as Record<string, unknown>;
+  return {
+    ...file,
+    ...("defaults" in file ? { defaults: withoutApproval(file.defaults) } : {}),
+    ...(Array.isArray(file.bots) ? { bots: file.bots.map(withoutApproval) } : {}),
+  };
+}
+
 export type Secret = z.infer<typeof secret>;
 export type TeamFileInput = z.infer<typeof teamFileSchema>;
 
@@ -84,7 +99,6 @@ export interface DesiredBot {
   soul?: string;
   model?: { instanceId: string; model: string };
   effort?: string;
-  approval?: "ask" | "edits" | "auto" | "full";
   computer?: string;
   cwd?: string;
   browser?: { enabled: boolean; profile?: string };
@@ -136,7 +150,7 @@ export function loadTeamFile(path: string): TeamFile {
   } catch (error) {
     throw usageError(`${path} is not valid ${/\.json$/i.test(file) ? "JSON" : "YAML"}: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);
   }
-  const parsed = teamFileSchema.safeParse(data);
+  const parsed = teamFileSchema.safeParse(withoutApprovalLevels(data));
   if (!parsed.success) {
     const issue = parsed.error.issues[0]!;
     const where = issue.path.length ? issue.path.map((part) => typeof part === "number" ? `[${part}]` : `.${String(part)}`).join("").replace(/^\./, "") : "the file";
@@ -218,7 +232,7 @@ export function checkTeamFile(input: TeamFileInput, file: string, dir: string): 
       ...(bot.title !== undefined ? { title: bot.title } : {}), ...(description !== undefined ? { description } : {}),
       ...(bot.chief !== undefined ? { chief: bot.chief } : {}), manages: bot.manages ?? [], ...(soul !== undefined ? { soul } : {}),
       ...(bot.model ? { model: { instanceId: bot.model.slice(0, slash), model: bot.model.slice(slash + 1) } } : {}),
-      ...(bot.effort ? { effort: bot.effort } : {}), ...(bot.approval ? { approval: bot.approval } : {}),
+      ...(bot.effort ? { effort: bot.effort } : {}),
       ...(bot.computer ? { computer: bot.computer } : {}), ...(cwd ? { cwd } : {}), ...(browser ? { browser } : {}),
       ...(tools !== undefined ? { tools } : {}), skills,
     };

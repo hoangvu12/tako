@@ -1,5 +1,5 @@
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import type { WorktreeBase } from "../helper-worktree.ts";
 import type { OutputSchema } from "./output.ts";
@@ -28,10 +28,7 @@ export interface Requester {
   threadId?: string;
   /** The routine run or the external runtime's own reference. */
   runId?: string;
-  /** The requester is a Chief of Staff conversation: its level may flow down. */
-  chief?: boolean;
   device?: string;
-  level?: Level;
 }
 
 export type DestinationKind = "work_thread" | "standing_thread" | "room_thread";
@@ -81,8 +78,7 @@ export type Outcome =
   | "duplicate"
   | "no_output";
 
-export type Level = ApprovalMode;
-export type LevelSource = "own" | "chief" | "engine_cap" | "asker";
+export type Level = TurnMode;
 
 export interface Helper {
   threadId: string;
@@ -144,7 +140,6 @@ export interface Assignment {
   stoppedBy?: StoppedBy;
   stopNotTold?: true;
   level: Level;
-  levelSource: LevelSource;
   /** Turns started for it, including resumes and reruns. */
   executions: number;
   /** Turns of it a restart cut and ran again in place. */
@@ -237,11 +232,7 @@ export interface EnqueueRequest {
   outputSchema?: OutputSchema;
   redoOf?: string;
   folder?: JobFolder;
-  /** The requester's own level and, for a Chief lineage, the Chief
-   * conversation's level, as the harness knows them. */
-  levels: { own: Level; chief?: Level };
-  /** The assignee's engine, for the level cap. */
-  driverKind?: string;
+  level: Level;
 }
 
 export type EnqueueResult =

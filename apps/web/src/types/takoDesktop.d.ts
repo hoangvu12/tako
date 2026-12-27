@@ -166,16 +166,6 @@ const __APP_VERSION__: string;
         /** Hold this computer awake whenever a routine is enabled here, on AC power only. */
         keepAwakePluggedIn(enabled: boolean): Promise<DesktopRoutineWake>;
       };
-      /** Local-shell-only bridge for trusted approval-mode transitions; absent on remote server pages. */
-      approvals?: {
-        setMode(
-          botId: string,
-          mode: import("../../../../packages/shared/approval-mode").ApprovalMode,
-          options?: { threadId?: string; threadOnly?: boolean; allThreads?: boolean;
-            refreshPermissions?: boolean;
-            modelSelection?: import("../state/store").ModelSelection; updateBotDefault?: boolean },
-        ): Promise<import("../state/store").Bot>;
-      };
       /** While held, the reload and menu shortcuts go to the page. */
       holdKeys?(held: boolean): void;
       /** Start native dictation. Call mode supplies endpointMs so silence

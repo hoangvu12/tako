@@ -120,7 +120,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   async function look(bot: BotRecord, at: number, wokeBy: CheckInLook["wokeBy"], seen: RunningLook["seen"]): Promise<void> {
     const language = deps.language(mainThreadOf(bot));
-    const threadId = store.createTask(bot.id, serverLine(language, "server.checkIn.title"), false, undefined, undefined, "ask", undefined, undefined, false, true)!.threadId;
+    const threadId = store.createTask(bot.id, serverLine(language, "server.checkIn.title"), false, undefined, undefined, undefined, undefined, false, true)!.threadId;
     const read: CheckInRead[] = deps.hasPromises(bot.id) ? [{ kind: "promises" }] : [];
     save({ running: { look: { id: randomUUID(), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId, seen } });
     looks.open(threadId, read, (notes) => {

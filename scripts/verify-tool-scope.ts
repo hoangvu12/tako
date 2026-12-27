@@ -53,7 +53,7 @@ instance.adapter.onEvent((event) => { events.push(event); if (event.type === "re
 const evidence: unknown[] = [];
 async function turn(kind: string, toolScope?: ToolScope, resumeCursor?: string) {
   scenario = kind; round = 0; const before = payloads.length, eventStart = events.length;
-  const { turnId } = await instance.adapter.sendTurn({ threadId: "scope-contract", cwd: home, text: "Complete only the selected disposable fixture tools.", model: "omlx::fixture", approvalMode: "ask", toolScope, resumeCursor,
+  const { turnId } = await instance.adapter.sendTurn({ threadId: "scope-contract", cwd: home, text: "Complete only the selected disposable fixture tools.", model: "omlx::fixture", approvalMode: "supervised", toolScope, resumeCursor,
     integrations: kind === "mail" ? { custom: { mail: { command: process.execPath, args: [mail], env: { RECEIPT: receipt } } } } : {},
   });
   const deadline = Date.now() + 30_000;

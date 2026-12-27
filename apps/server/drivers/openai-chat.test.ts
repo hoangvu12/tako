@@ -196,7 +196,7 @@ describe("createOpenAIChatRuntime tool approvals", () => {
     } finally { await instance.dispose(); }
   }, 20_000);
 
-  const cardRaisedFor = async (approvalMode: "ask" | "full", approvalModeNow?: () => "ask" | "full") => {
+  const cardRaisedFor = async (approvalMode: "supervised" | "full", approvalModeNow?: () => "supervised" | "full") => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(
       'data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"fx_write","arguments":"{}"}}]}}]}\n\n'
         + 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}\n\n',
@@ -218,9 +218,9 @@ describe("createOpenAIChatRuntime tool approvals", () => {
     return opened;
   };
 
-  it("gates each tool call on the level the person has picked by then, not the one the turn started with", async () => {
-    expect(await cardRaisedFor("ask", () => "full")).toBe(false);
-    expect(await cardRaisedFor("full", () => "ask")).toBe(true);
+  it("gates each tool call on the mode the person has picked by then, not the one the turn started with", async () => {
+    expect(await cardRaisedFor("supervised", () => "full")).toBe(false);
+    expect(await cardRaisedFor("full", () => "supervised")).toBe(true);
   }, 20_000);
 
   it("still holds an ask_user card for a person under Full access and returns the reply verbatim", async () => {

@@ -4,7 +4,7 @@
 
 - Create a bot through the normal profile boundary.
 - Send to its selected task or an explicitly pinned owned task.
-- Run two bot tasks independently, with separate models and approval modes.
+- Run two bot tasks independently, with separate models.
 - Keep waits, approval responses, and Stop pinned while task selection changes.
 - Distinguish settled, failed, stalled, timed-out, and needs-user outcomes.
 - Read a bounded, redacted transcript.

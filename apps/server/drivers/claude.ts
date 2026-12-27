@@ -827,7 +827,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const permissionMode = turn.approvalMode === undefined
         ? config.permissionMode
-        : turn.approvalMode === "full" ? "bypassPermissions" : turn.approvalMode === "edits" ? "acceptEdits" : "default";
+        : turn.approvalMode === "full" ? "bypassPermissions" : "default";
       const promptMsg = turn.compact ? claudeUserMessage(compactPrompt(turn.compact.focus), undefined) : claudeUserMessage(turn.text, turn.images);
       const turnId = logicalTurnId ?? newId();
       const retryAbort = new AbortController();

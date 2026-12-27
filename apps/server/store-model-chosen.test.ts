@@ -12,7 +12,7 @@ const fallback = () => ({ instanceId: "claude", model: "claude-sonnet-5" });
 it("remembers across a restart that the person picked a bot's AI, and forgets it when the app moves the bot", () => {
   const store = new Store(fallback);
   const bot = store.createBot({}, { seedMessages: false });
-  store.switchTaskModel(bot.id, bot.threadId, free, true, false, { modelChosen: true });
+  store.switchTaskModel(bot.id, bot.threadId, free, true, { modelChosen: true });
   const reloaded = new Store(fallback);
   expect(reloaded.bot(bot.id)).toMatchObject({ modelSelection: free, modelChosen: true });
   reloaded.applyModelDefault(bot.id, fallback());
@@ -32,35 +32,32 @@ it("keeps the AI of a chat run here for a bot of another device across a restart
   const aiAfterRestart = () => started().projectBotForTask("away", "away-1")?.modelSelection;
 
   const store = started();
-  store.switchTaskModel("away", "away-1", free, false, false);
+  store.switchTaskModel("away", "away-1", free, false);
   expect(aiAfterRestart()).toEqual(free);
-  store.switchTaskModel("away", "away-1", fallback(), false, false);
+  store.switchTaskModel("away", "away-1", fallback(), false);
   expect(aiAfterRestart()).toEqual(fallback());
-  store.switchTaskModel("away", "away-1", free, false, false);
+  store.switchTaskModel("away", "away-1", free, false);
   store.followBotModel("away", ["away-1"]);
   expect(aiAfterRestart()).toEqual(fallback());
-  store.setAllThreadApprovalMode("away", "full");
-  expect(started().projectBotForTask("away", "away-1")?.approvalMode).toBe("full");
 });
 
-it("keeps the AI and the permissions of a chat run here for a bot of another device when the change cannot be saved", () => {
+it("keeps the AI of a chat run here for a bot of another device when the change cannot be saved", () => {
   const store = new Store(fallback);
   const own = store.createBot({}, { seedMessages: false });
-  const away: BotRecord = { ...structuredClone(own), id: "away", threadId: "away-1", approvalMode: "ask",
-    tasks: [{ ...structuredClone(own.tasks![0]!), threadId: "away-1", modelSelection: free, approvalMode: "ask" }] };
+  const away: BotRecord = { ...structuredClone(own), id: "away", threadId: "away-1",
+    tasks: [{ ...structuredClone(own.tasks![0]!), threadId: "away-1", modelSelection: free }] };
   const onDisk = JSON.stringify(away);
   store.hostThreads({
     bot: (id) => id === "away" ? away : undefined, botByThread: (threadId) => threadId === "away-1" ? away : undefined, limitsOf: () => ({}),
     save: () => { if (JSON.stringify(away) !== onDisk) throw new Error("disk full"); },
   });
   const changes = [
-    () => store.switchTaskModel("away", "away-1", { instanceId: "codex", model: "gpt" }, false, false),
+    () => store.switchTaskModel("away", "away-1", { instanceId: "codex", model: "gpt" }, false),
     () => store.followBotModel("away", ["away-1"]),
-    () => store.setAllThreadApprovalMode("away", "full"),
   ];
   for (const change of changes) {
     expect(change).toThrow();
-    expect(store.projectBotForTask("away", "away-1")).toMatchObject({ modelSelection: free, approvalMode: "ask" });
+    expect(store.projectBotForTask("away", "away-1")).toMatchObject({ modelSelection: free });
   }
 });
 
@@ -68,12 +65,12 @@ it("marks a conversation's own pick, and an app switch (a limit takeover) leaves
   const store = new Store(fallback);
   const bot = store.createBot({}, { seedMessages: false });
   const second = store.createTask(bot.id, "Second")!;
-  store.switchTaskModel(bot.id, second.threadId, free, false, false, { modelChosen: true });
+  store.switchTaskModel(bot.id, second.threadId, free, false, { modelChosen: true });
   expect(store.taskByThread(bot.id, second.threadId)).toMatchObject({ modelSelection: free, modelChosen: true });
   expect(store.bot(bot.id)?.modelChosen).toBeUndefined();
-  store.switchTaskModel(bot.id, second.threadId, { instanceId: "codex", model: "gpt" }, false, false);
+  store.switchTaskModel(bot.id, second.threadId, { instanceId: "codex", model: "gpt" }, false);
   expect(store.taskByThread(bot.id, second.threadId)?.modelChosen).toBeUndefined();
-  store.switchTaskModel(bot.id, second.threadId, free, false, false, { modelChosen: true });
+  store.switchTaskModel(bot.id, second.threadId, free, false, { modelChosen: true });
   store.followBotModel(bot.id, [second.threadId]);
   expect(store.taskByThread(bot.id, second.threadId)).toMatchObject({ modelSelection: undefined, modelChosen: undefined });
 });

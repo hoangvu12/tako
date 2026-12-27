@@ -100,7 +100,6 @@ function harness(options: { name: string; chiefOfStaff?: boolean }) {
 describe("ProfileRequestService", () => {
   it("applies Full Access from the source thread without exposing an unanswered card and claims replays", () => {
     const { store, bot } = harness({ name: "Scout" });
-    bot.approvalMode = "full";
     const autoApply = vi.fn((_botId: string, threadId: string, _target: string) => (threadId === "full-thread" ? "full-access" as const : null));
     const service = new ProfileRequestService({ store, autoApply });
     const appended: OptionCardLike[] = [];
@@ -133,7 +132,7 @@ describe("ProfileRequestService", () => {
     expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, targetBotId: peer.id, changes: { name: "Changed" }, reason: "requested" }))
       .toThrow("Outside your team");
     expect(store.messagesFor(bot.threadId)).toHaveLength(0);
-    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, changes: { approvalMode: "full" }, reason: "requested" }))
+    expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, changes: { approvals: "read-only" }, reason: "requested" }))
       .toThrow("unsupported profile field");
     expect(() => service.submit({ botId: bot.id, threadId: bot.threadId, changes: { toolScope: null }, reason: "requested" }))
       .toThrow("unsupported profile field");
@@ -194,7 +193,7 @@ describe("ProfileRequestService", () => {
       () => service.propose({ botId: bot.id, threadId: bot.threadId, changes, reason });
     expect(attempt({ mascotBody: "round" })).toThrow("unsupported profile field: mascotBody");
     expect(attempt({ color: "plaid" })).toThrow("color must be one of");
-    expect(attempt({ autoApprove: true })).toThrow("unsupported profile field: autoApprove");
+    expect(attempt({ approvals: "read-only" })).toThrow("unsupported profile field: approvals");
     expect(attempt({ soul: "x".repeat(24_001) })).toThrow("standing instructions must be at most 24000 bytes");
     expect(attempt({ name: "Kiwi" }, "")).toThrow("reason is required");
     expect(attempt({})).toThrow("Choose at least one of name, title, description, soul, cwd, notifications, speakReplies");

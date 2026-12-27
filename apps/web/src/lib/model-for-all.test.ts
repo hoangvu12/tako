@@ -18,7 +18,7 @@ const atlas = bot("Atlas");
 const juniper = bot("Juniper", "laptop-c");
 const moss = bot("Moss", "server-a");
 
-function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false }: { opened?: Bot; saves?: Record<string, SaveAnswer | Promise<SaveAnswer>>; confirmed?: boolean } = {}) {
+function person(bots: Bot[], { opened = bots[0]!, saves = {} }: { opened?: Bot; saves?: Record<string, SaveAnswer | Promise<SaveAnswer>> } = {}) {
   const asked: string[] = [];
   const answers = new Map<string, (models: DeviceModels) => void>();
   const sent: string[] = [];
@@ -31,7 +31,7 @@ function person(bots: Bot[], { opened = bots[0]!, saves = {}, confirmed = false 
     save: async ({ bot: { name } }) => { sent.push(name); return saves[name] ?? SAVED; },
     saveForNewBots: async (device) => { sent.push(`new bots on ${device || "this device"}`); return saves[`new:${device}`] ?? SAVED; },
     closed: picker.signal,
-  }, confirmed);
+  });
   const answer = async (device: string, models: DeviceModels = [shared]) => {
     await expect.poll(() => answers.has(device)).toBe(true);
     answers.get(device)!(models);
@@ -158,18 +158,5 @@ describe("one model for every bot", () => {
     await run.answer("laptop-c", "unanswered");
     expect(await run.outcome).toMatchObject({ text: "Atlas now uses OpenAI new-model. Not changed: Juniper. laptop-c didn't answer.", allSaved: false });
     expect(run.sent).toEqual(["Atlas", "new bots on this device"]);
-  });
-
-  it("asks first when a bot's approvals would go back to Ask, and sends nothing until then", async () => {
-    const claude = { ...shared, instanceId: "claude", driverKind: "claudeAgent" } as InstanceInfo;
-    const trusted = bot("Juniper", "laptop-c", { approvalMode: "custom", modelSelection: { instanceId: "claude", model: "old-model" } });
-    const first = person([atlas, trusted]);
-    await first.answer("laptop-c", [shared, claude]);
-    expect(await first.outcome).toEqual({ result: "needsConfirm" });
-    expect(first.sent).toEqual([]);
-
-    const confirmed = person([atlas, trusted], { confirmed: true });
-    await confirmed.answer("laptop-c", [shared, claude]);
-    expect(await confirmed.outcome).toMatchObject({ text: "All 2 bots now use OpenAI new-model: Atlas, Juniper." });
   });
 });

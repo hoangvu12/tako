@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from "node:path";
 import { DATA_DIR } from "../config.ts";
 import { newId } from "../contracts.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
+import { parseVersionTriple, versionAtLeast } from "./acp/version-probe.ts";
 import type { CodexAsk } from "./codex-questions.ts";
 import { shellRequest } from "./permission-command.ts";
 
@@ -85,9 +86,9 @@ const startedOnce = () => started ??= listen().then(hookCommand).catch((error: u
 
 /** codex-cli below 0.173 has no `onFailure`: a step runs when its hook is killed or out of time.
  * https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/protocol/src/hooks.rs */
-function blocksWhenHookFails(userAgent: unknown): boolean {
-  const [, major, minor] = /\/(\d+)\.(\d+)\./.exec(String(userAgent)) ?? [];
-  return Number(major) > 0 || Number(minor) >= 173;
+export function codexBlocksWhenHookFails(versionOrUserAgent: unknown): boolean {
+  const installed = parseVersionTriple(String(versionOrUserAgent));
+  return installed !== null && versionAtLeast(installed, [0, 173, 0]);
 }
 
 export interface CodexStepHook {
@@ -116,7 +117,7 @@ export async function codexStepHook(): Promise<CodexStepHook> {
     },
     asksEveryTime: async (request, codexThreadId, userAgent) => {
       const hook = await listed(request, { threadId: codexThreadId });
-      return blocksWhenHookFails(userAgent) && hook?.enabled === true && hook.trustStatus === "trusted";
+      return codexBlocksWhenHookFails(userAgent) && hook?.enabled === true && hook.trustStatus === "trusted";
     },
   };
 }

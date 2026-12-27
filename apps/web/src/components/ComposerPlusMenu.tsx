@@ -1,18 +1,10 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, Check, Images, MousePointer2, Paperclip, Plus, Target, X } from "../icons";
-import { approvalModeFor } from "../../../../packages/shared/approval-mode";
-import {
-  approvalModeOptions,
-  approvalModeOptionsFor,
-  approvalModeSelectionRequiresLocalDesktop,
-  shownApprovalMode,
-} from "@/lib/approval-mode-options";
+import { Camera, Images, MousePointer2, Paperclip, Plus, Target, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { systemMenu } from "@/lib/system-menu";
 import { useMenuMotion } from "./MenuMotion";
 import { nextMenuIndex, SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
-import type { ApprovalChoice } from "./thread-approval";
 import type { AttachChoices } from "./ComposerFilePickers";
 import { SIMPLE_CONTROL } from "./composer-simple";
 import { Icon } from "./Icon";
@@ -53,60 +45,6 @@ export function GoalToggle({ on, onToggle, compact = false }: { on: boolean; onT
       <Target size={14} aria-hidden="true" />
       {on ? "/goal" : t("composer.goal.chip")}
     </button>
-  );
-}
-
-const check = <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />;
-
-function approvalMenu(choice: ApprovalChoice) {
-  const trusted = choice.trustedModesAvailable ?? true;
-  const mode = shownApprovalMode(choice.driverKind, approvalModeFor({ approvalMode: choice.approvalMode, autoApprove: choice.autoApprove }));
-  const all = approvalModeOptions();
-  const current = approvalModeOptionsFor(choice.driverKind).find((option) => option.mode === mode)
-    ?? all.find((option) => option.mode === mode)
-    ?? all[0];
-  const localOnly = approvalModeSelectionRequiresLocalDesktop(mode, trusted);
-  return {
-    current,
-    note: localOnly ? t("approvalMode.customLocalOnlyDot") : choice.busy ? t("approvalMode.whileWorking") : undefined,
-    items: approvalModeOptionsFor(choice.driverKind, trusted).map((option): SidebarMenuItem => {
-      const Icon = option.Icon;
-      return {
-        key: `approval:${option.mode}`,
-        label: option.label,
-        note: option.description,
-        icon: <Icon size={16} />,
-        active: option.mode === mode,
-        trailing: option.mode === mode ? check : undefined,
-        disabled: localOnly,
-        onSelect: () => choice.onSelect(option.mode),
-      };
-    }),
-  };
-}
-
-export function ApprovalChip({ choice }: { choice: ApprovalChoice }) {
-  const { current, note, items } = approvalMenu(choice);
-  const CurrentIcon = current.Icon;
-  return (
-    <SidebarPopoverMenu
-      items={items}
-      ariaLabel={t("approvalMode.triggerAria", { mode: current.label, provider: choice.providerName })}
-      triggerClassName="flex shrink-0 rounded-full"
-      triggerTitle={note ? `${current.label} · ${note}` : current.label}
-      renderTrigger={({ open }) => (
-        <span
-          data-approval-chip={current.mode}
-          className={cn(
-            "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition-colors",
-            open ? "bg-ink/[0.11] text-ink" : "bg-ink/[0.06] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink",
-          )}
-        >
-          <CurrentIcon size={14} aria-hidden="true" />
-          {current.label}
-        </span>
-      )}
-    />
   );
 }
 

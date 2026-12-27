@@ -20,7 +20,7 @@ import {
 } from "./types.ts";
 
 const BOTS = {
-  chief: { name: "Chief", chief: true },
+  chief: { name: "Chief" },
   dev: { name: "Dev" },
   qa: { name: "QA" },
   ops: { name: "Ops" },
@@ -113,7 +113,7 @@ const chiefAssignee = (): Assignee => ({ botId: "chief", destination: { kind: "s
 function beginChief(w: World, over: Partial<BeginRequest> = {}): Assignment {
   return w.rt.begin({
     origin: personOrigin(),
-    requester: { kind: "person", threadId: CHIEF_THREAD, chief: true },
+    requester: { kind: "person", threadId: CHIEF_THREAD },
     assignee: chiefAssignee(),
     brief: PERSON_QUOTE,
     level: "auto",
@@ -694,7 +694,7 @@ describe("§1 roots of every kind", () => {
       requester: ext,
       assignee: { botId: "chief", destination: { kind: "work_thread", threadId: "ext-thread" } },
       brief: "Do two things",
-      level: "ask",
+      level: "supervised",
       reply: "poll",
     });
     expect(root.reply).toBe("poll");
@@ -794,7 +794,7 @@ describe("§2 admission", () => {
     const w = world();
     const root = w.rt.begin({
       origin: { kind: "person", source: "chat", ref: "chief-chat", quote: "Team, ship it" },
-      requester: { kind: "person", threadId: "chief-chat", chief: true },
+      requester: { kind: "person", threadId: "chief-chat" },
       assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "chief-chat" } },
       brief: "Team, ship it",
       level: "auto",
@@ -955,45 +955,21 @@ describe("§8 ports", () => {
   });
 });
 
-describe("§3 one level rule", () => {
-  it("S25 a Chief at full with a person origin lifts the child to full on every engine; outside lineage inherits nothing", async () => {
+describe("§3 one level", () => {
+  it("S25 a job runs in the mode it was handed, whoever asked for it, and its runner is told that mode", async () => {
     const w = world();
     const root = beginChief(w, { level: "full" });
-    const lifted = ok(enqueueFrom(w, root, workFor("dev", "Build", { levels: { own: "ask", chief: "full" }, driverKind: "claudeAgent" })));
-    expect(lifted.level).toBe("full");
-    expect(lifted.levelSource).toBe("chief");
-    const anyEngine = ok(enqueueFrom(w, root, workFor("qa", "Test", { levels: { own: "ask", chief: "full" }, driverKind: "unknownAgent" })));
-    expect(anyEngine.level).toBe("full");
-    expect(anyEngine.levelSource).toBe("chief");
-    const edits = ok(enqueueFrom(w, root, workFor("ops", "Deploy", { levels: { own: "ask", chief: "edits" }, driverKind: "kimiAgent" })));
-    expect(edits.level).toBe("ask");
-    expect(edits.levelSource).toBe("engine_cap");
-    const ownWins = ok(enqueueFrom(w, root, workFor("dev", "Lint", { levels: { own: "full", chief: "edits" }, driverKind: "claudeAgent" })));
-    expect(ownWins.level).toBe("full");
-    expect(ownWins.levelSource).toBe("own");
-    const customNeverTravels = ok(enqueueFrom(w, root, workFor("dev", "Shell", { levels: { own: "ask", chief: "custom" }, driverKind: "codex" })));
-    expect(customNeverTravels.level).toBe("ask");
-
-    const outsideRoot = w.rt.begin({
-      origin: { kind: "outside", source: "webhook", ref: "hook-1" },
-      requester: { kind: "person", threadId: "thread-hook", chief: true },
-      assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "thread-hook" } },
-      brief: "Webhook: deploy",
-      level: "full",
-    });
-    const outside = ok(enqueueFrom(w, outsideRoot, workFor("dev", "Deploy", { levels: { own: "ask", chief: "full" }, driverKind: "claudeAgent" })));
-    expect(outside.level).toBe("ask");
-    expect(outside.levelSource).toBe("own");
+    const supervised = ok(enqueueFrom(w, root, workFor("dev", "Build", { level: "supervised" })));
+    const checked = ok(enqueueFrom(w, root, workFor("qa", "Test", { level: "auto" })));
+    expect([supervised.level, checked.level]).toEqual(["supervised", "auto"]);
 
     w.rt.end(root.id, { ok: true, text: "" });
-    w.rt.end(outsideRoot.id, { ok: true, text: "" });
     await drain(w);
 
     for (const call of w.runner.runs()) expect(call.input!.level).toBe(get(w, call.id!).level);
-    expect(w.runner.runs(lifted.id)[0].input!.level).toBe("full");
-    expect(w.runner.runs(outside.id)[0].input!.level).toBe("ask");
+    expect(w.runner.runs(supervised.id)[0].input!.level).toBe("supervised");
+    expect(w.runner.runs(checked.id)[0].input!.level).toBe("auto");
     expect(get(w, root.id).status).toBe("completed");
-    expect(get(w, outsideRoot.id).status).toBe("completed");
     invariants(w);
   });
 });
@@ -1035,7 +1011,7 @@ describe("§5/§2 ported from the delegation ledger", () => {
       requester: ext,
       assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "ext-thread" } },
       brief: "Two hand-offs",
-      level: "ask",
+      level: "supervised",
       reply: "poll",
     });
     const broken = ok(enqueueFrom(w, root, workFor("dev", "Never works", { requester: ext, reply: "poll" })));
@@ -1425,11 +1401,11 @@ describe("§2/§5 every turn a root", () => {
     expect(get(w, done.id).status).toBe("completed");
     const parked = w.rt.begin({ origin: { kind: "person", source: "chat", ref: "thread-parked", quote: "Connect" },
       requester: { kind: "person", threadId: "thread-parked" }, assignee: { botId: "qa", destination: { kind: "standing_thread", threadId: "thread-parked" } },
-      brief: "Connect", level: "ask" });
+      brief: "Connect", level: "supervised" });
     w.rt.end(parked.id, { ok: true, text: "", needsInput: { question: "Connect GitHub", cards: ["msg-1"] } });
     const half = w.rt.begin({ origin: { kind: "person", source: "chat", ref: "thread-half", quote: "Half" },
       requester: { kind: "person", threadId: "thread-half" }, assignee: { botId: "ops", destination: { kind: "standing_thread", threadId: "thread-half" } },
-      brief: "Half", level: "ask" });
+      brief: "Half", level: "supervised" });
     const halfChild = ok(enqueueFrom(w, half, { assignee: { botId: "dev", destination: { kind: "work_thread", threadId: "work-dev-half" } }, brief: "Keep running", reply: "none" }));
     w.runner.script(halfChild.id, hang());
     w.rt.end(half.id, { ok: true, text: "done alone" });
@@ -1439,7 +1415,7 @@ describe("§2/§5 every turn a root", () => {
     w.clock.advance(31 * 24 * 60 * 60_000);
     const recent = w.rt.begin({ origin: { kind: "person", source: "chat", ref: "thread-recent", quote: "Recent" },
       requester: { kind: "person", threadId: "thread-recent" }, assignee: { botId: "ops", destination: { kind: "standing_thread", threadId: "thread-recent" } },
-      brief: "Recent", level: "ask" });
+      brief: "Recent", level: "supervised" });
     w.rt.end(recent.id, { ok: true, text: "quick" });
     expect(w.store.all()).toHaveLength(6);
 
@@ -1682,7 +1658,7 @@ describe("§5 outward / §2 continuing in place", () => {
     expect(get(w, root.id)).toMatchObject({ status: "queued", continuation: { note: "The computer is taken. Continue when it is free.", count: 1 } });
     const other = w.rt.begin({ origin: { kind: "person", source: "chat", ref: "thread-other", quote: "Other" },
       requester: { kind: "person", threadId: "thread-other" }, assignee: { botId: "ops", destination: { kind: "standing_thread", threadId: "thread-other" } },
-      brief: "Other", level: "ask" });
+      brief: "Other", level: "supervised" });
     const child = ok(enqueueFrom(w, other, workFor("dev", "Never starts")));
     w.runner.setCanStart("dev", false);
     w.rt.end(other.id, { ok: true, text: "" });

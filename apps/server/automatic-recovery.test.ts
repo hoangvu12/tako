@@ -82,12 +82,11 @@ describe("a bot whose AI is gone", () => {
   it("with no backup chosen, takes an AI the person already has working, never a found one", () => {
     expect(goneModelBackup({}, [ai("found", "cursorAgent", {}, { found: true })], gone)).toBeNull();
   });
-  it("keeps the card for a bot set to No backup, a backup that is gone too, a held or ask-first one", () => {
+  it("keeps the card for a bot set to No backup, a backup that is gone too, or a held one", () => {
     expect(goneModelBackup({ fallback: [] }, engines, gone)).toBeNull();
     expect(goneModelBackup({ fallback: [{ instanceId: "other-gone", model: "m" }] }, engines, gone)).toBeNull();
     expect(goneModelBackup({ fallback: [{ instanceId: "codex", model: "not-offered" }] }, engines, gone)).toBeNull();
     const own = { fallback: [{ instanceId: "codex", model: "codex-default" }] };
     expect(goneModelBackup(own, engines, gone, { held: (id) => id === "codex" })).toBeNull();
-    expect(goneModelBackup(own, engines, gone, { needsAsk: (to) => to.driverKind === "codex" })).toBeNull();
   });
 });

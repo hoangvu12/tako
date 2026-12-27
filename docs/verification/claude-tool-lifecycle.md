@@ -10,7 +10,7 @@ can still work within the active turn; asynchronous work across bots is a
 `coordinate_bots` assignment on Tako's job runtime
 (docs/runtime-contract.md), which owns each recipient's turn, approvals,
 and the report that resumes the requester. Long-running native Bash commands can no longer
-auto-background past the owning turn. This does not change approval modes or
+auto-background past the owning turn. This does not change the permission mode or
 disable sandbox protections.
 
 Claude can emit a synthetic result with `origin.kind = "task-notification"`.
@@ -53,9 +53,9 @@ included, passes through that same gate.
 
 A thread keeps its integration credentials from one turn to the next, so its
 engine stays warm instead of relaunching every turn. The same bot on the same
-thread, with the same grants and approval level, holds the same bearer, and
+thread, with the same grants and mode, holds the same bearer, and
 the harness honours it only while one of that thread's turns runs. Stop, a
-stall, a deleted bot or thread, a changed grant or approval level, or a
+stall, a deleted bot or thread, a changed grant or mode, or a
 provider reload gives the next turn a new bearer. The computer gets a new
 bearer every turn: its tools bridge into a machine that can stop between
 turns (a VPS that Auto starts), and a warm engine would not

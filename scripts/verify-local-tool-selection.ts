@@ -114,7 +114,7 @@ try {
     scenario = kind; const start = events.length, before = captures.length;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const { turnId } = await Promise.race([
-      instance!.adapter.sendTurn({ threadId: `local-${kind}`, cwd: home, text, toolScope, approvalMode: "ask",
+      instance!.adapter.sendTurn({ threadId: `local-${kind}`, cwd: home, text, toolScope, approvalMode: "supervised",
         model: engine === "pi" ? `fixture/${model}` : `lmstudio::${model}`,
         integrations: { custom: { mail: { command: process.execPath, args: [mail], env: { RECEIPT: receipt } } } },
       }),

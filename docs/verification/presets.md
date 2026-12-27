@@ -19,8 +19,7 @@ it saves New bot defaults, then checks:
   the server ignores) adds a file preset and no bot or team, and `GET /api/bot-presets` lists it with
   `skillsEnabled: false`;
 - `POST /api/bots` with that `preset` adds its skill switched off, its
-  starter notes and the `installedPackage.presetKey` stamp, at the default
-  Full access level; with the
+  starter notes and the `installedPackage.presetKey` stamp; with the
   saved defaults applied too, the preset's skill wins over the defaults';
 - an unknown or malformed preset, and a file with skills but no presets, are
   refused without creating anything; an imported preset can be removed.
@@ -36,7 +35,7 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 - `apps/server/presets.test.ts` imports into a real store, skill store and memory
   in a throwaway home: team and library files store their presets (once per
   identical file), a failure after the presets were stored removes them,
-  the newest preset comes first, a hand-edited row cannot add an approval level or model and a row with a
+  the newest preset comes first, a hand-edited row cannot add a model and a row with a
   daily log is refused; bots made from a preset get its skills
   switched off.
 - `apps/server/routes/bot-presets.test.ts` drives the two routes through the
@@ -77,8 +76,7 @@ file accepted; an organization library added twice; a preset's skill
 replacing a team skill of the same name; the saved defaults' skill winning
 over the preset's; an organization preset removable; the renderer dropping
 the preset id or writing over the preset's notes; the preview refusing a
-preset file; the share request always asking for the preset; the draft
-taking an approval level from a preset; the Share team box ticked by
+preset file; the share request always asking for the preset; the Share team box ticked by
 default; the New bot picker forgetting the chosen preset; an organization
 library add skipping its presets; `state.json` leaving an install's
 `presets` empty.

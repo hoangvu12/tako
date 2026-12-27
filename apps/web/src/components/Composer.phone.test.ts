@@ -28,7 +28,7 @@ import { composerButtons } from "@/mobile/native-glass";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
-  color: "purple", notifications: false, unread: false, busy: false, messages: [], approvalMode: "ask",
+  color: "purple", notifications: false, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
 const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
@@ -153,7 +153,7 @@ describe("the phone composer", () => {
   });
 
   it("offers only the photo library, the camera and files from the +, each its own picker", () => {
-    render({ bot: { ...bot, tasks: [{ threadId: bot.threadId, title: "new thread", createdAt: 1, approvalMode: "full" }] } });
+    render({ bot: { ...bot, tasks: [{ threadId: bot.threadId, title: "new thread", createdAt: 1 }] } });
     openPlus();
     const keys = [...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"));
     expect(keys).toEqual(["attach:photos", "attach:camera", "attach"]);

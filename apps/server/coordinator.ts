@@ -128,10 +128,8 @@ export interface CoordinatorHost {
   names(node: HandoffView, parent?: HandoffView): EnvelopeNames;
   /** `restored` shows the question again only if the first showing never happened; a root parked on its own cards shows nothing more. */
   park(node: HandoffView, question: string, restored?: boolean): void;
-  /** The level the target thread will really run with, so the envelope states the truth, and, when that came down a Chief's
-   * chain, the Chief conversation's level; `source` is the requester's node, whose parents lead up the chain. */
-  levelOf(target: ConversationAddress, source?: HandoffView): { level: Level; chief?: Level; driverKind?: string };
-  chiefOf(address: ConversationAddress): boolean;
+  /** The mode the target bot runs in, so the envelope states the truth. */
+  levelOf(target: ConversationAddress): Level;
   /** What the cut turn already did outward (sent, posted, paid): a turn that acted outward is not run again. */
   outward?(node: HandoffView): string[];
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
@@ -192,6 +190,7 @@ export interface Coordinator {
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;
   worksForBot(threadId: string): boolean;
+  handedLevel(threadId: string): Level | undefined;
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
   waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;

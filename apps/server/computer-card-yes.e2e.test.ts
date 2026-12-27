@@ -64,7 +64,7 @@ const CLICK_ON_THE_DESK = [
 ];
 
 async function newBot(name: string): Promise<ScriptedBot> {
-  const bot = await bots.bot(home, name, "ask");
+  const bot = await bots.bot(home, name);
   bots.script(bot, { key: `${name} goes on`, match: ["The person let you use a computer"], reply: "Going on.", repeat: true });
   await bots.settled(bot);
   return bot;
@@ -181,11 +181,14 @@ describe("a card that asks to use a computer, and one that changes Use computer"
 });
 
 describe("a 👍 on any other card of the app's own", { timeout: 90_000 }, () => {
+  beforeAll(() => bots.mode(home, "supervised"));
+  afterAll(() => bots.mode(home, "full"));
+
   it.each<[string, (bot: ScriptedBot, other: ScriptedBot) => object]>([
     ["deleting a bot", (_bot, other) => ({ tool: "tako_action", arguments: { action: "bot.delete", input: { id: other.id } } })],
     ["starting a background job", () => ({ tool: "background_job", arguments: { action: "start", label: "Watch", command: `touch ${bots.gate("job-ran")}` } })],
     ["changing Use computer together with another setting", (bot) => ({ tool: "tako_action", arguments: { changes: [
-      { action: "bot.set-computer", input: { id: bot.id, computer: null } }, { action: "bot.set-approval-mode", input: { id: bot.id, approvalMode: "full" } },
+      { action: "bot.set-computer", input: { id: bot.id, computer: null } }, { action: "bot.set-browser", input: { id: bot.id, browser: false } },
     ] } })],
   ])("allows nothing: %s", async (what, step) => {
     const bot = await newBot(`Asks about ${what}`), other = await newBot(`Stays through ${what}`);

@@ -135,6 +135,7 @@ beforeAll(async () => {
     cwd: ROOT,
     env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      TAKO_DEFAULT_PERMISSION_MODE: "full",
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
@@ -467,9 +468,9 @@ describe("pairing", () => {
     if (botId) {
       const cosmetic = await call(`/api/bots/${botId}`, { method: "PATCH", headers: h(), body: JSON.stringify({ unread: true }) });
       expect(cosmetic.status).toBe(200);
-      const smuggled = await call(`/api/bots/${botId}`, { method: "PATCH", headers: h(), body: JSON.stringify({ unread: true, autoApprove: true }) });
+      const smuggled = await call(`/api/bots/${botId}`, { method: "PATCH", headers: h(), body: JSON.stringify({ unread: true, approvals: null }) });
       expect(smuggled.status).toBe(403);
-      expect(smuggled.body.error).toContain('"autoApprove"');
+      expect(smuggled.body.error).toContain('"approvals"');
     }
     const avatarUrl = "/api/attachments/5f0c2b1e-8a43-4c1d-9e7a-2b6f1d3c4e5a.webp";
     expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ profile: { email: "ada@example.com", avatarUrl } }) })).status).toBe(200);

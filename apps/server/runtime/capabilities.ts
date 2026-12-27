@@ -1,10 +1,5 @@
-// No import from apps/server/drivers: they pull in the whole provider stack.
-import { supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
-
 export interface EngineCapabilities {
   resume: boolean;
-  full: boolean;
-  edits: boolean;
   stepCap?: number;
   subagents: boolean;
 }
@@ -54,8 +49,6 @@ export function engineCapabilities(driverKind: string | undefined): EngineCapabi
   const row = driverKind !== undefined && Object.hasOwn(ENGINES, driverKind) ? ENGINES[driverKind] : undefined;
   return {
     resume: row?.resume ?? false,
-    full: supportsApprovalMode(driverKind, "full"),
-    edits: supportsApprovalMode(driverKind, "edits"),
     ...(row?.stepCap === undefined ? {} : { stepCap: row.stepCap }),
     subagents: false,
   };

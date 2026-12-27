@@ -564,7 +564,7 @@ describe("Telegram groups", () => {
     const line = await until(() => f.accepted[0]);
     expect(line).toMatchObject({ text: "summarize", via: "telegram", sender: { name: "Mallory" }, relayed: true, personPresent: false, trigger: { kind: "user", label: "Mallory" } });
     expect(line.threadId).not.toBe(f.main);
-    expect(f.store.taskByThread(f.bot.id, line.threadId)).toMatchObject({ title: "Team", chatGroup: { app: "telegram", chatId: "-100200" }, outside: true, approvalMode: "ask" });
+    expect(f.store.taskByThread(f.bot.id, line.threadId)).toMatchObject({ title: "Team", chatGroup: { app: "telegram", chatId: "-100200" }, outside: true });
     expect((await until(() => f.fake.sent("setMessageReaction")[0])).params.reaction).toEqual([{ type: "emoji", emoji: "👀" }]);
     f.reply("Done.", {}, line.threadId);
     const answer = await f.said("Done.");

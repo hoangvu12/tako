@@ -16,7 +16,7 @@ pnpm exec vp test run apps/server/permissions apps/server/second-ai.e2e.test.ts 
 
 The bot runs on the fake Claude, and the second AI is one more text question to
 the same fake. Set these before `scripts/control-tako.ts launch` or `ui launch`,
-then put the bot on Auto with `PATCH /api/bots/<id>` `{"approvalMode":"auto"}`:
+then put the bot on Auto with `PATCH /api/config` `{"permissions":{"mode":"auto"}}` (sent as the page does, with `Origin` and `Sec-Fetch-Site: same-origin`):
 
 | Variable | What it does |
 |---|---|
@@ -48,8 +48,7 @@ and Gmail; pass its `catalogDir` as `TAKO_APP_CATALOG_DIR`.
   `allow` and no question asked.
 - **Password:** an `agent_browser_batch` that fills `#password`. The text is in
   neither the card nor the question log.
-- **Another level:** at Ask, Accept edits, Just do it and Custom the question log
-  stays empty.
+- **Another mode:** at Supervised and Full access the question log stays empty.
 - **Your rules:** Settings, Permissions. Add a rule to **Ask first** and one to
   **Never ask**, then a second without reloading: both stay, in the open page
   and in another window. On a phone-wide window the same lists are under

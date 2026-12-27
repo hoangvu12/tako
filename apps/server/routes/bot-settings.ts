@@ -1,8 +1,6 @@
-import { approvalModeFor, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { ModelSelection } from "../contracts.ts";
-import type { createApprovalModeSupport } from "../harness-capabilities.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -16,14 +14,12 @@ import { readThreadNotifications } from "./notifications.ts";
 
 export interface BotSettingsRouteDeps {
   store: Store;
-  supportsApprovalMode: ReturnType<typeof createApprovalModeSupport>;
   broadcast(payload: Record<string, unknown>): void;
   wireBot(bot: BotRecord): WireBot;
   storedAvatarExists(avatarUrl: string): boolean;
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
-  engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   readCursor(threadId: string): { lastReadMessageId?: string };
   /** A person opened this conversation (its Needs you lines are done). */
   threadRead?(auth: RequestAuth, threadId: string): void;
@@ -31,9 +27,8 @@ export interface BotSettingsRouteDeps {
 
 export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandler {
   const {
-    store,
-    supportsApprovalMode, broadcast, wireBot, storedAvatarExists,
-    requestedTaskBot, threadBusy, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
+    store, broadcast, wireBot, storedAvatarExists,
+    requestedTaskBot, threadBusy, checkedModelSelection, readCursor,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -66,24 +61,12 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       if (!existing) return json(res, 404, { error: "no such bot" });
       requirePinnedClientThread(existing.id, undefined);
       const selected = requestedTaskBot(existing.id, undefined);
-      if (existing.approvalGrant) {
-        return json(res, 409, { error: "wait for the approval-level change to finish before changing models" });
-      }
       const checked = checkedModelSelection(
         body,
         { selection: selected.modelSelection, busy: threadBusy(selected.id, selected.threadId) },
         true,
       );
       if (!checked.ok) return json(res, checked.status, { error: checked.error });
-      if ([existing, selected].some((owner) => {
-        const mode = approvalModeFor(owner);
-        return mode === "custom" &&
-          (!supportsApprovalMode(checked.selection, mode) || engineSwitchNeedsAsk(mode, owner.modelSelection, checked.selection));
-      })) {
-        return json(res, 400, {
-          error: "Changing providers with elevated permissions requires choosing Ask first",
-        });
-      }
       const bot = store.patchBot(existing.id, { modelSelection: checked.selection, modelChosen: true });
       if (!bot) return json(res, 404, { error: "no such bot" });
       store.patchTask(bot.id, selected.threadId, { modelSelection: undefined, modelChosen: undefined });

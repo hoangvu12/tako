@@ -65,7 +65,7 @@ const provider = await ClaudeDriver.create({ instanceId: "fixture", displayName:
 const recorder = recordEvents(provider.adapter);
 try {
   for (let i = 0; i < 2; i++) {
-    const { turnId } = await provider.adapter.sendTurn({ threadId: "fixture-thread", text: "Reply briefly. No tools.", cwd: workspace, botSettingsFile: botSettings, model: "claude-sonnet-4-6", approvalMode: "ask" });
+    const { turnId } = await provider.adapter.sendTurn({ threadId: "fixture-thread", text: "Reply briefly. No tools.", cwd: workspace, botSettingsFile: botSettings, model: "claude-sonnet-4-6", approvalMode: "supervised" });
     const done = await recorder.until(event => event.type === "turn.completed" && event.turnId === turnId, 40_000);
     assert.equal((done as { ok: boolean }).ok, true, JSON.stringify(recorder.events.filter(event => event.type === "runtime.error")));
   }

@@ -1,4 +1,4 @@
-import { api, desktopApprovalBridge, persistBotUpdate, persistTaskApproval, type Bot } from "@/state/store";
+import { api, persistBotUpdate, type Bot } from "@/state/store";
 import type { Routine } from "./routines";
 import type { BotCreationDraft } from "./bot-creation-draft";
 import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
@@ -8,7 +8,6 @@ export async function createConfiguredBot(
   draft: BotCreationDraft,
   request: typeof api = api,
   update: typeof persistBotUpdate = persistBotUpdate,
-  approvals = desktopApprovalBridge(),
   look?: TakoLookId,
   takoBody?: TakoBodyId,
 ): Promise<{ bot: Bot; warnings: string[] }> {
@@ -30,18 +29,8 @@ export async function createConfiguredBot(
   const routines: Array<{ id: string; enabled: boolean }> = [];
   const warnings: string[] = [];
   try {
-    const patched = await update(bot.id, { ...profile, ...draft.consent }, new AbortController().signal,
-      request, approvals, bot);
+    const patched = await update(bot.id, { ...profile, ...draft.consent }, new AbortController().signal, request);
     bot = { ...bot, ...patched };
-    if (profile.approvalMode === "full" || profile.approvalMode === "custom") {
-      if (patched.approvalMode !== profile.approvalMode) {
-        throw new Error("The bot's requested approval level was not granted");
-      }
-      const granted = await persistTaskApproval(bot.id, bot.threadId, { approvalMode: profile.approvalMode }, approvals, request);
-      if (granted.approvalMode !== profile.approvalMode) {
-        throw new Error("The initial thread's requested approval level was not granted");
-      }
-    }
     for (const [path, text] of Object.entries(template.memory)) {
       if (preset?.notes.includes(path)) continue;
       await request(`/api/bots/${bot.id}/library/notes`, { method: "POST", body: JSON.stringify({ path, text }) });

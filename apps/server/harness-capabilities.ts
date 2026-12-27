@@ -1,6 +1,4 @@
-import { APPROVAL_MODES, type ApprovalMode, supportsApprovalMode as driverKindSupportsApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { availableTools, type CatalogProfile } from "./drivers/agents-catalog.ts";
-import type { ModelSelection } from "./contracts.ts";
 
 export interface DriverCapabilities {
   driverKind: string | undefined;
@@ -26,31 +24,5 @@ export function harnessCapabilityLines(from: DriverCapabilities | undefined, to:
         : "Loses peer coordination and every team tool: " + names.length + " tools including coordinate_bots, assignment_status go away.",
     );
   }
-  if (from.driverKind !== to.driverKind) {
-    const lost = APPROVAL_MODES.filter((mode) => driverKindSupportsApprovalMode(from.driverKind, mode) && !driverKindSupportsApprovalMode(to.driverKind, mode));
-    const gained = APPROVAL_MODES.filter((mode) => !driverKindSupportsApprovalMode(from.driverKind, mode) && driverKindSupportsApprovalMode(to.driverKind, mode));
-    if (lost.length) lines.push("Loses approval levels: " + lost.join(", ") + ".");
-    if (gained.length) lines.push("Gains approval levels: " + gained.join(", ") + ".");
-  }
   return lines;
-}
-
-export type ApprovalModeRegistry = {
-  cliTarget(instanceId: string): { driverKind: string } | null;
-};
-
-export type ApprovalModeTarget =
-  | { driverKind: string | undefined }
-  | ModelSelection
-  | undefined;
-
-export function createApprovalModeSupport(registry: ApprovalModeRegistry) {
-  return function supportsApprovalMode(target: ApprovalModeTarget, mode: ApprovalMode): boolean {
-    const driverKind = target === undefined
-      ? undefined
-      : "driverKind" in target
-        ? target.driverKind
-        : registry.cliTarget(target.instanceId)?.driverKind;
-    return driverKindSupportsApprovalMode(driverKind, mode);
-  };
 }

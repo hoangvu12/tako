@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import "@/testing/quiet-canceled-animations";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
 import { STATUS_HOLD_MS } from "./TurnPresence";
 
@@ -27,7 +26,6 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
 }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
-vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
 const { forgetTurnStatuses, noteTurnEvent } = await import("@/state/turn-status");
@@ -42,7 +40,7 @@ const botAt = (id: string, name: string, color: Bot["color"], startedAt: number,
     activity: busy ? "working" : "idle", turnStartedAt: busy ? startedAt : undefined, messages: [ask],
     modelSelection: { instanceId: "test", model: "profile-default" },
     tasks: [{ threadId, title: name, createdAt: 1, busy, activity: busy ? "working" : "idle", turnStartedAt: busy ? startedAt : undefined,
-      modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "full" }],
+      modelSelection: { instanceId: "test", model: "thread-model" } }],
   };
 };
 

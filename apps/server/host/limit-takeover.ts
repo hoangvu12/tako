@@ -4,7 +4,6 @@
 // is saved, so every new turn and thread of every bot starts on the AI that carries on, a restart included.
 import { readFileSync } from "node:fs";
 
-import { approvalModeFor, modelSwitchNeedsAsk, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { recoveryCapabilityError } from "../automatic-recovery.ts";
 import type { InstanceConfigMap, ProviderAdapter, RuntimeEvent } from "../contracts.ts";
@@ -40,8 +39,6 @@ export interface ModelHold { until: number; resetsAt?: number; scope: "model" | 
 
 export type TakeoverEngine = SelectableInstance & { displayName?: string; capabilities: ProviderAdapter["capabilities"] };
 type Bot = { id: string; name: string };
-/** A bot as one of its threads sees it: its approval level decides which AI it may move to by itself. */
-type ThreadBot = Bot & Parameters<typeof approvalModeFor>[0];
 
 export interface LimitTakeoverDeps {
   file: string;
@@ -193,7 +190,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
     notices.endedEverywhere(signedOutKey(instanceId));
   };
 
-  const usable = (engines: TakeoverEngine[], current: TakeoverEngine, selection: ModelSelection, scope: TakeoverScope, approval?: ApprovalMode): boolean => {
+  const usable = (engines: TakeoverEngine[], current: TakeoverEngine, selection: ModelSelection, scope: TakeoverScope): boolean => {
     const engine = engines.find((candidate) => candidate.instanceId === selection.instanceId);
     if (!engine || !readyToRun(engine) || deps.blockedUntil(engine.instanceId) !== null || modelHeld(selection) !== null
       || providerHeldUntil(selection) !== null) return false;
@@ -201,8 +198,6 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
       if (signedOutHeld(engine.instanceId)) return false;
       // Another sign-in to the same plan never carries a limit (that rotates accounts); it may stand in for one signed out.
       if (scope !== "signed-out" && !limitBackupAllowed(current, engine, deps.configs()[engine.instanceId])) return false;
-      // The same rule as switching by hand: a level the other AI has no such mode for needs the person first.
-      if (approval && modelSwitchNeedsAsk(approval, current.driverKind, engine.driverKind)) return false;
     }
     if (recoveryCapabilityError(current, engine)) return false;
     return engine.models.default === selection.model || engine.models.options.some((model) => model.id === selection.model);
@@ -211,9 +206,9 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
   /** The AIs that may carry on while `from` is limited or signed out, best first: for one model's limit the same AI's own
    * default model, then the backups the person chose, then, with the bot set to it, the free model. No other AI ever
    * carries on by itself: another engine starts a new session that has none of the limited one's work, so with none of
-   * these the turn waits for the reset and goes on in its own session. `approval`: the thread's level, when known;
+   * these the turn waits for the reset and goes on in its own session.
    * `threadId`: the conversation whose own backups, when it chose any, stand in for the bot's. */
-  function backups(botId: string, from: ModelSelection, scope: TakeoverScope = "engine", approval?: ApprovalMode, threadId?: string): ModelSelection[] {
+  function backups(botId: string, from: ModelSelection, scope: TakeoverScope = "engine", threadId?: string): ModelSelection[] {
     const engines = deps.engines();
     const current = engines.find((engine) => engine.instanceId === from.instanceId);
     if (!current) return [];
@@ -221,7 +216,7 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
     const add = (selection: ModelSelection) => {
       if (selection.instanceId === from.instanceId && (scope === "engine" || scope === "signed-out" || selection.model === from.model)) return;
       if (out.some((known) => known.instanceId === selection.instanceId && known.model === selection.model)) return;
-      if (usable(engines, current, selection, scope, approval)) out.push({ instanceId: selection.instanceId, model: selection.model });
+      if (usable(engines, current, selection, scope)) out.push({ instanceId: selection.instanceId, model: selection.model });
     };
     if (scope === "model" || scope === "credits") add({ instanceId: current.instanceId, model: current.models.default });
     // like a sign-out, a provider's hiccup never reaches the installation backup while Automatic recovery is off
@@ -233,17 +228,17 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
     }
     // A provider's hiccup moves a turn only to a backup the person chose, or one of their own AIs when they chose none.
     if (scope === "signed-out" || scope === "provider") return out;
-    if ((deps.limitMode?.(botId) ?? "wait") === "free") { const pick = freeSelection(from, scope, approval); if (pick) add(pick); }
+    if ((deps.limitMode?.(botId) ?? "wait") === "free") { const pick = freeSelection(from, scope); if (pick) add(pick); }
     return out;
   }
 
   /** The free model that may carry on while `from` is limited, or null. */
-  function freeSelection(from: ModelSelection, scope: TakeoverScope = "engine", approval?: ApprovalMode): ModelSelection | null {
+  function freeSelection(from: ModelSelection, scope: TakeoverScope = "engine"): ModelSelection | null {
     const engines = deps.engines();
     const current = engines.find((engine) => engine.instanceId === from.instanceId);
     if (!current) return null;
     const free = engines.find((engine) => engine.instanceId !== from.instanceId && freeFallback(engine)
-      && usable(engines, current, { instanceId: engine.instanceId, model: engine.models.default }, scope, approval));
+      && usable(engines, current, { instanceId: engine.instanceId, model: engine.models.default }, scope));
     return free ? { instanceId: free.instanceId, model: free.models.default } : null;
   }
 
@@ -313,13 +308,13 @@ export function createLimitTakeover(deps: LimitTakeoverDeps) {
      * with no refused turn first, or when it waits out a rate limit, so the turn waits instead of asking it again. Null
      * when nothing holds it, or when nothing could carry on and the AI is tried as usual. `recovering`: Automatic
      * recovery has backups of its own for a limit. */
-    heldAtStart(bot: ThreadBot, selection: ModelSelection, recovering = false, threadId?: string): { scope: TakeoverScope; resetsAt?: number } | null {
+    heldAtStart(bot: Bot, selection: ModelSelection, recovering = false, threadId?: string): { scope: TakeoverScope; resetsAt?: number } | null {
       const engineUntil = deps.blockedUntil(selection.instanceId);
       const model = engineUntil === null ? modelHeld(selection) : null;
       const scope: TakeoverScope | null = engineUntil !== null ? "engine" : model ? model.scope
         : signedOutHeld(selection.instanceId) ? "signed-out" : null;
       if (!scope) return null;
-      const carries = (deps.enabled?.() ?? true) && backups(bot.id, selection, scope, approvalModeFor(bot), threadId).length > 0;
+      const carries = (deps.enabled?.() ?? true) && backups(bot.id, selection, scope, threadId).length > 0;
       const waitsOut = scope === "engine" && deps.rateLimited?.(selection.instanceId) === true;
       if (!carries && !waitsOut && !(recovering && scope !== "signed-out")) return null;
       const resetsAt = scope === "engine" ? deps.resetAt?.(selection.instanceId) ?? undefined : model?.resetsAt;

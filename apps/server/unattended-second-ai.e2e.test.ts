@@ -25,7 +25,7 @@ const questions = (): Array<{ personWords: string[]; startedBy: string; readOuts
 beforeAll(async () => {
   app = await startStandInApp();
   writeFileSync(answers, JSON.stringify({ "Delete Note": answer("ask", "Nobody asked to delete a note."), Pixel: answer("ask", "Nobody asked for a bot."), [`"personWords": [\n  "${INSTRUCTIONS}`]: answer("allow", "They asked for the summary."), personWords: answer("ask", "Nobody asked for this.") }));
-  fixture = await launchVerificationServer({ TAKO_APP_CATALOG_DIR: app.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
+  fixture = await launchVerificationServer({ TAKO_DEFAULT_PERMISSION_MODE: "auto", TAKO_APP_CATALOG_DIR: app.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks });
   const engine = join(folder, "engine.mjs"), here = (file: string) => JSON.stringify(new URL(file, import.meta.url).href);
   writeFileSync(engine, [
     "#!/usr/bin/env node",
@@ -74,7 +74,6 @@ async function appEvent(botId: string): Promise<void> {
 
 const newScout = async (): Promise<Scout> => {
   const { bot } = await api("POST", "/api/bots", { name: `Scout ${++scouts}` }, 201);
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto" });
   return bot;
 };
 const runs = async (botId: string): Promise<any[]> => (await api("GET", "/api/routines")).runs.filter((run: any) => run.botId === botId);

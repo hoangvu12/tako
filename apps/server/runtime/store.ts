@@ -5,11 +5,11 @@ import { z } from "zod";
 import { rollbackKeeping } from "../sqlite-rollback.ts";
 import { ensureRoom } from "../disk-room.ts";
 
-import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
+import { DEFAULT_PERMISSION_MODE, TURN_MODES } from "../../../packages/shared/permissions.ts";
 import { passedOnSchema } from "../passed-on.ts";
 import { TERMINAL, type Assignment, type AssignmentEvent, type AwayState, type EventKind, type InboxItem, type Owner } from "./types.ts";
 
-const level = z.enum(APPROVAL_MODES);
+const level = z.enum(TURN_MODES).catch(DEFAULT_PERMISSION_MODE);
 
 export const originSchema = z.object({
   kind: z.enum(["person", "routine", "outside"]),
@@ -32,9 +32,7 @@ const assignmentSchema = z.object({
     botId: z.string().optional(),
     threadId: z.string().optional(),
     runId: z.string().optional(),
-    chief: z.boolean().optional(),
     device: z.string().min(1).optional(),
-    level: level.optional(),
   }),
   assignee: z.object({
     botId: z.string().min(1),
@@ -59,7 +57,6 @@ const assignmentSchema = z.object({
     "expired", "stopped", "refused", "duplicate", "no_output"]).optional(),
   outcomeDetail: z.string().optional(),
   level,
-  levelSource: z.enum(["own", "chief", "engine_cap", "asker"]),
   executions: z.number().int().nonnegative(),
   restarts: z.number().int().nonnegative(),
   restart: z.enum(["rerun", "cut", "teammates"]).optional(),

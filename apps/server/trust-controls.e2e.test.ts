@@ -1,14 +1,16 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-tako.ts";
 import { SessionRegistry } from "./sessions.ts";
-import { waitForExit } from "./testing/cleanup.ts";
+import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 
 const key = "isolated-trust-capability";
+const secondAiFolder = mkdtempSync(join(tmpdir(), "tako-trust-second-ai-"));
 let fixture: VerificationServer;
 let child: ChildProcess;
 let apps: FakeApps;
@@ -32,7 +34,6 @@ const api = async (method: string, path: string, body?: unknown, token = admin) 
 const bot = async (name: string) => {
   const created = await api("POST", "/api/bots", { name });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
-  expect((await api("PATCH", `/api/bots/${created.body.bot.id}`, { approvalMode: "ask" })).status).toBe(200);
   return created.body.bot;
 };
 const mint = async (botId: string, threadId: string, kind = "connectors") => {
@@ -89,8 +90,9 @@ beforeAll(async () => {
     const draft = gmailDrafts.get(String(input.draft_id))!;
     return { id: input.draft_id, message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: String(draft.receiver) }, { name: "Subject", value: draft.subject }], body: { data: Buffer.from(String(draft.body)).toString("base64url") } } } };
   };
+  const secondAiSaysYes = join(secondAiFolder, "answers.json");
+  writeFileSync(secondAiSaysYes, JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "The person asked for it.", rule: null }) }));
   fixture = await launchVerificationServer();
-  // Seed an already-granted Full task here only: the public API refuses operator grants outside the desktop channel.
   const created = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Existing Full grant" }) });
   expect(created.status).toBe(201);
   fullBot = (await created.json() as any).bot;
@@ -104,15 +106,6 @@ beforeAll(async () => {
   expect(capCreated.status).toBe(201);
   capBot = (await capCreated.json() as any).bot;
   await waitForExit(fixture.child, { signal: "SIGTERM" });
-  const botsFile = join(fixture.info.dataDir, "bots.json");
-  const bots = JSON.parse(readFileSync(botsFile, "utf8"));
-  const saved = bots.find((row: any) => row.id === fullBot.id);
-  for (const full of [saved, ...[draftBot, draftHelper, capBot].map(bot => bots.find((row: any) => row.id === bot.id))]) {
-    full.approvalMode = "full";
-    full.autoApprove = false;
-    for (const task of full.tasks) { task.approvalMode = "full"; task.autoApprove = false; }
-  }
-  writeFileSync(botsFile, JSON.stringify(bots));
   const configFile = join(fixture.info.dataDir, "config.json");
   const config = JSON.parse(readFileSync(configFile, "utf8"));
   config.instances.activityFixture = { ...config.instances.claude, displayName: "Exact task activity fixture",
@@ -127,7 +120,7 @@ beforeAll(async () => {
   const log = openSync(fixture.info.logPath, "a", 0o600);
   child = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
-    env: { ...verificationServerEnvironment({ TAKO_APP_CATALOG_DIR: apps.catalogDir }, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
+    env: { ...verificationServerEnvironment({ TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: secondAiSaysYes }, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
       TAKO_TEST_INTERNAL_CAPABILITY_KEY: key },
     stdio: ["ignore", log, log],
   });
@@ -141,12 +134,17 @@ beforeAll(async () => {
   expect(connected.map((answer) => answer.status), JSON.stringify(connected)).toEqual([201, 201]);
 }, 40_000);
 
+beforeEach(async () => {
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
+});
+
 afterAll(async () => {
   const evidencePath = fixture.info.logPath + ".trust-controls.json";
   writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, evidence, calls: apps.calls }, null, 2));
   await waitForExit(child, { signal: "SIGTERM" });
   await fixture.close();
   await apps.close();
+  await removeTempDir(secondAiFolder);
   console.info(JSON.stringify({ logPath: fixture.info.logPath, evidencePath, fixtureRemoved: !existsSync(fixture.info.dataDir) }));
 });
 
@@ -187,6 +185,7 @@ it("asks before a send below Full access, keeps a declined one declined, and sti
 
 it("says on the card of a delete the person allowed whether the app did it", async () => {
   const b = await bot("Delete result");
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
   const token = await mint(b.id, b.threadId);
   const answered = async (ts: string) => {
     const call = act(token, "slack/slack_delete_message", { ts });
@@ -211,6 +210,7 @@ it("says on the card of a delete the person allowed whether the app did it", asy
 });
 
 it("sends at Full access without a card or a daily limit, an email too", async () => {
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
   const b = capBot;
   const message = (channel: string) => ({ channel, text: "Reminder: see you at nine." });
   const token = await mint(b.id, b.threadId);
@@ -226,6 +226,7 @@ it("sends at Full access without a card or a daily limit, an email too", async (
 
 it("writes one draft per Gmail thread and request, revises it later, and sends it only as its card shows it", async () => {
   const b = draftBot;
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
   const begin = (text: string) => throughTurn(b, async () => expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202));
   const token = await begin("Create exactly one reply draft for MEGA. Do not send it.");
   const before = apps.calls.length;
@@ -237,6 +238,7 @@ it("writes one draft per Gmail thread and request, revises it later, and sends i
   expect((await act(revision, "gmail/gmail_update_draft", { ...draft, draft_id: draftId, body: "Revised reply" })).failed).toBe(false);
   expect([...gmailDrafts.values()]).toEqual([expect.objectContaining({ body: "Revised reply", thread_id: "mega-thread" })]);
   const sender = await bot("Sends the saved draft");
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
   notSent(await act(await mint(sender.id, sender.threadId), "gmail/gmail_send_draft", { draft_id: draftId }));
   const card = await pending(sender.threadId);
   expect(card.card.email, "a saved draft waits below Full access").toMatchObject({ to: ["support@example.test"], subject: "Hi", body: "Revised reply", draft: true });
@@ -253,6 +255,7 @@ it("writes one draft per Gmail thread and request, revises it later, and sends i
 
 it("retains Gmail draft limits through delegated work and the requester's resumed turn", async () => {
   const b = draftBot;
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
   const helper = draftHelper;
   for (const bot of [b, helper]) {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true })).status).toBe(200);
@@ -295,6 +298,7 @@ it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and ri
 
 it("does not consume a Gmail draft reservation when the fresh scope check refuses dispatch", async () => {
   const b = fullBot;
+  expect((await api("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;

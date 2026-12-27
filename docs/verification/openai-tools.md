@@ -82,7 +82,7 @@ only read the catalog, so they overlap too, and `mcp_call_tool` overlaps when
 the tool it runs is read-only. Writes, questions, unannotated tools and the
 built-in browser and computer remain ordered barriers. Calls that still need an
 approval card also stay serial. Read-only annotations affect scheduling only;
-schema, tool selection, approval and safety-floor checks still run for every
+schema, tool selection and approval checks still run for every
 call. The agents server marks its reviewed reads (`apps/server/agent-tool-policy.ts`),
 including the open-world ones such as `x_search` and `research_search`.
 

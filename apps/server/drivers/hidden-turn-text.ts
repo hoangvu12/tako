@@ -99,7 +99,7 @@ export function createHiddenTurns(): HiddenTurns {
                 return;
             }
           });
-          runner.send({ threadId, text: prompt, cwd, approvalMode: "ask", toolScope: NO_TOOLS, ...(model ? { model } : {}) })
+          runner.send({ threadId, text: prompt, cwd, approvalMode: "supervised", toolScope: NO_TOOLS, ...(model ? { model } : {}) })
             .catch((error: unknown) => finish(error instanceof Error ? error : new Error(String(error))));
         });
       } finally {

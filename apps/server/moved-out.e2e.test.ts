@@ -93,7 +93,6 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     await vi.waitFor(async () => { if (!(await said(deviceB, kite.threadId)).includes("Forwarded hello 6a1f")) throw new Error("the message has not reached device-b"); }, POLL);
     await runControlTako(["wait", "--bot", kite.id, "--task", kite.threadId, "--timeout", "60", "--url", deviceB.url]);
 
-    expect((await api(deviceB, "PATCH", `/api/bots/${kite.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     const [started] = await says(deviceB, kite, "Open a thread on device-a 2d7e", [{ tool: "start_thread", arguments: { title: "Shelf count", message: "Count the shelves.", device: "device-a" } }]);
     expect(started).toMatchObject({ error: false, text: expect.stringMatching(/^Started thread #Shelf count on device-a \[thread id: [\w-]+\]/) });
   }, 240_000);
@@ -156,7 +155,6 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     await move(heron, deviceA, deviceB);
     expect(await post()).toBe(409);
 
-    expect((await api(deviceB, "PATCH", `/api/bots/${heron.id}`, { approvalMode: "full", applyToAllThreads: true })).status).toBe(200);
     const [started] = await says(deviceB, heron, "Open a thread on device-a 7b3c", [{ tool: "start_thread", arguments: { title: "Shelf count", message: "Count the shelves.", device: "device-a" } }]);
     expect(started).toMatchObject({ error: false });
     expect(await post()).toBe(409);

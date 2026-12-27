@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { RUN_COMMAND_TOOL } from "../../../packages/shared/ask-first.ts";
-import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
+import { refusalOf, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { runCommandRoute, runOnDevice } from "../device-commands.ts";
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
 import { offlineState, onlineDevice, type DeviceLink } from "../device-link/link.ts";
@@ -64,9 +64,9 @@ export function createDeviceToolRoutes(deps: {
     if (device instanceof DeviceLinkError) return json(res, device.status, { error: device.message });
     const refused = deps.refusal(device.id);
     if (refused) return json(res, 403, { error: refused });
-    if (await deps.ask({ tool: RUN_COMMAND_TOOL, kind: "remote-command", subject: device.name, change: command, identity: device.id, oncePerScript: `${RUN_COMMAND_TOOL}:${device.id}` }) === "deny") {
-      return json(res, 403, { error: `The person did not allow running this on ${device.name}, so it did not run.` });
-    }
+    const notRun = refusalOf(await deps.ask({ tool: RUN_COMMAND_TOOL, kind: "remote-command", subject: device.name, change: command, identity: device.id, oncePerScript: `${RUN_COMMAND_TOOL}:${device.id}` }),
+      `The person did not allow running this on ${device.name}, so it did not run.`);
+    if (notRun) return json(res, 403, { error: notRun });
     const resolved = hasPlaceholder(command) ? await deps.secretsFor(command) : null;
     if (resolved && "error" in resolved) return json(res, 400, { error: resolved.error });
     try {

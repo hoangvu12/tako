@@ -61,7 +61,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const routes = join(home, "text-routes.json");
     writeFileSync(routes, JSON.stringify({ "User: what is six times seven": "Say what six times seven is." }));
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
-      tts: { key }, features: { llmThreadTitles: false },
+      tts: { key }, permissions: { mode: "full" }, features: { llmThreadTitles: false },
       instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } } },
     }));
@@ -360,7 +360,8 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect((await request("PUT", "/api/config", { openai: { key } })).status).toBe(200);
     expect((await request("PATCH", "/api/voice/settings", { callService: "openai" })).status).toBe(200);
     const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };
-    expect((await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "asks", model: "fake-model" }, approvalMode: "ask" })).status).toBe(200);
+    expect((await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "asks", model: "fake-model" } })).status).toBe(200);
+    expect((await request("PATCH", "/api/config", { permissions: { mode: "supervised" } })).status).toBe(200);
     const opening = openAi.nextCall();
     const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", offer: OFFER })).body;
     const remote = await opening;
@@ -378,6 +379,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     remote.person("no");
     await expect.poll(answered, { timeout: 15_000 }).toBe("deny");
     await request("POST", "/api/voice/call/end", { callId });
+    expect((await request("PATCH", "/api/config", { permissions: { mode: "full" } })).status).toBe(200);
   }, 60_000);
 
   it("takes dictation from the phone app's page with its own session, and from no page without one", async () => {

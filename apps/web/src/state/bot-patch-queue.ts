@@ -18,8 +18,7 @@ export type BotUpdatePatch = Partial<
     | "avatarZoom"
     | "avatarFocusX"
     | "avatarFocusY"
-    | "autoApprove"
-    | "approvalMode"
+    | "approvals"
     | "speakReplies"
     | "replyStyle"
     | "voice"
@@ -51,7 +50,6 @@ export type BotUpdatePatch = Partial<
   peers?: string[] | null;
   /** null: back to the automatic backup. */
   fallback?: Bot["fallback"] | null;
-  applyToAllThreads?: boolean;
   keepThreadModels?: boolean;
   /** With modelSelection: the thread this client shows. Body only: Bot.threadId is the server's selection. */
   threadId?: string;
@@ -61,7 +59,7 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "connectorTools" | "connectorScopes" | "peers" | "fallback" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "connectorTools" | "connectorScopes" | "peers" | "fallback" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   peers?: string[];
@@ -90,7 +88,6 @@ export interface BotPatchQueueOptions {
     botId: string,
     patch: BotUpdatePatch,
     signal: AbortSignal,
-    current: BotAnnouncement,
     leaving: boolean,
   ) => Promise<BotAnnouncement>;
   reconcile: (botId: string, signal: AbortSignal) => Promise<BotAnnouncement | null>;
@@ -111,15 +108,8 @@ export interface BotPatchQueue {
 }
 
 const hasFields = (patch: BotUpdatePatch): boolean => Object.keys(patch).length > 0;
-const hasOwn = (value: object, key: PropertyKey): boolean =>
-  Object.prototype.hasOwnProperty.call(value, key);
-
-const isAbortError = (error: unknown): boolean =>
-  Boolean(error && typeof error === "object" && (error as { name?: unknown }).name === "AbortError");
-
 const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   const {
-    applyToAllThreads: _allThreads,
     keepThreadModels: _keepThreadModels,
     threadId: _threadId,
     mainThreadChoice,
@@ -165,20 +155,12 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     entry.controller = controller;
 
     try {
-      const bot = await options.send(entry.botId, patch, controller.signal, entry.fallback, leaving);
+      const bot = await options.send(entry.botId, patch, controller.signal, leaving);
       if (disposed || entry.cancelled) return;
       entry.fallback = bot;
       options.onAuthoritative(bot, stateOverlay({ ...entry.sentLeaving, ...entry.pending }));
     } catch (caught) {
       if (!disposed && !entry.cancelled) {
-        const supersededApproval = controller.signal.aborted &&
-          hasOwn(entry.pending, "approvalMode") &&
-          isAbortError(caught);
-        if (supersededApproval) {
-          const { approvalMode: _mode, applyToAllThreads: _all, ...unsaved } = patch;
-          entry.pending = { ...unsaved, ...entry.sentLeaving, ...entry.pending };
-          return;
-        }
         // A lost HTTP response may still have committed and broadcast: re-read before rolling back.
         entry.inFlight = {};
         let bot: BotAnnouncement | null = entry.fallback;
@@ -207,7 +189,7 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
     const patch = { ...entry.sentLeaving, ...entry.pending };
     entry.pending = {};
     entry.sentLeaving = patch;
-    const bot = await options.send(entry.botId, patch, new AbortController().signal, entry.fallback, true).catch(() => null);
+    const bot = await options.send(entry.botId, patch, new AbortController().signal, true).catch(() => null);
     if (disposed || entry.cancelled || entry.sentLeaving !== patch) return;
     entry.sentLeaving = {};
     const olderSaveMayLandLast = entry.running;
@@ -245,20 +227,8 @@ export function createBotPatchQueue(options: BotPatchQueueOptions): BotPatchQueu
       };
       entries.set(botId, entry);
       entry.pending = { ...entry.pending, ...patch };
-      if (hasOwn(patch, "approvalMode") && !hasOwn(patch, "applyToAllThreads")) delete entry.pending.applyToAllThreads;
-      // A private Full/Custom grant cannot be cancelled once it crosses the Electron bridge.
-      const inFlightMode = entry.inFlight.approvalMode;
-      if (
-        entry.running &&
-        (inFlightMode === "full" || inFlightMode === "custom") &&
-        hasOwn(patch, "approvalMode") &&
-        patch.approvalMode !== inFlightMode
-      ) {
-        entry.controller?.abort();
-      }
       // Execution-boundary edits skip the debounce: work must never start under stale permissions or revoked tools.
-      const immediate = Object.prototype.hasOwnProperty.call(patch, "approvalMode") ||
-        Object.prototype.hasOwnProperty.call(patch, "modelSelection") ||
+      const immediate = Object.prototype.hasOwnProperty.call(patch, "modelSelection") ||
         Object.prototype.hasOwnProperty.call(patch, "connectorTools");
       if (immediate) {
         if (entry.timer !== null) clearTimeout(entry.timer);

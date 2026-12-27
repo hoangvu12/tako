@@ -1,4 +1,3 @@
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { BotRef } from "../../../packages/shared/bot-work.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.ts";
@@ -26,12 +25,12 @@ const WAITING_SHOWN = 10;
 export function createQuestionRouting(deps: QuestionRoutingDeps) {
   const { store } = deps;
 
-  function notAsked(input: { botId: string; threadId: string; level: ApprovalMode; question: string; asked?: Parameters<typeof ownChoice>[0] }): string | undefined {
-    if (input.level !== "full" || personOnly(input.question)) return undefined;
+  function notAsked(input: { botId: string; threadId: string; fullAccess: boolean; question: string; asked?: Parameters<typeof ownChoice>[0] }): string | undefined {
+    if (!input.fullAccess || personOnly(input.question)) return undefined;
     const node = deps.active().find((n) => n.threadId === input.threadId && n.botId === input.botId && n.status === "running" && n.job);
     if (!node) return ownChoice(input.asked) ? ownersChoice(input) : undefined;
     if (node.origin?.kind === "outside") return undefined;
-    return `Not asked: at this level nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. If you truly cannot choose, end your turn with NEEDS INPUT: and the question: @${deps.name(node.requester.botId!) ?? "your requester"} answers it, or asks the person.`;
+    return `Not asked: at Full access nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. If you truly cannot choose, end your turn with NEEDS INPUT: and the question: @${deps.name(node.requester.botId!) ?? "your requester"} answers it, or asks the person.`;
   }
 
   const decided = new Map<string, string>();

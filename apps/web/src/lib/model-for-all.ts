@@ -2,8 +2,7 @@ import { offersModel, THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { modelSelectionForPick } from "@/lib/model-choices";
 import { modelName } from "@/lib/simple-model-menu";
-import { currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
-import { approvalModeFor, modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
+import type { Bot, InstanceInfo, ModelSelection } from "@/state/store";
 
 export type DeviceModels = readonly InstanceInfo[] | "unanswered";
 export type SaveAnswer = { saved: true } | { saved: false; reason: string };
@@ -19,7 +18,6 @@ export interface BotSave {
   bot: Bot;
   threadId: string;
   selection: ModelSelection;
-  resetsApproval: boolean;
 }
 
 export interface EveryBot {
@@ -32,13 +30,12 @@ export interface EveryBot {
 }
 
 export type SwitchOutcome =
-  | { result: "needsConfirm" }
   | { result: "stopped"; text?: string }
   | { result: "answered"; text: string; anySaved: boolean; allSaved: boolean };
 
 const deviceOf = (bot: Bot) => bot.device?.id ?? THIS_DEVICE;
 
-export async function switchEveryBot(pick: ModelPick, every: EveryBot, confirmed: boolean): Promise<SwitchOutcome> {
+export async function switchEveryBot(pick: ModelPick, every: EveryBot): Promise<SwitchOutcome> {
   const asked = new Map<string, DeviceModels>([[pick.pickedFrom.device, pick.pickedFrom.models]]);
   const unasked = () => [...new Set(every.bots().filter((bot) => !bot.deviceOffline).map(deviceOf))].filter((device) => !asked.has(device));
   for (let devices = unasked(); devices.length > 0 && !every.closed.aborted; devices = unasked()) {
@@ -59,8 +56,7 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot, confirmed
   const unanswered = left.filter((bot) => !bot.deviceOffline && asked.get(deviceOf(bot)) === "unanswered");
   const kept = left.filter((bot) => !unanswered.includes(bot));
 
-  const changes = changing.map((bot) => changeFor(bot, bot === opened ? every.opened.threadId : bot.threadId, pick, asked.get(deviceOf(bot))));
-  if (!confirmed && changes.some((change) => change.resetsApproval)) return { result: "needsConfirm" };
+  const changes = changing.map((bot) => changeFor(bot, bot === opened ? every.opened.threadId : bot.threadId, pick));
 
   const forNewBots: ModelSelection = { instanceId: pick.instance.instanceId, model: pick.model, ...(pick.variant !== undefined ? { variant: pick.variant } : {}) };
   const [answers, newBots] = await Promise.all([
@@ -84,13 +80,10 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot, confirmed
   return { result: "answered", text, anySaved: saved.length > 0, allSaved: refused.length === 0 && !newBotsRefused };
 }
 
-function changeFor(bot: Bot, threadId: string, { instance, model, variant }: ModelPick, there: DeviceModels | undefined): BotSave {
+function changeFor(bot: Bot, threadId: string, { instance, model, variant }: ModelPick): BotSave {
   const selection = modelSelectionForPick(bot.modelSelection, instance, model);
   if (variant !== undefined) selection.variant = variant;
-  const driverOf = (instanceId: string) => (Array.isArray(there) ? (there as readonly InstanceInfo[]).find((one) => one.instanceId === instanceId)?.driverKind : undefined);
-  const resetsApproval = [currentTaskBot(bot, threadId), bot]
-    .some((target) => modelSwitchNeedsAsk(approvalModeFor(target), driverOf(target.modelSelection.instanceId), instance.driverKind));
-  return { bot, threadId, selection, resetsApproval };
+  return { bot, threadId, selection };
 }
 
 const NAMED = 4;

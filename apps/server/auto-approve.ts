@@ -1,11 +1,8 @@
-// Nothing here decides whether an action is safe: each level is the provider's own permission mode passed through, and a
-// request reaching this process is one the provider left for a person. A bot's question always reaches a human.
-
-import { supportsApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { autoApprovalChip } from "../../packages/shared/auto-approval.ts";
 import { type FailedTurnTool } from "../../packages/shared/failed-turn.ts";
 import { failedTurnRow } from "./failed-turn-row.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import type { TurnMode } from "../../packages/shared/permissions.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
 
 export async function deliverFullAccessApproval(
@@ -24,37 +21,6 @@ export async function deliverFullAccessApproval(
   }
 }
 
-/** Full access is the person's grant to this receiving bot: never inherited from a sender (delegatedApprovalMode aside), and
- * peer-started Custom turns run as Auto. */
-export function approvalModeForOrigin(mode: ApprovalMode, origin: { peerInitiated: boolean }): ApprovalMode {
-  if (mode === "custom" && origin.peerInitiated) return "auto";
-  return mode;
-}
-
-const LEVEL_RANK: Partial<Record<ApprovalMode, number>> = { ask: 0, edits: 1, auto: 2, full: 3 };
-
-/** A Chief of Staff's level flows down: only a Chief's, only from the conversation it delegates from, only upward, and capped
- * at what the teammate's engine implements. A bot never raises itself this way; null keeps the teammate's own. */
-export function delegatedApprovalMode(input: {
-  senderIsChief: boolean;
-  senderMode: ApprovalMode;
-  sameBot: boolean;
-  recipientMode: ApprovalMode;
-  recipientDriverKind: string | undefined;
-}): ApprovalMode | null {
-  if (!input.senderIsChief || input.sameBot) return null;
-  const sender = LEVEL_RANK[approvalModeForOrigin(input.senderMode, { peerInitiated: true })] ?? 0;
-  const own = LEVEL_RANK[input.recipientMode];
-  if (own === undefined) return null;
-  for (const mode of ["full", "auto", "edits"] as const) {
-    const rank = LEVEL_RANK[mode]!;
-    if (rank > sender) continue;
-    if (rank <= own) return null;
-    if (supportsApprovalMode(input.recipientDriverKind, mode)) return mode;
-  }
-  return null;
-}
-
 // Tools that ask a person: a malformed AskUserQuestion falls back to the permission path, and approving it runs the tool with
 // no answer ("The user did not answer the questions."), so no mode may answer one.
 const ASKS_A_PERSON = new Set(["askuserquestion", "ask_user"]);
@@ -68,10 +34,9 @@ export type AutoVerdictSource =
   | "second-ai"
   | "own-files"
   | "read-only"
-  | "native-approval"
+  | "read-only-bot"
   | "explicit-approval-block"
   | "outbound-guard"
-  | "safety-floor"
   | "no-grant";
 
 export interface AutoVerdict {
@@ -80,7 +45,7 @@ export interface AutoVerdict {
 }
 
 export function autoVerdict(
-  mode: ApprovalMode,
+  mode: TurnMode,
   tool: string,
   context?: {
     /** The provider asks to widen its sandbox rather than perform one action; no remembered grant answers it. */
@@ -89,7 +54,7 @@ export function autoVerdict(
     needsCardAfterDecline?: boolean;
     /** The request only reads the bot's own files: its SOUL.md, skills, memory and conversation folders. */
     ownFilesRead?: boolean;
-    /** An app tool that only reads (mcp-tool-hints.ts readsOnly): reading never asks below Full. */
+    /** An app tool that only reads (mcp-tool-hints.ts readsOnly): reading never asks. */
     readOnly?: boolean;
   },
 ): AutoVerdict {
@@ -97,15 +62,15 @@ export function autoVerdict(
     return { approve: null, source: "no-grant" };
   }
   if (context?.needsCardAfterDecline) return { approve: null, source: "outbound-guard" };
-  // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
+  // Full's promise is literal, sandbox widening included.
   if (mode === "full") return { approve: autoApprovalChip(tool, "full access"), source: "full-access" };
   if (context?.serverAsksPerson) return { approve: null, source: "explicit-approval-block" };
   if (context?.requiresExplicitApproval) return { approve: null, source: mode === "auto" ? "second-ai" : "explicit-approval-block" };
   if (isOutboundTool(tool)) return { approve: null, source: "outbound-guard" };
   if (context?.ownFilesRead) return { approve: autoApprovalChip(tool, "its own files"), source: "own-files" };
-  if (context?.readOnly && mode !== "custom") return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
+  if (context?.readOnly) return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
+  if (mode === "read-only") return { approve: null, source: "read-only-bot" };
   if (mode === "auto") return { approve: null, source: "second-ai" };
-  if (mode === "custom") return { approve: null, source: "native-approval" };
   return { approve: null, source: "no-grant" };
 }
 
@@ -114,16 +79,15 @@ export function undeliveredApprovalTool(
   source: AutoVerdictSource,
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnRow("could not deliver approval to the provider; retry the task after reconnecting.");
-  const grant = source === "second-ai" ? "the second AI’s yes" : "“Just do it”";
+  const grant = source === "second-ai" ? "the second AI’s yes" : "Full access";
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 
 /** The client translates by key and falls back to this text, which the server keeps sending for older cards. */
 export const HELD_NOTE = {
   "approval.held.outbound": "This sends something on your behalf, so it asks you first.",
-  "approval.held.native": "The provider requires your approval for this action.",
-  "approval.held.sandbox":
-    "This loosens the AI's own safety limits, so only “Just do it” can approve it automatically.",
+  "approval.held.limits":
+    "This loosens the AI's own safety limits, so only “Full access” can approve it automatically.",
 } as const;
 
 export type HeldNoteKey = keyof typeof HELD_NOTE;
@@ -134,8 +98,7 @@ export function approvalHeldNote(context: {
 }): HeldNoteKey | undefined {
   if (!context.permission) return undefined;
   if (context.source === "outbound-guard") return "approval.held.outbound";
-  if (context.source === "explicit-approval-block") return "approval.held.sandbox";
-  if (context.source === "native-approval") return "approval.held.native";
+  if (context.source === "explicit-approval-block") return "approval.held.limits";
   return undefined;
 }
 

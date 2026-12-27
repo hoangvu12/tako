@@ -73,10 +73,6 @@ await import(${JSON.stringify(fake)});
   const created = await control(["new-bot", "--name", "Warm credentials"]) as { bot: { id: string } };
   const id = created.bot.id;
   await control(["set-model", "--bot", id, "--instance", "qwen", "--model", expected.options[1].id]);
-  const auto = await fetch(`${url}/api/bots/${id}`, {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode: "auto" }),
-  });
-  assert.equal(auto.status, 200, await auto.text());
   const pids = new Set<number>();
   const tokens = new Set<string>();
   for (const turn of [1, 2, 3]) {

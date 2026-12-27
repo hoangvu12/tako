@@ -1,6 +1,4 @@
-import { approvalModeFor, approvalModeWidens, type ApprovalFields } from "../../packages/shared/approval-mode.ts";
 import { registrySaveFailure } from "../../packages/shared/registry-save-failure.ts";
-import type { TaskPatch } from "./store.ts";
 
 export class RegistrySaveError extends Error {
   constructor(action: string, cause: unknown) {
@@ -41,16 +39,4 @@ function restore(target: object, saved: object): void {
     if (!Object.hasOwn(saved, key)) delete (target as Record<string, unknown>)[key];
   }
   Object.assign(target, saved);
-}
-
-const PERMISSION_FIELDS = ["approvalMode", "autoApprove"] as const;
-
-export const touchesPermissions = (patch: TaskPatch): boolean => PERMISSION_FIELDS.some((key) => Object.hasOwn(patch, key));
-
-/** A revocation stays live when its save fails; a widening never does. */
-export function keptRevocation(before: ApprovalFields, after: ApprovalFields, patch: TaskPatch): TaskPatch | undefined {
-  const fields = PERMISSION_FIELDS.filter((key) => Object.hasOwn(patch, key));
-  if (!fields.length) return undefined;
-  if (approvalModeWidens(approvalModeFor(before), approvalModeFor(after))) return undefined;
-  return structuredClone(Object.fromEntries(fields.map((key) => [key, patch[key]])));
 }

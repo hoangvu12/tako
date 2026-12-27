@@ -101,7 +101,7 @@ Tako already has most of an engine: `apps/server/drivers/openai-chat.ts` (tool l
 
 - **Transports:** Chat Completions (most providers), Responses (OpenAI, ChatGPT plan, xAI), Anthropic Messages (Anthropic API keys, so they no longer need Claude Code), optionally Gemini native. This mirrors Hermes' `api_mode` split.
 - **Built-in coding tools:** read, write, edit (search/replace and apply_patch), list, glob, grep, shell with timeout and background output, web fetch and search. Exposed as `native:*` so the existing tool-selection rules keep working.
-- **Sandboxing and approvals:** the shell tool runs under the existing approval levels plus an OS sandbox (Seatbelt profile on macOS, bubblewrap on Linux) with a workspace write scope, which replaces what Codex's sandbox and Claude Code's permission rules give today.
+- **Sandboxing and approvals:** the shell tool runs under the mode on Settings › Permissions plus an OS sandbox (Seatbelt profile on macOS, bubblewrap on Linux) with a workspace write scope, which replaces what Codex's sandbox and Claude Code's permission rules give today.
 - **Context management:** compaction when the window fills (a summary turn), prompt caching where the provider supports it (Anthropic cache control, OpenAI automatic caching).
 - **Optional:** subagents (a tool that runs a child loop), checkpoints for undo.
 
@@ -121,7 +121,7 @@ Everything else (Codex CLI, Gemini CLI, Antigravity, OpenCode, Qwen, Kimi, DeepS
 | Lost by leaving the CLIs | How to keep it |
 |---|---|
 | Each CLI's tuned prompts and tool behaviour (Claude Code's edit tools, Codex's apply_patch) | Write our own toolset to the same shapes the models were trained on (apply_patch for GPT models, search/replace for Claude and others). Measure with a fixed task set per model before switching defaults. |
-| Codex's sandbox and approval policy | Our own sandboxed shell tool plus the existing approval levels |
+| Codex's sandbox and approval policy | Our own sandboxed shell tool plus the mode on Settings › Permissions |
 | Claude Code's permission rules, hooks, skills, memory files, plan mode | Only matters for Claude subscriptions, which keep Claude Code. For key-based Claude, use Tako's own memory, skills and approvals |
 | CLI-managed MCP (each CLI mounts servers its own way) | Already solved in our loop: `chat-mcp-tools.ts` mounts Tako and custom MCP servers for every provider, one code path instead of seven |
 | Computer use | Our MCP computer tool already works in the own loop. OpenAI's native computer-use tool is not available on ChatGPT plan usage anyway (preview limitations). Anthropic's computer-use tool needs a key path |
