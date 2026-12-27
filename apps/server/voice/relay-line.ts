@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
@@ -24,7 +25,6 @@ export abstract class RelayLine implements CallLine {
   protected readonly log: (line: string) => void;
   protected voiceTurn: VoiceTurn | null = null;
   private readonly bytesPerMs: number;
-  private turns = 0;
   protected personTurn: PersonTurn | null = null;
   private personTalking = false;
   private replyDue = 0;
@@ -172,7 +172,7 @@ export abstract class RelayLine implements CallLine {
   }
 
   protected newPersonTurn(): PersonTurn {
-    this.personTurn = { id: `person-${++this.turns}`, text: "", answered: false };
+    this.personTurn = { id: `person-${randomUUID()}`, text: "", answered: false };
     return this.personTurn;
   }
 
@@ -181,7 +181,7 @@ export abstract class RelayLine implements CallLine {
       this.personStops();
       this.settlePerson();
       this.replyDue = 0;
-      this.voiceTurn = { id: `voice-${++this.turns}`, text: "" };
+      this.voiceTurn = { id: `voice-${randomUUID()}`, text: "" };
     }
     return this.voiceTurn;
   }

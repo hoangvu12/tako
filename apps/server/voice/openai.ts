@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { WebSocket } from "ws";
 
 import { appendsOf, clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
@@ -142,7 +143,6 @@ class OpenAiLine implements CallLine {
   private personSpokeAtMs = 0;
   private personOverVoice = false;
   private readonly jobs = new Set<string>();
-  private turns = 0;
   private closing = false;
   private ending: { why: CloseReason; seconds?: number } | null = null;
 
@@ -227,7 +227,7 @@ class OpenAiLine implements CallLine {
     const otherHadATurnBetween = other.startMs >= side.endMs && start >= (side.who === "person" ? other.startMs : other.endMs);
     if (!side.open || start - side.endMs > NEW_TURN_AFTER_MS || otherHadATurnBetween) {
       this.finish(side);
-      Object.assign(side, { id: `${side.who}-${++this.turns}`, text: "", startMs: start, open: true });
+      Object.assign(side, { id: `${side.who}-${randomUUID()}`, text: "", startMs: start, open: true });
       if (side.who === "person") this.on({ type: "person-started" });
       else this.voiceSpans.push({ fromMs: start, toMs: end });
     }

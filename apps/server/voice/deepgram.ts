@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { WebSocket, type RawData } from "ws";
 
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
@@ -126,7 +127,6 @@ class DeepgramLine implements CallLine {
   private speed: Speed;
   private readonly keepAlive: ReturnType<typeof setInterval>;
   private lastSentAt = Date.now();
-  private turns = 0;
   private turn: { id: string; text: string; bytes: number } | null = null;
   private readonly jobs = new Map<string, string>();
   private readonly toSay: SpokenLater[] = [];
@@ -251,7 +251,7 @@ class DeepgramLine implements CallLine {
     if (role === "user") {
       if (isOurOwnMessageEchoed(text)) return this.sayTaken();
       this.on({ type: "person-stopped" });
-      this.on({ type: "person-words", turnId: `person-${++this.turns}`, text, final: true });
+      this.on({ type: "person-words", turnId: `person-${randomUUID()}`, text, final: true });
       if (this.input.language === "auto" && languages?.[0]) this.followLanguage(languages[0], text);
       return;
     }
@@ -284,7 +284,7 @@ class DeepgramLine implements CallLine {
   }
 
   private openTurn(): { id: string; text: string; bytes: number } {
-    this.turn ??= { id: `voice-${++this.turns}`, text: "", bytes: 0 };
+    this.turn ??= { id: `voice-${randomUUID()}`, text: "", bytes: 0 };
     return this.turn;
   }
 

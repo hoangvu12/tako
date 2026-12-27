@@ -101,6 +101,18 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await remote.until(() => remote.microphoneBytes >= 3_200);
   });
 
+  it("gives a turn of the call's next line another name than any of the line before", async () => {
+    const kitted = await kit(), names: string[] = [];
+    for (const words of ["good morning", "thank you"]) {
+      const { remote, of, sees, talk } = await call(kitted);
+      remote.person(words, { say: "Hello." });
+      await sees(talk).toEqual([`person: ${words}`, "voice: Hello."]);
+      names.push(...new Set([...of("person-words"), ...of("voice-words")].map(({ turnId }) => turnId)));
+    }
+    expect(names).toHaveLength(4);
+    expect(new Set(names).size).toBe(4);
+  });
+
   it("stops the voice when the person talks over it", async () => {
     const { standIn, service } = await kit();
     const { remote, events, of, sees, talk } = await call({ standIn, service });

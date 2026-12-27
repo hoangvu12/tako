@@ -383,17 +383,24 @@ posixOnly("a call through a voice service", () => {
     await expect.poll(async () => (await lines(bot.threadId)).find(({ kind }) => kind === "call")?.call, { timeout: 5_000 }).toMatchObject({ callId: call.callId, endReason: "error" });
   }, 30_000);
 
-  it("when the line drops during a call, the page hears why, the call is held, and going on with it leaves one row in the chat", async () => {
+  it("when the line drops during a call, the page hears why, the call is held, and going on with it keeps what was said before and leaves one row in the chat", async () => {
     const bot = await createBot();
     const { call, line, page, hangUp } = await startCall(bot);
+    line.person("first question", { say: "First answer." });
+    await page.hearsToTheEnd("First answer.");
     line.drop();
     await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble: "network" }]);
     expect(await current()).toMatchObject({ callId: call.callId, status: "live", paused: true });
     expect((await lines(bot.threadId)).filter(({ kind }) => kind === "call")).toEqual([]);
+    const opening = service.nextCall();
     const again = await post("/api/voice/call/start", { botId: bot.id, threadId: bot.threadId, client: "desktop", callId: call.callId });
     expect(again.body).toMatchObject({ call: { callId: call.callId, status: "live" } });
     expect((await current())?.paused).toBeUndefined();
+    const pageAgain = await joinSound(base, call.callId);
+    (await opening).person("second question", { say: "Second answer." });
+    await pageAgain.hearsToTheEnd("Second answer.");
     await hangUp();
+    expect((await words(bot.threadId, call.callId)).map(({ text }) => text)).toEqual(["first question", "First answer.", "second question", "Second answer."]);
     await expect.poll(async () => (await lines(bot.threadId)).filter(({ kind }) => kind === "call").map((row) => row.call?.callId), { timeout: 5_000 }).toEqual([call.callId]);
   }, 30_000);
 
