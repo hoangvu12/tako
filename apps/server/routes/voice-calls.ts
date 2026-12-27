@@ -1,9 +1,10 @@
 import type { IncomingMessage } from "node:http";
 import { z } from "zod";
 
-import type { CallStartRefusal, CallTurn } from "../../../packages/shared/voice-call.ts";
+import type { CallStartRefusal, CallTrouble, CallTurn } from "../../../packages/shared/voice-call.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, MODEL_USES, type ElevenLabsAgent, type KeyVerdict, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
+import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { CardSealer } from "../card-seal.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
@@ -18,9 +19,18 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 const SERVICE_ANSWER_MS = 10_000;
 const MAX_OFFER_BYTES = 64 * 1024;
 
+export type NoTarget = { trouble: "gone" | "home-away" | "not-ready" } | { trouble: "bot-away" | "bot-elsewhere"; device: string };
+const REFUSED_WITH: Partial<Record<CallTrouble, number>> = { "nothing-set-up": 409, busy: 409, "bot-elsewhere": 409, ended: 409, gone: 404, "bot-away": 503, "key-away": 503, "signed-out": 401, "home-away": 503, "not-ready": 503, "app-failed": 400 };
+
+const NO_TARGET = {
+  gone: "That bot or chat does not exist.",
+  "home-away": "Home can't be reached, so Tako can't tell where that bot is.",
+  "not-ready": "Tako does not know yet which bots its other computers have.",
+} as const;
+
 export interface VoiceCallRouteDeps extends Shelves {
   calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked">;
-  resolveTarget(botId: string, threadId: string | undefined): { botId: string; botName: string; threadId: string } | null;
+  resolveTarget(botId: string, threadId: string | undefined): Promise<{ botId: string; botName: string; threadId: string } | NoTarget>;
   services: readonly CallService[];
   dictation: readonly DictationService[];
   serviceStatus(admin: boolean): VoiceServiceStatus[];
@@ -80,24 +90,24 @@ async function voicesOf(service: CallService, key: string): Promise<{ voices: re
 
 export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
   return async ({ req, res, path, url, method, auth, json, readBody }) => {
+    const refuse = (refusal: CallStartRefusal & { activeCall?: LiveCallState }) => json(res, REFUSED_WITH[refusal.trouble] ?? 502, refusal);
     if (method === "POST" && path === "/api/voice/call/start") {
       const parsed = startBody.safeParse(await bodyOf(req, readBody));
-      if (!parsed.success) return json(res, 400, { error: "The call request was not valid." });
+      if (!parsed.success) return refuse({ error: "The call request was not valid.", trouble: "app-failed" });
       const { client, offer, callId } = parsed.data;
-      const target = deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
-      if (!target) return json(res, 404, { error: "That bot or chat does not exist." });
+      const target = await deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
+      if ("trouble" in target) return refuse({ error: "device" in target ? `That bot is on ${target.device}.` : NO_TARGET[target.trouble], ...target });
       try {
         const device = companionDevice(req);
         const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}), ...(callId ? { callId } : {}) });
         return json(res, "next" in started ? 200 : 201, started);
       } catch (error) {
-        if (error instanceof CallBusyError) return json(res, 409, { error: error.message, trouble: "busy", activeCall: error.call });
+        if (error instanceof CallBusyError) return refuse({ error: error.message, trouble: "busy", activeCall: error.call });
         if (error instanceof CallTroubleError) {
           const { message, trouble, service, language, refusedModel } = error;
-          const refusal: CallStartRefusal = { error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}) };
-          return json(res, trouble === "nothing-set-up" ? 409 : 502, refusal);
+          return refuse({ error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}), ...(refusedModel ? { refusedModel } : {}) });
         }
-        if (error instanceof CallSignedOutError) return json(res, 401, { error: error.message });
+        if (error instanceof CallSignedOutError) return refuse({ error: error.message, trouble: "signed-out" });
         throw error;
       }
     }

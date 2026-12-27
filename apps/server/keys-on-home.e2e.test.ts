@@ -158,7 +158,7 @@ describe("API keys kept once, on Home", () => {
     expect(await connections(server)).toEqual(["Shared gateway"]);
     const needsHome = { status: 409, body: { error: "Home is offline and has the API key for this. Try again when it's back." } };
     expect(await api(server, "/api/tts/speak", { method: "POST", body: { text: "Hello" } })).toMatchObject(needsHome);
-    expect(await api(server, "/api/voice/call/start", { method: "POST", body: { botId: bots[0]!.id, threadId: bots[0]!.threadId, client: "web" } })).toMatchObject({ status: 502, body: { trouble: "network" } });
+    expect(await api(server, "/api/voice/call/start", { method: "POST", body: { botId: bots[0]!.id, threadId: bots[0]!.threadId, client: "web" } })).toMatchObject({ status: 503, body: { trouble: "key-away" } });
     for (const { key } of bots) {
       expect(await queues()).toContain(`second-${key}`);
       expect(asked(`second-${key}`)).toEqual([]);

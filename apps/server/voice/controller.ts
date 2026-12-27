@@ -106,6 +106,9 @@ interface Call {
 const sameCaller = (a: RequestAuth, b: RequestAuth): boolean =>
   a.kind === "session" && b.kind === "session" ? a.session.id === b.session.id : a.kind === b.kind;
 
+const endedWhileOpening = ({ endReason }: LiveCallState): Error =>
+  endReason === "signed-out" ? new CallSignedOutError() : new CallTroubleError("ended");
+
 export class CallController {
   private readonly deps: CallDeps;
   private call: Call | null = null;
@@ -152,15 +155,16 @@ export class CallController {
         opening.signal,
       );
     } catch (error) {
+      if (call.state.status === "ended") throw endedWhileOpening(call.state);
       const why = error instanceof CallRefused ? error.why : "service", refusedModel = error instanceof ModelRefused ? error.model : undefined;
       if (!(error instanceof CallRefused)) this.recordError(call, "open");
       this.deps.log(`[call] could not start bot=${input.botId} service=${service.id} client=${input.client} why=${why}`);
-      if (call.state.status !== "ended") this.finish(call, END_OF[why].reason, END_OF[why].trouble, refusedModel);
+      this.finish(call, END_OF[why].reason, END_OF[why].trouble, refusedModel);
       throw new CallTroubleError(END_OF[why].trouble ?? "service", service.id, { refusedModel, ...(error instanceof LanguageRefused ? { language: error.language } : {}) });
     }
     if (this.call !== call || call.opening !== opening) {
       line.close();
-      throw new CallTroubleError("service");
+      throw this.call === call ? new CallTroubleError("busy") : endedWhileOpening(call.state);
     }
     call.line = line;
     this.touch(call);

@@ -103,6 +103,30 @@ describe("a call that cannot go on", () => {
     else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
   });
 
+  it.each([
+    ["gone", 404, {}, "This chat with Ada doesn't exist any more.", false],
+    ["bot-elsewhere", 409, { device: "Workshop PC" }, "Ada lives on Workshop PC. For now you can only call Ada there.", false],
+    ["bot-away", 503, { device: "Workshop PC" }, "Ada lives on Workshop PC, which can't be reached right now.", true],
+    ["key-away", 503, {}, "Home has the voice service's key and can't be reached.", true],
+    ["home-away", 503, {}, "Home can't be reached, so Tako can't tell where Ada lives.", true],
+    ["not-ready", 503, {}, "Tako can't take calls right now. Try again in a moment.", true],
+    ["signed-out", 401, {}, "This device was signed out of Tako.", false],
+    ["app-failed", 400, {}, "Something went wrong in Tako. The call didn't start.", false],
+    [undefined, 503, {}, "Tako can't take calls right now. Try again in a moment.", true],
+    [undefined, 502, {}, "Tako can't take calls right now. Try again in a moment.", true],
+    [undefined, 504, {}, "Tako can't take calls right now. Try again in a moment.", true],
+    [undefined, 409, { code: "moved" }, "Ada is moving to another computer. Try again in a moment.", true],
+    [undefined, 500, {}, "Something went wrong in Tako. The call didn't start.", false],
+  ] as const)("names the real reason and offers to try again only where that can help: %s", async (trouble, status, details, says, canTryAgain) => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble, ...details }, status);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(text()).toContain(says));
+    expect(text()).not.toContain("voice service had a problem");
+    expect(named("Try again") !== undefined).toBe(canTryAgain);
+    expect(named("Close")).toBeDefined();
+  });
+
   it("leads from a refused key to Voice settings on the phone, which has no page of keys", async () => {
     document.documentElement.dataset.mobileApp = "android";
     try {

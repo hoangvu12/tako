@@ -11,7 +11,7 @@ function pcm16(samples: Float32Array): ArrayBuffer {
 }
 
 export const openRelaySound: OpenSound = async (host, started) => {
-  if (!("sound" in started) || started.sound.kind !== "relay") throw new CallFailed("service");
+  if (!("sound" in started) || started.sound.kind !== "relay") throw new CallFailed("app-failed");
   let person = 0;
   let speaking = false;
   let socket: WebSocket | null = null;

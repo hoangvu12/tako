@@ -65,7 +65,7 @@ export const openBuiltInVoiceSound: OpenSound = async (host) => {
     return bot && currentTaskBot(bot.threadId === threadId ? bot : { ...bot, messages: [] }, threadId);
   };
   const bot = botNow();
-  if (!store || !bot) throw new CallFailed("service");
+  if (!store || !bot) throw new CallFailed("app-failed");
   const { bots, config } = store.state();
   const spoken = config?.voice?.language;
   const turns = turnsOf(host);

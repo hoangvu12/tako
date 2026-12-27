@@ -2,7 +2,22 @@ import type { LiveCallState } from "./live-call-wire.ts";
 import type { RefusedModel, VoiceServiceId } from "./voice-services.ts";
 
 /** Why a call cannot start or go on, as a person can act on it. */
-export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy";
+export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy"
+  | "gone"
+  /** `device` names the computer the bot lives on, which is offline or gives no answer. */
+  | "bot-away"
+  /** `device` names the computer the bot lives on, which has to hold the call. */
+  | "bot-elsewhere"
+  /** Home has the service's key and cannot be reached. */
+  | "key-away"
+  /** Home, which knows where every bot lives, cannot be reached. */
+  | "home-away"
+  | "bot-moving"
+  /** Tako is updating, backing up, starting, or still learning what its other computers have. */
+  | "not-ready"
+  | "signed-out"
+  | "ended"
+  | "app-failed";
 
 /** How often the home server sends `alive` on a call's sound socket. A page that has had one and then gets none for
  * three of these takes its line for lost: a browser's page cannot see the socket's own pings. */
@@ -43,6 +58,8 @@ export interface CallStartRefusal {
   error: string;
   trouble: CallTrouble;
   service?: VoiceServiceId;
+  /** The name of the computer `trouble` is about. */
+  device?: string;
   /** The chosen language, when it is the reason: the service, or the agent picked for it, holds no call in it. Say so instead of `trouble`'s own text; trying again does not help. */
   language?: string;
   /** The picked model, when it is the reason. Say so instead of `trouble`'s own text; trying again does not help. */

@@ -268,6 +268,19 @@ describe("a call's start and end", () => {
     expect(t.controller.current()).toBeNull();
   });
 
+  it("says that a call ended while the service was still opening, not that the service could not be reached", async () => {
+    const opensUntilStopped: CallService["open"] = (_given, _tell, signal) => new Promise((_open, refuse) => { signal.addEventListener("abort", () => refuse(new CallRefused("network", "stopped"))); });
+    const hungUp = setup({}, { open: opensUntilStopped });
+    const ringing = hungUp.start();
+    hungUp.controller.end(hungUp.controller.current()!.callId);
+    await expect(ringing).rejects.toMatchObject({ trouble: "ended" });
+
+    const signedOut = setup({}, { open: opensUntilStopped });
+    const ringingToo = signedOut.start({ auth: session("s1") });
+    signedOut.controller.sessionRevoked("s1");
+    await expect(ringingToo).rejects.toBeInstanceOf(CallSignedOutError);
+  });
+
   it("holds a call whose page dropped: the service's line closes at once, and the same call goes on when the page asks again", async () => {
     const t = await onCall();
     const callId = t.controller.current()!.callId;

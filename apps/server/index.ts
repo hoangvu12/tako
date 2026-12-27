@@ -8860,7 +8860,7 @@ const calls = new CallController({
     const service = callServices.find((one) => one.id === id);
     if (!service || lacksAgent(cfg, service.id)) return { trouble: "nothing-set-up" };
     const key = serviceKey(cfg, service.id);
-    return key ? { service, key } : { trouble: serviceKeyIsAway(service.id) ? "network" : "nothing-set-up" };
+    return key ? { service, key } : { trouble: serviceKeyIsAway(service.id) ? "key-away" : "nothing-set-up" };
   },
   settings: () => voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
   voice: (botId, service) => {
@@ -8938,12 +8938,13 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
   },
 }), createVoiceCallRoutes({
   ...voiceShelves, services: callServices, dictation: dictationServices, calls, sealer,
-  resolveTarget: (botId, threadId) => {
-    const bot = store.bot(botId);
-    if (!bot) return null;
-    const target = threadId ?? bot.threadId;
-    if (store.botByThread(target)?.id !== bot.id) return null;
-    return { botId: bot.id, botName: bot.name, threadId: target };
+  resolveTarget: async (botId, threadId) => {
+    const bot = runsHere(botId) ? store.bot(botId) : undefined;
+    const target = threadId ?? bot?.threadId;
+    if (bot && target && store.botByThread(target)?.id === bot.id) return { botId: bot.id, botName: bot.name, threadId: target };
+    const device = await deviceBots.otherDeviceOf(botId, threadId);
+    if (device === "home-away" || device === "not-ready") return { trouble: device };
+    return device ? { trouble: device.online ? "bot-elsewhere" : "bot-away", device: device.name } : { trouble: "gone" };
   },
   serviceStatus: (admin) => {
     const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Map(dictationServices.map((service) => [service.id as string, service]));
@@ -10632,7 +10633,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
     const status = (e as any)?.status ?? 500;
     if ((e as { status?: unknown })?.status === undefined) console.error(`unhandled error on ${method} ${path}:`, e);
     const candidateCode = (e as { code?: unknown })?.code;
-    const code = typeof candidateCode === "string" && ["guarded_request_changed", "guarded_request_untracked", "outside_workspace", "no_ai"].includes(candidateCode)
+    const code = typeof candidateCode === "string" && ["guarded_request_changed", "guarded_request_untracked", "outside_workspace", "no_ai", "moved"].includes(candidateCode)
       ? candidateCode : undefined;
     const found = code === "no_ai" ? (e as { found?: unknown }).found : undefined, connect = code === "no_ai" && (e as { connect?: unknown }).connect === true;
     return json(res, status, { error: e instanceof Error ? e.message : String(e), ...(code ? { code } : {}), ...(found ? { found } : {}), ...(connect ? { connect: true } : {}) });

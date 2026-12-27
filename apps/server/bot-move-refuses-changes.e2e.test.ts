@@ -74,7 +74,7 @@ const writesTo = ({ bot, routine, webhook, wait }: Things): Array<[method: strin
   ["DELETE", `routines/${routine.id}`],
   ["DELETE", `bots/${bot.id}`],
 ];
-const refused = (name: string) => ({ status: 409, body: { error: `${name} is moving to desktop-f. It's ready there in a moment.` } });
+const refused = (name: string) => ({ status: 409, body: { error: `${name} is moving to desktop-f. It's ready there in a moment.`, code: "moved" } });
 
 it("refuses every change to a bot from its last copy until it lives on the other device, whoever makes it", async () => {
   const things = await botWithItsThings("Kestrel");
@@ -125,6 +125,7 @@ it("takes changes again as soon as the move has failed", async () => {
   await startMove(bot.id);
   await expect.poll(async () => (await botOn(laptopC, bot.id)).movedTo?.state, POLL).toBe("moving");
   expect(await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).toEqual(refused("Wren"));
+  expect(await api(laptopC, "POST", "voice/call/start", { botId: bot.id, client: "desktop" })).toEqual(refused("Wren"));
 
   lettingThrough.push(linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." }));
   answersAgain();
