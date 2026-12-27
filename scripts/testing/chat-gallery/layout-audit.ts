@@ -187,6 +187,14 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       if (textual && clipsX && element.scrollWidth > element.clientWidth + 2 && spills("x")) push({ kind: "clipped", hard: true, where: describe(element), detail: `cuts off ${element.scrollWidth - element.clientWidth}px of its content sideways` });
       if (textual && clipsY && element.scrollHeight > element.clientHeight + 2 && !element.closest("[data-gallery-allow-clip]") && spills("y")) push({ kind: "clipped", hard: true, where: describe(element), detail: `cuts off ${element.scrollHeight - element.clientHeight}px of its content below` });
     }
+    const cutBar = element.matches("[data-settled-summary]") && element.scrollWidth > element.clientWidth + 2 ? element.closest('[data-ask-card="settled"]') : null;
+    let holder = cutBar?.parentElement;
+    while (holder && getComputedStyle(holder).display === "contents") holder = holder.parentElement;
+    if (cutBar && holder) {
+      const around = getComputedStyle(holder);
+      const room = holder.clientWidth - parseFloat(around.paddingLeft) - parseFloat(around.paddingRight) - cutBar.getBoundingClientRect().width;
+      if (room > 8) push({ kind: "clipped", hard: true, where: describe(element), detail: `ends in an ellipsis though its bar could be ${Math.round(room)}px wider` });
+    }
     // 4. nothing runs out of the window sideways
     if (rect.right > vw + 1 || rect.left < -1) {
       let clipped = false;

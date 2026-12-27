@@ -131,7 +131,7 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
       aria-label={ariaLabel}
       data-ask-card="settled"
       data-tone={tone}
-      className={cn("w-full max-w-[560px]", ASK_CARD_RING, ASK_CARD_LIFT, open ? "rounded-[24px]" : "rounded-[18px]")}
+      className={cn("w-fit min-w-[min(100%,560px)] max-w-full", ASK_CARD_RING, ASK_CARD_LIFT, open ? "rounded-[24px]" : "rounded-[18px]")}
     >
       <div className="flex min-w-0 items-center">
         {opens ? (
@@ -143,12 +143,12 @@ export function CardSettledRow({ icon, label, summary, tone = "done", title, det
         {action && <span className="flex shrink-0 items-center pe-2">{action}</span>}
       </div>
       {open && opens && (
-        <div className="px-5 pb-4 pt-1">
+        <div className="w-0 min-w-full px-5 pb-4 pt-1">
           {title && <p className="break-words text-[15px] font-semibold leading-[22px] text-ink">{title}</p>}
           {detail && <div className="break-words text-[14px] leading-5 text-ink-secondary">{detail}</div>}
         </div>
       )}
-      {below && <div className="px-5 pb-4">{below}</div>}
+      {below && <div className="w-0 min-w-full px-5 pb-4">{below}</div>}
     </div>
   );
 }

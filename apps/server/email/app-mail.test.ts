@@ -40,14 +40,22 @@ describe("what the card of an app's email shows", () => {
       to: { value: [{ address: "Me@example.com", name: "" }, { address: "bo@example.com", name: "" }] }, cc: { value: [{ address: "cy@example.com", name: "" }] },
     };
     const reply = (type: string) => call("gmail/gmail_reply_to_thread", { message_id: "m1", reply_type: type, body: "Yes" });
-    expect((await details(reply("reply"), { gmail_get_message: original })).reviewOverrides).toMatchObject({ from: "me@example.com", inReplyTo: "Lunch · Ana <ana@example.com>", to: ["Ana <ana@example.com>"] });
+    expect((await details(reply("reply"), { gmail_get_message: original })).reviewOverrides).toMatchObject({ from: "me@example.com", inReplyTo: "Lunch", to: ["Ana <ana@example.com>"] });
     expect((await details(reply("reply_all"), { gmail_get_message: original })).reviewOverrides).toMatchObject({ to: ["Ana <ana@example.com>", "bo@example.com", "cy@example.com"] });
     expect((await details(reply("reply"), { gmail_get_message: { ...original, replyTo: { value: [{ address: "list@example.com", name: "" }] } } })).reviewOverrides).toMatchObject({ to: ["list@example.com"] });
   });
 
+  it("a reply with no subject of its own shows the answered message's subject after Re:, once", async () => {
+    const from = { value: [{ address: "ana@example.com", name: "Ana" }] };
+    const reply = call("gmail/gmail_reply_to_thread", { message_id: "m1", reply_type: "reply", body: "Yes" });
+    expect((await details(reply, { gmail_get_message: { subject: "Lunch", from } })).reviewOverrides).toMatchObject({ subject: "Re: Lunch" });
+    expect((await details(reply, { gmail_get_message: { subject: "RE: Lunch", from } })).reviewOverrides).toMatchObject({ subject: "RE: Lunch", inReplyTo: "RE: Lunch" });
+    expect((await details(reply, { gmail_get_message: { from } })).reviewOverrides).toEqual({ from: "me@example.com", inReplyTo: "Ana <ana@example.com>", to: ["Ana <ana@example.com>"] });
+  });
+
   it("an Outlook reply does too", async () => {
     const original = { subject: "Lunch", from: person("ana@example.com", "Ana"), toRecipients: [person("me@example.com")], ccRecipients: [person("cy@example.com")], replyTo: [] };
-    expect((await details(call("outlook/outlook_reply_to_message", { messageId: "m1", comment: "Yes" }), { outlook_get_message: original })).reviewOverrides).toMatchObject({ inReplyTo: "Lunch · Ana <ana@example.com>", to: ["Ana <ana@example.com>"] });
+    expect((await details(call("outlook/outlook_reply_to_message", { messageId: "m1", comment: "Yes" }), { outlook_get_message: original })).reviewOverrides).toMatchObject({ inReplyTo: "Lunch", to: ["Ana <ana@example.com>"] });
     expect((await details(call("outlook/outlook_reply_all_to_message", { messageId: "m1", comment: "Yes" }), { outlook_get_message: original })).reviewOverrides).toMatchObject({ to: ["Ana <ana@example.com>", "cy@example.com"] });
   });
 

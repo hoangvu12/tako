@@ -94,7 +94,7 @@ async function draftNow(apps: Pick<AppMailbox, "runRead">, botId: string, { app 
   return { app: app.id === "gmail" ? "Gmail" : "Outlook", ...(app.from ? { from: app.from } : {}), to, ...(cc.length ? { cc } : {}), ...(bcc.length ? { bcc } : {}), subject, body, ...(files.length ? { files } : {}), draft: true };
 }
 
-const bare = (address: string) => (/<([^>]+)>$/u.exec(address)?.[1] ?? address).toLowerCase();
+export const bare = (address: string) => (/<([^>]+)>$/u.exec(address)?.[1] ?? address).toLowerCase();
 
 async function answeredBy(apps: Pick<AppMailbox, "runRead">, botId: string, call: AppMailCall, review: EmailReview): Promise<Partial<EmailReview>> {
   const { app } = call, read = READS[app.id]?.message;
@@ -104,7 +104,9 @@ async function answeredBy(apps: Pick<AppMailbox, "runRead">, botId: string, call
   if (!original) return {};
   const sender = original.replyTo.length ? original.replyTo : original.from;
   const everyone = [...sender, ...original.to, ...original.cc].filter((address, index, all) => bare(address) !== app.from?.toLowerCase() && all.findIndex((other) => bare(other) === bare(address)) === index);
-  return { inReplyTo: [original.subject, original.from[0]].filter(Boolean).join(" · "), to: review.toEveryone ? everyone : sender };
+  const answered = original.subject || original.from[0];
+  const subject = review.subject || !original.subject ? undefined : /^re:/iu.test(original.subject) ? original.subject : `Re: ${original.subject}`;
+  return { ...(answered ? { inReplyTo: answered } : {}), ...(subject ? { subject } : {}), to: review.toEveryone ? everyone : sender };
 }
 
 function senderOf({ app }: AppMailCall, named: string | undefined): string | undefined {

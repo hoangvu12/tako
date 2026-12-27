@@ -139,6 +139,17 @@ describe("a turn's Email tools", () => {
     expect(rows).toEqual([]);
   });
 
+  it("a reply that goes only to the answered message's sender names just the subject it answers", async () => {
+    const asked: Array<{ reviewOverrides?: { inReplyTo?: string } }> = [];
+    const { call } = await fixture({ ...ALL_READS, readMessage: (async () => ({ ...await ALL_READS.readMessage(), messageId: "<9@x>", from: "ana@example.com", subject: "Lunch" })) as never, sendMessage: (async () => {}) as never }, undefined, true, async ({ mail }) => {
+      asked.push(mail);
+      return { ok: false, waits: true, text: "It waits for the person." };
+    });
+    await call("EMAIL_SEND_MESSAGE", { to: ["Ana <ANA@example.com>"], subject: "Re: Lunch", text: "Yes", reply_to_uid: 9 });
+    await call("EMAIL_SEND_MESSAGE", { to: ["ana@example.com"], cc: ["bo@example.com"], subject: "Re: Lunch", text: "Yes", reply_to_uid: 9 });
+    expect(asked.map(({ reviewOverrides }) => reviewOverrides?.inReplyTo)).toEqual(["Lunch", "Lunch · ana@example.com"]);
+  });
+
   it("a send with only a Bcc goes out, one to nobody does not", async () => {
     const sent: unknown[] = [];
     const { call } = await fixture({ sendMessage: (async (_a: unknown, _g: unknown, input: unknown) => { sent.push(input); return { messageId: "<1@x>", accepted: [], rejected: [], filed: true }; }) as never });

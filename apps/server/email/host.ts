@@ -12,6 +12,7 @@ import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { EmailCardDetails, OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import type { HeldCall } from "../script-lists.ts";
+import { bare } from "./app-mail.ts";
 import { emailAttachments, readUnchanged, type MailFile } from "./attachments.ts";
 import type { CardEmail, MailOutcome } from "./cards.ts";
 import { archiveMessages, EmailError, LIST_MAX, listMailboxes, listMessages, markMessages, moveMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
@@ -122,7 +123,9 @@ export function createEmailHost(deps: EmailHostDeps) {
   async function answered(args: Record<string, any>, mailbox: EmailAccount): Promise<{ inReplyToId?: string; inReplyTo?: string }> {
     if (!args.reply_to_uid) return {};
     const { messageId, subject, from } = await run.readMessage(mailbox, service.guard, { mailbox: args.mailbox || "INBOX", uid: args.reply_to_uid });
-    return { inReplyToId: messageId, inReplyTo: [subject, from].filter(Boolean).join(" · ") };
+    const recipients = [args.to, args.cc, args.bcc].flat().filter((address): address is string => typeof address === "string");
+    const onlyToSender = Boolean(from) && recipients.length > 0 && recipients.every((address) => bare(address) === bare(from));
+    return { inReplyToId: messageId, inReplyTo: onlyToSender && subject ? subject : [subject, from].filter(Boolean).join(" · ") };
   }
 
   function send(args: Record<string, any>, mailbox: EmailAccount, files: MailFile[], inReplyTo: string | undefined) {
