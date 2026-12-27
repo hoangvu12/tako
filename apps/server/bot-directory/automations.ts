@@ -9,7 +9,7 @@ import { setsScript } from "../routine-script.ts";
 import type { UsageParts } from "../routine-usage-report.ts";
 import type { JsonValue } from "../schema.ts";
 import type { BotRecord } from "../store.ts";
-import { parseTriggerRequest, setsUpAutomations, triggerTarget, type AutomationsElsewhere, type ParsedTriggerRequest, type TriggerListing, type TriggerReach } from "../trigger-tools.ts";
+import { parseTriggerRequest, setsUpAutomations, triggerTarget, type AutomationsElsewhere, type ParsedTriggerRequest, type TriggerListing } from "../trigger-tools.ts";
 
 const DEADLINE_MS = 10_000;
 
@@ -139,17 +139,17 @@ export function createAutomationsAcross(deps: AutomationsAcrossDeps) {
         unreachable: answers.filter((answer) => typeof answer === "string"),
       };
     },
-    async target(from: BotRecord, raw: unknown, reach: TriggerReach): Promise<AutomationsElsewhere | { status: number; error: string } | null> {
+    async target(from: BotRecord, raw: unknown): Promise<AutomationsElsewhere | { status: number; error: string } | null> {
       const members = (await deps.directory()).members.filter((one) => one.owner !== link.id);
-      const found = triggerTarget<RosterMember>(from, raw, (id) => members.find((one) => one.id === id), members, reach);
+      const found = triggerTarget<RosterMember>(from, raw, (id) => members.find((one) => one.id === id), members);
       if ("error" in found) return found.status === 404 ? null : found;
       const member = found.forBot && members.find((one) => one.id === found.forBot!.botId);
       return member ? elsewhere(from, member, found.forBot!) : null;
     },
-    async everywhere(from: BotRecord, reach: TriggerReach) {
+    async everywhere(from: BotRecord) {
       const { members, incomplete } = await deps.directory();
       const owners = new Map<string, Placed[]>();
-      for (const member of members.filter((one) => setsUpAutomations(from, one, reach))) owners.set(member.owner, [...owners.get(member.owner) ?? [], member]);
+      for (const member of members.filter((one) => setsUpAutomations(from, one))) owners.set(member.owner, [...owners.get(member.owner) ?? [], member]);
       const own = here.listing(from.id);
       const bots: Array<{ bot: string; botId: string; device: string; triggers: unknown[]; error?: string }> = [];
       const unreachable: Array<{ device: string; lastSeenAt?: string; error: string }> = [];

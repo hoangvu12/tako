@@ -30,6 +30,7 @@ export interface AskFirstRequest {
   change: string;
   input?: unknown;
   identity?: string;
+  belongsToBot?: string;
   evenWithFullAccess?: true;
   onlyThePerson?: true;
   oncePerScript?: string;
@@ -37,7 +38,7 @@ export interface AskFirstRequest {
   settingsChange?: SettingsChange;
 }
 
-export type AskFirstCardRequest = Omit<AskFirstRequest, "input" | "identity"> & { script?: ScriptWords; held?: string; send?: { key: string }; rule?: StoppedRule };
+export type AskFirstCardRequest = Omit<AskFirstRequest, "input" | "identity" | "belongsToBot"> & { script?: ScriptWords; held?: string; send?: { key: string }; rule?: StoppedRule };
 
 interface Pending {
   threadId: string;

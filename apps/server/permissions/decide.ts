@@ -31,6 +31,7 @@ export interface Step {
   identity?: unknown;
   asked?: { requestId: string; summary: string };
   click?: { page: string; button: string };
+  belongsToBot?: string;
 }
 
 export interface StepCard {
@@ -110,7 +111,7 @@ export function createDecide(deps: DecideDeps) {
       ...around,
       askFirstRules: rules.askFirst,
       neverAskRules: rules.neverAsk,
-      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}) },
+      step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}) },
     }, deps.limitMs);
     if (!live()) return refuse("stopped", STOPPED_STEP);
     if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);

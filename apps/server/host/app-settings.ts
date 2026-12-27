@@ -10,8 +10,6 @@ import type { SharedSettings } from "../home/settings.ts";
 
 export interface AppSettingsDeps {
   sync: () => Pick<SharedSettings, "ui" | "setUi">;
-  /** Why this turn may not change the person's preferences (a guest, a routine), or null. */
-  refusal(botId: string, threadId: string): string | null;
   changed(): void;
   showChangedSettings(botId: string, threadId: string, change: SettingsChange): void;
   now?: () => number;
@@ -36,8 +34,6 @@ export function createAppSettings(deps: AppSettingsDeps) {
       if (!parsed.success) return ctx.json(ctx.res, 400, { error: `app_settings set needs setting (${APP_PREF_NAMES.join(", ")}) and value.` });
       const sync = deps.sync();
       if (parsed.data.action === "list") return ctx.json(ctx.res, 200, { text: `The person's app preferences:\n${listing(sync)}` });
-      const refused = deps.refusal(ctx.botId, ctx.threadId);
-      if (refused) return ctx.json(ctx.res, 403, { error: refused });
       const { setting, value } = parsed.data;
       if (!isAppPrefSetting(setting)) return ctx.json(ctx.res, 400, { error: `There is no app setting "${setting}". Settings: ${APP_PREF_NAMES.join(", ")}.` });
       const { pref, values } = APP_PREF_SETTINGS[setting];

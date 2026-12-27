@@ -12,14 +12,13 @@ export interface CrossReadTurn {
   checkIn: boolean;
 }
 
-export function isOwnScheduledRun({ run, turnTrigger, routine, ownerDriven, madeBetweenBots }: {
+export function isOwnScheduledRun({ run, turnTrigger, routine, madeBetweenBots }: {
   run: Pick<RoutineRun, "triggerSource" | "checkKey" | "againOf"> | null;
   turnTrigger: RoutineRunTrigger | undefined;
   routine: Pick<Routine, "id" | "changedFromOutside"> | undefined;
-  ownerDriven: boolean;
   madeBetweenBots: boolean;
 }): boolean {
-  return ownerDriven && !madeBetweenBots && routine !== undefined && !routine.changedFromOutside && turnTrigger === "schedule"
+  return !madeBetweenBots && routine !== undefined && !routine.changedFromOutside && turnTrigger === "schedule"
     && run?.triggerSource === "schedule" && run.checkKey === undefined && run.againOf === undefined;
 }
 

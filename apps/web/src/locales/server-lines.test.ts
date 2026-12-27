@@ -449,8 +449,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/profile-requests.ts", "Whose profile: @ …"],
     ["apps/server/read-and-draft.ts", "Refused (reads and drafts only):  …"],
     ["apps/server/skill-request-card.ts", "It keeps  …  reference file …  the bot reads when needed."],
-    ["apps/server/skill-request-card.ts", "Enable skill \" … \"?"],
-    ["apps/server/skill-request-card.ts", "Update skill \" … \"?"],
     ["apps/server/skill-request-card.ts", "… \n\nAdds one line to the prompt index; the body is read only when used"],
     ["apps/server/team-setup-requests.ts", "Team setup applied"],
     ["apps/server/team-setup-requests.ts", "Team setup not applied"],

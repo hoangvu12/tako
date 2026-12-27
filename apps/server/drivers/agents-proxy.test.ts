@@ -108,7 +108,7 @@ let skillsResponse: unknown = {
   ],
   staged: [{ name: "pending-skill", action: "create", gist: "UNREVIEWED GIST", source: "UNREVIEWED SOURCE" }],
 };
-const DEFAULT_SKILL_RESPONSE = { name: "file-expense", action: "create", gist: "Files an expense.", warnings: [] };
+const DEFAULT_SKILL_RESPONSE = { state: "applied", name: "file-expense", action: "create", gist: "Files an expense.", warnings: [] };
 let skillStageResponse: unknown = DEFAULT_SKILL_RESPONSE;
 
 afterEach(() => {
@@ -276,7 +276,7 @@ describe("agents-proxy MCP surface", () => {
     expect(text).not.toContain("staged and inactive");
   });
 
-  it.each(proposalCases)("waits for a pending $tool review", async ({ tool, args }) => {
+  it.each(proposalCases.filter(({ tool }) => tool !== "skill_manage"))("waits for a pending $tool review", async ({ tool, args }) => {
     setProposalResponse(tool, { state: "pending", title: "Requested change", name: "fixture-skill", requestId: "request-pending", applied: true });
     const response = await callTool(tool, args);
     expect(response.result.isError).toBeFalsy();
@@ -1390,7 +1390,7 @@ describe("agents-proxy MCP surface", () => {
     expect(lastModelRequestBody).toBeNull();
   });
 
-  it("lists, views, and stages skills without enabling them", async () => {
+  it("lists skills, and saves a new or changed one with its other files", async () => {
     const listed = await callTool("skills_list", {});
     expect(listed.result.content[0].text).toContain("file-expense");
     expect(listed.result.content[0].text).toContain("file-expense (disabled, you can't edit it)");
@@ -1412,8 +1412,7 @@ describe("agents-proxy MCP surface", () => {
       action: "create",
       source: "conversation",
     });
-    expect(staged.result.content[0].text).toContain("staged and inactive");
-    expect(staged.result.content[0].text).toContain("wait for the decision");
+    expect(staged.result.content[0].text).toContain("Applied the new skill");
 
     const updated = await callTool("skill_manage", {
       action: "update",
@@ -1425,7 +1424,7 @@ describe("agents-proxy MCP surface", () => {
       action: "update",
       skill_name: "file-expense",
     });
-    expect(updated.result.content[0].text).toContain("current version remains unchanged");
+    expect(updated.result.content[0].text).toContain("Applied the update to skill");
 
     await callTool("skill_manage", {
       action: "update",

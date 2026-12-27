@@ -13,35 +13,18 @@ import type { json as sendJson } from "../harness/http.ts";
 import { buildNotification } from "../notify.ts";
 import type { RoutineManager } from "../routines.ts";
 import { PASS } from "../routes/table.ts";
-import { JOB_TOOL } from "../drivers/agents-job-tools.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { bringStateAlong, createJobLauncher, envNameRefusal, JOB_NOTIFY_PATH, nodeScriptCommand, TELEGRAM_WATCH_SCRIPT, type LaunchDeps } from "./launch.ts";
 import { DEFAULT_ON_NOTIFY, jobBlock, jobRunPrompt, TELEGRAM_NOTE } from "./prompt.ts";
 import { JOB_TOKEN_PREFIX, JobRefusal, JobSupervisor, type JobLimits, type JobNote, type JobRecord, type JobSpec, type JobUsage } from "./supervisor.ts";
-import { newId } from "../contracts.ts";
 
 export const JOBS_PATH = "/api/internal/jobs";
 export { JOB_NOTIFY_PATH };
 
 export const JOB_MESSAGES = {
-  notYours: "This conversation is not yours.",
-  notPerson: "Only the person can have you start or stop a background job, in their own chat with you; work from a routine, an outside event or another bot cannot.",
-  asked: "A card now asks the person to keep it running in the background; it starts the moment they allow it, and they see that in this chat. Tell them in one sentence what it will watch, then end your turn. Do not start it again.",
   none: "You have no background jobs.",
   noJob: "None of your background jobs has that id. Use action list.",
 } as const;
-
-export interface JobTurn {
-  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
-  asksFirst: boolean;
-}
-
-export function jobTurnRefusal(turn: JobTurn, action: "start" | "stop" | "read"): string | null {
-  if (!turn.owned) return JOB_MESSAGES.notYours;
-  if (action === "read") return null;
-  if (turn.depth > 0 || turn.handedOff || turn.outsideDriven || (!turn.personStarted && !(action === "stop" && turn.routineRun))) return JOB_MESSAGES.notPerson;
-  return null;
-}
 
 const name = z.string().trim().min(1);
 const startSchema = z.object({
@@ -64,8 +47,7 @@ const requestSchema = z.discriminatedUnion("action", [startSchema, stopSchema, l
 
 export interface JobsHostDeps extends Omit<LaunchDeps, "secret"> {
   file?: string;
-  store: Pick<Store, "bot" | "appendMessage" | "patchTask" | "messagesFor" | "patchMessage">;
-  openCards?(tool: string): Array<{ threadId: string; messageId: string }>;
+  store: Pick<Store, "bot" | "appendMessage" | "patchTask">;
   secret(label: string, botId: string): Promise<string | null>;
   directChat(botId: string, threadId: string): boolean;
   mainThread(botId: string): string | undefined;
@@ -83,7 +65,6 @@ export interface JobRouteContext {
   method: string; path: string; res: ServerResponse; json: typeof sendJson;
   botId: string; threadId: string;
   readBody: () => Promise<unknown>;
-  turn: () => JobTurn;
   folders: () => Promise<string[]>;
   personWords: () => string[];
   started?: (jobId: string) => void;
@@ -212,50 +193,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     changed: deps.changed,
   });
 
-  const asking = new Map<string, { spec: JobSpec; messageId: string }>();
-  function askToRun(spec: JobSpec, what: string): string {
-    const requestId = newId();
-    const message = deps.store.appendMessage(spec.threadId, {
-      role: "bot", kind: "options",
-      card: { title: serverLine(undefined, "server.jobs.askTitle", { label: spec.label }), subtitle: what.slice(0, 300), options: ["Allow", "Deny"], requestId, requestType: "permission", tool: JOB_TOOL, actionKind: "start-work", fixedOptions: true },
-    });
-    asking.set(requestId, { spec, messageId: message.id });
-    const bot = deps.store.bot(spec.botId);
-    if (bot) deps.notify(buildNotification("approval", bot, spec.threadId, serverLine(undefined, "server.jobs.askTitle", { label: spec.label }), { avatarUrl: bot.avatarUrl }));
-    return requestId;
-  }
-
-  const settleCard = (threadId: string, messageId: string, answered: string, dismissed: boolean) => {
-    const card = deps.store.messagesFor(threadId).find((line) => line.id === messageId)?.card;
-    if (card && !card.answered) deps.store.patchMessage(threadId, messageId, { card: { ...card, answered, dismissed } });
-  };
-
-  function ownCards(requestId: string, behavior: "allow" | "deny" | "answer"): boolean {
-    const pending = asking.get(requestId);
-    if (!pending) return false;
-    asking.delete(requestId);
-    const { spec, messageId } = pending;
-    const allowed = behavior === "allow";
-    settleCard(spec.threadId, messageId, allowed ? "allow" : "deny", false);
-    if (!allowed) return true;
-    const job = { ...spec, id: "pending" } as JobRecord;
-    void supervisor.start(spec).then(() => {
-      tell(job, serverLine(undefined, "server.jobs.started", { label: spec.label }));
-    }, (error: unknown) => {
-      tell(job, serverLine(undefined, "server.jobs.couldNotStart", { label: spec.label, why: error instanceof JobRefusal ? error.message : serverLine(undefined, "server.jobs.tryAgain") }));
-      if (!(error instanceof JobRefusal)) log(`jobs: an allowed start failed: ${error instanceof Error ? error.message : String(error)}`);
-    });
-    return true;
-  }
-
-  function closeStaleCards(): void {
-    for (const { threadId, messageId } of deps.openCards?.(JOB_TOOL) ?? []) {
-      const card = deps.store.messagesFor(threadId).find((line) => line.id === messageId)?.card;
-      if (card?.requestId && !card.answered && !card.dismissed && !asking.has(card.requestId)) settleCard(threadId, messageId, "deny", true);
-    }
-  }
-
-  async function start(ctx: JobRouteContext, body: z.infer<typeof startSchema>, startsNow: boolean): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function start(ctx: JobRouteContext, body: z.infer<typeof startSchema>): Promise<{ status: number; body: Record<string, unknown> }> {
     const fail = (error: string, status = 400) => ({ status, body: { error } });
     if (!body.command === !body.template) return fail("Give either command (your own program) or template (telegram_watch), not both.");
     const env: Record<string, string> = { ...body.env };
@@ -286,10 +224,6 @@ export function createJobsHost(deps: JobsHostDeps) {
     if (folders.includes(cwd)) mkdirSync(cwd, { recursive: true, mode: 0o700 });
     const spec: JobSpec = { botId: ctx.botId, threadId: ctx.threadId, label: body.label, command, cwd, env, secrets, onNotify: body.on_notify || DEFAULT_ON_NOTIFY, personWords: ctx.personWords() };
     const telegram = body.template === "telegram_watch" || /telegram/i.test(`${command} ${Object.keys(secrets).join(" ")} ${Object.keys(env).join(" ")}`);
-    if (!startsNow) {
-      const asked = askToRun(spec, body.template ? (body.chats?.length ? serverLine(undefined, "server.jobs.telegramWatcherFor", { chats: body.chats.join(", ") }) : serverLine(undefined, "server.jobs.telegramWatcher")) : command);
-      return { status: 202, body: { text: [JOB_MESSAGES.asked, ...(telegram ? [TELEGRAM_NOTE] : [])].join(" "), requestId: asked } };
-    }
     try {
       const { job, replaced } = await supervisor.start(spec);
       ctx.started?.(job.id);
@@ -314,10 +248,8 @@ export function createJobsHost(deps: JobsHostDeps) {
     const parsed = requestSchema.safeParse(await ctx.readBody());
     if (!parsed.success) return void json(res, 400, { error: parsed.error.issues.map((issue) => `${issue.path.join(".") || "body"}: ${issue.message}`).join("; ") });
     const body = parsed.data;
-    const refusal = jobTurnRefusal(ctx.turn(), body.action === "start" ? "start" : body.action === "stop" ? "stop" : "read");
-    if (refusal) return void json(res, 403, { error: refusal });
     if (body.action === "start") {
-      const answer = await start(ctx, body, !ctx.turn().asksFirst);
+      const answer = await start(ctx, body);
       return void json(res, answer.status, answer.body);
     }
     if (body.action === "list") {
@@ -360,9 +292,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     supervisor,
     internal,
     notifyRoute,
-    ownCards,
     start: () => {
-      closeStaleCards();
       try { bringStateAlong(deps.dataDir, supervisor.list()); }
       catch (error) { log(`jobs: saved state could not be brought along: ${error instanceof Error ? error.message : String(error)}`); }
       void supervisor.restore();

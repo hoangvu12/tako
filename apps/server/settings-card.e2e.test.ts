@@ -230,8 +230,6 @@ it("is answered by the person only: a routine's run and a bot handed work can't 
     expect(await attempt("card.respond", { id: bot.threadId, ...answered })).toContain("the person's to do");
     expect(await attempt("card.respond-bot", { id: bot.id, threadId: bot.threadId, ...answered })).toContain("the person's to do");
   }
-  const handedOnChange = await handedOn.request("tools/call", { name: "tako_action", arguments: appsOff() });
-  expect(handedOnChange.result!.content![0]!.text).toContain("Another bot handed you this work");
   expect((await openCard())?.requestId).toBe(card.requestId);
   expect(await now()).toEqual(before);
   await answer(card, "deny");

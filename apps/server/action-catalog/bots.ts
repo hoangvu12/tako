@@ -8,12 +8,10 @@ import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-look
 import { LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE } from "../../../packages/shared/wire.ts";
 import { action, type Action } from "./action.ts";
 
-const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
-
 export const BOTS: readonly Action[] = [
   action("bot.list", "GET /api/bots", "See every bot with its threads", { messages: z.number().optional(), selected: z.string().optional() }, { kind: "look" }),
   action("bot.overview", "GET /api/bots/:id/overview", "See a bot's overview", {}, { kind: "look" }),
-  action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { kind: "make-bot", writesInstructions: givesInstructions }),
+  action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { kind: "make-bot" }),
   action("bot-defaults.get", "GET /api/bot-defaults", "Read the new-bot defaults and a suggested name", {}, { kind: "look" }),
   action("preset.list", "GET /api/bot-presets", "List bot presets", {}, { kind: "look" }),
   action("preset.delete", "DELETE /api/bot-presets/:id", "Delete a file preset", {}, { kind: "delete-data", cannotUndo: true }),
@@ -32,12 +30,12 @@ export const BOTS: readonly Action[] = [
   action("bot.delete", "DELETE /api/bots/:id", "Delete a bot", {}, { kind: "delete-bot", cannotUndo: true }),
   action("bot.set-name", "PATCH /api/bots/:id/profile", "Rename a bot", { name: z.string() }, { kind: "make-bot" }),
   action("bot.set-title", "PATCH /api/bots/:id/profile", "Change a bot's role or description", { title: z.string().optional(), description: z.string().optional() }, { kind: "make-bot" }),
-  action("bot.set-soul", "PATCH /api/bots/:id", "Edit a bot's standing instructions", { soul: z.string() }, { kind: "own-work", writesInstructions: true }),
+  action("bot.set-soul", "PATCH /api/bots/:id", "Edit a bot's standing instructions", { soul: z.string() }, { kind: "own-work" }),
   action("bot.soul", "GET /api/bots/:id/soul", "Read a bot's instructions and edits made on disk", {}, { kind: "look" }),
-  action("bot.soul-apply-file", "POST /api/bots/:id/soul/apply-file", "Accept SOUL.md edited on disk", { expectedRevision: z.string(), fileText: z.string() }, { kind: "bring-in", writesInstructions: true }),
+  action("bot.soul-apply-file", "POST /api/bots/:id/soul/apply-file", "Accept SOUL.md edited on disk", { expectedRevision: z.string(), fileText: z.string() }, { kind: "bring-in" }),
   action("bot.soul-discard-file", "POST /api/bots/:id/soul/discard-file", "Discard SOUL.md edits made on disk", { expectedRevision: z.string(), fileText: z.string() }, { kind: "small-change" }),
   action("bot.history", "GET /api/bots/:id/history", "See a bot's profile change history", {}, { kind: "look" }),
-  action("bot.history-rollback", "POST /api/bots/:botId/history/rollback", "Undo an instructions change", { id: z.string(), expectedRevision: z.string() }, { kind: "own-work", writesInstructions: true }),
+  action("bot.history-rollback", "POST /api/bots/:botId/history/rollback", "Undo an instructions change", { id: z.string(), expectedRevision: z.string() }, { kind: "own-work" }),
   action("bot.system-prompt", "GET /api/bots/:id/system-prompt", "Preview a bot's system prompt", {}, { kind: "look" }),
   action("bot.set-color", "PATCH /api/bots/:id", "Change a bot's colour", { color: z.enum(TAKO_COLOR_NAMES) }, { kind: "small-change" }),
   action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set a bot's avatar, its profile picture: imagePath is an image file you have, lastChatImage the newest picture in this chat; or crop, zoom, move or remove (avatarUrl \"\") it", { imagePath: z.string().min(1).optional(), lastChatImage: z.literal(true).optional(), avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional(), avatarZoom: z.number().min(AVATAR_ZOOM_MIN).max(AVATAR_ZOOM_MAX).optional(), avatarFocusX: z.number().min(0).max(1).optional(), avatarFocusY: z.number().min(0).max(1).optional() }, { kind: "small-change" }),

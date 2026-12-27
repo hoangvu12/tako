@@ -30,7 +30,7 @@ export const DEVICES: readonly Action[] = [
   action("check-in.set", "PATCH /api/check-in", "Turn the check-in on or off (the main bot looks at what is new and writes first when something matters), or choose how often it looks", { enabled: z.boolean().optional(), looksPerDay: z.union(LOOKS_PER_DAY.map((count) => z.literal(count))).optional() }, { kind: "access-setting" }),
   action("tell-me.remove", "DELETE /api/check-in/tell-me", "Remove a line from What to tell me about (Tell me about or Never tell me about), or clear the quiet hours", { rule: z.enum(["tell", "never", "quiet"]), text: z.string().optional() }, { kind: "access-setting" }),
   action("device-move.status", "GET /api/device-moves/:botId", "See a bot's move to another device", {}, { kind: "look" }),
-  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional() }, { kind: "other-device", otherDevice: true, query: ["onDevice"], writesInstructions: (input) => input.soul !== undefined, answerNeeded: true }),
+  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional() }, { kind: "other-device", otherDevice: true, query: ["onDevice"], answerNeeded: true }),
   action("session.list", "GET /api/auth/sessions", "See signed-in devices", {}, { kind: "look" }),
   action("session.revoke", "DELETE /api/auth/sessions/:id", "Sign a device out", {}, { kind: "connection" }),
   action("cloud-send.preview", "GET /api/cloud-send", "See what of a bot would move to a server of yours", { bot: z.string(), item: z.string().optional() }, { kind: "look" }),
@@ -51,7 +51,7 @@ export const DEVICES: readonly Action[] = [
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { kind: "look" }),
   action("setup-import.bots", "GET /api/setup-import/bots", "Look for bots to bring in", {}, { kind: "look" }),
   action("setup-import.grok", "GET /api/setup-import/grok", "Look for a Grok export to bring in", { downloads: z.string().optional() }, { kind: "look" }),
-  action("setup-import.apply", "POST /api/setup-import", "Bring in instructions or memory", { instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { kind: "bring-in", writesInstructions: (input) => input.instructions !== undefined }),
+  action("setup-import.apply", "POST /api/setup-import", "Bring in instructions or memory", { instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { kind: "bring-in" }),
   action("setup-import.channels", "POST /api/setup-import/channels", "Reconnect a moved bot to its Telegram or Discord", { ref: z.string(), botId: z.string() }, { kind: "connection" }),
   action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string() }, { kind: "look" }),
 ];

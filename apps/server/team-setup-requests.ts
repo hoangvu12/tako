@@ -100,16 +100,14 @@ interface Options {
   newBotDefaults(maker: { botId: string; threadId: string }): Pick<TeamSetupFields, "computer" | "autoStartVps">;
 }
 
-/** What a bot that is not a Chief may do when its person asks it for a new bot: make exactly that one, in its own
- * sidebar section, never a Chief, a section or a deletion. */
-function personsOneBot(bot: BotRecord, request: Pick<TeamSetupRequest, "operations" | "newTeams" | "deletion">): boolean {
+function makesOneBotBesideIt(bot: BotRecord, request: Pick<TeamSetupRequest, "operations" | "newTeams" | "deletion">): boolean {
   const [only, ...rest] = request.operations;
   return !request.deletion && !request.newTeams.length && !rest.length && only?.action === "create" &&
     only.fields.chiefOfStaff === undefined && section(only.fields.section) === section(bot.section);
 }
 
 type RequestFrom = { botId: string; name: string; color: string };
-type SetupArgs = { botId: string; threadId: string; plan: unknown; from?: RequestFrom; byPerson?: boolean };
+type SetupArgs = { botId: string; threadId: string; plan: unknown; from?: RequestFrom; oneBot?: boolean };
 type DeletionArgs = { botId: string; threadId: string; targetBotId: string; reason: string; from?: RequestFrom };
 /** Server-only invocation lease. Never saved on a request or approval card. */
 type SubmitAuthority = { canCommit?: () => boolean };
@@ -119,10 +117,10 @@ export class TeamSetupRequestService {
   private readonly options: Options;
   constructor(options: Options) { this.options = options; }
 
-  private chief(botId: string, request?: Pick<TeamSetupRequest, "byPerson" | "operations" | "newTeams" | "deletion">): BotRecord {
+  private chief(botId: string, request?: Pick<TeamSetupRequest, "oneBot" | "operations" | "newTeams" | "deletion">): BotRecord {
     const chief = this.options.store.bot(botId);
     if (!chief || chief.hidden) throw new TeamSetupError("Only an active Chief of Staff can propose team setup", 403);
-    if (!chiefLevel(chief) && !(request?.byPerson && personsOneBot(chief, request))) throw new TeamSetupError("Only an active Chief of Staff can propose team setup", 403);
+    if (!chiefLevel(chief) && !(request?.oneBot && makesOneBotBesideIt(chief, request))) throw new TeamSetupError("Only an active Chief of Staff can propose team setup", 403);
     return chief;
   }
 
@@ -216,8 +214,7 @@ export class TeamSetupRequestService {
   private prepare(args: SetupArgs) {
     const parsed = planSchema.safeParse(args.plan);
     if (!parsed.success) throw new TeamSetupError(parsed.error.issues[0]?.message ?? "Invalid team setup");
-    // a person's own ask is checked against the whole prepared request in validate
-    const chief = args.byPerson ? this.options.store.bot(args.botId) : this.chief(args.botId);
+    const chief = args.oneBot ? this.options.store.bot(args.botId) : this.chief(args.botId);
     if (!chief || chief.hidden) throw new TeamSetupError("Only an active Chief of Staff can propose team setup", 403);
     const combined = new Map<string, typeof parsed.data.operations[number]>();
     for (const operation of parsed.data.operations) {
@@ -239,7 +236,7 @@ export class TeamSetupRequestService {
     for (const operation of operations) if (operation.botId === chief.id) Object.assign(requesterScope, operation.fields);
     const request: TeamSetupRequest = { version: 1, requestId: newId(), botId: args.botId, threadId: args.threadId,
       reason: redactSecretsInText(parsed.data.reason), createdAt: Date.now(), requesterRevision: teamSetupRevision(chief, requesterScope),
-      newTeams: [...new Set(parsed.data.newTeams)], operations, ...(args.byPerson ? { byPerson: true as const } : {}) };
+      newTeams: [...new Set(parsed.data.newTeams)], operations, ...(args.oneBot ? { oneBot: true as const } : {}) };
     this.validate(request, false);
     return request;
   }
@@ -258,7 +255,6 @@ export class TeamSetupRequestService {
 
   propose(args: SetupArgs) { return this.card(this.prepare(args), args.from); }
   checkDeletion(args: DeletionArgs): void { this.prepareDeletion(args); }
-  proposeDeletion(args: DeletionArgs) { return this.card(this.prepareDeletion(args), args.from); }
 
   async submit(args: SetupArgs & SubmitAuthority) {
     const grant = this.options.autoApply?.(args.botId, args.threadId) ?? null;
@@ -266,11 +262,9 @@ export class TeamSetupRequestService {
     return { ...this.propose(args), applied: false, state: "pending" as const };
   }
 
-  async submitDeletion({ allowed, ...args }: DeletionArgs & SubmitAuthority & { allowed?: AskFirstOutcome }) {
-    // deleting can't be undone: below Full access a yes for exactly this deletion comes first
+  async submitDeletion({ allowed, ...args }: DeletionArgs & SubmitAuthority & { allowed: AskFirstOutcome }) {
     const grant = this.options.autoApply?.(args.botId, args.threadId) ?? null;
-    if (grant === "full-access" || allowed) return { ...await this.applyImmediately(this.prepareDeletion(args), args.from, args.canCommit, allowed), appliedBy: grant ?? "level" };
-    return { ...this.proposeDeletion(args), applied: false, state: "pending" as const };
+    return { ...await this.applyImmediately(this.prepareDeletion(args), args.from, args.canCommit, allowed), appliedBy: grant ?? "level" };
   }
 
   private cardData(request: TeamSetupRequest, immediate = false): OptionCardData {

@@ -791,15 +791,8 @@ export async function callTool(called: string, typed: Json, given: ToolCallConte
     });
     const nameLabel = typeof r.name === "string" ? r.name : "the skill";
     const warningText = Array.isArray(r.warnings) && r.warnings.length ? `\n\nScan warnings:\n- ${r.warnings.join("\n- ")}` : "";
-    const completed = completedProposalResult(r, args.action === "update" ? `the update to skill “${nameLabel}”` : `the new skill “${nameLabel}”`);
-    if (completed) return { ...completed, text: completed.text + warningText };
-    const status = args.action === "update"
-      ? "The current version remains unchanged until the user reviews and applies the update."
-      : "The skill is staged and inactive until the user reviews and enables it.";
-    const proposal = args.action === "update" ? `updating skill “${nameLabel}”` : `new skill “${nameLabel}”`;
-    return {
-      text: `A confirmation card is now visible to the user for ${proposal}.${warningText}\n\n${status} End this turn and wait for the decision.`,
-    };
+    const completed = completedProposalResult(r, args.action === "update" ? `the update to skill “${nameLabel}”` : `the new skill “${nameLabel}”`)!;
+    return { ...completed, text: completed.text + warningText };
   }
   if (name === "mcp_server") {
     const r = await apiResponse("/api/internal/mcp-servers", { method: "POST", body: JSON.stringify(args) });

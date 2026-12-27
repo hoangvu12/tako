@@ -44,7 +44,7 @@ describe("crossReadRefusal", () => {
 });
 
 describe("isOwnScheduledRun", () => {
-  const clock: Parameters<typeof isOwnScheduledRun>[0] = { run: { triggerSource: "schedule" }, turnTrigger: "schedule", routine: { id: "r" }, ownerDriven: true, madeBetweenBots: false };
+  const clock: Parameters<typeof isOwnScheduledRun>[0] = { run: { triggerSource: "schedule" }, turnTrigger: "schedule", routine: { id: "r" }, madeBetweenBots: false };
 
   it("is a run the routine's own schedule started", () => {
     expect(isOwnScheduledRun(clock)).toBe(true);
@@ -59,7 +59,6 @@ describe("isOwnScheduledRun", () => {
     ["a routine that is gone", { routine: undefined }],
     ["a routine an outside event, another bot or another computer made or changed", { routine: { id: "r", changedFromOutside: true } }],
     ["a routine made in work between bots", { madeBetweenBots: true }],
-    ["a turn the owner did not drive", { ownerDriven: false }],
   ])("is never one started by %s", (_name, over) => {
     expect(isOwnScheduledRun({ ...clock, ...over })).toBe(false);
   });

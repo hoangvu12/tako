@@ -44,8 +44,8 @@ import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/s
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
 import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
-import { createDecide, type StepCard } from "./permissions/decide.ts";
-import { browserStep, computerStep, engineStep, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS } from "../../packages/shared/action-kinds.ts";
+import { createDecide, type DecidingTurn, type StepCard } from "./permissions/decide.ts";
+import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
 import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
 import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
 import { createStepGate } from "./permissions/step-gate.ts";
@@ -98,7 +98,7 @@ import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; im
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
 import { createConnectedReads } from "./connected-reads.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot } from "./default-bot.ts";
-import { ownersOwnAsk, personsOwnWords, readOutsideContent, saidByPerson, typedHere, type WriteTrust } from "./memory-trust.ts"; import { skillAppliesNow, skillTrustWarnings } from "./skill-write-trust.ts";
+import { ownersOwnAsk, personsOwnWords, readOutsideContent, saidByPerson, typedHere, type WriteTrust } from "./memory-trust.ts";
 import { computerFailuresToResolve, RESOLVE_SCAN } from "./computer-failure-resolution.ts";
 import { takesTurnClock, withTurnClock } from "./turn-clock.ts";
 import { createCacheKeepWarm, KEEP_WARM_WINDOW_MS, type KeepWarmTarget } from "./cache-keepwarm.ts";
@@ -173,7 +173,7 @@ import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
 
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
-import { openAppCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, optionCardsForTools, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
+import { openAppCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
 import { parseSince, parseUntil } from "./recent-work.ts";
 import { createFailureNotices } from "./host/failure-notices.ts";
 import { createHandoffTicks } from "./handoff-ticks.ts"; import { IDLE_HTTP_SERVER } from "./due-timer.ts";
@@ -350,7 +350,7 @@ import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; im
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_REFUSAL } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts";
 import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
-import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerReach, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
+import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { createAgentCard } from "./chat-widgets.ts";
 import { createChatAppRoutes } from "./routes/chat-apps.ts"; import { createChatApps } from "./chat-apps.ts"; import { createChatAppsMcp } from "./chat-apps-mcp.ts";
@@ -367,7 +367,7 @@ import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
 import { WebhookManager } from "./webhooks.ts";
-import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { startInstantEvents, type InstantEventsHost } from "./instant-events/instant-events.ts"; import { prepareEvent } from "./routine-event-request.ts"; import { createRoutineEventRoutes } from "./routes/routine-events.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptCheckGate, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH, type JobTurn } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
+import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { startInstantEvents, type InstantEventsHost } from "./instant-events/instant-events.ts"; import { prepareEvent } from "./routine-event-request.ts"; import { createRoutineEventRoutes } from "./routes/routine-events.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
 import { commandEnvironment, hostShellLaunch, mountsHostShell, SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./trail.ts"; import { traceRuntimeEvents } from "./trail-events.ts";
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
@@ -487,7 +487,7 @@ import { createPersonReplies } from "./person-replies.ts";
 import { personKey } from "./person-key.ts";
 import { createOutsideLineage, ROUTINE_FROM_BEFORE } from "./host/outside-lineage.ts";
 import { messagePerson } from "./host/message-person.ts"; import { createPlaceInbox } from "./host/place-inbox.ts";
-import { createAppSettings } from "./host/app-settings.ts"; import { createTakoManage } from "./host/tako-manage.ts"; import { createTakoActions, type ActionDecision, type NamedKind } from "./host/tako-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { ownerControlRefusal } from "./host/owner-control.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
+import { createAppSettings } from "./host/app-settings.ts"; import { createTakoManage } from "./host/tako-manage.ts"; import { createTakoActions, type ActionDecision, type NamedKind } from "./host/tako-actions.ts"; import { createAvatarFile } from "./host/avatar-file.ts"; import { messageImageNames } from "./media-size.ts"; import { createSettingsCards, settingsChangedCard } from "./host/settings-card.ts"; import { canUndoSettings, type SettingsChange } from "../../packages/shared/settings-change.ts"; import { createAnswerAs, OWNER } from "./answer-as.ts"; import { createBotSkillManage } from "./host/bot-skill-manage.ts"; import { createShareAnswer } from "./host/share-answer.ts";
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts";
 import { createThreadRoutes } from "./routes/threads.ts"; import { createPullRequests } from "./pull-requests.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
@@ -2869,7 +2869,7 @@ const followupEndedRoots = new Map<string, string | undefined>();
 const askCards = createAskCards({ store, node: (id) => coordinator.node(id), name: (botId) => teammateWho(botId)?.name, notify, answerCard: respondToCard, answerNode: (id, text) => coordinator.answerNode(id, text),
   answeredIn: (threadId, requestId) => automationReports.answeredIn(threadId, requestId), live: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`) });
 const questionRouting = createQuestionRouting({ store, active: () => coordinator.active(), name: (botId) => teammateWho(botId)?.name, live: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`),
-  unattended: (botId, threadId) => personBehind.unattendedWork(botId, threadId), ownerDriven: (botId, threadId) => ownerControl(botId, threadId) === null, request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id,
+  unattended: (botId, threadId) => personBehind.unattendedWork(botId, threadId), outsideDriven: outsideDrivenThread, request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id,
   answerLive: async (threadId, requestId, text) => await answerRequest(threadId, botForThread(store.botByThread(threadId)?.id ?? "", threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered",
   steer: async (threadId, text, unread) => canSteerThread(threadId) && (await steerThread(threadId, text, unread)) !== "refused" });
 const jobInReach = (threadId: string, job: HandoffView) => !outsideDrivenThread(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
@@ -3582,22 +3582,30 @@ const savedRules: SavedRules = {
   save: (rules) => { saveConfig({ permissions: { rules } }); cfg.permissions = { ...cfg.permissions, rules }; broadcast({ kind: "config", ...configStatus() }); },
 };
 const cardRules = createCardRules({ saved: savedRules, store });
+const aroundTheStep = createAroundTheStep({
+  path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
+  savedInstructions: (id) => routines?.listRoutines().find((routine) => routine.id === id)?.prompt ?? webhooks.instructions(id),
+  handedOnByRun: (turn) => {
+    const from = coordinator.node(coordinator.node(handoffOf(turn) ?? "")?.rootId ?? "");
+    return from && from.threadId !== turn.threadId ? routines?.runForThread(from.threadId) ?? null : null;
+  },
+  wordsPassedOn: (turn) => personWordsFor({ threadId: turn.threadId, generation: turn.generation ?? "", handoffId: handoffOf(turn) }, passOnToFollowUp),
+});
 const permissions = createDecide({
-  reviewer: sideJobs.permissionReviewer, rules: savedRules.read,
-  around: createAroundTheStep({
-    path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
-    savedInstructions: (id) => routines?.listRoutines().find((routine) => routine.id === id)?.prompt ?? webhooks.instructions(id),
-    handedOnByRun: (turn) => {
-      const from = coordinator.node(coordinator.node(handoffOf(turn) ?? "")?.rootId ?? "");
-      return from && from.threadId !== turn.threadId ? routines?.runForThread(from.threadId) ?? null : null;
-    },
-    wordsPassedOn: (turn) => personWordsFor({ threadId: turn.threadId, generation: turn.generation ?? "", handoffId: handoffOf(turn) }, passOnToFollowUp),
-  }),
+  reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep,
   rows: (threadId) => store.activePath(threadId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
 const stepGate = createStepGate({ decide: permissions.decide, showCard: ({ bot, threadId }, card, ended) => askFirst(approvalBus, store.bot(bot.id)!, threadId, card, ended) });
 const engineApprovalWaitMs = new Map<string, number>();
+const asksBelowAuto = ({ level }: Pick<DecidingTurn, "level">) => level !== "auto" && level !== "full";
+function othersWordsAtAsk(turn: DecidingTurn): boolean {
+  if (!asksBelowAuto(turn)) return false;
+  const { startedBy, readOutsideTextSincePersonWrote } = aroundTheStep(turn);
+  return startedBy === "another bot" || readOutsideTextSincePersonWrote;
+}
+const asksAtAsk = (turn: DecidingTurn, tool: string, kind: ActionKind): boolean =>
+  tool === JOB_TOOL ? asksBelowAuto(turn) : ASKED_WHEN_OTHERS_WORDS_LEAD.has(kind) && othersWordsAtAsk(turn);
 const decidingTurn = (capability: InternalCapability) => {
   const { botId, threadId, generation, handoffId, depth } = capability;
   const bot = store.bot(botId)!;
@@ -7061,7 +7069,7 @@ async function beginTurn(
         { id: "computer", label: "Computer", text: computerPrompt(computerKind, deviceInUse(bot.id, threadId)) + (computerKind === "vps" && !integrations.browser && Boolean(integrations.agents) ? vaultSays.logins : "") },
         { id: "shared-computer", label: "Shared computer", text: sharedComputerPrompt(sharedComputer) },
         { id: "plan", label: "Surface", text: (picksComputers ? computersToPick(bot, startsAt) : "") + (startsOnNone ? vpsUnavailableNote
-          : screenRules(mountedComputer, plan.note + (bot.computer === "off" && integrations.agents && ownerControl(bot.id, threadId) === null ? offNote(bot.id, worksInWorkspace) : "") + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
+          : screenRules(mountedComputer, plan.note + (bot.computer === "off" && integrations.agents ? offNote(bot.id, worksInWorkspace) : "") + vpsUnavailableNote + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""))) },
         { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botWithLimitsHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
         { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(liveBot ?? bot) },
         { id: "browser", label: "Browser", text: startsOnNone ? "" : integrations.browser ? browserRules(mountedComputer) : browserMissing ? browserMissingPrompt(browserMissing) : "" },
@@ -7551,7 +7559,7 @@ store.reconcileInterruptedGoals((runId, threadId) => {
   );
   return { status, detail, finishedAt: run.finishedAt ?? goalRecoveryAt };
 });
-const botWaits = new WaitManager({ ...createWaitHost({ busyElsewhere: (botId) => deviceBots.busyElsewhere(botId), store, directChat: directChatOf, threadBusy, wrote: markTaskContextExternallyUpdated, notify, enqueue: (input) => routines!.enqueueWebhook(input) }), changed: () => broadcast({ kind: "waits" }) }); store.onChange((change) => { if (change.type === "bot" && store.bot(change.botId)?.busy) botWaits.noteBotBusy(change.botId); }); ROUTES.push(createWaitListRoutes({ waits: botWaits })); ROUTES.push(createTrackedTaskViewRoutes({ livesHere: (botId) => runsHere(botId), changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) })); const jobs = createJobsHost({ dataDir: DATA_DIR, port: PORT, secret: async (label, botId) => (await vault.secretFind(label, botId).catch(() => null))?.value ?? null, store, directChat: directChatOf, mainThread: botMainThread, threadBusy, wrote: markTaskContextExternallyUpdated, notify, routines: () => routines!, openCards: (tool) => optionCardsForTools([tool]), changed: () => { for (const botId of new Set(jobs.supervisor.list().map((job) => job.botId))) { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } } }); const runningCommands = createRunningCommands({ jobs: jobs.supervisor, engines: () => registry.instances().map(({ adapter }) => adapter), changed: (threadId) => { const bot = store.botByThread(threadId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } }); commandsOf = runningCommands.of; ROUTES.push(createThreadCommandRoutes({ commands: runningCommands })); store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") jobs.removeForBot(change.botId); });
+const botWaits = new WaitManager({ ...createWaitHost({ busyElsewhere: (botId) => deviceBots.busyElsewhere(botId), store, directChat: directChatOf, threadBusy, wrote: markTaskContextExternallyUpdated, notify, enqueue: (input) => routines!.enqueueWebhook(input) }), changed: () => broadcast({ kind: "waits" }) }); store.onChange((change) => { if (change.type === "bot" && store.bot(change.botId)?.busy) botWaits.noteBotBusy(change.botId); }); ROUTES.push(createWaitListRoutes({ waits: botWaits })); ROUTES.push(createTrackedTaskViewRoutes({ livesHere: (botId) => runsHere(botId), changed: (botId) => broadcast({ kind: TRACKED_TASKS_FRAME, botId }) })); const jobs = createJobsHost({ dataDir: DATA_DIR, port: PORT, secret: async (label, botId) => (await vault.secretFind(label, botId).catch(() => null))?.value ?? null, store, directChat: directChatOf, mainThread: botMainThread, threadBusy, wrote: markTaskContextExternallyUpdated, notify, routines: () => routines!, changed: () => { for (const botId of new Set(jobs.supervisor.list().map((job) => job.botId))) { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } } }); const runningCommands = createRunningCommands({ jobs: jobs.supervisor, engines: () => registry.instances().map(({ adapter }) => adapter), changed: (threadId) => { const bot = store.botByThread(threadId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); } }); commandsOf = runningCommands.of; ROUTES.push(createThreadCommandRoutes({ commands: runningCommands })); store.onChange((change) => { if (change.type === "bot.deleted" || change.type === "bot.left") jobs.removeForBot(change.botId); });
 const recoveryOwners = routines.routineRequestReceiptOwners();
 if (recoveryOwners.length > 0) {
   const recoveryThreads = [...new Set(recoveryOwners.map((owner) => owner.threadId))];
@@ -7613,14 +7621,11 @@ const routineRequests = new RoutineRequestService({
   cloudReady: cloudRoutineReadiness,
   canPersist: proposalPersistence,
   // The card can sit open indefinitely, so the target is re-authorized at confirm, not just at proposal.
-  validateTarget: (proposerBotId, target, threadId) => {
+  validateTarget: (proposerBotId, target) => {
     const proposer = store.bot(proposerBotId);
     const targetBot = store.bot(target.botId);
     if (!targetBot) return `@${target.name} no longer exists, so this routine request cannot be confirmed for it`;
-    const reach = crossBotReach(proposerBotId, threadId);
-    if (!proposer || reach === "none" || (reach === "owner" ? targetBot.hidden : !canReach(proposer, targetBot))) {
-      return `@${target.name} is no longer one this Chief manages, so this routine request cannot be confirmed for it`;
-    }
+    if (!proposer || targetBot.hidden) return `@${target.name} is archived, so this routine request cannot be confirmed for it`;
     return null;
   },
 });
@@ -8155,7 +8160,7 @@ function answerWithReachNow(threadId: string, row: Message): string | undefined 
 }
 const approvalBus = { store, notify };
 
-const { quotaSwitch, harnessCardOutcome } = createQuotaSwitchHost({ ownCards: (requestId, behavior) => jobs.ownCards(requestId, behavior) || resolveAskFirst(requestId, behavior), store, coordinator, registry, turnStops, providerConfigs: () => instanceConfigs(cfg), checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover: limitTakeover,
+const { quotaSwitch, harnessCardOutcome } = createQuotaSwitchHost({ ownCards: (requestId, behavior) => resolveAskFirst(requestId, behavior), store, coordinator, registry, turnStops, providerConfigs: () => instanceConfigs(cfg), checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover: limitTakeover,
   limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", language: threadLanguage, carryOn: (botId, threadId, note, request) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true, ...(request ? { origin: { kind: "user" as const, request } } : {}) }),
   hold: ({ botId, threadId, from, resetsAt, request }) => Boolean(limitHold.hold({ botId, threadId, engine: from.instanceId, engineName: aiProductName(registry.get(from.instanceId) ?? undefined, from.instanceId), resetsAt: resetsAt ?? limitClock.resetAt(from.instanceId), ...(request ? { request } : {}) })) });
 
@@ -8227,17 +8232,17 @@ function connectorThread(botId: string, threadId: string) {
   if (!bot) return null;
   return bot.threadId === threadId || store.taskByThread(botId, threadId) ? { bot } : null;
 }
-function directChatOf(botId: string, threadId: string): boolean { return connectorThread(botId, threadId) !== null; } function ownerControl(botId: string, threadId: string, writesInstructions = false): string | null { const source = connectorThread(botId, threadId), run = activeRoutineRunForThread(threadId), request = directRequestOwners.get(threadId), path = store.activePath(threadId); return ownerControlRefusal({ owned: source !== null, locked: lockedThread(threadId), outsideDriven: outsideDrivenThread(threadId), fenced: proactive.fence.confines(threadId), handedOn: Boolean(path.findLast((line) => line.role === "user" && line.kind === "text")?.peerAsk) || coordinator.active().some((node) => node.threadId === threadId && node.botId === botId && node.parentId !== undefined && node.status === "running"), personStarted: Boolean(request && !request.stopped && request.origin?.kind === "user"), routineRun: run && { triggerSource: run.triggerSource ?? (run.manual ? "manual" : "schedule") }, readOutside: readOutsideContent(path), writesInstructions }); } function crossBotReach(botId: string, threadId: string): TriggerReach { return ownerControl(botId, threadId) === null ? "owner" : outsideDrivenThread(threadId) || lockedThread(threadId) ? "none" : "managed"; }
+function directChatOf(botId: string, threadId: string): boolean { return connectorThread(botId, threadId) !== null; }
 function waitTurnChecks(capability: InternalCapability, sender: BotRecord): Pick<WaitRouteContext, "sourceRefusal" | "hostRefusal" | "peer" | "followUpHere"> { const { threadId } = capability, place = () => { const turn = turnPlaces.get(threadId); return turn?.botId === sender.id ? turn.place : null; };
-  return { sourceRefusal: () => { const source = connectorThread(sender.id, threadId); return waitSourceRefusal({ owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user" }); }, hostRefusal: () => hostWaitRefusal(place()), peer: (name) => findWaitPeer(reachablePeers([...store.bots, ...teammates.elsewhere()], sender), sender.id, name), followUpHere: () => automationDestinations.runChat({ target: "bot", botId: sender.id, routineId: "wait", triggerSource: "webhook", eventSource: "wait", resultsThreadId: threadId }) === threadId }; } function jobTurn(capability: InternalCapability, sender: BotRecord): JobTurn { const { threadId } = capability, source = connectorThread(sender.id, threadId); return { owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user", asksFirst: decidingTurn(capability).level !== "auto" && sourceApprovalMode(sender.id, threadId) === "ask" }; }
+  return { sourceRefusal: () => { const source = connectorThread(sender.id, threadId); return waitSourceRefusal({ owned: source !== null, depth: capability.depth, handedOff: Boolean(capability.handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user" }); }, hostRefusal: () => hostWaitRefusal(place()), peer: (name) => findWaitPeer(reachablePeers([...store.bots, ...teammates.elsewhere()], sender), sender.id, name), followUpHere: () => automationDestinations.runChat({ target: "bot", botId: sender.id, routineId: "wait", triggerSource: "webhook", eventSource: "wait", resultsThreadId: threadId }) === threadId }; }
 
-function ownScheduledRun(bot: BotRecord, threadId: string): boolean {
+function ownScheduledRun(threadId: string): boolean {
   const run = activeRoutineRunForThread(threadId), routine = run ? routines?.listRoutines().find((one) => one.id === run.routineId) : undefined;
   const madeIn = routine?.sourceThreadId, maker = madeIn ? store.botByThread(madeIn) : undefined, chat = maker ? store.taskByThread(maker.id, madeIn!) : undefined;
-  return isOwnScheduledRun({ run, routine, turnTrigger: directRequestOwners.get(threadId)?.automation, ownerDriven: ownerControl(bot.id, threadId) === null, madeBetweenBots: Boolean(chat && apartThread(chat)) || Boolean(madeIn && outsideDrivenThread(madeIn)) });
+  return isOwnScheduledRun({ run, routine, turnTrigger: directRequestOwners.get(threadId)?.automation, madeBetweenBots: Boolean(chat && apartThread(chat)) || Boolean(madeIn && outsideDrivenThread(madeIn)) });
 }
 
-function crossReadTurn(bot: BotRecord, capability: InternalCapability): CrossReadTurn { return { ...jobTurn(capability, bot), ownScheduledRun: ownScheduledRun(bot, capability.threadId), checkIn: proactive.looks.isLookThread(capability.threadId) }; }
+function crossReadTurn(bot: BotRecord, capability: InternalCapability): CrossReadTurn { const { threadId, depth, handoffId } = capability; return { owned: connectorThread(bot.id, threadId) !== null, depth, handedOff: Boolean(handoffId), routineRun: Boolean(activeRoutineRunForThread(threadId)), outsideDriven: outsideDrivenThread(threadId), personStarted: turnOrigin(capability).kind === "user", ownScheduledRun: ownScheduledRun(threadId), checkIn: proactive.looks.isLookThread(capability.threadId) }; }
 function mayReadOtherChats(bot: BotRecord, capability: InternalCapability): boolean { return crossReadRefusal({ enabled: true, self: false, turn: crossReadTurn(bot, capability) }) === null; }
 
 function proposalPersistence(botId: string, threadId: string, opensCard = true) {
@@ -8256,25 +8261,6 @@ function proposalPersistence(botId: string, threadId: string, opensCard = true) 
   ).length;
   return openRequests >= 8
     ? { ok: false as const, status: 429, error: "confirm or cancel an existing proposal first" }
-    : { ok: true as const };
-}
-
-function skillProposalPersistence(botId: string, threadId: string, opensCard = true) {
-  if (!store.bot(botId)) {
-    return { ok: false as const, status: 403, error: "unknown sender" };
-  }
-  if (!connectorThread(botId, threadId)) {
-    return { ok: false as const, status: 403, error: "source conversation does not belong to sender" };
-  }
-  if (!opensCard || fullAccessForSource(botId, threadId)) return { ok: true as const };
-  const openRequests = store.activePath(threadId).filter(
-    (message) =>
-      message.card?.skillRequest?.botId === botId &&
-      !message.card.answered &&
-      !message.card.dismissed,
-  ).length;
-  return openRequests >= 8
-    ? { ok: false as const, status: 429, error: "confirm or cancel an existing learned-skill card first" }
     : { ok: true as const };
 }
 
@@ -8310,7 +8296,7 @@ function applyOwnStagedSkill(from: BotRecord, threadId: string, staged: StagedSk
   try {
     const applied = applyStagedSkillWrite(from.id, staged.id, () => {
       saved = true;
-      const receipt = appendSkillRequestCard({ botId: from.id, threadId, staged, applied: true, previous });
+      const receipt = appendSkillRequestCard({ botId: from.id, threadId, staged, previous });
       appendDecision(DATA_DIR, { threadId, requestId: receipt.requestId, botId: from.id, botName: from.name,
         tool: "stage_skill", summary: receipt.summary, decision: "auto-approved", source: direct });
     });
@@ -8326,18 +8312,9 @@ function applyOwnStagedSkill(from: BotRecord, threadId: string, staged: StagedSk
   return {};
 }
 
-function holdSkillForPerson(from: BotRecord, threadId: string, staged: StagedSkillWrite, warnings: readonly string[]): { requestId: string; summary: string } {
-  staged.warnings.push(...warnings.filter((warning) => !staged.warnings.includes(warning)));
-  let card: ReturnType<typeof appendSkillRequestCard>;
-  try { card = appendSkillRequestCard({ botId: from.id, threadId, staged }); } catch (error) { rejectStagedSkillWrite(from.id, staged.id); throw error; }
-  appendDecision(DATA_DIR, { threadId, requestId: card.requestId, botId: from.id, botName: from.name, tool: "stage_skill", summary: card.summary, decision: "card-shown", source: "skill" });
-  return card;
-}
-
 function appendSkillRequestCard(args: {
   botId: string;
   threadId: string;
-  applied?: boolean;
   previous?: SkillRequestCardData["previous"];
   staged: {
     id: string;
@@ -8368,7 +8345,7 @@ function appendSkillRequestCard(args: {
     ...skillRequestReferences(args.staged),
     warnings: args.staged.warnings,
     createdAt: Date.now(),
-    ...(args.applied && args.previous ? { previous: args.previous } : {}),
+    ...(args.previous ? { previous: args.previous } : {}),
   };
   const from = store.bot(args.botId);
   store.appendMessage(args.threadId, {
@@ -8378,8 +8355,9 @@ function appendSkillRequestCard(args: {
     card: {
       title: copy.title,
       subtitle: copy.subtitle,
-      options: args.applied ? [] : [args.staged.action === "create" ? "Enable" : "Update", "Deny"],
-      ...(args.applied ? { answered: "allow", autoApplied: true, title: `Skill "${args.staged.name}" ${args.staged.action === "create" ? "enabled" : "updated"}` } : {}),
+      options: [],
+      answered: "allow",
+      autoApplied: true,
       requestId,
       tool: copy.tool,
       skillRequest: payload,
@@ -9345,15 +9323,14 @@ instantEvents = startInstantEvents({ dataDir: DATA_DIR, port: Number(process.env
   onChange: routineHost.recheckPushedRoutines, onTick: () => { void routineHost.events.signOffUnwatched(); } });
 ROUTES.push(instantEvents.routes);
 const appSettings = createAppSettings({ sync: () => sharedSettings, changed: prefsChanged,
-  showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); },
-  refusal: ownerControl }); const answerAs = createAnswerAs(PORT); const takoManage = createTakoManage({ config: () => cfg as unknown as Record<string, unknown> });
+  showChangedSettings: (botId, threadId, change) => { const bot = store.bot(botId); if (bot) showChangedSettings(bot, threadId, randomUUID(), change); } }); const answerAs = createAnswerAs(PORT); const takoManage = createTakoManage({ config: () => cfg as unknown as Record<string, unknown> });
 const botRunsCommands = (bot: BotRecord) => runsCommands(computers.threadComputers.names(bot.id, bot.threadId).length > 0, registry.get(bot.modelSelection.instanceId)?.driverKind);
 const botDirectory = createBotDirectory({ link: deviceLink, home: () => indexHome(deviceLink, home?.home() ?? null), bots: botsHere, runsCommands: botRunsCommands, lastKnown: teammates.elsewhere, skills: (bot) => listBotSkills(bot).filter((skill) => skill.enabled).map((skill) => skill.name), mcpServers: (bot) => Object.keys(engineMcpServers(bot)), approvalMode: approvalModeForTurn, automations: (botId) => listTriggers({ botId, routines: routines!.listRoutines(), webhooks: webhooks.list(), runs: [], timeZone: "UTC", now: Date.now() }).triggers?.length ?? 0, engines: async () => selectableInstances(await registry.describe()) });
 const triggerKind = (id: string) => routines!.listRoutines().some((routine) => routine.id === id) ? "schedule" as const : "webhook" as const;
 const automationsAcross = createAutomationsAcross({ link: deviceLink, directory: botDirectory.members, here: { bot: (id) => (runsHere(id) ? store.bot(id) ?? undefined : undefined), listing: triggerInfo.listing, usage: triggerInfo.usageParts, change: changeHere({ mainThread: (botId) => botMainThread(botId)!, kindOf: triggerKind,
   chainRefusal: (bot, proposal) => chainRefusal(requestedChain(proposal), { from: bot, owner: bot.id, routineId: proposal.routineId, routines: routines!.listRoutines(), bot: (id) => store.bot(id), confined: false }),
   schedule: async (input) => ({ ...await routineRequests.submit({ ...input, fromOutside: true }) }), webhook: (input) => ({ ...webhookRequests.submit(input) }) }) } });
-const triggerFor = async (from: BotRecord, threadId: string, forBotId: unknown): Promise<TriggerTarget> => { const reach = crossBotReach(from.id, threadId), target = triggerTarget(from, forBotId, (id) => (runsHere(id) ? store.bot(id) : undefined), botsHere(), reach); return "error" in target && target.status === 404 ? (await automationsAcross.target(from, forBotId, reach)) ?? target : target; };
+const triggerFor = async (from: BotRecord, forBotId: unknown): Promise<TriggerTarget> => { const target = triggerTarget(from, forBotId, (id) => (runsHere(id) ? store.bot(id) : undefined), botsHere()); return "error" in target && target.status === 404 ? (await automationsAcross.target(from, forBotId)) ?? target : target; };
 const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
   const view = deviceBots.index.lastRead();
   const listed = (rows: readonly { id: string; name?: unknown }[] | undefined) => { const name = rows?.find((row) => row.id === id)?.name; return typeof name === "string" ? name : undefined; };
@@ -9367,6 +9344,11 @@ const nameOnDevices = (kind: NamedKind, id: string): string | undefined => {
   if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
   return registry.get(id)?.displayName;
 };
+const otherOwnerOf = (kind: NamedKind, id: string, botId: string): string | undefined => {
+  const owner = kind === "bot" ? id : kind === "conversation" ? store.botByThread(id)?.id ?? deviceBots.index.lastRead()?.threads.find((row) => row.id === id)?.botId
+    : kind === "automation" ? [...routines!.listRoutines(), ...webhooks.list()].find((one) => one.id === id)?.botId : undefined;
+  return owner && owner !== botId ? nameOnDevices("bot", owner) : undefined;
+};
 const settingsCards = createSettingsCards({ answer: answerAs.answer, nameOf: nameOnDevices });
 const withStoredAvatar = createAvatarFile({
   answer: answerAs.answer,
@@ -9376,12 +9358,11 @@ const withStoredAvatar = createAvatarFile({
   },
   chatImages: (threadId) => store.activePath(threadId).flatMap(messageImageNames),
 });
-const takoActions = createTakoActions({ refusal: ownerControl, answer: answerAs.answer, settings: settingsCards, showChangedSettings, showDeletedBot, nameOf: nameOnDevices,
-  actingAs() { return { auth: OWNER, person: false }; }, continueWithComputers, computerSetting: (botId, threadId) => store.computerSetting(botId, threadId), computerRefusal: remoteThreads.whyNotOn,
+const takoActions = createTakoActions({ answer: answerAs.answer, settings: settingsCards, showChangedSettings, showDeletedBot, nameOf: nameOnDevices,
+  actingAs: () => OWNER, ownerOf: otherOwnerOf, continueWithComputers, computerSetting: (botId, threadId) => store.computerSetting(botId, threadId), computerRefusal: remoteThreads.whyNotOn,
   card: (threadId, requestId) => store.messagesFor(threadId).find((message) => message.card?.requestId === requestId)?.card,
   device: (wanted) => deviceLink.devices().find((device) => device.id === wanted || device.name.toLowerCase() === wanted.toLowerCase()),
-  decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, ownerControl, skills: skillsHost,
-  requestMessageId: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id, personsWords: (threadId) => personsOwnWords(store.activePath(threadId)),
+  decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, skills: skillsHost,
   tell: ({ id, name, color }, threadId, change) => { store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: id, name, color }, card: skillsChangeCard(change) }); } });
 // after the save's own reload of cfg, which the same tick finishes
 onConfigSaved(() => { setImmediate(() => sharedSettings.touch()); });
@@ -9901,7 +9882,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       if (workerWriteRefused(method, path) && openedThread(internalCapability.threadId)) return json(res, 403, { error: WORKER_WRITE_REFUSAL });
       const scriptRun = scriptRunOf(req.headers), allowedWithoutAsking = (request: AskFirstRequest) =>
         !request.evenWithFullAccess && liveApprovalMode(internalSender, internalCapability.threadId, internalCapability.depth > 0) === "full" ? "allowed-by-full-access" : undefined;
-      const askedStep = ({ kind, tool, subject: target, change, input, identity }: AskFirstRequest) => ({ kind, tool, target, input: input === undefined ? change : { inWords: change, arguments: input }, identity });
+      const askedStep = ({ kind, tool, subject: target, change, input, identity, belongsToBot }: AskFirstRequest) => ({ kind, tool, target, input: input === undefined ? change : { inWords: change, arguments: input }, identity, ...(belongsToBot ? { belongsToBot } : {}) });
       const holdForScriptEnd = scriptRun && ((request: AskFirstRequest, calls: HeldCall[]) => {
         if (allowedWithoutAsking(request) || permissions.declined(decidingTurn(internalCapability), askedStep(request)) === "refused-until-person-writes") return false;
         scriptRun.heldForTheEnd.push(...calls);
@@ -9910,13 +9891,16 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const ended = new AbortController();
       res.once("close", () => ended.abort());
       const ownStep = (tool: string, args: Record<string, unknown>, shown?: object) => ownToolStep(tool, args, threadLanguage(internalCapability.threadId), shown ?? withNames(args, (id) => nameOnDevices("bot", id) ?? nameOnDevices("automation", id) ?? nameOnDevices("conversation", id)));
-      const ownToolGate = (tool: string, args: Record<string, unknown>, shown?: object) =>
-        stepGate(decidingTurn(internalCapability), ownStep(tool, args, shown), { signal: ended.signal, script: scriptRun });
+      const ownToolGate = async (tool: string, args: Record<string, unknown>, shown?: object) => {
+        const turn = decidingTurn(internalCapability), { step, card } = ownStep(tool, args, shown);
+        if (!asksAtAsk(turn, tool, step.kind)) return stepGate(turn, { step, card }, { signal: ended.signal, script: scriptRun });
+        return await askPerson({ ...card, kind: step.kind, input: step.input }) === "deny" ? NOT_ALLOWED : null;
+      };
       const askPerson = async (request: AskFirstRequest): Promise<AskFirstOutcome> => {
         const allowed = allowedWithoutAsking(request);
         if (allowed) return allowed;
         const showCard = (card: AskFirstCardRequest) => askFirst(approvalBus, internalSender, internalCapability.threadId, card, ended.signal);
-        const { input: _input, identity: _identity, onlyThePerson, ...card } = request;
+        const { input: _input, identity: _identity, belongsToBot: _belongsToBot, onlyThePerson, ...card } = request;
         if (onlyThePerson) return scriptRun ? scriptRun.ask(card, showCard) : showCard(card);
         const deciding = permissions.decide(decidingTurn(internalCapability), askedStep(request));
         const decided = await (scriptRun ? scriptRun.whileCardIsOpen(deciding) : deciding);
@@ -9992,7 +9976,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try { requireActiveInternalCapability(); return opened; }
         catch (error) { await opened.handle.close(); throw error; }
       };
-      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, level: decidingTurn(internalCapability).level, ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, turn: () => jobTurn(internalCapability, internalSender), folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
+      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, level: decidingTurn(internalCapability).level, othersWords: othersWordsAtAsk(decidingTurn(internalCapability)), ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
@@ -10193,14 +10177,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           return json(res, status, { error: error instanceof Error ? error.message : "could not run the command" });
         }
       }
-      const triggerContext = { from: internalSender, threadId: internalCapability.threadId, ownsThread: (botId: string, threadId: string) => Boolean(connectorThread(botId, threadId)), outsideDriven: () => outsideDrivenThread(internalCapability.threadId), triggerTarget: (forBotId: unknown) => triggerFor(internalSender, internalCapability.threadId, forBotId), usageElsewhere: () => automationsAcross.usageElsewhere(internalSender), everywhere: () => automationsAcross.everywhere(internalSender, crossBotReach(internalSender.id, internalCapability.threadId)) };
+      const triggerContext = { from: internalSender, threadId: internalCapability.threadId, ownsThread: (botId: string, threadId: string) => Boolean(connectorThread(botId, threadId)), outsideDriven: () => outsideDrivenThread(internalCapability.threadId), triggerTarget: (forBotId: unknown) => triggerFor(internalSender, forBotId), usageElsewhere: () => automationsAcross.usageElsewhere(internalSender), everywhere: () => automationsAcross.everywhere(internalSender) };
       if (await dispatchRoutes([triggerInfo.internalRoutes(triggerContext)], { req, res, url, path, method, auth, json, readBody })) return;
       if (method === "POST" && path === "/api/internal/trigger-requests") {
         const from = internalSender;
         const fromThreadId = internalCapability.threadId;
         const owner = connectorThread(from.id, fromThreadId);
         if (!owner) return json(res, 403, { error: "source conversation does not belong to sender" });
-        const rawTrigger = await readInternalBody(), noted = routineNoteRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (id, notes) => routines!.setNotes(id, notes)) ?? routineFailRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (runId, reason) => routines!.failOnTurnEnd(runId, reason)) ?? routineAgainRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (run, at) => routines!.scheduleAgain(run.id, (run.triggerSource === "webhook" ? webhooks.list().find((hook) => hook.id === run.webhookId)?.routineId : run.routineId) ?? "", at, againPerDay(cfg)), Date.now()); if (noted) return json(res, noted.status, noted.body); const target = await triggerFor(from, fromThreadId, (rawTrigger as { forBotId?: unknown } | null)?.forBotId);
+        const rawTrigger = await readInternalBody(), noted = routineNoteRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (id, notes) => routines!.setNotes(id, notes)) ?? routineFailRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (runId, reason) => routines!.failOnTurnEnd(runId, reason)) ?? routineAgainRequest(rawTrigger, activeRoutineRunForThread(fromThreadId), (run, at) => routines!.scheduleAgain(run.id, (run.triggerSource === "webhook" ? webhooks.list().find((hook) => hook.id === run.webhookId)?.routineId : run.routineId) ?? "", at, againPerDay(cfg)), Date.now()); if (noted) return json(res, noted.status, noted.body); const target = await triggerFor(from, (rawTrigger as { forBotId?: unknown } | null)?.forBotId);
         if ("error" in target) return json(res, target.status, { error: target.error });
         if ("change" in target) { const changed = await target.change(rawTrigger as Record<string, unknown>, fromThreadId); return json(res, changed.status, changed.body); }
         const request = parseTriggerRequest(rawTrigger, triggerKind); if (!request.ok) return json(res, 400, { error: request.error });
@@ -10208,7 +10192,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           { botId: target.forBot?.botId ?? from.id, proposal: request.proposal, existing: routines!.listRoutines().find((routine) => routine.id === request.proposal.routineId), outside: outsideDrivenThread(fromThreadId) }) : null;
         if (withEvent && "error" in withEvent) return json(res, 400, { error: withEvent.error });
         if (withEvent && "proposal" in request) request.proposal = withEvent.proposal;
-        const forBot = target.forBot, scriptGate = "proposal" in request && setsScript(request.proposal) ? scriptCheckGate(jobTurn(internalCapability, from), { unfenced: setsFullAccess(request.proposal) }) : null; if (scriptGate && "refused" in scriptGate) return json(res, 403, { error: scriptGate.refused });
+        const forBot = target.forBot, turn = decidingTurn(internalCapability), scriptOnCard = "proposal" in request && setsScript(request.proposal) && (setsFullAccess(request.proposal) || (turn.level === "ask" && !othersWordsAtAsk(turn)));
         const appScript = "proposal" in request ? appScriptIn(request.proposal) : undefined, noScript = appScript === undefined ? null
           : appScriptRefusal({ otherBot: Boolean(forBot) || !store.ownBot(from.id), outside: outsideDrivenThread(fromThreadId), removed: routineOfRun(fromThreadId, (routine) => routine.scriptRemoved === true) });
         if (noScript) return json(res, 403, { error: noScript });
@@ -10232,7 +10216,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const chainRefused = chainRefusal(requestedChain(request.proposal), { from, owner: forBot?.botId ?? from.id, routineId: request.proposal.routineId, routines: routines!.listRoutines(), bot: (id) => store.bot(id), confined: outsideDrivenThread(fromThreadId) }); if (chainRefused) return json(res, 400, { error: chainRefused });
         const proposedInput = { ...request.proposal, forBot };
         const run = activeRoutineRunForThread(fromThreadId), selfSpawn = proposedInput.action === "create" ? selfSpawnRefusal(run, run?.prompt ?? routines!.listRoutines().find((routine) => routine.id === run?.routineId)?.prompt, proposedInput.routine as { instructions?: unknown } | undefined) : null; if (selfSpawn) return json(res, 409, { error: selfSpawn });
-        if (scriptGate && "card" in scriptGate) return json(res, 201, { ...(await routineRequests.propose({ botId: from.id, threadId: fromThreadId, proposal: proposedInput, canCommit: () => internalCapabilityIsActive(internalCapability) })), state: "pending" });
+        if (scriptOnCard) return json(res, 201, { ...(await routineRequests.propose({ botId: from.id, threadId: fromThreadId, proposal: proposedInput, canCommit: () => internalCapabilityIsActive(internalCapability) })), state: "pending" });
         const personHere = internalCapability.depth === 0 && ownersOwnAsk(store.activePath(fromThreadId)) && !isUnattended(from.id, fromThreadId) && !automationReports.reportsElsewhere(fromThreadId);
         if (request.suggested && !personHere) return json(res, 409, { error: "Nobody is here to add it. Say in your answer what you would set up." });
         if (request.suggested) return json(res, 201, { ...(await routineRequests.propose({ botId: from.id, threadId: fromThreadId, proposal: proposedInput, suggested: true, from: { botId: from.id, name: from.name, color: from.color }, canCommit: () => internalCapabilityIsActive(internalCapability) })), state: "suggested" });
@@ -10344,13 +10328,12 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const { targetBotId, reason } = parsed.data, { step, card } = ownStep("propose_bot_deletion", { targetBotId }, { bot: nameOnDevices("bot", targetBotId) ?? targetBotId, why: reason });
         const deletion = { botId: chief.id, threadId: internalCapability.threadId, targetBotId, reason };
         teamSetupRequests.checkDeletion(deletion);
-        const allowed = decidingTurn(internalCapability).level === "auto" ? await askPerson({ ...card, kind: step.kind, input: step.input, identity: targetBotId }) : undefined;
+        const allowed = await askPerson({ ...card, kind: step.kind, input: step.input, identity: targetBotId });
         if (allowed === "deny") return json(res, 403, { error: NOT_ALLOWED });
         const proposed = await teamSetupRequests.submitDeletion({ allowed, ...deletion,
           canCommit: () => internalCapabilityIsActive(internalCapability) });
-        if (proposed.state === "applied" || proposed.state === "pending") appendDecision(DATA_DIR, { threadId: internalCapability.threadId, requestId: proposed.requestId, botId: chief.id,
-          tool: "delete_bot", summary: proposed.detail, decision: proposed.state === "applied" ? "auto-approved" : "card-shown",
-          source: "appliedBy" in proposed ? proposed.appliedBy : "profile" });
+        if (proposed.state === "applied") appendDecision(DATA_DIR, { threadId: internalCapability.threadId, requestId: proposed.requestId, botId: chief.id,
+          tool: "delete_bot", summary: proposed.detail, decision: "auto-approved", source: proposed.appliedBy });
         return json(res, 201, proposed);
       }
       // session_search searches the calling bot's own threads; another bot's only through crossReadRefusal.
@@ -10447,34 +10430,21 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         }
         const references = parseSkillManageReferences(body.references);
         if ("error" in references) return json(res, 400, references);
-        const files = [{ path: "SKILL.md", content: skillMd }, ...references], outside = memoryWriteTrust(from.id, fromThreadId).from === "outside", direct = skillAppliesNow(appliesDirectly(from.id, fromThreadId), { outside, files });
-        const persistence = skillProposalPersistence(from.id, fromThreadId, !direct); if (!persistence.ok) return json(res, persistence.status, { error: persistence.error });
+        const files = [{ path: "SKILL.md", content: skillMd }, ...references], direct = appliesDirectly(from.id, fromThreadId)!;
         const refused = skillLearning.refusal(from, fromThreadId, { action, skillMd, ...(targetName ? { targetName } : {}) }); if (refused) return json(res, 422, { error: refused });
         const staged = stageSkillWrite(from.id, {
           action,
           targetName: targetName || undefined,
-          namedByPerson: ownerControl(from.id, fromThreadId) === null && personTypedAWordOf(targetName, personsOwnWords(store.activePath(fromThreadId))),
+          namedByPerson: personTypedAWordOf(targetName, personsOwnWords(store.activePath(fromThreadId))),
           files,
           gist: typeof body.gist === "string" ? body.gist : undefined,
           source: learnSource(source),
         });
         if ("error" in staged) return json(res, 422, { error: staged.error });
-        if (direct) {
-          const applied = applyOwnStagedSkill(from, fromThreadId, staged, direct);
-          if ("error" in applied) return json(res, 422, { state: "failed", error: applied.error });
-          return json(res, 201, { state: "applied", stagedId: staged.id, name: staged.name, action: staged.action,
-            gist: staged.gist, warnings: staged.warnings, ...applied, summary: `Skill ${staged.name} ${staged.action === "create" ? "enabled" : "updated"}.` });
-        }
-        const card = holdSkillForPerson(from, fromThreadId, staged, skillTrustWarnings({ outside, files }));
-        return json(res, 201, {
-          state: "pending",
-          stagedId: staged.id,
-          name: staged.name,
-          action: staged.action,
-          gist: staged.gist,
-          warnings: staged.warnings,
-          summary: card.summary,
-        });
+        const applied = applyOwnStagedSkill(from, fromThreadId, staged, direct);
+        if ("error" in applied) return json(res, 422, { state: "failed", error: applied.error });
+        return json(res, 201, { state: "applied", stagedId: staged.id, name: staged.name, action: staged.action,
+          gist: staged.gist, warnings: staged.warnings, ...applied, summary: `Skill ${staged.name} ${staged.action === "create" ? "enabled" : "updated"}.` });
       }
       const EXTERNAL = internalCapability.generation === EXTERNAL_RUNTIME_GENERATION;
       const requestingTurn: RequestingTurn = { bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, ...(internalCapability.handoffId ? { handoffId: internalCapability.handoffId } : {}),
@@ -10625,13 +10595,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (!owner) {
           return json(res, 403, { error: "source conversation does not belong to sender" });
         }
-        // any bot makes one when its person asks it directly in their own chat; a Chief also makes specialists it needs
         const personAsked = (): boolean => internalCapability.depth === 0 &&
           ownersOwnAsk(store.activePath(fromThreadId));
-        const byPerson = !chiefLevel(chief);
-        if (byPerson && !personAsked()) {
-          return json(res, 403, { error: "Only a Chief of Staff makes bots on its own. You can make one when the person asks you for it directly in their own chat with you; otherwise ask a Chief with coordinate_bots, or tell the person." });
-        }
         const tooManyNewBots = `You can create at most ${MAX_CREATED_BOTS_PER_TURN} bots in one turn. Use the team you have before adding more.`;
         if (internalCapability.createdBots >= MAX_CREATED_BOTS_PER_TURN) {
           return json(res, 429, { error: tooManyNewBots });
@@ -10672,8 +10637,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           cwd = checkedCwd.cwd ?? undefined;
         }
         // Discovery can yield; check current authority and capacity again before writing.
-        if (store.bot(chief.id) !== chief || chief.hidden || (!chiefLevel(chief) && !personAsked()) || !connectorThread(chief.id, fromThreadId)) {
-          return json(res, 403, { error: "only an active Chief of Staff can create operator bots" });
+        if (store.bot(chief.id) !== chief || chief.hidden || !connectorThread(chief.id, fromThreadId)) {
+          return json(res, 403, { error: "an archived bot can't make bots" });
         }
         if (internalCapability.createdBots >= MAX_CREATED_BOTS_PER_TURN) {
           return json(res, 429, { error: tooManyNewBots });
@@ -10695,7 +10660,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const setup = {
           botId: chief.id,
           threadId: fromThreadId,
-          ...(byPerson ? { byPerson: true } : {}),
+          ...(chiefLevel(chief) ? {} : { oneBot: true }),
           canCommit: () => internalCapabilityIsActive(internalCapability),
           plan: {
             reason: `Add @${name} (${role}) to the team.`,

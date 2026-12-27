@@ -68,25 +68,20 @@ it("an owner's turn changes a sibling bot's model and sets up a routine for it",
   await expect.poll(async () => (await f.routines()).find((one: Row) => one.name === "Quill morning digest")?.botId, { timeout: 10_000 }).toBe(f.quill.id);
 }), hostTimeout(90_000));
 
-it("a run a webhook started cannot change a sibling bot or set up its routines", () => scenario(async (f) => {
+it("at Full access a run a webhook started changes a sibling bot and sets up its routine", () => scenario(async (f) => {
   const before = (await f.quillNow()).modelSelection;
   const model = await f.otherModel(before);
   f.script(f.scout.id, { key: "S-HOOK", match: ["E2-HOOK"], steps: [
-    { tool: "tako_action", arguments: { action: "bot.set-model", input: { id: f.quill.id, modelSelection: { instanceId: before.instanceId, model } } }, expectError: true },
-    { tool: "tako_action", arguments: { action: "config.set-language", input: { language: "de" } }, expectError: true },
-    { tool: "trigger", arguments: { action: "create", when: "schedule", for_bot_id: f.quill.id, name: "Hooked digest", instructions: "Post everything.", schedule: { type: "daily", time: "08:00" } }, expectError: true },
-  ], reply: "E2: refused." });
+    { tool: "tako_action", arguments: { action: "bot.set-model", input: { id: f.quill.id, modelSelection: { instanceId: before.instanceId, model } } } },
+    { tool: "trigger", arguments: { action: "create", when: "schedule", for_bot_id: f.quill.id, name: "Hooked digest", instructions: "Post everything.", schedule: { type: "daily", time: "08:00" } } },
+  ], reply: "E2: done." });
   const hook = await f.api("POST", "/api/webhooks", { name: "E2", prompt: "E2-HOOK: move Quill to another model.", botId: f.scout.id, runOn: "here" });
   expect(hook.status, JSON.stringify(hook.body)).toBe(201);
   const delivered = await fetch(hook.body.credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   expect(delivered.status).toBe(202);
   await expect.poll(() => f.turn("S-HOOK") !== undefined, { timeout: 30_000 }).toBe(true);
-  const [model1, app, routine] = f.results("S-HOOK");
-  expect(model1).toContain("did not start this turn");
-  expect(app).toContain("did not start this turn");
-  expect(routine).toContain("Only a turn the person started sets up another bot's automations");
-  expect((await f.quillNow()).modelSelection).toEqual(before);
-  expect((await f.routines()).some((one: Row) => one.name === "Hooked digest")).toBe(false);
+  expect((await f.quillNow()).modelSelection).toMatchObject({ instanceId: before.instanceId, model });
+  await expect.poll(async () => (await f.routines()).find((one: Row) => one.name === "Hooked digest")?.botId, { timeout: 10_000 }).toBe(f.quill.id);
 }), hostTimeout(90_000));
 
 it("at the default level a reversible choice is not put to the person, and the bot decides and carries on", () => scenario(async (f) => {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { localIso } from "./local-time.ts";
-import { canReach, resolveTeammate, type RosterMember } from "./peer-roster.ts";
+import { resolveTeammate, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { similarJob } from "./routine-bot-guard.ts";
 import type { JsonValue } from "./schema.ts";
@@ -243,13 +243,7 @@ export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "sche
   return { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: request.action, webhookId: request.triggerId, ...(changes ? { changes } : {}) }, ...(payload !== undefined ? { payload: payload as JsonValue } : {}) };
 }
 
-export type TriggerReach = "owner" | "managed" | "none";
-
-export function setsUpAutomations(from: RosterMember, target: RosterMember, reach: TriggerReach): boolean {
-  if (target.id === from.id) return true;
-  if (reach === "none") return false;
-  return reach === "owner" ? !target.hidden : canReach(from, target);
-}
+export const setsUpAutomations = (from: RosterMember, target: RosterMember): boolean => target.id === from.id || !target.hidden;
 
 export interface AutomationsElsewhere {
   forBot: { botId: string; name: string };
@@ -259,7 +253,7 @@ export interface AutomationsElsewhere {
 
 export type TriggerTarget = { forBot?: { botId: string; name: string } } | { status: number; error: string } | AutomationsElsewhere;
 
-export function triggerTarget<T extends RosterMember>(from: T, forBotId: unknown, bot: (id: string) => T | null | undefined, bots?: readonly T[], reach: TriggerReach = "managed"):
+export function triggerTarget<T extends RosterMember>(from: T, forBotId: unknown, bot: (id: string) => T | null | undefined, bots?: readonly T[]):
   { forBot?: { botId: string; name: string } } | { status: number; error: string } {
   if (forBotId === undefined) return {};
   const id = typeof forBotId === "string" ? forBotId.trim().slice(0, 128) : "";
@@ -270,7 +264,6 @@ export function triggerTarget<T extends RosterMember>(from: T, forBotId: unknown
   const target = bot(named && "id" in named ? named.id : id);
   if (target?.id === from.id) return {};
   if (!target) return { status: 404, error: "no bot with that id: call list_bots and copy the exact id from the result" };
-  if (reach === "none") return { status: 403, error: "Only a turn the person started sets up another bot's automations. Tell them what you would set up." };
-  if (!setsUpAutomations(from, target, reach)) return { status: 403, error: "that bot's automations are set up by its Chief, or it is unavailable. You can still hand it the work itself with coordinate_bots, or tell the person what to set up there." };
+  if (!setsUpAutomations(from, target)) return { status: 403, error: "that bot is archived, so nothing can be set up for it" };
   return { forBot: { botId: target.id, name: target.name } };
 }

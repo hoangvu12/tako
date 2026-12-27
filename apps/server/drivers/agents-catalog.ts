@@ -817,7 +817,6 @@ const TOOL_DEFINITIONS = [
 const SKILL_TOOL_NAMES = new Set(["skills_list", "skill_manage"]);
 export const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory_update", "recall_memory"]);
 // Never advertised when sharing is off: a model shown a tool it cannot use spends turns finding out.
-// create_bot and list_team_library are every bot's: the harness lets one that is not a Chief make a bot only on its person's own ask
 const CHIEF_ONLY_TOOL_NAMES = new Set([
   "list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread",
 ]);

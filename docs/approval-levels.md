@@ -128,15 +128,21 @@ and on My Cloud a turn a guest or a webhook drove still waits for the owner. Inv
 writes return errors, not a request to approve again. An expired native
 permission request is not turned into another Allow/Deny card.
 
-Reading a page, mail or app result does not hold the rest of the work. On the
-owner's own turn a bot still changes its own and their other bots' setup,
-sets up routines (another bot's included, and a script check that runs in its
-fence), saves a note they asked it to save and picks between options itself
-after the read. What waits for the person after an outside read is only what
-writes standing instructions: a skill (the skill-write card) or a bot's SOUL.
-The stops that hold at every level are paying, deleting something for good
-and sending to other people (the send card, `confirm_purchase`, a bot
-deletion card); the bot's `ask_user` and browser prompts name exactly those.
+Reading a page, mail or app result does not hold the rest of the work, and
+neither does work that a webhook, a routine or another bot started. A change is
+not refused for who started it or for whose it is (only a routine's app script
+stays closed to outside work); the level decides:
+
+- **Decide for me:** the second AI is told who started the work, whether the bot
+  read outside text since you last wrote, and which other bot a thing belongs
+  to. It lets the step run or shows you the card.
+- **Ask:** when another bot started the work, or the bot read outside text since
+  you last wrote, a card also comes before standing instructions, skills,
+  routines, new bots and deletions. A background job always asks.
+- **Full access:** it runs.
+
+The bot's `ask_user` and browser prompts name what always stops: paying,
+deleting something for good and sending to other people.
 
 A turn a webhook, a routine, or another bot started runs in the bot's level
 like any other turn. The decision log records that nobody was at the keyboard

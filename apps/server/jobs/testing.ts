@@ -5,9 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { json, readBody } from "../harness/http.ts";
-import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host.ts";
-
-export const PERSON_TURN: JobTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
+import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH } from "./host.ts";
 
 export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number; threadBusy?: () => boolean; now?: () => number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "tako-jobs-host-"));
@@ -16,7 +14,6 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
   mkdirSync(workspace, { recursive: true });
   const runs: Array<{ webhookId: string; webhookName: string; prompt: string; botId: string; eventSource?: string; resultsThreadId?: string; deliveryId: string }> = [];
   const lines: Array<{ threadId: string; text: string }> = [];
-  const cards: Array<{ threadId: string; id: string; card: Record<string, unknown> }> = [];
   let host: ReturnType<typeof createJobsHost> | null = null;
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
@@ -31,14 +28,11 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     secret: async (label) => options.secrets?.[label] ?? null,
     store: {
       bot: (id: string) => (id === "bot-a" ? { id, name: "Scout", notifications: false } : null) as never,
-      appendMessage: ((threadId: string, message: { text?: string; card?: Record<string, unknown> }) => {
-        if (message.card) { const id = `card-${cards.length + 1}`; cards.push({ threadId, id, card: message.card }); return { id }; }
+      appendMessage: ((threadId: string, message: { text?: string }) => {
         lines.push({ threadId, text: message.text ?? "" });
         return { id: "m" };
       }) as never,
       patchTask: (() => {}) as never,
-      messagesFor: ((threadId: string) => cards.filter((line) => line.threadId === threadId)) as never,
-      patchMessage: ((_threadId: string, id: string, patch: { card: Record<string, unknown> }) => { const line = cards.find((one) => one.id === id); if (line) line.card = patch.card; return line; }) as never,
     },
     directChat: (_botId, threadId) => threadId === "t-1",
     mainThread: () => "t-main",
@@ -54,10 +48,10 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     log: () => {},
   });
   const startedIds: string[] = [];
-  const call = async (body: Record<string, unknown>, turn: JobTurn = PERSON_TURN) => {
+  const call = async (body: Record<string, unknown>) => {
     let status = 0, answer: Record<string, unknown> = {};
     await host!.internal({
-      method: "POST", path: JOBS_PATH, botId: "bot-a", threadId: "t-1", readBody: async () => body, turn: () => turn, folders: async () => [workspace], personWords: () => [], started: (id) => startedIds.push(id),
+      method: "POST", path: JOBS_PATH, botId: "bot-a", threadId: "t-1", readBody: async () => body, folders: async () => [workspace], personWords: () => [], started: (id) => startedIds.push(id),
       res: {} as never, json: ((_res: unknown, code: number, payload: Record<string, unknown>) => { status = code; answer = payload; }) as never,
     });
     return { status, body: answer };
@@ -67,5 +61,5 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     await new Promise<void>((done) => server.close(() => done()));
     if (!options.root) rmSync(root, { recursive: true, force: true });
   };
-  return { root, dataDir, workspace, port, host: host!, runs, lines, cards, call, close, startedIds };
+  return { root, dataDir, workspace, port, host: host!, runs, lines, call, close, startedIds };
 }

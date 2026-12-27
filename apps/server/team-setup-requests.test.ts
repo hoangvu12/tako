@@ -63,22 +63,10 @@ const specialist = (key: string, section: string, modelSelection = { instanceId:
   fields: { name: key, title: "Specialist", soul: "Finish the assigned work.", section, modelSelection } });
 
 describe("reviewed Chief team setup", () => {
-  it("deletes at once only at Full access; at any other level the person confirms on a card", async () => {
+  it("lets a bot that is not a Chief make one bot in its own sidebar section and nothing more", async () => {
     const h = harness();
     h.autoApply.mockReturnValue("level");
-    const asked = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User asked to remove Ada" });
-    expect(asked).toMatchObject({ state: "pending", applied: false });
-    expect(h.deleteBot).not.toHaveBeenCalled();
-    expect(h.store.bots.some((bot) => bot.id === h.peer.id)).toBe(true);
-    h.autoApply.mockReturnValue("full-access");
-    expect(await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User asked to remove Ada" }))
-      .toMatchObject({ state: "applied", applied: true });
-  });
-
-  it("lets a bot that is not a Chief make one bot in its own sidebar section when its person asks, and nothing more", async () => {
-    const h = harness();
-    h.autoApply.mockReturnValue("level");
-    const ask = (operations: unknown[], newTeams: string[] = []) => h.service.submit({ botId: h.peer.id, threadId: h.peer.threadId, byPerson: true,
+    const ask = (operations: unknown[], newTeams: string[] = []) => h.service.submit({ botId: h.peer.id, threadId: h.peer.threadId, oneBot: true,
       plan: { reason: "The person asked for a bot", operations, newTeams } });
     expect(await ask([specialist("Scout", "Work")])).toMatchObject({ state: "applied" });
     expect(h.store.bots.find((bot) => bot.name === "Scout")?.section).toBe("Work");
@@ -86,8 +74,6 @@ describe("reviewed Chief team setup", () => {
     await expect(ask([specialist("One", "Work"), specialist("Two", "Work")])).rejects.toThrow(/Only an active Chief/);
     await expect(ask([{ ...specialist("Boss", "Work"), fields: { ...specialist("Boss", "Work").fields, chiefOfStaff: true } }])).rejects.toThrow(/Only an active Chief/);
     await expect(ask([{ action: "update", botId: h.chief.id, fields: { title: "Renamed" } }])).rejects.toThrow(/Only an active Chief/);
-    // without the person's ask it stays a Chief's
-    await expect(h.service.submit({ botId: h.peer.id, threadId: h.peer.threadId, plan: { reason: "x", operations: [specialist("Three", "Work")] } })).rejects.toThrow(/Only an active Chief/);
   });
   it("gives a new bot the colour and body it was made with, and keeps a bot's look out of later changes", async () => {
     const h = harness();
@@ -318,15 +304,6 @@ describe("reviewed Chief team setup", () => {
     h.chief.peers = [];
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { title: "X" } }])).toThrow(/peer scope/);
   });
-  it("routes separately confirmed deletion through lifecycle guards once and never permits self-deletion", async () => {
-    const h = harness();
-    expect(() => h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).toThrow(/authorized/);
-    const request = h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User asked to remove Ada" });
-    expect(request.detail).toContain("Permanently removes this bot");
-    expect(h.deleteBot).not.toHaveBeenCalled();
-    expect((await h.resolve(request.requestId))?.result.bots).toEqual([{ id: h.peer.id, name: "Ada", action: "deleted" }]);
-    await h.resolve(request.requestId); expect(h.deleteBot).toHaveBeenCalledTimes(1);
-  });
   it("reports storage failure without claiming application", async () => {
     const h = harness(); h.apply.mockImplementation(() => { throw new Error("fixture disk full"); });
     const request = h.propose([specialist("Mira", "Work")]);
@@ -414,7 +391,7 @@ describe("team setup that applies on its own", () => {
 
   it("deletes through the same guarded lifecycle without publishing a pending confirmation", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
-    const response = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
+    const response = await h.service.submitDeletion({ allowed: "allowed-by-full-access", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
     expect(response).toMatchObject({ state: "applied", applied: true, result: { bots: [{ id: h.peer.id, name: "Ada", action: "deleted" }] } });
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     expect(h.messages[0].card).toMatchObject({ answered: "allow", options: [], teamSetupRequest: { resumed: true } });
@@ -428,7 +405,7 @@ describe("team setup that applies on its own", () => {
     const source = { botId: h.chief.id, threadId: h.chief.threadId, canCommit };
     expect(await h.service.submit({ ...source, plan: { reason: "Requested setup", operations: [specialist("Mira", "Work")] } }))
       .toMatchObject({ state: "cancelled", applied: false, result: { error: expect.stringContaining("turn has expired") } });
-    expect(await h.service.submitDeletion({ ...source, targetBotId: h.peer.id, reason: "remove" }))
+    expect(await h.service.submitDeletion({ allowed: "allow", ...source, targetBotId: h.peer.id, reason: "remove" }))
       .toMatchObject({ state: "cancelled", applied: false, result: { error: expect.stringContaining("turn has expired") } });
     expect(h.apply).not.toHaveBeenCalled(); expect(h.deleteBot).not.toHaveBeenCalled();
     expect(h.store.bots).toHaveLength(2);
@@ -447,7 +424,7 @@ describe("team setup that applies on its own", () => {
       await inventory;
       await remove(...parameters);
     });
-    const pending = h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId,
+    const pending = h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId,
       targetBotId: h.peer.id, reason: "remove", canCommit: () => generation === "original" });
     expect(h.deleteBot).toHaveBeenCalledTimes(1);
     expect(h.store.bot(h.peer.id)).toBe(h.peer);
@@ -472,7 +449,7 @@ describe("team setup that applies on its own", () => {
       await cleanup;
       parameters[1]();
     });
-    const pending = h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId,
+    const pending = h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId,
       targetBotId: h.peer.id, reason: "remove", canCommit: () => active });
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     active = false;
@@ -482,17 +459,6 @@ describe("team setup that applies on its own", () => {
       bots: [{ id: h.peer.id, action: "deleted" }], error: expect.stringContaining("changes were saved"),
     } });
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
-    expect(h.deleteBot).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not retain the invocation lease on the owner's card", async () => {
-    const h = harness(); let active = true;
-    const response = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId,
-      targetBotId: h.peer.id, reason: "remove", canCommit: () => active });
-    expect(response.state).toBe("pending");
-    expect(h.messages[0].card?.teamSetupRequest).not.toHaveProperty("canCommit");
-    active = false;
-    expect(await h.resolve(response.requestId)).toMatchObject({ result: { state: "applied" } });
     expect(h.deleteBot).toHaveBeenCalledTimes(1);
   });
 
@@ -528,9 +494,9 @@ describe("team setup that applies on its own", () => {
     await expect(h.submit([specialist("Mira", "Nowhere")])).rejects.toThrow(/no longer exists/);
     await expect(h.submit([specialist("Mira", "Work", { instanceId: "claude", model: "unknown" })])).rejects.toThrow(/catalog/);
     await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }])).rejects.toThrow();
-    await expect(h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).rejects.toThrow(/authorized/);
+    await expect(h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).rejects.toThrow(/authorized/);
     h.peer.busy = true;
-    await expect(h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" })).rejects.toThrow(/working/);
+    await expect(h.service.submitDeletion({ allowed: "allow", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" })).rejects.toThrow(/working/);
     h.removeSource();
     await expect(h.submit([specialist("Mira", "Work")])).rejects.toThrow(/conversation/);
     expect(h.messages).toHaveLength(0); expect(h.apply).not.toHaveBeenCalled(); expect(h.deleteBot).not.toHaveBeenCalled();
@@ -559,7 +525,7 @@ describe("team setup that applies on its own", () => {
 
   it("distinguishes an unapplied deletion failure from saved deletion with cleanup failure", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
-    const args = { botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" };
+    const args = { allowed: "allow" as const, botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" };
     const remove = h.deleteBot.getMockImplementation()!;
     h.deleteBot.mockImplementation(async () => { throw new Error("fixture write failed"); });
     expect(await h.service.submitDeletion(args)).toMatchObject({ state: "failed", applied: false });
@@ -636,7 +602,7 @@ describe("team setup below Full access", () => {
 
   it("deletes a teammate at Full access with no card and no Undo", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
-    const response = await h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
+    const response = await h.service.submitDeletion({ allowed: "allowed-by-full-access", botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User requested deletion" });
     expect(response).toMatchObject({ state: "applied", applied: true });
     expect(h.store.bot(h.peer.id)).toBeUndefined();
     expect(h.messages[0].card?.teamSetupRequest?.undo).toBeUndefined();
@@ -668,7 +634,7 @@ describe("Tako's Chief-level team setup", () => {
   it("never lets a Chief delete Tako", () => {
     const h = harness();
     const milo = h.bot("Milo", { defaultBot: {} });
-    expect(() => h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: milo.id, reason: "remove" }))
+    expect(() => h.service.checkDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: milo.id, reason: "remove" }))
       .toThrow(/Milo is the person's helper: only they can delete it/);
   });
 });

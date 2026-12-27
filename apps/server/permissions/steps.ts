@@ -74,6 +74,8 @@ export const browserStep = (sorted: BrowserStep, tool: string, args: Args, langu
 export const computerStep = (sorted: ComputerStep, args: Args, language: string | undefined): StepAsk =>
   pressAsk({ sorted, where: sorted.window, tool: String(args.command), args, unnamed: serverLine(language, "server.approval.stepOnScreen"), purchaseRefusal: COMPUTER_PURCHASE_REFUSAL }, language);
 
+export const ASKED_WHEN_OTHERS_WORDS_LEAD: ReadonlySet<ActionKind> = new Set<ActionKind>(["own-work", "make-bot", "delete-data"]);
+
 const SUBJECTS: Partial<Record<ActionKind, ServerLineKey>> = {
   "remote-command": "server.approval.ownComputer", "start-work": "server.approval.startWork", "own-work": "server.approval.ownWork",
   "make-bot": "server.approval.makeBot", "connection": "server.approval.connection", "use-login": "server.approval.useLogin",

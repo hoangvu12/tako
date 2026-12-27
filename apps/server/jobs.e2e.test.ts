@@ -1,11 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
-import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { agentsEnv, connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 
 it("a bot's background_job call starts a job that outlives its turn, and the job's notify wakes the bot in a run", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-"));
@@ -60,6 +60,7 @@ it("at Ask before every action the start shows one card, and Allow starts the jo
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-ask-"));
   const gate = join(folder, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
+  let connection: McpConnection | undefined;
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json", origin: fixture.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -78,16 +79,20 @@ it("at Ask before every action the start shows one card, and Allow starts the jo
     let token = "";
     await expect.poll(() => { token = agentsEnv(dump().mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN ?? ""; return Boolean(token); }, { timeout: 15_000 }).toBe(true);
     const beats = join(folder, "beats.txt");
-    const asked = await api("POST", "/api/internal/jobs", { action: "start", label: "Deal watch", command: `while true; do echo beat >> ${beats}; sleep 1; done` }, 202, token);
-    expect(asked.text).toContain("A card now asks the person");
-    const card = (await transcript()).find((m) => m.card?.tool === "background_job")?.card;
-    expect(card).toMatchObject({ title: "Keep running Deal watch in the background", options: ["Allow", "Deny"] });
-    writeFileSync(gate, "finish");
+    connection = connectMcp(dump().mcpConfig.mcpServers.agents);
+    const starting = connection.request("tools/call", { name: "background_job", arguments: { action: "start", label: "Deal watch", command: `while true; do echo beat >> ${beats}; sleep 1; done` } });
+    const openCard = async () => (await transcript()).find((m) => m.card && !m.card.answered)?.card;
+    await expect.poll(openCard, { timeout: 15_000 }).toBeDefined();
+    const card = await openCard();
+    expect(card.subtitle).toContain("Deal watch");
+    expect(existsSync(beats)).toBe(false);
     await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: card.requestId, behavior: "allow" });
-    await expect.poll(async () => (await transcript()).some((m) => m.role === "bot" && String(m.text).startsWith("Started Deal watch")), { timeout: 15_000 }).toBe(true);
+    expect((await starting).result!.content![0]!.text).toContain("keeps running after this turn");
+    writeFileSync(gate, "finish");
     const lines = () => { try { return readFileSync(beats, "utf8").split("\n").length; } catch { return 0; } };
     await expect.poll(lines, { timeout: 10_000 }).toBeGreaterThan(2);
   } finally {
+    await connection?.close();
     await fixture.close();
     await removeTempDir(folder);
   }

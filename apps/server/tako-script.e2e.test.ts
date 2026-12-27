@@ -193,17 +193,19 @@ it("changes a setting of several bots after one yes at the end, except one the p
   expect([await modeOf(nils), await modeOf(olga)]).toEqual(["auto", "full"]);
 }, 90_000);
 
-it("goes on after a call whose card is answered later, with that card in the chat", async () => {
+it("starts a background job after one yes, and goes on with the script", async () => {
   const dana = await asksFirst("Dana");
-  const { ok, text } = await script(dana, `
+  const running = script(dana, `
     const started = await tako("background_job", { action: "start", label: "Shelves", command: "sleep 30" });
     await tako("create_document", { title: "After", kind: "markdown", content: "In time" });
     return started;`);
+  await expect.poll(async () => (await cards(dana)).length, { timeout: 30_000 }).toBe(1);
+  const [card] = await cards(dana);
+  expect((await api(`/api/threads/${dana.threadId}/respond`, { body: { requestId: card!.requestId, behavior: "allow" } })).status).toBe(200);
+  const { ok, text } = await running;
   expect(ok, text).toBe(true);
-  expect(text).toContain("A card now asks the person");
+  expect(text).toContain("keeps running after this turn");
   expect(text).toContain("2 steps ran.");
-  const { messages } = (await api(`/api/threads/${dana.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { tool?: string; answered?: string } }> };
-  expect(messages.filter((message) => message.card?.tool === "background_job" && !message.card.answered)).toHaveLength(1);
 }, 90_000);
 
 it("removes every fact of several bots after one yes, on a card that counts them and shows what the bot says", async () => {

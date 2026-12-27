@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { ACTION_KINDS, type ActionKind, type BotKind, type PersonKind } from "../../../packages/shared/action-kinds.ts";
-import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { CONFIG_SECRET_MAPS, CONFIG_SECRET_PATHS, configSecrets } from "../../../packages/shared/saved-secrets.ts";
 import type { DoneIn } from "../../../packages/shared/ways-in.ts";
 import { asksToday } from "./asks-today.ts";
@@ -18,9 +17,8 @@ export interface Action {
   input: z.ZodObject;
   queryFields: readonly string[];
   body: ActionBody;
-  writesInstructions(input: Record<string, unknown>): boolean;
   kind: ActionKind;
-  asksFirst(input: Record<string, unknown>, level?: ApprovalMode): boolean;
+  asksFirst(input: Record<string, unknown>, byKind?: boolean): boolean;
   asksEvenWithFullAccess: boolean;
   cannotUndo: boolean;
   answerNeeded: boolean;
@@ -35,7 +33,6 @@ interface MoreOptions {
   otherDevice?: true;
   query?: readonly string[];
   body?: ActionBody;
-  writesInstructions?: true | ((input: Record<string, unknown>) => boolean);
   asksOnlyWhen?: (input: Record<string, unknown>) => boolean;
   asksEvenWithFullAccess?: true;
   cannotUndo?: true;
@@ -66,9 +63,8 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
     input,
     queryFields: method === "GET" ? Object.keys(fields) : options.query ?? [],
     body: options.body ?? "json",
-    writesInstructions: (input) => (typeof options.writesInstructions === "function" ? options.writesInstructions(input) : options.writesInstructions === true),
     kind: options.kind,
-    asksFirst: (input, level) => (level === "auto" ? ACTION_KINDS[options.kind].asks !== "never" : asks) && (options.asksOnlyWhen?.(input) ?? true),
+    asksFirst: (input, byKind = false) => (byKind ? ACTION_KINDS[options.kind].asks !== "never" : asks) && (options.asksOnlyWhen?.(input) ?? true),
     asksEvenWithFullAccess: options.asksEvenWithFullAccess ?? false,
     cannotUndo: options.cannotUndo ?? options.asksEvenWithFullAccess ?? false,
     answerNeeded: options.answerNeeded ?? method === "GET",
