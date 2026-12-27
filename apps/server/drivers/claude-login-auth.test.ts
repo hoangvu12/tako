@@ -8,11 +8,12 @@ import { ClaudeLoginController, claudeLoginCode, claudeLoginPrompt, claudeSignIn
 
 // A stand-in for the Claude CLI's `auth login` / `auth status --json`; never the network or a real credential.
 const FAKE = `#!/usr/bin/env node
-import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const home = process.env.HOME;
 const mode = process.env.FAKE_AUTH_MODE || 'success';
 const args = process.argv.slice(2);
+const savePidWhole = (name) => { writeFileSync(join(home, name + '.new'), String(process.pid)); renameSync(join(home, name + '.new'), join(home, name)); };
 appendFileSync(join(home, 'calls.jsonl'), JSON.stringify({ args, home, configDir: process.env.CLAUDE_CONFIG_DIR, browser: process.env.BROWSER }) + '\\n');
 if (args.join(' ') === 'auth status --json') {
   if (mode === 'status-broken') { process.stdout.write('not json\\n'); process.exit(0); }
@@ -21,7 +22,7 @@ if (args.join(' ') === 'auth status --json') {
   process.stdout.write(JSON.stringify({ loggedIn: signedIn, authMethod: signedIn ? 'claude.ai' : undefined }) + '\\n');
   process.exit(signedIn ? 0 : 1);
 } else if (args.join(' ') === 'auth login') {
-  writeFileSync(join(home, 'pid'), String(process.pid));
+  savePidWhole('pid');
   if (mode === 'no-url') { setInterval(() => {}, 1000); }
   else {
     process.stdout.write('Opening browser to sign in…\\n');
@@ -61,7 +62,7 @@ if (args.join(' ') === 'auth status --json') {
 } else if (args.join(' ') === 'auth logout') {
   if (mode === 'logout-hang' || mode === 'logout-ignore-term') {
     if (mode === 'logout-ignore-term') process.on('SIGTERM', () => {});
-    writeFileSync(join(home, 'logout-pid'), String(process.pid));
+    savePidWhole('logout-pid');
     setInterval(() => {}, 1000);
   }
   else {
