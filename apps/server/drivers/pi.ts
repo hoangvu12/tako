@@ -53,8 +53,12 @@ import { buildMcpServers } from "./pi-mcp-servers.ts";
 import { decodePiFrame, PiRpcChunks, piLineReader, readPiPromptImages, withoutImageBytes } from "./pi-rpc.ts";
 import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, piPromptTokens, type PiUsage, type TurnUsage } from "./pi-usage.ts";
+import { permissionLaunchCwd } from "./permission-command.ts";
+import { piStepRequest, type PiStepRequest } from "./pi-step-request.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
 import { reopenOrRebuildPiSession, PiRpcRefusalError } from "./pi-session.ts";
+
+type PiAnswer = "allow" | "deny" | "answer";
 
 const DRIVER_KIND = "piAgent";
 const PI_ARGS = ["--mode", "rpc"];
@@ -336,7 +340,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
     const active = new Map<string, {
       stop: () => Promise<void>;
       turnId: string;
-      pending: Map<string, (decision: { behavior: "allow" | "deny" | "answer"; message?: string }) => void>;
+      pending: Map<string, (decision: { behavior: PiAnswer; message?: string }) => PiAnswer>;
       steer?: (text: string) => Promise<SteerOutcome>;
     }>();
 
@@ -368,7 +372,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const toolScope = selection.scope;
       if (active.has(threadId)) throw new Error("a turn is already running on this thread");
       const turnId = newId();
-      const pending = new Map<string, (decision: { behavior: "allow" | "deny" | "answer"; message?: string }) => void>();
+      const pending = new Map<string, (decision: { behavior: PiAnswer; message?: string }) => PiAnswer>();
       const askTimers = new Set<ReturnType<typeof setTimeout>>();
       let settled = false;
       let completion: Promise<void> | null = null;
@@ -534,7 +538,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       };
       active.set(threadId, { stop, turnId, pending, steer: steerActiveTurn });
 
-      const onEvent = (evt: PiEvent) => {
+      const onEvent = (evt: PiEvent, step?: PiStepRequest) => {
         appendNative(threadId, { dir: "in", source: "pi.rpc", msg: evt });
         if (settled) return;
         switch (evt.type) {
@@ -607,7 +611,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
                   clearTimeout(timer);
                   askTimers.delete(timer);
                 }
-                if (decision.behavior === "deny") send({ type: "extension_ui_response", id: reqId, cancelled: true });
+                const behavior = isQuestion || decision.behavior === "allow" ? decision.behavior : "deny";
+                if (behavior === "deny") send({ type: "extension_ui_response", id: reqId, cancelled: true });
                 else if (isQuestion) {
                   const value = question
                     ? questionAnswersByQuestion(decision.message ?? "", [question])[question.question] ?? decision.message ?? ""
@@ -619,6 +624,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
                     : { type: "extension_ui_response", id: reqId, value: matched[0] ?? value });
                 }
                 else send({ type: "extension_ui_response", id: reqId, confirmed: true });
+                return behavior;
               });
               if (!isQuestion) {
                 timer = setTimeout(() => {
@@ -637,6 +643,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
                 requestType: isQuestion ? "question" : "permission",
                 tool: String(evt.title ?? "pi"),
                 summary,
+                ...step,
                 ...(choices ? { choices } : {}),
                 ...(question ? { questions: [question] } : {}),
               });
@@ -704,13 +711,14 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       };
 
       const chunks = new PiRpcChunks();
+      const commandCwd = permissionLaunchCwd(turn.cwd ?? process.cwd());
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", piLineReader((line) => {
         const frame = decodePiFrame(line, chunks);
         if (!frame) return;
         try {
           const { message, ...confirm } = frame;
-          onEvent((frame.method === "confirm" ? { ...confirm, confirmDetail: toolDetailPreview(message) } : frame) as unknown as PiEvent);
+          onEvent((frame.method === "confirm" ? { ...confirm, confirmDetail: toolDetailPreview(message) } : frame) as unknown as PiEvent, piStepRequest(frame, commandCwd));
         } catch {}
       }));
       const failTurn = (message: string, setup?: boolean) => { rejectWaiters(new Error(message)); emit({ ...base(threadId, turnId), type: "runtime.error", message, setup }); return settle(false); };
@@ -906,15 +914,15 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           const answer = entry?.pending.get(requestId);
           if (!entry || !answer) return "unavailable";
           entry.pending.delete(requestId);
-          answer({ behavior: decision.behavior, message: decision.message });
+          const behavior = answer({ behavior: decision.behavior, message: decision.message });
           emit({
             ...base(threadId, entry.turnId),
             requestId,
             type: "request.resolved",
-            behavior: decision.behavior,
+            behavior,
             source: "user",
           });
-          return decision.behavior === "allow" ? "allowed-once" : decision.behavior === "answer" ? "answered" : "rejected";
+          return behavior === "allow" ? "allowed-once" : behavior === "answer" ? "answered" : "rejected";
         },
         steer: async (threadId, text) => {
           const entry = active.get(threadId);

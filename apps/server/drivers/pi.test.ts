@@ -1078,6 +1078,30 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(log).not.toContain("hunter2");
   });
 
+  it.each([
+    [{ tool: "bash", input: { command: "git push" } }, { tool: "shell", summary: "git push", commandLine: "git push", command: { command: "git push", cwd: process.cwd() } }],
+    [{ tool: "write", input: { path: "src/app.ts", content: "x" } }, { tool: "edit", summary: "src/app.ts" }],
+    [{ tool: "deploy", input: { to: "live" } }, { tool: "deploy", summary: '{"to":"live"}' }],
+  ])("asks about Pi's own step %j like any engine's, and passes the answer back", async (step, asked) => {
+    const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-step-")), "dump.jsonl");
+    await create("confirm", { FAKE_PI_STEP: JSON.stringify(step), FAKE_PI_DUMP: dump });
+    await instance.adapter.sendTurn({ threadId: "t-step", text: "go", approvalMode: "ask", cwd: process.cwd() });
+    const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string };
+    expect(opened).toMatchObject({ requestType: "permission", input: step.input, ...asked });
+    await instance.adapter.respondToRequest("t-step", opened.requestId, { behavior: "allow" });
+    await vi.waitFor(() => expect(dumpRows<{ uiResponse?: unknown }>(dump).find((row) => row.uiResponse)?.uiResponse).toMatchObject({ id: "ask-confirm", confirmed: true }));
+  });
+
+  it("takes only the card's yes for a yes: words written back leave the step undone", async () => {
+    const dump = join(mkdtempSync(join(tmpdir(), "tako-pi-words-")), "dump.jsonl");
+    await create("confirm", { FAKE_PI_STEP: JSON.stringify({ tool: "bash", input: { command: "git push" } }), FAKE_PI_DUMP: dump });
+    await instance.adapter.sendTurn({ threadId: "t-words", text: "go", approvalMode: "ask" });
+    const opened = await recorder.until((e) => e.type === "request.opened") as { requestId: string };
+    expect(await instance.adapter.respondToRequest("t-words", opened.requestId, { behavior: "answer", message: "what does it do?" })).toBe("rejected");
+    await vi.waitFor(() => expect(dumpRows<{ uiResponse?: unknown }>(dump).find((row) => row.uiResponse)?.uiResponse).toMatchObject({ id: "ask-confirm", cancelled: true }));
+    expect(recorder.events).toContainEqual(expect.objectContaining({ type: "request.resolved", behavior: "deny" }));
+  });
+
   it("holds an approval for as long as the turn says, not for the engine's 15 minutes", async () => {
     await create("confirm");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

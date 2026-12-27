@@ -5212,12 +5212,13 @@ bus.subscribe((event: RuntimeEvent) => {
       const app = appTool && appSpec ? connectedAppOf(appTool.server, appSpec) : undefined;
       const appCard = appTool && appSpec && app ? mcpAppCard(appTool.tool, app, mcpToolHints.get(appTool.server, appSpec, appTool.tool), event.callFacts ?? toolCallFactsFromSummary(event.summary)) : undefined;
       const readOnly = Boolean(providerTool && configuredMcp !== undefined && mcpToolHints.readsOnly({ server: providerTool.server, tool: providerTool.tool, spec: configuredMcp, facts: event.callFacts, apiServer: app?.apiServer }));
+      const commandOnlyReads = permission && !inChatAppGroup && effectiveApprovalMode !== "auto" && toolKind(event.tool) === "command" && engineStep(event).kind === "look";
       const verdict = permission && bot && event.requestId
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval, serverAsksPerson: event.serverAsksPerson, needsCardAfterDecline: decline === "needs-new-card",
           commandAllowed: Boolean(command && commandAllowlist.matches(bot.id, command)),
           toolAllowed: Boolean(toolAllowKey && bot.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !inChatAppGroup && readsOwnFiles(DATA_DIR, bot.id, event),
-          readOnly,
+          readOnly: readOnly || commandOnlyReads,
         }))
         : null;
       const answerOrShowCard = (verdict: AutoVerdict | null, stopped?: StepCard) => {

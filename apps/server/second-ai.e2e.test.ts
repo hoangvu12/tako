@@ -103,6 +103,15 @@ it("lets a plain reading command run without a check", async () => {
   expect((await turn.waiting()).held).toContain("The second AI stopped this");
 }, 60_000);
 
+it("lets a plain reading command run at Ask too, and asks about any other", async () => {
+  const turn = await turnOf("ask"), before = questions().length;
+  for (const command of ["ls", "cat /etc/hosts"]) expect(await (await turn.engineAsks("Bash", { command })).answer).toMatchObject({ behavior: "allow" });
+  expect(await turn.cards()).toEqual([]);
+  await turn.engineAsks("Bash", { command: "rm x" });
+  expect((await turn.waiting()).subtitle).toContain("rm x");
+  expect(questions()).toHaveLength(before);
+}, 60_000);
+
 it("lets a bot change a file in its own chat's folder without a check, and checks one outside it", async () => {
   const turn = await turnOf("auto"), before = questions().length;
   secondAi("ask", "That is not its folder.");

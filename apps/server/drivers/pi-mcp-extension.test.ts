@@ -278,7 +278,7 @@ describe("Pi MCP extension registration", () => {
   const scopedApi = (initial: string[]) => {
     let active = initial;
     const tools: RegisteredTool[] = [];
-    const handlers = new Map<string, (event?: any) => any>();
+    const handlers = new Map<string, (event?: any, context?: any) => any>();
     return { tools, handlers, current: () => active, restore: (names: string[]) => { active = names; }, api: {
       registerTool(tool: RegisteredTool) { tools.push(tool); },
       on(event: string, handler: (event?: any) => any) { handlers.set(event, handler); },
@@ -293,7 +293,7 @@ describe("Pi MCP extension registration", () => {
   };
 
   it("refuses a bash command holding a placeholder outside tako-secret, so the placeholder never reaches the program as text", async () => {
-    scopeConfig(undefined);
+    scopeConfig(undefined, { approvalMode: "full" });
     const f = scopedApi(["bash"]);
     await extension(f.api);
     const bash = (command: string) => f.handlers.get("tool_call")?.({ toolName: "bash", input: { command } });
@@ -301,6 +301,34 @@ describe("Pi MCP extension registration", () => {
     expect(await bash("GH_TOKEN=⟦tako:GITHUB_TOKEN:0123456789abcdef⟧ tako-secret gh api user")).toBeUndefined();
     expect(await bash("GH_TOKEN=⟦tako:GITHUB_TOKEN:0123456789abcdef⟧ other-secret gh api user")).toEqual({ block: true, reason: PLAIN_PLACEHOLDER_REFUSAL });
     expect(await bash("echo 'tako: [notes]'")).toBeUndefined();
+  });
+
+  it("holds a command, a file change and an unknown tool until the person answers, and never a look", async () => {
+    scopeConfig(undefined, { approvalMode: "ask" });
+    const f = scopedApi(["bash"]);
+    await extension(f.api);
+    const answers: Array<(allowed: boolean) => void> = [];
+    const context = { ui: { confirm: () => new Promise<boolean>((resolve) => { answers.push(resolve); }) } };
+    const step = (toolName: string, input: unknown) => f.handlers.get("tool_call")!({ toolName, input }, context) as Promise<unknown>;
+    const soon = (answered: Promise<unknown>) => Promise.race([answered, new Promise((resolve) => setImmediate(resolve, "waiting"))]);
+    for (const [tool, input] of [["bash", { command: "rm notes.md" }], ["write", { path: "notes.md", content: "hi" }], ["edit", { path: "notes.md", edits: [] }], ["deploy", { to: "live" }]] as const) {
+      const refused = step(tool, input);
+      expect(await soon(refused)).toBe("waiting");
+      answers.pop()!(false);
+      expect(await refused).toMatchObject({ block: true });
+      const allowed = step(tool, input);
+      answers.pop()!(true);
+      expect(await allowed).toBeUndefined();
+    }
+    for (const tool of ["read", "grep", "find", "ls", "ask_user"]) expect(await soon(step(tool, {}))).toBeUndefined();
+  });
+
+  it("asks nothing at full access", async () => {
+    scopeConfig(undefined, { approvalMode: "full" });
+    const f = scopedApi(["bash"]);
+    await extension(f.api);
+    const refuse = { ui: { confirm: async () => false } };
+    expect(await f.handlers.get("tool_call")!({ toolName: "bash", input: { command: "rm notes.md" } }, refuse)).toBeUndefined();
   });
 
   it("intersects native and package tools before the first turn and after restoration", async () => {

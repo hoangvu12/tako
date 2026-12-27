@@ -30,7 +30,9 @@ whose name says it writes (create, update, delete, send and the like), and a cal
 a server whose tool list is not known yet asks. Anything that writes, sends or deletes asks
 as before, and every app call in a guest's turn asks. The tools are learned from
 each server's own tool list when a turn mounts it (`apps/server/mcp-tool-hints.ts`).
-The chip in the chat says "reads only" for each one.
+The chip in the chat says "reads only" for each one. A command that only reads
+(`ls`, `cat notes.txt | head`) runs the same way, wherever the file is, except
+in a guest's turn.
 
 Every bot and conversation starts at **Full access**, the default T3 Code uses
 too: each engine runs in its own most permissive mode, and a real question or
@@ -74,7 +76,7 @@ that reaches depends on who runs the tools:
   Groq, Greenference, Meta): Tako's tool gate reads the level before each tool call, so the
   change applies from the next call, up or down.
 - **Engines with their own modes** (Codex, Claude, Cursor, Antigravity, Grok
-  Build, Qwen Code, Gemini CLI, Droid, Pi's custom MCP tools): the engine got
+  Build, Qwen Code, Gemini CLI, Droid, Pi's own and custom MCP tools): the engine got
   its mode when the turn started and keeps it to the end of the turn. A
   permission request it still sends is answered at the new level, so raising
   to Full access applies to the next request. Lowering from Full access, and
@@ -288,7 +290,7 @@ every time. The checks and their reasons are in the decision log.
 | Cline | `--auto-approve false`, you review | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
 | Droid | Session mode `normal` (reads only) | not offered | same as Ask; the second AI decides | Session mode `auto-high`, plus automatic approval of remaining ACP permission requests |
 | Kimi, Hermes, custom ACP agents | The agent's own default | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
-| Pi | Pi's own tools run; computer control and custom MCP tools ask | not offered | same as Ask; the second AI decides | Custom MCP tools run without asking; computer-control confirms are approved |
+| Pi | Pi's commands, file changes and added tools ask through Tako's extension, and so do computer control and custom MCP tools; reading and searching run | not offered | same as Ask; the second AI decides | Pi's own tools and custom MCP tools run without asking; computer-control confirms are approved |
 | API engines (OpenAI-compatible, Grok API, MiniMax, Mistral, Cerebras, Groq, Greenference, Meta) | Tako's tool gate asks | not offered | same as Ask; the second AI decides | Tako's tool gate approves each call |
 
 These settings apply on each turn, including resumed conversations. Switching

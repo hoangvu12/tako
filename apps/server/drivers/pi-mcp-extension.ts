@@ -11,6 +11,7 @@ import { CALL_TOOL, directoryCallTarget, isDirectoryTool } from "../mcp-director
 import { PLAIN_PLACEHOLDER_REFUSAL, plainPlaceholder } from "../placeholder-guard.ts";
 import { REMOTE_MCP_STARTUP_MS } from "../mcp-http.ts";
 import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts";
+import { PI_STEP_REFUSED, PI_STEP_TITLE, piStepAsks } from "./pi-step.ts";
 
 interface McpServerDef {
   command?: string;
@@ -78,7 +79,7 @@ interface PiToolDefinition {
 /** The slice of Pi 0.84's ExtensionAPI this standalone file uses; the user's installed Pi supplies it. */
 interface PiExtensionApi {
   registerTool(definition: PiToolDefinition): void;
-  on(event: string, handler: (event?: Record<string, unknown>, context?: { abort?(): void }) => unknown): void;
+  on(event: string, handler: (event?: Record<string, unknown>, context?: { abort?(): void; ui?: PiToolContext["ui"] }) => unknown): void;
   getActiveTools?(): string[];
   setActiveTools?(names: string[]): void;
 }
@@ -685,9 +686,14 @@ export default async function (pi: PiExtensionApi): Promise<void> {
   const clients: McpClient[] = [];
   const serverEntries = Object.entries(config.mcpServers ?? {}).filter(([name]) => scope === undefined || canUseMcpServer(scope, name));
   let outsideScope: ((name: unknown) => boolean) | undefined;
-  pi.on("tool_call", (event) => event?.toolName === "bash" && plainPlaceholder((event.input as { command?: unknown } | undefined)?.command)
-    ? { block: true, reason: PLAIN_PLACEHOLDER_REFUSAL }
-    : outsideScope?.(event?.toolName) ? { block: true, reason: "Tool selection excludes this tool" } : undefined);
+  pi.on("tool_call", async (event, context) => {
+    const tool = event?.toolName;
+    if (tool === "bash" && plainPlaceholder((event?.input as { command?: unknown } | undefined)?.command)) return { block: true, reason: PLAIN_PLACEHOLDER_REFUSAL };
+    if (outsideScope?.(tool)) return { block: true, reason: "Tool selection excludes this tool" };
+    if (config.approvalMode === "full" || typeof tool !== "string" || identities.has(tool) || !piStepAsks(tool)) return undefined;
+    const allowed = await context?.ui?.confirm(PI_STEP_TITLE, JSON.stringify({ tool, input: event?.input }));
+    return allowed === true ? undefined : { block: true, reason: PI_STEP_REFUSED };
+  });
 
   if (scope !== undefined) {
     const allowed = (name: string) => directoryTools.has(name)
