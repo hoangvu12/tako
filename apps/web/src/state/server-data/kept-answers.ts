@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { notifyManager, QueryCache, QueryClient, type Query } from "@tanstack/react-query";
 
 import { listenLiveFrames } from "@/lib/live-events";
 import { onSessionEnded } from "@/lib/session-ended";
+import { onAnotherServer } from "@/lib/signed-in-server";
 import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import { ApiError } from "../api";
 import type { Read } from "./read";
@@ -17,29 +19,58 @@ const isRefused = (error: unknown) => error instanceof ApiError && (error.status
 const beforeTheNextPressOrPaint = queueMicrotask;
 notifyManager.setScheduler(beforeTheNextPressOrPaint);
 
-export const keptAnswers = new QueryClient({
+const answersOfOneServer = () => new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => { if (isRefused(error)) query.setState({ data: undefined }); } }),
   defaultOptions: {
-    queries: { networkMode: "always", retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: Infinity },
+    queries: { networkMode: "always", retry: false, retryOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: Infinity },
     mutations: { networkMode: "always", retry: false },
   },
 });
 
-export const forgetAnswers = () => keptAnswers.clear();
+let ofThisServer = answersOfOneServer();
 
-async function makeDue(isChanged: (read: Read<unknown>) => boolean): Promise<void> {
-  const changed = { predicate: ({ meta }: Pick<Query, "meta">) => meta !== undefined && isChanged(meta.read) };
-  if (!keptAnswers.getQueryCache().findAll(changed).length) return;
-  await keptAnswers.cancelQueries(changed);
-  await keptAnswers.invalidateQueries(changed);
+export const useKeptAnswers = (): QueryClient => useState(() => ofThisServer)[0];
+
+export function forgetAnswers(): void {
+  const left = ofThisServer;
+  ofThisServer = answersOfOneServer();
+  left.clear();
 }
 
-export const makeDueOn = (change: string) => makeDue(({ due }) => due.on?.some((one) => one === change) === true);
-const makeEveryListedChangeDue = () => makeDue(({ due }) => due.on !== undefined);
+const A_SAVE_AND_ITS_EVENTS_ARRIVE_WITHIN_MS = 50;
+const bursts = new WeakMap<QueryClient, { changed: Set<Query>; asked: Promise<void> }>();
+
+function askOnceFor(answers: QueryClient, changed: Query[]): Promise<void> {
+  const underWay = bursts.get(answers);
+  if (underWay) {
+    for (const query of changed) underWay.changed.add(query);
+    return underWay.asked;
+  }
+  const burst = new Set(changed);
+  const asked = new Promise((done) => setTimeout(done, A_SAVE_AND_ITS_EVENTS_ARRIVE_WITHIN_MS)).then(() => {
+    bursts.delete(answers);
+    return answers.refetchQueries({ type: "active", stale: true, predicate: (query) => burst.has(query) }, { cancelRefetch: false });
+  }).then(() => bursts.get(answers)?.asked);
+  bursts.set(answers, { changed: burst, asked });
+  return asked;
+}
+
+function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boolean): Promise<void> {
+  const changed = answers.getQueryCache().findAll({ predicate: ({ meta }) => meta !== undefined && isChanged(meta.read) });
+  for (const query of changed) {
+    void query.cancel({ revert: true });
+    query.invalidate();
+    if (!query.isActive() && query.state.data === undefined) answers.getQueryCache().remove(query);
+  }
+  return changed.length ? askOnceFor(answers, changed) : Promise.resolve();
+}
+
+export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, ({ due }) => due.on?.some((one) => one === change) === true);
+const makeEverythingDue = () => makeDue(ofThisServer, () => true);
 
 listenLiveFrames({
-  onFrame: (frame) => void (frame.kind === "lists.stale" ? makeEveryListedChangeDue() : makeDueOn(frame.kind === LIST_CHANGED_FRAME ? frame.list : frame.kind)),
-  onMissedFrames: () => void makeEveryListedChangeDue(),
+  onFrame: (frame) => void (frame.kind === "lists.stale" ? makeEverythingDue() : makeDueOn(ofThisServer, frame.kind === LIST_CHANGED_FRAME ? frame.list : frame.kind)),
+  onMissedFrames: () => void makeEverythingDue(),
 });
 onSessionEnded(forgetAnswers);
-keptAnswers.mount();
+onAnotherServer(forgetAnswers);

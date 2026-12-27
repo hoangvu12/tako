@@ -2,8 +2,8 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { SKILLS_FRAME, type SkillListing } from "../../../../../packages/shared/app-skills";
 import { snapshotArrays } from "../api";
-import { sendTo, useChanges } from "./changes";
-import { makeDueOn } from "./kept-answers";
+import { sendTo, useChanges, type Changes } from "./changes";
+import { makeDueOn, useKeptAnswers } from "./kept-answers";
 import type { Due, Read } from "./read";
 import { useAskedDevice, useRead, type Shown } from "./use-read";
 
@@ -16,7 +16,7 @@ interface SkillText {
   text: string | null;
   files: { path: string; content: string }[];
 }
-export type SkillsOwner = Pick<Bot, "id" | "skillsOff" | "modelSelection">;
+export type SkillsOwner = Pick<Bot, "id" | "skillsOff" | "engineSkills" | "modelSelection">;
 
 const FOLDERS_ON_DISK_SEND_NO_EVENT_MS = 60_000;
 const DUE: Due = { on: [SKILLS_FRAME], afterMs: FOLDERS_ON_DISK_SEND_NO_EVENT_MS };
@@ -26,7 +26,7 @@ const skillsOf = (bot: SkillsOwner, threadId?: string): Read<BotSkills> => ({
   path: threadId === undefined ? pathOf(bot.id) : `${pathOf(bot.id)}?threadId=${encodeURIComponent(threadId)}`,
   due: DUE,
   answer: (body) => snapshotArrays(body as BotSkills, "skills"),
-  workedOutFrom: JSON.stringify([bot.skillsOff, bot.modelSelection.instanceId]),
+  workedOutFrom: JSON.stringify([bot.skillsOff, bot.engineSkills, bot.modelSelection.instanceId]),
 });
 
 const textOf = (botId: string, name: string): Read<SkillText> => ({
@@ -40,17 +40,15 @@ export const useBotSkills = (bot: SkillsOwner): Shown<BotSkills> => useRead(skil
 export const useThreadSkills = (bot: SkillsOwner | undefined, threadId: string, isWanted: boolean): Shown<BotSkills> => useRead(isWanted && bot ? skillsOf(bot, threadId) : null);
 export const useSkillText = (bot: SkillsOwner, name: string): Shown<SkillText> => useRead(textOf(bot.id, name));
 
-export interface SkillSaves {
-  busy(name: string): boolean;
-  failed: { of: string; text: string } | null;
+export interface SkillSaves extends Pick<Changes<BotSkills>, "busy" | "failed"> {
   switchTo(name: string, enabled: boolean): Promise<boolean>;
   markRead(name: string): Promise<boolean>;
   write(name: string, text: string): Promise<boolean>;
   remove(name: string): Promise<boolean>;
 }
 
-export function useSkillSaves(bot: SkillsOwner, page: string | undefined): SkillSaves {
-  const { busy, failed, save } = useChanges(skillsOf(bot), SKILLS_FRAME, { notSaved: t("appSkills.notSaved"), page });
+export function useSkillSaves(bot: SkillsOwner): SkillSaves {
+  const { busy, failed, save } = useChanges(skillsOf(bot), SKILLS_FRAME, t("appSkills.notSaved"));
   const change = (name: string, body: object) => ({ of: name, path: `${pathOf(bot.id)}/${name}`, method: "PATCH", body }) as const;
   return {
     busy,
@@ -70,12 +68,12 @@ export function useSkillSaves(bot: SkillsOwner, page: string | undefined): Skill
 }
 
 export function useAddSkillsFromLink(bot: SkillsOwner): (source: string) => Promise<{ errors: string[] }> {
-  const device = useAskedDevice();
+  const device = useAskedDevice(), answers = useKeptAnswers();
   return async (source) => {
     try {
       return await sendTo<{ errors: string[] }>(device, { path: pathOf(bot.id), method: "POST", body: { source } });
     } finally {
-      void makeDueOn(SKILLS_FRAME);
+      void makeDueOn(answers, SKILLS_FRAME);
     }
   };
 }

@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 type Lists = Record<"reads" | "writes", readonly string[]>;
 const listed = (file: string): Lists => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
 export const NOT_MOVED = listed("not-moved.json");
-export const NOT_MOVED_FIRST = listed("not-moved-first.json");
 export const DATA_LAYER = "apps/web/src/state/server-data/**";
 
 export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
@@ -12,7 +11,6 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/lib/device-api.ts",
     "apps/web/src/lib/other-device.ts",
     "apps/web/src/components/bot-settings/BotEditorContext.tsx",
-    "apps/web/src/components/OnBotDevice.tsx",
     "apps/web/src/lib/cloud-power.ts",
     "apps/web/src/lib/live-events.ts",
     "apps/web/src/mobile/cleartext.ts",
@@ -37,7 +35,6 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/mobile/connection/connections.ts",
     "apps/web/src/mobile/connection/learn-routes.ts",
     "apps/web/src/mobile/connection/pair.ts",
-    "apps/web/src/mobile/connection/phone-update.ts",
     "apps/web/src/mobile/connection/presence.ts",
     "apps/web/src/mobile/connection/push.ts",
     "apps/web/src/mobile/connection/remove-place.ts",
@@ -49,16 +46,13 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/components/DeviceSignIn.tsx",
     "apps/web/src/components/SignInTakeover.tsx",
     "apps/web/src/components/SignInScreen.tsx",
-    "apps/web/src/components/onboarding/SignInPill.tsx",
     "apps/web/src/lib/app-sign-in.ts",
-    "apps/web/src/lib/sealed-send.ts",
     "apps/web/src/components/computer-takeover.ts",
   ],
   "a stream, a call, an upload or a file's bytes": [
     "apps/web/src/components/AttachmentPreview.tsx",
     "apps/web/src/components/ImagePreviewDialog.tsx",
     "apps/web/src/components/cards/map/ground.ts",
-    "apps/web/src/components/designs/design-exports.ts",
     "apps/web/src/components/designs/renderer.ts",
     "apps/web/src/components/device-screen/screen-stream.ts",
     "apps/web/src/lib/call/direct.ts",
@@ -69,7 +63,6 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/lib/screen-direct.ts",
     "apps/web/src/lib/tts/index.ts",
     "apps/web/src/lib/upload-request.ts",
-    "apps/web/src/lib/voice-call/session.ts",
     "apps/web/src/mobile/notification-avatars.ts",
     "apps/web/src/mobile/viewers/ImageViewer.tsx",
   ],
@@ -85,5 +78,10 @@ export const RAW_IMPORTS = [
   raw(["@/state/store", "**/state/store", "./store"], ["api"]),
   raw(["@/lib/device-api", "**/device-api"], ["apiOf", "readDeviceInstances"]),
   raw(["@/lib/other-device", "**/other-device"], ["useDeviceApi"]),
-  raw(["**/BotEditorContext"], ["useBotEditor"]),
+  raw(["**/BotEditorContext"], ["useBotEditor", "BotEditorContext"]),
 ];
+export const LAYER_INSIDES = {
+  group: ["@tanstack/react-query", "**/server-data/kept-answers", "**/server-data/changes"],
+  allowTypeImports: true,
+  message: "Only apps/web/src/state/server-data/ holds and sends answers: import a named read or action from the file there that owns it.",
+};

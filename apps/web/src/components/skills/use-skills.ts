@@ -6,10 +6,11 @@ import { SKILL_WARNINGS } from "../../../../../packages/shared/skill-md";
 
 export function useSkillsLine(bot: Bot, driverKind: string | undefined): string | undefined {
   const { value, failed } = useBotSkills(bot);
-  if (!value) return failed ? t("botPanel.skills.notLoaded") : undefined;
+  const notLoaded = failed ? t("botPanel.skills.notLoaded") : undefined;
+  if (!value) return notLoaded;
   const count = value.skills.filter((skill) => skill.enabled).length;
-  if (count) return t("botPanel.skills.on", { count });
-  return t(driverKind && usesEngineSkills(bot, driverKind) ? "appSkills.engine.short" : "botPanel.none");
+  const line = count ? t("botPanel.skills.on", { count }) : t(driverKind && usesEngineSkills(bot, driverKind) ? "appSkills.engine.short" : "botPanel.none");
+  return notLoaded ? `${line} · ${notLoaded}` : line;
 }
 
 export function skillWarning(warning: string): string {

@@ -25,7 +25,7 @@ vi.mock("@/state/store", async (importOriginal) => {
     dispatch: fixture.dispatch,
   }) };
 });
-vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
+vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => ({ skills: [], failed: false, askAgain: async () => {} }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 
 import { Composer } from "./Composer";

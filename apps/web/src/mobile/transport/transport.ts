@@ -4,6 +4,7 @@ import { forgetOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { limitSendAttempts } from "@/state/optimistic-send";
 import { forgetWorkspaceAnswers, noteWorkspaceAnswer, placeAnswered } from "../connection/reachability";
 import { noteRouteChanged } from "@/lib/route-change";
+import { noteSignedInWith } from "@/lib/signed-in-server";
 
 export type PhoneTransport = { kind: "same-origin" | "bearer"; origin: string; token?: string };
 
@@ -301,6 +302,7 @@ export function answersWithBytes(method: string, pathname: string): boolean {
 }
 
 export function installTransport(transport: PhoneTransport): () => void {
+  noteSignedInWith(transport.token);
   if (transport.kind === "same-origin") return () => {};
   const origin = transport.origin;
   const workspace = workspaceUrl(origin);

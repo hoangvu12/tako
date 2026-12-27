@@ -19,7 +19,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/use-slash-skills", () => ({
   useSlashSkills: (_botId: string | undefined, _threadId: string, active: boolean) =>
-    active ? [{ name: "standup", description: "Writes the weekly standup note." }] : [],
+    ({ skills: active ? [{ name: "standup", description: "Writes the weekly standup note." }] : [], failed: skillsFailed, askAgain: async () => { skillsFailed = false; } }),
 }));
 
 import { Composer } from "./Composer";
@@ -29,6 +29,7 @@ const bot: Bot = {
   color: "blue", notifications: false, unread: false, busy: false, messages: [],
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
+let skillsFailed = false;
 const draftId = `bot:${bot.id}:${bot.threadId}`;
 
 describe("the / menu in the composer", () => {
@@ -62,6 +63,18 @@ describe("the / menu in the composer", () => {
   }
   const options = () => [...document.body.querySelectorAll<HTMLElement>('[role="option"]')];
   const labels = () => options().map((option) => option.querySelector(".truncate")?.textContent);
+
+  it("says at its end that the skills did not load, and tries again from there without closing", () => {
+    skillsFailed = true;
+    fill("/");
+    expect(labels().slice(-2)).toEqual(["/standup", "Couldn't load your skills."]);
+    flushSync(() => options().at(-1)!.click());
+    expect(skillsFailed).toBe(false);
+    skillsFailed = true;
+    fill("/sta");
+    expect(labels()).toEqual(["/standup"]);
+    skillsFailed = false;
+  });
 
   it("offers the built-in commands and skills at the start of a message", () => {
     fill("/");

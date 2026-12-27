@@ -20,8 +20,8 @@ export function enabledSlashSkills(body: SkillsResponse | null | undefined): Sla
 
 const NONE: SlashSkill[] = [];
 
-export function useSlashSkills(bot: SkillsOwner | undefined, threadId: string, active: boolean): SlashSkill[] {
-  const { value } = useThreadSkills(bot, threadId, active);
+export function useSlashSkills(bot: SkillsOwner | undefined, threadId: string, active: boolean): { skills: SlashSkill[]; failed: boolean; askAgain(): Promise<void> } {
+  const { value, failed, askAgain } = useThreadSkills(bot, threadId, active);
   const skills = useMemo(() => enabledSlashSkills(value), [value]);
-  return active ? skills : NONE;
+  return { skills: active ? skills : NONE, failed, askAgain };
 }

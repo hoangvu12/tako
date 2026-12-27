@@ -5,7 +5,8 @@ export type ComposerSlashCommandId = "goal" | "learn" | "setup" | "new" | "clear
 export type ComposerSlashCommand =
   | { kind: "command"; id: ComposerSlashCommandId; label: `/${ComposerSlashCommandId}`; description: string }
   | { kind: "skill"; id: string; label: `/${string}`; description: string; fromTools?: true }
-  | { kind: "more"; id: "more"; label: string; description: string; count: number };
+  | { kind: "more"; id: "more"; label: string; description: string; count: number }
+  | { kind: "retry"; id: "retry"; label: string; description: string };
 
 export interface SlashSkill {
   name: string;

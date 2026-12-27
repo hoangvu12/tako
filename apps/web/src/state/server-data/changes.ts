@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 
 import { apiOf } from "@/lib/device-api";
 import { friendlyError } from "@/lib/plain-error";
-import { keptAnswers, makeDueOn } from "./kept-answers";
+import { makeDueOn, useKeptAnswers } from "./kept-answers";
 import { keyOf, type Kept, type LiveChange, type Read } from "./read";
-import { useAskedDevice, useChangesUnderWay } from "./use-read";
+import { useAskedDevice, useSaves } from "./use-read";
 
 export interface Change<Answer> {
   of: string;
@@ -17,7 +17,7 @@ export interface Change<Answer> {
 
 export interface Changes<Answer> {
   busy(of: string): boolean;
-  failed: { of: string; text: string } | null;
+  failed(of: string): string | undefined;
   save(change: Change<Answer>): Promise<boolean>;
 }
 
@@ -25,39 +25,38 @@ type Sent = Pick<Change<never>, "path" | "method" | "body">;
 export const sendTo = <Reply>(device: string, { path, method, body }: Sent): Promise<Reply> =>
   apiOf(device)<Reply>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 
-function saveOn<Answer>(device: string, read: Read<Answer>, makesDue: LiveChange, change: Change<Answer>): Promise<unknown> {
+function saveOn<Answer>(answers: QueryClient, device: string, read: Read<Answer>, makesDue: LiveChange, change: Change<Answer>): Promise<unknown> {
   const key = keyOf(device, read);
-  return keptAnswers.getMutationCache().build(keptAnswers, {
+  const answeredAt = () => answers.getQueryState(key)?.dataUpdatedAt;
+  let answeredAtSending: number | undefined;
+  return answers.getMutationCache().build(answers, {
     mutationKey: key,
     scope: { id: JSON.stringify([...key, change.of]) },
-    mutationFn: (sent: Change<Answer>) => sendTo(device, sent),
-    onSuccess: (_reply, { applied }) => {
-      if (applied) keptAnswers.setQueryData<Kept<Answer>>(key, (kept) => kept && { ...kept, answer: applied(kept.answer) });
+    mutationFn: (sent: Change<Answer>) => {
+      void answers.cancelQueries({ queryKey: key, exact: true });
+      answeredAtSending = answeredAt();
+      return sendTo(device, sent);
     },
-    onSettled: (_reply, _error, { undoable }) => {
-      const asked = makeDueOn(makesDue);
-      return undoable ? undefined : asked;
+    onSuccess: async (_reply, { applied }) => {
+      const hasNewerAnswer = answeredAt() !== answeredAtSending, asked = () => makeDueOn(answers, makesDue);
+      if (!applied || hasNewerAnswer) return asked();
+      answers.setQueryData<Kept<Answer>>(key, (kept) => kept && { ...kept, answer: applied(kept.answer) }, { updatedAt: answeredAtSending });
+      void asked();
     },
+    onError: () => { void makeDueOn(answers, makesDue); },
   }).execute(change);
 }
 
-export function useChanges<Answer>(read: Read<Answer>, makesDue: LiveChange, { notSaved, page }: { notSaved: string; page?: string }): Changes<Answer> {
-  const device = useAskedDevice();
-  const underWay = useChangesUnderWay(read);
-  const [failed, setFailed] = useState<Changes<Answer>["failed"]>(null);
-  const newest = useRef(new Map<string, Change<Answer>>());
-  useEffect(() => setFailed(null), [page]);
-
-  async function save(change: Change<Answer>): Promise<boolean> {
-    newest.current.set(change.of, change);
-    setFailed(null);
-    try {
-      await saveOn(device, read, makesDue, change);
-      return true;
-    } catch (cause) {
-      if (newest.current.get(change.of) === change) setFailed({ of: change.of, text: friendlyError(cause, notSaved) });
-      return false;
-    }
-  }
-  return { busy: (of) => underWay.some((change) => change.of === of && !change.undoable), failed, save };
+export function useChanges<Answer>(read: Read<Answer>, makesDue: LiveChange, notSaved: string): Changes<Answer> {
+  const device = useAskedDevice(), answers = useKeptAnswers();
+  const saves = useSaves(device, read);
+  const newest = (of: string) => saves.findLast(({ change }) => change.of === of);
+  return {
+    busy: (of) => saves.some(({ change, status }) => change.of === of && status === "pending" && !change.undoable),
+    failed: (of) => {
+      const error = newest(of)?.error;
+      return error ? friendlyError(error, notSaved) : undefined;
+    },
+    save: (change) => saveOn(answers, device, read, makesDue, change).then(() => true, () => false),
+  };
 }

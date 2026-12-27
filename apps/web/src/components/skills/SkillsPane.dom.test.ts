@@ -1,23 +1,13 @@
 // @vitest-environment happy-dom
-import { createElement, useMemo, useReducer } from "react";
-import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
-import { OtherDeviceContext } from "@/lib/other-device";
 import { noteRefusedRequest, resetSessionEnded, sessionEnded } from "@/lib/session-ended";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import type { BotSkill } from "@/state/server-data/bot-skills";
-import { BotEditorStore, initialState, reducer, type AppState, type Bot, type InstanceInfo } from "@/state/store";
-import { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
-import { SkillsSheet } from "./SkillsSheet";
-
-const engine = (instanceId: string, driverKind: string, displayName: string) => ({ instanceId, driverKind, displayName, access: "subscription", snapshot: { state: "available" }, models: { default: "m", options: [{ id: "m", label: "M" }] } }) as unknown as InstanceInfo;
-const ENGINES = [engine("claude", "claudeAgent", "Claude"), engine("codex", "codex", "ChatGPT"), engine("pi", "piAgent", "Pi"), engine("gemini", "geminiAgent", "Gemini"), engine("grok", "grokAgent", "Grok")];
-const skill = (name: string, change: Partial<BotSkill> = {}): BotSkill => ({ name, description: `Does ${name}`, enabled: true, warnings: [], ...change });
+import type { Bot } from "@/state/store";
+import { botNamed, close, closeScreen, control, isOn, openScreen, press, says, settled, show as showing, skill, type, until } from "./testing/skills-screen";
 
 let nova: Bot, skills: BotSkill[], refused: string | undefined, texts: Record<string, string>;
-let root: Root, screen: HTMLElement;
 let asked: string[], held: Promise<void> | null, device: { id: string; name: string; offline: boolean } | null;
 const LIST = "GET /api/bots/nova/skills";
 const lists = () => asked.filter((one) => one.startsWith(LIST) && !one.startsWith(`${LIST}/`)).length;
@@ -43,17 +33,8 @@ function answer(method: string, path: string, body: any): { status?: number; bod
   return { body: { ok: true } };
 }
 
-function Page() {
-  return createElement(SkillsSheet, { bot: nova, derived: useBotSettingsDerived(nova) });
-}
-function App() {
-  const [state, dispatch] = useReducer(reducer, { ...initialState, hydrated: true, connected: true, bots: [nova], instances: ENGINES, config: { features: {} } as AppState["config"] });
-  const value = useMemo(() => ({ state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }), [state]);
-  return createElement(BotEditorStore, { value, children: createElement(OtherDeviceContext, { value: device }, createElement(Page)) });
-}
-
 beforeEach(() => {
-  nova = { id: "nova", name: "Nova", color: "blue", modelSelection: { instanceId: "claude", model: "m" }, threadId: "nova-main", tasks: [], messages: [] } as unknown as Bot;
+  nova = botNamed("nova", "Nova");
   skills = [skill("pdf", { enabled: false }), skill("travel")];
   texts = {};
   refused = undefined;
@@ -69,40 +50,18 @@ beforeEach(() => {
     const { status = 200, body } = answer(method, url.pathname, init?.body ? JSON.parse(String(init.body)) : {});
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   });
-  screen = document.createElement("div");
-  document.body.append(screen);
-  root = createRoot(screen);
+  openScreen();
 });
 afterEach(async () => {
-  flushSync(() => root.unmount());
-  await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull(), { timeout: 2000, interval: 10 });
-  document.body.replaceChildren();
+  await closeScreen();
   vi.unstubAllGlobals();
 });
 
-const until = <Found>(find: () => Found | null | undefined | false): Promise<Found> =>
-  vi.waitFor(() => find() || expect.fail(`never showed; on screen: ${document.body.textContent}`), { timeout: 2000, interval: 10 });
-const readOut = (element: Element) => {
-  const read = element.cloneNode(true) as Element;
-  for (const hidden of read.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
-  return read.textContent!;
-};
-const named = (element: Element) => element.getAttribute("aria-label") ?? element.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? readOut(element);
-const control = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !one.closest("[inert]") && (typeof name === "string" ? named(one).trim() === name : name.test(named(one))));
-const press = async (name: string | RegExp) => { const found = await until(() => control(name)); flushSync(() => found.click()); };
-const says = (text: string) => until(() => document.body.textContent!.includes(text));
-const isOn = (name: string) => control(name)?.getAttribute("aria-checked") === "true";
-const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) => flushSync(() => {
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, text);
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-});
+const show = () => showing({ bot: nova, device });
 async function open(until: string): Promise<void> {
-  flushSync(() => root.render(createElement(App)));
+  show();
   await says(until);
 }
-const close = () => flushSync(() => root.render(null));
-const show = () => flushSync(() => root.render(createElement(App)));
-const settled = () => new Promise((done) => setTimeout(done, 60));
 const SWITCH = "Use the AI app's skills";
 
 it.each([["claude", true], ["codex", true], ["pi", true], ["gemini", false], ["grok", false]])("on %s the switch for the AI app's skills shows: %s", async (instanceId, shows) => {

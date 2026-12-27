@@ -318,7 +318,7 @@ export const Composer = memo(function Composer({
 
   const slash = composerSlashTrigger(text, caret);
   const locale = activeLocale();
-  const slashSkills = useSlashSkills(bot, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
+  const { skills: slashSkills, failed: slashSkillsFailed, askAgain: askForSlashSkills } = useSlashSkills(bot, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
   const canLearn = skillAuthoringEnabled(state.config) && supportsAgents(state.instances, bot);
   // the other AI tools' skills wait behind one More row for each / typed
   const [slashMoreAt, setSlashMoreAt] = useState<number | null>(null);
@@ -352,10 +352,11 @@ export const Composer = memo(function Composer({
   const commandCandidates = useMemo(() => {
     if (!slash || slash.start === dismissedSlashAt) return [];
     // Built-in commands only work at the start of a message; skills can be named anywhere.
-    return slashMenuRows(slash.start === 0 ? builtInCommands : [], skillSlashCommands(slashSkills), slash.query, slashMoreOpen, () => ({
+    const rows = slashMenuRows(slash.start === 0 ? builtInCommands : [], skillSlashCommands(slashSkills), slash.query, slashMoreOpen, () => ({
       label: t("composer.commands.more"), description: t("composer.commands.moreHint"),
     }));
-  }, [slash, dismissedSlashAt, builtInCommands, locale, slashSkills, slashMoreOpen]);
+    return slashSkillsFailed && !slash.query ? [...rows, { kind: "retry" as const, id: "retry" as const, label: t("appSkills.loadFailed"), description: t("common.tryAgain") }] : rows;
+  }, [slash, dismissedSlashAt, builtInCommands, locale, slashSkills, slashSkillsFailed, slashMoreOpen]);
   const commandPickerOpen = commandCandidates.length > 0;
   // a built-in command at the start of the field stays plain text, in the bot's colour, with its hint after it while its argument is empty
   const inlineCommand = useMemo(() => {
@@ -418,7 +419,7 @@ export const Composer = memo(function Composer({
   const pickCommand = (command: ComposerSlashCommand | undefined) => {
     if (!slash || !command) return;
     // More opens in place: the highlight stays on its row, now the first of the other tools' skills
-    if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && command.id === "clear" && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); if (bot) startChatOver(askConfirm, bot.id, threadId, dispatch, clearField); return; }
+    if (command.kind === "retry") { void askForSlashSkills(); return; } if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && command.id === "clear" && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); if (bot) startChatOver(askConfirm, bot.id, threadId, dispatch, clearField); return; }
     const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
     const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
       : command.id === "goal" ? "/goal " : command.id === "learn" ? "/learn " : command.id === "setup" ? "/setup " : command.id === "compact" ? "/compact " : command.label;

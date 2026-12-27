@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from "react";
-import { BookOpen, ChevronDown, RotateCcw, Shrink, Sparkles, SquarePen, Target, Wand2 } from "../icons";
+import { BookOpen, ChevronDown, RefreshCw, RotateCcw, Shrink, Sparkles, SquarePen, Target, Wand2 } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { ComposerSlashCommand } from "@/lib/composer-commands";
@@ -51,6 +51,8 @@ export function SlashCommandMenu({ listRef, motion, commands, highlight, onPick,
               <ChevronDown size={15} aria-hidden="true" />
             ) : command.kind === "skill" ? (
               <Sparkles size={15} aria-hidden="true" />
+            ) : command.kind === "retry" ? (
+              <RefreshCw size={15} aria-hidden="true" />
             ) : command.id === "goal" ? (
               <Target size={15} aria-hidden="true" />
             ) : command.id === "setup" ? (

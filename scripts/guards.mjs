@@ -4,6 +4,8 @@ import { isCounted, sizeProblem } from "./file-size-limits.mjs";
 
 const LOCALES = "apps/web/src/locales";
 const HASHES = `${LOCALES}/source-hashes.json`;
+const NOT_MOVED = "scripts/server-data/not-moved.json";
+const EXEMPT = "scripts/server-data/rule.ts";
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
 
@@ -39,6 +41,14 @@ function earlyHashes(readBase, read) {
   return early ? [`${HASHES}: hashes are recorded at a release only; take main's file back (git checkout <main> -- ${HASHES})`] : [];
 }
 
+function movedBack(readBase, read) {
+  const [before, after] = [readBase, read].map((from) => JSON.parse(from(NOT_MOVED)));
+  const exempt = readBase(EXEMPT);
+  return Object.entries(after).flatMap(([kind, files]) => files
+    .filter((file) => !before[kind].includes(file) && !exempt.includes(`"${file}"`))
+    .map((file) => `${NOT_MOVED}: ${file} was not on the list of ${kind}; it reads and writes through apps/web/src/state/server-data/`));
+}
+
 function onlyFirstCommit(commit) {
   const first = git("rev-list", "--max-parents=0", commit).trim().split("\n");
   return first.length === 1 ? first[0] : undefined;
@@ -56,6 +66,7 @@ export function problemsOf(main, commit) {
   return [
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
+    ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read) : []),
     ...(changed.includes(HASHES) ? earlyHashes(reader(base), read) : []),
   ];
 }

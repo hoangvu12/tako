@@ -7,39 +7,40 @@ import { useAddSkillsFromLink, useBotSkills, useSkillSaves, type BotSkill, type 
 import { useStore, type Bot } from "@/state/store";
 import { ENGINES_WITH_SKILL_SWITCH, usesEngineSkills } from "../../../../../packages/shared/app-skills";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
-import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, OpenRow, rowCls, SwitchRow, useSubPage } from "../ListRows";
+import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, OpenRow, SwitchRow, useSubPage } from "../ListRows";
 import { textFieldCls } from "../ui/GrokDialog";
 import { Toggle } from "../ui/Toggle";
-import { FailureOr, LoadFailed, SkillHint } from "./parts";
+import { FailureOr, UntilLoaded, SkillHint, Waiting } from "./parts";
 import { SkillPage } from "./SkillPage";
 
 export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typeof useBotSettingsDerived> }) {
   const { at } = useSubPage();
   const { state } = useStore();
   const { value, failed, askAgain } = useBotSkills(bot);
-  const saves = useSkillSaves(bot, at);
+  const saves = useSkillSaves(bot);
   const [adding, setAdding] = useState(false);
   const driverKind = derived.engine?.driverKind;
-  const isEngineUnread = state.instances.length === 0;
   const hasEngineSwitch = driverKind !== undefined && ENGINES_WITH_SKILL_SWITCH.includes(driverKind);
   const isEngineSwitchOn = driverKind !== undefined && usesEngineSkills(bot, driverKind);
 
   if (at) {
     const skill = value?.skills.find((one) => !one.project && one.name === at);
-    return skill ? <SkillPage key={at} bot={bot} skill={skill} saves={saves} /> : value && <Card><NoteRow>{t("appSkills.notThere")}</NoteRow></Card>;
+    if (skill) return <SkillPage key={at} bot={bot} skill={skill} saves={saves} />;
+    return <Card>{value ? <NoteRow>{t("appSkills.notThere")}</NoteRow> : <UntilLoaded failed={failed} askAgain={askAgain} />}</Card>;
   }
+  if (!state.instances.length) return <Card><Waiting /></Card>;
   const own = value?.skills.filter((skill) => !skill.project) ?? [], project = value?.skills.filter((skill) => skill.project) ?? [];
   return (
     <>
-      {(isEngineUnread || hasEngineSwitch) && (
-        <Card className={isEngineUnread ? "invisible" : undefined}>
+      {hasEngineSwitch && (
+        <Card>
           <SwitchRow data-panel-row="engine-skills" title={t("appSkills.engine.title")} hint={t("appSkills.engine.hint", { app: derived.engine?.displayName ?? "" })}
-            checked={isEngineSwitchOn} disabled={isEngineUnread} onChange={() => derived.patch({ engineSkills: !isEngineSwitchOn })} />
+            checked={isEngineSwitchOn} onChange={() => derived.patch({ engineSkills: !isEngineSwitchOn })} />
         </Card>
       )}
       <Card label={t("appSkills.own")} action={value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
         <NavRow drill={false} title={t("appSkills.link.row")} onClick={() => setAdding(true)} />
-        {!value && (failed ? <LoadFailed askAgain={askAgain} /> : <div aria-busy="true" className={rowCls} />)}
+        {!value && <UntilLoaded failed={failed} askAgain={askAgain} />}
         {value && !own.length && <NoteRow>{t("appSkills.own.none")}</NoteRow>}
         {own.map((skill) => <OwnSkillRow key={skill.name} skill={skill} saves={saves} />)}
       </Card>
