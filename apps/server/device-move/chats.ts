@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { canonicalJson } from "../../../packages/shared/package-format.ts";
 import { AppDocs } from "../app-docs.ts";
+import { worktreesDir } from "../helper-worktree.ts";
 import { PAGES_FOLDER } from "./places.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import { ATTACHMENT_NAME, attachmentNames } from "../cloud-chat-merge.ts";
@@ -29,7 +30,9 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
 const only = (record: object, fits: (where: Where | undefined) => boolean) =>
   Object.fromEntries(Object.entries(record).filter(([name, value]) => value !== undefined && fits(CHAT_FIELDS[name as keyof TaskRecord])));
 
-export const folderElsewhere = (cwd: string | null | undefined, dataDir: string): boolean => Boolean(cwd) && !`${cwd}/`.startsWith(`${dataDir}/`);
+const oneSpelling = (path: string) => (/^(?:[A-Za-z]:|\\)[\\/]/u.test(path) ? path.replaceAll("\\", "/").toLowerCase() : path);
+const isInside = (path: string, folder: string) => `${oneSpelling(path)}/`.startsWith(`${oneSpelling(folder)}/`);
+export const folderElsewhere = (cwd: string | null | undefined, dataDir: string): boolean => Boolean(cwd) && (!isInside(cwd!, dataDir) || isInside(cwd!, worktreesDir(dataDir)));
 
 function carriedChat(chat: TaskRecord, dataDir: string): Record<string, unknown> {
   const { surface, surfaceSource, cwd, ...rest } = only(chat, (where) => where === "travels");
@@ -76,10 +79,8 @@ export function pagesShown(store: Pick<Store, "messagesFor">, bot: BotRecord, da
 
 type ArrivingStore = Pick<Store, "messagesFor" | "activeLeaf" | "replaceTranscript" | "ownBot" | "botByThread" | "patchBot" | "deleteTasks">;
 
-export function chatsThatDiffer(store: ArrivingStore, dataDir: string, carried: CarriedChats): string[] {
-  const back = restorePaths(dataDir, carried.dataDir);
-  const asSent = (row: Message) => { const copy = structuredClone(row); if (dataDir !== carried.dataDir) back.message(copy); return copy; };
-  return carried.transcripts.filter(({ threadId, sha256 }) => digest(store.messagesFor(threadId).map(asSent), store.activeLeaf(threadId)) !== sha256).map(({ threadId }) => threadId);
+export function chatsThatDiffer(store: ArrivingStore, { transcripts }: CarriedChats): string[] {
+  return transcripts.filter(({ threadId, sha256 }) => digest(store.messagesFor(threadId), store.activeLeaf(threadId)) !== sha256).map(({ threadId }) => threadId);
 }
 
 export async function attachmentsMissing({ attachments }: CarriedChats): Promise<string[]> {
@@ -88,13 +89,15 @@ export async function attachmentsMissing({ attachments }: CarriedChats): Promise
   return missing;
 }
 
-export function placeTranscript(store: ArrivingStore, botId: string, dataDir: string, carried: CarriedChats, threadId: string, rows: Message[]): void {
+export function placeTranscriptIfWhole(store: ArrivingStore, botId: string, dataDir: string, carried: CarriedChats, threadId: string, rows: Message[]): boolean {
   const sent = carried.transcripts.find((one) => one.threadId === threadId);
   const owner = store.botByThread(threadId);
   if (!sent || (owner && owner.id !== botId)) throw new Error("This move only reaches its own bot.");
+  if (digest(rows, sent.leaf) !== sent.sha256) return false;
   const paths = restorePaths(carried.dataDir, dataDir);
   if (dataDir !== carried.dataDir) for (const row of rows) paths.message(row);
   store.replaceTranscript(threadId, rows, sent.leaf);
+  return true;
 }
 
 export function placeChats(store: ArrivingStore, botId: string, dataDir: string, { dataDir: from, selected, chats }: CarriedChats): void {

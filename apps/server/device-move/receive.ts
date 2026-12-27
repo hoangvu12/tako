@@ -12,12 +12,13 @@ import { DesignStore } from "../designs/store.ts";
 import type { RoutineManager } from "../routines.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
+import { keepOutputsOfReturnedChat } from "../tool-output.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "./move-routes.ts";
 import { workspaceDir } from "../workspace.ts";
 import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
-import { attachmentsMissing, carriedChatsSchema, chatsThatDiffer, placeChats, placeTranscript } from "./chats.ts";
+import { attachmentsMissing, carriedChatsSchema, chatsThatDiffer, placeChats, placeTranscriptIfWhole } from "./chats.ts";
 import { checkRoutines, joinMemory, OWN_FILES, takeInFiles, takeInRoutine, unusedFolder } from "./join-main-bot.ts";
 import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import { parcelSchema, type Parcels } from "./parcel.ts";
@@ -249,13 +250,17 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     arriving(bot, caller.id);
     if (!stillArriving(bot)) throw new DeviceLinkError(409, "This bot did not arrive here.");
     const carried = carriedChatsSchema.parse(JSON.parse(readFileSync(staged(bot, chats), "utf8")));
+    const arrivedWhole = new Set<string>();
     for (const { threadId, upload } of sent) {
-      placeTranscript(deps.store, bot, deps.dataDir, carried, threadId, JSON.parse(readFileSync(staged(bot, upload), "utf8")));
+      if (placeTranscriptIfWhole(deps.store, bot, deps.dataDir, carried, threadId, JSON.parse(readFileSync(staged(bot, upload), "utf8")))) arrivedWhole.add(threadId);
       rmSync(staged(bot, upload), { force: true });
     }
-    const differ = chatsThatDiffer(deps.store, deps.dataDir, carried);
+    const differ = chatsThatDiffer(deps.store, carried).filter((threadId) => !arrivedWhole.has(threadId));
     const attachments = await attachmentsMissing(carried);
-    if (!differ.length && !attachments.length) placeChats(deps.store, bot, deps.dataDir, carried);
+    if (!differ.length && !attachments.length) {
+      placeChats(deps.store, bot, deps.dataDir, carried);
+      for (const { threadId } of carried.chats) keepOutputsOfReturnedChat(threadId);
+    }
     return { differ, attachments };
   });
 

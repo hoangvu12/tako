@@ -53,6 +53,6 @@ export function worktreeField(cwd: string | null | undefined, dataDir: string): 
   }
 }
 
-function worktreesDir(dataDir: string): string {
+export function worktreesDir(dataDir: string): string {
   return join(dataDir, "worktrees");
 }

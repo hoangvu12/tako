@@ -453,6 +453,29 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("names the o
   expect((await messagesOn(desktopF, bot.threadId)).filter((message) => JSON.stringify(message).includes(folders[0]!))).toHaveLength(1);
 }, 240_000);
 
+it("saves long tool results of a chat that arrives at the second try, and keeps them and the ones it brought through a restart", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Dipper" });
+  const long = (word: string) => `${word}\n`.repeat(10_000);
+  const save = async (server: LinkedServer, text: string) => (await ok(server, "POST", "internal/tool-output", { text }, await asTheBot(server, bot, {}))).saved?.path as string | undefined;
+  const read = async (path: string) => (await ok(desktopF, "GET", `internal/read-file?whole=1&path=${encodeURIComponent(basename(path))}`, undefined, await asTheBot(desktopF, bot, {}))).text;
+  const brought = (await save(laptopC, long("before")))!;
+
+  const letThrough = linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." });
+  lettingThrough.push(letThrough);
+  await startMove(bot.id, laptopC, desktopF);
+  await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("failed");
+  await expect.poll(() => existsSync(folderOf(desktopF, bot.id)) || botsOnDisk(desktopF).some((one) => one.id === bot.id), POLL).toBe(false);
+  letThrough();
+  await moved(bot.id, laptopC, desktopF);
+
+  const made = await save(desktopF, long("after"));
+  expect(made).toBeDefined();
+  await desktopF.stop();
+  await desktopF.start();
+  expect(await read(made!)).toBe(long("after"));
+  expect(await read(brought)).toBe(long("before"));
+}, 240_000);
+
 it("puts everything back after a stop in the middle of setting files aside or of putting them back", async () => {
   await laptopC.stop();
   const put = (path: string, text: string) => { mkdirSync(dirname(join(laptopC.dataDir, path)), { recursive: true }); writeFileSync(join(laptopC.dataDir, path), text); };

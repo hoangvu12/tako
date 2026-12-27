@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { AGENT_TOOLS_DIR, DELETED_CHATS_DIR, formatted, plainDir, PREVIEW_BYTES, publish, READ_FILE_TOOL, savedOutputName, saveOutputIn, type SaveOptions, type ToolOutput, utf8Prefix } from "./tool-output-file.ts";
@@ -115,6 +115,10 @@ export function deleteThreadToolOutputs(threadId: string): void {
   mkdirSync(DELETED_CHATS, { recursive: true, mode: 0o700 });
   writeFileSync(join(DELETED_CHATS, threadId), "", { mode: 0o600 });
   removeThreadOutputs(threadId);
+}
+
+export function keepOutputsOfReturnedChat(threadId: string): void {
+  rmSync(join(DELETED_CHATS, threadId), { force: true });
 }
 
 function deletedChats(): string[] {
