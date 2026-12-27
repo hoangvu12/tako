@@ -146,5 +146,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
 
 function OpenedDocument({ bot }: { bot: Bot }) {
   const opened = useOpenDocument();
-  return <DocumentPage bot={bot} id={opened?.botId === bot.id ? opened.id : null} />;
+  const id = opened?.botId === bot.id ? opened.id : null;
+  return <DocumentPage key={id} bot={bot} id={id} />;
 }

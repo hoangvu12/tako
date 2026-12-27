@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { useBotDocuments, useDocumentListSaves, useDocumentToSave, type DocumentListSaves } from "@/state/server-data/bot-documents";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useLongPress } from "@/mobile/ContextMenu";
 import { useStore, type Bot } from "@/state/store";
@@ -16,7 +17,7 @@ import { MENU_SHEET } from "../menu-recipe";
 import { useMenuMotion } from "../MenuMotion";
 import { anchoredMenuPosition, MenuRows, menuOrigin, nextMenuIndex, type SidebarMenuItem } from "../SidebarPopoverMenu";
 import {
-  documentApi, documentShapeLine, downloadDocument, glyphName, setOpenDocument, useBotDocuments, type DocumentMeta,
+  documentShapeLine, documentsShownIn, downloadDocument, glyphName, setOpenDocument, type DocumentMeta,
 } from "./document-data";
 import { useCloseWhenOff } from "../OfflineDevice";
 
@@ -25,17 +26,21 @@ const PREVIEW = 3;
 const rowCls = "group relative flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const smallButton = "tako-press inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[13px] leading-[18px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50";
 
-function FileRow({ bot, doc, now, onOpen, onChanged }: {
+const WaitingFile = () => <div aria-busy="true" className={rowCls} />;
+
+function FileRow({ bot, doc, now, saves, onOpen }: {
   bot: Bot;
   doc: DocumentMeta;
   now: number;
+  saves: DocumentListSaves;
   onOpen: (doc: DocumentMeta) => void;
-  onChanged: (next: DocumentMeta | null) => void;
 }) {
   const [mode, setMode] = useState<"idle" | "rename" | "delete">("idle");
   const [name, setName] = useState(doc.title);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [notDownloaded, setNotDownloaded] = useState("");
+  const readWhole = useDocumentToSave(bot.id);
+  const busy = saves.busy(doc.id);
+  const error = notDownloaded || saves.failed(doc.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   useLongPress(openRef, () => setMenuOpen(true), mode === "idle");
@@ -43,21 +48,20 @@ function FileRow({ bot, doc, now, onOpen, onChanged }: {
     setMenuOpen(false);
     if (refocus) openRef.current?.focus({ preventScroll: true });
   };
-  const act = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setError("");
-    try { await work(); setMode("idle"); }
-    catch (reason) { setError(friendlyError(reason, t("documents.error.save"))); }
-    finally { setBusy(false); }
-  };
-  const rename = () => act(async () => {
+  const rename = async () => {
     const title = name.trim();
-    if (!title || title === doc.title) return;
-    const { content: _content, versions: _versions, ...meta } = await documentApi.save(bot.id, doc.id, { title });
-    onChanged(meta);
-  });
-  const remove = () => act(async () => { await documentApi.remove(bot.id, doc.id); onChanged(null); });
-  const download = () => act(async () => await downloadDocument(await documentApi.get(bot.id, doc.id)));
+    setNotDownloaded("");
+    if (!title || title === doc.title || await saves.rename(doc.id, title)) setMode("idle");
+  };
+  const remove = () => {
+    setNotDownloaded("");
+    void saves.remove(doc.id);
+  };
+  const download = async () => {
+    setNotDownloaded("");
+    try { await downloadDocument(await readWhole(doc.id)); }
+    catch (reason) { setNotDownloaded(friendlyError(reason, t("documents.error.save"))); }
+  };
 
   if (mode === "rename") {
     const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -88,7 +92,7 @@ function FileRow({ bot, doc, now, onOpen, onChanged }: {
       <div data-files-row="delete" role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className={cn(rowCls, "flex-wrap bg-ink/[0.035]")}>
         <span className="min-w-0 flex-1 text-pretty">{t("documents.delete.ask", { title: doc.title })}</span>
         <button type="button" disabled={busy} onClick={() => setMode("idle")} className={cn(smallButton, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-        <button type="button" disabled={busy} onClick={() => void remove()} className={cn(smallButton, "bg-danger text-white hover:brightness-110")}>{t("common.delete")}</button>
+        <button type="button" disabled={busy} onClick={remove} className={cn(smallButton, "bg-danger text-white hover:brightness-110")}>{t("common.delete")}</button>
         {error && <p role="alert" className="w-full text-[12px] text-danger">{error}</p>}
       </div>
     );
@@ -201,51 +205,59 @@ function FileRowMenu({ open, anchorRef, label, items, onClose }: {
 }
 
 export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
-  const files = useBotDocuments(bot);
+  const { value: documents, failed, askAgain } = useBotDocuments(bot.id);
+  const saves = useDocumentListSaves(bot.id);
   const { state, dispatch } = useStore();
   const open = (doc: DocumentMeta) => {
     if (state.rightSide) return dispatch({ type: "openTab", tab: { kind: "document", botId: bot.id, documentId: doc.id, name: doc.title } });
     setOpenDocument({ botId: bot.id, id: doc.id });
     onOpenPage("document");
   };
-  const changed = (id: string) => (next: DocumentMeta | null) => files.setDocuments((list) => {
-    const rest = (list ?? []).filter((doc) => doc.id !== id);
-    return next ? [next, ...rest].sort((a, b) => b.updatedAt - a.updatedAt) : rest;
-  });
-  return { ...files, open, changed };
+  return { documents, failed, askAgain, saves, open, expected: documents || failed ? 0 : Math.min(documentsShownIn(bot), PREVIEW) };
 }
 
+const NotRefreshed = ({ askAgain }: { askAgain: () => Promise<void> }) => <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>;
+
 export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnType<typeof useFiles>; onOpen: (page: SimplePageId) => void }) {
-  const { documents, open, changed } = files;
-  if (!documents?.length) return null;
+  const { documents, failed, askAgain, saves, open, expected } = files;
+  if (!documents?.length && !expected) return null;
   const now = Date.now();
   return (
     <Card
       label={t("documents.files")}
       anchor="files"
-      action={documents.length > PREVIEW ? <LabelAction data-panel-page="files" onClick={() => onOpen("files")}>{t("botPanel.library.viewAll")}</LabelAction> : undefined}
+      action={documents && (failed || documents.length > PREVIEW) && (
+        <span className="flex shrink-0 items-center gap-3">
+          {failed && <NotRefreshed askAgain={askAgain} />}
+          {documents.length > PREVIEW && <LabelAction data-panel-page="files" onClick={() => onOpen("files")}>{t("botPanel.library.viewAll")}</LabelAction>}
+        </span>
+      )}
     >
-      {documents.slice(0, PREVIEW).map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} onOpen={open} onChanged={changed(doc.id)} />)}
+      {Array.from({ length: expected }, (_, at) => <WaitingFile key={at} />)}
+      {documents?.slice(0, PREVIEW).map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} saves={saves} onOpen={open} />)}
     </Card>
   );
 }
 
 export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePageId) => void }) {
-  const { documents, failed, reload, open, changed } = useFiles(bot, onOpen);
+  const { documents, failed, askAgain, saves, open } = useFiles(bot, onOpen);
   const now = Date.now();
-  if (failed) {
+  if (failed && !documents) {
     return (
       <Card>
         <NoteRow tone="danger">{t("documents.error.list")}</NoteRow>
-        <button type="button" onClick={reload} className={cn(smallButton, "mx-2 mb-1 self-start bg-ink/[0.06] hover:bg-ink/[0.1]")}>{t("chat.retry")}</button>
+        <button type="button" onClick={() => void askAgain()} className={cn(smallButton, "mx-2 mb-1 self-start bg-ink/[0.06] hover:bg-ink/[0.1]")}>{t("chat.retry")}</button>
       </Card>
     );
   }
   if (documents === null) return <div role="status" aria-label={t("documents.loading")} className="h-32 animate-pulse rounded-[12px] bg-ink/[0.04]" />;
   if (!documents.length) return <PanelEmpty data-panel-empty="files">{t("documents.empty", { name: bot.name })}</PanelEmpty>;
   return (
-    <Card>
-      {documents.map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} onOpen={open} onChanged={changed(doc.id)} />)}
-    </Card>
+    <>
+      {failed && <div className="flex justify-end px-3 pb-1"><NotRefreshed askAgain={askAgain} /></div>}
+      <Card>
+        {documents.map((doc) => <FileRow key={doc.id} bot={bot} doc={doc} now={now} saves={saves} onOpen={open} />)}
+      </Card>
+    </>
   );
 }

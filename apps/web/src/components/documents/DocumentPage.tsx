@@ -1,18 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { useRereadOn } from "@/lib/list-changes";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
+import { useDocument, useDocumentSaves } from "@/state/server-data/bot-documents";
 import type { Bot } from "@/state/store";
 import { Download, History, MoreHorizontal, Pencil, Trash2 } from "../../icons";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
 import { shortAge } from "../bot-panel/LibraryTab";
+import { LabelAction } from "../bot-panel/rows";
 import { htmlPreviewDocument } from "../HtmlFilePreview";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { parseSheet, sheetCsv } from "../../../../../packages/shared/documents";
-import { documentApi, documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
+import { documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
 import { documentEdits, type Draft } from "./document-edits";
 import { SheetGrid } from "./SheetGrid";
 
@@ -75,10 +76,33 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
 
 function Loading() {
   return (
-    <div role="status" aria-label={t("documents.loading")} className="flex flex-col gap-2.5 pt-2">
-      <div className="h-5 w-2/5 animate-pulse rounded-md bg-ink/[0.06]" />
-      <div className="h-3.5 w-1/4 animate-pulse rounded-md bg-ink/[0.05]" />
-      <div className="mt-3 h-48 animate-pulse rounded-[12px] bg-ink/[0.04]" />
+    <div role="status" aria-label={t("documents.loading")}>
+      <div className="h-48 animate-pulse rounded-[12px] bg-ink/[0.04]" />
+    </div>
+  );
+}
+
+const headCls = "flex min-w-0 items-start gap-3 px-1";
+const iconCls = "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink/[0.05]";
+const titleCls = "text-pretty break-words text-[17px] font-semibold leading-6 text-ink";
+const menuButtonCls = "flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink/[0.06] text-ink hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11";
+const EditLabel = () => <><Pencil size={14} aria-hidden="true" />{t("documents.edit")}</>;
+
+function WaitingDocument({ name }: { name?: string }) {
+  return (
+    <div aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-3">
+      <header className={headCls}>
+        <span className={iconCls} />
+        <div className="min-w-0 flex-1">
+          <h2 dir="auto" className={cn(titleCls, "min-h-6")}>{name}</h2>
+          <p className="mt-0.5 h-[18px]" />
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button type="button" disabled className={quietPill}><EditLabel /></button>
+          <button type="button" disabled aria-label={t("documents.menu", { title: name ?? t("documents.page") })} className={cn(menuButtonCls, "opacity-50")}><MoreHorizontal size={16} aria-hidden="true" /></button>
+        </div>
+      </header>
+      <Loading />
     </div>
   );
 }
@@ -92,46 +116,38 @@ function Trouble({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id: string | null; keepEditsFor?: string; onTitle?: (title: string) => void }) {
-  const [kept] = useState(() => (keepEditsFor ? documentEdits.get(keepEditsFor) : undefined));
-  const [doc, setDoc] = useState<DocumentWithContent | null>(kept?.doc ?? null);
-  const [trouble, setTrouble] = useState<"gone" | "load" | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState<Draft | null>(kept?.draft ?? null);
+interface OpenedDocument { bot: Bot; id: string; name?: string; keepEditsFor?: string; onTitle?: (title: string) => void }
+
+export function DocumentPage({ id, ...opened }: Omit<OpenedDocument, "id"> & { id: string | null }) {
+  return id ? <OpenDocument id={id} {...opened} /> : <Trouble>{t("documents.none")}</Trouble>;
+}
+
+function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: OpenedDocument) {
+  const [deleted, setDeleted] = useState(false);
+  const { value, failed, isGone, askAgain } = useDocument(bot.id, deleted ? null : id);
+  const saves = useDocumentSaves(bot.id, id);
+  const [edit, setEdit] = useState<{ doc: DocumentWithContent; draft: Draft } | null>(() => (keepEditsFor && documentEdits.get(keepEditsFor)) || null);
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; stale?: boolean } | null>(null);
-  const [deleted, setDeleted] = useState(false);
-
-  useEffect(() => {
-    if (!id || (kept && attempt === 0)) return;
-    let live = true;
-    setTrouble(null);
-    documentApi.get(bot.id, id)
-      .then((next) => { if (live) { setDoc(next); setDraft(null); setError(null); } })
-      .catch((reason) => { if (!live) return; if (reason instanceof ApiError && reason.status === 404) setTrouble("gone"); else if (doc?.id !== id) setTrouble("load"); });
-    return () => { live = false; };
-  }, [bot.id, id, attempt, kept]);
-
-  useRereadOn(["files"], () => { if (id && !draft && mode === "view" && !busy) setAttempt((n) => n + 1); });
+  const doc = edit?.doc ?? value, draft = edit?.draft ?? null;
 
   const title = doc?.title;
   const said = useRef(onTitle);
   said.current = onTitle;
   useEffect(() => { if (title) said.current?.(title); }, [title]);
 
-  const dirty = doc !== null && draft !== null && draftText(draft) !== draftText(draftOf(doc));
+  const dirty = edit !== null && draftText(edit.draft) !== draftText(draftOf(edit.doc));
   useEffect(() => {
     if (!keepEditsFor) return;
-    if (doc && draft) documentEdits.set(keepEditsFor, { doc, draft, isDirty: dirty });
+    if (edit) documentEdits.set(keepEditsFor, { ...edit, isDirty: dirty });
     else documentEdits.delete(keepEditsFor);
-  }, [keepEditsFor, doc, draft, dirty]);
+  }, [keepEditsFor, edit, dirty]);
 
-  if (!id || deleted) return <Trouble>{t(deleted ? "documents.deleted" : "documents.none")}</Trouble>;
-  if (trouble === "gone") return <Trouble>{t("documents.gone")}</Trouble>;
-  if (trouble === "load") return <Trouble action={<button type="button" className={quietPill} onClick={() => setAttempt((n) => n + 1)}>{t("chat.retry")}</button>}>{t("documents.error.load")}</Trouble>;
-  if (!doc || doc.id !== id) return <Loading />;
+  if (deleted) return <Trouble>{t("documents.deleted")}</Trouble>;
+  if (isGone && !edit) return <Trouble>{t("documents.gone")}</Trouble>;
+  if (!doc) return failed ? <Trouble action={<button type="button" className={quietPill} onClick={() => void askAgain()}>{t("chat.retry")}</button>}>{t("documents.error.load")}</Trouble> : <WaitingDocument name={knownName} />;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -143,23 +159,26 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
     } finally { setBusy(false); }
   };
   const save = () => run(async () => {
-    if (!draft) return;
-    if (dirty) setDoc(await documentApi.save(bot.id, doc.id, { content: draftText(draft), expectedVersion: doc.version }));
-    setDraft(null);
+    if (dirty) await saves.write(draftText(edit.draft), edit.doc.version);
+    setEdit(null);
   });
   const rename = () => run(async () => {
     const title = name.trim();
-    if (title && title !== doc.title) setDoc(await documentApi.save(bot.id, doc.id, { title }));
+    if (title && title !== doc.title) await saves.rename(title);
     setMode("view");
   });
   const restore = () => run(async () => {
     const previous = doc.versions[0];
-    if (previous) setDoc(await documentApi.restore(bot.id, doc.id, previous.version));
+    if (previous) await saves.restore(previous.version);
   });
   const remove = () => run(async () => {
-    await documentApi.remove(bot.id, doc.id);
+    await saves.remove();
     setDeleted(true);
   });
+  const leaveEdit = () => {
+    setEdit(null);
+    setError(null);
+  };
 
   const editing = draft !== null;
   const author = doc.by === "person" ? t("documents.byYou") : t("documents.byBot", { name: bot.name });
@@ -174,8 +193,8 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
 
   return (
     <div data-document-page={doc.kind} className="flex min-w-0 flex-1 flex-col gap-3">
-      <header className="flex min-w-0 items-start gap-3 px-1">
-        <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink/[0.05]"><FileKindIcon name={glyphName(doc.kind)} /></span>
+      <header className={headCls}>
+        <span className={iconCls}><FileKindIcon name={glyphName(doc.kind)} /></span>
         <div className="min-w-0 flex-1">
           {mode === "rename" ? (
             <input
@@ -192,29 +211,32 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
               className="h-8 w-full rounded-lg bg-ink/[0.05] px-2 text-[17px] font-semibold leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
             />
           ) : (
-            <h2 data-selectable="" dir="auto" className="text-pretty break-words text-[17px] font-semibold leading-6 text-ink">{doc.title}</h2>
+            <h2 data-selectable="" dir="auto" className={titleCls}>{doc.title}</h2>
           )}
-          <p className="mt-0.5 truncate text-[12px] leading-[18px] text-ink-tertiary">
-            {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}
-          </p>
+          <div className="mt-0.5 flex min-w-0 items-center gap-2">
+            <p className="min-w-0 truncate text-[12px] leading-[18px] text-ink-tertiary">
+              {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}
+            </p>
+            {failed && !editing && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {editing ? (
             <>
-              <button type="button" disabled={busy} onClick={() => { setDraft(null); setError(null); if (kept) setAttempt((n) => n + 1); }} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
+              <button type="button" disabled={busy} onClick={leaveEdit} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
               <button type="button" data-document-save="" disabled={busy || !dirty || bot.deviceOffline} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
             </>
           ) : (
             <>
-              <button type="button" data-document-edit="" disabled={bot.deviceOffline} onClick={() => setDraft(draftOf(doc))} className={quietPill}>
-                <Pencil size={14} aria-hidden="true" />{t("documents.edit")}
+              <button type="button" data-document-edit="" disabled={bot.deviceOffline} onClick={() => setEdit({ doc, draft: draftOf(doc) })} className={quietPill}>
+                <EditLabel />
               </button>
               <SidebarPopoverMenu
                 grok
                 placement="below"
                 align="end"
                 ariaLabel={t("documents.menu", { title: doc.title })}
-                triggerClassName="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink/[0.06] text-ink hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11"
+                triggerClassName={menuButtonCls}
                 renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />}
                 items={bot.deviceOffline ? menu.filter(({ key }) => key === "download") : menu}
               />
@@ -234,11 +256,11 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
       {error && (
         <div className="flex flex-wrap items-center gap-2 rounded-[12px] bg-danger/[0.08] px-3 py-2">
           <p role="alert" className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{error.text}</p>
-          {error.stale && <button type="button" className={quietPill} onClick={() => setAttempt((n) => n + 1)}>{t("documents.reload")}</button>}
+          {error.stale && <button type="button" className={quietPill} onClick={() => { leaveEdit(); void askAgain(); }}>{t("documents.reload")}</button>}
         </div>
       )}
 
-      <Body doc={doc} draft={draft} onDraft={setDraft} />
+      <Body doc={doc} draft={draft} onDraft={(next) => setEdit({ doc, draft: next })} />
     </div>
   );
 }

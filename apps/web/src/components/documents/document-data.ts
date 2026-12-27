@@ -1,27 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   documentFileName, parseSheet, sheetExportCsv, type ChatDocumentCard, type DocumentKind, type DocumentMeta, type DocumentWithContent,
 } from "../../../../../packages/shared/documents";
-import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
-import { api } from "@/state/api";
 import { visibleMessages, type Bot } from "@/state/store";
 
 export type { ChatDocumentCard, DocumentKind, DocumentMeta, DocumentWithContent };
-
-const base = (botId: string) => `/api/bots/${encodeURIComponent(botId)}/documents`;
-
-export const documentApi = {
-  list: (botId: string) => api<{ documents: DocumentMeta[] }>(base(botId)).then((answer) => answer.documents),
-  get: (botId: string, id: string) => api<DocumentWithContent>(`${base(botId)}/${id}`),
-  save: (botId: string, id: string, change: { title?: string; content?: string; expectedVersion?: number }) =>
-    api<DocumentWithContent>(`${base(botId)}/${id}`, { method: "PATCH", body: JSON.stringify(change) }),
-  restore: (botId: string, id: string, version: number) =>
-    api<DocumentWithContent>(`${base(botId)}/${id}/restore`, { method: "POST", body: JSON.stringify({ version }) }),
-  remove: (botId: string, id: string) => api(`${base(botId)}/${id}`, { method: "DELETE" }),
-};
 
 export const glyphName = (kind: DocumentKind) => (kind === "sheet" ? "sheet.csv" : "page.md");
 
@@ -62,29 +48,8 @@ export async function downloadDocument(doc: Pick<DocumentWithContent, "title" | 
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function latestCardKey(bot: Bot): string {
-  const messages = visibleMessages(bot);
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const card = messages[index]!.document;
-    if (card) return `${card.id}:${card.version}`;
-  }
-  return "";
-}
-
-export function useBotDocuments(bot: Bot) {
-  const [documents, setDocuments] = useState<DocumentMeta[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const key = useMemo(() => latestCardKey(bot), [bot]);
-  const reload = useCallback(() => {
-    let live = true;
-    documentApi.list(bot.id)
-      .then((list) => { if (live) { setDocuments(list); setFailed(false); } })
-      .catch(() => { if (live) setFailed(true); });
-    return () => { live = false; };
-  }, [bot.id]);
-  useEffect(() => reload(), [reload, key]);
-  useRereadOn(["files"], reload);
-  return { documents, failed, reload, setDocuments };
+export function documentsShownIn(bot: Bot): number {
+  return new Set(visibleMessages(bot).flatMap(({ document }) => (document?.botId === bot.id ? [document.id] : []))).size;
 }
 
 let opened: { botId: string; id: string } | null = null;

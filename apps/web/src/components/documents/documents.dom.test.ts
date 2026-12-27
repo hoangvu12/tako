@@ -3,31 +3,27 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { publishLiveFrame } from "@/lib/live-events";
+import { setPhoneBridge } from "@/lib/phone-bridge";
+import { emptyRightSide } from "@/state/right-side";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
+import { initialState, StoreContext } from "@/state/store";
+import { forgetClosedTabs } from "@/state/tab-memory";
 import type { ChatDocumentCard, DocumentWithContent } from "../../../../../packages/shared/documents";
+import { tabId } from "../right-side/tab-kinds";
+import { DocumentCard } from "./DocumentCard";
+import { DocumentPage } from "./DocumentPage";
+import { SheetGrid } from "./SheetGrid";
 
 const dispatch = vi.fn();
 const calls: Array<{ path: string; init?: RequestInit }> = [];
 let answer: (path: string, init?: RequestInit) => unknown = () => ({});
 
-class ApiError extends Error {
+class Refusal extends Error {
   readonly status: number;
   constructor(message: string, status: number) { super(message); this.status = status; }
 }
-
-const storeState = { bots: [{ id: "b1", name: "Ada" }], rightSide: {} };
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: storeState, dispatch }), visibleMessages: () => [], api: vi.fn() }));
-vi.mock("@/state/api", () => ({
-  ApiError,
-  api: async (path: string, init?: RequestInit) => { calls.push({ path, init }); return answer(path, init); },
-}));
-
-const { DocumentCard } = await import("./DocumentCard");
-const { DocumentPage } = await import("./DocumentPage");
-const { tabId } = await import("../right-side/tab-kinds");
-const { forgetClosedTabs } = await import("@/state/tab-memory");
-const { emptyRightSide } = await import("@/state/right-side");
-const { SheetGrid } = await import("./SheetGrid");
-const { setPhoneBridge } = await import("@/lib/phone-bridge");
+const store = { state: { ...initialState, bots: [{ id: "b1", name: "Ada" }], rightSide: emptyRightSide }, dispatch } as never;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -35,13 +31,26 @@ let root: Root | null = null;
 function mount(element: ReturnType<typeof createElement>) {
   const host = document.createElement("div");
   document.body.append(host);
-  act(() => { root = createRoot(host); root.render(element); });
+  act(() => { root = createRoot(host); root.render(createElement(StoreContext.Provider, { value: store }, element)); });
   return host;
 }
-const flush = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+const flush = () => act(async () => { await new Promise((done) => setTimeout(done, 80)); });
 
-beforeEach(() => { calls.length = 0; dispatch.mockReset(); });
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+beforeEach(() => {
+  forgetAnswers();
+  calls.length = 0;
+  dispatch.mockReset();
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+    calls.push({ path, init });
+    try { return new Response(JSON.stringify(await answer(path, init))); }
+    catch (error) {
+      if (error instanceof Refusal) return new Response(JSON.stringify({ error: error.message }), { status: error.status });
+      throw error;
+    }
+  });
+});
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+const filesChanged = async () => { publishLiveFrame({ kind: "list.changed", list: "files" }); await flush(); };
 
 const sheetCard: ChatDocumentCard = {
   botId: "b1", id: "d_0123456789ab", title: "Leads", kind: "sheet", bytes: 40, rows: 12, columns: 3,
@@ -85,7 +94,7 @@ describe("the chat's file card download", () => {
   });
 
   it("says so on the button when the file cannot be fetched", async () => {
-    answer = () => { throw new ApiError("gone", 404); };
+    answer = () => { throw new Refusal("gone", 404); };
     const host = mount(createElement(DocumentCard, { message: { id: "m1", role: "bot", kind: "text", text: "", at: 1, document: sheetCard } as never }));
     const download = host.querySelector<HTMLButtonElement>("button[data-document-download]")!;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -124,8 +133,8 @@ describe("the chat's file card in the phone app", () => {
   });
 
   it.each([
-    ["a file that is gone", () => new ApiError("No such document. list_documents shows the ones this bot keeps.", 404), "Couldn't open this file."],
-    ["a server it can't reach", () => new TypeError("Tako can't be reached right now."), "Tako can't be reached right now."],
+    ["a file that is gone", () => new Refusal("No such document. list_documents shows the ones this bot keeps.", 404), "Couldn't open this file."],
+    ["a server it can't reach", () => new TypeError("Failed to fetch"), "Couldn't reach Tako. Check that it's running, then try again."],
   ])("names %s, not the phone, when the file never arrived on a phone without a share sheet", async (_cause, failure, says) => {
     answer = () => { throw failure(); };
     const release = setPhoneBridge({ haptic: vi.fn(), openLink: vi.fn(), view: vi.fn() });
@@ -224,7 +233,7 @@ describe("the file page", () => {
   });
 
   it("says the bot changed the file meanwhile instead of overwriting it", async () => {
-    answer = (_path, init) => { if (init?.method === "PATCH") throw new ApiError("changed", 409); return doc; };
+    answer = (_path, init) => { if (init?.method === "PATCH") throw new Refusal("changed", 409); return doc; };
     const host = mount(createElement(DocumentPage, { bot, id: doc.id }));
     await flush();
     act(() => host.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
@@ -257,7 +266,8 @@ describe("the file page", () => {
     await flush();
     expect(field(back)!.value).toBe("New words");
     await act(async () => { back.querySelector<HTMLButtonElement>("[data-document-save]")!.click(); });
-    expect(JSON.parse(String(calls.at(-1)!.init!.body))).toEqual({ content: "New words", expectedVersion: 1 });
+    await flush();
+    expect(JSON.parse(String(calls.find((call) => call.init?.method === "PATCH")!.init!.body))).toEqual({ content: "New words", expectedVersion: 1 });
     edit(back);
     act(() => root!.unmount());
 
@@ -269,9 +279,69 @@ describe("the file page", () => {
   });
 
   it("says when the file is gone", async () => {
-    answer = () => { throw new ApiError("gone", 404); };
+    answer = () => { throw new Refusal("gone", 404); };
     const host = mount(createElement(DocumentPage, { bot, id: doc.id }));
     await flush();
     expect(host.querySelector("[role=alert]")!.textContent).toBe("This file was deleted.");
+  });
+
+  const shown = (host: HTMLElement) => host.querySelector("h2")?.textContent;
+  const reads = () => calls.filter((call) => call.path.endsWith(doc.id) && (call.init?.method ?? "GET") === "GET").length;
+  const open = () => mount(createElement(DocumentPage, { bot, id: doc.id, name: "Leads" }));
+  const leave = () => act(() => root!.unmount());
+
+  it("opened a second time it shows the file at once and asks nothing", async () => {
+    answer = () => doc;
+    const host = open();
+    expect([shown(host), host.querySelector("table")]).toEqual(["Leads", null]);
+    await flush();
+    leave();
+    expect(open().querySelector("table")).not.toBeNull();
+    await flush();
+    expect(reads()).toBe(1);
+  });
+
+  it("a change made while it was closed is asked for at the next opening, with the old text on screen meanwhile", async () => {
+    answer = () => doc;
+    open();
+    await flush();
+    leave();
+    answer = () => ({ ...doc, title: "Leads for May", version: 4, updatedAt: 2 });
+    await filesChanged();
+    expect(reads(), "nobody looks at it").toBe(1);
+    const host = open();
+    expect(shown(host)).toBe("Leads");
+    await flush();
+    expect([shown(host), reads()]).toEqual(["Leads for May", 2]);
+  });
+
+  it("keeps the file when a refresh fails, says so, and Try again clears that", async () => {
+    answer = () => doc;
+    const host = open();
+    await flush();
+    answer = (path) => { if (path.endsWith("/documents")) return { documents: [doc] }; throw new Refusal("no", 500); };
+    await filesChanged();
+    const again = () => [...host.querySelectorAll("button")].find((one) => one.textContent === "Couldn't refresh. Try again");
+    expect([shown(host), Boolean(again())]).toEqual(["Leads", true]);
+    answer = () => doc;
+    act(() => again()!.click());
+    await flush();
+    expect([shown(host), again()]).toEqual(["Leads", undefined]);
+  });
+
+  it("shows what was saved also when the refresh after the save fails", async () => {
+    answer = () => doc;
+    const host = open();
+    await flush();
+    act(() => host.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
+    type(host.querySelector<HTMLInputElement>('[data-cell="1:0"]')!, "Bea");
+    answer = (_path, init) => {
+      if (init?.method !== "PATCH") throw new Refusal("no", 500);
+      return { ...doc, version: 4, updatedAt: 2, content: JSON.parse(String(init.body)).content };
+    };
+    act(() => host.querySelector<HTMLButtonElement>("[data-document-save]")!.click());
+    await flush();
+    expect(host.querySelector("table")!.textContent).toContain("Bea");
+    expect(host.querySelector("[data-document-save]")).toBeNull();
   });
 });

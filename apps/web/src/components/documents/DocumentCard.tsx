@@ -5,12 +5,13 @@ import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
+import { useDocumentToSave } from "@/state/server-data/bot-documents";
 import { useStore, type Message } from "@/state/store";
 import { Download, LoaderCircle, RotateCcw } from "../../icons";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
 import { MentionCardButton } from "../MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
-import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
+import { documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard, type DocumentWithContent } from "./document-data";
 
 function Peek({ card }: { card: ChatDocumentCard }) {
   if (card.kind === "markdown" && card.lines?.length) {
@@ -39,6 +40,7 @@ const PEEK =
   "pointer-events-none mx-1 mb-1 max-h-[108px] overflow-hidden rounded-[12px] bg-ink/[0.035] text-[13px] leading-5 [mask-image:linear-gradient(to_bottom,black_55%,transparent)]";
 
 function DownloadButton({ card }: { card: ChatDocumentCard }) {
+  const readWhole = useDocumentToSave(card.botId);
   const [state, setState] = useState<"idle" | "saving" | { failed: string }>("idle");
   const download = async () => {
     setState("saving");
@@ -48,7 +50,7 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
     };
     let file: DocumentWithContent;
     try {
-      file = await documentApi.get(card.botId, card.id);
+      file = await readWhole(card.id);
     } catch (error) {
       const gone = error instanceof ApiError && error.status === 404;
       return fail(error, gone ? t("documents.error.load") : friendlyError(error, t("documents.error.load")));
@@ -91,7 +93,7 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
     const bot = phone && state.bots.find((entry) => entry.id === card.botId);
     if (phone && bot) {
       phone.haptic("light");
-      phone.view({ kind: "page", title: card.title, body: <div className="px-3 pb-6"><DocumentPage bot={bot} id={card.id} /></div> });
+      phone.view({ kind: "page", title: card.title, body: <div className="px-3 pb-6"><DocumentPage bot={bot} id={card.id} name={card.title} /></div> });
       return;
     }
     dispatch({ type: "openTab", tab: { kind: "document", botId: card.botId, documentId: card.id, name: card.title } });

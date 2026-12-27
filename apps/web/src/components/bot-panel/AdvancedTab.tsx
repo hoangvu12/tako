@@ -55,7 +55,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
   return (
     <PanelSections data-panel-tabpanel="advanced">
       <FilesSection bot={bot} files={files} onOpen={onOpen} />
-      <LibrarySection bot={bot} onOpen={onOpen} quietWhenEmpty={Boolean(files.documents?.length) || phoneApp()} />
+      <LibrarySection bot={bot} onOpen={onOpen} quietWhenEmpty={Boolean(files.documents?.length || files.expected) || phoneApp()} />
       <VoiceChatCard bot={bot} patch={derived.patch} />
       <SettingsPage bot={bot} derived={derived} onOpen={openPage} />
       {shownPage && (

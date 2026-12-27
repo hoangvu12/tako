@@ -5,6 +5,7 @@ import { botAccentScope } from "@/lib/bot-accent";
 import { EASE_OUT, PANEL_PUSH, SWAP } from "@/lib/motion-presets";
 import { MotionDiv } from "../ui/SheetMotion";
 import { t } from "@/lib/i18n";
+import { useBotDocumentsAhead } from "@/state/server-data/bot-documents";
 import type { Bot, BotSettingsSection } from "@/state/store";
 import { Icon } from "../Icon";
 import { OfflineLine, OffWhen, OffWhileOffline } from "../OfflineDevice";
@@ -48,6 +49,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   computerRequest?: number;
   onClose: () => void;
 }) {
+  useBotDocumentsAhead(bot.id);
   const link = usePanelLink();
   const [left] = useState(() => {
     const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);
