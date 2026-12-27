@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -90,16 +90,17 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect((await state()).some((bot: any) => bot.name === "Mira")).toBe(true);
 
     token = await start("Delete Patch as requested.");
-    const deletion = await api("POST", "/api/internal/bot-deletion-requests", { targetBotId: engineer.id, reason: "User explicitly requested deletion" }, 201, token);
-    expect(deletion).toMatchObject({ state: "pending", applied: false });
-    expect(deletion.detail).toContain("Permanently removes");
+    const deleting = api("POST", "/api/internal/bot-deletion-requests", { targetBotId: engineer.id, reason: "User explicitly requested deletion" }, 201, token);
+    const askingCard = async () => ((await api("GET", `/api/threads/${chief.threadId}/messages`)).messages as any[]).find((message) => message.card?.actionKind === "delete-bot" && !message.card.answered)?.card;
+    await expect.poll(askingCard, { timeout: 15_000 }).toMatchObject({ subtitle: expect.stringContaining("Patch"), options: ["Allow once", "Deny"] });
     expect((await state()).some((bot: any) => bot.id === engineer.id)).toBe(true);
+    await api("POST", `/api/bots/${chief.id}/respond`, { threadId: chief.threadId, requestId: (await askingCard()).requestId, behavior: "allow" });
+    const deletion = await deleting;
+    expect(deletion).toMatchObject({ state: "applied", applied: true });
+    expect(deletion.detail).toContain("Permanently removes");
+    expect((await state()).some((bot: any) => bot.id === engineer.id)).toBe(false);
     await finish();
-    await api("POST", `/api/bots/${chief.id}/respond`, { threadId: chief.threadId, requestId: deletion.requestId, behavior: "allow" });
-    await expect.poll(async () => (await state()).some((bot: any) => bot.id === engineer.id), { timeout: 20_000 }).toBe(false);
-    const dumps = () => readdirSync(gates).filter((name) => /^dump-\d+\.json$/.test(name)).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")));
-    await expect.poll(() => dumps().some((dump) => JSON.stringify(dump.prompt ?? "").includes(deletion.requestId)), { timeout: 20_000 }).toBe(true);
-    await expect.poll(async () => !(await state()).find((bot: any) => bot.id === chief.id).busy, { timeout: 20_000 }).toBe(true);
+    expect(await decisionReplies(deletion.requestId)).toBe(0);
     expect((await state()).filter((bot: any) => initialBotIds.has(bot.id)).map((bot: any) => bot.id).sort())
       .toEqual([...initialBotIds].sort());
 
