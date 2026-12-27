@@ -2,14 +2,16 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import type { Shown } from "@/state/server-data/use-read";
 import { useStore, type Bot } from "@/state/store";
+import type { LibraryView } from "../../../../../packages/shared/memory-library";
 import { ChevronRight } from "../../icons";
 import { openBotSettingsPage } from "../bot-panel/panel-link";
-import { rowCls } from "../bot-panel/rows";
+import { LabelAction, MemoryReadError, rowCls } from "../bot-panel/rows";
 import { Heading } from "../check-in/Heading";
 import { pillCls, primaryPillCls, Surface } from "../routines/RoutineRows";
 import { ageOf } from "./age";
-import { useReviewAnswer, type Learnings } from "./use-review-learnings";
+import { useReviewAnswer } from "./use-review-answer";
 
 const LABEL_MAX = 60;
 const clipped = (text: string) => (text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1).trimEnd()}…` : text);
@@ -26,10 +28,11 @@ function Learning({ id, text, about, children }: { id: string; text: string; abo
   );
 }
 
-export function ReviewLearningsPage({ bot, learnings }: { bot: Bot; learnings: Learnings }) {
+export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<LibraryView> }) {
   const { dispatch } = useStore();
   const { busy, error, approve, reject } = useReviewAnswer(bot.id);
-  const { review, approved } = learnings;
+  const { value, failed, askAgain } = memory;
+  const review = value?.review ?? [], approved = value?.approved ?? [];
   return (
     <div data-review-learnings={review.length} className="@container">
       <header className="px-3.5">
@@ -37,12 +40,13 @@ export function ReviewLearningsPage({ bot, learnings }: { bot: Bot; learnings: L
         <p role={error ? "alert" : undefined} className={cn("m-0 text-pretty text-[13px] leading-[18px]", error ? "text-danger" : "text-ink-secondary")}>{error ?? t("reviewLearnings.about", { name: bot.name })}</p>
       </header>
       <section aria-labelledby="review-learnings-waiting">
-        <Heading id="review-learnings-waiting">
+        <Heading id="review-learnings-waiting" end={value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
           {t("reviewLearnings.toReview")}
           {review.length > 0 && <span className="ms-2 font-medium tabular-nums text-ink">{review.length}</span>}
         </Heading>
         <Surface className="mt-0">
-          {review.length === 0 && <p className={cn(rowCls, "m-0 text-[13px] leading-[18px] text-ink-secondary")}>{t("reviewLearnings.none")}</p>}
+          {!value && (failed ? <MemoryReadError readAgain={askAgain} /> : <div aria-busy="true" className={rowCls} />)}
+          {value && review.length === 0 && <p className={cn(rowCls, "m-0 text-[13px] leading-[18px] text-ink-secondary")}>{t("reviewLearnings.none")}</p>}
           {review.map((fact) => (
             <Learning key={fact.id} id={fact.id} text={fact.text} about={t("reviewLearnings.heldLine", { from: t(`reviewLearnings.from.${fact.from}`), age: ageOf(fact.learnedAt) })}>
               <div className="ms-auto flex shrink-0 gap-2">

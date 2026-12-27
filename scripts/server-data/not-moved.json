@@ -74,7 +74,6 @@
     "apps/web/src/lib/local-browser.ts",
     "apps/web/src/lib/logins.ts",
     "apps/web/src/lib/mcp-servers.ts",
-    "apps/web/src/lib/memory-library.ts",
     "apps/web/src/lib/mention-refs.ts",
     "apps/web/src/lib/model-providers.ts",
     "apps/web/src/lib/owner-record.ts",

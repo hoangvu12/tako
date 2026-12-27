@@ -3,7 +3,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { publishLiveFrame } from "@/lib/live-events";
 import type { LibraryFactView, LibraryView } from "@/lib/memory-library";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { initialState, StoreContext, type Bot } from "@/state/store";
 import { MemoryModal } from "./modals/MemoryModal";
 
@@ -19,10 +21,17 @@ let view: LibraryView;
 let removed: Map<string, LibraryFactView>;
 let sent: Array<{ method: string; path: string; body?: unknown }>;
 let refusal: string | null;
+let asked: number;
+let isDown: boolean;
+let held: Promise<void> | null;
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  forgetAnswers();
+  asked = 0;
+  isDown = false;
+  held = null;
   sent = [];
   refusal = null;
   removed = new Map();
@@ -73,7 +82,9 @@ beforeEach(() => {
       view = body!.type === "user_profile" ? { ...view, shared: [...view.shared, added] } : { ...view, facts: [...view.facts, added] };
       return reply(200, { ok: true, status: "saved" });
     }
-    return reply(200, view);
+    asked++;
+    await held;
+    return isDown ? reply(500, {}) : reply(200, view);
   }));
   host = document.createElement("div");
   document.body.append(host);
@@ -90,7 +101,14 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+const memoryChanged = async () => { publishLiveFrame({ kind: "list.changed", list: "memory" }); await settle(); };
+const leave = () => act(async () => root.render(null));
+function hold(): () => Promise<void> {
+  let release = () => {};
+  held = new Promise((done) => { release = done; });
+  return async () => { release(); held = null; await settle(); };
+}
 const render = async (over: Partial<Bot> = {}) => {
   const store = { state: { ...initialState, config: {} }, dispatch: vi.fn() } as never;
   await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot: { ...bot, ...over }, derived: {} as never }))); });
@@ -214,7 +232,7 @@ it("keeps the words being typed when that memory is forgotten elsewhere meanwhil
   await press("Change “Asha moved to Lisbon”");
   await type(writing(), "Asha moved to Porto");
   view = { ...view, facts: view.facts.filter((one) => one.id !== "asha") };
-  await render({ busy: true });
+  await memoryChanged();
   expect(heading()).toBe("2 memories");
   expect(writing().value).toBe("Asha moved to Porto");
   await press("Save");
@@ -228,7 +246,7 @@ it("keeps the words being typed when another memory comes in above", async () =>
   await press("Change “The train to Porto leaves Friday at 9:10.”");
   await type(writing(), "The train to Porto leaves Friday at 9:40.");
   view = { ...view, facts: [...view.facts, fact("newer", "Works Monday to Thursday", -0.001)] };
-  await render({ busy: true });
+  await memoryChanged();
   expect(sentences()[0]).toBe("Works Monday to Thursday");
   expect(writing().value).toBe("The train to Porto leaves Friday at 9:40.");
 });
@@ -312,4 +330,57 @@ it("opens what every bot shares on its own page, where adding and forgetting cou
   await press("Forget 2 memories");
   expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/bots/scout/library/forget", body: { ids: ["added", "porto"] } });
   expect(sentences()).toEqual([]);
+});
+
+it("opened a second time it shows its memories at once and asks nothing", async () => {
+  await render();
+  await leave();
+  const release = hold();
+  await render();
+  expect(sentences()).toHaveLength(3);
+  await release();
+  expect(asked).toBe(1);
+});
+
+it("a memory learned while the page was closed is asked for at the next opening, with the old ones on screen meanwhile", async () => {
+  await render();
+  await leave();
+  view = { ...view, facts: [...view.facts, fact("newer", "Works Monday to Thursday", 0)] };
+  await memoryChanged();
+  expect(asked, "nobody looks at it").toBe(1);
+  const release = hold();
+  await render();
+  expect(sentences()).toHaveLength(3);
+  await release();
+  expect(sentences()).toContain("Works Monday to Thursday");
+  expect(asked).toBe(2);
+});
+
+it("keeps the memories when a refresh fails, says so, and Try again clears that", async () => {
+  await render();
+  isDown = true;
+  await memoryChanged();
+  expect(sentences()).toHaveLength(3);
+  isDown = false;
+  await press("Couldn't refresh. Try again");
+  expect(button("Couldn't refresh. Try again")).toBeUndefined();
+  expect(sentences()).toHaveLength(3);
+});
+
+it("offers its search and Add from the start, Add only once the memories are there", async () => {
+  const release = hold();
+  await render();
+  expect([Boolean(search()), button("Add")!.disabled]).toEqual([true, true]);
+  expect(host.textContent).not.toContain("shows up here");
+  await release();
+  expect(button("Add")!.disabled).toBe(false);
+});
+
+it("says when the memories did not load, and tries again there", async () => {
+  isDown = true;
+  await render();
+  expect(host.textContent).toContain("Couldn't read this just now.");
+  isDown = false;
+  await press("Try again");
+  expect(sentences()).toHaveLength(3);
 });

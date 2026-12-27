@@ -1,41 +1,8 @@
-import { api } from "@/state/store";
 import type { LibraryFactView, LibraryView } from "../../../../packages/shared/memory-library";
 
 export type { LibraryFactView, LibraryView };
 
 export type MemoryPlace = "own" | "shared";
-
-const TYPED_BY_HAND = { own: "behavior", shared: "user_profile" } as const satisfies Record<MemoryPlace, string>;
-
-const library = (botId: string) => `/api/bots/${encodeURIComponent(botId)}/library`;
-const post = { method: "POST" } as const;
-
-export const fetchLibrary = (botId: string) => api<LibraryView>(library(botId));
-
-export const saveFact = (botId: string, place: MemoryPlace, fact: string) =>
-  api<{ status: "saved" | "known" }>(`${library(botId)}/facts`, { ...post, body: JSON.stringify({ type: TYPED_BY_HAND[place], fact }) });
-
-export const changeFact = (botId: string, id: string, text: string) =>
-  api<{ fact: LibraryFactView }>(`${library(botId)}/facts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ text }) });
-
-export const forgetFact = (botId: string, id: string) =>
-  api<{ fact: LibraryFactView; undo: string }>(`${library(botId)}/facts/${encodeURIComponent(id)}`, { method: "DELETE" });
-
-const FORGET_AT_ONCE = 10_000;
-
-export async function forgetFacts(botId: string, ids: readonly string[]): Promise<void> {
-  for (let from = 0; from < ids.length; from += FORGET_AT_ONCE) {
-    await api<{ forgotten: number }>(`${library(botId)}/forget`, { ...post, body: JSON.stringify({ ids: ids.slice(from, from + FORGET_AT_ONCE) }) });
-  }
-}
-
-export const undoForget = (botId: string, undo: string) =>
-  api<{ fact: LibraryFactView }>(`${library(botId)}/undo/${encodeURIComponent(undo)}`, post);
-
-export const keepFact = (botId: string, id: string) =>
-  api<{ fact: LibraryFactView }>(`${library(botId)}/facts/${encodeURIComponent(id)}/keep`, post);
-
-export const markLearningsSeen = (botId: string) => api(`${library(botId)}/seen`, post);
 
 export const newestFirst = (facts: readonly LibraryFactView[]): LibraryFactView[] => [...facts].sort((a, b) => b.learnedAt - a.learnedAt || a.id.localeCompare(b.id));
 

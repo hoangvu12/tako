@@ -37,6 +37,8 @@ function learnedOn(at: number, now: number): string {
   return date.toLocaleDateString(activeLocale(), options);
 }
 
+const WaitingMemory = () => <div aria-busy="true" className={rowCls}><div className="h-9" /></div>;
+
 function HeadAction({ children, onClick, disabled, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "data-memory-action": string }) {
   return (
     <button type="button" {...rest} disabled={disabled} onClick={onClick}
@@ -160,19 +162,16 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
   const [changing, setChanging] = useState<LibraryFactView | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const askConfirm = useAskOnBotDevice();
-  const { view, readFailed, reload, error, dismissError, working, forgotten, settleForgotten } = library;
+  const { view, readFailed, askAgain, error, dismissError, working, forgotten, settleForgotten } = library;
 
-  if (!view) {
-    return <Card data-sheet-group="memory">{readFailed ? <MemoryReadError readAgain={reload} /> : <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>}</Card>;
-  }
   const now = Date.now();
-  const all = memoriesOf(view, place);
+  const all = view ? memoriesOf(view, place) : [];
   const searching = Boolean(query.trim());
   const shown = matching(all, query);
   const rows = changing && !shown.some((fact) => fact.id === changing.id) ? newestFirst([...shown, changing]) : shown;
   const chosen = picked ? shown.filter((fact) => picked.has(fact.id)) : [];
   const heading = picked ? t("botPanel.memories.selected", { count: chosen.length })
-    : !searching ? all.length ? memoryCount(all.length) : t("botPanel.memories.title")
+    : !searching || !view ? all.length ? memoryCount(all.length) : t("botPanel.memories.title")
       : shown.length ? t("botPanel.memories.matching", { shown: shown.length, count: all.length }) : t("botPanel.memories.noMatches");
 
   const startAdding = () => {
@@ -213,7 +212,6 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
 
   return (
     <section data-memory-list={place} aria-label={t("botPanel.memories.title")} className="flex flex-col gap-2.5">
-      {readFailed && <Card className="mt-0"><MemoryReadError readAgain={reload} /></Card>}
       <div className={cn(textCls, "flex min-h-[18px] items-center justify-between gap-4 ps-3.5 pe-0.5 text-ink-secondary max-sm:px-4")}>
         <h3 data-memory-heading="" data-settings-heading="" aria-live="polite" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px] tabular-nums">{heading}</h3>
         <div className="flex shrink-0 items-center gap-[18px]">
@@ -225,8 +223,9 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
             </>
           ) : (
             <>
+              {view && readFailed && <HeadAction data-memory-action="ask-again" onClick={() => void askAgain()}>{t("common.notRefreshed")}</HeadAction>}
               {all.length > 0 && <HeadAction data-memory-action="select" disabled={!shown.length} onClick={startPicking}>{t("botPanel.memories.select")}</HeadAction>}
-              <HeadAction data-memory-action="add" onClick={startAdding}>{t("common.add")}</HeadAction>
+              <HeadAction data-memory-action="add" disabled={!view} onClick={startAdding}>{t("common.add")}</HeadAction>
             </>
           )}
         </div>
@@ -238,7 +237,9 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
             <SentenceField start="" label={t("common.add")} busy={working} error={error} onSave={(text) => void save(text)} onCancel={() => setAdding(false)} />
           </Card>
         )}
-        {rows.length === 0 ? (
+        {!view ? (
+          <Card className="mt-0">{readFailed ? <MemoryReadError readAgain={askAgain} /> : <WaitingMemory />}</Card>
+        ) : rows.length === 0 ? (
           <Card data-memory-none="" className="mt-0">
             <div className={cn(rowCls, textCls, "justify-between text-ink-secondary")}>
               <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-[16px] max-sm:leading-[22px]">

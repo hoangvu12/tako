@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
+import { memoriesOf } from "@/lib/memory-library";
 import { shortPath } from "@/lib/short-path";
+import { useBotMemory } from "@/state/server-data/bot-memory";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useDeleteAllThreads } from "../BotMenuDelete";
@@ -18,16 +20,20 @@ import { Card, NavRow } from "../ListRows";
 import { SelectPill } from "../ui/SelectPill";
 import { useSkillsLine } from "../skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
-import { useMemoryCount } from "./use-memory-library";
+import { loadedLine } from "./loaded-line";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
 const THREADS_USE_WORDS = { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" } as const;
 
-function useMemoryLine(bot: Bot): string {
-  const memories = useMemoryCount(bot) ?? 0;
-  if (bot.memoryEnabled === false) return t("botPanel.memory.off");
-  return memories === 0 ? t("botPanel.memory.nothingYet") : memoryCount(memories);
+function useMemoryLine(bot: Bot): string | undefined {
+  const memoryOn = bot.memoryEnabled !== false;
+  const memory = useBotMemory(bot.id, memoryOn);
+  if (!memoryOn) return t("botPanel.memory.off");
+  return loadedLine(memory, (view) => {
+    const count = memoriesOf(view, "own").length;
+    return count ? memoryCount(count) : t("botPanel.memory.nothingYet");
+  });
 }
 
 /** The bot's settings as Grok-style list rows: what it knows, then what it can reach, each row opening its page of the

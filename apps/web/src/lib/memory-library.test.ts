@@ -1,8 +1,6 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-import { dayCards, forgetFacts, matching, memoriesOf, type LibraryFactView } from "./memory-library";
-
-afterEach(() => { vi.unstubAllGlobals(); });
+import { dayCards, matching, memoriesOf, type LibraryFactView } from "./memory-library";
 
 const NOW = new Date(2026, 11, 26, 18, 32).getTime();
 const at = (daysBack: number, hour = 9) => new Date(2026, 11, 26 - daysBack, hour).getTime();
@@ -44,19 +42,4 @@ it("finds the memories that hold every word typed, in the text or the name they 
   expect(words(matching(facts, "reyes"))).toEqual(["Is allergic to peanuts."]);
   expect(matching(facts, "zebra")).toEqual([]);
   expect(matching(facts, "  ")).toEqual(facts);
-});
-
-it("forgets more than ten thousand memories by sending them in parts of at most ten thousand that name each one once", async () => {
-  const asked: string[][] = [];
-  vi.stubGlobal("fetch", vi.fn(async (_input: unknown, init?: RequestInit) => {
-    const { ids } = JSON.parse(String(init!.body)) as { ids: string[] };
-    asked.push(ids);
-    return new Response(JSON.stringify({ forgotten: ids.length }), { status: 200, headers: { "content-type": "application/json" } });
-  }));
-  const ids = Array.from({ length: 25_001 }, (_, n) => `m${n}`);
-
-  await forgetFacts("scout", ids);
-
-  expect(asked.map((part) => part.length)).toEqual([10_000, 10_000, 5_001]);
-  expect(asked.flat()).toEqual(ids);
 });

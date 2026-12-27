@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { emptyRightSide, frontTab } from "@/state/right-side";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
 import type { ApprovedFactView, HeldFactView, LibraryView } from "../../../../../packages/shared/memory-library";
 import { ReviewLearningsTab } from "../right-side/ReviewLearningsTab";
@@ -24,6 +25,7 @@ let root: Root;
 let state: AppState;
 let libraries: Record<string, Pick<LibraryView, "review" | "approved">>;
 let sent: string[];
+let asked: number;
 
 function App({ start }: { start: AppState }) {
   const [current, dispatch] = useReducer(reducer, start);
@@ -36,7 +38,9 @@ function App({ start }: { start: AppState }) {
 
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   sent = [];
+  asked = 0;
   libraries = { scout: { review: [HARROW, DANA], approved: [] }, ledger: { review: [], approved: [] } };
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
     const method = init?.method ?? "GET";
@@ -55,12 +59,13 @@ beforeEach(() => {
       libraries[botId!] = { review: library.review.filter((one) => one !== fact), approved };
       return new Response(JSON.stringify({ fact }));
     }
+    asked++;
     return new Response(JSON.stringify({ facts: [], shared: [], ...library }));
   }));
 });
 afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
 const said = (one: Element) => one.getAttribute("aria-label") ?? one.textContent?.trim() ?? "";
 const named = (name: string) => {
   const one = [...document.querySelectorAll<HTMLElement>("button")].find((each) => said(each).startsWith(name));
@@ -85,6 +90,20 @@ describe("the Review learnings row on a bot's first tab", () => {
     await press("Review learnings");
     expect(frontTab(state.rightSide!, "scout")).toEqual({ kind: "review", botId: "scout" });
     expect(text()).toContain("Scout picked these up from things it read, not from you. It doesn't use them until you approve them.");
+  });
+
+  it("keeps its place from the start for a bot with something new, and opens with what it had", async () => {
+    let release = () => {};
+    const answers = globalThis.fetch, held = new Promise<void>((done) => { release = done; });
+    vi.stubGlobal("fetch", async (...sent: Parameters<typeof fetch>) => { await held; return answers(...sent); });
+    await show("scout", { learningsUnseen: true });
+    expect(said(named("Review learnings"))).toBe("Review learnings");
+    release();
+    await settle();
+    expect(said(named("Review learnings"))).toBe("Review learnings, 2 waiting");
+    await press("Review learnings");
+    expect(sectionSaying("To review")).toContain("To review2");
+    expect(asked, "the row and the page share one answer").toBe(1);
   });
 
   it("is not there for a bot with nothing waiting", async () => {
