@@ -4,6 +4,7 @@ import { closeSync, openSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
@@ -61,6 +62,11 @@ beforeAll(async () => {
     if (url.startsWith("/assemblyai/transcript")) return reply(200, { transcripts: [] });
     return reply(404, { error: "not in the stand-in" });
   });
+  new WebSocketServer({ server: stub, path: "/v1/realtime" }).on("connection", (ws) => ws.on("message", (data) => {
+    if (JSON.parse(String(data)).type !== "response.create") return;
+    ws.send(JSON.stringify({ type: "response.output_audio.delta", delta: Buffer.alloc(480, 1).toString("base64") }));
+    ws.send(JSON.stringify({ type: "response.done", response: { status: "completed" } }));
+  }));
   await new Promise<void>((resolve) => stub.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
 
@@ -68,7 +74,7 @@ beforeAll(async () => {
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const env = {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-    TAKO_GEMINI_TTS_API: `${origin}/gemini`,
+    TAKO_GEMINI_TTS_API: `${origin}/gemini`, TAKO_OPENAI_TTS_API: origin.replace("http", "ws"),
     TAKO_ELEVENLABS_API: `${origin}/eleven`, TAKO_FISH_AUDIO_API: `${origin}/fish`,
     TAKO_DEEPGRAM_API: `${origin}/deepgram`, TAKO_CARTESIA_API: `${origin}/cartesia`, TAKO_ASSEMBLYAI_API: `${origin}/assemblyai`,
   };
@@ -140,4 +146,13 @@ it("configures Gemini speech and synthesizes WAV through the isolated server", a
   expect((await call("PUT", "/api/config", { tts: { provider: "chatterbox", model: "fixture-local-model" } })).status).toBe(200);
   expect((await call("PUT", "/api/config", { tts: { provider: "gemini" } })).body.tts).toMatchObject({ voice: "", model: "gemini-3.8-flash-lite-tts" });
   console.log(JSON.stringify({ geminiSpeech: "passed", fixture: fixture.info }));
+});
+
+it("reads aloud with OpenAI through the isolated server, also for a bot whose saved voice OpenAI no longer has", async () => {
+  expect((await call("PUT", "/api/config", { openai: { key: "fixture-openai-secret" }, tts: { provider: "openai", voice: "nova" } })).body.tts).toMatchObject({ provider: "openai", configured: true, ready: true });
+  expect((await call("GET", "/api/tts/voices")).body.voices).toContainEqual({ id: "coral", label: "Coral", standsInFor: ["nova"] });
+  const response = await fetch(`${fixture.info.url}/api/tts/speak`, { method: "POST", headers: { "content-type": "application/json", origin: fixture.info.url }, body: JSON.stringify({ text: "Hello from the fixture" }) });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("audio/wav");
+  expect(Buffer.from(await response.arrayBuffer()).subarray(44)).toEqual(Buffer.alloc(480, 1));
 });
