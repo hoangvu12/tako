@@ -60,8 +60,8 @@ const COMMITS_AT_THE_START: Readonly<Record<Language, string>> = {
 };
 
 const COMMITS_ALONE: Readonly<Record<Language, string>> = {
-  en: "yes|ok|okay|finish|like|connect", es: "sí|finalizar|me gusta", de: "ja|fertigstellen|gefällt mir", fr: "oui|terminer|j['’]aime",
-  it: "sì|fine|mi piace", pt: "sim|finalizar|curtir", pl: "tak|zakończ|lubię to", tr: "evet|tamam|beğen|bitir", vi: "có|được|thích|hoàn tất", ru: "да|ок|готово|завершить|нравится", uk: "так|ок|готово|завершити|подобається",
+  en: "yes|ok|okay|finish|done|like|connect", es: "sí|finalizar|listo|hecho|me gusta", de: "ja|fertigstellen|fertig|gefällt mir", fr: "oui|terminer|terminé|j['’]aime",
+  it: "sì|fine|fatto|mi piace", pt: "sim|finalizar|concluído|pronto|curtir", pl: "tak|zakończ|gotowe|lubię to", tr: "evet|tamam|beğen|bitir|bitti", vi: "có|được|thích|hoàn tất|xong", ru: "да|ок|готово|завершить|нравится", uk: "так|ок|готово|завершити|подобається",
 };
 
 const COMMITS_WITHOUT_WORD_GAPS: Readonly<Record<LanguageWithoutWordGaps, string>> = {

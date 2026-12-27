@@ -15,6 +15,9 @@ the person can edit before **Send email**.
 TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts packages/shared/commit-words.test.ts apps/server/purchase-gate.test.ts apps/server/browser/step-kind.test.ts apps/server/browser/reading-script.test.ts apps/server/computers/step-kind.test.ts apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
 ```
 
+`TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/browser-shop-ui.e2e.test.ts` runs the
+shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is there.
+
 ## What it checks
 
 - `packages/shared/purchase.test.ts`: which app tools buy (create an order, a payment, a
@@ -42,7 +45,9 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts pac
 - `scripts/testing/browser-shop-ui.e2e.test.ts`: the real server and browser with a
   stand-in bot and second AI, from a search in a small shop to its payment: one
   check, one purchase card, one order; and a page of menus, links, sorting and a
-  cookie notice with no check at all.
+  cookie notice with no check at all. A button named by a part of its words
+  (`text=$45.00` for **Pay $45.00**) counts by all of them, a renamed one by its new
+  name, and a line break typed into a field for one line goes in as a space.
 - `apps/server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
   one step only after the person's tap; Cancel leaves the browser refusing;
   "buy without asking" stands only on a quote of the person's own latest

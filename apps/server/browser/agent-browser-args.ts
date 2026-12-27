@@ -151,7 +151,7 @@ export function plainXpath(selector: string): string | null {
 
 export const PICK_ATTRIBUTE = "data-tako-pick";
 
-const RESOLVE = String.raw`(selector, attribute) => {
+export const RESOLVE_IN_PAGE = String.raw`(selector, attribute) => {
   const norm = (value) => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
   const visible = (element) => { const box = element.getBoundingClientRect(); const style = getComputedStyle(element); return (box.width > 0 || box.height > 0) && style.visibility !== "hidden" && style.display !== "none"; };
   const textOf = (element) => norm(element.innerText !== undefined ? element.innerText : element.textContent) || norm(element.value) || norm(element.getAttribute("aria-label"));
@@ -258,7 +258,7 @@ const RESOLVE = String.raw`(selector, attribute) => {
 }`;
 
 export function resolveSelectorScript(selector: string): string {
-  return `(${RESOLVE})(${JSON.stringify(selector)}, ${JSON.stringify(PICK_ATTRIBUTE)})`;
+  return `(${RESOLVE_IN_PAGE})(${JSON.stringify(selector)}, ${JSON.stringify(PICK_ATTRIBUTE)})`;
 }
 
 export type PageSelector = { found: 0; invalid?: boolean } | { found: number; pick: string; invalid?: never };

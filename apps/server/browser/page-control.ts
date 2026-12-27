@@ -1,11 +1,11 @@
 import { readableName } from "../../../packages/shared/commit-words.ts";
-import { needsPageSelector, plainXpath, refSelector } from "./agent-browser-args.ts";
+import { needsPageSelector, PICK_ATTRIBUTE, plainXpath, refSelector, RESOLVE_IN_PAGE } from "./agent-browser-args.ts";
 
 type Args = Record<string, unknown>;
 
 export type ControlUse = "types" | "ticks" | "opens" | "presses";
 export interface Control { use: ControlUse; name: string; pageLanguage?: string }
-export type ControlPlace = { x: number; y: number } | { selector: string } | { focused: true };
+export type ControlPlace = { x: number; y: number } | { selector: string } | { find: string } | { focused: true };
 
 const TYPES: ReadonlySet<string> = new Set(["textbox", "searchbox", "combobox", "spinbutton", "slider", "textfield", "textarea", "text", "searchfield"]);
 const TICKS: ReadonlySet<string> = new Set(["checkbox", "radio", "radiobutton", "option", "listbox"]);
@@ -25,15 +25,18 @@ export function controlsIn(snapshot: string): Map<string, Control> {
 
 const IN_PAGE = String.raw`((place) => {
   const pressed = "button,a,[role=button],[role=link],[role=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],input,select,textarea,summary,[contenteditable='']" + ",[contenteditable=true]";
+  const find = (words) => { const { pick } = JSON.parse((${RESOLVE_IN_PAGE})(words, "${PICK_ATTRIBUTE}")); return pick ? document.querySelector(pick) : null; };
+  const pointed = (element) => element !== null && getComputedStyle(element).cursor === "pointer";
+  const outermostPointed = (element) => { while (pointed(element) && pointed(element.parentElement)) element = element.parentElement; return element; };
   let at = null;
   const language = (document.documentElement.lang || "").replace(/[^A-Za-z0-9-]/g, "");
   try {
-    at = "focused" in place ? document.activeElement : "selector" in place
+    at = "focused" in place ? document.activeElement : "find" in place ? find(place.find) : "selector" in place
       ? place.selector.startsWith("xpath=") ? document.evaluate(place.selector.slice(6), document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue : document.querySelector(place.selector)
       : document.elementFromPoint(place.x, place.y);
   } catch {}
   if (!at || at.tagName === "IFRAME") return "TAKO_CONTROL:none:::END";
-  const control = at.closest(pressed) || at;
+  const control = at.closest(pressed) || outermostPointed(at);
   const words = (text) => (text || "").trim().replace(/\s+/g, " ");
   const labelled = (control.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => document.getElementById(id)?.textContent || "").join(" ");
   const isInput = control.tagName === "INPUT", presses = isInput && /^(submit|button|reset|image)$/.test(control.type);
@@ -62,17 +65,16 @@ export function controlIn(answer: string): Control | null {
 const ENDS_WITH_ITS_WORDS = /(?:^(?:text|label|placeholder|alt|title)=|:(?:has-text|text-is|text)\(|^role=[a-z]+\[name\*?=|^getBy(?:Text|Label|Placeholder)\(|^getByRole\(.*name\s*:)\s*["']?([^"'\])}>]+)["']?[is]?[\s\])}]*$/iu;
 
 function wordsNaming(selector: string): string | undefined {
-  const words = ENDS_WITH_ITS_WORDS.exec(selector.trim())?.[1];
-  return words ?? (needsPageSelector(selector) && !/[:=>(/]/u.test(selector) ? selector : undefined);
+  return ENDS_WITH_ITS_WORDS.exec(selector.trim())?.[1] ?? (/[:=>(/]/u.test(selector) ? undefined : selector);
 }
 
-export function targetOf(args: Args): { ref: string } | { words: string } | { place: ControlPlace } | null {
+export function targetOf(args: Args): { ref: string } | { place: ControlPlace; words?: string | undefined } | null {
   if (typeof args.selector === "string") {
     const selector = refSelector(args.selector);
     if (/^@e\d+$/u.test(selector)) return { ref: selector.slice(1) };
-    const words = wordsNaming(selector);
-    return words ? { words } : { place: { selector: plainXpath(selector) ?? selector } };
+    const css = plainXpath(selector) ?? (needsPageSelector(selector) ? undefined : selector);
+    return css === undefined ? { place: { find: selector }, words: wordsNaming(selector) } : { place: { selector: css } };
   }
-  if (typeof args.text === "string") return { words: args.text };
+  if (typeof args.text === "string") return { place: { find: args.text }, words: args.text };
   return typeof args.x === "number" && typeof args.y === "number" ? { place: { x: args.x, y: args.y } } : null;
 }

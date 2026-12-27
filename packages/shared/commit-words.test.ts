@@ -4,7 +4,7 @@ import { buttonCommits, commitsByName, linkCommits, readableName } from "./commi
 
 describe("what a button's name says a press on it does", () => {
   it.each([
-    ["en", ["Send", "Send (Ctrl-Enter)", "Post", "Delete forever", "Share", "Book a table", "Confirm", "Reply", "Create account", "Cancel order", "Yes", "Save changes", "Pay", "Schedule Event", "Move to trash", "Move to Bin", "Empty bin", "Make public", "Create event", "Create issue", "Squash and merge", "Place bid", "Cancel flight", "Upload", "Upgrade to Pro", "Start free trial"]],
+    ["en", ["Send", "Send (Ctrl-Enter)", "Post", "Delete forever", "Share", "Book a table", "Confirm", "Reply", "Create account", "Cancel order", "Yes", "Save changes", "Pay", "Schedule Event", "Move to trash", "Move to Bin", "Empty bin", "Make public", "Create event", "Create issue", "Squash and merge", "Place bid", "Cancel flight", "Upload", "Upgrade to Pro", "Start free trial", "Go live", "Done"]],
     ["es", ["Enviar", "Publicar", "Eliminar", "Compartir", "Reservar mesa", "Confirmar", "Sí", "Cancelar pedido", "Pagar", "Mover a la papelera"]],
     ["de", ["Senden", "Veröffentlichen", "Löschen", "Teilen", "Tisch reservieren", "Bestätigen", "Überweisen", "Kaufen", "Papierkorb leeren"]],
     ["fr", ["Envoyer", "Publier", "Supprimer", "Partager", "Réserver", "Confirmer", "S’inscrire", "Payer", "Mettre à la corbeille"]],
@@ -24,7 +24,7 @@ describe("what a button's name says a press on it does", () => {
   });
 
   it("moves on for a name that only opens, sorts, goes on or puts something in a cart", () => {
-    const names = ["Menu", "Next", "Search", "Sent", "Posts", "Inbox", "Cancel", "Close", "Add to cart", "Remove from cart", "Proceed to checkout", "Purchase history", "View post", "Accept all cookies", "Show more", "Sort by", "Order history", "2",
+    const names = ["Menu", "Next", "Go", "Search", "Sent", "Posts", "Inbox", "Cancel", "Close", "Add to cart", "Remove from cart", "Proceed to checkout", "Purchase history", "View post", "Accept all cookies", "Show more", "Sort by", "Order history", "2",
       "Alle akzeptieren", "Tout accepter", "Aceptar todas", "Apply filters", "Clear all filters", "Save for later", "Facebook", "Passwort vergessen", "カートに入れる", "मेनू", "Đăng nhập", "Đóng", "Меню", "Далее", "Ещё", "Меню користувача", "Cerca", "Annulla", "Szukaj", "Ara", "搜索", "下一頁", "검색", "취소", "Próximo"];
     expect(names.filter((name) => buttonCommits(name, ""))).toEqual([]);
   });

@@ -18,11 +18,22 @@ export function linesToType(text: string): string[] | null {
   return lines;
 }
 
-function typedNote(lines: readonly string[]): string {
+const TAKES_LINES = "TAKO_TAKES_LINES";
+
+export const FOCUSED_FIELD_TAKES_LINES = `(() => {
+  let at = document.activeElement;
+  for (let inner = at; inner; inner = at.shadowRoot?.activeElement ?? at.contentDocument?.activeElement) at = inner;
+  return at && (at.tagName === "TEXTAREA" || at.isContentEditable || at.ownerDocument.designMode === "on") ? "${TAKES_LINES}" : "one line";
+})()`;
+
+export const saysItTakesLines = (answer: unknown): boolean => JSON.stringify(answer ?? null).includes(TAKES_LINES);
+
+function typedNote(lines: readonly string[], asLines: boolean): string {
   const sent = TRAILING_BREAKS.test(lines[lines.length - 1] ?? "")
     ? " The text ended with a line break, typed as Enter, which sends in most chat apps: look at the conversation before sending anything again."
     : " Nothing was sent: check the field holds all of it, then send it once.";
-  return `Typed ${lines.length} lines as one draft, each line break as Shift+Enter.${sent}`;
+  return asLines ? `Typed ${lines.length} lines as one draft, each line break as Shift+Enter.${sent}`
+    : `This field takes one line, so the ${lines.length} lines went in with a space for each line break.${sent}`;
 }
 
 export interface EngineCall {
@@ -56,9 +67,11 @@ const isFailure = (result: unknown) => !result || typeof result !== "object" || 
 export async function runAgentBrowserTypeInLines(
   { lines, calls }: { lines: readonly string[]; calls: readonly EngineCall[] },
   run: (call: EngineCall) => Promise<unknown>,
+  fieldTakesLines: () => Promise<boolean>,
 ): Promise<unknown> {
-  let last: unknown;
-  for (const [index, call] of calls.entries()) {
+  let last: unknown, asLines = true, left = calls;
+  for (let index = 0; index < left.length; index++) {
+    const call = left[index]!;
     const result = await run(call);
     if (isFailure(result)) {
       if (index === 0) return result;
@@ -69,8 +82,13 @@ export async function runAgentBrowserTypeInLines(
         "Take a snapshot and add only what is missing; never type the whole text again. The failure:" }, ...content] };
     }
     last = result;
+    if (index === 0 && !await fieldTakesLines()) {
+      asLines = false;
+      const { clear: _cleared, ...field } = call.arguments;
+      left = [call, { name: call.name, arguments: { ...field, text: `${lines[0] ? " " : ""}${lines.slice(1).join(" ")}` }, line: 1 }];
+    }
   }
   const shown = last as Result;
   const content = Array.isArray(shown.content) ? shown.content : [];
-  return { ...shown, content: [{ type: "text", text: typedNote(lines) }, ...content] };
+  return { ...shown, content: [{ type: "text", text: typedNote(lines, asLines) }, ...content] };
 }

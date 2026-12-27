@@ -19,7 +19,7 @@ import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
 import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
-import { agentBrowserTypeInLines, runAgentBrowserTypeInLines } from "./line-break-typing.ts";
+import { agentBrowserTypeInLines, FOCUSED_FIELD_TAKES_LINES, runAgentBrowserTypeInLines, saysItTakesLines } from "./line-break-typing.ts";
 import { asToolResult, firstText, idleClosedNote, PERSON_ACTED, PERSON_RESTARTED, resultChars, type BrowserTiming, lostCallToolError, recoveredResult, stillBusyToolError, stuckBrowserToolError, toolNameOf, type ToolResult } from "./browser-runtime-results.ts";
 import { BATCH_TOOL } from "./browser/tools.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL, RELAYED_TOOLS, type RelayedToolSpec } from "./browser-relayed-tools.ts";
@@ -614,7 +614,7 @@ export class BrowserRuntime {
               beforeDispatch?.();
               if (this.gate(session).owner !== null) throw this.taken(session);
               return entry.client.rpc("tools/call", { ...request as object, name: step.name, arguments: step.arguments }, Math.max(1, engineEnd - Date.now()));
-            })
+            }, async () => saysItTakesLines(await entry.client.rpc("tools/call", { name: "agent_browser_eval", arguments: { script: FOCUSED_FIELD_TAKES_LINES, timeoutMs: 3_000 } }, Math.max(1, engineEnd - Date.now()))))
             : entry.client.rpc(method, request, engineTimeoutMs));
         phases.engineMs = performance.now() - engineStarted;
         if (stoppedLoad(result)) result = withNote(result, `The page showing now: ${await pageUrl() || "unknown"}.`);

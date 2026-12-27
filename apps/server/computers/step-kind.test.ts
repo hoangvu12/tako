@@ -31,7 +31,7 @@ describe("a step on a computer", () => {
   it("only moves when it looks, opens, scrolls, types or presses a button that does", async () => {
     const kind = onScreen(mail);
     for (const step of [
-      { command: "snapshot", app: "chromium" }, { command: "launch", app: "Notes" }, { command: "scroll", ref_id: FIELD }, { command: "type", ref_id: FIELD, text: "Hello" }, { command: "type", ref_id: FIELD, text: "Hello\nthere" }, { command: "press", combo: "alt+tab" }, { command: "set-value", ref_id: FIELD, value: "a\nb" },
+      { command: "snapshot", app: "chromium" }, { command: "launch", app: "Notes" }, { command: "scroll", ref_id: FIELD }, { command: "type", ref_id: FIELD, text: "Hello" }, { command: "press", combo: "alt+tab" }, { command: "set-value", ref_id: FIELD, value: "a\nb" },
       { command: "press", combo: "cmd+c" }, { command: "press", combo: "shift+tab" }, { command: "right-click", ref_id: "@s8f3k2p9:e5" }, { command: "mouse-click", xy: "1,2", button: "right" },
       { command: "notification-action", index: 1, action: "Open" }, click("e1"), click("e3"),
     ]) expect(await kind(step), JSON.stringify(step)).toBe("computer-move");
@@ -40,7 +40,7 @@ describe("a step on a computer", () => {
   it("commits when it presses Enter, a button that sends or deletes, or one nothing names", async () => {
     const kind = onScreen(mail);
     for (const step of [
-      click("e2"), click("e4"), click("e42"), { ...click("e5"), command: "double-click" }, { command: "mouse-click", xy: "640,520" }, { command: "press", combo: "return" }, { command: "press", combo: "alt+f4" }, { command: "press", combo: "delete" }, { command: "press", combo: "#" }, { command: "notification-action", index: 1, action: "إرسال" },
+      click("e2"), click("e4"), click("e42"), { ...click("e5"), command: "double-click" }, { command: "mouse-click", xy: "640,520" }, { command: "press", combo: "return" }, { command: "press", combo: "alt+f4" }, { command: "press", combo: "delete" }, { command: "press", combo: "#" }, { command: "type", ref_id: FIELD, text: "Hello\nthere" }, { command: "notification-action", index: 1, action: "إرسال" },
       { command: "type", ref_id: FIELD, text: "Hello\n" }, { command: "drag", from: "@s8f3k2p9:e2", to: "@s8f3k2p9:e3" }, { command: "close-app", app: "Notes" }, { command: "notification-action", index: 1, action: "Reply" }, { command: "brand-new" },
     ]) expect(await kind(step), JSON.stringify(step)).toBe("computer-commit");
   });

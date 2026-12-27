@@ -1,5 +1,5 @@
 import type { ActionKind } from "../../../packages/shared/action-kinds.ts";
-import { buttonCommits, commitsByName, linkCommits } from "../../../packages/shared/commit-words.ts";
+import { buttonCommits, commitsByName, linkCommits, readableName } from "../../../packages/shared/commit-words.ts";
 import { BROWSER_TOOL_KINDS } from "../../../packages/shared/kinds-of.ts";
 import { CHECKOUT_PAGE, finishesPurchase, linkFinishesPurchase, namesPurchase } from "../../../packages/shared/purchase.ts";
 import { agentBrowserArguments } from "./agent-browser-args.ts";
@@ -10,6 +10,7 @@ import { onlyReads } from "./reading-script.ts";
 import { isEnter, isOneCharacter, keyCommits } from "../permissions/keys.ts";
 import { withoutTypedSecrets } from "../permissions/typed-passwords.ts";
 import { TypedWords } from "../permissions/typed-words.ts";
+import { recordsBody } from "../records-block.ts";
 
 type Args = Record<string, unknown>;
 interface Page { address: string; controls: ReadonlyMap<string, Control> }
@@ -51,15 +52,13 @@ function callsOf(name: string, args: Args): Call[] {
 
 function knownControl({ name, args }: Call, controls: ReadonlyMap<string, Control>): Control | null {
   const target = targetOf(name === "agent_browser_click" ? args : { selector: args.selector });
-  if (target && "words" in target) return { use: "presses", name: target.words };
   return target && "ref" in target ? controls.get(target.ref) ?? null : null;
 }
 
 function fieldIn({ selector }: Args, controls: ReadonlyMap<string, Control>): string | undefined {
   const target = targetOf({ selector });
   if (!target) return undefined;
-  if ("words" in target) return target.words;
-  return "ref" in target ? controls.get(target.ref)?.name || undefined : selectorAsWords(selector);
+  return "ref" in target ? controls.get(target.ref)?.name || undefined : target.words ?? selectorAsWords(selector);
 }
 
 const byPoint = ({ args }: Call) => { const target = targetOf(args); return target !== null && "place" in target && "x" in target.place; };
@@ -68,14 +67,19 @@ const answersDialog = ({ name, args }: Call) => name === "agent_browser_dialog" 
 
 const lastPartAsWords = (selector: unknown) => selectorAsWords(String(selector ?? "").trim().split(/[\s>]+/u).at(-1));
 
+function wordsGiven(args: Args): string | undefined {
+  const target = targetOf(args);
+  return target && "place" in target ? target.words : undefined;
+}
+
 function sortClick(call: Call, page: Page): Sorted {
   const control = call.control ?? knownControl(call, page.controls);
-  const { use = "presses", name = "", pageLanguage } = control ?? {}, button = name ? { button: name } : {};
+  const { use = "presses", name = "", pageLanguage } = control ?? {}, given = wordsGiven(call.args), label = name || given, button = label ? { button: label } : {};
   if (use === "types") return { kind: "browser-move" };
   const buys = use === "opens" ? linkFinishesPurchase(name, page.address) : use !== "ticks" && finishesPurchase(name, page.address);
-  const unnamedAtCheckout = !name && use !== "ticks" && (byPoint(call) || call.args.dialog === "accept") && CHECKOUT_PAGE.test(page.address);
-  if (buys || unnamedAtCheckout || finishesPurchase(selectorAsWords(call.args.selector), page.address)) return { kind: "buy", ...button };
-  const words = lastPartAsWords(call.args.selector);
+  const unnamedAtCheckout = !name && use !== "ticks" && (!control || control === UNREAD || byPoint(call) || call.args.dialog === "accept") && CHECKOUT_PAGE.test(page.address);
+  if (buys || unnamedAtCheckout || finishesPurchase(given ?? selectorAsWords(call.args.selector), page.address)) return { kind: "buy", ...button };
+  const words = given ?? lastPartAsWords(call.args.selector);
   const commits = {
     opens: () => !name || linkCommits(name),
     ticks: () => commitsByName(name) || commitsByName(words),
@@ -86,7 +90,7 @@ function sortClick(call: Call, page: Page): Sorted {
 
 function sortTick(call: Call, page: Page): Sorted {
   const { name = "" } = call.control ?? knownControl(call, page.controls) ?? {};
-  const chosen = Array.isArray(call.args.values) ? call.args.values.join(", ") : "", words = lastPartAsWords(call.args.selector);
+  const chosen = Array.isArray(call.args.values) ? call.args.values.join(", ") : "", words = wordsGiven({ selector: call.args.selector }) ?? lastPartAsWords(call.args.selector);
   return { kind: [name, chosen, words].some(commitsByName) ? "browser-commit" : "browser-move", button: [name || words.trim(), chosen].filter(Boolean).join(": ") };
 }
 
@@ -126,9 +130,7 @@ function sortCall(call: Call, page: Page, alone: boolean): Sorted {
 
 export function couldFinishPurchaseOnUnreadCheckout(step: BatchStepOf): boolean {
   const [call] = callsOf("agent_browser_batch", { steps: [step] }) as [Call];
-  const target = targetOf(call.args);
-  const unnamed = call.name === "agent_browser_click" && (byPoint(call) || target !== null && "ref" in target);
-  return unnamed || sortCall(call, { address: UNREAD_CHECKOUT, controls: new Map() }, true).kind === "buy";
+  return sortCall(call, { address: UNREAD_CHECKOUT, controls: new Map() }, true).kind === "buy";
 }
 
 export class BrowserPages {
@@ -204,15 +206,19 @@ const RENUMBERS_REFS: ReadonlySet<string> = new Set([...GOES_TO_ANOTHER_PAGE, "a
 async function withControlsFromThePage(calls: Call[], controls: ReadonlyMap<string, Control>, callBrowserTool: CallBrowserTool): Promise<Call[]> {
   const controlAt = async (place: ControlPlace) =>
     controlIn(resultText(await callBrowserTool("agent_browser_eval", { script: controlScript(place), timeoutMs: 3_000 }).catch(() => null)));
+  const nameNow = async (selector: unknown) =>
+    readableName(recordsBody(resultText(await callBrowserTool("agent_browser_get_text", { selector }).catch(() => null)))).slice(0, 200);
   const read: Call[] = [];
   let samePage = true, sameRefs = true;
   for (const call of calls) {
     const target = READS_ITS_CONTROL.has(call.name) ? targetOf(call.name === "agent_browser_click" ? call.args : { selector: call.args.selector }) : null;
-    const known = target && !("place" in target) ? knownControl(call, controls) : null;
+    const known = target && "ref" in target ? knownControl(call, controls) : null;
     let control: Control | null | undefined;
     if (target && "ref" in target && !sameRefs) control = UNREAD;
     else if (samePage && target && "place" in target) control = await controlAt(target.place);
-    else if (known?.use === "presses" && known.name && !buttonCommits(known.name)) control = { ...known, pageLanguage: (await controlAt({ selector: "html" }))?.pageLanguage };
+    else if (known?.use === "presses" && known.name && !buttonCommits(known.name)) control = {
+      ...known, name: samePage ? await nameNow(call.args.selector) || known.name : known.name, pageLanguage: (await controlAt({ selector: "html" }))?.pageLanguage,
+    };
     else if (calls.length === 1 && call.name === "agent_browser_press" && isOneCharacter(String(call.args.key))) control = await controlAt({ focused: true });
     read.push(control === undefined ? call : { ...call, control });
     samePage &&= !mayChangeThePage(call);

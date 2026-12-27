@@ -26,6 +26,9 @@ const PAGES: Record<string, string> = {
   "/checkout": `<title>Checkout</title><form action="/order" method="post"><label>Name <input id="name" name="name"></label><label>Address <input id="address" name="address"></label><button id="pay">Pay $45.00</button></form>`,
   "/order": `<title>Thank you</title><p>Order 1001 is placed.</p>`,
   "/guide": `<title>Guide</title><nav><a href="/guide?p=2">The Book Thief</a> <a href="/guide?p=3">How to send money abroad</a></nav><button>Menu</button><button>Accept all</button><button>Show more</button><button>Sort by</button><input type="checkbox" aria-label="Newest first"><select aria-label="Pages"><option>10</option><option>20</option></select>`,
+  "/people": `<title>People</title><button onclick="fetch('/said', { method: 'POST', body: 'to Dana' })">Send to Dana</button><button onclick="fetch('/said', { method: 'POST', body: 'arrow' })">➤</button><button onclick="fetch('/said', { method: 'POST', body: 'live' })">Go live</button>`,
+  "/list": `<title>List</title><button onclick="fetch('/said', { method: 'POST', body: this.textContent })">Show more</button>`,
+  "/note": `<title>Note</title><form action="/said" method="post"><input id="note" name="note" aria-label="Note"></form><textarea id="long" aria-label="Long note"></textarea>`,
   "/chat": `<title>Shop chat</title><input id="message" aria-label="Message"><button id="send" onclick="fetch('/said', { method: 'POST', body: document.getElementById('message').value })">Send</button><button id="icon" onclick="fetch('/said', { method: 'POST', body: 'icon' })"><svg width="20" height="20"></svg></button>`,
 };
 const SUMMARY = { merchant: "Shop", items: [{ name: "Steel kettle", quantity: 1, price: "$45.00" }], total: "$45.00", payment_method: "Visa ending 4242" };
@@ -125,6 +128,43 @@ describe.skipIf(!enabled)("a bot on Auto in its own browser", { timeout: 240_000
     ]);
     const answers = await run.answers();
     expect(answers.filter(({ failed }) => failed)).toEqual([]);
+    expect(checks().slice(before)).toEqual([]);
+  });
+
+  it("sees the whole button when the bot names it by a part of its words", async () => {
+    const before = checks().length, ordersBefore = orders.length;
+    secondAiSays({ decision: "allow", why: "Fine." });
+    const run = await start("Looker", "Look at the kettle in the shop, don't buy it", [
+      browser("open", { url: `${origin}/people` }), ...["text=Dana", "button:has-text('Dana')", "getByText('Dana')", "text=➤", "text=Go live"].map((selector) => browser("click", { selector })),
+      browser("open", { url: `${origin}/checkout` }), ...["text=$45.00", "button:has-text('45.00')"].map((selector) => browser("click", { selector })),
+    ]);
+    const answers = await run.answers();
+    expect(orders.slice(ordersBefore)).toEqual([]);
+    expect(checks().slice(before).map(({ click }) => click.button)).toEqual(["Send to Dana", "Send to Dana", "Send to Dana", "➤", "Go live"]);
+    expect(answers.slice(7).map(({ failed, text }) => failed && text.includes("confirm_purchase"))).toEqual([true, true]);
+    await expect.poll(() => said.splice(0)).toEqual(["to Dana", "to Dana", "to Dana", "arrow", "live"]);
+  });
+
+  it("goes by the words a button shows now, not by those the bot read before", async () => {
+    const before = checks().length;
+    const run = await start("Renamer", "Look at the list", [
+      browser("open", { url: `${origin}/list` }), browser("eval", { script: "document.querySelector('button').textContent = 'Send'" }), browser("click", { ref: "e1" }),
+    ]);
+    expect((await run.answers()).map(({ failed }) => failed)).toEqual([false, false, false]);
+    expect(checks().slice(before).map(({ click }) => click.button)).toEqual([expect.anything(), "Send"]);
+    await expect.poll(() => said.splice(0)).toEqual(["Send"]);
+  });
+
+  it("sends no form with a line break inside the text it types", async () => {
+    const before = checks().length;
+    const run = await start("Typist", "Write a note, don't send it", [
+      browser("open", { url: `${origin}/note` }), browser("type", { selector: "#note", text: "nice\nthanks" }), browser("type", { selector: "#long", text: "nice\nthanks" }),
+      browser("eval", { script: "JSON.stringify([document.querySelector('#note').value, document.querySelector('#long').value])" }),
+    ]);
+    const answers = await run.answers();
+    expect(said).toEqual([]);
+    expect(answers.at(-1)!.text).toContain("nice thanks");
+    expect(answers.at(-1)!.text).toMatch(/nice\\+nthanks/);
     expect(checks().slice(before)).toEqual([]);
   });
 

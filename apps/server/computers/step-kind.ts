@@ -74,7 +74,7 @@ class ScreenRead {
       const combo = String(args.combo);
       return step(isEnter(combo) && checkout ? "buy" : isEnter(combo) || keyCommits(combo) ? "computer-commit" : "computer-move", combo);
     }
-    if (does === programTool("type") && /[\r\n]$/u.test(String(args.text))) return step(checkout ? "buy" : "computer-commit", "Enter");
+    if (does === programTool("type") && /[\r\n]/u.test(String(args.text))) return step(checkout ? "buy" : "computer-commit", "Enter");
     if (does === programTool("notification-action")) return step(buttonCommits(String(args.action)) ? "computer-commit" : "computer-move", String(args.action));
     if (!PRESSES.has(does)) return step(KIND_OF_COMMAND.get(does) ?? "computer-commit");
     if (args.button === "right") return step("computer-move");

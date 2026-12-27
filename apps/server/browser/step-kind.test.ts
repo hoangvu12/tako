@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { recordsText } from "../records-block.ts";
 import { BrowserPages, type StepKind } from "./step-kind.ts";
 
 const open: Window[] = [];
@@ -15,7 +16,7 @@ function onPage(url: string, body = "", snapshot = "") {
   pages.observe("s", { content: [{ type: "text", text: snapshot }] });
   const text = (answer: unknown) => ({ content: [{ type: "text", text: String(answer) }] });
   const sort = (tool: string, args: object = {}) => pages.sort("s", `agent_browser_${tool}`, args, async (name, given) =>
-    text(name === "agent_browser_get_url" ? window.location.href : JSON.stringify(window.eval(String(given.script)))));
+    text(name === "agent_browser_get_url" ? window.location.href : name === "agent_browser_get_text" ? recordsText("the page", window.document.querySelector(`[data-ref="${String(given.selector)}"]`)?.textContent ?? "") : JSON.stringify(window.eval(String(given.script)))));
   return { window, sort, kind: async (tool: string, args: object = {}): Promise<StepKind> => (await sort(tool, args)).kind };
 }
 
@@ -57,6 +58,19 @@ describe("a step in the browser", () => {
     expect(await sort("check", { selector: "#b" })).toMatchObject({ kind: "browser-move" });
     expect(await sort("select", { selector: "#c", values: ["Public"] })).toMatchObject({ kind: "browser-commit", button: "Who can see this: Public" });
     expect(await sort("select", { selector: "#c", values: ["Only me"] })).toMatchObject({ kind: "browser-move" });
+  });
+
+  it("goes by the whole button when the bot names a part of its words", async () => {
+    const { sort } = onPage(MAIL, `<button>Send to <b>Dana</b></button><div style="cursor: pointer">Delete <span>Ada</span></div><button>➤</button>`);
+    for (const [selector, button] of [["text=Dana", "Send to Dana"], ["button:has-text('Dana')", "Send to Dana"], ["getByText('Dana')", "Send to Dana"], ["text=Ada", "Delete Ada"], ["text=➤", "➤"], ["text=Bo", "Bo"]] as const) {
+      expect(await sort("click", { selector }), selector).toMatchObject({ kind: "browser-commit", button });
+    }
+  });
+
+  it("goes by the words a button shows now", async () => {
+    const { sort } = onPage(MAIL, '<button data-ref="@e1">Send</button><button data-ref="@e2">⋮</button>', '- button "Show more" [ref=e1]\n- button "Options" [ref=e2]');
+    expect(await sort("click", { ref: "e1" })).toMatchObject({ kind: "browser-commit", button: "Send" });
+    expect(await sort("click", { ref: "e2" })).toMatchObject({ kind: "browser-move", button: "Options" });
   });
 
   it("commits for a button in a language its words don't cover, and not for a link to a page", async () => {
@@ -133,8 +147,17 @@ describe("a purchase's last step in the browser", () => {
   });
 
   it("goes by the button's id as well as by its label", async () => {
-    const { kind } = onPage(CHECKOUT, '<button id="place_order">Xong</button><button id="other">Xong</button>');
+    const { kind } = onPage(CHECKOUT, '<button id="place_order">Tiếp</button><button id="other">Tiếp</button>');
     expect([await kind("click", { selector: "#place_order" }), await kind("click", { selector: "#other" })]).toEqual(["buy", "browser-move"]);
+  });
+
+  it("is one when the bot names the button by a part of its words, or no longer knows the page it presses on", async () => {
+    const { sort } = onPage(CHECKOUT, "<button>Pay <b>$45.00</b></button><button>Details</button>");
+    for (const selector of ["text=$45.00", "button:has-text('45.00')", "getByText('45.00')", "text=Gone"]) {
+      expect(await sort("click", { selector }), selector).toMatchObject({ kind: "buy" });
+    }
+    expect(await sort("click", { selector: "text=Det" })).toMatchObject({ kind: "browser-move", button: "Details" });
+    expect(await sort("batch", { steps: [{ do: "click", selector: "text=Details" }, { do: "click", selector: "text=$45.00" }] })).toMatchObject({ kind: "buy", button: "$45.00" });
   });
 
   it("counts each purchase in one call", async () => {
