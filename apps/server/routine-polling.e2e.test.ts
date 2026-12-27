@@ -113,7 +113,11 @@ it("a script check asked for after the turn read a web page applies at once, in 
     { server: "agents", name: "trigger", input: { action: "create", when: "schedule", name: "Status watch", instructions: "Tell me when the status changes.",
       schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", command } } },
   ];
+  const folder = mkdtempSync(join(tmpdir(), "tako-polling-second-ai-")), secondAi = join(folder, "answers.json");
+  writeFileSync(secondAi, JSON.stringify({ personWords: JSON.stringify({ decision: "allow", why: "They asked for it.", rule: null }) }));
   const f = await fixture("script-after-read", {
+    FAKE_CLAUDE_VERSION: "2.1.296",
+    FAKE_CLAUDE_TEXT_ROUTES: secondAi,
     FAKE_CLAUDE_REPLIES: JSON.stringify(["Your status watch is on."]),
     FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([calls]),
   });
@@ -129,6 +133,7 @@ it("a script check asked for after the turn read a web page applies at once, in 
     expect(routine.probe.access).not.toBe("full");
   } finally {
     await f.close();
+    await removeTempDir(folder);
   }
 }, 120_000);
 

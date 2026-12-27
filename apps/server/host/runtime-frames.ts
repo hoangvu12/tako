@@ -22,7 +22,7 @@ export function createRuntimeFrames() {
       if (event.type === "item.started") return { ...event, input: undefined, summary: undefined, step: undefined };
       if (event.type === "item.completed" && event.itemType === "tool") return { ...event, output: undefined };
       // Exact executable input is internal; the bus's persistence redactor does not scrub the live event.
-      if (event.type === "request.opened") return { ...event, command: undefined, commandLine: undefined, reads: undefined };
+      if (event.type === "request.opened") return { ...event, command: undefined, commandLine: undefined, reads: undefined, input: undefined };
       return event;
     },
     forget(threadId: string): void {

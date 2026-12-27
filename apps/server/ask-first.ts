@@ -9,7 +9,7 @@ import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 
 export type AskFirstAnswer = "allow" | "deny";
-export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "always-allowed";
+export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "always-allowed" | "allowed-by-second-ai";
 export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 
 export interface AskFirstBus {
@@ -22,14 +22,17 @@ export interface AskFirstRequest {
   kind: ActionKind;
   subject: string;
   change: string;
+  input?: unknown;
+  identity?: string;
   evenWithFullAccess?: true;
+  onlyThePerson?: true;
   allowKey?: string;
   oncePerScript?: string;
   requestId?: string;
   settingsChange?: SettingsChange;
 }
 
-export type AskFirstCardRequest = AskFirstRequest & { script?: ScriptWords };
+export type AskFirstCardRequest = Omit<AskFirstRequest, "input" | "identity"> & { script?: ScriptWords; held?: string; send?: { key: string } };
 
 interface Pending {
   threadId: string;
@@ -43,7 +46,7 @@ const pending = new Map<string, Pending>();
 
 function settle(entry: Pending, answer: AskFirstAnswer, source: "user" | "system"): void {
   const card = entry.store.messagesFor(entry.threadId).find((message) => message.id === entry.messageId)?.card;
-  if (card && !card.answered) entry.store.patchMessage(entry.threadId, entry.messageId, { card: { ...card, answered: answer, dismissed: source !== "user" } });
+  if (card && !card.answered) entry.store.patchMessage(entry.threadId, entry.messageId, { card: { ...card, answered: answer, dismissed: source !== "user", ...(card.send && answer === "deny" && source === "user" ? { send: { ...card.send, declined: true as const } } : {}) } });
   const task = entry.store.projectBotForTask(entry.botId, entry.threadId);
   if (turnWaitedOnPerson(task)) entry.store.setTaskActivity(task.id, entry.threadId, "working");
 }
@@ -57,11 +60,12 @@ export function askFirst(
 ): Promise<AskFirstAnswer> {
   const { store } = bus;
   const requestId = ask.requestId ?? newId();
+  if (ended.aborted) return Promise.resolve("deny");
   return new Promise<AskFirstAnswer>((resolve) => {
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
+      card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}), ...(ask.held ? { held: ask.held } : {}), ...(ask.send ? { send: ask.send } : {}) },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
     pending.set(requestId, entry);

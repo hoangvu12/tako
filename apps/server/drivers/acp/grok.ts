@@ -481,13 +481,12 @@ const support: AcpSupport = {
   resolveTurnModel: (model, env) => (model ? ensureGrokInjectSlug(model, env) : model),
 
   // --permission-mode is global; -m and --reasoning-effort only apply between `agent` and `stdio`
-  // (Grok 1.0.6; -m first is taken as a TUI option and ignored). Auto selects Grok's native
-  // classifier, never bypassPermissions. xai-org/grok-build@37949780 crates/codegen/xai-grok-pager-bin/src/main.rs:1259-1273.
+  // (Grok 1.0.6; -m first is taken as a TUI option and ignored). xai-org/grok-build@37949780 crates/codegen/xai-grok-pager-bin/src/main.rs:1259-1273.
   spawnArgs: (config, turn) => [
     "--permission-mode",
     config.fullAuto
       ? "bypassPermissions"
-      : turn.approvalMode === "auto" ? "auto" : turn.approvalMode === "edits" ? "acceptEdits" : "default",
+      : turn.approvalMode === "edits" ? "acceptEdits" : "default",
     "agent",
     ...(turn.toolScope !== undefined ? ["--no-leader"] : []),
     ...(turn.model ? ["-m", turn.model] : []),

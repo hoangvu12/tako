@@ -165,6 +165,17 @@ export class PurchaseGate {
     return CHECKOUT_PAGE.test(this.#page(session).address);
   }
 
+  buttonFinishesPurchase(session: string, name: string, args: unknown): boolean {
+    const { refs } = this.#page(session);
+    return callsCheckedUpFront(name, record(args)).some(([tool, given]) => finishes({ address: "", refs }, tool, { ...given, ...(HIT in given ? { [HIT]: null } : {}) }));
+  }
+
+  pressing(session: string, name: string, args: unknown): { page: string; button?: string } {
+    const { address, refs } = this.#page(session), target = targetOf(agentBrowserArguments(name, record(args))), ref = REF.exec(target)?.[1];
+    const button = (ref ? refs.get(ref) : selectorWords(target))?.trim();
+    return { page: address.trim(), ...(button ? { button } : {}) };
+  }
+
   finishesOnlyAtCheckout(session: string, name: string, args: unknown): boolean {
     const { refs } = this.#page(session);
     return callsCheckedUpFront(name, record(args)).some((call) => finishes({ ...UNREAD_CHECKOUT, refs }, ...call) && !finishes({ address: "", refs }, ...call));

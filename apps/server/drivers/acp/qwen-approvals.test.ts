@@ -8,7 +8,7 @@ describe("qwenApprovalArgs", () => {
     expect(qwenApprovalArgs(false, "ask")).toEqual([]);
     expect(qwenApprovalArgs(false, undefined)).toEqual([]);
     expect(qwenApprovalArgs(false, "edits")).toEqual(["--approval-mode", "auto-edit"]);
-    expect(qwenApprovalArgs(false, "auto")).toEqual(["--approval-mode", "auto"]);
+    expect(qwenApprovalArgs(false, "auto")).toEqual(["--approval-mode", "default"]);
     expect(qwenApprovalArgs(true, "full")).toEqual(["--yolo"]);
     expect(qwenApprovalArgs(true, "ask")).toEqual(["--yolo"]);
     expect(qwenApprovalArgs(true, undefined)).toEqual(["--yolo"]);

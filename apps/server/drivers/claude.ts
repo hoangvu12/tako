@@ -672,9 +672,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       sessionId: string | null;
       /** `init` arrived; before it the CLI took nothing, so a resume retry is safe */
       sawInit: boolean;
-      /** the mode `init` reports: the CLI accepts `--permission-mode auto` for any model but runs
-       * "default" silently where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it) */
-      nativePermissionMode: string | null;
       echoesWhatItRead: boolean;
       shells: ClaudeShellTasks;
       commands: ReturnType<typeof claudeCommands>;
@@ -830,9 +827,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       const permissionMode = turn.approvalMode === undefined
         ? config.permissionMode
-        : turn.approvalMode === "full" ? "bypassPermissions"
-          : turn.approvalMode === "auto" ? "auto"
-            : turn.approvalMode === "edits" ? "acceptEdits" : "default";
+        : turn.approvalMode === "full" ? "bypassPermissions" : turn.approvalMode === "edits" ? "acceptEdits" : "default";
       const promptMsg = turn.compact ? claudeUserMessage(compactPrompt(turn.compact.focus), undefined) : claudeUserMessage(turn.text, turn.images);
       const turnId = logicalTurnId ?? newId();
       const retryAbort = new AbortController();
@@ -1099,11 +1094,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           timeoutMs: () => sessions.get(threadId)?.turn?.input.approvalWaitMs,
           onAsk: (ask) => {
             const eventTurnId = sessions.get(threadId)?.turn?.turnId ?? turnId;
-            const nativeMode = sessions.get(threadId)?.nativePermissionMode ?? null;
-            const nativeReview =
-              permissionMode === "auto" && nativeMode !== null
-                ? nativeMode === "auto" ? "active" : "inactive"
-                : undefined;
             const questions = askQuestions(ask);
             emit({
               ...base(threadId, eventTurnId),
@@ -1116,7 +1106,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               ...(ask.kind === "permission" && ask.tool.startsWith("mcp__") ? { callFacts: toolCallFacts(ask.input) } : {}),
               ...(ask.kind === "permission" && outboundSendKey(ask.tool, ask.input) ? { sendKey: outboundSendKey(ask.tool, ask.input) } : {}),
               requiresExplicitApproval: ask.kind === "permission" && ask.tool === "Bash" && ask.input.dangerouslyDisableSandbox === true || undefined,
-              nativeReview,
+              ...(ask.kind === "permission" ? { input: ask.input } : {}),
               allowSession: ask.kind === "permission" ? true : undefined,
               questions: questions ?? undefined,
               choices: questions ? questionChoices(questions) : parseChoices(ask.input.choices),
@@ -1199,7 +1189,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         ...(effortControl ? { effort: null } : {}),
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
-        nativePermissionMode: null,
         echoesWhatItRead: false,
         shells: claudeShellTasks(movesCommandsToBackground ? (toolUseId) => {
           const request = { type: "control_request", request_id: randomUUID(), request: { subtype: "background_tasks", tool_use_id: toolUseId } };
@@ -1346,7 +1335,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: TEAM_TOOLS_FAILED });
               }
               if (session.turn) session.turn.awaitingInit = false;
-              session.nativePermissionMode = typeof o.permissionMode === "string" ? o.permissionMode : null;
               if (typeof o.session_id === "string" && o.session_id !== session.sessionId) [session.sessionId, session.volatile] = [o.session_id, null];
               const held = session.turn;
               if (held?.continuationGrace) {

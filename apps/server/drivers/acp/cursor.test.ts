@@ -281,7 +281,7 @@ describe("CursorAgentDriver", () => {
       for (const approvalMode of ["auto", "ask"] as const) {
         const { turnId } = await instance.adapter.sendTurn({ threadId: "t-cursor", text: "continue", approvalMode, resumeCursor: "fake-acp-session" });
         await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
-        expect(JSON.parse(readFileSync(dump, "utf8")).argv).toEqual(approvalMode === "auto" ? ["--auto-review", "acp"] : ["acp"]);
+        expect(JSON.parse(readFileSync(dump, "utf8")).argv).toEqual(["acp"]);
       }
     } finally {
       recorder.stop();

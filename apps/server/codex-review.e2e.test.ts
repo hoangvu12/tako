@@ -84,7 +84,7 @@ it("persists one visible review timeout while reply completes", async () => {
   expect(notices[0].tool.name).toContain("Retry stays Auto");
   expect(bot.messages.some((message: any) => message.kind === "text" && message.text === "done from fake codex")).toBe(true);
   const nativeTurn = () => JSON.parse(readFileSync(join(home, "codex-dump.json"), "utf8")).calls.find((call: any) => call.method === "turn/start");
-  expect(nativeTurn().params.approvalsReviewer).toBe("auto_review");
+  expect(nativeTurn().params.approvalsReviewer).toBe("user");
   await waitForExit(child, { signal: "SIGTERM" });
   await start();
   expect((await read()).messages.filter((message: any) => message.tool?.name?.startsWith("error: Codex automatic review"))).toHaveLength(1);

@@ -1,7 +1,7 @@
 // Nothing here decides whether an action is safe: each level is the provider's own permission mode passed through, and a
 // request reaching this process is one the provider left for a person. The app's own grants are Full access, the person's
-// exact saved commands and remembered MCP read tools, Approve for me's web search, app tools that only read, and a bot's plain reads of its own files
-// at every level (own-file-reads.ts). A bot's question always reaches a human.
+// exact saved commands and remembered MCP read tools, app tools that only read, and a bot's plain reads of its own files
+// at every level (own-file-reads.ts); on Auto the rest goes to permissions/decide.ts. A bot's question always reaches a human.
 
 import { supportsApprovalMode, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { autoApprovalChip } from "../../packages/shared/auto-approval.ts";
@@ -61,9 +61,6 @@ export function delegatedApprovalMode(input: {
 // no answer ("The user did not answer the questions."), so no mode may answer one.
 const ASKS_A_PERSON = new Set(["askuserquestion", "ask_user"]);
 
-// Approve for me allows these names and nothing wider: a page fetch and every other tool stay a prompt.
-const WEB_SEARCH = new Set(["websearch", "web_search", "web-search", "search_web"]);
-
 function bareToolName(tool: string): string {
   return tool.replace(/^mcp__[^_]+__/, "").toLowerCase();
 }
@@ -72,7 +69,7 @@ export type AutoVerdictSource =
   | "full-access"
   | "command-allowlist"
   | "tool-allowlist"
-  | "web-search"
+  | "second-ai"
   | "own-files"
   | "read-only"
   | "native-approval"
@@ -90,8 +87,9 @@ export function autoVerdict(
   mode: ApprovalMode,
   tool: string,
   context?: {
-    /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
+    /** The provider asks to widen its sandbox rather than perform one action; no remembered grant answers it. */
     requiresExplicitApproval?: boolean;
+    serverAsksPerson?: boolean;
     needsCardAfterDecline?: boolean;
     /** Exact bot/provider/folder/command match against the person's saved rules. */
     commandAllowed?: boolean;
@@ -109,16 +107,15 @@ export function autoVerdict(
   if (context?.needsCardAfterDecline) return { approve: null, source: "outbound-guard" };
   // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
   if (mode === "full") return { approve: autoApprovalChip(tool, "full access"), source: "full-access" };
-  if (context?.requiresExplicitApproval) return { approve: null, source: "explicit-approval-block" };
+  if (context?.serverAsksPerson) return { approve: null, source: "explicit-approval-block" };
+  if (context?.requiresExplicitApproval) return { approve: null, source: mode === "auto" ? "second-ai" : "explicit-approval-block" };
   if (isOutboundTool(tool)) return { approve: null, source: "outbound-guard" };
   if (context?.commandAllowed) return { approve: autoApprovalChip(tool, "saved command"), source: "command-allowlist" };
   if (context?.toolAllowed) return { approve: autoApprovalChip(tool, "always allowed"), source: "tool-allowlist" };
   if (context?.ownFilesRead) return { approve: autoApprovalChip(tool, "its own files"), source: "own-files" };
   if (context?.readOnly && mode !== "custom") return { approve: autoApprovalChip(tool, "reads only"), source: "read-only" };
-  if (mode === "auto" && WEB_SEARCH.has(bareToolName(tool))) {
-    return { approve: autoApprovalChip(tool, "web search"), source: "web-search" };
-  }
-  if (mode === "auto" || mode === "custom") return { approve: null, source: "native-approval" };
+  if (mode === "auto") return { approve: null, source: "second-ai" };
+  if (mode === "custom") return { approve: null, source: "native-approval" };
   return { approve: null, source: "no-grant" };
 }
 
@@ -128,7 +125,8 @@ export function undeliveredApprovalTool(
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnRow("could not deliver approval to the provider; retry the task after reconnecting.");
   const grant = source === "command-allowlist" ? "the saved command permission"
-    : source === "tool-allowlist" ? "the saved tool permission" : "“Just do it”";
+    : source === "tool-allowlist" ? "the saved tool permission"
+      : source === "second-ai" ? "the second AI’s yes" : "“Just do it”";
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 

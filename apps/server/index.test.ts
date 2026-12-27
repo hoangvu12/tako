@@ -723,8 +723,6 @@ beforeAll(async () => {
       FAKE_CLAUDE_TEXT_DUMP: oneShotTextDump,
       FAKE_CLAUDE_SETUP_FILE: setupAnswersFile,
       FAKE_CLAUDE_SETUP_DUMP: setupAnswersDump,
-      // the real CLI runs Manual for these even when asked for auto
-      FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS: "claude-haiku-4-5",
       TAKO_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
       BOX_TOKEN: "must-not-reach-a-probe",
     },
@@ -4195,7 +4193,7 @@ describe("harness HTTP API", () => {
         expect(team.body.bot.alwaysAllow, mode).toEqual(mode === "full" ? [] : ["Read"]);
         const saved = (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id);
         expect(levels(saved), mode).toEqual([mode, mode, mode]);
-        if (mode === "auto") expect(await permissionModeOf(bot.id, opened[0]!)).toBe("auto");
+        if (mode === "edits") expect(await permissionModeOf(bot.id, opened[0]!)).toBe("acceptEdits");
       }
       expect(await permissionModeOf(bot.id, opened[1]!)).toBe("bypassPermissions");
     } finally {
@@ -5261,8 +5259,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("cards asks when Claude's reviewer never started and remembers an exact configured MCP read", async () => {
-    // Haiku 4.5: the CLI takes `auto` but runs Manual and asks about everything.
+  it("on Auto cards what the second AI couldn't check and remembers an exact configured MCP read", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Quill" })).body.bot;
     const conns: Socket[] = [];
     try {
@@ -5308,27 +5305,20 @@ describe("harness HTTP API", () => {
       const messages = async (): Promise<Msg[]> =>
         (await api("GET", "/api/bots?messages=40")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id).messages;
 
-      const first = raise("ask-wc", "wc -l notes.md");
-      const card = await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "wc -l notes.md")?.card).toBeTruthy()
-        .then(async () => (await messages()).find((m) => m.card?.subtitle === "wc -l notes.md")!.card!);
+      const first = raise("ask-sort", "sort -o notes.md notes.md");
+      const card = await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "sort -o notes.md notes.md")?.card).toBeTruthy()
+        .then(async () => (await messages()).find((m) => m.card?.subtitle === "sort -o notes.md notes.md")!.card!);
       expect(card.title).toBe("Approval needed");
-      expect(card.heldCode).toBe("approval.held.native");
+      expect(card.held).toBe("The second AI couldn't check this, so it asks you.");
       expect(card.allowKey).toBeUndefined();
       expect(card.allowSession).toBe(true);
       expect((await messages()).some((m) => m.tool?.name.startsWith("auto-approved"))).toBe(false);
-      await expect.poll(async () => (await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer is not available")).length).toBe(1);
-      const notices = (await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer is not available"));
-      expect(notices).toHaveLength(1);
-      expect(notices[0].tool!.name).toContain("claude-haiku-4-5");
-      expect(notices[0].tool!.name).toContain("asks before each action");
-
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: card.requestId, behavior: "allow", always: true })).status).toBe(200);
       await expect(first).resolves.toMatchObject({ behavior: "allow", always: true });
 
-      const second = raise("ask-ls", "ls memory");
-      await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "ls memory")?.card?.title).toBe("Approval needed");
-      expect((await messages()).filter((m) => m.tool?.name.startsWith("Decide for me: Claude's automatic reviewer"))).toHaveLength(1);
-      const secondCard = (await messages()).find((m) => m.card?.subtitle === "ls memory")!.card!;
+      const second = raise("ask-mkdir", "mkdir memory");
+      await expect.poll(async () => (await messages()).find((m) => m.card?.subtitle === "mkdir memory")?.card?.title).toBe("Approval needed");
+      const secondCard = (await messages()).find((m) => m.card?.subtitle === "mkdir memory")!.card!;
       expect((await api("POST", `/api/bots/${bot.id}/respond`, { requestId: secondCard.requestId, behavior: "allow" })).status).toBe(200);
       const plain = await second;
       expect(plain).toMatchObject({ behavior: "allow" });

@@ -1011,8 +1011,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(antigravityPermissionMode("full", cliModes)).toBe("default");
     expect(antigravityPermissionMode("edits", cliModes)).toBe("accept-edits");
     expect(antigravityPermissionMode("edits", ["default", "plan"])).toBe("default");
-    expect(antigravityPermissionMode("auto", cliModes)).toBe("auto");
-    expect(antigravityPermissionMode("auto", ["default", "plan"])).toBe("default");
+    expect(antigravityPermissionMode("auto", cliModes)).toBe("default");
     expect(antigravityPermissionMode("ask", cliModes)).toBe("default");
   });
 
@@ -1078,7 +1077,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(dumpState.env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash");
     const calls = JSON.parse(readFileSync(`${dump}.config.json`, "utf8"));
     expect(calls).toEqual([
-      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "edits" ? "accept-edits" : approvalMode === "auto" ? "auto" : "default" } },
+      { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "mode", value: approvalMode === "edits" ? "accept-edits" : "default" } },
       { method: "session/set_config_option", params: { sessionId: "fake-acp-session", configId: "thinking_level", value: "high" } },
     ]);
     const mcp = JSON.parse(readFileSync(`${dump}.mcp.json`, "utf8"));
@@ -1131,7 +1130,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(JSON.parse(readFileSync(dump, "utf8")).env.AGY_ACP_DEFAULT_MODEL).toBe("gemini-3.8-flash-high");
     expect(JSON.parse(readFileSync(`${dump}.config.json`, "utf8")).map((call: any) => [call.params.configId, call.params.value])).toEqual([
       ["mode", "default"],
-      ["mode", "auto"],
+      ["mode", "default"],
       ["model", "gemini-3.8-flash-low"],
       ["mode", "accept-edits"],
     ]);
@@ -1580,8 +1579,8 @@ describe("Antigravity driver over shared ACP", () => {
     const promptModes = () => readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n")
       .map((line) => JSON.parse(line).mode as string);
     const sequence = [
-      ["auto", "auto"], ["auto", "auto"], ["ask", "default"], ["full", "default"],
-      ["ask", "default"], ["auto", "auto"], ["edits", "accept-edits"], ["ask", "default"],
+      ["auto", "default"], ["auto", "default"], ["ask", "default"], ["full", "default"],
+      ["ask", "default"], ["auto", "default"], ["edits", "accept-edits"], ["ask", "default"],
     ] as const;
     for (const [index, [approvalMode, native]] of sequence.entries()) {
       const { turnId } = await instance.adapter.sendTurn({
@@ -1619,7 +1618,7 @@ describe("Antigravity driver over shared ACP", () => {
         environment: {
           FAKE_ACP_AUTH_METHOD: "oauth-personal",
           FAKE_ACP_MODELS: "gemini-3.8-flash-high",
-          FAKE_ACP_MODES: "default,auto",
+          FAKE_ACP_MODES: "default,accept-edits",
           FAKE_ACP_DUMP: dump,
           FAKE_ACP_LAUNCH_COUNT_FILE: launches,
           FAKE_ACP_MODE_ACK_FILE: modeAck,
@@ -1633,7 +1632,7 @@ describe("Antigravity driver over shared ACP", () => {
       const promptModes = () => existsSync(`${dump}.prompts.jsonl`)
         ? readFileSync(`${dump}.prompts.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line).mode as string)
         : [];
-      const turn = (approvalMode: "auto" | "ask", index: number, startupRecovery = false) => instance!.adapter.sendTurn({
+      const turn = (approvalMode: "edits" | "ask", index: number, startupRecovery = false) => instance!.adapter.sendTurn({
         threadId: "thread-unconfirmed-downgrade",
         text: `turn ${index}`,
         approvalMode,
@@ -1642,27 +1641,27 @@ describe("Antigravity driver over shared ACP", () => {
         ...(index ? { resumeCursor: "fake-acp-session" } : {}),
         ...(startupRecovery ? { startupRecovery } : {}),
       });
-      const run = async (approvalMode: "auto" | "ask", index: number) => {
+      const run = async (approvalMode: "edits" | "ask", index: number) => {
         const { turnId } = await turn(approvalMode, index);
         return recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       };
-      expect(await run("auto", 0)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["auto"]);
+      expect(await run("edits", 0)).toMatchObject({ ok: true });
+      expect(promptModes()).toEqual(["accept-edits"]);
       // The owner switches to Ask; the runtime does not confirm the switch.
       writeFileSync(modeAck, answer);
       expect(await run("ask", 1)).toMatchObject({ ok: false });
-      expect(promptModes()).toEqual(["auto"]);
+      expect(promptModes()).toEqual(["accept-edits"]);
       writeFileSync(modeAck, "");
       expect(await run("ask", 2)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["auto", "default"]);
+      expect(promptModes()).toEqual(["accept-edits", "default"]);
       expect(Number(readFileSync(launches, "utf8"))).toBe(2);
-      expect(await run("auto", 3)).toMatchObject({ ok: true });
+      expect(await run("edits", 3)).toMatchObject({ ok: true });
       writeFileSync(modeAck, answer);
       await expect(turn("ask", 4, true)).rejects.toBeInstanceOf(TurnNotStartedError);
-      expect(promptModes()).toEqual(["auto", "default", "auto"]);
+      expect(promptModes()).toEqual(["accept-edits", "default", "accept-edits"]);
       writeFileSync(modeAck, "");
       expect(await run("ask", 5)).toMatchObject({ ok: true });
-      expect(promptModes()).toEqual(["auto", "default", "auto", "default"]);
+      expect(promptModes()).toEqual(["accept-edits", "default", "accept-edits", "default"]);
       expect(Number(readFileSync(launches, "utf8"))).toBe(3);
     },
   );
@@ -1763,7 +1762,7 @@ describe("Antigravity driver over shared ACP", () => {
       config: { cli: fake.executable, fullAuto: false },
     });
     recorder = recordEvents(instance.adapter);
-    for (const [approvalMode, expected] of [["full", "default"], ["edits", "default"], ["auto", "auto"], ["ask", "default"]] as const) {
+    for (const [approvalMode, expected] of [["full", "default"], ["edits", "default"], ["auto", "default"], ["ask", "default"]] as const) {
       const { turnId } = await instance.adapter.sendTurn({
         threadId: "thread-cli15-modes",
         text: `turn ${approvalMode}`,

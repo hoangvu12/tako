@@ -62,7 +62,6 @@ const HARNESS_ANSWERS_MODE = "default";
 
 export function antigravityPermissionMode(approvalMode: ApprovalMode | undefined, offeredModes: readonly string[]): string {
   if (approvalMode === "edits" && offeredModes.includes("accept-edits")) return "accept-edits";
-  if (approvalMode === "auto" && offeredModes.includes("auto")) return "auto";
   return HARNESS_ANSWERS_MODE;
 }
 

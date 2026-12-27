@@ -38,6 +38,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   browserLoops: ReturnType<typeof createBrowserLoops>;
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
+  stopped(turn: Turn, call: { name: string; args: Record<string, unknown> }, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
   computerCallGate(turn: Turn, signal: AbortSignal): Promise<ControlState>;
@@ -58,7 +59,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, stopped, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -172,6 +173,11 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       const control = await computerCallGate(internalCapability, signal);
       requireActive(internalCapability);
       if (control.held) return { isError: true, content: [{ type: "text", text: controlRefusal(control) }], endsScript: true };
+    }
+    if (body.method === "tools/call") {
+      const refusal = await stopped(internalCapability, { name, args: frame.params?.arguments ?? {} }, signal);
+      requireActive(internalCapability);
+      if (refusal) return refused(refusal);
     }
     const result = computer ? await onDevice(internalCapability, computer, name, args, signal) : await atHome(internalCapability, bot, { method: body.method, params: body.params }, signal);
     requireActive(internalCapability);

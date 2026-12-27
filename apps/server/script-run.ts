@@ -53,7 +53,11 @@ export class ScriptRun {
     }
   }
 
-  async ask(request: AskFirstRequest, showCard: (card: AskFirstCardRequest) => Promise<AskFirstOutcome>): Promise<AskFirstOutcome> {
+  hasAnswerFor(key: string | undefined): boolean {
+    return key !== undefined && this.answers.has(key);
+  }
+
+  async ask(request: AskFirstCardRequest & Pick<AskFirstRequest, "oncePerScript">, showCard: (card: AskFirstCardRequest) => Promise<AskFirstOutcome>): Promise<AskFirstOutcome> {
     const key = request.oncePerScript;
     return this.askOnce(key, () => showCard(key === undefined ? request : { ...request, change: this.changeForScript(request), script: { ...this.words, first: request.change } }), (answer) => answer === "deny");
   }
@@ -67,7 +71,7 @@ export class ScriptRun {
     return answer;
   }
 
-  private changeForScript({ tool, subject, change }: AskFirstRequest): string {
+  private changeForScript({ tool, subject, change }: AskFirstCardRequest): string {
     return tool === RUN_COMMAND_TOOL
       ? `${change}\n\n${this.botName}'s script may run more commands on ${subject}: your answer counts for all of them. The script:\n${this.words.code}`
       : `${change}\n${mayRepeat(this.botName)}`;

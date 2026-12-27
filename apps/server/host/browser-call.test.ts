@@ -31,6 +31,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
+    stopped: async () => null,
     device: () => null,
     whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,

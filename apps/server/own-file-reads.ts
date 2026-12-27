@@ -2,8 +2,8 @@
 // revision, its memory and its conversation folders are its own, and an unattended run that waits for an approval to
 // read them only stalls. Only plain reads count: one of the reading commands below made of plain words alone, or a read
 // tool's own paths, with every path inside the bot's own folders once every link is followed.
-import { realpathSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { isInside } from "./sentinel/paths.ts";
 
@@ -96,6 +96,32 @@ export function ownReadRoots(dataDir: string, botId: string): string[] {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(botId)) return [];
   return [join(dataDir, "workspaces", botId), join(dataDir, "task-workspaces", botId), join(dataDir, "bots", botId, "SOUL.md")]
     .flatMap((root) => real(root) ?? []);
+}
+
+function changedPaths(input: unknown): string[] {
+  if (!input || typeof input !== "object") return [];
+  const { file_path, filePath, notebook_path, path, locations, changes } = input as Record<string, unknown>;
+  return [file_path, filePath, notebook_path, path, ...[locations, changes].flatMap((list) => Array.isArray(list) ? list.map((one) => (one as { path?: unknown } | null)?.path) : [])]
+    .filter((named): named is string => typeof named === "string");
+}
+
+function realWhereNew(path: string): string | null {
+  const parent = dirname(path);
+  try {
+    if (lstatSync(path, { throwIfNoEntry: false })) return real(path);
+  } catch {
+    return null;
+  }
+  const above = parent === path ? null : realWhereNew(parent);
+  return above && join(above, basename(path));
+}
+
+export function changesOwnChatFile(dataDir: string, botId: string, threadId: string, input: unknown): boolean {
+  const paths = changedPaths(input), own = real(join(dataDir, "task-workspaces", botId, threadId));
+  return own !== null && paths.length > 0 && paths.every((path) => {
+    const full = isAbsolute(path) ? realWhereNew(resolve(path)) : null;
+    return full !== null && isInside(full, own);
+  });
 }
 
 /** Every path exists and is inside one of `roots` once its links are followed. */

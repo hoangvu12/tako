@@ -52,8 +52,6 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
     expect((await cli("wait", "--bot", chief.id, "--task", chief.activeTaskId, "--timeout", "25")).status).toBe("settled");
     const adaTurn = turnOf(ada.id);
     const beaTurn = turnOf(bea.id);
-    expect(adaTurn.permissionMode).toBe("auto");
-    expect(beaTurn.permissionMode, "the second hop runs at the Chief's level too").toBe("auto");
     expect(await unanswered(adaTurn.threadId)).toHaveLength(0);
     expect(await unanswered(beaTurn.threadId)).toHaveLength(0);
     const current = await bots();

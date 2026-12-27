@@ -40,6 +40,8 @@ type OwnServer = Pick<OwnMcpServerRow, "name" | "source"> & { on: boolean };
  * register this endpoint. */
 export interface InternalMcpDeps {
   readBody(): Promise<Record<string, unknown>>;
+  withSecrets(body: Record<string, unknown>): Promise<Record<string, unknown>> | Record<string, unknown>;
+  step(body: Record<string, unknown>): Promise<{ refused: string | null } | null>;
   sender: { id: string; name: string; mcpServers?: string[] };
   threadId: string;
   fullAccess(): boolean;
@@ -64,8 +66,9 @@ export interface InternalMcpDeps {
   requestSignIn(name: string, server: StoredRemoteMcpServer): { posted: true } | { status: number; error: string };
 }
 
-type Deps = Omit<InternalMcpDeps, "readBody">;
-type Ctx = Deps & { approved?: true };
+type Deps = Omit<InternalMcpDeps, "readBody" | "withSecrets" | "step">;
+type Ctx = Deps & { approved?: true; allowed?: true };
+const DECIDED: ReadonlySet<unknown> = new Set<McpAction>(["add", "update", "enable", "remove", "restart", "sign_out"]);
 
 type Outcome = { status: number; text: string; dropped?: string[] } | { status: number; error: string; busy?: true };
 export type McpCall = { action: McpAction; name?: string };
@@ -77,7 +80,7 @@ export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
     const disconnect = () => { if (!res.writableEnded) controller.abort(); };
     res.once("close", disconnect);
     try {
-      const outcome = method === "GET" ? list(deps) : await act(deps, await deps.readBody(), controller.signal);
+      const outcome = method === "GET" ? list(deps) : await change(deps, controller.signal);
       if ("error" in outcome) return json(res, outcome.status, { error: outcome.error });
       return json(res, outcome.status, { text: outcome.text, ...(outcome.dropped?.length ? { dropped: outcome.dropped } : {}) });
     } finally {
@@ -125,6 +128,14 @@ export function showMcpActivity(
   }
 }
 
+async function change(deps: InternalMcpDeps, signal: AbortSignal): Promise<Outcome> {
+  const asked = await deps.readBody();
+  const decided = DECIDED.has(asked.action) ? await deps.step(asked) : null;
+  if (decided?.refused) return { status: 403, error: decided.refused };
+  const body = await deps.withSecrets(asked);
+  return act(decided ? { ...deps, allowed: true, fullAccess: () => true, decide: () => {} } : deps, body, signal);
+}
+
 async function act(deps: Ctx, body: unknown, signal: AbortSignal): Promise<Outcome> {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { status: 400, error: "request body must be a JSON object" };
   const { action, name, for: audience, reason, ...rest } = body as Record<string, unknown>;
@@ -164,7 +175,7 @@ async function act(deps: Ctx, body: unknown, signal: AbortSignal): Promise<Outco
   // A deliberate exception to apps/server/direct-apply.ts, which applies a bot's change at every level with Undo: turning an
   // MCP server on runs a command on the person's computer or sends their data to a new service, the kind of action the
   // approval mode governs for shell commands. Turning one off or signing out only lowers what bots can do.
-  if (!deps.fullAccess() || (action === "enable" && !onForSender(deps, name) && !deps.approved)) return propose(deps, action as McpCardAction, name, server, fields, why);
+  if (!deps.fullAccess() || (action === "enable" && !onForSender(deps, name) && !deps.approved && !deps.allowed)) return propose(deps, action as McpCardAction, name, server, fields, why);
   if (action === "update") return update(deps, name, server, fields, signal);
   if (action === "enable") return enable(deps, name, server, signal);
   return remove(deps, name);
@@ -394,7 +405,7 @@ function propose(deps: Deps, action: McpCardAction, name: string, server: Stored
 function enableOwnServer(deps: Ctx, action: McpAction, { name, source, on }: OwnServer, why: string): Outcome {
   if (action !== "enable") return { status: 400, error: `${name} is in the settings of one of the person's own AI apps: you can only ask for it to be turned on for you (enable). They change it in that app.` };
   if (on) return { status: 200, text: `${name} is already on.` };
-  if (!deps.approved) {
+  if (!deps.approved && !deps.allowed) {
     const lines = [serverLine(deps.language(), "server.mcp.card.fromApp", { app: SETUP_APP_NAMES[source] }), scopeLine(deps), ...whyLine(deps, why)];
     return ask(deps, { action: "enable", name, subtitle: lines.join("\n"), targetHash: createHash("sha256").update(name).digest("hex") });
   }

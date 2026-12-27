@@ -10,6 +10,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { createHash } from "node:crypto";
 
 import { PROVIDER_CREDENTIAL_ENV, stripControlPlaneEnv, WORKSPACE_CREDENTIAL_ENV } from "../../config.ts";
+import { isOwnTool } from "../../permissions/own-tool.ts";
 import { openStartupModelCatalog } from "../../startup-model-catalog.ts";
 import { acpModelCatalog } from "./model-catalog.ts";
 import { DeviceAuthController, type DeviceSignIn } from "../device-auth.ts";
@@ -811,7 +812,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             requestType: isQuestion ? "question" : "permission",
             tool,
             summary,
-            ...(!isQuestion && sendKey ? { sendKey } : {}),
+            ...(isQuestion ? {} : { input: kind === "edit" ? { ...toolCall.rawInput, locations: toolCall.locations, changes: toolCall.content } : toolCall.rawInput ?? toolCall.content ?? toolCall.title, ...(sendKey ? { sendKey } : {}), ...(kind !== "execute" && isOwnTool(String(toolCall.title ?? "")) ? { ownServer: true as const } : {}) }),
             ...acpShellRequest(isShellCommand, isQuestion ? undefined : toolCall.rawInput, commandCwd), ...(!isQuestion && acpReadPaths(toolCall) ? { reads: acpReadPaths(toolCall) } : {}),
             requiresExplicitApproval: isShellCommand && (
               toolCall.rawInput?.dangerouslyDisableSandbox === true || toolCall.rawInput?.sandbox_permissions === "require_escalated"

@@ -1,7 +1,7 @@
-/** The approval levels exposed by the app. Each one is a provider's own
- * permission mode, passed through: Tako never decides a permission
- * itself (Full access aside, which answers residual prompts because that is
- * what the person granted). The order is the order the selector shows. */
+/** The approval levels exposed by the app, in the order the selector shows.
+ * On Auto a second AI decides (apps/server/permissions/decide.ts); every other
+ * level is a provider's own permission mode, passed through, with Full access
+ * answering the prompts that mode leaves. */
 export const APPROVAL_MODES = ["ask", "edits", "auto", "full", "custom"] as const;
 
 export type ApprovalMode = (typeof APPROVAL_MODES)[number];
@@ -32,12 +32,6 @@ export function modelSwitchNeedsAsk(
   toDriver: string | undefined,
 ): boolean {
   return !supportsApprovalMode(toDriver, mode) || (mode === "custom" && fromDriver !== toDriver);
-}
-
-export function hasNativeAutoReview(driverKind: string | undefined): boolean {
-  // Qwen Code's `--approval-mode auto` is an LLM classifier that approves
-  // safe actions and blocks risky ones, a reviewer, not a rubber stamp.
-  return ["codex", "claudeAgent", "cursorAgent", "grokAgent", "qwenAgent"].includes(driverKind ?? "");
 }
 
 const APPROVAL_RANK: Record<ApprovalMode, number> = { ask: 0, edits: 1, auto: 2, full: 3, custom: 4 };

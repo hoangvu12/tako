@@ -36,7 +36,7 @@ export interface ChatToolDefinition {
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }
 export interface ChatToolResult { text: string; ok: boolean; images?: ChatImagePart[] }
-export interface ChatToolCallView { title: string; input: Record<string, unknown>; ask: boolean; grant?: string }
+export interface ChatToolCallView { title: string; input: Record<string, unknown>; ask: boolean; grant?: string; ownServer?: true }
 export class ChatToolSessionError extends Error { override name = "ChatToolSessionError"; }
 export class ChatToolMountError extends Error {
   override name = "ChatToolMountError";
@@ -58,7 +58,7 @@ export interface ChatToolSession {
 }
 
 type Server = { command: string; args: string[]; env: Record<string, string> };
-type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
+type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; email: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
 }
@@ -563,7 +563,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
       const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer, asksInServer: descriptor === agentsServer || descriptor === integrations?.apps,
-        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer, searched: searchable.has(name) };
+        hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer, email: descriptor === integrations?.email, searched: searchable.has(name) };
       return { origin, tools };
     }));
     const skip = async (server: string, error: unknown, builtIn = false) => {
@@ -691,7 +691,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const runs = target(tool, args);
     if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
     const grant = JSON.stringify([tool.server, tool.launch, runs]);
-    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant };
+    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, grant, ...(tool.builtInBrowser || tool.computer || tool.email ? { ownServer: true as const } : {}) };
     return { title: chatToolName(tool.server, runs), input: isRecord(args.arguments) ? args.arguments : {}, ask: true, grant };
   };
   const view = (calledName: string, calledArgs: Record<string, unknown>): ChatToolCallView => {

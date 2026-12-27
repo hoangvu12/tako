@@ -57,7 +57,7 @@ export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope
       },
     };
   }
-  const approvalsReviewer = mode === "auto" ? "auto_review" : "user";
+  const approvalsReviewer = "user";
   const legacy: CodexApprovalParams = {
     thread: { approvalPolicy: "on-request", approvalsReviewer, sandbox: "workspace-write" },
     turn: { approvalPolicy: "on-request", approvalsReviewer, sandboxPolicy: { type: "workspaceWrite" } },

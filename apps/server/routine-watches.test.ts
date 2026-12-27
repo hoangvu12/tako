@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
+import { OWN_TOOL_STEP_PATH } from "./permissions/own-tool.ts";
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { createRoutineGuard } from "./host/routine-guard.ts";
 import { RoutineRequestService, type RoutineRequestMessage } from "./routine-requests.ts";
@@ -30,7 +31,8 @@ async function watchFrom(args: Record<string, unknown>) {
       patchMessage: (_thread, id, { card }) => { const message = messages.find((one) => one.id === id); if (message) message.card = card; return message ?? null; },
     },
   });
-  const client = { api: async () => ({}), apiResponse: async (_path: string, init: RequestInit) => {
+  const client = { api: async () => ({}), apiResponse: async (path: string, init: RequestInit) => {
+    if (path === OWN_TOOL_STEP_PATH) return { ok: true, status: 200, body: {} };
     const { action, routine } = JSON.parse(String(init.body));
     return { ok: true, status: 201, body: await service.submit({ botId: "b1", threadId: "t1", proposal: { action, routine } }) };
   } };

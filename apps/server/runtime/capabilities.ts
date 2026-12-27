@@ -1,9 +1,8 @@
 // No import from apps/server/drivers: they pull in the whole provider stack.
-import { hasNativeAutoReview, supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
 
 export interface EngineCapabilities {
   resume: boolean;
-  nativeReviewer: boolean;
   full: boolean;
   edits: boolean;
   stepCap?: number;
@@ -55,7 +54,6 @@ export function engineCapabilities(driverKind: string | undefined): EngineCapabi
   const row = driverKind !== undefined && Object.hasOwn(ENGINES, driverKind) ? ENGINES[driverKind] : undefined;
   return {
     resume: row?.resume ?? false,
-    nativeReviewer: hasNativeAutoReview(driverKind),
     full: supportsApprovalMode(driverKind, "full"),
     edits: supportsApprovalMode(driverKind, "edits"),
     ...(row?.stepCap === undefined ? {} : { stepCap: row.stepCap }),

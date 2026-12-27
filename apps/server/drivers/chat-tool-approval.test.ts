@@ -87,7 +87,7 @@ describe("Always allow this session", () => {
     const open = vi.fn();
     const resolved = vi.fn();
     const gate = createChatToolApproval({ signal: new AbortController().signal, open, resolved, openQuestion: vi.fn(), resolvedQuestion: vi.fn(), granted });
-    const first = gate.ask("audit_write", "Write the fixture receipt", '["audit","write"]');
+    const first = gate.ask("audit_write", "Write the fixture receipt", { grant: '["audit","write"]' });
     const request = open.mock.calls[0][0];
     expect(request).toMatchObject({ grant: '["audit","write"]' });
 
@@ -95,13 +95,13 @@ describe("Always allow this session", () => {
     await expect(first).resolves.toBe(true);
     expect(granted).toEqual(new Set(['["audit","write"]']));
 
-    await expect(gate.ask("audit_write", "Write another receipt", '["audit","write"]')).resolves.toBe(true);
+    await expect(gate.ask("audit_write", "Write another receipt", { grant: '["audit","write"]' })).resolves.toBe(true);
     const later = createChatToolApproval({ signal: new AbortController().signal, open, resolved, openQuestion: vi.fn(), resolvedQuestion: vi.fn(), granted });
-    await expect(later.ask("audit_write", "Write a third receipt", '["audit","write"]')).resolves.toBe(true);
+    await expect(later.ask("audit_write", "Write a third receipt", { grant: '["audit","write"]' })).resolves.toBe(true);
     expect(open).toHaveBeenCalledTimes(1);
     expect(resolved).toHaveBeenCalledTimes(1);
 
-    void later.ask("audit_delete", "Delete the receipt", '["audit","delete"]');
+    void later.ask("audit_delete", "Delete the receipt", { grant: '["audit","delete"]' });
     void later.ask("computer_click", "Click on the person's screen");
     expect(open).toHaveBeenCalledTimes(3);
     expect(open.mock.calls[2][0]).not.toHaveProperty("grant");
@@ -113,20 +113,20 @@ describe("Always allow this session", () => {
     const granted = new Set<string>();
     const open = vi.fn();
     const gate = createChatToolApproval({ signal: new AbortController().signal, open, resolved: vi.fn(), openQuestion: vi.fn(), resolvedQuestion: vi.fn(), granted, timeoutMs: 100 });
-    const once = gate.ask("audit_write", "Write", '["audit","write"]');
+    const once = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(gate.answer(open.mock.calls[0][0].id, "allow")).toBe("allowed-once");
     await expect(once).resolves.toBe(true);
-    const denied = gate.ask("audit_write", "Write", '["audit","write"]');
+    const denied = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(gate.answer(open.mock.calls[1][0].id, "deny", undefined, true)).toBe("rejected");
     await expect(denied).resolves.toBe(false);
-    const expired = gate.ask("audit_write", "Write", '["audit","write"]');
+    const expired = gate.ask("audit_write", "Write", { grant: '["audit","write"]' });
     await vi.advanceTimersByTimeAsync(100);
     await expect(expired).resolves.toBe(false);
     expect(granted.size).toBe(0);
 
     const setless = vi.fn();
     const oneShot = createChatToolApproval({ signal: new AbortController().signal, open: setless, resolved: vi.fn(), openQuestion: vi.fn(), resolvedQuestion: vi.fn() });
-    const answer = oneShot.ask("audit_write", "Write", '["audit","write"]');
+    const answer = oneShot.ask("audit_write", "Write", { grant: '["audit","write"]' });
     expect(setless.mock.calls[0][0]).not.toHaveProperty("grant");
     expect(oneShot.answer(setless.mock.calls[0][0].id, "allow", undefined, true)).toBe("allowed-once");
     await expect(answer).resolves.toBe(true);
@@ -243,7 +243,7 @@ describe("chat tool approval and declined sends", () => {
   it("carries the send's key on its ask, so a declined send can be refused when asked again", () => {
     const open = vi.fn();
     const gate = createChatToolApproval({ signal: new AbortController().signal, open, resolved: vi.fn(), openQuestion: vi.fn(), resolvedQuestion: vi.fn() });
-    void gate.ask("slack_post", "Post in #general", undefined, "k1");
+    void gate.ask("slack_post", "Post in #general", { sendKey: "k1" });
     void gate.ask("slack_read", "Read #general");
     expect(open.mock.calls.map(([ask]) => ask.sendKey)).toEqual(["k1", undefined]);
   });

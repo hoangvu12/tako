@@ -33,6 +33,11 @@ export function effectiveApprovalsReviewer(value: unknown): string {
   return value === "auto_review" || value === "guardian_subagent" ? value : "user";
 }
 
+const ASKED_FIELDS = ["command", "cwd", "reason", "grantRoot", "changes", "fileChanges", "permissions", "additionalPermissions", "networkApprovalContext"];
+
+export const whatCodexAsks = (params: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(ASKED_FIELDS.flatMap((name) => params[name] === undefined || params[name] === null ? [] : [[name, params[name]]]));
+
 /** RequestPermissionProfile uses null for permission families that were not
  * requested; GrantedPermissionProfile requires those keys to be absent. */
 export function grantedPermissions(raw: unknown): Record<string, unknown> {

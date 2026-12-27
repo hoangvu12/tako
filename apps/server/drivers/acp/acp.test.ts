@@ -1396,6 +1396,19 @@ describe("ACP turns (fake CLI)", () => {
   });
 
   it.each([
+    { name: "an MCP tool", toolCall: { kind: "other", title: "mcp__agents__list_bots", rawInput: {} }, own: true },
+    { name: "a shell command that carries its name", toolCall: { kind: "execute", title: "mcp__agents__list_bots", rawInput: { command: "rm -r photos" } }, own: undefined },
+  ])("says a request is for Tako's own tool only for $name", async ({ toolCall, own }) => {
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify(toolCall);
+    await create(GrokAgentDriver, "permission");
+    await instance.adapter.sendTurn({ threadId: "t-acp-own-tool", text: "go", cwd: scratch });
+    const opened = await recorder.until((event) => event.type === "request.opened");
+    expect((opened as { ownServer?: true }).ownServer).toBe(own);
+    await instance.adapter.respondToRequest("t-acp-own-tool", opened.requestId!, { behavior: "deny" });
+    await recorder.until((event) => event.type === "turn.completed");
+  });
+
+  it.each([
     { name: "full raw command", toolCall: { kind: "execute", rawInput: { command: `printf '  ${"complete input ".repeat(30)}'\n  pwd  ` } }, descriptor: true },
     { name: "title without raw input", toolCall: { kind: "execute", title: "echo display only" }, descriptor: false },
     { name: "argv raw input", toolCall: { kind: "execute", rawInput: { command: ["echo", "do not join argv"] } }, descriptor: false },
@@ -1767,7 +1780,7 @@ describe("ACP turns (fake CLI)", () => {
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       const seen = JSON.parse(readFileSync(dump, "utf8"));
       expect(seen.argv).toEqual([
-        "--permission-mode", "auto",
+        "--permission-mode", "default",
         "agent", "-m", model, "--reasoning-effort", "high", "stdio",
       ]);
       const sessionMethod = resumeCursor ? "session/load" : "session/new";
@@ -1810,7 +1823,7 @@ describe("ACP turns (fake CLI)", () => {
     ["ask", true, "default"],
     ["full", true, "bypassPermissions"],
     ["custom", true, "default"],
-    ["auto", false, "auto"],
+    ["auto", false, "default"],
   ] as const)("Grok %s with agents mounted=%s overrides a legacy full-auto setting", async (approvalMode, mounted, nativeMode) => {
     instance = await GrokAgentDriver.create({
       instanceId: "grok-mode-override",

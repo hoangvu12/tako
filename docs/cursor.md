@@ -70,7 +70,7 @@ adds `--force` (the CLI's documented auto-approve switch) only when a turn
 does not provide a bot approval level. Tako app turns always provide
 one: both **Ask me first** and **Decide for me** launch Cursor without
 `--force`, then Tako handles its permission requests according to the
-bot's current level.
+bot's current level: a card on Ask, the second AI on Decide for me.
 
 ## Questions
 

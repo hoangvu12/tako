@@ -118,6 +118,23 @@ describe("threads on another device", () => {
     rmSync(files().release, { force: true });
   }, 240_000);
 
+  it("on Auto, starts nothing there when the second AI can't check it and the person says no", async () => {
+    const patch = (approvalMode: string) => fetch(`${desktopD.url}/api/bots/${desktopDBot}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode, applyToAllThreads: true }) });
+    const main = (await bots(desktopD)).find((bot) => bot.id === desktopDBot)!.threadId;
+    const openCard = async () => ((await (await fetch(`${desktopD.url}/api/threads/${main}/messages?limit=200`)).json()) as { messages: Array<{ card?: { tool?: string; held?: string; requestId: string; answered?: string } }> }).messages
+      .map((message) => message.card).find((card) => card?.tool === "device_thread" && !card.answered);
+    expect((await patch("auto")).status).toBe(200);
+    try {
+      const turn = desktopDTurn([startOnServerA("Never started")]);
+      await expect.poll(openCard, { timeout: 60_000 }).toMatchObject({ held: "The second AI couldn't check this, so it asks you." });
+      await fetch(`${desktopD.url}/api/threads/${main}/respond`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: (await openCard())!.requestId, behavior: "deny" }) });
+      expect((await turn)[0]).toContain("The person did not allow starting #Never started on server-a");
+      expect(await serverATitles()).not.toContain("Never started");
+    } finally {
+      expect((await patch("full")).status).toBe(200);
+    }
+  }, 120_000);
+
   it("runs on the other Device with the chosen harness and model, is listed with its Device and state, and resumes its starter with the result", async () => {
     const [started] = await desktopDTurn([startOnServerA("Count files")]);
     expect(started).toMatch(/^Started thread #Count files on server-a \[thread id: [\w-]+\]\. It is running now\./);

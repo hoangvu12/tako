@@ -19,7 +19,7 @@ let linked: LinkedServers;
 let desktopD: LinkedServer;
 let serverA: LinkedServer;
 
-interface Card { title: string; subtitle: string; tool?: string; requestId?: string; answered?: string }
+interface Card { title: string; subtitle: string; held?: string; tool?: string; requestId?: string; answered?: string }
 interface Row { tool?: { name: string; ok?: boolean; output?: string }; card?: Card }
 
 async function api<T>(server: LinkedServer, method: string, path: string, body?: unknown): Promise<T> {
@@ -29,7 +29,7 @@ async function api<T>(server: LinkedServer, method: string, path: string, body?:
   return JSON.parse(text) as T;
 }
 
-async function newBot(name: string, approvalMode: "ask" | "full"): Promise<{ id: string; threadId: string }> {
+async function newBot(name: string, approvalMode: "ask" | "auto" | "full"): Promise<{ id: string; threadId: string }> {
   return (await api<{ bot: { id: string; threadId: string } }>(desktopD, "POST", "/api/bots", { name, settings: { approvalMode } })).bot;
 }
 
@@ -149,6 +149,18 @@ describe("run_command on another Device", () => {
     const child = Number(readFileSync(pidFile, "utf8").trim());
     await expect.poll(() => alive(child), { timeout: 10_000 }).toBe(false);
   }, 120_000);
+
+  it("runs nothing on Auto when the second AI can't check it and the person says no", async () => {
+    const bot = await newBot("Checked", "auto"), marker = join(scratch, "unchecked.txt");
+    const result = await runCommand(bot, { device: "server-a", command: windows ? `Set-Content -LiteralPath '${marker}' yes` : `echo yes > '${marker}'` }, async () => {
+      await expect.poll(async () => (await openCards(bot.threadId)).length, { timeout: 60_000 }).toBe(1);
+      const [card] = await openCards(bot.threadId);
+      expect(card!.held).toBe("The second AI couldn't check this, so it asks you.");
+      await api(desktopD, "POST", `/api/threads/${bot.threadId}/respond`, { requestId: card!.requestId, behavior: "deny" });
+    });
+    expect(result.ok).toBe(false);
+    expect(existsSync(marker)).toBe(false);
+  }, 180_000);
 
   it("asks the person first at Ask, showing the Device and the exact command, and runs only once allowed", async () => {
     const bot = await newBot("Asker", "ask");

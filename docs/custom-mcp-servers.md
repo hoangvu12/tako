@@ -255,10 +255,10 @@ on a bot's turn, like the Test button gives it; command servers keep eight.
 
 Known limits:
 
-- **Codex with a ChatGPT plan, on Decide for me, asks about every call.**
+- **Codex with a ChatGPT plan, on Decide for me, has every call checked.**
   Codex lets a server's read-only tools run without asking, but here every
   tool runs through the one tool that runs them all, which cannot carry each
-  tool's own read-only hint. Each Whop call shows a card, naming the tool.
+  tool's own read-only hint. Each Whop call goes to the second AI.
 - **Command servers are searched only on API models.** On other engines a
   command server with hundreds of tools is still listed whole.
 

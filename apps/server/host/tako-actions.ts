@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
+import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reactions.ts";
@@ -20,16 +22,17 @@ import { TAKO_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
 import { PASS } from "../routes/table.ts";
 import { conversationLanguage } from "../server-lines.ts";
-import { finishesAfterItsAnswer, finishingAfterTheirAnswerLast, allowMoreComputers, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, putBackRows, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
+import { finishesAfterItsAnswer, finishingAfterTheirAnswerLast, allowMoreComputers, changesPermissions, groupedByPlace, changesWhatTheBotMayDo, isAlreadySo, putBackRows, same, settingsInWords, type SettingsCards, type SettingStep } from "./settings-card.ts";
 import { allowedByPerson, type RequestAuth } from "../request-auth.ts";
 
 const MAX_ANSWER = 12_000;
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64", "pairingLink"]);
 
-export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account" | "fact";
+export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account" | "fact" | "automation" | "login" | "saved secret";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
   bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
   computers: "computer", devices: "device", instances: "engine account", "bot-files": "bot", facts: "fact",
+  webhooks: "automation", routines: "automation", logins: "login", "saved-secrets": "saved secret",
 };
 
 const NAMED_BY_FIELD: Readonly<Record<string, NamedKind>> = { home: "device", deviceId: "device", conversation: "conversation" };
@@ -85,6 +88,7 @@ export interface TakoActionsContext {
   threadId: string;
   generation: string;
   readBody: () => Promise<unknown>;
+  level?: ApprovalMode;
   ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
   holdForScriptEnd?: (request: AskFirstRequest, calls: HeldAction[]) => boolean;
   withStoredAvatar: (auth: RequestAuth, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -184,15 +188,17 @@ export function createTakoActions(deps: TakoActionsDeps) {
     const { action, input, staysBehind } = call;
     const undone = action.id === "thread.undo" ? deps.card(String(input.id), String(input.requestId)) : undefined;
     const unseen = action.id === "thread.undo" && !undone && call.device !== undefined;
-    const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack);
+    const putBack = putBackRows(undone?.settingsChange?.rows ?? []), widens = allowMoreComputers(putBack), kind = (action.id === "thread.undo" && !undone) || putBack.some(changesPermissions) ? "permission-rule" : action.kind;
     const change = undone ? `${undone.title}\n${undone.subtitle}` : changeInWords(call);
+    const leftThere = staysBehindText(staysBehind);
     const askEachTime = staysBehind.length > 0 || action.asksEvenWithFullAccess || unseen || widens;
     const request: AskFirstRequest = {
-      tool: TAKO_ACTION_CARD, kind: action.kind, subject: action.title, change: undone ? change : changeInWords(call, true),
+      tool: TAKO_ACTION_CARD, kind, subject: action.title, change: undone ? change : changeInWords(call, true), input: { action: action.id, ...input, ...(leftThere ? { doesNotMoveAlong: leftThere } : {}), ...(call.device ? { on: call.device.name } : {}) },
+      ...(call.device ? { identity: call.device.id } : {}),
       ...(askEachTime ? { evenWithFullAccess: true } : { oncePerScript: action.id }),
-      ...(widens ? { settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
+      ...(widens ? { onlyThePerson: true, settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
-    const asksFirst = action.asksFirst(input);
+    const asksFirst = action.asksFirst(input, ctx.level);
     if (asksFirst && !action.answerNeeded && ctx.holdForScriptEnd?.(request, [held(call, { title: action.title, text: request.change })])) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
@@ -222,11 +228,12 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (wanted.rows.every(isAlreadySo)) return ctx.json(ctx.res, 200, { text: `Nothing to change:\n${settingsInWords(wanted, undefined).subtitle}` });
     const words = settingsInWords(wanted, conversationLanguage(ctx.threadId));
     const widens = changesWhatTheBotMayDo(wanted.rows);
-    const firstToAsk = calls.find(({ action, input }) => action.asksFirst(input)), mustAsk = widens || firstToAsk !== undefined, goesOnAfterwards = leavesBehind || allowMoreComputers(wanted.rows) || wanted.rows.some(finishesAfterItsAnswer);
+    const asking = calls.filter(({ action, input }) => action.asksFirst(input, ctx.level)), firstToAsk = asking.find(({ action }) => ACTION_KINDS[action.kind].asks === "card") ?? asking[0], mustAsk = widens || firstToAsk !== undefined, widensComputers = allowMoreComputers(wanted.rows), goesOnAfterwards = leavesBehind || widensComputers || wanted.rows.some(finishesAfterItsAnswer);
     const request: AskFirstRequest = {
-      tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted,
-      ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, allowMoreComputers(wanted.rows)]) }),
-      ...(leavesBehind || allowMoreComputers(wanted.rows) ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
+      tool: TAKO_ACTION_CARD, kind: firstToAsk?.action.kind ?? "access-setting", subject: words.title, change: words.subtitle, requestId, settingsChange: wanted, input: calls.map(({ action, input, device }) => ({ action: action.id, ...input, ...(device ? { on: device.name } : {}) })),
+      ...(leavesBehind ? {} : { oncePerScript: JSON.stringify([[...new Set(wanted.rows.map(({ setting }) => setting))].sort(), widens, widensComputers]) }),
+      ...(leavesBehind || widensComputers ? { evenWithFullAccess: true } : widens ? {} : { allowKey: SETTINGS_ALLOW_KEY }),
+      ...(widensComputers ? { onlyThePerson: true } : {}),
     };
     if (mustAsk && !goesOnAfterwards && ctx.holdForScriptEnd?.(request, calls.map((call, index) => heldSetting(ctx, call, perCall[index]!)))) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
@@ -270,7 +277,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       const body = parsed.data;
       const reader = readerOf(ctx);
       if ("search" in body) {
-        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices)), ...findPlaces(body.search, reader)];
+        const found = [...searchActions(body.search, reader.language).map(({ action, choices }) => describeAction(action, reader, choices, ctx.level)), ...findPlaces(body.search, reader)];
         return ctx.json(ctx.res, 200, { text: found.length ? found.join("\n") : `Nothing matches "${body.search}". Try other words, or search "places" for every place in the app.` });
       }
       const acting = deps.actingAs(ctx.threadId, ctx.generation);

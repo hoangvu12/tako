@@ -66,7 +66,7 @@ export function createMcpChat(deps: McpChatDeps) {
     return true;
   }
 
-  function mcpServerDeps(bot: BotRecord, threadId: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody"> {
+  function mcpServerDeps(bot: BotRecord, threadId: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody" | "withSecrets" | "step"> {
     const sender = openedThread ? withThreadMcp(bot, openedThread.id) : bot;
     return {
       sender, threadId, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),

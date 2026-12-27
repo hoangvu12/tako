@@ -72,8 +72,10 @@ describe("autoVerdict", () => {
     });
   });
 
-  it("leaves an Auto or Custom request with the person as the provider's own reviewer did", () => {
-    expect(autoVerdict("auto", "Bash")).toEqual({ approve: null, source: "native-approval" });
+  it("hands an Auto request to the second AI and leaves a Custom one with the person", () => {
+    for (const tool of ["Bash", "WebFetch", "WebSearch", "mcp__linear__delete_issue"]) {
+      expect(autoVerdict("auto", tool), tool).toEqual({ approve: null, source: "second-ai" });
+    }
     expect(autoVerdict("custom", "Bash")).toEqual({ approve: null, source: "native-approval" });
   });
 
@@ -84,47 +86,18 @@ describe("autoVerdict", () => {
     }
   });
 
-  it("holds a sandbox widening for the person in every mode but Full", () => {
-    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+  it("holds a sandbox widening for the person, and on Auto for the second AI", () => {
+    for (const mode of ["ask", "edits", "custom"] as const) {
       expect(autoVerdict(mode, "shell", { requiresExplicitApproval: true }))
         .toEqual({ approve: null, source: "explicit-approval-block" });
     }
+    expect(autoVerdict("auto", "shell", { requiresExplicitApproval: true, commandAllowed: true })).toEqual({ approve: null, source: "second-ai" });
   });
 
-  it("allows a web search under Decide for me, by the tool's bare name", () => {
-    for (const tool of ["WebSearch", "web_search", "mcp__claude__WebSearch", "search_web"]) {
-      expect(autoVerdict("auto", tool), tool).toEqual({
-        approve: `approved ${tool} (web search)`,
-        source: "web-search",
-      });
+  it("leaves an added server's own question to the person on every level but Full", () => {
+    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+      expect(autoVerdict(mode, "mcp__linear", { serverAsksPerson: true }), mode).toEqual({ approve: null, source: "explicit-approval-block" });
     }
-  });
-
-  it("still cards a fetch, a bare search, and a command under Decide for me", () => {
-    for (const tool of ["WebFetch", "web_fetch", "fetch", "search", "Bash"]) {
-      expect(autoVerdict("auto", tool), tool).toEqual({ approve: null, source: "native-approval" });
-    }
-  });
-
-  it("does not grant a web search in Ask, Edits, or Custom", () => {
-    expect(autoVerdict("ask", "WebSearch")).toEqual({ approve: null, source: "no-grant" });
-    expect(autoVerdict("edits", "WebSearch")).toEqual({ approve: null, source: "no-grant" });
-    expect(autoVerdict("custom", "WebSearch")).toEqual({ approve: null, source: "native-approval" });
-  });
-
-  it("lets Full access, a sandbox block, and a saved command beat the web-search grant", () => {
-    expect(autoVerdict("full", "WebSearch")).toEqual({
-      approve: "approved WebSearch (full access)",
-      source: "full-access",
-    });
-    expect(autoVerdict("auto", "WebSearch", { requiresExplicitApproval: true })).toEqual({
-      approve: null,
-      source: "explicit-approval-block",
-    });
-    expect(autoVerdict("auto", "WebSearch", { commandAllowed: true })).toEqual({
-      approve: "approved WebSearch (saved command)",
-      source: "command-allowlist",
-    });
   });
 
   it("answers a bot's plain read of its own files at every level, but never a sandbox widening or a question", () => {
@@ -153,7 +126,7 @@ describe("held notes", () => {
   it("explains a provider's own request and a sandbox change, and nothing else", () => {
     expect(approvalHeldNote({ source: "native-approval", permission: true })).toBe("approval.held.native");
     expect(approvalHeldNote({ source: "explicit-approval-block", permission: true })).toBe("approval.held.sandbox");
-    expect(approvalHeldNote({ source: "web-search", permission: true })).toBeUndefined();
+    expect(approvalHeldNote({ source: "second-ai", permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: "no-grant", permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: undefined, permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: "native-approval", permission: false })).toBeUndefined();

@@ -1,4 +1,4 @@
-import { approvalModeWidens, hasNativeAutoReview, supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { approvalModeWidens, supportsApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { Level, LevelSource, OriginKind } from "./types.ts";
 
 export interface LevelInput {
@@ -15,9 +15,8 @@ const rank = (level: Level): number => TRAVELS.indexOf(level);
 
 function engineRuns(level: Level, driverKind: string | undefined): boolean {
   if (level === "full") return supportsApprovalMode(driverKind, "full");
-  if (level === "auto") return hasNativeAutoReview(driverKind);
   if (level === "edits") return supportsApprovalMode(driverKind, "edits");
-  return level === "ask";
+  return level === "ask" || level === "auto";
 }
 
 function engineCap(inherited: Level, driverKind: string | undefined): Level {

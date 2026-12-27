@@ -191,6 +191,12 @@ export function ScriptCard({ card, script, asker, name, pager, actions }: { card
         <div className="px-4 pt-4">
           <Faces items={items} asker={asker} />
           <h3 dir="auto" aria-live="polite" className="mt-3 break-words text-[20px] font-semibold leading-[26px] text-ink">{scriptQuestion(card, name)}</h3>
+          {card.held && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
+              <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <span>{card.held}</span>
+            </p>
+          )}
         </div>
         {items.length > 0 && <WhatItDoes items={items} />}
         <BotSays title={script.title} steps={script.steps} name={name} />

@@ -1,6 +1,6 @@
 import { FilePen, Hand, Settings, ShieldAlert, ShieldCheck } from "../icons";
 
-import { hasNativeAutoReview, supportsApprovalMode, type ApprovalMode } from "../../../../packages/shared/approval-mode";
+import { supportsApprovalMode, type ApprovalMode } from "../../../../packages/shared/approval-mode";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
@@ -48,9 +48,7 @@ export function approvalModeOptionsFor(driverKind: string, trustedModesAvailable
           description: t("approvalMode.antigravity.desc"),
         };
       }
-      return option.mode === "auto" && !hasNativeAutoReview(driverKind)
-        ? { ...option, description: t("approvalMode.noNativeReview") }
-        : option;
+      return option;
     });
 }
 

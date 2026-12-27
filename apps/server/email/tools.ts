@@ -68,8 +68,8 @@ const CHANGE_TITLES: Partial<Record<EmailToolName, string>> = {
   EMAIL_MARK_MESSAGES: "Mark emails",
 };
 
-export function emailChangeIn(frame: { method?: unknown; params?: { name?: unknown; arguments?: unknown } }): { title: string; text: string } | undefined {
+export function emailChangeIn(frame: { method?: unknown; params?: { name?: unknown; arguments?: unknown } }): { title: string; text: string; input: unknown } | undefined {
   const { name, arguments: args } = frame.params ?? {};
   const title = frame.method === "tools/call" && isEmailToolName(name) ? CHANGE_TITLES[name] : undefined;
-  return title === undefined ? undefined : { title, text: Object.entries(args ?? {}).map(([field, value]) => `${field}: ${JSON.stringify(value)}`).join("\n") };
+  return title === undefined ? undefined : { title, text: Object.entries(args ?? {}).map(([field, value]) => `${field}: ${JSON.stringify(value)}`).join("\n"), input: args };
 }

@@ -10,6 +10,7 @@ const { join, resolve } = require("node:path");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createTrustedApprovalModeCoordinator } = require("../apps/desktop/approval-trusted-mode.cjs");
+const UNCHECKED = "The second AI couldn't check this, so it asks you.";
 
 const root = resolve(__dirname, "..");
 const home = mkdtempSync(join(tmpdir(), "tako-approval-smoke-"));
@@ -64,7 +65,7 @@ app.whenReady().then(async () => {
     "grok-reads": grokFixture("safe-agent-reads"),
     "grok-delete": grokFixture("permission", { kind: "delete", title: "Delete the project", rawInput: { path: "/fixture/project" } }),
     "grok-credential": grokFixture("permission", { kind: "other", title: "agents__request_credential", rawInput: { credential_id: "ttsKey" } }),
-    "grok-spoof": grokFixture("permission", { kind: "execute", title: "agents__list_bots", rawInput: { command: "cat ~/.ssh/id_ed25519" } }),
+    "grok-spoof": grokFixture("permission", { kind: "execute", title: "mcp__agents__list_bots", rawInput: { command: "cat ~/.ssh/id_ed25519" } }),
     "grok-question": grokFixture("question"),
   } }));
   const dump = join(home, "claude-argv.json");
@@ -139,7 +140,7 @@ app.whenReady().then(async () => {
   const id = created.body.bot.id;
   assert.equal((await api(`/api/bots/${id}`, "PATCH", { approvalMode: "full" })).status, 200);
   assert.equal((await api(`/api/bots/${id}`, "PATCH", { approvalMode: "ask" })).status, 200);
-  for (const [mode, native] of [["full", "bypassPermissions"], ["auto", "auto"], ["edits", "acceptEdits"], ["ask", "default"]]) {
+  for (const [mode, native] of [["full", "bypassPermissions"], ["auto", "default"], ["edits", "acceptEdits"], ["ask", "default"]]) {
     await coordinator.request(child, id, mode);
     await until(async () => (await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === id)?.approvalMode === mode);
     assert.equal((await api(`/api/bots/${id}/messages`, "POST", { text: `Verify ${mode}` })).status, 202);
@@ -246,7 +247,7 @@ app.whenReady().then(async () => {
         await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((candidate) => candidate.id === bot.id)?.busy);
       }
       const argv = JSON.parse(readFileSync(grokDump, "utf8")).argv;
-      assert.equal(argv[argv.indexOf("--permission-mode") + 1], mode === "auto" ? "auto" : "default");
+      assert.equal(argv[argv.indexOf("--permission-mode") + 1], "default");
       assert.equal(argv[argv.indexOf("-m") + 1], model);
       const methods = JSON.parse(readFileSync(grokRpc, "utf8"));
       assert.ok(methods.includes(turn < 2 ? "session/new" : "session/load"));
@@ -260,7 +261,7 @@ app.whenReady().then(async () => {
     assert.equal((await api(`/api/bots/${bot.id}/messages`, "POST", { text: "Verify this action still needs a person" })).status, 202);
     const card = await until(async () => pendingCard((await api("/api/bots")).body.bots.find((candidate) => candidate.id === bot.id)));
     if (instanceId === "grok-question") assert.deepEqual(card.options, ["Blue", "Green"]);
-    else assert.equal(card.held, "The provider requires your approval for this action.");
+    else assert.equal(card.held, UNCHECKED);
     assert.equal((await api(`/api/bots/${bot.id}/respond`, "POST", { requestId: card.requestId, behavior: "deny" })).status, 200);
     await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((candidate) => candidate.id === bot.id)?.busy);
     console.log(JSON.stringify({ provider: "grok", case: instanceId, mode: "auto", remainedInteractive: true }));
@@ -282,7 +283,7 @@ app.whenReady().then(async () => {
         await until(async () => (await api("/api/decisions")).body.decisions.filter((row) => row.botId === agyBot.id && row.source === "full-access" && row.decision === "auto-approved").length === turn + 1);
       } else {
         const card = await until(async () => pendingCard((await api("/api/bots")).body.bots.find((bot) => bot.id === agyBot.id)));
-        if (mode === "auto") assert.equal(card.held, "The provider requires your approval for this action.");
+        if (mode === "auto") assert.equal(card.held, UNCHECKED);
         assert.equal((await api(`/api/bots/${agyBot.id}/respond`, "POST", { requestId: card.requestId, behavior: "allow" })).status, 200);
         await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === agyBot.id)?.busy);
       }
@@ -353,18 +354,18 @@ app.whenReady().then(async () => {
 
   const customTarget = (await api("/api/bots", "POST", { modelSelection: { instanceId: "codex", model: "gpt-fake-default" } })).body.bot;
   await coordinator.request(child, customTarget.id, "custom");
-  const customResponse = await api("/api/internal/coordinate-bots", "POST", { botIds: [customTarget.id], message: "Delegated Custom uses the native Auto reviewer", consult: true }, { authorization: `Bearer ${capability.body.token}` });
+  const customResponse = await api("/api/internal/coordinate-bots", "POST", { botIds: [customTarget.id], message: "Delegated Custom runs as Auto", consult: true }, { authorization: `Bearer ${capability.body.token}` });
   assert.equal(customResponse.status, 200);
   const customThreadId = customResponse.body.receipts[0].threadId;
   assert.ok(customThreadId);
   const customCard = await until(async () => pendingCard((await api(`/api/threads/${customThreadId}/messages`)).body));
-  assert.equal(customCard.held, "The provider requires your approval for this action.");
+  assert.equal(customCard.held, UNCHECKED);
   assert.equal((await api(`/api/threads/${customThreadId}/respond`, "POST", { requestId: customCard.requestId, behavior: "allow" })).status, 200);
   await until(async () => (await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === customTarget.id)
     .tasks.find((task) => task.threadId === customThreadId)?.busy === false);
   const customCalls = JSON.parse(readFileSync(codexDump, "utf8")).calls;
-  assert.equal(customCalls.find((call) => call.method === "turn/start")?.params.approvalsReviewer, "auto_review");
-  console.log(JSON.stringify({ provider: "codex", mode: "custom", peerInitiated: true, effectiveMode: "auto", nativeApprovalShown: true }));
+  assert.equal(customCalls.find((call) => call.method === "turn/start")?.params.approvalsReviewer, "user");
+  console.log(JSON.stringify({ provider: "codex", mode: "custom", peerInitiated: true, effectiveMode: "auto", approvalShown: true }));
   if (process.argv.includes("--ui")) {
     await verifyUi();
   }

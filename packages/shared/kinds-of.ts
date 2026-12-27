@@ -86,7 +86,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   vault_contact: "by what it calls",
   session_search: "look",
   trigger_info: "look",
-  trigger: "own-work",
+  trigger: "by what it calls",
   delete_trigger: "delete-data",
   wait_until: "app-note",
   list_waits: "look",
@@ -229,12 +229,13 @@ export const KINDS_BY_CALL: Readonly<Record<string, KindsByCall>> = {
   app_settings: { does: ({ action = "list" }) => action, kinds: { list: "look", set: "small-change" } },
   manage_bot_skills: byAction({ list: "look", add: "own-work", enable: "own-work", disable: "own-work", remove: "own-work" }),
   chat_app_bots: byAction({ status: "look", connect: "connection", allow: "connection", remove_access: "connection", disconnect: "connection", send: "words" }),
+  trigger: byAction({ create: "own-work", update: "own-work", resume: "own-work", run_now: "own-work", again: "own-work", pause: "small-change", note: "own-memory", fail: "app-note" }),
   memory_update: byAction({ write: "own-memory", forget: "delete-data" }),
   vault_contact: byAction({ save: "small-change", lookup: "look" }),
   background_job: byAction({ start: "start-work", list: "look", logs: "look", stop: "small-change" }),
   mcp_server: byAction({
     list: "look", test: "look", add: "access-setting", update: "access-setting", enable: "access-setting", disable: "small-change",
-    remove: "access-setting", restart: "app-upkeep", sign_in: "connection", sign_out: "connection",
+    remove: "access-setting", restart: "app-upkeep", sign_in: "connect-app", sign_out: "connection",
   }),
   select_computer: { does: ({ surface, computer }) => surface || computer ? "choose" : "list", kinds: { list: "look", choose: "use-computer" } },
   desktop_act: { does: ({ command }) => command, kinds: COMPUTER_COMMAND_KINDS },
@@ -244,6 +245,7 @@ const ENGINE_TOOL_KINDS: Readonly<Record<string, ActionKind>> = {
   Bash: "command",
   PowerShell: "command",
   shell: "command",
+  permissions: "command",
   Write: "file-change",
   Edit: "file-change",
   MultiEdit: "file-change",
@@ -258,6 +260,9 @@ const ENGINE_TOOL_KINDS: Readonly<Record<string, ActionKind>> = {
   WebFetch: "look",
   WebSearch: "look",
   fetch: "look",
+  web_search: "look",
+  "web-search": "look",
+  search_web: "look",
 };
 
 const RESERVED_SERVER_TOOLS: Readonly<Record<string, Readonly<Record<string, ToolKind>>>> = {

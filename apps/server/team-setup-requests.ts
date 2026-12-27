@@ -3,6 +3,7 @@ import { z } from "zod";
 import { TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
 import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
+import type { AskFirstOutcome } from "./ask-first.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { profileSnapshot, snapshotMatchingOlderRevisions } from "./profile-revision.ts";
@@ -163,11 +164,11 @@ export class TeamSetupRequestService {
     return result;
   }
 
-  private validate(request: TeamSetupRequest, confirming: boolean, immediate = false): void {
+  private validate(request: TeamSetupRequest, confirming: boolean, immediate = false, deletionAllowed = false): void {
     const chief = this.chief(request.botId, request);
     if (!this.options.ownsThread(request.botId, request.threadId)) throw new TeamSetupError("The requesting conversation no longer exists", 409);
     const grant = immediate ? this.options.autoApply?.(request.botId, request.threadId) ?? null : null;
-    if (immediate && (!grant || (request.deletion && grant !== "full-access"))) throw new TeamSetupError("This conversation can no longer apply team setup on its own; ask the owner", 409);
+    if (immediate && (!grant || (request.deletion && grant !== "full-access" && !deletionAllowed))) throw new TeamSetupError("This conversation can no longer apply team setup on its own; ask the owner", 409);
     if (confirming && !immediate && !this.options.store.messagesFor(request.threadId).some((message) => message.card?.requestId === request.requestId && !message.card.answered && !message.card.dismissed)) throw new TeamSetupError("This setup card is no longer pending", 409);
     if (confirming && teamSetupRevision(chief, this.requesterScope(request)) !== request.requesterRevision) throw new TeamSetupError("The Chief's settings changed. This setup was cancelled; review a new proposal.", 409);
     const existingTeams = new Set(this.options.teams().map(section));
@@ -256,6 +257,7 @@ export class TeamSetupRequestService {
   }
 
   propose(args: SetupArgs) { return this.card(this.prepare(args), args.from); }
+  checkDeletion(args: DeletionArgs): void { this.prepareDeletion(args); }
   proposeDeletion(args: DeletionArgs) { return this.card(this.prepareDeletion(args), args.from); }
 
   async submit(args: SetupArgs & SubmitAuthority) {
@@ -264,10 +266,10 @@ export class TeamSetupRequestService {
     return { ...this.propose(args), applied: false, state: "pending" as const };
   }
 
-  async submitDeletion(args: DeletionArgs & SubmitAuthority) {
-    // deleting can't be undone: the person confirms on a card at every level but Full access
+  async submitDeletion({ allowed, ...args }: DeletionArgs & SubmitAuthority & { allowed?: AskFirstOutcome }) {
+    // deleting can't be undone: below Full access a yes for exactly this deletion comes first
     const grant = this.options.autoApply?.(args.botId, args.threadId) ?? null;
-    if (grant === "full-access") return { ...await this.applyImmediately(this.prepareDeletion(args), args.from, args.canCommit), appliedBy: grant };
+    if (grant === "full-access" || allowed) return { ...await this.applyImmediately(this.prepareDeletion(args), args.from, args.canCommit, allowed), appliedBy: grant ?? "level" };
     return { ...this.proposeDeletion(args), applied: false, state: "pending" as const };
   }
 
@@ -330,7 +332,7 @@ export class TeamSetupRequestService {
     return { requestId: request.requestId, messageId: message.id, title, summary: title, detail };
   }
 
-  private async apply(stored: TeamSetupRequest, immediate = false, canCommit?: () => boolean): Promise<TeamSetupResult> {
+  private async apply(stored: TeamSetupRequest, immediate = false, canCommit?: () => boolean, deletionAllowed = false): Promise<TeamSetupResult> {
     const request = withDroppedLooksAsPlain(stored);
     const receipt = this.options.store.bot(request.botId)?.lastTeamSetupReceipt;
     if (receipt?.requestId === request.requestId) return receipt.result;
@@ -338,7 +340,7 @@ export class TeamSetupRequestService {
       const revalidate = () => {
         // A still-Full conversation is not authority for an invocation that Stop or replacement revoked.
         if (immediate && canCommit && !canCommit()) throw new TeamSetupError("The requesting turn has expired; this setup was cancelled", 409);
-        this.validate(request, true, immediate);
+        this.validate(request, true, immediate, deletionAllowed);
       };
       revalidate();
       if (!request.deletion) {
@@ -362,14 +364,14 @@ export class TeamSetupRequestService {
     }
   }
 
-  private async applyImmediately(request: TeamSetupRequest, from?: RequestFrom, canCommit?: () => boolean) {
+  private async applyImmediately(request: TeamSetupRequest, from?: RequestFrom, canCommit?: () => boolean, deletionAllowed?: AskFirstOutcome) {
     const card = this.cardData(request, true);
     const before = request.deletion ? undefined : this.undoBefore(request);
-    let result = await this.apply(request, true, canCommit);
+    let result = await this.apply(request, true, canCommit, deletionAllowed !== undefined);
     const undo = before && result.state === "applied" && !result.error ? this.undoRecord(result, before) : undefined;
     const title = result.state === "applied" ? (request.deletion ? `Deleted @${request.deletion.name}` : "Team setup applied") : "Team setup not applied";
     let messageId: string | undefined;
-    try {
+    if (deletionAllowed !== "allow" || result.state !== "applied" || result.error) try {
       messageId = this.options.store.appendMessage(request.threadId, { role: "bot", kind: "options", ...(from ? { from } : {}), card: {
         ...card, title, options: [], ...(result.state === "applied" ? { answered: "allow" as const, autoApplied: true } : { expired: true }), held: result.error,
         teamSetupRequest: { ...request, result, resumed: true, ...(undo ? { undo } : {}) },

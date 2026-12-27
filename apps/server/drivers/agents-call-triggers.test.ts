@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { OWN_TOOL_STEP_PATH } from "../permissions/own-tool.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { secretInInstructions } from "./agents-call-triggers.ts";
 
@@ -8,6 +9,7 @@ function context(answers: { api?: unknown; response?: { ok: boolean; status: num
   const client = {
     api: async (path: string) => { calls.push({ path }); return answers.api ?? {}; },
     apiResponse: async (path: string, init: RequestInit) => {
+      if (path === OWN_TOOL_STEP_PATH) return { ok: true, status: 200, body: {} };
       calls.push({ path, body: JSON.parse(String(init.body)) });
       return answers.response ?? { ok: true, status: 201, body: { resultId: "t-1", summary: "When an email arrives in Gmail from acme.com, Scout follows: Draft." } };
     },

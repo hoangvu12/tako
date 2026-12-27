@@ -965,8 +965,8 @@ describe("§3 one level rule", () => {
     const anyEngine = ok(enqueueFrom(w, root, workFor("qa", "Test", { levels: { own: "ask", chief: "full" }, driverKind: "unknownAgent" })));
     expect(anyEngine.level).toBe("full");
     expect(anyEngine.levelSource).toBe("chief");
-    const edits = ok(enqueueFrom(w, root, workFor("ops", "Deploy", { levels: { own: "ask", chief: "auto" }, driverKind: "geminiAgent" })));
-    expect(edits.level).toBe("edits");
+    const edits = ok(enqueueFrom(w, root, workFor("ops", "Deploy", { levels: { own: "ask", chief: "edits" }, driverKind: "kimiAgent" })));
+    expect(edits.level).toBe("ask");
     expect(edits.levelSource).toBe("engine_cap");
     const ownWins = ok(enqueueFrom(w, root, workFor("dev", "Lint", { levels: { own: "full", chief: "edits" }, driverKind: "claudeAgent" })));
     expect(ownWins.level).toBe("full");

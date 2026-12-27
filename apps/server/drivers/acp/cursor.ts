@@ -427,7 +427,7 @@ const support: AcpSupport = {
 
   // Global flags precede `acp`; `--force` is the documented auto-approve switch.
   spawnArgs: (config, turn) => [
-    ...(config.fullAuto ? ["--force"] : turn.approvalMode === "auto" ? ["--auto-review"] : []),
+    ...(config.fullAuto ? ["--force"] : []),
     ...(turn.model ? ["--model", turn.model] : []),
     "acp",
   ],

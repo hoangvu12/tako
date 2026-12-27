@@ -8,6 +8,7 @@ import type { DecisionRow } from "../decision-log.ts";
 import { appActionCard, toolCallFacts } from "../mcp-tool-hints.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { OutboundRequestService } from "../outbound-requests.ts";
+import type { StepCard } from "../permissions/decide.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { mayRepeat } from "../script-run.ts";
 import { serverLine } from "../server-lines.ts";
@@ -25,7 +26,7 @@ export interface ChangeCardDeps {
   decide(row: Omit<DecisionRow, "at">): void;
 }
 
-export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords }) => Promise<string | null>;
+export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords; stopped?: StepCard }) => Promise<string | null>;
 
 function shownInput(call: AppCall, language: string | undefined): string {
   const text = redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1));
@@ -53,24 +54,27 @@ export function createUnaskedRecord({ store, language }: Pick<ChangeCardDeps, "s
 }
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
-  return async ({ bot, threadId, call, app, active, script }) => {
+  return async ({ bot, threadId, call, app, active, script, stopped }) => {
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
     const spoken = language(threadId);
     const first = shownInput(call, spoken), subtitle = `${first}${script ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
     const card = store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held } : {}) },
     });
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };
-    decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });
+    if (!stopped) decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });
     if (store.taskByThread(bot.id, threadId)?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     notify(buildNotification("approval", bot, threadId, `${app.label}: ${call.app.label}`, { avatarUrl: bot.avatarUrl, requestId: held.requestId }));
     const answer = await held.answer;
     requests.forget(held.requestId);
     if (active() && turnWaitedOnPerson(store.taskByThread(bot.id, threadId))) store.setTaskActivity(bot.id, threadId, "working");
     if (answer === "allow") return null;
-    if (answer === "deny") return "The person said no to this. Don't try it again; ask what they would like instead.";
     const shown = store.messagesFor(threadId).find((message) => message.id === card.id);
+    if (answer === "deny") {
+      if (shown?.card?.send) store.patchMessage(threadId, card.id, { card: { ...shown.card, send: { ...shown.card.send, declined: true } } });
+      return "The person said no to this. Don't try it again; ask what they would like instead.";
+    }
     if (shown?.card && !shown.card.answered) store.patchMessage(threadId, card.id, { card: { ...shown.card, answered: "unavailable", dismissed: true } });
     return answer === "replied"
       ? "Not done: the person wrote in the chat instead of answering the card. Do what their message says."

@@ -58,9 +58,10 @@ describe("approval mode selector", () => {
     expect(render("full", false, false)).toContain('aria-label="Decide for me for Antigravity"');
   });
 
-  it("explains Auto fallbacks and offers Full, the default level, on every provider", () => {
-    expect(approvalModeOptionsFor("grokAgent").find((option) => option.mode === "auto")?.description).toContain("automatic review to approve routine actions");
-    expect(approvalModeOptionsFor("customAgent").find((option) => option.mode === "auto")?.description).toContain("behaves like “Ask me first”");
+  it("says that a second AI checks on Auto and offers Full, the default level, on every provider", () => {
+    for (const driver of ["grokAgent", "customAgent"]) {
+      expect(approvalModeOptionsFor(driver).find((option) => option.mode === "auto")?.description).toContain("A second AI checks each action");
+    }
     expect(approvalModeOptionsFor("customAgent").map((option) => option.mode)).toEqual(["ask", "auto", "full"]);
   });
 

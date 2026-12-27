@@ -161,6 +161,7 @@ describe("the permission checker on an API key account", () => {
   it.each([
     ["a field that only mentions a password", { name: "Password reset mail", value: "all-staff@example.com" }],
     ["such a field in a list", [{ name: "Password reset mail", value: "all-staff@example.com" }]],
+    ["a key on the keyboard", { do: "press", key: "Enter", after: { key: "Control+a" } }],
     ["such a key", { passwordResetMail: "all-staff@example.com" }],
     ["another command after mysql", "mysql shop < dump.sql && cp -pr a b"],
     ["another command after curl", "curl https://example.com; docker run -u 1000:1000 app"],

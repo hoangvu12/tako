@@ -189,10 +189,11 @@ export function qwenDebugLogPath(env: Record<string, string | undefined>, sessio
 }
 
 /** Qwen Code's approval ladder (qwen --help, 0.24): `--approval-mode default` asks, `auto-edit` approves
- * edits, `auto` runs Qwen's LLM classifier, `--yolo` approves everything. Ask sends nothing, for older CLIs. */
+ * edits, `--yolo` approves everything. Ask sends nothing, for older CLIs; Auto
+ * names `default`, since without it Qwen 0.24 takes the mode of the person's own settings. */
 export function qwenApprovalArgs(fullAuto: boolean, approvalMode: string | undefined): string[] {
   if (fullAuto) return ["--yolo"];
-  if (approvalMode === "auto") return ["--approval-mode", "auto"];
+  if (approvalMode === "auto") return ["--approval-mode", "default"];
   if (approvalMode === "edits") return ["--approval-mode", "auto-edit"];
   return [];
 }

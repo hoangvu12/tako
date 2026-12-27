@@ -47,7 +47,7 @@ it("starts a thread a Chief opens with a teammate at the Chief's level, and a Ch
     // The person put this Chief conversation on Decide for me.
     await api("PATCH", `/api/bots/${chief.id}/tasks/${chief.activeTaskId}`, { approvalMode: "auto" });
     const adaTurn = await bringIn(chief, chief.activeTaskId, ada, "check-auto");
-    expect(adaTurn.permissionMode).toBe("auto");
+    expect(adaTurn.permissionMode).toBe("default");
     expect(persistedTask(ada.id, adaTurn.threadId)?.approvalMode ?? "ask").toBe("ask");
     expect((await messages(adaTurn.threadId)).some(message => message.kind === "activity"
       && message.tool?.name === "Decide for me: handed on by Clive, a Chief of Staff on Decide for me")).toBe(true);

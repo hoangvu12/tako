@@ -50,6 +50,11 @@ class ScreenRead {
     return typeof ref === "string" ? this.#names.get(ref.split(":")[0]!)?.get(ref) : undefined;
   }
 
+  pressing({ ref_id: ref }: Args): { page: string; button?: string } {
+    const button = this.#nameOf(ref)?.trim();
+    return { page: this.#page, ...(button ? { button } : {}) };
+  }
+
   finishesPurchase({ command, ...args }: Args, page = this.#page): boolean {
     const checkout = CHECKOUT_PAGE.test(page);
     const does = programTool(String(command));
@@ -85,6 +90,8 @@ export function createComputerPurchases(now: () => number = Date.now) {
     seen(threadId: string, answer: { content: readonly { type: string }[] }): void {
       screenOf(threadId).see(partsOf(answer));
     },
+    finishesConfirmed: (threadId: string, args: Args): boolean => (confirmedUntil.get(threadId) ?? 0) > now() && screenOf(threadId).finishesPurchase(args),
+    pressing: (threadId: string, args: Args): { page: string; button?: string } => screenOf(threadId).pressing(args),
     async refusal(threadId: string, args: Args, refusalInBrowser: () => Promise<string | null>): Promise<string | null> {
       if ((confirmedUntil.get(threadId) ?? 0) > now()) return null;
       const screen = screenOf(threadId);

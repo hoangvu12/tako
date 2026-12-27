@@ -1,3 +1,4 @@
+import { decidedBeforeItsFirstChange } from "./agents-step-check.ts";
 import { coordinateCall } from "./agents-coordinate-call.ts";
 import { callSubmitOutput } from "./agents-submit-output.ts";
 import { SUBMIT_OUTPUT_TOOL } from "../runtime/output.ts";
@@ -245,12 +246,13 @@ async function withSavedFiles(value: unknown, context: ToolCallContext): Promise
   return value;
 }
 
-export async function callTool(called: string, typed: Json, context: ToolCallContext): Promise<ToolCallResult> {
+export async function callTool(called: string, typed: Json, given: ToolCallContext): Promise<ToolCallResult> {
   let input: Json;
-  try { input = await withSavedFiles(typed, context) as Json; } catch (error) { return { text: (error as Error).message, isError: true }; }
+  try { input = await withSavedFiles(typed, given) as Json; } catch (error) { return { text: (error as Error).message, isError: true }; }
   const { name, arguments: args } = resolveAgentsCall(called, input);
   const refused = outOfBounds(name, fullInputSchema(name), args);
   if (refused) return { text: refused, isError: true };
+  const context = decidedBeforeItsFirstChange(name, args, given);
   const member = agentsCallMember(name, args);
   const { botId: BOT_ID, threadId: THREAD_ID, depth: DEPTH } = context;
   const { api, apiResponse } = context.client;

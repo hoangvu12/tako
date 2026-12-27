@@ -33,6 +33,11 @@ const APPS: Record<string, { label: string; account?: string | null; actions: Re
     google_calendar_create_event: ["Create Event", "write", "title", "attendees[]"],
     [RAW]: ["Custom API Call", "write"],
   } },
+  googledrive: { label: "Google Drive", actions: {
+    drive_search_files: ["Search Files and Folders", "read", "query"],
+    drive_set_public_access: ["Set Public Access", "write", "fileId", "role"],
+    [RAW]: ["Custom API Call", "write"],
+  } },
   slack: { label: "Slack", account: "Harrow Studio", actions: {
     slack_list_channels: ["List Channels", "read"],
     slack_post_message: ["Post Message", "write", "channel", "text", "threadTs"],

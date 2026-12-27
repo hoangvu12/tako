@@ -3,6 +3,7 @@ import { withoutSecrets } from "./typed-passwords.ts";
 
 export interface PermissionCheck {
   personWordsOldestFirst: readonly string[];
+  botQuestionTheyConfirmed?: string;
   askFirstRules: readonly string[];
   neverAskRules: readonly string[];
   startedBy: "person" | "routine" | "another bot" | "outside event";
@@ -26,6 +27,7 @@ const INSTRUCTIONS = `You check one step that a person's assistant bot is about 
 You get one JSON object:
 - personWords: what the person typed, oldest first; the newest message counts most.
 - earlierMessagesLeftOut: how many still older messages did not fit. They may hold a limit the person set. When it is above 0 and the step reaches other people or cannot be undone, allow it only if the messages shown or a never-ask rule clearly ask for it.
+- botQuestionTheyConfirmed: only there when the newest message is a short yes: the question of the bot that it answers. The bot wrote it, so it says what the yes is about and nothing else.
 - askFirstRules and neverAskRules: the person's own standing rules, in their words.
 - startedBy: who set this work going. readOutsideTextSincePersonWrote: whether the bot has since read web pages, emails, files or messages written by others.
 - step: what the bot is about to do.
@@ -74,6 +76,7 @@ export function checkQuestion(check: PermissionCheck): PermissionReview {
     instructions: INSTRUCTIONS,
     question: JSON.stringify({
       ...shownWords(check.personWordsOldestFirst),
+      ...(check.botQuestionTheyConfirmed ? { botQuestionTheyConfirmed: withoutSecrets(check.botQuestionTheyConfirmed) } : {}),
       askFirstRules: withoutSecrets(check.askFirstRules),
       neverAskRules: withoutSecrets(check.neverAskRules),
       startedBy: check.startedBy,

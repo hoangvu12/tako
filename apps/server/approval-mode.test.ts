@@ -7,7 +7,6 @@ import {
   setDefaultApprovalMode,
   supportsApprovalMode,
   modelSwitchNeedsAsk,
-  hasNativeAutoReview,
   isEmergencyApprovalDowngrade,
   isApprovalMode,
 } from "../../packages/shared/approval-mode.ts";
@@ -33,8 +32,6 @@ describe("approval modes", () => {
     for (const driver of ["codex", "claudeAgent", "antigravityAgent", "cursorAgent", "grokAgent", "opencodeGo", "qwenAgent", "geminiAgent"]) {
       expect(supportsApprovalMode(driver, "full")).toBe(true);
       expect(supportsApprovalMode(driver, "custom")).toBe(driver === "codex");
-      // Qwen's `--approval-mode auto` is an LLM classifier; Gemini has no reviewer
-      expect(hasNativeAutoReview(driver)).toBe(["codex", "claudeAgent", "cursorAgent", "grokAgent", "qwenAgent"].includes(driver));
       expect(supportsApprovalMode(driver, "edits")).toBe(["claudeAgent", "grokAgent", "antigravityAgent", "qwenAgent", "geminiAgent"].includes(driver));
     }
     expect(supportsApprovalMode(undefined, "full")).toBe(true);
@@ -50,24 +47,20 @@ describe("approval modes", () => {
   it.each([
     "kimiAgent", "droidAgent", "hermesAgent", "customAcp",
     "piAgent", "unknown",
-  ])("runs Full on %s without claiming native Auto or Edits", (driver) => {
+  ])("runs Full and Auto on %s, but no Edits", (driver) => {
     expect(supportsApprovalMode(driver, "ask")).toBe(true);
     expect(supportsApprovalMode(driver, "auto")).toBe(true);
     expect(supportsApprovalMode(driver, "edits")).toBe(false);
     expect(supportsApprovalMode(driver, "full")).toBe(true);
     expect(supportsApprovalMode(driver, "custom")).toBe(false);
-    expect(hasNativeAutoReview(driver)).toBe(false);
   });
 
-  // The chat-completions family has no provider reviewer, so Auto behaves like Ask, but Full is implemented in the harness
-  // (createOpenAIChatRuntime answers its own gate), so it is offered.
-  it.each(["grok", "openai-compat", "minimax", "groq", "meta"])("offers harness-implemented Full on %s, but never native Auto", (driver) => {
+  it.each(["grok", "openai-compat", "minimax", "groq", "meta"])("offers Full and Auto on %s, but no Edits", (driver) => {
     expect(supportsApprovalMode(driver, "ask")).toBe(true);
     expect(supportsApprovalMode(driver, "auto")).toBe(true);
     expect(supportsApprovalMode(driver, "full")).toBe(true);
     expect(supportsApprovalMode(driver, "edits")).toBe(false);
     expect(supportsApprovalMode(driver, "custom")).toBe(false);
-    expect(hasNativeAutoReview(driver)).toBe(false);
   });
   it("recognizes only the five durable values", () => {
     expect(APPROVAL_MODES).toEqual(["ask", "edits", "auto", "full", "custom"]);

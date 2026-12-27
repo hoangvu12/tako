@@ -372,7 +372,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
   afterEach(async () => {
     delete process.env.FAKE_CLAUDE_MODE;
-    delete process.env.FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS;
     delete process.env.FAKE_CLAUDE_DUMP;
     delete process.env.FAKE_CLAUDE_DUMP_DIR;
     delete process.env.FAKE_CLAUDE_PROMPTS;
@@ -887,7 +886,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await create(undefined, {}, { permissionMode: "bypassPermissions" });
     const dump = join(scratch, "approval-transitions.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    for (const [approvalMode, nativeMode] of [["full", "bypassPermissions"], ["auto", "auto"], ["edits", "acceptEdits"], ["ask", "default"]] as const) {
+    for (const [approvalMode, nativeMode] of [["full", "bypassPermissions"], ["auto", "default"], ["edits", "acceptEdits"], ["ask", "default"]] as const) {
       const { turnId } = await instance.adapter.sendTurn({
         threadId: "t-mode-transitions",
         text: "hello",
@@ -1082,7 +1081,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     });
     await instance.adapter.sendTurn({ threadId: "t-elicit", text: "go" });
     const opened = await recorder.until((e) => e.type === "request.opened");
-    expect(opened).toMatchObject({ requestId: "elicitation:elicit-1", requestType: "permission", tool: "mcp__github", summary: "github: Allow access to your repos?", requiresExplicitApproval: true });
+    expect(opened).toMatchObject({ requestId: "elicitation:elicit-1", requestType: "permission", tool: "mcp__github", summary: "github: Allow access to your repos?", serverAsksPerson: true });
     await expect(instance.adapter.respondToRequest("t-elicit", "elicitation:elicit-1", { behavior: "allow" })).resolves.toBe("allowed-once");
     const responses = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line)).filter((frame) => frame.type === "control_response");
     await vi.waitFor(() => expect(responses()).toEqual([{ type: "control_response", response: { subtype: "success", request_id: "elicit-1", response: { action: "accept", content: {} } } }]));
@@ -1255,7 +1254,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(JSON.stringify(seen.argv)).not.toContain("tok");
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1];
     expect(allowed).toContain("mcp__agents");
-    expect(seen.argv[seen.argv.indexOf("--permission-mode") + 1]).toBe(approvalMode === "auto" ? "auto" : "default");
+    expect(seen.argv[seen.argv.indexOf("--permission-mode") + 1]).toBe("default");
     expect(seen.argv).toContain("--permission-prompt-tool");
     expect(seen.mcpConfig.mcpServers.tako.alwaysLoad).toBe(true);
   });
@@ -3482,32 +3481,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(done).toMatchObject({ ok: false, stopReason: "spawn_error" });
 
     expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
-  });
-
-  it("tags each ask with whether the CLI's own reviewer is running, read from init", async () => {
-    // The CLI accepts `--permission-mode auto` for every model and silently runs Manual where auto is
-    // unavailable (Haiku 4.5, Sonnet 4.5 on 2.1.266); only init's permissionMode says so.
-    process.env.FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS = "claude-haiku-4-5";
-    await create("hang", {}, { permissionMode: "bypassPermissions" });
-    const raise = async (threadId: string, id: string) => {
-      const conn = await connectAsk(asks);
-      conn.write(JSON.stringify({ t: "ask", id, tool: "Bash", input: { command: "wc -l notes.md" } }) + "\n");
-      const opened = await recorder.until((e) => e.type === "request.opened" && e.requestId === id && e.threadId === threadId);
-      conn.destroy();
-      return opened;
-    };
-
-    await instance.adapter.sendTurn({ threadId: "t-review-off", text: "go", approvalMode: "auto", model: "claude-haiku-4-5" });
-    await recorder.until((e) => e.type === "session.started" && e.threadId === "t-review-off");
-    expect(await raise("t-review-off", "ask-off")).toMatchObject({ nativeReview: "inactive" });
-
-    await instance.adapter.sendTurn({ threadId: "t-review-on", text: "go", approvalMode: "auto", model: "claude-sonnet-5" });
-    await recorder.until((e) => e.type === "session.started" && e.threadId === "t-review-on");
-    expect(await raise("t-review-on", "ask-on")).toMatchObject({ nativeReview: "active" });
-
-    await instance.adapter.sendTurn({ threadId: "t-review-ask", text: "go", approvalMode: "ask", model: "claude-haiku-4-5" });
-    await recorder.until((e) => e.type === "session.started" && e.threadId === "t-review-ask");
-    expect(await raise("t-review-ask", "ask-ask")).toHaveProperty("nativeReview", undefined);
   });
 
   it("attaches exact native Bash command input with the launch directory only to shell permissions", async () => {

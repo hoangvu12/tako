@@ -1,5 +1,5 @@
 import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
-import { DECLINED_BEFORE, sendDecline, sendKey } from "../../packages/shared/declined-sends.ts";
+import { DECLINED_BEFORE, sendDecline, sendKey, type SendDecline } from "../../packages/shared/declined-sends.ts";
 
 import { emailText, mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
@@ -12,6 +12,7 @@ import { HELD_NOTE } from "./auto-approve.ts";
 import { appendDecision } from "./decision-log.ts";
 import type { Attachment } from "./email/attachments.ts";
 import type { EmailCards } from "./email/cards.ts";
+import type { StepDecision } from "./permissions/decide.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { HeldCall } from "./script-lists.ts";
@@ -89,7 +90,7 @@ function messageText(message: MessageReview): string {
   return `${message.to ? `To ${message.to}\n\n` : ""}${message.text}`;
 }
 
-type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
+type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send" | "held"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
 type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
@@ -98,6 +99,7 @@ export interface OutboundHold {
     nonSendingCalls?: number;
     attachments?: Attachment[];
     holdForScriptEnd?: (call: HeldCall) => void;
+    step?: { declined?: SendDecline; decide(): Promise<StepDecision> };
     emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
   /** At dispatch time: a send with an allowance reserves against its cap; otherwise the hold must have been approved. Throws the refusal text. */
   reserve(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; approved: boolean }): void;
@@ -122,9 +124,9 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     const card = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { ...input, requestId: held.requestId, tool, held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound" },
+      card: { ...input, requestId: held.requestId, tool, ...(input.held ? {} : { held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound" }) },
     });
-    appendDecision(DATA_DIR, {
+    if (!input.held) appendDecision(DATA_DIR, {
       threadId, requestId: held.requestId, botId: bot.id, botName: bot.name,
       tool, summary, decision: "card-shown", source: "outbound",
     });
@@ -163,12 +165,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, emailDetails }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
-      const decline = sendDecline(store.messagesFor(threadId), sent);
-      if (decline === "refused-until-person-writes") {
+      const declines = [sendDecline(store.messagesFor(threadId), sent), step?.declined];
+      if (declines.includes("refused-until-person-writes")) {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "declined-before" });
         return refuseOutbound(DECLINED_BEFORE);
       }
@@ -184,7 +186,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
           decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
         return confirmed ? { ok: true, approved: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
-      const allowance = decline === "needs-new-card" ? null : outboundDailyCap(currentSender, fullAccess, opaque, ask);
+      const allowance = declines.includes("needs-new-card") ? null : outboundDailyCap(currentSender, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
       const capNote = (count: number, full: boolean) =>
         `Tako did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
@@ -217,12 +219,18 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         holdForScriptEnd({ kind: "send", what: ask.kind === "message" ? "messages" : "changes", ...(app ? { app } : {}), ...(ask.kind === "message" && ask.message.to ? { name: ask.message.to } : {}), title, text, call: outboundCalls[0]!, files: attachments });
         return QUEUED_SEND;
       }
+      const decided = ask.kind === "send" && step ? await step.decide() : undefined;
+      if (decided && !active()) return refuseOutbound(TURN_ENDED);
+      if (decided?.outcome === "go") return { ok: true, approved: true };
+      if (decided?.outcome === "refused") return refuseOutbound(decided.text);
+      const stopped = decided?.outcome === "card" ? decided : undefined;
       const outboundRequest = { tool: outboundTool, app, calls };
       const card: CardInput = ask.kind === "message"
         ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest }
-        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest };
-      const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: { key: sent } });
+        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest, ...(stopped?.held ? { held: stopped.held } : {}) };
+      const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: stopped?.send ?? { key: sent } });
       if (!asked.ok) return refuseOutbound(asked.text);
+      stopped?.allowed();
       const notSent = (text: string) => {
         patchCard(threadId, asked.messageId, { sendResult: { state: "failed" } });
         return refuseOutbound(text);

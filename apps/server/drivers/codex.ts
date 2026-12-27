@@ -71,7 +71,7 @@ import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-na
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { codexReleaseUpdate } from "./codex-update.ts";
-import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions, whatCodexAsks } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
@@ -489,7 +489,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const mountedNames = new Set<string>();
         const selectedMcp = new Map<string, StdioMcpSpec>();
         const selectedApprovals = new Map<string, McpApprovalMode>();
-        const directoryMounts = new Set<string>();
+        const directoryMounts = new Set<string>(), takoMounts = new Set<string>();
         const literalEnvs = new Map<string, Record<string, string>>();
         const scopedServer = (name: string, mountName: string, server: McpServerSpec): StdioMcpSpec | null => {
           if (!canUseMcpServer(turn.toolScope, name)) return null;
@@ -515,6 +515,10 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           return { command: proxy.command, args: proxy.args ?? [], env: shared };
         };
+        const mountOwn = (...mount: Parameters<typeof mountSelected>) => {
+          takoMounts.add(mount[1]);
+          mountSelected(...mount);
+        };
         const mountSelected = (name: string, mountName: string, server: McpServerSpec, approval: McpApprovalMode = "auto", toolTimeoutSeconds?: number) => {
           const selected = scopedServer(name, mountName, server);
           if (selected) {
@@ -526,22 +530,22 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             if (toolTimeoutSeconds) appServerArgs.push("-c", `mcp_servers.${mountName}.tool_timeout_sec=${toolTimeoutSeconds}`);
           }
         };
-        if (turn.integrations?.apps) mountSelected("apps", "tako_apps", turn.integrations.apps, "approve", APPS_TOOL_TIMEOUT_SECONDS);
+        if (turn.integrations?.apps) mountOwn("apps", "tako_apps", turn.integrations.apps, "approve", APPS_TOOL_TIMEOUT_SECONDS);
         if (turn.integrations?.agents) {
           // Tako's own coordination tools never ask: "auto" quiets only read-only tools.
-          mountSelected("agents", "agents", turn.integrations.agents, "approve", AGENTS_TOOL_TIMEOUT_SECONDS);
+          mountOwn("agents", "agents", turn.integrations.agents, "approve", AGENTS_TOOL_TIMEOUT_SECONDS);
         }
         if (turn.integrations?.localComputer) {
           // OpenAI refuses a tool namespace named "computer" (400 reserved namespace, 2026-11); codex ends an mcp call after 60 s by default, and waking a computer can take longer
-          mountSelected("computer", "tako_computer", turn.integrations.localComputer, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
+          mountOwn("computer", "tako_computer", turn.integrations.localComputer, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
         }
         if (turn.integrations?.browser) {
           // OpenAI's Responses API refuses a tool namespace named "browser" (400 "reserved namespace 'browser'", 2026-11).
           // codex ends an mcp call after 60 s by default, while Tako may take up to its 120 s budget to answer one; a
           // call codex gave up on still holds the browser, so every next call waited behind it and was refused as busy
-          mountSelected("browser", "tako_browser", turn.integrations.browser, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
+          mountOwn("browser", "tako_browser", turn.integrations.browser, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
         }
-        if (turn.integrations?.email) { mountSelected("email", "email", turn.integrations.email, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS); }
+        if (turn.integrations?.email) { mountOwn("email", "email", turn.integrations.email, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS); }
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
@@ -932,6 +936,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             !params.threadId || params.threadId === codexThreadId ? commandCwd : undefined
           )),
           choices,
+          ...(isPermission ? { input: isMcpPermission ? { asks: params.message, arguments: params._meta?.tool_params } : whatCodexAsks(params) } : {}),
+          ...(isMcpPermission && takoMounts.has(params.serverName) ? { ownServer: true as const } : {}),
           ...(protocolQuestions ? { questions: protocolQuestions.map((pair) => pair.question) } : {}),
           requiresExplicitApproval: isAdditionalPermission || (
             (method === "execCommandApproval" || method === "item/commandExecution/requestApproval") &&

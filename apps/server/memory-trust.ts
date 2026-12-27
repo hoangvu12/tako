@@ -103,8 +103,19 @@ export function personsOwnWords(path: readonly PersonLine[]): string[] {
   if (!asked || !typedByPerson(asked)) return [];
   const who = senderOf(asked);
   const lines = path.filter((message) => typedByPerson(message) && senderOf(message) === who).slice(-PERSON_LINES).map((message) => message.text!);
-  const confirmed = isYes(asked.text!) ? questionBefore(path, at) : null;
+  const confirmed = questionTheyConfirmed(path);
   return confirmed ? [...lines, confirmed] : lines;
+}
+
+export function questionTheyConfirmed(path: readonly PersonLine[]): string | null {
+  const at = path.findLastIndex((message) => message.role === "user" && message.kind === "text");
+  const asked = path[at];
+  return asked && typedByPerson(asked) && isYes(asked.text!) ? questionBefore(path, at) : null;
+}
+
+export function typedHere(path: readonly PersonLine[]): { words: string[]; newestIsTheirs: boolean } {
+  const newest = path.findLast((message) => message.role === "user" && message.kind === "text");
+  return { words: path.filter(writtenByPersonOf(path)).slice(-PERSON_LINES).map((message) => message.text!), newestIsTheirs: newest !== undefined && typedInThisChat(newest) };
 }
 
 const YES = new Set(["y", "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed", "correct", "please", "save", "do", "go"]);

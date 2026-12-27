@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { OWN_TOOL_STEP_PATH } from "./permissions/own-tool.ts";
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { LimitResetClock } from "./limit-resets.ts";
 import { RoutineRequestService, type RoutineRequestMessage, type RoutineRequestOptionCard, type RoutineRequestStore } from "./routine-requests.ts";
@@ -56,6 +57,7 @@ describe("create_trigger when=limit_reset", () => {
     const client = {
       api: async () => ({}),
       apiResponse: async (path: string, init: RequestInit) => {
+        if (path === OWN_TOOL_STEP_PATH) return { ok: true, status: 200, body: {} };
         calls.push({ path, body: JSON.parse(String(init.body)) });
         return { ok: true, status: 201, body: { resultId: "r-1", summary: "When Claude's usage limit resets" } };
       },

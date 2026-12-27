@@ -169,15 +169,13 @@ export type RuntimeEvent = RuntimeEventBase &
          * from model-authored final output. Untrusted-input rules apply either
          * way. */
         origin?: "tool" | "output";
-        /** Provider asks to widen its configured sandbox. Only explicit Full
-         * access may answer this automatically; Auto/remembered grants may not. */
+        /** Provider asks to widen its configured sandbox. Only Full access, or the
+         * second AI on Auto, answers it without the person; remembered grants may not. */
         requiresExplicitApproval?: boolean;
-        /** Whether the provider's own automatic reviewer was running when it
-         * raised this request. Claude reports its effective permission mode in
-         * its init frame and silently starts in Manual when Auto is unavailable
-         * for the model. "inactive": the app's own safe-Auto rules may answer;
-         * unset: nobody knows. */
-        nativeReview?: "active" | "inactive";
+        /** The tool call's full arguments, for the second AI. Never broadcast or logged. */
+        input?: unknown;
+        ownServer?: true;
+        serverAsksPerson?: true;
         /** The provider can keep an allow for the rest of its session
          * ("Always allow this session"): Claude through its own suggested
          * permission rules, ACP agents through `allow_always` or the

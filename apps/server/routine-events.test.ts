@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { OWN_TOOL_STEP_PATH } from "./permissions/own-tool.ts";
 import { callTool, type ToolCallContext } from "./drivers/agents-call.ts";
 import { createEventWorld, MINUTE } from "./testing/event-world.ts";
 import { startStandInApp, type StandInApp } from "./testing/stand-in-app.ts";
@@ -185,7 +186,8 @@ describe("a routine that starts on an app's event", () => {
 describe("the trigger tool", () => {
   const create = async (args: Record<string, unknown>) => {
     const sent: unknown[] = [];
-    const client = { api: async () => ({}), apiResponse: async (_path: string, init: RequestInit) => {
+    const client = { api: async () => ({}), apiResponse: async (path: string, init: RequestInit) => {
+      if (path === OWN_TOOL_STEP_PATH) return { ok: true, status: 200, body: {} };
       sent.push(JSON.parse(String(init.body)));
       return { ok: true, status: 201, body: { resultId: "r-1", summary: "Saved", starts: "right away: Stand-in tells Tako the moment it happens." } };
     } };

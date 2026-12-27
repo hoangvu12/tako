@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { acpReadPaths, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles } from "./own-file-reads.ts";
+import { acpReadPaths, changesOwnChatFile, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles } from "./own-file-reads.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -101,5 +101,18 @@ describe("a bot's own files", () => {
     expect(readsOwnFiles(data, "iris", { command: { command: "cat config-link.json", cwd: own } })).toBe(false);
     expect(readsOwnFiles(data, "iris", { command: { command: "cat paul/MEMORY.md", cwd: conversation } })).toBe(false);
     expect(readsOwnFiles(data, "iris", { reads: [join(conversation, "paul", "MEMORY.md")] })).toBe(false);
+  });
+});
+
+describe("a file change in the chat's own folder", () => {
+  it("counts every path an engine names, wherever it names it", () => {
+    const { data, own, conversation } = dataFolder(), changes = (input: unknown) => changesOwnChatFile(data, "iris", "t1", input);
+    const inside = join(conversation, "notes.md"), shared = join(own, "MEMORY.md");
+    expect(changes({ file_path: inside })).toBe(true);
+    expect(changes({ locations: [{ path: inside }], changes: [{ type: "diff", path: inside, newText: "hi" }] })).toBe(true);
+    expect(changes({ file_path: shared })).toBe(false);
+    expect(changes({ locations: [{ path: inside }], changes: [{ type: "diff", path: shared, newText: "hi" }] })).toBe(false);
+    expect(changes({ locations: [] })).toBe(false);
+    for (const unreachable of [join(conversation, "x".repeat(400)), join(data, "config.json", "x")]) expect(changes({ file_path: unreachable })).toBe(false);
   });
 });

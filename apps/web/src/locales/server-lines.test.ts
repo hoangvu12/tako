@@ -436,6 +436,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
   "questions, approvals and setup cards": [
     ["apps/server/auto-approve.ts", "the saved command permission"],
     ["apps/server/auto-approve.ts", "the saved tool permission"],
+    ["apps/server/auto-approve.ts", "the second AI’s yes"],
     ["apps/server/auto-approve.ts", "“Just do it”"],
     ["apps/server/auto-approve.ts", "The provider rejected this action despite  … ."],
     ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you."],
@@ -443,7 +444,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/host/ask-cards.ts", "Your bot has a question"],
     ["apps/server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],
     ["apps/server/index.ts", "Couldn't deliver that answer: the request is no longer open, so the a"],
-    ["apps/server/index.ts", "Decide for me:  … 's automatic reviewer is not available … , so this"],
     ["apps/server/index.ts", "Approval needed"],
     ["apps/server/index.ts", "Your bot has a question"],
     ["apps/server/model-requests.ts", "'s default AI and model?"],

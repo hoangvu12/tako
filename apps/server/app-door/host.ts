@@ -17,7 +17,7 @@ import type { createReadAndDraft } from "../read-and-draft.ts";
 import type { Store } from "../store.ts";
 import { createChangeCard, createUnaskedRecord } from "./change-card.ts";
 import { createConnectCards } from "./connect-cards.ts";
-import { accountsAway, createAppDoor, type DoorBot, type DoorTurn } from "./door.ts";
+import { accountsAway, createAppDoor, type AppDoorDeps, type DoorBot, type DoorTurn } from "./door.ts";
 import type { PlainNames } from "./plain-tools.ts";
 import { createAppTools, type AppToolResult } from "./tools.ts";
 
@@ -34,6 +34,8 @@ export interface AppsHostDeps {
   decide(row: Omit<DecisionRow, "at">): void;
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   fullAccess(botId: string, threadId: string): boolean;
+  decideStep: AppDoorDeps["decideStep"];
+  declinedStep: AppDoorDeps["declinedStep"];
   testRun(threadId: string): boolean;
   unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting">;
   attachableFolders(botId: string, threadId: string): string[];
@@ -57,7 +59,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
     actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, unattended: deps.unattended,
-    hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), recordUnasked: createUnaskedRecord({ store, language: deps.language }), decide,
+    hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), recordUnasked: createUnaskedRecord({ store, language: deps.language }), decide,
     files: {
       read(botId, threadId, paths) {
         const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), savedFilesDir(dataDir, botId, threadId)]);

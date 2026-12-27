@@ -427,12 +427,12 @@ it("deletes a Design for the person, also while a block runs, and leaves its car
   expect(await pictureStatus(bot, first!.design.picture!.file)).toBe(200);
 }, 120_000);
 
-it("deletes a Design for the bot once the person allows it", async () => {
+it.each(["ask", "auto"])("deletes a Design for a bot at the level %s once the person allows it", async (approvalMode) => {
   const bot = await newBot("Ned");
   await turn(bot, [draw({ name: "Old", code: HOME })]);
   await expect.poll(async () => (await designsOf(bot))[0]!.picture?.file, { timeout: 15_000 }).toBeTruthy();
   const { id } = await theDesign(bot);
-  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { approvalMode, applyToAllThreads: true });
   const answering = async (behavior: "allow" | "deny") => {
     const turnEnd = turn(bot, [{ tool: "delete_design", arguments: { design: id }, expectError: behavior === "deny" }]);
     const openCard = async () => (await api("GET", `/api/threads/${bot.threadId}/messages`)).messages.map((message: any) => message.card).find((card: any) => card?.tool === TAKO_ACTION_CARD && !card.answered);

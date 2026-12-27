@@ -80,6 +80,8 @@ function fixture(options: Options = {}) {
   let body: unknown = {};
   const deps: InternalMcpDeps = {
     readBody: async () => body as Record<string, unknown>,
+    withSecrets: (asked) => asked,
+    step: async () => null,
     sender, threadId: THREAD,
     fullAccess: () => options.full ?? true,
     canUse: (name) => !options.leftOut?.includes(name),

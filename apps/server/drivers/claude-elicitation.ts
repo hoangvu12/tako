@@ -62,8 +62,7 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
         requestType: "permission",
         tool: serverName ? `mcp__${serverName}` : "mcp",
         summary: message ? `${server}: ${message}` : `${server} asks to continue`,
-        // The server asks, not a tool: Auto mode and remembered tool grants never answer it.
-        requiresExplicitApproval: true,
+        serverAsksPerson: true,
       });
       return true;
     },

@@ -207,7 +207,7 @@ export class EventBus {
 
   private enqueue(event: RuntimeEvent) {
     // People paste this log into bug reports: scrub credential-shaped content as the native tee does.
-    const line = JSON.stringify(redactSecrets(event));
+    const line = JSON.stringify(redactSecrets(event.type === "request.opened" ? { ...event, input: undefined } : event));
     const bytes = Buffer.byteLength(line);
     const overCount = this.queued.length >= MAX_QUEUED_EVENTS;
     const overBytes = this.queued.length > 0 && this.queuedBytes + bytes > MAX_QUEUED_BYTES;

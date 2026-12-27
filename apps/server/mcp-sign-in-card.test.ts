@@ -83,7 +83,7 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
   /** Kiwi's mcp_server sign_in, as its turn in this chat calls it. */
   async function signIn(threadId = "main-chat", name = "linear") {
     const deps = {
-      readBody: async () => ({ action: "sign_in", name }),
+      readBody: async () => ({ action: "sign_in", name }), withSecrets: (asked: Record<string, unknown>) => asked, step: async () => null,
       sender: { id: "kiwi" }, threadId,
       fullAccess: () => true,
       canUse: () => true, cfg: () => cfg, ownServers: () => [],

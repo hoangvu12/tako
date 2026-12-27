@@ -336,14 +336,14 @@ describe("independent bot tasks through the isolated control surface", () => {
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
     // This settings action models the trusted app's same-origin request.
     expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskB}`, { approvalMode: "auto" })).status).toBe(409);
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskB}`, { approvalMode: "auto" }, true)).status).toBe(200);
+    for (const approvalMode of ["auto", "full"]) expect((await api("PATCH", `/api/bots/${botId}/tasks/${taskB}`, { approvalMode }, true)).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskB, "--text", "ONLY_B"]);
     const launchedB = await dump(models[1]);
     expect(launchedA.pid).not.toBe(launchedB.pid);
     expect(launchedA.argv[launchedA.argv.indexOf("--model") + 1]).toBe(models[0]);
     expect(launchedB.argv[launchedB.argv.indexOf("--model") + 1]).toBe(models[1]);
     expect(launchedA.argv[launchedA.argv.indexOf("--permission-mode") + 1]).toBe("default");
-    expect(launchedB.argv[launchedB.argv.indexOf("--permission-mode") + 1]).toBe("auto");
+    expect(launchedB.argv[launchedB.argv.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
     evidence.push({ providerSelections: [models[0], models[1]], distinctProcesses: true });
     expect(launchedA.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskA)));
     expect(launchedB.env.TAKO_FIXTURE_CWD).toBe(realpathSync(join(session.info.dataDir, "task-workspaces", botId, taskB)));
@@ -490,14 +490,14 @@ describe("independent bot tasks through the isolated control surface", () => {
     await control(["set-model", "--bot", botId, "--task", attendedTask, "--instance", "claude", "--model", models[1]]);
     await control(["send", "--bot", botId, "--task", attendedTask, "--text", "ATTENDED_ONLY"]);
     const attendedLaunch = await dump(models[1]);
-    expect(unattendedLaunch.argv[unattendedLaunch.argv.indexOf("--permission-mode") + 1]).toBe("auto");
-    expect(attendedLaunch.argv[attendedLaunch.argv.indexOf("--permission-mode") + 1]).toBe("auto");
+    expect(unattendedLaunch.argv[unattendedLaunch.argv.indexOf("--permission-mode") + 1]).toBe("default");
+    expect(attendedLaunch.argv[attendedLaunch.argv.indexOf("--permission-mode") + 1]).toBe("default");
 
-    const unattendedAnswers = await permission(models[0], "unattended-permission");
+    const unattendedAnswers = await permission(models[0], "unattended-permission", { command: "rm -r ./dist" });
     expect((await control(["wait", "--bot", botId, "--task", unattendedTask, "--timeout", "5"])).status).toBe("needs-user");
     const card = (await api("GET", `/api/threads/${unattendedTask}/messages`)).body.messages
       .find((message: any) => message.card?.requestId === "unattended-permission");
-    expect(card.card.heldCode).toBe("approval.held.native");
+    expect(card.card.held).toContain("second AI couldn't check this");
     expect(unattendedAnswers).toEqual([]);
     expect((await botState(botId)).tasks.find((task: any) => task.taskId === attendedTask)?.activity).toBe("working");
     await control(["interrupt", "--bot", botId, "--task", attendedTask]);

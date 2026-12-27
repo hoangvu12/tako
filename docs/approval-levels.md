@@ -2,12 +2,13 @@
 
 Approval levels belong to a bot and apply to its next provider turn, including
 when that provider resumes an existing native thread. You can also change one
-while the bot is working (see below). Each level is one of the
-provider's own permission modes, passed through. A native tool request that
-reaches you is one the provider left for you. Tako only answers from an
-explicit grant: Full Access, a saved exact command or MCP read-shaped tool,
-the narrow built-in web-search allowance under Decide for me, an app tool that
-only reads, or a bot reading its own files. In Full Access, Tako also applies its own configuration tools
+while the bot is working (see below). Every level but Decide for me is one of
+the provider's own permission modes, passed through, and a native tool request
+that reaches you is one the provider left for you. On Decide for me the
+provider asks Tako about each step, and Tako's second AI decides (see
+below). At the other levels Tako only answers from an explicit grant: Full
+Access, a saved exact command or MCP read-shaped tool, an app tool that only
+reads, or a bot reading its own files. In Full Access, Tako also applies its own configuration tools
 without another approval.
 
 **A bot reading its own files never asks**, at any level: its standing
@@ -44,7 +45,7 @@ from the operator's dedicated policy.
 | --- | --- |
 | **Ask me first** (`ask`) | Requests approval for commands, file changes and app actions that write, send or delete, the way the provider's supervised mode does. Reading never asks. |
 | **Auto-accept edits** (`edits`) | Approves file edits automatically; other actions can still require approval. Offered where the provider has such a mode (Claude, Grok, Antigravity). |
-| **Decide for me** (`auto`) | Uses the provider's automatic review on Codex, Claude, Cursor, and Grok to approve routine actions and ask about others. Providers without an equivalent fall back to asking. |
+| **Decide for me** (`auto`) | A second AI checks each step, on every provider. What fits the request runs unseen; the rest shows a card that says why (see [Decide for me](#decide-for-me)). |
 | **Just do it** (`full`, "Full access" on this page) | Enables the provider's permissive mode for commands, edits, and selected-computer actions, including potentially destructive or sensitive work. Residual native permission prompts are answered for you. Tako profile changes, routine actions, team setup, bot deletion, and enabled skill authoring apply without a second approval. A bot set to **Ask before contacting other bots** still asks you before each new contact, as **Ask every time** does for sending. Sends through connected apps (email, messages, posts, payments) follow the bot's Sending on your behalf setting: Ask every time requires consent, and Allow a daily amount consumes the configured cap. Apps outside the bot's connected-app scope are still refused. Work handed on with `coordinate_bots` uses the receiving bot's setting, never the sender's — except from a Chief of Staff, whose level flows down (below). Actual questions and missing credentials still need your input. |
 | **Custom (`config.toml`)** | Codex only. Tako reads and reapplies the effective approval and sandbox settings from your Codex configuration. |
 
@@ -117,7 +118,8 @@ set a level on follows the default, and so does each of its threads without a
 level of its own. Bots and threads that saved Ask before Full access became
 the default keep it: choose Full access in the bot's settings, or **Set for
 all bots in this team…**, to move a bot and every one of its threads at once.
-Tako adds no review card of its own at any level: a bot's profile,
+On Decide for me the second AI looks at such a change first (see that section).
+At every other level Tako adds no review card of its own: a bot's profile,
 working folder, model, skill, team setup and team memory changes apply at
 once and leave a one-line receipt with Undo, so the bot continues in the same
 turn. Routine requests keep their own rule until Triggers v2 replaces them,
@@ -190,25 +192,11 @@ revocable in the bot's Access settings.
 
 The harness's own agents tools (coordinating teammates, threads, memory) never
 ask on Claude, Codex or API models: Tako authorizes each of those
-routes itself.
+routes itself, and on Decide for me its second AI checks the ones that change
+something.
 
-Auto-accept edits and Ask card whatever the provider asks about. Approve for
-me cards whatever the provider's reviewer leaves for you, with the note "The
-provider requires your approval for this action." A sandbox widening is held
-in every level but Full.
-
-### When the native reviewer never starts
-
-Claude Code accepts `--permission-mode auto` for every model and, when auto
-mode is unavailable to the session, starts in Manual without an error. On
-Claude Code 2.1.266 that is the case for Claude Haiku 4.5 and Sonnet 4.5,
-and for any organization that set `disableAutoMode`. In that session the bot
-asks before each action unless you have explicitly remembered that exact MCP
-read tool. The Claude driver reads the mode the session actually runs in from
-the CLI's `init` frame; when Decide for me was requested and the session runs
-Manual, the chat shows one notice per session naming the model. Choose a model
-the reviewer supports, remember the MCP reads you trust, or use Full access to
-stop the prompts.
+Auto-accept edits and Ask card whatever the provider asks about. A sandbox
+widening is held in every level but Full.
 
 ### Changing a bot's engine
 
@@ -223,16 +211,16 @@ Auto-accept edits on Codex) still asks to choose Ask first.
 
 For Antigravity, the composer and bot settings offer **Ask me first**,
 **Auto-accept edits** (its native `auto_edit` mode), and **Decide for me**.
-Decide for me enables native `yolo` mode and automatically approves remaining
-tool-permission requests for commands, edits, and computer actions, without an
-automatic reviewer. This is the Full access
+Decide for me here enables native `yolo` mode and automatically approves
+remaining tool-permission requests for commands, edits, and computer actions,
+without the second AI. This is the Full access
 level under another name, not a separate permission setting, applies at once
 like Full access, and covers every model in that Antigravity instance,
 including Gemini.
 
 A new Antigravity bot starts on Decide for me, the default. Old Antigravity
-`auto` / `autoApprove` settings still behave as Ask and are displayed as Ask;
-they never become unrestricted access on upgrade. Switching back to Ask
+`auto` settings are checked by the second AI, as on every engine, but are still
+displayed as Ask; they never become unrestricted access on upgrade. Switching back to Ask
 restores prompts on the next turn. Questions and missing-credential forms
 still require an answer. A Chief or
 teammate can hand work to this bot with `coordinate_bots` without downgrading
@@ -267,23 +255,41 @@ rows keep `origin: output`. Flat clients (notifications, older companion builds)
 see plain buttons only when a card asks a single choice question; a
 multi-question card renders its structured form on current apps instead.
 
+## Decide for me
+
+One function decides every step (`apps/server/permissions/decide.ts`), from the
+kind of step in `packages/shared/action-kinds.ts`:
+
+- **Reading, talking, notes and files in the chat's own folder** run.
+- **Messages, purchases, a computer the bot starts to use, and any change to the
+  permissions themselves** always show their card. The second AI is not asked.
+- **Everything else** goes to the second AI: a small model of the bot's own
+  provider, which gets what you wrote in this chat and the step. It lets the step
+  run, or a card shows its reason. When it is slow, signed out or fails, the card
+  says it couldn't check.
+
+A step you said no to stays refused until you write again, and is then asked on
+a new card. A step allowed once runs again in the same turn without a second
+check, except a press on a web page or a computer's screen, which is checked
+every time. The checks and their reasons are in the decision log.
+
 ## Provider mappings
 
 | Provider | Ask | Auto-accept edits | Auto | Full access |
 | --- | --- | --- | --- | --- |
-| Codex | `on-request` approvals, `workspace-write` sandbox, you review | not offered (Ask already writes in the workspace) | same sandbox, native `auto_review` reviewer | `never` approvals, `danger-full-access` sandbox |
-| Claude | Native `default` | Native `acceptEdits` | Native `auto` | Native `bypassPermissions` |
-| Cursor | Native default | not offered | Native `--auto-review` | Native `--force` |
-| Antigravity | Native `default` | Native `auto_edit` | Legacy `auto` behaves as Ask; UI Decide for me selects Full access | Native `yolo` plus automatic approval of remaining tool-permission requests; shown as Decide for me |
-| Grok Build | Native `default` | Native `acceptEdits` | Native `--permission-mode auto`; availability of Grok's reviewer depends on its feature rollout | Native `bypassPermissions` plus automatic approval of remaining tool-permission requests |
-| OpenCode | Ask | not offered | Ask | Approve individual ACP permission requests, never task questions |
-| Qwen Code | Native `default` | Native `--approval-mode auto-edit` | Native `--approval-mode auto` (Qwen's LLM classifier approves safe actions, blocks risky ones) | `--yolo`, plus automatic approval of remaining ACP permission requests |
-| Gemini CLI | Native `default` | Native `--approval-mode auto_edit` | Ask (no reviewer) | `--yolo`, plus automatic approval of remaining ACP permission requests |
-| Cline | `--auto-approve false`, you review | not offered | Ask (no reviewer) | Approve individual ACP permission requests, never task questions |
-| Droid | Session mode `normal` (reads only) | not offered | Ask (no reviewer) | Session mode `auto-high`, plus automatic approval of remaining ACP permission requests |
-| Kimi, Hermes, custom ACP agents | The agent's own default | not offered | Ask (no reviewer) | Approve individual ACP permission requests, never task questions |
-| Pi | Pi's own tools run; computer control and custom MCP tools ask | not offered | Ask (no reviewer) | Custom MCP tools run without asking; computer-control confirms are approved |
-| API engines (OpenAI-compatible, Grok API, MiniMax, Mistral, Cerebras, Groq, Greenference, Meta) | Tako's tool gate asks | not offered | Ask (no reviewer) | Tako's tool gate approves each call |
+| Codex | `on-request` approvals, `workspace-write` sandbox, you review | not offered (Ask already writes in the workspace) | same as Ask; the second AI decides | `never` approvals, `danger-full-access` sandbox |
+| Claude | Native `default` | Native `acceptEdits` | same as Ask; the second AI decides | Native `bypassPermissions` |
+| Cursor | Native default | not offered | same as Ask; the second AI decides | Native `--force` |
+| Antigravity | Native `default` | Native `auto_edit` | same as Ask; the second AI decides | Native `yolo` plus automatic approval of remaining tool-permission requests |
+| Grok Build | Native `default` | Native `acceptEdits` | same as Ask; the second AI decides | Native `bypassPermissions` plus automatic approval of remaining tool-permission requests |
+| OpenCode | Ask | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
+| Qwen Code | Native `default` | Native `--approval-mode auto-edit` | same as Ask; the second AI decides | `--yolo`, plus automatic approval of remaining ACP permission requests |
+| Gemini CLI | Native `default` | Native `--approval-mode auto_edit` | same as Ask; the second AI decides | `--yolo`, plus automatic approval of remaining ACP permission requests |
+| Cline | `--auto-approve false`, you review | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
+| Droid | Session mode `normal` (reads only) | not offered | same as Ask; the second AI decides | Session mode `auto-high`, plus automatic approval of remaining ACP permission requests |
+| Kimi, Hermes, custom ACP agents | The agent's own default | not offered | same as Ask; the second AI decides | Approve individual ACP permission requests, never task questions |
+| Pi | Pi's own tools run; computer control and custom MCP tools ask | not offered | same as Ask; the second AI decides | Custom MCP tools run without asking; computer-control confirms are approved |
+| API engines (OpenAI-compatible, Grok API, MiniMax, Mistral, Cerebras, Groq, Greenference, Meta) | Tako's tool gate asks | not offered | same as Ask; the second AI decides | Tako's tool gate approves each call |
 
 These settings apply on each turn, including resumed conversations. Switching
 to a different provider while on Custom requires leaving Custom first;
@@ -323,10 +329,10 @@ that Full access applies over HTTP while Custom is refused there, Full → Auto 
 Antigravity automatic tool approvals on new and resumed Full access turns across
 multiple model variants. It also checks that Ask and legacy Auto still prompt,
 peer-started Full turns auto-approve, switching the receiving bot back to Ask
-restores prompts even for a Full-access sender, delegated Codex Custom uses the
-native Auto reviewer consistently, and questions remain interactive. Provider
+restores prompts even for a Full-access sender, delegated Codex Custom behaves
+the same in every turn, and questions remain interactive. Provider
 processes are scripted fakes; this does not verify live account eligibility or
-the quality of a provider's automatic reviewer. No live user data is used.
+the quality of the second AI. No live user data is used.
 Grok coverage exercises two model selections across fresh/resumed Auto turns,
-real built-in MCP reads under a scripted native reviewer, returning to Ask,
+real built-in MCP reads, returning to Ask,
 and held deletion, credential, spoofed-title command, and question requests.

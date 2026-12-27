@@ -75,6 +75,7 @@ export const isAlreadySo = (row: SettingChange): boolean => !row.everyChat && sa
 export const changesWhatTheBotMayDo = (rows: readonly SettingChange[]): boolean => rows.some((row) => appSetting(row.setting)?.alwaysAsks);
 export const allowMoreComputers = (rows: readonly SettingChange[]): boolean =>
   rows.some(({ setting, from, to }) => setting === "bot.computer" && allowsMoreComputers(from as string | null | undefined, to as string | null));
+export const changesPermissions = ({ setting }: SettingChange): boolean => setting === "bot.approvalMode";
 const thatWentThrough = (rows: readonly SettingChange[]) => rows.filter((row) => !row.failure);
 export const putBackRows = (rows: readonly SettingChange[]): SettingChange[] =>
   thatWentThrough(rows).map(({ from, to, fromName, toName, ...row }) => ({ ...row, from: to, to: from, ...(toName ? { fromName: toName } : {}), ...(fromName ? { toName: fromName } : {}) }));

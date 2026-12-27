@@ -4,7 +4,7 @@ import type { AskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { ChatToolCallView } from "./chat-mcp-tools.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
-interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string }
+interface Ask { id: string; tool: string; summary: string; grant?: string; sendKey?: string; input?: unknown; ownServer?: true }
 type Source = "user" | "timeout" | "system";
 
 interface Card {
@@ -37,10 +37,10 @@ export function createChatToolApproval(options: {
       if (!call.shown.ask || !(call.full || covered(call.shown.grant))) return null;
       return floorBlockForToolCall({ threadId: call.threadId, botId: call.botId, tool: call.shown.title, summary: call.summary, input: call.shown.input });
     },
-    ask(tool: string, summary: string, grant?: string, sendKey?: string): Promise<boolean> {
+    ask(tool: string, summary: string, { grant, ...more }: Omit<Ask, "id" | "tool" | "summary"> = {}): Promise<boolean> {
       if (closed || options.signal.aborted) return Promise.resolve(false);
       if (covered(grant)) return Promise.resolve(true);
-      const ask: Ask = { id: newId(), tool, summary, ...(grant !== undefined && options.granted ? { grant } : {}), ...(sendKey ? { sendKey } : {}) };
+      const ask: Ask = { id: newId(), tool, summary, ...more, ...(grant !== undefined && options.granted ? { grant } : {}) };
       return new Promise((resolve) => {
         let timer: ReturnType<typeof setTimeout>;
         const card: Card = {

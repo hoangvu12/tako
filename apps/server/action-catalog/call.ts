@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { ON_DEVICE_PARAM } from "../../../packages/shared/device-link.ts";
 import type { RouteCall } from "../answer-as.ts";
 import { doneInWords, type PlaceReader } from "../app-places.ts";
@@ -57,14 +59,14 @@ function choices(field: z.ZodType): readonly unknown[] | undefined {
 
 export const requiredFields = (input: z.ZodObject): ReadonlySet<PropertyKey> => new Set(input.safeParse({}).error?.issues.map(({ path }) => path[0]!));
 
-export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }, chosen: readonly string[] = []): string {
+export function describeAction(action: Action, reader: PlaceReader = { language: undefined, botName: "the bot" }, chosen: readonly string[] = [], level?: ApprovalMode): string {
   const shape = action.input.shape as Record<string, z.ZodType>;
   const required = requiredFields(action.input);
   const fields = Object.entries(shape).map(([name, field]) => {
     const options = choices(field);
     return `${name}${required.has(name) ? "" : "?"}${options ? ` = ${options.join("|")}` : ""}`;
   });
-  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : asksToday(action) ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
+  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : level === "auto" && ACTION_KINDS[action.kind].asks === "checked" ? "a second AI checks it, and the person is asked when it goes beyond what they wanted" : level === "auto" ? (action.asksFirst({}, level) ? "asks the person first" : "applies at once") : asksToday(action) ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
   return `${action.id}: ${action.title} (${whoDecides}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
 }
 

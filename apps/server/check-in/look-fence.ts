@@ -4,6 +4,7 @@
 // - of Tako's own routes it reaches only the reads below, the relays to the connected apps and Email, which let only
 //   reading calls through, and the one route that hands over the message to the person;
 // - no browser, computer, phone, script or other tools are mounted.
+import { OWN_TOOL_STEP_PATH } from "../permissions/own-tool.ts";
 import { EMAIL_SLUG } from "../../../packages/shared/email.ts";
 import { changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
@@ -26,6 +27,7 @@ const RULE = "check-in";
 const TAKO = "Tako";
 
 const ROUTES: ReadonlySet<string> = new Set([
+  `POST ${OWN_TOOL_STEP_PATH}`,
   "GET /api/internal/session-search",
   "GET /api/internal/session-read",
   "GET /api/internal/read-file",

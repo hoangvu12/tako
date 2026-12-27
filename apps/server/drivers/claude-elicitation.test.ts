@@ -27,7 +27,7 @@ describe("claudeElicitations", () => {
       requestType: "permission",
       tool: "mcp__github",
       summary: "github: Allow access to your repos?",
-      requiresExplicitApproval: true,
+      serverAsksPerson: true,
     }]);
     await expect(elicit.answer("elicitation:e1", "allow")).resolves.toBe("sent");
     expect(written).toEqual([sent("e1", { action: "accept", content: {} })]);

@@ -7,6 +7,7 @@
 //   checks handed it, to that thread's sender, once;
 // - what those reads return reaches it only as records;
 // - no browser, computer, phone or other tools are mounted, and nothing it says is captured into memory.
+import { OWN_TOOL_STEP_PATH } from "./permissions/own-tool.ts";
 import { isRecord } from "../../packages/shared/json.ts";
 import type { AppCall } from "../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
@@ -29,6 +30,7 @@ export const READ_AND_DRAFT_REFUSAL = "This work reads and drafts only: Tako ref
 const RULE = "read-and-draft";
 
 const ROUTES: ReadonlySet<string> = new Set([
+  `POST ${OWN_TOOL_STEP_PATH}`,
   "GET /api/internal/session-search",
   "GET /api/internal/session-read",
   "GET /api/internal/read-file",

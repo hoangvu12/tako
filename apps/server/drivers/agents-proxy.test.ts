@@ -180,6 +180,7 @@ const POSTS: Record<string, (body: any) => [status: number, body: unknown]> = {
     savedResultWrites++;
     return failSavingResult ? [503, { error: "disk unavailable" }] : [200, saveToolOutput(savedOwner, body.text, { pathOnly: body.force === true })];
   },
+  "/api/internal/own-tool-step": () => [200, {}],
   "/api/internal/vm-exec": (body) => { lastExecBody = body; return [execStatus, execResponse]; },
   "/api/internal/attach-file": (body) => { lastAttachBody = body; return [attachStatus, attachResponse]; },
   "/api/internal/coordinate-bots": (body) => { lastCoordinateBody = body; return [200, coordinateResponse]; },

@@ -7,7 +7,7 @@ describe("undeliveredApprovalTool", () => {
     expect(undeliveredApprovalTool("rejected", "full-access")).toEqual({ name: "The provider rejected this action despite “Just do it”.", ok: false });
     expect(undeliveredApprovalTool("rejected", "command-allowlist")).toEqual({ name: "The provider rejected this action despite the saved command permission.", ok: false });
     expect(undeliveredApprovalTool("rejected", "tool-allowlist")).toEqual({ name: "The provider rejected this action despite the saved tool permission.", ok: false });
-    expect(undeliveredApprovalTool("rejected", "web-search").name).toBe("The provider rejected this action despite “Just do it”.");
+    expect(undeliveredApprovalTool("rejected", "second-ai").name).toBe("The provider rejected this action despite the second AI’s yes.");
   });
 
   it("is a failed turn when the answer could not be delivered at all", () => {
