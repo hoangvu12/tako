@@ -468,7 +468,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const approval = createChatToolApproval({
       signal: abort.signal,
       timeoutMs: turn.approvalWaitMs,
-      granted: turn.guestConfined ? undefined : granted,
+      get granted() { return turn.guestConfined || (turn.approvalModeNow?.() ?? turn.approvalMode) === "read-only" ? undefined : granted; },
       open: (ask) => emit({
         ...base(turn.threadId, turnId), type: "request.opened", requestType: "permission",
         requestId: ask.id, tool: ask.tool, summary: ask.summary, allowSession: ask.grant !== undefined, ...(ask.sendKey ? { sendKey: ask.sendKey } : {}),

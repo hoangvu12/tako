@@ -16,7 +16,7 @@ type Args = Record<string, unknown>;
 interface Page { address: string; controls: ReadonlyMap<string, Control> }
 interface Call { name: string; args: Args; given: Args; control?: Control | null }
 
-export type StepKind = Extract<ActionKind, "look" | "browser-move" | "browser-commit" | "buy">;
+export type StepKind = Extract<ActionKind, "look" | "browser-look" | "browser-move" | "browser-commit" | "buy">;
 interface Sorted { kind: StepKind; button?: string }
 export interface BrowserStep extends Sorted { page: string; typed: Record<string, string>; shown: Args; besidesBuying?: Sorted; purchases: number }
 export type CallBrowserTool = (tool: string, args: Args) => Promise<unknown>;
@@ -25,6 +25,7 @@ const PAGE_LINE = /\b(?:https?:\/\/[^\s"'<>]+)/u;
 const TITLE_LINE = /^Page t\d+: "((?:[^"\\]|\\.)*)"/mu;
 const UNREAD_CHECKOUT = "/checkout";
 const UNREAD: Control = { use: "presses", name: "" };
+const WEB_ADDRESS = /^\s*(?:https?:\/\/|about:blank\s*$|(?:localhost|\[[\da-f:]+\]|[^\s:/?#]+\.[^\s:/?#]+)(?::\d+)?(?:[/?#]|\s*$))/iu;
 const PRESSES_IN_A_SCRIPT = /click|submit|dispatchEvent/iu;
 const GOES_TO_ANOTHER_PAGE: ReadonlySet<string> = new Set(["open", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close"].map((name) => `agent_browser_${name}`));
 const WRITES: ReadonlySet<string> = new Set(["agent_browser_fill", "agent_browser_type", "agent_browser_select"]);
@@ -117,7 +118,10 @@ function sortWithoutDialog(call: Call, page: Page, alone: boolean): Sorted {
     case "agent_browser_uncheck": return sortTick(call, page);
     case "agent_browser_eval": return sortScript(call.given, page);
     case "agent_browser_dialog": return { kind: "browser-move" };
-    default: return { kind: Object.hasOwn(BROWSER_TOOL_KINDS, name) ? BROWSER_TOOL_KINDS[name] as StepKind : "browser-commit" };
+    default: {
+      const kind = Object.hasOwn(BROWSER_TOOL_KINDS, name) ? BROWSER_TOOL_KINDS[name] as StepKind : "browser-commit";
+      return { kind: kind === "browser-look" && args.url !== undefined && !WEB_ADDRESS.test(String(args.url)) ? "browser-move" : kind };
+    }
   }
 }
 
@@ -176,7 +180,7 @@ export class BrowserPages {
   #strongest(session: string, calls: Call[]): Omit<BrowserStep, "shown"> {
     const page = this.#page(session);
     const sorted = calls.map((call) => sortCall(call, page, calls.length === 1));
-    const kind = (["buy", "browser-commit", "browser-move"] as const).find((one) => sorted.some((step) => step.kind === one)) ?? "look";
+    const kind = (["buy", "browser-commit", "browser-move", "browser-look"] as const).find((one) => sorted.some((step) => step.kind === one)) ?? "look";
     const together = (as: StepKind, steps: Sorted[]): Sorted => {
       const button = steps.flatMap((step) => step.button ?? []).join(", ");
       return { kind: as, ...(button ? { button } : {}) };

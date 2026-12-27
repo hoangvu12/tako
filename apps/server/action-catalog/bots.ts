@@ -99,7 +99,7 @@ export const BOTS: readonly Action[] = [
   action("msg.active-branch", "POST /api/bots/:id/active-branch", "Switch between reply versions", { messageId: z.string(), threadId: z.string().optional() }, { kind: "small-change" }),
   action("queue.cancel", "DELETE /api/bots/:id/queue/:queueId", "Cancel a queued message", { threadId: z.string().optional() }, { kind: "small-change" }),
   action("queue.steer", "POST /api/bots/:id/queue/:queueId/steer", "Send a queued message into the running turn", { threadId: z.string().optional() }, { kind: "small-change" }),
-  action("bot-job.stop", "POST /api/bots/:id/bot-jobs/:jobId/stop", "Stop a job one bot gave another", {}, { kind: "message-bot" }),
+  action("bot-job.stop", "POST /api/bots/:id/bot-jobs/:jobId/stop", "Stop a job one bot gave another", {}, { kind: "small-change" }),
   action("bot.interrupt", "POST /api/bots/:id/interrupt", "Stop a bot's running turn", { threadId: z.string().optional(), turnId: z.string().optional() }, { kind: "small-change" }),
   action("command.output", "GET /api/threads/:threadId/commands/:commandId/output", "See what a running command printed", {}, { kind: "look" }),
   action("command.stop", "POST /api/threads/:threadId/commands/:commandId/stop", "Stop a running command", {}, { kind: "small-change" }),

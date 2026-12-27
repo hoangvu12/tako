@@ -744,7 +744,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           // Security: one allow_always on a tool-directory call_tool would pre-approve every tool on that server.
           const { rawSummary, sendKey, isDirectoryCall } = acpDirectoryPermission(toolCall, tool, current.directoryServers, isQuestion);
           const operationKeys = isQuestion || isDirectoryCall ? [] : sessionAllowKeys(toolCall, kind);
-          if (operationKeys.length && operationKeys.every((key) => sessionAllows.get(threadId)?.has(key))) {
+          if ((current.turn.approvalModeNow?.() ?? current.turn.approvalMode) !== "read-only" && operationKeys.length && operationKeys.every((key) => sessionAllows.get(threadId)?.has(key))) {
             const allow = optionFor("allow");
             if (allow) {
               if (stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);

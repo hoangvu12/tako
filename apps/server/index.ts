@@ -34,7 +34,7 @@ import { canWorkOnCloud, type CloudEngine } from "../../packages/shared/cloud-co
 import { signInOutcome, signInResumePrompt, signInWaits } from "../../packages/shared/sign-in-request.ts";
 
 import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { conversationLanguage, serverLine, setConversationLanguage } from "./server-lines.ts";
-import { approvalHeldNote, approvalHeldReason, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
+import { approvalHeldNote, approvalHeldReason, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, changesOwnWork, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
 import { createDecide, type DecidingTurn, type StepCard } from "./permissions/decide.ts";
 import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
@@ -4842,7 +4842,7 @@ bus.subscribe((event: RuntimeEvent) => {
       if (!verdict || verdict.approve || !bot || !event.requestId || (verdict.source !== "second-ai" && mode !== "read-only")) { answerOrShowCard(verdict); break; }
       const { requestId, threadId } = event, checking = `${threadId}:${requestId}`, generation = directTurnGenerationByThread.get(threadId);
       const allowed = (): AutoVerdict => ({ approve: event.tool, source: "second-ai" });
-      if (event.ownServer || isOwnTool(event.tool) || (toolKind(event.tool) === "file-change" && changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input))) { answerOrShowCard(allowed()); break; }
+      if (event.ownServer || isOwnTool(event.tool) || (toolKind(event.tool) === "file-change" && (mode === "read-only" ? changesOwnWork(DATA_DIR, bot.id, threadId, event.tool, event.input) : changesOwnChatFile(DATA_DIR, bot.id, threadId, event.input)))) { answerOrShowCard(allowed()); break; }
       stepsBeingChecked.add(checking);
       void permissions.decide({ bot, threadId, generation, mode, cardWaitMs: engineApprovalWaitMs.get(threadId) ?? ENGINE_APPROVAL_WAIT_MS }, { ...engineStep(event, appCard?.actionKind), asked: { requestId, summary: event.summary } }).then((decided) => {
         if (!stepsBeingChecked.delete(checking) || shouldIgnoreProviderEvent(event) || directTurnGenerationByThread.get(threadId) !== generation) return;
@@ -5762,7 +5762,7 @@ const browserCall = createBrowserCall<InternalCapability>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets: (turn, frame) => vaultPlaceholders.swappedOrRefused(turn, frame, TOOL_ARGUMENTS),
   requireActive: requireActiveCapability,
-  asksNothing: (turn) => decidingTurn(turn).mode === "full",
+  modeOf: (turn) => decidingTurn(turn).mode,
   stopped: (turn, sorted, { name, args }, signal) => stepGate(screenTurn(turn), browserStep(sorted, name, args, threadLanguage(turn.threadId)), { signal, script: turn.scriptRun }),
   onVirtualComputer, wakeOrSayWhyNot: (turn, signal) => virtualComputers.wakeOrSayWhyNot(turn, signal),
   computerResource: (turn, bot) => {
@@ -8402,6 +8402,7 @@ const computerStepRefusal = async (turn: InternalCapability, args: Record<string
   if (deciding.mode === "full") return null;
   const sorted = await computerScreens.sort(turn.threadId, args, () => atCheckoutInBrowser(turn, signal));
   if ("unread" in sorted) return sorted.unread;
+  if (deciding.mode === "read-only") return stepGate(deciding, computerStep(sorted, args, threadLanguage(turn.threadId)), { signal });
   if (ACTION_KINDS[sorted.kind].asks === "never") return null;
   if (sorted.kind === "buy" && !sorted.besidesBuying && computerPurchases.spend(turn.threadId)) { purchaseGate.revoke(browserSessionOf(turn)); return null; }
   const { besidesBuying } = sorted, asked = besidesBuying && computerPurchases.confirmed(turn.threadId) ? { ...sorted, ...besidesBuying } : sorted;

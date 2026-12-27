@@ -3,7 +3,7 @@
 // read them only stalls. Only plain reads count: one of the reading commands below made of plain words alone, or a read
 // tool's own paths, with every path inside the bot's own folders once every link is followed.
 import { lstatSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { isInside } from "./sentinel/paths.ts";
 
@@ -122,6 +122,23 @@ export function changesOwnChatFile(dataDir: string, botId: string, threadId: str
     const full = isAbsolute(path) ? realWhereNew(resolve(path)) : null;
     return full !== null && isInside(full, own);
   });
+}
+
+/** Security: an AI engine, or the git it runs, obeys these from the folder it works in. A folder with a HEAD can be a git repository of its own. */
+const OBEYED_BY_ENGINES = /^(?:\..*|(?:agents|claude|gemini|qwen|hermes|soul)(?:\..+)?\.md|opencode\.jsonc?|head)$/u;
+const asTheDiskReadsIt = (name: string) => name.normalize("NFKC").toLowerCase().replace(/:.*$/u, "").replace(/[. ]+$/u, "");
+
+function movesTo(input: unknown): string[] {
+  const { files } = (input ?? {}) as { files?: unknown };
+  return Array.isArray(files) ? files.flatMap((file: { movePath?: unknown } | null) => (typeof file?.movePath === "string" ? file.movePath : [])) : [];
+}
+
+export function changesOwnWork(dataDir: string, botId: string, threadId: string, tool: string, input: unknown): boolean {
+  const own = real(join(dataDir, "task-workspaces", botId, threadId)), moved = movesTo(input);
+  if (own === null || tool === "move" || !changesOwnChatFile(dataDir, botId, threadId, input)) return false;
+  if (moved.length && !changesOwnChatFile(dataDir, botId, threadId, { locations: moved.map((path) => ({ path })) })) return false;
+  return [...changedPaths(input), ...moved].every((path) =>
+    !relative(own, realWhereNew(resolve(path))!).split(/[\\/]/u).some((name) => OBEYED_BY_ENGINES.test(asTheDiskReadsIt(name))));
 }
 
 /** Every path exists and is inside one of `roots` once its links are followed. */

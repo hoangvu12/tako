@@ -6,9 +6,13 @@ import { basename, dirname, join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { READ_ONLY_STEP } from "../ask-first.ts";
 import { gatedAgentRpc } from "../browser/gated-calls.ts";
 import type { RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { createVirtualComputers } from "../computers/virtual/virtual-computers.ts";
+import { createDecide } from "../permissions/decide.ts";
+import { createStepGate } from "../permissions/step-gate.ts";
+import { browserStep } from "../permissions/steps.ts";
 import { purchaseGate } from "../purchase-gate.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { createBrowserLoops } from "./browser-loops.ts";
@@ -34,7 +38,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
-    asksNothing: () => true,
+    modeOf: () => "full",
     device: () => null,
     whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
@@ -88,7 +92,7 @@ describe("a press in the browser", () => {
     const session = randomUUID(), reached: string[] = [], asked: { kind: string; button?: string; page: string }[] = [];
     const { call } = browserCalls({
       store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
-      asksNothing: () => false,
+      modeOf: () => "auto",
       stopped: async (_turn, { kind, button, page }) => { asked.push({ kind, button, page }); return answer; },
       browserIntegration: async () => ({ profile: "", session, spec: { command: "", args: [], env: {} }, integration: { command: "", args: [], env: {} } }),
       browserToolCall: gatedAgentRpc({ agentRpc: async (_session, _spec, _method, params) => {
@@ -102,7 +106,7 @@ describe("a press in the browser", () => {
       ...more,
     });
     const use = async (tool: string, args: object = {}) => {
-      const answered = await call({ ...turnIn("chat"), browserSession: session }, { method: "tools/call", params: { name: `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
+      const answered = await call({ ...turnIn("chat"), browserSession: session }, { method: "tools/call", params: { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
       return (answered as { content: { text: string }[] }).content[0]!.text;
     };
     return { session, reached, asked, use };
@@ -141,6 +145,35 @@ describe("a press in the browser", () => {
     expect([asked.map(({ kind, button }) => [kind, button]), reached]).toEqual([[["browser-commit", "Send"]], ["snapshot"]]);
   });
 
+  it("is refused to a Read-only bot, as is typing, ticking, picking and any other step that doesn't only look", async () => {
+    const { decide } = createDecide({
+      reviewer: () => null, around: () => ({ personWordsOldestFirst: [], startedBy: "person", readOutsideTextSincePersonWrote: false }), rows: () => [],
+      rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => "read-only", language: () => undefined, log() {},
+    });
+    const gate = createStepGate({ decide, showCard: async () => "allow" });
+    const { session, use, reached } = pageAt("https://shop.example/office", YES, {
+      modeOf: () => "read-only",
+      stopped: (_turn, sorted, { name, args }, signal) => gate({ bot: { id: "bot", name: "Basil" }, threadId: "chat", mode: "read-only" }, browserStep(sorted, name, args, undefined), { signal }),
+    });
+    const looks = [
+      ["open", { url: "https://shop.example/office" }], ["open", { url: "shop.example:8080/office" }], ["tab_new", { url: "http://localhost:3000" }], ["tab_list", {}], ["tab_switch", { tab: "t1" }], ["back", {}], ["forward", {}], ["reload", {}],
+      ["snapshot", {}], ["read", {}], ["screenshot", {}], ["scroll", { direction: "down" }], ["wait_for_text", { text: "Orders" }], ["restart_browser", {}],
+      ["batch", { steps: [{ do: "open", url: "https://shop.example/office" }, { do: "scroll" }, { do: "read" }] }],
+    ] as const;
+    for (const [tool, args] of looks) await use(tool, args);
+    const looked = looks.map(([tool]) => tool);
+    expect(reached).toEqual(looked);
+    purchaseGate.grant(session);
+    for (const [tool, args] of [
+      ["click", { ref: "e1" }], ["click", { ref: "e2" }], ["click", { ref: "e3" }], ["click", { x: 1, y: 5 }], ["fill", { ref: "e4", text: "closed" }], ["type", { ref: "e4", text: "closed" }], ["press", { key: "Tab" }], ["press", { key: "Space" }],
+      ["check", { selector: "#alarm" }], ["uncheck", { selector: "#alarm" }], ["select", { selector: "#status", values: ["Closed"] }], ["upload", { selector: "#file", files: ["/work/a.pdf"] }], ["hover", { ref: "e3" }],
+      ["dialog", { accept: true }], ["dialog", { accept: false }], ["tab_close", { tab: "t1" }], ["close", {}], ["eval", { script: "document.title" }], ["eval", { script: "document.forms[0].submit()" }], ["batch", { steps: [{ do: "read" }, { do: "eval", script: "document.title" }] }], ["brand_new", {}],
+      ["open", { url: "javascript:document.forms[0].submit()" }], ["open", { url: "javascript:1/document.forms[0].submit()" }], ["open", { url: "data:text/html,<script>document.forms[0].submit()</script>" }],
+      ["batch", { steps: [{ do: "read" }, { do: "uncheck", selector: "#alarm" }] }],
+    ] as const) expect.soft(await use(tool, args), `${tool} ${JSON.stringify(args)}`).toBe(READ_ONLY_STEP);
+    expect(reached).toEqual(looked);
+  });
+
   it("uses up the yes when the call breaks off after the press", async () => {
     const { session, use } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), {
       browserToolCall: async (_session, _spec, _method, params) => {
@@ -172,7 +205,7 @@ describe("a press in the browser", () => {
   });
 
   it("asks nothing with full access, paying included", async () => {
-    const { use, asked, reached } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), { asksNothing: () => true });
+    const { use, asked, reached } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), { modeOf: () => "full" });
     await use("snapshot");
     await use("click", { ref: "e2" });
     expect([asked, reached]).toEqual([[], ["snapshot", "click e2"]]);

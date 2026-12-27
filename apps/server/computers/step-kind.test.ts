@@ -28,10 +28,15 @@ const mail = page("Inbox - Chromium", "mail.example.com", { e2: "Send", e3: "Inb
 const FIELD = "@s8f3k2p9:e1";
 
 describe("a step on a computer", () => {
-  it("only moves when it looks, opens, scrolls, types or presses a button that does", async () => {
+  it("only looks when it reads the screen, its windows or the clipboard", async () => {
+    const kind = onScreen(mail);
+    for (const step of [{ command: "snapshot", app: "chromium" }, { command: "screenshot" }, { command: "list-windows" }, { command: "get", ref_id: FIELD }, { command: "clipboard-get" }]) expect(await kind(step), JSON.stringify(step)).toBe("computer-look");
+  });
+
+  it("only moves when it opens, scrolls, types or presses a button that does", async () => {
     const kind = onScreen(mail);
     for (const step of [
-      { command: "snapshot", app: "chromium" }, { command: "launch", app: "Notes" }, { command: "scroll", ref_id: FIELD }, { command: "type", ref_id: FIELD, text: "Hello" }, { command: "press", combo: "alt+tab" }, { command: "set-value", ref_id: FIELD, value: "a\nb" },
+      { command: "launch", app: "Notes" }, { command: "scroll", ref_id: FIELD }, { command: "type", ref_id: FIELD, text: "Hello" }, { command: "press", combo: "alt+tab" }, { command: "set-value", ref_id: FIELD, value: "a\nb" },
       { command: "press", combo: "cmd+c" }, { command: "press", combo: "shift+tab" }, { command: "right-click", ref_id: "@s8f3k2p9:e5" }, { command: "mouse-click", xy: "1,2", button: "right" },
       { command: "notification-action", index: 1, action: "Open" }, click("e1"), click("e3"),
     ]) expect(await kind(step), JSON.stringify(step)).toBe("computer-move");

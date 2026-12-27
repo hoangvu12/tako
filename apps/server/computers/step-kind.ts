@@ -11,7 +11,7 @@ import { programTool } from "./device-control/desktop-tools.ts";
 
 type Args = Record<string, unknown>;
 
-export type ComputerStep = { kind: Extract<ActionKind, "computer-move" | "computer-commit" | "buy">; window: string; button?: string; typed: Record<string, string>; shown: Args; besidesBuying?: { kind: "computer-commit" } };
+export type ComputerStep = { kind: Extract<ActionKind, "computer-look" | "computer-move" | "computer-commit" | "buy">; window: string; button?: string; typed: Record<string, string>; shown: Args; besidesBuying?: { kind: "computer-commit" } };
 
 const KIND_OF_COMMAND = new Map(Object.entries(COMPUTER_COMMAND_KINDS).map(([command, kind]) => [programTool(command), kind as ComputerStep["kind"]]));
 const PRESSES = new Set(["click", "double-click", "triple-click", "mouse-click", "select", "toggle", "check", "uncheck"].map(programTool));

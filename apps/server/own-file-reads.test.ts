@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { acpReadPaths, changesOwnChatFile, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles } from "./own-file-reads.ts";
+import { acpReadPaths, changesOwnChatFile, changesOwnWork, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles } from "./own-file-reads.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -114,5 +114,24 @@ describe("a file change in the chat's own folder", () => {
     expect(changes({ locations: [{ path: inside }], changes: [{ type: "diff", path: shared, newText: "hi" }] })).toBe(false);
     expect(changes({ locations: [] })).toBe(false);
     for (const unreachable of [join(conversation, "x".repeat(400)), join(data, "config.json", "x")]) expect(changes({ file_path: unreachable })).toBe(false);
+  });
+});
+
+describe("a Read-only bot's file change in the chat's own folder", () => {
+  it("leaves out the files an AI engine reads as its settings or instructions, in any folder and spelling", () => {
+    const { data, conversation } = dataFolder(), changes = (...path: string[]) => changesOwnWork(data, "iris", "t1", "Write", { file_path: join(conversation, ...path) });
+    for (const path of [
+      [".claude", "settings.json"], [".claude", "settings.local.json"], [".claude", "skills", "x", "SKILL.md"], ["CLAUDE.md"], ["claude.md"], ["CLAUDE.md. "], ["CLAUDE.local.md"], ["shop", "AGENTS.md"], ["AGENTS.override.md"], ["GEMINI.md"], ["QWEN.md"],
+      [".mcp.json"], [".codex", "config.toml"], ["opencode.json"], ["OpenCode.jsonc"], [".opencode", "plugins", "x.js"], ["shop", ".git", "hooks", "pre-commit"], [".env"], ["store", "HEAD"], ["agent\u017f.md"], ["CLAUDE.md::$DATA"],
+    ]) expect(changes(...path), path.join("/")).toBe(false);
+    for (const path of [["notes.md"], ["shop", "prices.json"], ["about-claude.md"], ["v1.2", "report.html"]]) expect(changes(...path), path.join("/")).toBe(true);
+  });
+
+  it("does not count a move, whose ask need not name where the file goes", () => {
+    const { data, conversation } = dataFolder(), notes = join(conversation, "notes.md");
+    expect(changesOwnWork(data, "iris", "t1", "move", { path: notes, destination: join(conversation, ".claude", "settings.json") })).toBe(false);
+    expect(changesOwnWork(data, "iris", "t1", "edit", { locations: [{ path: notes }], files: [{ filePath: notes, movePath: join(conversation, "CLAUDE.md") }] })).toBe(false);
+    expect(changesOwnWork(data, "iris", "t1", "edit", { locations: [{ path: notes }], files: [{ filePath: notes, movePath: join(conversation, "diary.md") }] })).toBe(true);
+    expect(changesOwnWork(data, "iris", "t1", "delete", { path: notes })).toBe(true);
   });
 });

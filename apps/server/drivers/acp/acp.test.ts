@@ -1739,12 +1739,18 @@ describe("ACP turns (fake CLI)", () => {
     expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(1);
     expect(readFileSync(answer, "utf8")).toBe("allow-once");
 
+    const readOnly = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "once more", approvalMode: "read-only", resumeCursor: "fake-acp-session" });
+    const asked = await recorder.until((e) => (e.type === "request.opened" || e.type === "turn.completed") && e.turnId === readOnly.turnId);
+    expect(asked.type).toBe("request.opened");
+    await instance.adapter.respondToRequest("t-always-memory", (asked as { requestId: string }).requestId, { behavior: "deny" });
+    await recorder.until((e) => e.type === "turn.completed" && e.turnId === readOnly.turnId);
+
     await instance.adapter.stopAll();
     const third = await instance.adapter.sendTurn({ threadId: "t-always-memory", text: "fresh", approvalMode: "supervised" });
     const reopened = await recorder.until((e) => e.type === "request.opened" && e.turnId === third.turnId);
     await instance.adapter.respondToRequest("t-always-memory", (reopened as { requestId: string }).requestId, { behavior: "deny" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === third.turnId);
-    expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(2);
+    expect(recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(3);
   });
 
   it("keeps native Grok Auto when selecting and resuming a model", async () => {

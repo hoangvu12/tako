@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import { ACTION_KINDS, KINDS_A_READ_ONLY_BOT_MAY_DO, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
 import type { AppActionListing } from "../../../packages/shared/connected-apps.ts";
 import { APP_TOOL_KINDS, appActionKind, BOT_TOOL_KINDS, BROWSER_TOOL_KINDS, CARD_KINDS, cardKind, COMPUTER_COMMAND_KINDS, COMPUTER_TOOL_KINDS, EMAIL_TOOL_KINDS, EVENT_KINDS, KINDS_BY_CALL, MESSAGE_KINDS, toolKind } from "../../../packages/shared/kinds-of.ts";
@@ -95,6 +95,14 @@ describe("the kind of a tool", () => {
     expect([kind("app_settings", {}), kind("app_settings", { action: "set" })]).toEqual(["look", "small-change"]);
     expect(kind("mcp_server", { action: "something new" })).toBe("added-tool");
     expect(toolKind("mcp__computer__desktop_act", { command: "click" })).toBe("computer-commit");
+  });
+
+  it("is something a Read-only bot may do in a browser or on a computer only when it looks", () => {
+    const allowed = (kinds: Readonly<Record<string, string>>) => Object.keys(kinds).filter((name) => KINDS_A_READ_ONLY_BOT_MAY_DO.has(kinds[name] as ActionKind)).toSorted();
+    expect(allowed(COMPUTER_COMMAND_KINDS)).toEqual([...DESKTOP_COMMANDS.desktop_observe].toSorted());
+    expect(allowed(BROWSER_TOOL_KINDS)).toEqual([
+      "back", "forward", "get_text", "get_title", "get_url", "open", "read", "reload", "screenshot", "scroll", "skills_get", "snapshot", "tab_list", "tab_new", "tab_switch", "tools_profiles", "wait_for_load", "wait_for_selector", "wait_for_text", "wait_ms",
+    ].map((name) => `agent_browser_${name}`).concat("restart_browser"));
   });
 
   it("costs money for a paid research call, and is a look for a search", () => {

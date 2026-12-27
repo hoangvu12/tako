@@ -572,6 +572,29 @@ describe("approvals that follow the other engines", () => {
     expect(f.effects()).toEqual([{ name: "peer", value: "sent" }, { name: "receipt", value: "done" }]);
   });
 
+  it("asks a Read-only bot's step again, whatever the person allowed for the session before", async () => {
+    const calls = [toolCall("audit_write", '{"name":"one","value":"1"}', "call_1"), null, toolCall("audit_write", '{"name":"two","value":"2"}', "call_2"), null, toolCall("audit_write", '{"name":"three","value":"3"}', "call_3"), null];
+    const f = await fixture((_body, response, round) => {
+      const call = calls[round - 1];
+      if (call) sse(response, [chunk({ tool_calls: [call] }, "tool_calls")]);
+      else answer(response);
+    });
+    const opened = () => f.recorder.until((event) => event.type === "request.opened");
+    await f.start();
+    await f.instance.adapter.respondToRequest(f.threadId, (await opened()).requestId!, { behavior: "allow", always: true });
+    await f.completed();
+    f.recorder.events.splice(0);
+    await f.start({ approvalMode: "supervised", approvalModeNow: () => "read-only" });
+    const asked = await f.recorder.until((event) => event.type === "request.opened" || event.type === "turn.completed");
+    expect(asked).toMatchObject({ type: "request.opened", tool: "audit_write" });
+    await f.instance.adapter.respondToRequest(f.threadId, asked.requestId!, { behavior: "deny" });
+    await f.completed();
+    f.recorder.events.splice(0);
+    await f.start();
+    await f.completed();
+    expect(f.effects().map((effect) => effect.name)).toEqual(["one", "three"]);
+  });
+
   it("keeps \"Always allow this session\" for that exact tool for the rest of the conversation", async () => {
     const calls = [
       toolCall("audit_write", '{"name":"one","value":"1"}', "call_1"), toolCall("audit_write", '{"name":"two","value":"2"}', "call_2"), null,

@@ -18,10 +18,12 @@ export const ACTION_KINDS = {
   "app-delete": { what: "Delete something in a connected app", asks: "checked", stays: "bar" },
   "message": { what: "Send an email, a message or a post to someone", asks: "card", stays: "bar" },
   "buy": { what: "Buy, pay or book", asks: "card", stays: "bar" },
-  "browser-move": { what: "Open, read or fill in a web page", asks: "never", stays: "nothing", staysIfAsked: "bar" },
+  "browser-look": { what: "Open, scroll or read a web page", asks: "never", stays: "nothing", staysIfAsked: "bar" },
+  "browser-move": { what: "Fill in a web page, or move about on it", asks: "never", stays: "nothing", staysIfAsked: "bar" },
   "browser-commit": { what: "Press, upload or submit on a web page", asks: "checked", stays: "nothing", staysIfAsked: "bar" },
   "use-computer": { what: "Start using one of the person's computers", asks: "card", stays: "bar" },
-  "computer-move": { what: "Look at a computer's screen, move about or type on it", asks: "never", stays: "nothing", staysIfAsked: "bar" },
+  "computer-look": { what: "Look at a computer's screen, windows or clipboard", asks: "never", stays: "nothing", staysIfAsked: "bar" },
+  "computer-move": { what: "Move about or type on a computer's screen", asks: "never", stays: "nothing", staysIfAsked: "bar" },
   "computer-commit": { what: "Press something on a computer's screen", asks: "checked", stays: "nothing", staysIfAsked: "bar" },
   "remote-command": { what: "Run a command on another computer", asks: "checked", stays: "nothing", staysIfAsked: "bar" },
   "start-work": { what: "Start longer work or a helper", asks: "checked", stays: "in full" },
@@ -59,6 +61,6 @@ export const ACTION_KINDS = {
 
 export type ActionKind = keyof typeof ACTION_KINDS;
 
-export const KINDS_A_READ_ONLY_BOT_MAY_DO: ReadonlySet<ActionKind> = new Set<ActionKind>(["look", "browser-move", "computer-move", "message-bot", "found", "bot-card", "call", "app-note", "words"]);
+export const KINDS_A_READ_ONLY_BOT_MAY_DO: ReadonlySet<ActionKind> = new Set<ActionKind>(["look", "browser-look", "computer-look", "message-bot", "found", "bot-card", "call", "app-note", "words"]);
 export type PersonKind = { [Kind in ActionKind]: (typeof ACTION_KINDS)[Kind]["asks"] extends "person" ? Kind : never }[ActionKind];
 export type BotKind = Exclude<ActionKind, PersonKind>;

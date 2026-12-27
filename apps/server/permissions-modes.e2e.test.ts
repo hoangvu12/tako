@@ -107,11 +107,12 @@ it("refuses a Read-only bot's change in words, with no card, in every mode", asy
     const refused = await mainBotTurn(`PM-RO-${to}`, [
       { tool: "tako_action", arguments: { action: "bot.delete", input: { id: kept.id } }, expectError: true },
       { tool: "tako_action", arguments: { action: "bot.set-pinned", input: { id: kept.id, pinned: true } }, expectError: true },
+      { tool: "tako_action", arguments: { action: "bot-job.stop", input: { id: kept.id, jobId: "any" } }, expectError: true },
       { tool: "app_settings", arguments: { action: "set", setting: "theme", value: "midnight" }, expectError: true },
       { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Order seeds", body: "Tomatoes" }] }, expectError: true },
       { tool: "create_document", arguments: { title: "Garden rules", kind: "markdown", content: "Water at noon." }, expectError: true },
     ]);
-    expect(refused).toHaveLength(5);
+    expect(refused).toHaveLength(6);
     for (const words of refused) expect(words).toContain("this bot is set to Read-only");
   }
   expect(await cards()).toHaveLength(before);

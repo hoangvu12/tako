@@ -16,6 +16,7 @@ import type { ComputerTarget } from "../computers/computer-tools.ts";
 import { uploadsOnComputer, type RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { browserToolsEnabled, DATA_DIR, type AppConfig } from "../config.ts";
 import { controlRefusal, type ControlState } from "../control-client.ts";
+import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import { computerPurchases, ONE_PURCHASE_A_CALL, purchaseGate } from "../purchase-gate.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { trailError } from "../trail.ts";
@@ -42,7 +43,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   browserLoops: ReturnType<typeof createBrowserLoops>;
   withSecrets(turn: Turn, frame: BrowserFrame): Promise<BrowserFrame>;
   requireActive(turn: Turn): void;
-  asksNothing(turn: Turn): boolean;
+  modeOf(turn: Turn): TurnMode;
   stopped(turn: Turn, sorted: BrowserStep, call: AskedCall, signal: AbortSignal): Promise<string | null>;
   onVirtualComputer(turn: Turn): boolean;
   wakeOrSayWhyNot(turn: Turn, signal: AbortSignal): Promise<string | null>;
@@ -64,7 +65,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
-  withSecrets, requireActive, asksNothing, stopped, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
+  withSecrets, requireActive, modeOf, stopped, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
   device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
@@ -90,9 +91,11 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   }
 
   async function whyStopped(turn: Turn, session: string, asked: AskedCall, callBrowserTool: CallBrowserTool, signal: AbortSignal): Promise<string | null> {
-    if (asksNothing(turn)) return null;
+    const mode = modeOf(turn);
+    if (mode === "full") return null;
     const sorted = await browserPages.sort(session, asked.name, asked.args, callBrowserTool);
     requireActive(turn);
+    if (mode === "read-only") return stopped(turn, sorted, asked, signal);
     if (ACTION_KINDS[sorted.kind].asks === "never") return null;
     if (sorted.purchases > 1) return ONE_PURCHASE_A_CALL;
     const { besidesBuying } = sorted, confirmed = sorted.kind === "buy" && purchaseGate.spend(session);

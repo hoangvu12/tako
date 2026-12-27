@@ -23,12 +23,20 @@ function onPage(url: string, body = "", snapshot = "") {
 const MAIL = "https://mail.example/inbox", CHECKOUT = "https://shop.example/checkout";
 
 describe("a step in the browser", () => {
-  it("only moves when it opens, scrolls, reads, types or ticks", async () => {
+  it("only looks when it opens a web address, scrolls or reads", async () => {
+    const { kind } = onPage(MAIL);
+    for (const [tool, args] of [
+      ["open", { url: MAIL }], ["open", { url: "mail.example" }], ["open", { url: "localhost:3000/inbox" }], ["open", { url: "about:blank" }], ["tab_new", {}], ["scroll", { direction: "down" }], ["snapshot", {}], ["back", {}],
+      ["batch", { steps: [{ do: "open", url: MAIL }, { do: "read" }] }],
+    ] as const) expect(await kind(tool, args), `${tool} ${JSON.stringify(args)}`).toBe("browser-look");
+  });
+
+  it("only moves when it types, ticks, hovers, runs a reading script or opens anything but a web address", async () => {
     const { kind } = onPage(MAIL, "", '- textbox "Message" [ref=e1]\n- checkbox "Newest first" [ref=e2]\n- textbox [ref=e3]');
     for (const [tool, args] of [
-      ["open", { url: MAIL }], ["scroll", { direction: "down" }], ["snapshot", {}], ["hover", { ref: "e1" }], ["back", {}], ["type", { ref: "e1", text: "Hello" }], ["fill", { ref: "e1", text: "Hello\nthere" }], ["type", { ref: "e1", text: "Hello\nthere" }],
+      ["hover", { ref: "e1" }], ["type", { ref: "e1", text: "Hello" }], ["fill", { ref: "e1", text: "Hello\nthere" }], ["type", { ref: "e1", text: "Hello\nthere" }],
       ["click", { ref: "e1" }], ["click", { ref: "e2" }], ["click", { ref: "e3" }], ["check", { ref: "e2" }], ["select", { selector: "#sort", values: ["new"] }], ["press", { key: "Tab" }], ["press", { key: "Control+a" }], ["press", { key: "F5" }], ["press", { key: "Control+r" }], ["press", { key: "Alt+Tab" }],
-      ["eval", { script: "document.title" }],
+      ["eval", { script: "document.title" }], ["open", { url: "javascript:send()" }], ["tab_new", { url: "file:///work/page.html" }],
       ["dialog", { accept: false }],
     ] as const) expect(await kind(tool, args), `${tool} ${JSON.stringify(args)}`).toBe("browser-move");
   });
