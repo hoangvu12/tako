@@ -18,6 +18,7 @@ import { CheckInRow } from "./CheckInRow";
 
 const HOUR = 3_600_000;
 const now = Date.now();
+const LOOKED_AT = now - HOUR;
 const bot = (id: string, name: string, extra: object = {}): Bot => ({ id, threadId: `${id}-main`, name, title: "", description: "", color: "blue", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
   notifications: true, unread: false, messages: [], tasks: [], ...extra }) as unknown as Bot;
 const tako = bot("tako", "Tako", { defaultBot: {} });
@@ -25,10 +26,10 @@ const planner = bot("planner", "Planner");
 
 const OFF: CheckInStatus = { enabled: false, looksPerDay: 3 };
 const ON: CheckInStatus = { enabled: true, looksPerDay: 3 };
-const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: now - HOUR, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
+const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: LOOKED_AT, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
 const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, tellMe: { tell: [], never: [], quiet: null }, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
-const inDays = (days: number) => {
-  const day = new Date(now + days * 24 * HOUR);
+const daysAfterTheLook = (days: number) => {
+  const day = new Date(LOOKED_AT + days * 24 * HOUR);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 };
 
@@ -190,7 +191,7 @@ describe("the check-in's page", () => {
   it("opens a look on what woke it, what it read and what it was refused", async () => {
     kept = view(ON, [
       look("a", { kind: "told", about: "the deck is due", threadId: "tako-main", messageId: "m1" }, {
-        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air <trips@skyline.example>", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: inDays(2) }],
+        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air <trips@skyline.example>", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: daysAfterTheLook(2) }],
         read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "memory" }],
         refused: [{ app: "Gmail", action: "Send email" }],
       }),
