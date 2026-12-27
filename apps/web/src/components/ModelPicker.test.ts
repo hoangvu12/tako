@@ -1,4 +1,4 @@
-import { Children, createElement, type ChangeEvent, type ReactElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -20,7 +20,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 
-const { effortLabel, ModelPicker, ModelVariantRow } = await import("./ModelPicker");
+const { ModelPicker } = await import("./ModelPicker");
+const { effortLabel } = await import("./model-picker/PickerThinking");
 const { modelSelectionForPick } = await import("@/lib/model-choices");
 
 afterAll(() => vi.unstubAllGlobals());
@@ -66,36 +67,6 @@ describe("OpenCode model variants", () => {
     capabilities: { modelVariants: true }, models: { default: "provider/model", options: [{ id: "provider/model", label: "Model", variants }] } });
   const selected = (variant?: string): Bot => ({ ...bot(), modelSelection: { instanceId: "opencode", model: "provider/model", ...(variant !== undefined ? { variant } : {}) } });
   beforeEach(() => { fixture.instances = [opencode()]; fixture.modelVariantSessions = {}; fixture.dispatch.mockClear(); });
-  const render = (variant?: string) => renderToStaticMarkup(createElement(ModelVariantRow, { bot: selected(variant), threadId: "thread-atlas" }));
-
-  it("keeps opaque variant ids and omission distinct in the compact dropdown", () => {
-    const row = ModelVariantRow({ bot: selected("default"), threadId: "thread-atlas" })!;
-    const label = Children.toArray(row.props.children)[0] as ReactElement<{ children: ReactNode }>;
-    const select = Children.toArray(label.props.children).at(-1) as ReactElement<{ value: string; onChange: (event: ChangeEvent<HTMLSelectElement>) => void }>;
-    expect(select.props.value).toBe("2");
-    for (const [value, variant] of [["3", "deep/custom"], ["unset", undefined]]) {
-      select.props.onChange({ target: { value } } as ChangeEvent<HTMLSelectElement>);
-      expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: "atlas", threadId: "thread-atlas",
-        selection: { instanceId: "opencode", model: "provider/model", ...(variant !== undefined ? { variant } : {}) } });
-    }
-    const markup = renderToStaticMarkup(createElement(ModelVariantRow, { bot: { ...selected("removed"), busy: true } }));
-    expect(markup).toContain('disabled=""');
-    expect(markup).toContain("removed (unverified)");
-    expect(markup).toContain("Use session setting");
-  });
-
-  it("uses only the matching session's choices, and none when it reports an empty list", () => {
-    const session = { instanceId: "opencode", model: "provider/model", turnId: "turn", startedAt: "2026-09-15T00:00:00Z", acceptingUpdates: false,
-      variants: { options: [{ id: "minimal", label: "Session minimal" }] } };
-    fixture.modelVariantSessions["thread-atlas"] = { ...session, model: "other-model" };
-    expect(render()).toContain(">Deep custom</option>");
-    fixture.modelVariantSessions["thread-atlas"] = session;
-    expect(render()).toContain(">Session minimal</option>");
-    expect(render()).not.toContain(">Deep custom</option>");
-    fixture.modelVariantSessions["thread-atlas"] = { ...session, variants: { options: [] } };
-    expect(render()).toBe("");
-    expect(render("none")).toContain("none (unavailable)");
-  });
 
   it("drops an opaque variant when switching models/accounts but keeps it when reselecting the same model", () => {
     const selection = selected("minimal").modelSelection;
@@ -139,12 +110,13 @@ describe("the model pill names what answers", () => {
   });
 
   it("says why a ChatGPT model can't answer instead of its name", () => {
-    expect(pill([free, codex({ state: "available", authenticated: false })], onSol)).toBe("Sign-in required");
+    expect(pill([free, codex({ state: "available", authenticated: false, chatgptPlan: true })], onSol)).toBe("Sign-in required");
     expect(pill([free, codex({ state: "unavailable", reason: "codex CLI not found" })], onSol)).toBe("Setup required");
     expect(pill([free], onSol)).toBe("Unavailable");
   });
 
   it("names the model of a connected AI that can answer", () => {
     expect(pill([free, codex({ state: "available", authenticated: true })], onSol)).toBe("GPT-5.6 Sol");
+    expect(pill([free, codex({ state: "available", authenticated: false })], onSol), "its program only reads signed out").toBe("GPT-5.6 Sol");
   });
 });

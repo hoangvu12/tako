@@ -39,16 +39,9 @@ export class TurnNotStartedError extends Error {
   }
 }
 
-/** The CLI refused sign-in before any model or tool activity, and its process stopped. `known`: refused here because the
- * engine is already known to be signed out, so it is no new refusal. */
+/** The CLI refused sign-in before any model or tool activity, and its process stopped. */
 export class TurnAuthenticationRefusedError extends TurnNotStartedError {
   override readonly name = "TurnAuthenticationRefusedError";
-  readonly known: boolean;
-
-  constructor(turnId: TurnId, message: string, known = false) {
-    super(turnId, message);
-    this.known = known;
-  }
 }
 
 /** The engine's usage limit refused the turn before any model or tool activity (or is known to be refusing until
@@ -131,6 +124,8 @@ export interface SendTurnInput {
   model?: string;
   effort?: EffortLevel;
   variant?: string;
+  /** True only for a model that has it; false ends a fast mode this conversation asked for before; absent leaves the engine's own setting. */
+  fastMode?: boolean;
   resumeCursor?: unknown;
   /** Start without the previous native context or retained process; wins over resumeCursor. */
   sessionReset?: boolean;
@@ -500,6 +495,8 @@ export interface ProviderAuthenticationStatus extends Omit<ProviderAuthenticatio
   message?: string;
 }
 
+export type FastModeCost = "usage-credits" | "plan-faster";
+
 export interface ModelCatalog {
   default: string;
   options: Array<{
@@ -516,6 +513,10 @@ export interface ModelCatalog {
     variants?: ModelVariantOption[];
     /** The levels this model takes, on an engine whose `effortByModel` capability is set. */
     effortLevels?: readonly EffortLevel[];
+    /** This account can run this model at a faster, dearer speed (`ModelSelection.fastMode`). */
+    fastMode?: true;
+    /** With `fastMode`: paid from usage credits even with plan usage left, or from the plan, which it uses up faster. Absent: not known. */
+    fastModeCost?: FastModeCost;
     /** The organization of the signed-in account turned this model off: the engine would answer with another. */
     orgBlocked?: true;
   }>;

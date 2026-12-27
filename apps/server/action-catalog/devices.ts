@@ -5,7 +5,7 @@ import { LOOKS_PER_DAY } from "../../../packages/shared/check-in.ts";
 import { PERMISSION_MODES } from "../../../packages/shared/permissions.ts";
 import { SPOKEN_PROGRESS } from "../../../packages/shared/spoken-progress.ts";
 import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
-import { action, type Action } from "./action.ts";
+import { action, modelForBots, type Action } from "./action.ts";
 
 const EVERYDAY_FEATURES = z.strictObject({
   quickUpdates: z.boolean().optional(),
@@ -31,7 +31,7 @@ export const DEVICES: readonly Action[] = [
   action("check-in.set", "PATCH /api/check-in", "Turn the check-in on or off (the main bot looks at what is new and writes first when something matters), or choose how often it looks", { enabled: z.boolean().optional(), looksPerDay: z.union(LOOKS_PER_DAY.map((count) => z.literal(count))).optional() }, { kind: "access-setting" }),
   action("tell-me.remove", "DELETE /api/check-in/tell-me", "Remove a line from What to tell me about (Tell me about or Never tell me about), or clear the quiet hours", { rule: z.enum(["tell", "never", "quiet"]), text: z.string().optional() }, { kind: "access-setting" }),
   action("device-move.status", "GET /api/device-moves/:botId", "See a bot's move to another device", {}, { kind: "look" }),
-  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional() }, { kind: "other-device", otherDevice: true, query: ["onDevice"], answerNeeded: true }),
+  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: modelForBots.optional() }, { kind: "other-device", otherDevice: true, query: ["onDevice"], answerNeeded: true }),
   action("session.list", "GET /api/auth/sessions", "See signed-in devices", {}, { kind: "look" }),
   action("session.revoke", "DELETE /api/auth/sessions/:id", "Sign a device out", {}, { kind: "connection" }),
   action("cloud-send.preview", "GET /api/cloud-send", "See what of a bot would move to a server of yours", { bot: z.string(), item: z.string().optional() }, { kind: "look" }),

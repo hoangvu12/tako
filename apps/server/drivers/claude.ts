@@ -68,7 +68,7 @@ import { TEAM_TOOLS_FAILED, failedCustomMcp, teamToolsFailed } from "./team-tool
 import { armIdleClose, sessionIdleMs, stopIdleClose } from "./session-idle.ts";
 import { launchNeedsNote, promptHalves, withVolatileNote } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
 import { versionAtLeast } from "./acp/version-probe.ts";
-import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
+import { applyClaudeTurnFlags, claudeEffortByControl, claudeTurnFlags, type ClaudeTurnFlags } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
 import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
 export { claudeCliSupports, parseClaudeCliVersion } from "./claude-cli-version.ts";
@@ -667,8 +667,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       systemPromptPath: string | null;
       argsKey: string;
       volatile: string | null;
-      /** the effort the CLI runs at, set per turn over stdin (null: its default); undefined when the launch argv carries it */
-      effort?: string | null;
+      flags?: ClaudeTurnFlags;
       sessionId: string | null;
       /** `init` arrived; before it the CLI took nothing, so a resume retry is safe */
       sawInit: boolean;
@@ -695,6 +694,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         explained?: boolean;
         stopRequested?: boolean | "reply-sent";
         compacted?: boolean;
+        fastModeUnavailable?: true;
         pendingSteers: ClaudeUnread;
         unansweredSteers: ClaudeUnread;
         unreadWhenStopped?: number;
@@ -779,11 +779,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     };
 
     const effortByControl = () => claudeEffortByControl(cliVersionChecked, cliVersion);
-    const applyEffort = (s: Session, threadId: string, effort: string | undefined) => applyClaudeEffort(s, effort, (msg) => appendNative(threadId, { dir: "out", source: "claude.sdk.message", msg }));
+    const applyTurnFlags = (s: Session, threadId: string, turn: SendTurnInput) => applyClaudeTurnFlags(s, claudeTurnFlags(turn), (msg) => appendNative(threadId, { dir: "out", source: "claude.sdk.message", msg }));
     const prompting = new Map<string, Promise<boolean>>();
-    const writePrompt = (s: Session, threadId: string, effort: string | undefined, message: ClaudeUserMessage): Promise<boolean> => {
+    const writePrompt = (s: Session, threadId: string, turn: SendTurnInput, message: ClaudeUserMessage): Promise<boolean> => {
       const written = (async () => {
-        if (!(await applyEffort(s, threadId, effort)) || !(await writeUser(s, threadId, message))) return false;
+        if (!(await applyTurnFlags(s, threadId, turn)) || !(await writeUser(s, threadId, message))) return false;
         s.quick.ask();
         return true;
       })();
@@ -995,6 +995,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       // Project-only settings still find the personal memory via ancestors when the bot lives under HOME.
       if (isolated) own.claudeMdExcludes = [join(homedir(), ".claude", "CLAUDE.md")];
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
+      const launchFastMode = !effortControl && turn.fastMode === true;
+      if (launchFastMode) own.fastMode = true;
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
       const ownSetupFolder = userSetupDir && (turn.ownEngineSetup || turn.engineSkills) ? claudeOwnSetupFolder(userSetupDir, DATA_DIR, turn.ownEngineSetup ? "claude-own-setup" : "claude-own-skills") : undefined;
@@ -1033,6 +1035,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         hooks: Boolean(hooks),
         secretRun: Boolean(secretRun),
         toolSearch,
+        launchFastMode,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         skillsOff,
         // Rotating an account's key/helper must not reuse the old process.
@@ -1063,7 +1066,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         notesInSession.delete(threadId);
         if (!turn.compact) live.reloadSkills();
         // A warm process can exit just as the next turn is written; its close resumes this turn.
-        if (!(await writePrompt(live, threadId, turn.effort, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
+        if (!(await writePrompt(live, threadId, turn, message)) && !running?.stopRequested) closeSession(threadId, "stdin write failed");
         removePrivateTempDir(mcpConfigPath);
         return { turnId };
       }
@@ -1186,7 +1189,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         argsKey,
         preloadedComputer: (mcpServers.computer as { alwaysLoad?: boolean } | undefined)?.alwaysLoad === true,
         volatile: turn.compact ? null : halves.volatile,
-        ...(effortControl ? { effort: null } : {}),
+        ...(effortControl ? { flags: claudeTurnFlags({}) } : {}),
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
         echoesWhatItRead: false,
@@ -1245,7 +1248,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         else if (t.unreadWhenStopped) closeSession(threadId, "stopped for a message it had not started");
         const cost = turnCostFromRunningTotal(total, session.costTotal ?? null);
         if (total !== null) session.costTotal = total;
-        emit({ ...base(threadId, t.turnId), type: "turn.completed", ok, stopReason, cost, ...(usage ? { usage } : {}) });
+        emit({ ...base(threadId, t.turnId), type: "turn.completed", ok, stopReason, cost, ...(usage ? { usage } : {}), ...(t.fastModeUnavailable ? { fastModeUnavailable: true as const } : {}) });
         if (session.child.exitCode === null && !session.closing) armIdle(threadId);
       };
       const settleResult = (result: NativeTurnResult) => settle(result.ok, result.stopReason, result.cost, result.usage);
@@ -1320,6 +1323,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         switch (o.type) {
           case "system":
+            // Out of usage credits, 2.1.288 and 2.1.354 answer at normal speed, say so here and still report the state "on".
+            if (o.subtype === "notification" && o.key === "fast-mode-overage-rejected" && session.turn) session.turn.fastModeUnavailable = true;
             if (o.subtype === "init") {
               // A guest's CLI that kept a command-running tool is stopped before it does anything.
               const tools: unknown[] = Array.isArray(o.tools) ? o.tools : [];
@@ -1515,6 +1520,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               session.turn.explained = true;
               emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: claudeResultError(o), ...(session.turn.compacted ? { nativeCompacted: true as const } : {}) });
             }
+            // 2.1.288 and 2.1.354 answer at normal speed and say "off" here; "cooldown" passes by itself.
+            if (session.turn?.input.fastMode && o.fast_mode_state === "off") session.turn.fastModeUnavailable = true;
             if (o.is_error !== true) claudeLoginRenewed(environment());
             void orgBlocks.refresh();
             // result.usage is per turn "in streaming-input sessions" (2.1.282) even on a retained
@@ -1771,7 +1778,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       notesInSession.delete(threadId);
       const sendsNotes = !turn.compact && launchNeedsNote(halves.volatile, inSession?.sessionId === sessionId ? inSession?.volatile : undefined, turn.mentionTurn);
       // Prompt over stdin, never argv (ARG_MAX); stdin stays open for steers and the next turn.
-      if (!(await writePrompt(session, threadId, turn.effort, sendsNotes ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
+      if (!(await writePrompt(session, threadId, turn, sendsNotes ? claudeUserMessage(withVolatileNote(turn.text, halves.volatile, true), turn.images) : promptMsg))) {
         if (!session.turn?.stopRequested) settle(false, "stdin_write_failed");
         closeSession(threadId, "stdin write failed");
       }

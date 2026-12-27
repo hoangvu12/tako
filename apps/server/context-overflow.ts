@@ -1,5 +1,5 @@
 import type { RuntimeEvent, SendTurnInput, TurnStartResult } from "./contracts.ts";
-import { retriedTurnEvent, type RetriedTurn } from "./quick-model-fallback.ts";
+import { retriedTurnEvent, showsWorkDone, type RetriedTurn } from "./turn-fallback.ts";
 
 const OVERFLOW_CODES = new Set(["context_length_exceeded", "contextWindowExceeded", "ContextWindowExceededError", "ContextLengthError", "ContextOverflowError"]);
 const OVERFLOW_WORDS = /prompt is too long|input is too long|maximum context length|context (?:window|length) (?:exceeded|limit)|exceeds? (?:the )?(?:model'?s )?(?:maximum )?context|ran out of room in the model'?s context window|context_length_exceeded|too many (?:input )?tokens/i;
@@ -12,12 +12,6 @@ export function overflowsInput(event: { message: string; errorCode?: string }): 
 
 export const OVERFLOW_DEAD_END = "This conversation is too long for the model to continue as sent. Edit your message to send less, or reset the conversation.";
 export const OVERFLOW_AFTER_WORK = "This conversation ran out of room in the model's context partway through this reply. The earlier messages are now summarized: retry to carry on, or reset the conversation.";
-
-function showsWorkDone(event: RuntimeEvent): boolean {
-  if (event.synthetic) return false;
-  return event.type === "content.delta" || event.type === "item.started" || event.type === "item.updated" ||
-    event.type === "item.completed" || event.type === "request.opened";
-}
 
 export interface OverflowRescue {
   fold: () => Promise<boolean>;

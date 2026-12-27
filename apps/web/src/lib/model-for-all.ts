@@ -56,7 +56,9 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot): Promise<
   const unanswered = left.filter((bot) => !bot.deviceOffline && asked.get(deviceOf(bot)) === "unanswered");
   const kept = left.filter((bot) => !unanswered.includes(bot));
 
-  const changes = changing.map((bot) => changeFor(bot, bot === opened ? every.opened.threadId : bot.threadId, pick));
+  const picked = modelSelectionForPick(opened.modelSelection, pick.instance, pick.model);
+  if (pick.variant !== undefined) picked.variant = pick.variant;
+  const changes = changing.map((bot): BotSave => ({ bot, threadId: bot === opened ? every.opened.threadId : bot.threadId, selection: keepingOwnFastMode(bot.modelSelection, picked) }));
 
   const forNewBots: ModelSelection = { instanceId: pick.instance.instanceId, model: pick.model, ...(pick.variant !== undefined ? { variant: pick.variant } : {}) };
   const [answers, newBots] = await Promise.all([
@@ -80,10 +82,30 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot): Promise<
   return { result: "answered", text, anySaved: saved.length > 0, allSaved: refused.length === 0 && !newBotsRefused };
 }
 
-function changeFor(bot: Bot, threadId: string, { instance, model, variant }: ModelPick): BotSave {
-  const selection = modelSelectionForPick(bot.modelSelection, instance, model);
-  if (variant !== undefined) selection.variant = variant;
-  return { bot, threadId, selection };
+export async function levelForEveryBot(
+  picked: { selection: ModelSelection; name: string; opened: { botId: string; threadId: string } },
+  bots: readonly Bot[],
+  save: (change: BotSave) => Promise<SaveAnswer>,
+): Promise<{ text: string; anySaved: boolean }> {
+  const { effort, instanceId, model } = picked.selection;
+  const onIt = bots.filter((bot) => !bot.deviceOffline && bot.modelSelection.instanceId === instanceId && bot.modelSelection.model === model);
+  const answers = await Promise.all(onIt.map(async (bot) => {
+    const { effort: _effort, ...rest } = bot.modelSelection;
+    const selection = effort ? { ...rest, effort } : rest;
+    return { bot, answer: await save({ bot, threadId: bot.id === picked.opened.botId ? picked.opened.threadId : bot.threadId, selection }) };
+  }));
+  const saved = answers.filter(({ answer }) => answer.saved).map(({ bot }) => bot);
+  const refused = answers.flatMap(({ bot, answer }) => (answer.saved ? [] : [{ bot, reason: answer.reason }]));
+  const text = [
+    ...(saved.length ? [switchedText(saved.map((bot) => ({ name: bot.name, busy: Boolean(bot.busy) })), picked.name, saved.length === bots.length)] : []),
+    ...[...Map.groupBy(refused, (one) => one.reason)].map(([reason, group]) => t("model.picker.notChanged", { names: shortNames(group.map((one) => one.bot)), reason })),
+  ].map(asSentence).join(" ");
+  return { text, anySaved: saved.length > 0 };
+}
+
+function keepingOwnFastMode(own: ModelSelection, picked: ModelSelection): ModelSelection {
+  const staysOnItsModel = own.instanceId === picked.instanceId && own.model === picked.model;
+  return own.fastMode && staysOnItsModel ? { ...picked, fastMode: true } : picked;
 }
 
 const NAMED = 4;

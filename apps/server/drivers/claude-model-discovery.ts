@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import type { ModelCatalog } from "../contracts.ts";
+import type { FastModeCost, ModelCatalog } from "../contracts.ts";
 import { spawnCli } from "../procs.ts";
 import { mergeLocalInject } from "./local-inject.ts";
 import { enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
@@ -10,7 +10,32 @@ interface ClaudeListedModel {
   value?: unknown;
   resolvedModel?: unknown;
   displayName?: unknown;
+  supportsFastMode?: unknown;
+  fastModeCost?: FastModeCost;
 }
+
+interface ClaudeStartAnswer {
+  models?: unknown;
+  account?: { apiKeySource?: unknown; tokenSource?: unknown };
+  fast_mode_state?: unknown;
+  fast_mode_disabled_reason?: unknown;
+}
+
+/** Asked for fast mode at start, 2.1.354 answers "off" and why for a sign-in without it. */
+const NOT_KNOWN_YET = new Set<unknown>(["pending", "network_error"]);
+
+function listedModels({ models, account, fast_mode_state, fast_mode_disabled_reason }: ClaudeStartAnswer): ClaudeListedModel[] | null {
+  if (!Array.isArray(models) || !models.length) return null;
+  const without = fast_mode_state === "off" && !NOT_KNOWN_YET.has(fast_mode_disabled_reason);
+  const byKey = typeof account?.apiKeySource === "string" && account.apiKeySource !== "none";
+  const bySubscription = !byKey && account?.tokenSource !== "ANTHROPIC_AUTH_TOKEN";
+  return (models as ClaudeListedModel[]).map(({ supportsFastMode, ...model }) =>
+    supportsFastMode === true && !without ? { ...model, supportsFastMode, ...(bySubscription ? { fastModeCost: "usage-credits" as const } : {}) } : model);
+}
+
+/** Claude Code lists only its current models: 2.1.354 leaves these out and still runs them in fast mode.
+ * https://code.claude.com/docs/en/fast-mode */
+const UNLISTED_WITH_FAST_MODE = new Set(["claude-opus-5-5", "claude-opus-5"]);
 
 const PROBE_TIMEOUT_MS = 25_000;
 const PROBE_REQUEST_ID = "tako-model-probe";
@@ -49,11 +74,10 @@ async function probeClaudeModels(cli: string, env: NodeJS.ProcessEnv): Promise<C
       while ((newline = buffer.indexOf("\n")) !== -1) {
         const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
-        let frame: { type?: unknown; response?: { request_id?: unknown; subtype?: unknown; response?: { models?: unknown } } };
+        let frame: { type?: unknown; response?: { request_id?: unknown; subtype?: unknown; response?: ClaudeStartAnswer } };
         try { frame = JSON.parse(line); } catch { continue; }
         if (frame?.type !== "control_response" || frame.response?.request_id !== PROBE_REQUEST_ID) continue;
-        const models = frame.response.subtype === "success" ? frame.response.response?.models : undefined;
-        finish(Array.isArray(models) && models.length ? models : null);
+        finish(frame.response.subtype === "success" ? listedModels(frame.response.response ?? {}) : null);
         return;
       }
     });
@@ -86,6 +110,8 @@ function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeLi
     const value = text(entry.value), label = text(entry.displayName), resolved = text(entry.resolvedModel);
     if (value && label && (!resolved || resolved === value) && !labelsByConcreteId.has(value)) labelsByConcreteId.set(value, label);
   }
+  const withFastMode = listed.find((entry) => entry.supportsFastMode === true);
+  const fastModeById = new Map<string, boolean>();
   const options = [...catalog.options];
   const has = (id: string) => options.some((option) => option.id === id);
   for (const entry of listed) {
@@ -93,16 +119,18 @@ function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeLi
     if (!named) continue;
     const base = snapshotBase(named);
     const id = base && has(base) ? base : named;
+    fastModeById.set(id, entry.supportsFastMode === true);
     if (has(id)) continue;
     const label = labelsByConcreteId.get(id) ?? labelsByConcreteId.get(named);
     insertBeforeFamily(options, { id, label: label ? claudeLabel(label) : id });
   }
-  return { ...catalog, options };
+  return { ...catalog, options: options.map((option) => fastModeById.get(option.id) ?? (withFastMode && UNLISTED_WITH_FAST_MODE.has(option.id))
+    ? { ...option, fastMode: true as const, ...(withFastMode?.fastModeCost ? { fastModeCost: withFastMode.fastModeCost } : {}) } : option) };
 }
 
 const listedClaudeModelsOf = (catalog: ModelCatalog): ClaudeListedModel[] => catalog.options
   .filter((option) => OFFICIAL_CLAUDE_ID.test(option.id))
-  .map((option) => ({ value: option.id, resolvedModel: option.id, displayName: option.label }));
+  .map((option) => ({ value: option.id, resolvedModel: option.id, displayName: option.label, supportsFastMode: option.fastMode, fastModeCost: option.fastModeCost }));
 
 export function claudeModelList(cli: string, env: NodeJS.ProcessEnv, configured: () => ModelCatalog) {
   let lastListed: ClaudeListedModel[] | null = null;

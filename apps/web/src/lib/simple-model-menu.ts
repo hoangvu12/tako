@@ -1,7 +1,7 @@
 import type { InstanceInfo, ModelSelection } from "@/state/store";
-import { needsCli, needsSignIn } from "@/lib/engine-needs";
+import { keepsItsOwnLogin, needsCli, needsSignIn } from "@/lib/engine-needs";
 import { t } from "./i18n";
-import { filterCustomModels, partitionCustomModels, suggestedModels } from "./custom-models";
+import { filterCustomModels, partitionCustomModels } from "./custom-models";
 import { inAiOrder } from "./ai-order";
 import { isCustomOnly, SIGN_IN_FAMILY_LABEL, signInFamily, splitEngineRail } from "./engine-rail";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
@@ -11,13 +11,9 @@ import { aiTiles, type AiTileId } from "@/components/onboarding/funnel";
 import { connectsInApp } from "@/components/onboarding/connect-flow";
 import { displayModelLabel, shortModelLabel } from "./model-friendly";
 import { starKey } from "./starred-models";
-import { choiceIsSelected, modelChoices, takesTypedModels, type ModelChoice } from "./model-choices";
+import { choiceIsSelected, modelChoices, type ModelChoice } from "./model-choices";
 
 export type ModelOption = InstanceInfo["models"]["options"][number];
-
-export const SIMPLE_SEARCH_AFTER = 12;
-export const CURRENT_GROUP_SUGGESTIONS = 4;
-export const GROUP_SUGGESTIONS = 3;
 
 export interface MenuModelRow {
   option: ModelChoice;
@@ -43,20 +39,14 @@ export interface MenuStarredRow {
 export type MenuGroupBody =
   | { kind: "setUp" }
   | { kind: "signIn" }
-  /** connected here before, signed out or not answering now: it keeps its place, with Reconnect */
-  | { kind: "disconnected" }
   /** problem: why its model list didn't load, with the one line that says what to do */
   | { kind: "empty"; loading: boolean; failed?: boolean; problem?: { kind: ModelsProblem; line: string } }
   | {
     kind: "models";
     rows: MenuModelRow[];
-    total: number;
-    toggle: "more" | "less" | null;
     localFrom: number | null;
     signInForOwn: boolean;
     probing: boolean;
-    /** The rows are OpenCode's free models, so its toggle says so. */
-    freeToggle?: true;
   };
 
 export interface MenuGroup {
@@ -64,60 +54,39 @@ export interface MenuGroup {
   label: string;
   provider: string;
   account?: string;
-  /** A short line under the heading, such as why this account is special here. */
-  note?: string;
+  readsSignedOut?: true;
   body: MenuGroupBody;
 }
 
-export interface MenuCurrent {
-  instance?: InstanceInfo;
-  label: string;
-  title: string;
-  meta?: string;
-  warning: boolean;
-  pending: boolean;
-  /** The organization turned the selected model off: nothing to set up, only another model to pick. */
-  blocked?: boolean;
-}
-
-export interface SimpleMenu {
-  current: MenuCurrent | null;
-  follow: boolean;
+export interface PickerGroups {
   starred: MenuStarredRow[];
-  /** The models picked last that can be picked now, newest first: never the current one, never a starred one. */
+  /** The models picked last that can be picked now, newest first: never a starred one. */
   recent: MenuStarredRow[];
+  follow: boolean;
   groups: MenuGroup[];
-  /** Providers listed here that still need a sign-in or a setup before they have models: a Connect row each. */
-  connect: MenuGroup[];
-  search: boolean;
   query: string;
-  results: number | null;
   empty: "loading" | "none" | null;
   busy: boolean;
 }
 
-export interface SimpleMenuInput {
+export interface PickerGroupsInput {
   instances: readonly InstanceInfo[];
   listed: readonly InstanceInfo[];
   selection: ModelSelection;
   bot: { name: string; selection: ModelSelection; follows?: boolean };
   query: string;
-  expanded: ReadonlySet<string>;
   probing: ReadonlySet<string>;
   loading: boolean;
   refreshing?: string | null;
   /** The engine whose last Check again failed. */
   refreshFailed?: string | null;
-  /** Always offer the search, which then also looks through providers not connected yet. */
-  searchAll?: boolean;
   /** The person's starred models (starKey), in starred order. */
   starred?: readonly string[];
   /** The models picked last on this device (starKey), newest first. */
   recent?: readonly string[];
-  /** The person's own order of their AIs (instance ids), favourite first; their order then holds even for the AI in use. */
+  /** The person's own order of their AIs (instance ids), favourite first. */
   order?: readonly string[];
   /** The AIs this device has seen connected (instance ids). */
-  connectedBefore?: ReadonlySet<string>;
 }
 
 export const RECENT_SHOWN = 3;
@@ -174,7 +143,7 @@ export function unansweredReason(instances: readonly InstanceInfo[], selection: 
   const option = instance?.models.options.find((candidate) => candidate.id === selection.model);
   if (!instance) return t("model.simple.unavailable");
   if (needsCli(instance)) return t("model.setupRequired");
-  if (needsSignIn(instance) && !isCustomOnly(instance) && !option?.custom) return t("model.signInRequired");
+  if (needsSignIn(instance) && !keepsItsOwnLogin(instance) && !isCustomOnly(instance) && !option?.custom) return t("model.signInRequired");
   if (option?.orgBlocked) return t("model.orgBlocked");
   return null;
 }
@@ -195,10 +164,11 @@ export function repeatedModelLabels(options: readonly ModelOption[]): Set<string
 }
 
 function listedModels(instance: InstanceInfo) {
-  const signedOut = !isCustomOnly(instance) && needsSignIn(instance);
+  const readsSignedOut = !isCustomOnly(instance) && needsSignIn(instance);
+  const signedOut = readsSignedOut && !keepsItsOwnLogin(instance);
   const own = isCustomOnly(instance) || signedOut ? [] : modelChoices(instance, instance.models.options.filter((option) => !option.custom));
   const local = partitionCustomModels(instance.models.options.filter((option) => option.custom));
-  return { signedOut, own, all: [...own, ...local.pinned, ...local.rest] };
+  return { signedOut, readsSignedOut: readsSignedOut && !signedOut, own, all: [...own, ...local.pinned, ...local.rest] };
 }
 
 function localFrom(rows: readonly MenuModelRow[], mixed: boolean): number | null {
@@ -207,34 +177,14 @@ function localFrom(rows: readonly MenuModelRow[], mixed: boolean): number | null
   return first >= 0 && rows.slice(first).every((row) => row.option.custom) ? first : null;
 }
 
-function heading(instance: InstanceInfo, listed: readonly InstanceInfo[]): Pick<MenuGroup, "label" | "provider" | "account" | "note"> {
+function heading(instance: InstanceInfo, listed: readonly InstanceInfo[]): Pick<MenuGroup, "label" | "provider" | "account"> {
   const provider = providerName(instance);
   const family = signInFamily(instance);
-  if (isFreeModel(instance)) return { label: provider, provider, note: t("model.free.groupNote") };
+  if (isFreeModel(instance)) return { label: provider, provider };
   if (instance.access === "api") return { label: `${provider} · ${t("model.simple.apiKey")}`, provider };
   const several = family !== undefined && listed.filter((other) => signInFamily(other) === family).length > 1;
   const account = several && instance.displayName !== provider ? instance.displayName : undefined;
-  return { label: account ? `${provider} · ${account}` : provider, provider, ...(account ? { account } : {}), ...(instance.found ? { note: t("model.picker.found") } : {}) };
-}
-
-function currentRow(input: SimpleMenuInput): MenuCurrent {
-  const { instances, selection, bot, loading } = input;
-  const active = instances.find((instance) => instance.instanceId === selection.instanceId);
-  const option = active?.models.options.find((candidate) => candidate.id === selection.model);
-  const name = option?.label ?? selection.model;
-  const title = isAutoFreeModel(active, selection.model) ? t("model.free.hint")
-    : active ? `${active.displayName} · ${isFreeModel(active) ? ownModelLabel(name) : name}${variantSuffix(active, selection.model, selection.variant)}` : name;
-  const row = { instance: active, label: modelName(active, selection.model, selection.variant), title, warning: false, pending: false };
-  if (!active) return loading ? { ...row, pending: true } : { ...row, meta: t("model.simple.unavailable"), warning: true };
-  if (!option && input.refreshing === active.instanceId) return { ...row, pending: true };
-  if (option?.orgBlocked) return { ...row, meta: t("model.orgBlocked"), warning: true, blocked: true };
-  if (needsCli(active)) return { ...row, meta: t("model.setupRequired"), warning: true };
-  if (needsSignIn(active) && !isCustomOnly(active) && !option?.custom) return { ...row, meta: t("model.signInRequired"), warning: true };
-  if (bot.follows === true) return { ...row, meta: t("model.simple.botsModel", { name: bot.name }) };
-  const family = signInFamily(active);
-  const accounts = family ? instances.filter((instance) => signInFamily(instance) === family).length : 0;
-  if (accounts > 1 || active.snapshot.chatgptPlan) return { ...row, meta: active.displayName };
-  return option?.provider ? { ...row, meta: option.provider } : row;
+  return { label: account ? `${provider} · ${account}` : provider, provider, ...(account ? { account } : {}) };
 }
 
 function modelRow(instance: InstanceInfo, provider: string, all: readonly ModelChoice[], option: ModelChoice,
@@ -266,18 +216,14 @@ export function withoutFoundTwins(listed: readonly InstanceInfo[], keep: string)
   });
 }
 
-export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
-  const { selection, bot, expanded, probing } = input;
+export function pickerGroups(input: PickerGroupsInput): PickerGroups {
+  const { selection, probing } = input;
   const listed = withoutFoundTwins(input.listed, selection.instanceId);
   const starred = input.starred ?? [];
   const models = new Map(listed.map((instance) => [instance.instanceId, listedModels(instance)]));
-  const total = listed.filter((instance) => !needsCli(instance))
-    .reduce((sum, instance) => sum + models.get(instance.instanceId)!.all.length, 0);
-  const search = input.searchAll === true || total > SIMPLE_SEARCH_AFTER || listed.some((instance) => takesTypedModels(instance) && !needsCli(instance));
-  const query = search ? input.query.trim() : "";
+  const query = input.query.trim();
   const { subscription, api, custom } = splitEngineRail(listed);
   const ordered = inAiOrder([...subscription, ...api, ...custom], input.order ?? []);
-  const hoisted = input.order?.length ? undefined : ordered.find((instance) => instance.instanceId === selection.instanceId);
 
   function groupBody(instance: InstanceInfo, provider: string): MenuGroupBody | null {
     if (needsCli(instance)) return query ? null : { kind: "setUp" };
@@ -287,8 +233,6 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
       ...(input.refreshFailed === instance.instanceId ? { failed: true } : {}),
       ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: t(`model.simple.problem.${instance.modelsProblem}`, { name: provider }) } } : {}),
     };
-    const currentSelection = instance.instanceId === selection.instanceId ? selection : undefined;
-    const botSelection = bot.follows === false && bot.selection.instanceId === instance.instanceId ? bot.selection : undefined;
     const row = (option: ModelChoice) => modelRow(instance, provider, all, option, selection, starred);
     const mixed = own.length > 0 && own.length < all.length;
     if (isFreeModel(instance)) {
@@ -298,59 +242,28 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
       const now = all.find((option) => option.id === nowId && !option.custom);
       const auto: MenuModelRow[] = now ? [{ ...row(now), option: { ...now, label: t("model.free.name") }, label: t("model.free.name"), auto: true }] : [];
       const named = all.filter((option) => option !== now && (option.custom || isFreeModelId(option.id)));
-      if (query) {
-        // the Free model row answers to its name, never to the id of the model behind it
-        const rows = [...auto.filter((one) => filterCustomModels([{ id: "", label: one.label }], query).length > 0),
-          ...filterCustomModels(named, query).map(row)];
-        return rows.length === 0 ? null
-          : { kind: "models", rows, total: named.length, toggle: null, localFrom: localFrom(rows, mixed), signInForOwn: false, probing: false };
-      }
-      const first = auto.filter((one) => !one.current);
-      const pool = named.filter((option) => (!currentSelection || !choiceIsSelected(option, currentSelection))
-        && (!botSelection || !choiceIsSelected(option, botSelection)));
-      const suggested = suggestedModels(pool, "", undefined,
-        currentSelection === undefined ? GROUP_SUGGESTIONS : CURRENT_GROUP_SUGGESTIONS);
-      const more = pool.filter((option) => !suggested.includes(option));
-      const open = expanded.has(instance.instanceId) || more.length === 1;
-      const rows = [...first, ...(open ? [...suggested, ...more] : suggested).map(row)];
-      if (rows.length === 0) return null;
-      return {
-        kind: "models", rows, total: named.length,
-        toggle: more.length > 1 ? (open ? "less" : "more") : null,
-        localFrom: localFrom(rows, mixed), signInForOwn: false, probing: false, freeToggle: true,
-      };
+      // the Free model row answers to its name, never to the id of the model behind it
+      const rows = query
+        ? [...auto.filter((one) => filterCustomModels([{ id: "", label: one.label }], query).length > 0), ...filterCustomModels(named, query).map(row)]
+        : [...auto, ...named.map(row)];
+      return rows.length === 0 ? null : { kind: "models", rows, localFrom: localFrom(rows, mixed), signInForOwn: false, probing: false };
     }
     if (query) {
       const rows = filterCustomModels(all, query).map(row);
-      return rows.length === 0 ? null
-        : { kind: "models", rows, total: all.length, toggle: null, localFrom: localFrom(rows, mixed), signInForOwn: false, probing: false };
+      return rows.length === 0 ? null : { kind: "models", rows, localFrom: localFrom(rows, mixed), signInForOwn: false, probing: false };
     }
-    const others = all.filter((option) => (!currentSelection || !choiceIsSelected(option, currentSelection))
-      && (!botSelection || !choiceIsSelected(option, botSelection)));
-    const suggested = suggestedModels(others, instance.models.default, undefined,
-      currentSelection === undefined ? GROUP_SUGGESTIONS : CURRENT_GROUP_SUGGESTIONS);
-    const rest = others.filter((option) => !suggested.includes(option));
-    const open = expanded.has(instance.instanceId) || rest.length === 1;
-    const rows = (open ? [...suggested, ...rest] : suggested).map(row);
+    const rows = [...all.filter((option) => option.id === instance.models.default), ...all.filter((option) => option.id !== instance.models.default)].map(row);
     const looking = probing.has(instance.instanceId) && own.length === all.length;
     if (rows.length === 0 && !signedOut && !looking) return null;
-    return {
-      kind: "models", rows, total: all.length,
-      toggle: rest.length > 1 ? (expanded.has(instance.instanceId) ? "less" : "more") : null,
-      localFrom: localFrom(rows, mixed), signInForOwn: signedOut, probing: looking,
-    };
+    return { kind: "models", rows, localFrom: localFrom(rows, mixed), signInForOwn: signedOut, probing: looking };
   }
 
-  const built = (hoisted ? [hoisted, ...ordered.filter((instance) => instance !== hoisted)] : ordered).flatMap((instance): MenuGroup[] => {
+  const built = ordered.flatMap((instance): MenuGroup[] => {
     const named = heading(instance, listed);
     const body = groupBody(instance, named.provider);
-    if (body && (body.kind === "signIn" || body.kind === "setUp") && input.connectedBefore?.has(instance.instanceId)) {
-      return [{ instance, ...named, body: { kind: "disconnected" } }];
-    }
-    return body ? [{ instance, ...named, body }] : [];
+    return body ? [{ instance, ...named, ...(models.get(instance.instanceId)!.readsSignedOut ? { readsSignedOut: true as const } : {}), body }] : [];
   });
   const waits = (group: MenuGroup) => group.body.kind === "signIn" || group.body.kind === "setUp";
-  const groups = built.filter((group) => !waits(group));
 
   const pickable = (key: string): MenuStarredRow[] => {
     for (const instance of ordered) {
@@ -364,52 +277,18 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
     }
     return [];
   };
-  const starredRows = query ? [] : starred.flatMap(pickable);
-  const recentRows = query ? [] : (input.recent ?? []).filter((key) => !starred.includes(key)).flatMap(pickable)
-    .filter((one) => !one.row.current).slice(0, RECENT_SHOWN);
 
   return {
-    current: query ? null : currentRow(input),
-    starred: starredRows,
-    recent: recentRows,
-    follow: !query && bot.follows === false,
-    groups,
-    connect: built.filter(waits),
-    search,
+    starred: query ? [] : starred.flatMap(pickable),
+    recent: query ? [] : (input.recent ?? []).filter((key) => !starred.includes(key)).flatMap(pickable).slice(0, RECENT_SHOWN),
+    follow: !query && input.bot.follows === false,
+    groups: built.filter((group) => !waits(group)),
     query,
-    results: query ? groups.reduce((sum, group) => sum + (group.body.kind === "models" ? group.body.rows.length : 0), 0) : null,
     empty: listed.length > 0 ? null : input.loading ? "loading" : "none",
     busy: input.loading || input.refreshing != null,
   };
 }
 
-/** A provider that isn't connected here, as one Connect row in the picker. */
-export interface NotConnectedRow {
-  key: string;
-  name: string;
-  instance: InstanceInfo;
-  /** Its card in Connect an AI, where the picker hands the connect over; none sends the row to the model directory. */
-  tile?: AiTileId;
-  /** Set up here before and signed out since, or never set up. */
-  state: "signIn" | "setUp" | "new";
-}
-
-/** The picker's Not connected rows: the providers listed here that wait for a sign-in or a setup, then the Connect an AI
- * cards that aren't connected yet; a card connected through another of its accounts has none. A local model lives in
- * the directory, not here. */
-export function notConnectedRows(instances: readonly InstanceInfo[], waiting: readonly MenuGroup[], shown: readonly MenuGroup[] = []): NotConnectedRow[] {
-  const inPlace = shown.filter((group) => group.body.kind === "disconnected").map((group) => group.instance);
-  const tiles = aiTiles(instances, engineReady, connectsInApp).filter((tile) => tile.id !== "local" && !tile.candidates.some((one) => inPlace.includes(one)));
-  const rows: NotConnectedRow[] = [];
-  for (const group of waiting) {
-    const tile = tiles.find((one) => one.candidates.includes(group.instance));
-    if (tile && (engineReady(tile.instance) || rows.some((row) => row.tile === tile.id))) continue;
-    rows.push({ key: tile?.id ?? group.instance.instanceId, name: tile?.label ?? group.label, instance: group.instance,
-      ...(tile ? { tile: tile.id } : {}), state: group.body.kind === "setUp" ? "setUp" : "signIn" });
-  }
-  for (const tile of tiles) {
-    if (engineReady(tile.instance) || rows.some((row) => row.tile === tile.id || tile.candidates.includes(row.instance))) continue;
-    rows.push({ key: tile.id, name: tile.label, instance: tile.instance, tile: tile.id, state: "new" });
-  }
-  return rows;
+export function connectCardOf(instances: readonly InstanceInfo[], instance: InstanceInfo): AiTileId | undefined {
+  return aiTiles(instances, engineReady, connectsInApp).find((tile) => tile.id !== "local" && tile.candidates.includes(instance))?.id;
 }

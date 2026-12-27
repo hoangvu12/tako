@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { parseBackups, withOwnModels } from "./own-models.ts";
+import { parseBackups, withOfferedLevel, withOwnModels } from "./own-models.ts";
 import { sanitizeInput } from "./routine-input.ts";
 import type { RoutineInput } from "./routines.ts";
 import { Store } from "./store.ts";
@@ -11,6 +11,7 @@ const claude = { instanceId: "claude", model: "claude-sonnet-5", effort: "high" 
 const codex = { instanceId: "codex", model: "gpt-6" };
 const gemini = { instanceId: "gemini", model: "gemini-3-pro" };
 const here = (instanceId: string) => instanceId !== "gone";
+const refusal = (backup: { instanceId: string }) => here(backup.instanceId) ? undefined : "not here";
 
 describe("a conversation's or routine's own AI and backups", () => {
   const bot = { id: "kai", modelSelection: claude, fallback: [codex] };
@@ -33,10 +34,23 @@ describe("a conversation's or routine's own AI and backups", () => {
 
   it("are read as at most five, in order, without repeats, on engines that are here", () => {
     expect(parseBackups([codex, codex, gemini])).toEqual({ ok: true, backups: [codex, gemini] });
-    expect(parseBackups([{ instanceId: "gone", model: "x" }], here)).toMatchObject({ ok: false });
+    expect(parseBackups([{ instanceId: "gone", model: "x" }], refusal)).toMatchObject({ ok: false });
     expect(parseBackups([codex, codex, codex, codex, codex, codex])).toMatchObject({ ok: false });
     expect(parseBackups([{ instanceId: "codex" }])).toMatchObject({ ok: false });
     expect(parseBackups("codex")).toMatchObject({ ok: false });
+  });
+
+  it("each keep a thinking level of their own, one kind at a time", () => {
+    const thinking = { ...codex, effort: "high" }, named = { ...gemini, variant: "deep" };
+    expect(parseBackups([thinking, named])).toEqual({ ok: true, backups: [thinking, named] });
+    expect(parseBackups([{ ...codex, effort: "extreme" }])).toMatchObject({ ok: false });
+    expect(parseBackups([{ ...codex, effort: "high", variant: "deep" }])).toMatchObject({ ok: false });
+  });
+
+  it("answer without a level their engine stopped taking", () => {
+    expect(withOfferedLevel({ ...codex, effort: "max" }, { effortLevels: ["low"] })).toEqual(codex);
+    expect(withOfferedLevel({ ...codex, effort: "low" }, { effortLevels: ["low"] })).toEqual({ ...codex, effort: "low" });
+    expect(withOfferedLevel({ ...gemini, variant: "deep" }, undefined)).toEqual(gemini);
   });
 });
 

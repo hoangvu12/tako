@@ -2,7 +2,7 @@
 
 ```sh
 pnpm exec vp test run apps/server/custom-acp-models.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/CustomAcpModelPicker.test.ts apps/web/src/components/ModelPicker.test.ts apps/web/src/components/ModelPicker.interaction.test.ts apps/web/src/components/ModelPicker.simple.test.ts
+pnpm exec vp test run apps/web/src/components/CustomAcpModelPicker.test.ts apps/web/src/components/ModelPicker.test.ts apps/web/src/components/ModelPicker.interaction.test.ts apps/web/src/components/ModelPicker.dom.test.ts
 ```
 
 The end-to-end test uses `launchVerificationServer` from the shared control

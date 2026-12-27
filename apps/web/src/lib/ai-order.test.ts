@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { InstanceInfo, ModelSelection } from "@/state/store";
 import { dropAi, inAiOrder, stepAi } from "./ai-order";
-import { simpleModelMenu } from "./simple-model-menu";
 
 const ai = (instanceId: string) => ({ instanceId });
 
@@ -24,26 +22,5 @@ describe("the order of a person's AIs", () => {
     expect(dropAi(["a", "b", "c"], "a", "c", "after")).toEqual(["b", "c", "a"]);
     expect(dropAi(["a", "b", "c"], "a", "a", "after")).toEqual(["a", "b", "c"]);
     expect(dropAi(["a", "b"], "x", "a", "before")).toEqual(["a", "b"]);
-  });
-});
-
-describe("the picker in the person's order", () => {
-  const engine = (instanceId: string, driverKind: string, access: InstanceInfo["access"], id: string): InstanceInfo => ({
-    instanceId, driverKind, displayName: instanceId, access,
-    snapshot: { state: "available", authenticated: true },
-    models: { default: id, options: [{ id, label: id }, { id: `${id}-2`, label: `${id} 2` }] },
-  });
-  const instances = [engine("claude", "claudeAgent", "subscription", "sonnet"), engine("codex", "codex", "subscription", "gpt"), engine("groq", "openaiCompat", "api", "llama")];
-  const menu = (selection: ModelSelection, order?: string[]) => simpleModelMenu({
-    instances, listed: instances, selection, bot: { name: "Pepper", selection }, query: "", expanded: new Set(), probing: new Set(), loading: false,
-    ...(order ? { order } : {}),
-  }).groups.map((group) => group.instance.instanceId);
-
-  it("lifts the AI in use to the top until the person puts their AIs in order", () => {
-    expect(menu({ instanceId: "codex", model: "gpt" })).toEqual(["codex", "claude", "groq"]);
-  });
-
-  it("keeps the person's order, even for the AI in use", () => {
-    expect(menu({ instanceId: "codex", model: "gpt" }, ["groq", "claude"])).toEqual(["groq", "claude", "codex"]);
   });
 });

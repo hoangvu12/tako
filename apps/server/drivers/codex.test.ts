@@ -3958,6 +3958,16 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(turnStart.params.effort).toBe("xhigh");
   });
 
+  it.each([[true, "priority"], [false, "default"], [undefined, undefined]])("with fast mode %s starts the turn at the speed tier %s", async (fastMode, tier) => {
+    await create();
+    const dump = join(scratch, `speed-${fastMode}.json`);
+    vi.stubEnv("FAKE_CODEX_DUMP", dump);
+    await instance.adapter.sendTurn({ threadId: "t-speed", text: "hi", ...(fastMode === undefined ? {} : { fastMode }) });
+    await recorder.until((e) => e.type === "turn.completed");
+    const { params } = JSON.parse(readFileSync(dump, "utf8")).calls.find((c: any) => c.method === "turn/start");
+    expect(params.serviceTier).toBe(tier);
+  });
+
   it("sends no effort key when the turn has none", async () => {
     await create();
     const dump = join(scratch, "no-effort.json");

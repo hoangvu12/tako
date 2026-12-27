@@ -26,7 +26,7 @@ type BotMayDiffer =
   | "waitingForTeammates" | "mainThreadId"
   | "defaultBot";
 type ChatMayDiffer =
-  | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
+  | "resumeCursors" | "lastInstanceId" | "handedMessages" | "fastModeSent" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
   | "busy" | "activity" | "turnStartedAt" | "commands" | "hostedOn"
   | "waitingForTeammates" | "botJobs";
 const BOT_MAY_DIFFER = new Set<string>(["avatarUrl", "cwd", "browserProfile", "resumeCursors", "movedTo", "soulHash", "soulDrift", "tasks"]);

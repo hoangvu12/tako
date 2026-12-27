@@ -46,7 +46,7 @@ export function ModelCard({ bot }: { bot: Bot }) {
     <Card anchor="model">
       {HostRow ? <HostRow bot={bot} /> : (
         <div className="[&_[data-tour=model]>span:first-child]:flex! [&_[data-provider-mark]]:opacity-100!">
-          <ModelSelectRow bot={bot} threadId={bot.threadId} title={t("botPanel.page.model")} withThinking />
+          <ModelSelectRow bot={bot} threadId={bot.threadId} title={t("botPanel.page.model")} />
         </div>
       )}
       {!HostRow && <ConversationBackupRow bot={bot} />}
@@ -62,14 +62,14 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
   if (!task) return null;
   const own = ownModel(bot, bot.threadId);
   return (
-    <div data-panel-row="backup" className={rowCls}>
+    <div data-panel-row="backup" className={cn(rowCls, "max-sm:flex-wrap max-sm:[&>div:first-child]:basis-auto")}>
       <RowText title={t("model.backup.thisChat")} />
       <BackupPill
         bot={bot}
         main={own.follows === false ? own.selection : undefined}
         value={task.fallback}
         onChange={(fallback) => dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { fallback: fallback ?? null } })}
-        className="-my-[3px] -me-[5px]"
+        className="-my-[3px] -me-[5px] max-sm:ms-auto"
       />
     </div>
   );

@@ -6,8 +6,6 @@ import { localeChoices } from "@/locales";
 import type { LocaleKey } from "@/locales";
 import { activeLocale, t, tOptional, tPreferred } from "@/lib/i18n";
 import { SIMPLE_CARD, SettingRow, Switch } from "./SettingsPrimitives";
-import { effortLabel } from "./ModelPicker";
-import { EFFORT_LEVELS, isEffortLevel } from "../../../../packages/shared/wire";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
 import { parseFollowUpDefault, setFollowUpDefault, useFollowUpDefault } from "@/lib/follow-up";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
@@ -36,33 +34,6 @@ export function useConfigSave(failed: LocaleKey, send = api) {
     }
   };
   return { saving, save, message: error ? <p role="alert" className="text-danger">{error}</p> : null };
-}
-
-export function NewBotEffortRow() {
-  const { state } = useStore();
-  const current = state.config?.newBots?.effort ?? "";
-  const { saving, save, message } = useConfigSave("settings.newBotEffort.error");
-
-  return (
-    <SettingRow
-      title={t("settings.newBotEffort.title")}
-      message={message}
-    >
-      <SettingsSelect
-        value={current}
-        disabled={saving}
-        aria-label={t("settings.newBotEffort.title")}
-        onChange={(event) => void save({ newBots: { effort: isEffortLevel(event.target.value) ? event.target.value : null } })}
-      >
-        <option value="">{t("settings.newBotEffort.default")}</option>
-        {EFFORT_LEVELS.map((level) => (
-          <option key={level} value={level}>
-            {effortLabel(level)}
-          </option>
-        ))}
-      </SettingsSelect>
-    </SettingRow>
-  );
 }
 
 export function TalkingStyleRow() {

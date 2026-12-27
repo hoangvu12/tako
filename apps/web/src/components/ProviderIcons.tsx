@@ -190,7 +190,7 @@ export function MiniMaxMark({ size = 16, className }: IconProps) {
   );
 }
 
-export function ProviderMark({ driverKind, size, className }: IconProps & { driverKind: string }) {
+export function ProviderMark({ driverKind, name, size, className }: IconProps & { driverKind: string; name?: string }) {
   switch (driverKind) {
     case "grok":
     case "grokAgent":
@@ -240,8 +240,9 @@ export function ProviderMark({ driverKind, size, className }: IconProps & { driv
       return <Server size={size} strokeWidth={1.5} className={cn("text-ink-secondary", className)} />;
     default:
       return (
-        <span className={cn("flex size-full items-center justify-center text-[10px] font-semibold tracking-tight text-ink-secondary", className)}>
-          {(driverKind.replace(/Agent$/i, "").slice(0, 1) || "?").toUpperCase()}
+        <span style={{ width: size, height: size, fontSize: Math.round((size ?? 16) * 0.62) }}
+          className={cn("flex shrink-0 items-center justify-center rounded-[22%] bg-ink/[0.16] font-semibold leading-none text-ink", className)}>
+          {((name?.trim() || driverKind.replace(/Agent$/i, "")).slice(0, 1) || "?").toUpperCase()}
         </span>
       );
   }
@@ -278,7 +279,7 @@ export function PresetProviderMark({ preset, size = 16, className }: IconProps &
 }
 
 export function InstanceProviderMark({ instance, size = 16, className, subtle = false }: IconProps & {
-  instance: Pick<InstanceInfo, "driverKind" | "icon">;
+  instance: Pick<InstanceInfo, "driverKind" | "icon"> & { displayName?: string };
   subtle?: boolean;
 }) {
   if (subtle) {
@@ -290,18 +291,18 @@ export function InstanceProviderMark({ instance, size = 16, className, subtle = 
     );
   }
   if (instance.icon?.kind === "custom") {
-    return <CustomProviderMark key={instance.icon.dataUrl} dataUrl={instance.icon.dataUrl} driverKind={instance.driverKind} size={size} className={className} />;
+    return <CustomProviderMark key={instance.icon.dataUrl} dataUrl={instance.icon.dataUrl} driverKind={instance.driverKind} name={instance.displayName} size={size} className={className} />;
   }
   if (instance.icon?.kind === "preset") {
     return <PresetProviderMark preset={instance.icon.preset} size={size} className={className} />;
   }
-  return <ProviderMark driverKind={instance.driverKind} size={size} className={className} />;
+  return <ProviderMark driverKind={instance.driverKind} name={instance.displayName} size={size} className={className} />;
 }
 
-function CustomProviderMark({ dataUrl, driverKind, size = 16, className }: IconProps & { dataUrl: string; driverKind: string }) {
+function CustomProviderMark({ dataUrl, driverKind, name, size = 16, className }: IconProps & { dataUrl: string; driverKind: string; name?: string }) {
   const [failed, setFailed] = useState(false);
   return failed
-    ? <ProviderMark driverKind={driverKind} size={size} className={className} />
+    ? <ProviderMark driverKind={driverKind} name={name} size={size} className={className} />
     : <img src={dataUrl} alt="" width={size} height={size} onError={() => setFailed(true)}
         className={cn("rounded-[22%] object-cover", className)} />;
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { action, type Action } from "./action.ts";
+import { action, modelForBots, type Action } from "./action.ts";
 export const CHATS: readonly Action[] = [
   action("thread.open", "POST /api/bots/:id/tasks/:threadId", "Open a chat and make it the bot's current one", { messages: z.number().optional() }, { kind: "small-change", query: ["messages"] }),
   action("thread.messages", "GET /api/threads/:id/messages", "Read a conversation's messages", { limit: z.number().optional(), before: z.string().optional(), around: z.string().optional() }, { kind: "look" }),
@@ -34,7 +34,7 @@ export const CHATS: readonly Action[] = [
   action("thread.set-link", "PATCH /api/bots/:id/tasks/:threadId", "Attach or remove a link on a thread", { link: z.string().nullable() }, { kind: "small-change" }),
   action("thread.set-folder", "PATCH /api/bots/:id/tasks/:threadId", "Move a thread into or out of a folder", { projectId: z.string().nullable() }, { kind: "small-change" }),
   action("thread.delete", "DELETE /api/bots/:id/tasks/:threadId", "Delete a thread", {}, { kind: "delete-data", cannotUndo: "Deleted a thread" }),
-  action("thread.set-model", "PATCH /api/bots/:id/tasks/:threadId", "Change a thread's model", { modelSelection: z.unknown(), nextTurn: z.boolean().optional(), updateBotDefault: z.boolean().optional(), requireAvailableModel: z.boolean().optional() }, { kind: "small-change" }),
+  action("thread.set-model", "PATCH /api/bots/:id/tasks/:threadId", "Change a thread's model", { modelSelection: modelForBots, nextTurn: z.boolean().optional(), updateBotDefault: z.boolean().optional(), requireAvailableModel: z.boolean().optional() }, { kind: "small-change" }),
   action("thread.follow-model", "POST /api/bots/:id/threads/follow-model", "Put threads back on the bot's model", { threadIds: z.array(z.string()).optional() }, { kind: "small-change" }),
   action("thread.set-fallback", "PATCH /api/bots/:id/tasks/:threadId", "Set a thread's backup models", { fallback: z.unknown() }, { kind: "small-change" }),
   action("thread.set-surface", "PATCH /api/bots/:id/tasks/:threadId", "Change where a thread does computer work", { surface: z.enum(["cloud", "local", "browser"]).nullable() }, { kind: "other-device" }),

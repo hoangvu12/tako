@@ -64,7 +64,8 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
     const model = desired.model?.model ?? current.model;
     if (current.instanceId !== instanceId || current.model !== model || (desired.effort !== undefined && current.effort !== desired.effort)) {
       const effort = desired.effort ?? (instanceId === current.instanceId ? current.effort : undefined);
-      patch.modelSelection = { instanceId, model, ...(effort ? { effort } : {}) };
+      const fastMode = instanceId === current.instanceId && model === current.model && current.fastMode;
+      patch.modelSelection = { instanceId, model, ...(effort ? { effort } : {}), ...(fastMode ? { fastMode } : {}) };
       patch.requireAvailableModel = true;
       changes.push(`model ${current.instanceId}/${current.model}${current.effort ? ` (${current.effort})` : ""} → ${instanceId}/${model}${effort ? ` (${effort})` : ""}`);
     }

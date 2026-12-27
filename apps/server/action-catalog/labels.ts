@@ -281,7 +281,7 @@ export const ACTION_LABELS = {
   "provider.connect": ["lmStudio.add"],
   "engine.add-openai-compat": ["apiInstances.add"],
   "config.set-new-bot-defaults": ["settings.newBotModel.title"],
-  "config.set-new-bot-effort": ["settings.newBotEffort.title"],
+  "config.set-new-bot-effort": ["settings.newBotModel.title"],
   "config.set-automatic-recovery": { noControl: "no screen has this choice" },
   "config.set-key": [["settings.section.connections", "keys.row.add"], ["settings.section.connections", "keys.row.replace"]],
   "config.remove-key": [["settings.section.connections", "keys.row.remove"]],

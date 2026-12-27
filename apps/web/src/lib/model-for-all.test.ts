@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Bot, InstanceInfo } from "@/state/store";
-import { switchEveryBot, type DeviceModels, type SaveAnswer } from "./model-for-all";
+import type { Bot, InstanceInfo, ModelSelection } from "@/state/store";
+import { levelForEveryBot, switchEveryBot, type DeviceModels, type SaveAnswer } from "./model-for-all";
 
 const ai = (...models: string[]) => ({
   instanceId: "shared", driverKind: "codex", displayName: "Shared AI", enabled: true, status: "ready",
@@ -22,24 +22,45 @@ function person(bots: Bot[], { opened = bots[0]!, saves = {} }: { opened?: Bot; 
   const asked: string[] = [];
   const answers = new Map<string, (models: DeviceModels) => void>();
   const sent: string[] = [];
+  const choices: Record<string, ModelSelection> = {};
   const picker = new AbortController();
   const now = { bots: bots as readonly Bot[] };
   const outcome = switchEveryBot({ instance: shared, model: "new-model", pickedFrom: { device: opened.device?.id ?? "", models: [shared] } }, {
     opened: { botId: opened.id, threadId: opened.threadId },
     bots: () => now.bots,
     modelsOf: (device) => { asked.push(device); return new Promise((resolve) => { answers.set(device, resolve); }); },
-    save: async ({ bot: { name } }) => { sent.push(name); return saves[name] ?? SAVED; },
-    saveForNewBots: async (device) => { sent.push(`new bots on ${device || "this device"}`); return saves[`new:${device}`] ?? SAVED; },
+    save: async ({ bot: { name }, selection }) => { sent.push(name); choices[name] = selection; return saves[name] ?? SAVED; },
+    saveForNewBots: async (device, selection) => { sent.push(`new bots on ${device || "this device"}`); choices["new bots"] = selection; return saves[`new:${device}`] ?? SAVED; },
     closed: picker.signal,
   });
   const answer = async (device: string, models: DeviceModels = [shared]) => {
     await expect.poll(() => answers.has(device)).toBe(true);
     answers.get(device)!(models);
   };
-  return { asked, sent, now, answer, outcome, close: () => picker.abort() };
+  return { asked, sent, choices, now, answer, outcome, close: () => picker.abort() };
 }
 
 describe("one model for every bot", () => {
+  it("gives every bot the picked bot's thinking level, and switches fast mode on for none of them", async () => {
+    const fastAndHigh = bot("Atlas", undefined, { modelSelection: { instanceId: "shared", model: "old-model", effort: "high", fastMode: true } });
+    const run = person([fastAndHigh, bot("Sage"), bot("Wren", undefined, { modelSelection: { instanceId: "other", model: "its-model", effort: "low", fastMode: true } })]);
+    await run.outcome;
+    const picked = { instanceId: "shared", model: "new-model", effort: "high" };
+    expect(run.choices).toEqual({ Atlas: picked, Sage: picked, Wren: picked, "new bots": { instanceId: "shared", model: "new-model" } });
+  });
+
+  it("leaves fast mode on for a bot that had it on the picked model already", async () => {
+    const alreadyFast = bot("Sage", undefined, { modelSelection: { instanceId: "shared", model: "new-model", fastMode: true } });
+    const run = person([bot("Atlas", undefined, { modelSelection: { instanceId: "shared", model: "old-model", effort: "medium" } }), alreadyFast, bot("Wren")]);
+    await run.outcome;
+    expect(run.choices).toEqual({
+      Atlas: { instanceId: "shared", model: "new-model", effort: "medium" },
+      Sage: { instanceId: "shared", model: "new-model", effort: "medium", fastMode: true },
+      Wren: { instanceId: "shared", model: "new-model", effort: "medium" },
+      "new bots": { instanceId: "shared", model: "new-model" },
+    });
+  });
+
   it("waits for a device's models, sends to its bots, and reports them once each is saved", async () => {
     let saved!: (answer: SaveAnswer) => void;
     const run = person([atlas, juniper], { saves: { Juniper: new Promise((resolve) => { saved = resolve; }) } });
@@ -158,5 +179,24 @@ describe("one model for every bot", () => {
     await run.answer("laptop-c", "unanswered");
     expect(await run.outcome).toMatchObject({ text: "Atlas now uses OpenAI new-model. Not changed: Juniper. laptop-c didn't answer.", allSaved: false });
     expect(run.sent).toEqual(["Atlas", "new bots on this device"]);
+  });
+});
+
+describe("one thinking level for every bot", () => {
+  const on = (name: string, model: string, more: Partial<Bot> = {}) => bot(name, undefined, { modelSelection: { instanceId: "shared", model }, ...more });
+  const opened = { botId: "atlas", threadId: "atlas-thread" };
+
+  it("names the bots on the picked model that took the level, and leaves the bots on other models out", async () => {
+    const sent: string[] = [];
+    const answer = await levelForEveryBot({ selection: { instanceId: "shared", model: "new-model", effort: "high" }, name: "OpenAI new-model · High", opened },
+      [on("Atlas", "new-model"), on("Sage", "new-model"), on("Wren", "old-model")], async ({ bot: { name }, selection }) => { sent.push(`${name}: ${selection.effort}`); return SAVED; });
+    expect(sent).toEqual(["Atlas: high", "Sage: high"]);
+    expect(answer).toEqual({ text: "2 bots now use OpenAI new-model · High: Atlas, Sage.", anySaved: true });
+  });
+
+  it("says which bot refused it and why", async () => {
+    const answer = await levelForEveryBot({ selection: { instanceId: "shared", model: "new-model" }, name: "OpenAI new-model · Default", opened },
+      [on("Atlas", "new-model"), on("Sage", "new-model")], async ({ bot: { name } }) => (name === "Sage" ? refused("Sage is on a computer that is off.") : SAVED));
+    expect(answer).toEqual({ text: "Atlas now uses OpenAI new-model · Default. Not changed: Sage. Sage is on a computer that is off.", anySaved: true });
   });
 });

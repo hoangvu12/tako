@@ -14,6 +14,10 @@ export function needsCli(instance: InstanceInfo | undefined): boolean {
   return instance?.snapshot.state !== "available";
 }
 
+export function keepsItsOwnLogin(instance: InstanceInfo): boolean {
+  return instance.snapshot.chatgptPlan !== true && !apiKeySetup(instance);
+}
+
 export function isApiKeyEngine(instance: InstanceInfo | undefined): boolean {
   if (!instance || instance.access !== "api") return false;
   return instance.driverKind !== "claudeAgent" || Boolean(instance.snapshot.version);

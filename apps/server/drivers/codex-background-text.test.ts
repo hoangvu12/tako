@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { ProviderInstance, SmallModelFallback, TextGenerationUsage } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
-import { QuickModelFallback } from "../quick-model-fallback.ts";
+import { TurnFallback } from "../turn-fallback.ts";
 import { createSideJobs } from "../side-jobs.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDriver } from "./codex.ts";
@@ -282,17 +282,17 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     apiKeyLogin();
     const codex = await create({ FAKE_CODEX_LUNA: "1", FAKE_CODEX_ASTRA: "1", FAKE_CODEX_TEXT_REFUSE: "gpt-6-luna" });
     const file = join(scratch, "refused-quick-models.json");
-    const jobs = (smallModels: QuickModelFallback) => createSideJobs({
+    const jobs = (smallModels: TurnFallback) => createSideJobs({
       bot: () => ({ id: "b1", name: "Bot", threadId: "main-b1", modelSelection: { instanceId: codex.instanceId, model: "gpt-fake-default" } }),
       instance: () => codex,
       helper: () => null,
       smallModels,
       book: () => {},
     });
-    const lines = jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("turn-beat", "b1")!;
+    const lines = jobs(new TurnFallback({ file, fastModeFile: `${file}.fast`, fastModeChanged: () => {}, publish: () => {}, stopped: () => false })).text("turn-beat", "b1")!;
     await lines.generateText("first");
     await lines.generateText("second");
-    await jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("turn-beat", "b1")!.generateText("after a restart");
+    await jobs(new TurnFallback({ file, fastModeFile: `${file}.fast`, fastModeChanged: () => {}, publish: () => {}, stopped: () => false })).text("turn-beat", "b1")!.generateText("after a restart");
     expect(modelsRun()).toEqual(["gpt-6-luna", "gpt-fake-default", "gpt-6-astra", "gpt-6-astra"]);
   });
 

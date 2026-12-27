@@ -7,12 +7,12 @@ import { PINNABLE_TAKO_FACES } from "../../../packages/shared/tako-faces.ts";
 import { TAKO_BODY_IDS, TAKO_LOOK_IDS } from "../../../packages/shared/tako-looks.ts";
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE } from "../../../packages/shared/wire.ts";
-import { action, type Action } from "./action.ts";
+import { action, modelForBots, type Action } from "./action.ts";
 
 export const BOTS: readonly Action[] = [
   action("bot.list", "GET /api/bots", "See every bot with its threads", { messages: z.number().optional(), selected: z.string().optional() }, { kind: "look" }),
   action("bot.overview", "GET /api/bots/:id/overview", "See a bot's overview", {}, { kind: "look" }),
-  action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { kind: "make-bot" }),
+  action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: modelForBots.optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { kind: "make-bot" }),
   action("bot-defaults.get", "GET /api/bot-defaults", "Read the new-bot defaults and a suggested name", {}, { kind: "look" }),
   action("preset.list", "GET /api/bot-presets", "List bot presets", {}, { kind: "look" }),
   action("preset.delete", "DELETE /api/bot-presets/:id", "Delete a file preset", {}, { kind: "delete-data", cannotUndo: "Deleted a file preset" }),
@@ -44,7 +44,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-reply-style", "PATCH /api/bots/:id", "Change a bot's reply style", { replyStyle: z.unknown() }, { kind: "small-change" }),
   action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes, or the speed and language of a voice call with it", { voice: z.string().optional(), voices: callVoicesSchema.optional(), voiceSpeed: z.string().refine(isVoiceSpeed, "a number from 0.5 to 2 in steps of 0.05").optional(), voiceLanguage: z.enum(VOICE_LANGUAGE_CODES).optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { kind: "small-change" }),
   action("bot.set-notifications", "PATCH /api/bots/:id", "Turn a bot's notifications on or off", { notifications: z.boolean() }, { kind: "small-change" }),
-  action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { kind: "small-change", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
+  action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: modelForBots, keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { kind: "small-change", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { kind: "small-change" }),
   action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(LIMIT_MODES) }, { kind: "small-change" }),
   action("bot.set-engine-skills", "PATCH /api/bots/:id", "Choose whether a bot on Claude, Codex or Pi uses the AI app's own skills in its own chat; its own skills stay either way", { engineSkills: z.boolean() }, { kind: "small-change", done: "It counts from the bot's next message." }),

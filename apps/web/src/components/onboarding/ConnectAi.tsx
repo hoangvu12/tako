@@ -18,8 +18,8 @@ import { StageSwap } from "./ConnectMotion";
 import type { WelcomeAiNow } from "./welcome-ai";
 import type { AiTileId } from "./funnel";
 
-export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNow | null; onMore?: () => void;
-  onConnected?: (tile: AiTileId) => void }) {
+export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: WelcomeAiNow | null; onMore?: () => void;
+  onConnected?: (tile: AiTileId) => void; opened?: AiTileId }) {
   const { state, dispatch, refreshInstances } = useStore();
   const api = useDeviceApi();
   const [failed, setFailed] = useState(false);
@@ -94,7 +94,7 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
       )}
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
-      <AiCards tested={tested} onMore={onMore} onConnected={onConnected} className={connected || tested ? "mt-4" : undefined}
+      <AiCards tested={tested} onMore={onMore} onConnected={onConnected} opened={opened} className={connected || tested ? "mt-4" : undefined}
         onMissing={(id) => bringBackAi(id, refreshInstances, () => onMore?.(), api)} />
 
       {failed && <button
@@ -112,8 +112,8 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
 
 export const DIALOG_LEAVE_MS = 120;
 
-export function ConnectAiDialog({ tested, directory = false, onClose, start, onConnected }: { tested: WelcomeAiNow | null; directory?: boolean;
-  onClose: () => void; start?: AiTileId; onConnected?: (tile: AiTileId) => void }) {
+export function ConnectAiDialog({ tested, directory = false, onClose, start, opened, onConnected }: { tested: WelcomeAiNow | null; directory?: boolean;
+  onClose: () => void; start?: AiTileId; opened?: AiTileId; onConnected?: (tile: AiTileId) => void }) {
   const device = useOtherDevice();
   const [more, setMore] = useState(directory);
   const box = useRef<HTMLDivElement>(null);
@@ -171,7 +171,7 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
               ? <div data-connect-ai-directory=""><ModelDirectory /></div>
               : <>
                   <div className="mb-4 flex justify-center"><TakoPicture look="laptop" state="working" /></div>
-                  <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} />
+                  <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} opened={opened} />
                   {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
                 </>}
           </StageSwap></StaysOff>

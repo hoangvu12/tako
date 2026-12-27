@@ -46,7 +46,7 @@ import type {
   TextGenerationOptions,
 } from "../contracts.ts";
 import { newEventId, newId } from "../contracts.ts";
-import { codexProviderArgs, codexUsableModel, decodeCodexSelection, OFFICIAL_CODEX_PROVIDER, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
+import { CODEX_FAST_TIER, codexProviderArgs, codexUsableModel, decodeCodexSelection, OFFICIAL_CODEX_PROVIDER, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
 import { codexLocalProviderArgs } from "./local-inject.ts";
 import { codexBackgroundRoute, runCodexBackgroundRoute, runCodexOneShot } from "./codex-background-text.ts";
 import { codexSideForks, mcpCatalog, type McpCatalog } from "./codex-side-fork.ts";
@@ -63,7 +63,7 @@ import { CodexDeviceAuthController } from "./codex-device-auth.ts";
 import { codexAccountEmail, codexHome } from "./codex-identity.ts";
 import { boundedLabel, mcpAppApprovalForm, plainRecord } from "./codex-app-approval.ts";
 import { archivedNativeCodexThread, CODEX_MISSING_CREDENTIALS, CODEX_SIGN_IN_EXPIRED, codexLimitFacts, codexNotSignedIn, CodexRpcError, codexSignInExpired, codexAccountRefusedModel, codexSignInDead, codexSignInRefused, codexErrorCode, codexPolicyRefusal, codexRequestFailureCode, codexUsageCode, codexUserError, missingNativeCodexThread, type CodexRoute } from "./codex-errors.ts";
-import { codexLoginCheck, codexLoginStatus, enterCodexRenewal, codexSignInIdentity, storedCodexLogin } from "./codex-login.ts";
+import { codexLoginCheck, codexLoginStatus, enterCodexRenewal, codexSignInIdentity, isChatGptLogin, storedCodexLogin } from "./codex-login.ts";
 import { keyRejected, noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
 import { classifyResumeFailure, mayReplay, rebuiltSessionNotice, recoveryPromptFor } from "../resume-recovery.ts";
 import { codexImageInputs } from "./codex-images.ts";
@@ -278,12 +278,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const env = childEnv();
       const home = ownLogin ? codexHome(env) : null;
       const stored = home ? storedCodexLogin(env) : null;
-      if (!home || stored === null) return null;
-      try {
-        const auth = JSON.parse(stored) as { auth_mode?: unknown; tokens?: unknown };
-        const chatgpt = typeof auth.auth_mode === "string" ? /chatgpt/i.test(auth.auth_mode) : Boolean(auth.tokens);
-        if (!chatgpt) return null;
-      } catch { return null; }
+      if (!home || stored === null || !isChatGptLogin(stored)) return null;
       return [`codex-login:${home}`, stored];
     };
     const smallModelsUsable = () => !plan && loginMark() === null;
@@ -1492,6 +1487,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             // Spread, not `effort ?? null`: codex-cli 0.146.0 treats null as absent (the thread keeps
             // its effort), rejects "", and thread/start takes no effort, so a thread keeps its last level.
             ...(turn.effort ? { effort: turn.effort } : {}),
+            // codex-cli 0.179.0 keeps a thread's tier until sent another; "default" is standard speed.
+            ...(turn.fastMode === undefined ? {} : { serviceTier: turn.fastMode ? CODEX_FAST_TIER : "default" }),
           });
         };
         const waitNames = !warmThread && supportsMcpStartup(initialized?.userAgent) ? enabledMcpMounts([...selectedMcp.keys()], effectiveConfig, turn.toolScope !== undefined) : [];

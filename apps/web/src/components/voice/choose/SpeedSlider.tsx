@@ -1,6 +1,7 @@
 import { CALL_BAR_SPEEDS } from "../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice } from "../../../../../../packages/shared/voice-services";
 import { cn } from "@/lib/cn";
+import { StopSlider } from "../../ui/StopSlider";
 import { speedLabel } from "./services";
 
 const WORDS = [Number(CALL_BAR_SPEEDS.slower), 1, Number(CALL_BAR_SPEEDS.faster)] as const;
@@ -41,8 +42,6 @@ export function speedScale(choice: SpeedChoice, speed: number): Scale {
   };
 }
 
-const along = (share: number) => `calc(8px + ${share} * (100% - 16px))`;
-
 export function SpeedSlider({ choice, speed, color, label, onChange, className }: {
   choice: SpeedChoice;
   speed: number;
@@ -52,31 +51,10 @@ export function SpeedSlider({ choice, speed, color, label, onChange, className }
   className?: string;
 }) {
   const scale = speedScale(choice, speed);
-  const share = (position: number) => (scale.maxPosition === scale.minPosition ? 0 : (position - scale.minPosition) / (scale.maxPosition - scale.minPosition));
-  const at = share(scale.position);
   return (
     <div data-speed-slider="" className={cn("grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-2.5 text-[13px] leading-[18px]", className)}>
-      <div className="relative h-4 rounded-full bg-ink/5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
-        <span aria-hidden="true" className="absolute inset-y-0 start-0 rounded-full"
-          style={{ width: `calc(16px + ${at} * (100% - 16px))`, background: `color-mix(in srgb, ${color} 82%, #000)` }} />
-        {scale.dots.filter((dot) => Math.abs(dot - scale.position) > scale.positionStep / 2).map((dot) => (
-          <span key={dot} aria-hidden="true" data-speed-dot=""
-            className={cn("absolute top-[6.25px] -ms-[1.75px] size-[3.5px] rounded-full", dot < scale.position ? "bg-black/28" : "bg-ink/55")}
-            style={{ insetInlineStart: along(share(dot)) }} />
-        ))}
-        <span aria-hidden="true" data-speed-knob="" className="absolute top-px -ms-[7px] size-3.5 rounded-full bg-white" style={{ insetInlineStart: along(at) }} />
-        <input
-          type="range"
-          aria-label={label}
-          aria-valuetext={scale.label(scale.position)}
-          min={scale.minPosition}
-          max={scale.maxPosition}
-          step={scale.positionStep}
-          value={scale.position}
-          onChange={(event) => onChange(scale.speedAt(Number(event.target.value)))}
-          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-        />
-      </div>
+      <StopSlider min={scale.minPosition} max={scale.maxPosition} step={scale.positionStep} value={scale.position} dots={scale.dots} color={color}
+        label={label} valueText={scale.label(scale.position)} onChange={(position) => onChange(scale.speedAt(position))} />
       <span data-speed-value="" className="text-end tabular-nums text-ink">{scale.label(scale.position)}</span>
     </div>
   );

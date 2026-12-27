@@ -1,4 +1,3 @@
-import { useEffect, useRef, type RefObject } from "react";
 import type { AppState, InstanceInfo, ModelSelection } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 
@@ -16,22 +15,4 @@ export function variantChoices(state: Pick<AppState, "instances" | "modelVariant
   const options = reported?.options ?? instance.models.options.find((option) => option.id === selection.model)?.variants ?? [];
   if (!options.length && selection.variant === undefined) return null;
   return { instance, reported, options };
-}
-
-export function offersReasoning(state: Pick<AppState, "instances" | "modelVariantSessions">, instance: InstanceInfo, next: ModelSelection, threadId: string | undefined): boolean {
-  return instance.capabilities?.modelVariants
-    ? Boolean(variantChoices(state, next, threadId))
-    : Boolean(effortLevelsFor(instance, next.model)?.length);
-}
-
-export function useRefocusAfterPick(menuRef: RefObject<HTMLElement | null>, open: boolean, selection: ModelSelection, query: string): () => void {
-  const pending = useRef(false);
-  useEffect(() => {
-    if (!pending.current) return;
-    pending.current = false;
-    const menu = menuRef.current;
-    if (!open || !menu || menu.contains(document.activeElement)) return;
-    (menu.querySelector<HTMLElement>('[data-simple-effort] [tabindex="0"], [data-effort-trigger]') ?? menu).focus({ preventScroll: true });
-  }, [selection, query, open, menuRef]);
-  return () => { pending.current = true; };
 }

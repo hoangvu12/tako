@@ -58,6 +58,8 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   resumeCursors: Record<string, unknown>;
   lastInstanceId?: string;
   handedMessages?: Record<string, HandedState>;
+  /** codex-cli 0.179.0 keeps a thread's speed until it is sent another. */
+  fastModeSent?: string[];
   appliedCompactionId?: string;
   contextFloor?: number;
   lastContextModel?: string;
@@ -72,7 +74,7 @@ export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel" | "backup";
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
 export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask {
-  const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages,
+  const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages, fastModeSent: _fastModeSent,
     appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel,
     surfaceSource, askedAt: _askedAt, modelChosen: _modelChosen, ...stored } = task;
   const wire: WireTask = { ...stored, modelSelection: structuredClone(task.modelSelection ?? botModel), followsBotModel: task.modelSelection === undefined };
@@ -1170,6 +1172,13 @@ export class Store {
     if (!task || task.lastInstanceId === instanceId) return;
     task.lastInstanceId = instanceId;
     saveRegistryFor("which engine has this conversation", () => this.saveBotsSoon());
+  }
+
+  markFastModeSent(botId: string, threadId: string, instanceId: string) {
+    const task = this.taskByThread(botId, threadId);
+    if (!task || task.fastModeSent?.includes(instanceId)) return;
+    task.fastModeSent = [...task.fastModeSent ?? [], instanceId];
+    saveRegistryFor("which engine this conversation asked for fast mode", () => this.saveBotsSoon());
   }
 
   setHandedMessages(botId: string, threadId: string, instanceId: string, state: HandedState) {

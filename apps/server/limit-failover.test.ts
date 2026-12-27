@@ -41,7 +41,7 @@ describe("LimitFailovers", () => {
   afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
   const from = { instanceId: "claude", model: "claude-sonnet-5" };
   const to = { instanceId: "codex", model: "gpt-fake-default" };
-  function fixture(options: { blocked?: number | null; current?: typeof from | null; allowed?: boolean; signedOut?: () => boolean } = {}) {
+  function fixture(options: { blocked?: number | null; current?: { instanceId: string; model: string; effort?: "low" | "high" } | null; allowed?: boolean } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "tako-limit-failovers-"));
     dirs.push(dir);
     let now = NOW;
@@ -50,7 +50,7 @@ describe("LimitFailovers", () => {
     const switched: LimitFailover[] = [];
     const deps = {
       file: join(dir, "limit-failovers.json"), now: () => now,
-      blockedUntil: () => state.blocked, threadModel: () => state.current, signedOut: options.signedOut,
+      blockedUntil: () => state.blocked, threadModel: () => state.current,
       switchBack: (failover: LimitFailover) => { if (options.allowed === false) return false; switched.push(failover); state.current = failover.from; return true; },
       note: (_threadId: string, line: AppLine) => notes.push(line), engineName: (engine: string) => engine === "claude" ? "Claude" : engine,
     };
@@ -78,6 +78,17 @@ describe("LimitFailovers", () => {
     expect(f.failovers.backupOf("other", to)).toBeUndefined();
     f.failovers.record({ botId: "scout", threadId: "s", from, to, resetsAt: null, at: NOW, why: "signed-out" });
     expect(f.failovers.backupOf("s", to)).toEqual({ from, until: null, why: "signed-out" });
+  });
+
+  it("still counts a conversation as on its backup after its thinking level there was changed, and goes back to its own model and level when the limit resets", () => {
+    const own = { ...from, effort: "low" as const };
+    const f = fixture({ current: { ...to, effort: "high" as const } });
+    f.failovers.record({ botId: "scout", threadId: "t", from: own, to, resetsAt: NOW + HOUR, at: NOW });
+    expect(f.failovers.backupOf("t", { ...to, effort: "high" })).toEqual({ from: own, until: NOW + HOUR });
+    expect(f.failovers.restore("scout", "t")).toBe(false);
+    f.at(NOW + HOUR + 1);
+    expect(f.failovers.restore("scout", "t")).toBe(true);
+    expect(f.state.current).toEqual(own);
   });
 
   it("brings a conversation back to its own model on the very next turn after a provider failure, with no line and no backup time", () => {
@@ -131,15 +142,12 @@ describe("LimitFailovers", () => {
     expect(f.failovers.restore("scout", "t")).toBe(true);
   });
 
-  it("goes back to an AI that was signed out once it is signed in again, saying so", () => {
-    let out = true;
-    const f = fixture({ signedOut: () => out });
+  it("carries only the turn a refused sign-in moved: that turn runs on the backup, the next one goes back, with no line", () => {
+    const f = fixture();
     f.failovers.record({ botId: "scout", threadId: "t", from, to, resetsAt: null, at: NOW, why: "signed-out" });
-    f.at(NOW + 3 * HOUR);
-    expect(f.failovers.restore("scout", "t")).toBe(false);
-    out = false;
-    expect(f.failovers.restore("scout", "t")).toBe(true);
-    expect(f.notes.map((note) => note.english)).toEqual(["Claude is signed in again, so this conversation is back on Claude."]);
+    expect(f.failovers.restore("scout", "t"), "the carried turn stays on the backup").toBe(false);
+    expect(f.failovers.restore("scout", "t"), "the next turn asks the picked AI again").toBe(true);
+    expect(f.notes).toEqual([]);
     expect(new LimitFailovers(f.deps).list()).toEqual([]);
   });
 

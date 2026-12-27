@@ -49,8 +49,8 @@ const click = (element: Element | null | undefined) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
 };
-const menu = () => document.querySelector<HTMLElement>("[data-backup-menu]");
-const mode = (name: string) => menu()?.querySelector<HTMLElement>(`[data-backup-mode=${name}]`);
+const menu = () => document.querySelector<HTMLElement>("[data-model-picker-content]");
+const mode = (name: string) => menu()?.querySelector<HTMLElement>(`[data-picker-own-row=${name}]`);
 const modelRow = (label: string) => [...(menu()?.querySelectorAll<HTMLElement>("[data-menu-row]") ?? [])]
   .find((row) => row.getAttribute("aria-label")?.startsWith(label));
 const backup = (value: Bot["fallback"]) => flushSync(() => root.render(createElement(BackupPill, { bot, value, onChange })));
@@ -134,6 +134,7 @@ describe("a routine's own AI", () => {
     await settle();
     expect(mode("none")).toBeNull();
     expect(menu()?.getAttribute("aria-label")).toBe("Choose model");
+    click(menu()?.querySelector('[data-picker-tab="codex"]'));
     click(modelRow("GPT-5.5"));
     expect(onChange).toHaveBeenCalledWith({ instanceId: "codex", model: "gpt-5.5" });
   });

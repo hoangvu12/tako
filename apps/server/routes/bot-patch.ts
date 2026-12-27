@@ -4,7 +4,7 @@ import { callVoicesSchema } from "../voice/config.ts";
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { BOT_APPROVALS } from "../../../packages/shared/permissions.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
-import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
+import { apartThread, isTakoColor, LIMIT_MODES, TAKO_COLOR_NAMES, THREADS_USE, type BackupAi, type LimitMode, type ThreadsUse, type WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
@@ -13,7 +13,6 @@ import type { CacheKeepWarm } from "../cache-keepwarm.ts";
 import { cloudBackendChangeError, vpsBotAliasChangeError, vpsLeftBehindNotice, VPS_BOT_ALIAS_CHANGE_ERROR, VPS_BOT_ALIAS_LIFECYCLE_ERROR, VPS_BOT_ALIAS_RESOURCES_ERROR } from "../cloud-backend.ts";
 import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import type { ProviderRegistry } from "../harness/registry.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
@@ -32,7 +31,6 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface BotPatchRouteDeps {
   store: Store;
   cfg: AppConfig;
-  registry: Pick<ProviderRegistry, "get">;
   sessions: Pick<SessionRegistry, "isLive">;
   browserRuntime: Pick<BrowserRuntime, "heldBy">;
   browserLive: Pick<BrowserLive, "closeForBot">;
@@ -45,6 +43,7 @@ export interface BotPatchRouteDeps {
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
+  backupRefusal(backup: BackupAi): string | undefined;
   currentBrowserSession(botId: string, profile: string | undefined): string;
   assertComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
@@ -53,7 +52,7 @@ export interface BotPatchRouteDeps {
 
 export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, activeVpsThreads,
+    store, cfg, sessions, browserRuntime, browserLive, cacheKeepWarm, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
     checkedModelSelection, currentBrowserSession,
@@ -173,7 +172,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.chiefOfStaff === false) patch.chiefOfStaff = false;
       if (body.fallback === null) patch.fallback = undefined;
       else if (body.fallback !== undefined) {
-        const parsed = parseBackups(body.fallback, (instanceId) => Boolean(registry.get(instanceId)));
+        const parsed = parseBackups(body.fallback, deps.backupRefusal);
         if (!parsed.ok) return json(res, 400, { error: parsed.error });
         patch.fallback = parsed.backups;
       }

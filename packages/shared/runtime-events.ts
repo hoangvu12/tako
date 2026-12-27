@@ -73,6 +73,8 @@ export type RuntimeEvent = RuntimeEventBase &
          * one figure the harness accumulates. thread.token-usage.updated means
          * something different per driver and must never be summed. */
         usage?: { input: number; output: number; cachedInput?: number };
+        /** The turn asked for fast mode and the engine ran it at normal speed. */
+        fastModeUnavailable?: true;
       }
     | {
         /** A resumable terminal: the turn exhausted its model/tool budget and

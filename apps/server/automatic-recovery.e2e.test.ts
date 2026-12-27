@@ -182,6 +182,23 @@ it("recovers once on the same thread with its history and permissions, leaving t
   });
 }, 90_000);
 
+it("answers on the backup at the thinking level that backup was given", async () => {
+  await withRecoveryFixture({}, async ({ api, control, backupReceipt }) => {
+    const { bot } = await control("new-bot", "--name", "Thinking backup");
+    const threadId = bot.activeTaskId;
+    const saved = async () => (await api("GET", "/api/bots")).bots.find((entry: any) => entry.id === bot.id);
+    await api("PATCH", `/api/bots/${bot.id}`, { fallback: [{ ...backup, effort: "extreme" }] }, 400);
+    await api("PATCH", `/api/bots/${bot.id}`, { fallback: [{ ...backup, effort: "none" }] }, 400);
+    await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: primary, fallback: [{ ...backup, effort: "high" }] });
+    expect((await saved()).fallback).toEqual([{ ...backup, effort: "high" }]);
+    await control("send", "--bot", bot.id, "--task", threadId, "--text", "THINK_ON_THE_BACKUP");
+    expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
+    const { argv } = backupReceipt();
+    expect(argv[argv.indexOf("--effort") + 1]).toBe("high");
+    expect((await saved()).tasks.find((task: any) => task.threadId === threadId).modelSelection).toEqual({ ...backup, effort: "high" });
+  });
+}, 90_000);
+
 it("recovers an older thread that never pinned a working folder instead of failing it with a recovery refusal", async () => {
   await withRecoveryFixture({}, async ({ api, control, backupPrompts, dataDir, restart, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Older thread");

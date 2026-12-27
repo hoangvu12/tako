@@ -7,7 +7,7 @@ import { helperModelAllowed } from "../../packages/shared/wire.ts";
 import type { PermissionReview, ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
 import { checkingModel } from "./permissions/checking-model.ts";
 import type { CheckingModelChoice } from "../../packages/shared/permissions.ts";
-import { refusesModel } from "./quick-model-fallback.ts";
+import { refusesModel } from "./turn-fallback.ts";
 import { fastModelFor } from "./turn-route.ts";
 import type { UsageRow, UsageTrigger } from "./usage-ledger.ts";
 

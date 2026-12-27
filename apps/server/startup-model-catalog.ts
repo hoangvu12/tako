@@ -55,6 +55,8 @@ function catalogFrom(value: unknown): ModelCatalog | null {
       contextWindow?: unknown;
       variants?: unknown;
       orgBlocked?: unknown;
+      fastMode?: unknown;
+      fastModeCost?: unknown;
     };
     if (typeof option.id !== "string" || typeof option.label !== "string") return null;
     const variants = variantList(option.variants);
@@ -69,6 +71,8 @@ function catalogFrom(value: unknown): ModelCatalog | null {
         : {}),
       ...(variants ? { variants } : {}),
       ...(option.orgBlocked === true ? { orgBlocked: true as const } : {}),
+      ...(option.fastMode === true ? { fastMode: true as const } : {}),
+      ...(option.fastModeCost === "usage-credits" || option.fastModeCost === "plan-faster" ? { fastModeCost: option.fastModeCost } : {}),
     });
   }
   return { default: raw.default, options };

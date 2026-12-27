@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs";
 
 import { SUBSCRIPTION_DRIVERS } from "../../packages/shared/ai-ranking.ts";
-import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { InstanceConfig } from "./contracts.ts";
@@ -47,9 +46,8 @@ export function failoverLine(from: string, to: string, resetsAt: number | undefi
     : serverLine(language, "server.limitHold.carriedOnNoTime", { engine: from, backup: to });
 }
 
-export function backLine(engine: string, why?: "signed-out"): AppLine {
-  return appLine({ kind: "ai", state: "switched", name: engine }, why === "signed-out" ? `${engine} is signed in again, so this conversation is back on ${engine}.`
-    : `${engine}'s limit has reset, so this conversation is back on ${engine}.`);
+export function backLine(engine: string): AppLine {
+  return appLine({ kind: "ai", state: "switched", name: engine }, `${engine}'s limit has reset, so this conversation is back on ${engine}.`);
 }
 
 export function signedOutLine(from: string, to: string): string {
@@ -77,8 +75,6 @@ export interface LimitFailoverDeps {
   now?: () => number;
   /** Until when this engine refuses work; null when it should be working. */
   blockedUntil: (engine: string) => number | null;
-  /** This engine refused a turn because it is signed out, and has not been signed in again since. */
-  signedOut?: (engine: string) => boolean;
   /** The thread's model now, or null when the thread is gone. */
   threadModel: (botId: string, threadId: string) => ModelSelection | null;
   /** Switches the thread back; false when that is not allowed now (a busy thread, a permission change). */
@@ -86,6 +82,8 @@ export interface LimitFailoverDeps {
   note: (threadId: string, line: AppLine) => void;
   engineName: (engine: string) => string;
 }
+
+const sameAiAndModel = (a: ModelSelection, b: ModelSelection): boolean => a.instanceId === b.instanceId && a.model === b.model;
 
 function load(file: string): LimitFailover[] {
   try {
@@ -101,7 +99,7 @@ function load(file: string): LimitFailover[] {
 export class LimitFailovers {
   private readonly deps: LimitFailoverDeps;
   private rows: LimitFailover[];
-  /** Threads whose provider failure was just carried to a backup: the next turn there is that carried turn. */
+  /** Threads whose provider failure or refused sign-in was just carried to a backup: the next turn there is that carried turn. */
   private readonly carrying = new Set<string>();
 
   constructor(deps: LimitFailoverDeps) {
@@ -113,33 +111,33 @@ export class LimitFailovers {
   record(failover: LimitFailover): void {
     const earlier = this.rows.find((row) => row.threadId === failover.threadId);
     // A second failover keeps the engine the conversation started on, so it still goes back there.
-    const from = earlier && sameModelSelection(earlier.to, failover.from) ? earlier.from : failover.from;
+    const from = earlier && sameAiAndModel(earlier.to, failover.from) ? earlier.from : failover.from;
     // A reset already past when the limit refused names no time: the engine's own hold decides when it goes back.
     const resetsAt = failover.resetsAt !== null && failover.resetsAt > failover.at ? failover.resetsAt : null;
     this.rows = [...this.rows.filter((row) => row.threadId !== failover.threadId), { ...failover, from, resetsAt }].slice(-500);
-    if (failover.why === "provider") this.carrying.add(failover.threadId);
+    if (failover.why) this.carrying.add(failover.threadId);
     else this.carrying.delete(failover.threadId);
     this.save();
   }
 
-  /** Before a turn: a thread on a backup goes back to its own engine once that engine's limit has reset, or it is
-   * signed in again, with one line saying so. A thread someone moved to another model since is left alone. */
+  /** Before a turn: a thread on a backup goes back to its own engine once that engine's limit has reset, with one line
+   * saying so; a thread a refused sign-in moved goes back for its very next turn, with no line. A thread someone moved
+   * to another model since is left alone. */
   restore(botId: string, threadId: string): boolean {
     const row = this.rows.find((candidate) => candidate.threadId === threadId && candidate.botId === botId);
     if (!row) return false;
     const now = this.deps.now?.() ?? Date.now();
     const current = this.deps.threadModel(botId, threadId);
-    if (!current || !sameModelSelection(current, row.to)) return this.forget(threadId);
-    // the turn a provider's failure moved here runs here; sending it back first would fail it again without end
-    if (row.why === "provider" && this.carrying.delete(threadId)) return false;
-    // a provider's failure carried one turn only: the next turn goes back to the chosen model, with no line about it
+    if (!current || !sameAiAndModel(current, row.to)) return this.forget(threadId);
+    // the turn a provider's failure or a refused sign-in moved here runs here; sending it back first would fail it again without end
+    if (row.why && this.carrying.delete(threadId)) return false;
+    // either carried one turn only: the next turn goes back to the chosen model, with no line about it
     const waitUntil = row.why === "signed-out" || row.why === "provider" ? row.at : row.resetsAt ?? row.at + UNKNOWN_RESET_WAIT_MS;
     if (waitUntil > now || this.deps.blockedUntil(row.from.instanceId) !== null) return false;
-    if (row.why === "signed-out" && this.deps.signedOut?.(row.from.instanceId)) return false;
     if (!this.deps.switchBack(row)) return false;
     this.forget(threadId);
-    if (row.why === "provider") console.log(`limit failover: ${threadId} is back on ${this.deps.engineName(row.from.instanceId)}`);
-    else this.deps.note(threadId, backLine(this.deps.engineName(row.from.instanceId), row.why));
+    if (row.why) console.log(`limit failover: ${threadId} is back on ${this.deps.engineName(row.from.instanceId)}`);
+    else this.deps.note(threadId, backLine(this.deps.engineName(row.from.instanceId)));
     return true;
   }
 
@@ -157,7 +155,7 @@ export class LimitFailovers {
    * AI works again). */
   backupOf(threadId: string, current: ModelSelection): { from: ModelSelection; until: number | null; why?: "signed-out" | "provider" } | undefined {
     const row = this.rows.find((candidate) => candidate.threadId === threadId);
-    if (!row || !sameModelSelection(current, row.to)) return undefined;
+    if (!row || !sameAiAndModel(current, row.to)) return undefined;
     const until = row.why === "signed-out" || row.why === "provider" ? null : row.resetsAt;
     return { from: { ...row.from }, until, ...(row.why ? { why: row.why } : {}) };
   }

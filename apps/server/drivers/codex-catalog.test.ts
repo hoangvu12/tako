@@ -66,6 +66,18 @@ describe("readCodexModelCatalog", () => {
     );
   });
 
+  it.each([["chatgpt", "plan-faster"], ["apikey", undefined]])("says which models the installed Codex runs in fast mode, and what that costs signed in by %s", async (auth_mode, cost) => {
+    chmodSync(FAKE_CLI, 0o755);
+    const home = mkdtempSync(join(tmpdir(), "tako-codex-fast-models-"));
+    writeFileSync(join(home, "auth.json"), JSON.stringify({ auth_mode }));
+    const { options } = await readCodexModelCatalog(
+      { HOME: home, CODEX_HOME: home, PATH: process.env.PATH, FAKE_CODEX_FAST_MODE: "1" }, fetch, FAKE_CLI);
+    expect(options.filter((option) => option.fastMode).map((option) => option.id)).toEqual(["gpt-fake-default"]);
+    expect(options.find((option) => option.fastMode)?.fastModeCost).toBe(cost);
+    expect(options.map((option) => option.id)).toContain("gpt-page-two");
+    rmSync(home, { recursive: true, force: true });
+  });
+
   it("uses every visible page from the installed Codex app-server catalog", async () => {
     chmodSync(FAKE_CLI, 0o755);
     const catalog = await readCodexModelCatalog(

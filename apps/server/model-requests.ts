@@ -1,5 +1,6 @@
 import type { ModelRequestCardData } from "../../packages/shared/model-request.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
+import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capabilities.ts";
 import { newId } from "./contracts.ts";
 import { UNDO_STALE, type DirectApply, type DirectApplyCheck } from "./direct-apply.ts";
@@ -73,9 +74,6 @@ export type UndoModelRequestResult =
   | { claimed: true; state: "already_undone" }
   | { claimed: true; state: "invalid"; error: string; status: number; stale?: true }
   | { claimed: true; state: "undone"; targetBotId: string };
-
-const sameSelection = (a: ModelSelection, b: ModelSelection) =>
-  a.instanceId === b.instanceId && a.model === b.model && a.effort === b.effort && a.variant === b.variant;
 
 function reasonText(value: unknown): string {
   if (typeof value !== "string") throw new ModelRequestError("reason is required");
@@ -181,7 +179,8 @@ export class ModelRequestService {
       if (refusal) throw new ModelRequestError(refusal, 403);
     }
     selection.instanceId = this.resolveInstance?.(selection.instanceId, target) ?? selection.instanceId;
-    if (sameSelection(selection, target.modelSelection)) throw new ModelRequestError("Nothing would change");
+    if (target.modelSelection.fastMode && selection.instanceId === target.modelSelection.instanceId && selection.model === target.modelSelection.model) selection.fastMode = true;
+    if (sameModelSelection(selection, target.modelSelection)) throw new ModelRequestError("Nothing would change");
     if (this.validateModel) {
       const refusal = this.validateModel(selection, target);
       if (refusal) throw new ModelRequestError(refusal, 400);
@@ -256,7 +255,7 @@ export class ModelRequestService {
       return cannot("This model change belongs to another conversation", 403);
     }
     const target = this.store.bot(payload.targetBotId);
-    if (!target || !sameSelection(target.modelSelection, payload.selection)) {
+    if (!target || !sameModelSelection(target.modelSelection, payload.selection)) {
       return { claimed: true, state: "invalid", error: UNDO_STALE, status: 409, stale: true };
     }
     if (this.validateModel) {
@@ -300,14 +299,14 @@ export class ModelRequestService {
         this.store.patchMessage(args.threadId, message.id, { card: { ...card, answered: "deny", held: undefined } });
         return { claimed: true, state: "denied" };
       }
-      if (sameSelection(payload.selection, target.modelSelection)) {
+      if (sameModelSelection(payload.selection, target.modelSelection)) {
         const settled = this.store.patchMessage(args.threadId, message.id, {
           card: { ...card, answered: "allow", held: undefined, modelRequest: { ...payload, appliedAt: payload.appliedAt ?? Date.now() } },
         });
         if (!settled) throw new ModelRequestError("This model confirmation card is no longer available", 409);
         return { claimed: true, state: "already_settled", behavior: "allow" };
       }
-      if (!sameSelection(payload.before, target.modelSelection)) {
+      if (!sameModelSelection(payload.before, target.modelSelection)) {
         throw new ModelRequestError(STALE, 409);
       }
       if (this.validateModel) {
@@ -325,7 +324,7 @@ export class ModelRequestService {
     } catch (error) {
       const status = error instanceof ModelRequestError ? error.status : 400;
       const detail = error instanceof Error ? error.message : String(error);
-      const applied = sameSelection(payload.selection, this.store.bot(payload.targetBotId)?.modelSelection ?? payload.before);
+      const applied = sameModelSelection(payload.selection, this.store.bot(payload.targetBotId)?.modelSelection ?? payload.before);
       const notice = card.dismissed && card.options.length === 0
         ? "Default model saved. Recording the operation receipt could not finish; the change will not be applied again."
         : "Default model saved. Confirm again to finish recording this decision; the change will not be applied again.";

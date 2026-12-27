@@ -29,6 +29,10 @@ const engine = (instanceId: string, displayName: string, authenticated: boolean)
 }) as unknown as InstanceInfo;
 const bot = (patch: Partial<Bot> = {}) => ({ id: "echo", name: "Echo", threadId: "main", modelSelection: { instanceId: "claude", model: "sonnet" }, messages: [], ...patch }) as Bot;
 const show = (b: Bot) => renderToStaticMarkup(createElement(ComposerSignInNotice, { bot: b }));
+const refused = (): Partial<Bot> => ({ messages: [
+  { id: "u", role: "user", kind: "text", at: Date.now(), text: "hi" },
+  { id: "e", role: "bot", kind: "activity", at: Date.now(), text: "", tool: { name: "error: Not logged in · Please run /login", ok: false, setup: true, reason: "signed_out" } },
+] as Bot["messages"] });
 
 beforeEach(() => {
   setLocale("en");
@@ -37,8 +41,13 @@ beforeEach(() => {
 });
 
 describe("the sign-in notice above the composer", () => {
-  it("says the bot's AI is signed out, with Sign in, before anything is sent", () => {
-    const html = show(bot());
+  it("stays away while the AI only reads signed out and has refused no message of this chat", () => {
+    expect(show(bot())).toBe("");
+    expect(show(bot({ messages: [{ id: "u", role: "user", kind: "text", at: Date.now(), text: "hi" }] as Bot["messages"] }))).toBe("");
+  });
+
+  it("says the bot's AI is signed out, with Sign in, once it refused a message of this chat", () => {
+    const html = show(bot(refused()));
     expect(html).toContain("Claude isn&#x27;t signed in on this computer");
     expect(html).toContain("Sign in</button>");
     expect(html).toContain('role="status"');
@@ -46,23 +55,23 @@ describe("the sign-in notice above the composer", () => {
 
   it("stays away while the AI is signed in", () => {
     fixture.instances = [engine("claude", "Claude", true)];
-    expect(show(bot())).toBe("");
+    expect(show(bot(refused()))).toBe("");
   });
 
   it("stays away when a signed-in backup would take the turn", () => {
-    expect(show(bot({ fallback: [{ instanceId: "codex", model: "gpt" }] }))).toBe("");
+    expect(show(bot({ ...refused(), fallback: [{ instanceId: "codex", model: "gpt" }] }))).toBe("");
     fixture.config = { automaticRecovery: { enabled: true, backup: { instanceId: "codex", model: "gpt" } } };
-    expect(show(bot())).toBe("");
+    expect(show(bot(refused()))).toBe("");
   });
 
   it("still shows when the only backup is signed out too", () => {
     fixture.instances = [engine("claude", "Claude", false), engine("codex", "Codex", false)];
-    expect(show(bot({ fallback: [{ instanceId: "codex", model: "gpt" }] }))).toContain("Sign in</button>");
+    expect(show(bot({ ...refused(), fallback: [{ instanceId: "codex", model: "gpt" }] }))).toContain("Sign in</button>");
   });
 
   it("is said in the reader's language", () => {
     setLocale("de");
-    expect(show(bot())).not.toContain("isn&#x27;t signed in");
+    expect(show(bot(refused()))).not.toContain("isn&#x27;t signed in");
   });
 });
 

@@ -23,22 +23,3 @@ export function partitionCustomModels<T extends { id: string; loaded?: boolean }
   }
   return { pinned, rest };
 }
-
-export function suggestedModels<T extends { id: string }>(
-  options: readonly T[],
-  defaultId: string,
-  currentId: string | undefined,
-  limit = 5,
-): T[] {
-  const picked: T[] = [];
-  const seen = new Set<string>();
-  const add = (option: T | undefined) => {
-    if (!option || seen.has(option.id) || picked.length >= limit) return;
-    seen.add(option.id);
-    picked.push(option);
-  };
-  add(currentId ? options.find((option) => option.id === currentId) : undefined);
-  add(options.find((option) => option.id === defaultId));
-  for (const option of options) add(option);
-  return picked;
-}

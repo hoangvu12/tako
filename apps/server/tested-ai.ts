@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { aiSignInKey, rankAis, type AiTestState } from "../../packages/shared/ai-ranking.ts";
+import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
 import { keyOnly, readyToRun, signedOut, type DefaultSelectionContext, type SelectableInstance } from "./default-model-selection.ts";
@@ -63,7 +64,6 @@ type Follower = { botId: string; selection: ModelSelection };
 type Saved = { results: Record<string, Result>; follower?: Follower };
 
 const same = (a: ModelSelection, b: ModelSelection) => a.instanceId === b.instanceId && a.model === b.model;
-const exactly = (a: ModelSelection, b: ModelSelection) => same(a, b) && a.effort === b.effort && a.variant === b.variant;
 const empty = (selection: ModelSelection | undefined) => !selection?.instanceId && !selection?.model;
 const hasModel = (instance: SelectableInstance) =>
   Boolean(instance.models.default.trim() || instance.models.options.some((option) => option.id.trim()));
@@ -176,7 +176,7 @@ export function createTestedAi(deps: TestedAiDeps) {
     if (!follower || !target || empty(target) || fixed()) return;
     const store = deps.store();
     const bot = store.bot(follower.botId);
-    if (!bot || !exactly(bot.modelSelection, follower.selection)) return clearFollower();
+    if (!bot || !sameModelSelection(bot.modelSelection, follower.selection)) return clearFollower();
     if (same(bot.modelSelection, target)) return;
     const to = lastInstances.find((instance) => instance.instanceId === target.instanceId);
     const from = lastInstances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
@@ -261,7 +261,7 @@ export function createTestedAi(deps: TestedAiDeps) {
       const bot = store.bot(follower.botId);
       if (!bot) return;
       if (store.tasks(bot.id).some((task) => task.modelSelection !== undefined)) return clearFollower();
-      if (exactly(bot.modelSelection, follower.selection)) return;
+      if (sameModelSelection(bot.modelSelection, follower.selection)) return;
       const appStillPicking = empty(follower.selection) && !bot.modelChosen;
       if (appStillPicking) {
         saved.follower = { botId: bot.id, selection: structuredClone(bot.modelSelection) };

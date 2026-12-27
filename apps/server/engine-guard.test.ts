@@ -31,7 +31,7 @@ it("lets the read-only probes through, and an engine that is not installed fail 
   expect(realEngine("claude", ["--version"], fixtures, bin)).toBeNull();
   expect(realEngine("claude", ["auth", "status", "--json"], fixtures, bin)).toBeNull();
   expect(realEngine("claude", ["-p", "--version"], fixtures, bin)).toBe("claude");
-  const modelProbe = ["--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--settings", "{\"disableAllHooks\":true}"];
+  const modelProbe = ["--print", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--settings", "{\"disableAllHooks\":true,\"fastMode\":true}"];
   expect(realEngine("claude", modelProbe, fixtures, bin)).toBeNull();
   expect(realEngine("claude", [...modelProbe, "--model", "claude-opus-5-5"], fixtures, bin)).toBe("claude");
   expect(realEngine("claude", modelProbe.slice(0, -2), fixtures, bin)).toBe("claude");

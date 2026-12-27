@@ -1,5 +1,5 @@
 import { threadLinkUrl } from "../../../packages/shared/thread-link.ts";
-import type { WireBot, WireTask } from "../../../packages/shared/wire.ts";
+import type { BackupAi, WireBot, WireTask } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import type { ModelSelection, ProviderInstance } from "../contracts.ts";
 import type { Coordinator } from "../coordinator.ts";
@@ -68,7 +68,7 @@ export interface TaskRouteDeps {
    * work from then on. */
   starChat?(botId: string, threadId: string): void;
   /** An engine with this id is set up here, so a conversation may name it as a backup. */
-  engineHere?(instanceId: string): boolean;
+  backupRefusal?(backup: BackupAi): string | undefined;
 }
 
 export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
@@ -320,7 +320,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler {
         // null follows the bot's backups again; [] is No backup
         if (body.fallback === null) patch.fallback = undefined;
         else {
-          const parsed = parseBackups(body.fallback, deps.engineHere);
+          const parsed = parseBackups(body.fallback, deps.backupRefusal);
           if (!parsed.ok) return json(res, 400, { error: parsed.error });
           const known = current.fallback ?? [];
           if (parsed.backups.some((pick) => !known.some((was) => was.instanceId === pick.instanceId && was.model === pick.model))

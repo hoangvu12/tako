@@ -8,8 +8,12 @@ import type { ModelCatalog } from "../contracts.ts";
 import { qualifiedModelLabel } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
 import { codexHome } from "./codex-identity.ts";
+import { isChatGptLogin, storedCodexLogin } from "./codex-login.ts";
 import { unconfirmedModelCatalog } from "../startup-model-catalog.ts";
 import { mergeLocalInject } from "./local-inject.ts";
+
+/** The speed tier `model/list` names "Fast" and `turn/start` takes, from codex-cli 0.153. */
+export const CODEX_FAST_TIER = "priority";
 
 export const STATIC_CODEX_MODELS: ModelCatalog = {
   default: "gpt-5.6-sol",
@@ -75,7 +79,11 @@ interface CodexAppServerModel {
   displayName?: unknown;
   hidden?: unknown;
   isDefault?: unknown;
+  serviceTiers?: unknown;
 }
+
+const offersFastTier = (row: CodexAppServerModel) => Array.isArray(row.serviceTiers)
+  && row.serviceTiers.some((tier: { id?: unknown } | null) => tier?.id === CODEX_FAST_TIER);
 
 /** The installed Codex CLI's own ChatGPT catalog, every page: it changes more often than our releases. */
 export function readCodexAppServerModelCatalog(
@@ -158,6 +166,7 @@ export function readCodexAppServerModelCatalog(
           continue;
         }
 
+        const onPlan = isChatGptLogin(storedCodexLogin(env));
         const options: ModelCatalog["options"] = [];
         const seen = new Set<string>();
         let defaultModel: string | null = null;
@@ -167,6 +176,7 @@ export function readCodexAppServerModelCatalog(
           options.push({
             id: row.id,
             label: typeof row.displayName === "string" && row.displayName.trim() ? row.displayName : row.id,
+            ...(offersFastTier(row) ? { fastMode: true as const, ...(onPlan ? { fastModeCost: "plan-faster" as const } : {}) } : {}),
           });
           if (row.isDefault === true) defaultModel = row.id;
         }

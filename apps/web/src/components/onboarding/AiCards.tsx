@@ -174,7 +174,8 @@ export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[]
 /** The grid of popular AIs and, under it, the pressed one's way in. `onMore`: the small link to every other provider and
  * API keys (the model directory). Nothing runs until a card is pressed. `onConnected`: called once when the AI pressed
  * here becomes connected. */
-export function AiCards({ onMore, className, onConnected, onManage, leaveOut, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
+export function AiCards({ onMore, className, onConnected, onManage, leaveOut, foundFirst = false, onMissing, opened }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
+  opened?: AiTileId;
   onConnected?: (tile: AiTileId) => void;
   /** opens an AI's own page: from its connected card, and under an opened card's setup */
   onManage?: (instance: InstanceInfo) => void;
@@ -207,7 +208,7 @@ export function AiCards({ onMore, className, onConnected, onManage, leaveOut, fo
   const cards: Array<AiTile<InstanceInfo> | { id: AiTileId; label: string }> = [...lead,
     ...[...ordered.filter((tile) => !lead.includes(tile)), ...missing].sort((x, y) => rank(x.id) - rank(y.id))].filter((card) => !leaveOut?.has(card.id));
   // a card brought back by its tap opens its connect as soon as the server lists it
-  const [wanted, setWanted] = useState<AiTileId | null>(null);
+  const [wanted, setWanted] = useState<AiTileId | null>(opened ?? null);
   useEffect(() => {
     const tile = wanted ? tiles.find((one) => one.id === wanted) : undefined;
     if (!tile) return;

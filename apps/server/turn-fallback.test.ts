@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { ModelCatalog, ProviderInstance, RuntimeEvent, RuntimeEventListener, SendTurnInput } from "./contracts.ts";
 import { EventBus } from "./harness/bus.ts";
-import { QuickModelFallback, refusesModel, type QuickRoute } from "./quick-model-fallback.ts";
+import { CONTINUE_AT_NORMAL_SPEED, TurnFallback, refusesModel, type QuickRoute } from "./turn-fallback.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { routeDirectTurn } from "./turn-route.ts";
 
@@ -67,19 +67,23 @@ describe("refusesModel", () => {
   });
 });
 
-describe("QuickModelFallback", () => {
+describe("TurnFallback", () => {
   let scratch: string;
   let file: string;
+  let fastModeFile: string;
+  let fastModeChanged: ReturnType<typeof vi.fn<() => void>>;
   let stopped: boolean;
-  let fallback: QuickModelFallback;
+  let fallback: TurnFallback;
   let bus: EventBus;
   let delivered: Array<{ event: RuntimeEvent; routed: string | undefined }>;
 
   beforeEach(() => {
     scratch = mkdtempSync(join(tmpdir(), "tako-quick-fallback-"));
     file = join(scratch, "refused-quick-models.json");
+    fastModeFile = join(scratch, "refused-fast-mode.json");
+    fastModeChanged = vi.fn<() => void>();
     stopped = false;
-    fallback = new QuickModelFallback({ file, publish: (event) => bus.publish(event), stopped: () => stopped });
+    fallback = new TurnFallback({ file, fastModeFile, fastModeChanged, publish: (event) => bus.publish(event), stopped: () => stopped });
     bus = new EventBus(() => {}, (event) => fallback.take(event));
     delivered = [];
     bus.subscribe((event) => delivered.push({ event, routed: fallback.routedModel(event.threadId) }));
@@ -128,7 +132,7 @@ describe("QuickModelFallback", () => {
     await settled();
 
     expect([...fallback.refused("codex")]).toEqual(["gpt-5.4-mini"]);
-    const restarted = new QuickModelFallback({ file, publish: () => {}, stopped: () => false });
+    const restarted = new TurnFallback({ file, fastModeFile, fastModeChanged, publish: () => {}, stopped: () => false });
     expect([...restarted.refused("codex")]).toEqual(["gpt-5.4-mini"]);
     expect([...restarted.refused("claude")]).toEqual([]);
 
@@ -141,7 +145,7 @@ describe("QuickModelFallback", () => {
 
   it("tries a refused quick model again a day later, also after a restart, and leaves it out for another day when refused again", () => {
     let now = Date.UTC(2026, 11, 26);
-    const start = () => new QuickModelFallback({ file, publish: () => {}, stopped: () => false, now: () => now });
+    const start = () => new TurnFallback({ file, fastModeFile, fastModeChanged, publish: () => {}, stopped: () => false, now: () => now });
     start().remember("codex", "gpt-5.4-mini");
     const day = 24 * 60 * 60_000;
     now += day - 1;
@@ -217,5 +221,75 @@ describe("QuickModelFallback", () => {
 
     expect(delivered.map(({ event }) => event.type)).toEqual(["turn.started", "session.started", "runtime.error", "turn.completed"]);
     expect(sent).toHaveLength(1);
+  });
+
+  describe("a turn in fast mode", () => {
+    const fast: SendTurnInput = { ...input, model: "gpt-6.2-sol", effort: "high", fastMode: true, resumeCursor: "native-0", images: [] };
+    const failing = (message: string, before: Play = () => {}): Play => (emit) => {
+      emit("turn.started");
+      before(emit);
+      emit("runtime.error", { message });
+      emit("turn.completed", { ok: false, stopReason: "failed", cost: null });
+    };
+
+    it.each([
+      "unexpected status 403 Forbidden: Fast mode is not available on your plan.",
+      "Unsupported service_tier: priority",
+      "API Error: 400 Something this account cannot do",
+    ])("that the AI refuses with %j runs again at normal speed, as one turn without an error", async (refusal) => {
+      const { instance, sent } = engine([failing(refusal), answered]);
+      bus.attach([instance]);
+      await fallback.sendTurn(instance, fast);
+      await settled();
+
+      expect(delivered.map(({ event }) => [event.type, event.turnId])).toEqual([
+        ["turn.started", "turn-1"], ["item.completed", "turn-1"], ["turn.completed", "turn-1"]]);
+      expect(delivered.at(-1)?.event).toMatchObject({ ok: true, fastModeUnavailable: true });
+      expect(sent).toEqual([fast, { ...fast, fastMode: false }]);
+      expect([...fallback.withoutFastMode("codex")]).toEqual(["gpt-6.2-sol"]);
+      expect(fastModeChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it("that is refused after some work carries on in the same session instead of doing the work twice", async () => {
+      const { instance, sent } = engine([failing("Fast mode is not available", (emit) => {
+        emit("session.started", { sessionId: "native-1" });
+        emit("item.completed", { itemType: "assistant_text", text: "First half." });
+      }), answered]);
+      bus.attach([instance]);
+      await fallback.sendTurn(instance, fast);
+      await settled();
+
+      expect(delivered.filter(({ event }) => event.type === "item.completed")).toHaveLength(2);
+      expect(sent[1]).toMatchObject({ text: CONTINUE_AT_NORMAL_SPEED, resumeCursor: "native-1", fastMode: false, model: "gpt-6.2-sol", effort: "high" });
+    });
+
+    it("that the engine answered at normal speed by itself leaves fast mode out for an hour, after a restart too", async () => {
+      let now = Date.UTC(2026, 11, 27);
+      const start = () => new TurnFallback({ file, fastModeFile, fastModeChanged, publish: () => {}, stopped: () => false, now: () => now });
+      const { instance, sent } = engine([(emit) => emit("turn.completed", { ok: true, cost: null, fastModeUnavailable: true })]);
+      const first = start();
+      new EventBus(() => {}, (event) => first.take(event)).attach([instance]);
+      await first.sendTurn(instance, fast);
+      await vi.waitFor(() => expect(fastModeChanged).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveLength(1);
+      now += 60 * 60_000 - 1;
+      expect([...start().withoutFastMode("codex")]).toEqual(["gpt-6.2-sol"]);
+      now += 1;
+      expect([...start().withoutFastMode("codex")]).toEqual([]);
+    });
+
+    it.each([
+      ["a dropped connection", [failing("stream disconnected before completion")], 1],
+      ["a request refused at normal speed too", [failing("400 Bad Request: bad image"), failing("400 Bad Request: bad image")], 2],
+    ])("that fails for %s shows that failure once and keeps fast mode", async (_, plays, runs) => {
+      const { instance, sent } = engine(plays);
+      bus.attach([instance]);
+      await fallback.sendTurn(instance, fast);
+      await settled();
+
+      expect(delivered.map(({ event }) => event.type)).toEqual(["turn.started", "runtime.error", "turn.completed"]);
+      expect(sent).toHaveLength(runs);
+      expect([...fallback.withoutFastMode("codex")]).toEqual([]);
+    });
   });
 });

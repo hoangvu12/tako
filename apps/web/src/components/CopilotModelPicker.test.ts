@@ -2,11 +2,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Children, createElement, isValidElement, type ChangeEvent, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo } from "@/state/store";
-import { Select } from "./Select";
+import type { ModelPickerFaceProps } from "./model-picker/ModelPickerFace";
 import { resolveCopilotModels } from "../../../server/drivers/acp/copilot";
 
 const fixture = vi.hoisted(() => {
@@ -33,9 +33,9 @@ vi.mock("@/state/store", async (original) => ({
   useStore: () => ({ state: { instances: fixture.instances, bots: [], modelVariantSessions: fixture.modelVariantSessions }, dispatch: fixture.dispatch,
     refreshInstances: vi.fn(() => Promise.resolve()), refreshModels: vi.fn(() => Promise.resolve()) }),
 }));
-const { ModelPicker, ModelVariantRow } = await import("./ModelPicker");
+const { ModelPicker } = await import("./ModelPicker");
 const { modelSelectionForPick } = await import("@/lib/model-choices");
-const { SimpleModelMenu } = await import("./SimpleModelMenu");
+const { ModelPickerFace } = await import("./model-picker/ModelPickerFace");
 
 let home: string;
 let discovered: InstanceInfo["models"];
@@ -65,7 +65,7 @@ const bot = (instanceId: string, model: string): Bot => ({
   id: "bot-hopper", threadId: "thread-hopper", name: "Hopper", title: "", description: "", notifications: true,
   color: "green", unread: false, messages: [], modelSelection: { instanceId, model },
 });
-type Element = ReactElement<Record<string, unknown> & { children?: ReactNode; onChange?: (event: ChangeEvent<HTMLSelectElement>) => void }>;
+type Element = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 function elements(value: ReactNode): Element[] {
   return Children.toArray(value).flatMap((child) => isValidElement(child) ? [child as Element, ...elements((child as Element).props.children)] : []);
 }
@@ -85,17 +85,22 @@ function openPicker(selected: Bot) {
   (trigger.props.onClick as () => void)();
   return renderPicker(selected);
 }
-const menuOf = (nodes: Element[]) => nodes.find((entry) => entry.type === SimpleModelMenu) as unknown as ReactElement<ComponentProps<typeof SimpleModelMenu>>;
+const faceOf = (nodes: Element[]) => (nodes.find((entry) => entry.type === ModelPickerFace) as unknown as ReactElement<ModelPickerFaceProps> | undefined)?.props;
+const listedIn = (face: ModelPickerFaceProps) => face.tabs.groups.flatMap((group) => group.body.kind === "models" ? group.body.rows.map((row) => row.option.id) : []);
+function thinkingChoices(selected: Bot) {
+  fixture.values = []; fixture.index = 0; fixture.own = 0;
+  const thinking = faceOf(openPicker(selected).nodes)!.thinking!;
+  if (thinking.kind !== "variants") throw new Error(`expected the model's own thinking choices, got ${thinking.kind}`);
+  return thinking;
+}
 
 it("lists the models Copilot advertised in the picker and saves one for the bot", () => {
   fixture.instances = [claude(), copilot()];
   const selected = bot("githubCopilot", "auto");
-  const menu = menuOf(openPicker(selected).nodes);
-  const listed = menu.props.menu.groups.flatMap((group) => group.body.kind === "models" ? group.body.rows.map((row) => row.option.id) : []);
-  expect(menu.props.menu.current?.instance?.instanceId).toBe("githubCopilot");
-  expect(menu.props.menu.current?.label).toBe("GitHub Copilot auto");
-  expect(listed).toEqual(expect.arrayContaining(["claude-haiku-4.5", "gpt-5.6-luna"]));
-  menu.props.onPick(copilot(), "gpt-5.6-luna");
+  const face = faceOf(openPicker(selected).nodes)!;
+  expect(face.tabs.picked).toBe("githubCopilot");
+  expect(listedIn(face)).toEqual(expect.arrayContaining(["auto", "claude-haiku-4.5", "gpt-5.6-luna"]));
+  face.onPick(copilot(), "gpt-5.6-luna");
   expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: selected.id, threadId: selected.threadId,
     updateBotDefault: true, selection: { instanceId: "githubCopilot", model: "gpt-5.6-luna" } });
 });
@@ -103,10 +108,10 @@ it("lists the models Copilot advertised in the picker and saves one for the bot"
 it("offers the picked Copilot model's own effort levels", () => {
   fixture.instances = [copilot()];
   const selected = bot("githubCopilot", "gpt-5.6-luna");
-  const row = ModelVariantRow({ bot: selected, threadId: selected.threadId, updateBotDefault: true });
-  const select = elements(row).find((entry) => entry.type === Select)!;
-  select.props.onChange!({ target: { value: "1" } } as ChangeEvent<HTMLSelectElement>);
-  expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "setModel", botId: selected.id, threadId: selected.threadId,
+  const thinking = thinkingChoices(selected);
+  expect(thinking.options.map((option) => option.id)).toEqual(["low", "high"]);
+  thinking.onPick("high");
+  expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "setModel", botId: selected.id, threadId: selected.threadId,
     updateBotDefault: true, selection: { instanceId: "githubCopilot", model: "gpt-5.6-luna", variant: "high" } });
 });
 

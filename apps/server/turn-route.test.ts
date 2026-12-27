@@ -63,6 +63,16 @@ describe("the model and effort of a turn", () => {
     expect(routeDirectTurn(opus, instance, true, 0, new Set(["claude-haiku-4-5"]))).toEqual(lowered);
   });
 
+  it("ask for fast mode only on a model that has it there, and never spend it in Saver mode", () => {
+    const fast = { ...instance, quickModelsUsable: () => false, models: { default: "f", options: [{ id: "f", label: "F", fastMode: true as const }, { id: "plain", label: "Plain" }] } };
+    const speed = (selection: Partial<ModelSelection>, saver = false, without?: Set<string>) => routeDirectTurn({ instanceId: "claude", model: "f", ...selection }, fast, saver, 0, undefined, without).fastMode;
+    expect(speed({ fastMode: true })).toBe(true);
+    expect(speed({})).toBeUndefined();
+    expect(speed({ model: "plain", fastMode: true })).toBeUndefined();
+    expect(speed({ fastMode: true }, true)).toBeUndefined();
+    expect(speed({ fastMode: true }, false, new Set(["f"]))).toBeUndefined();
+  });
+
   it("never raise an effort of none in Saver mode", () => {
     const codex = { models: { default: "x", options: [{ id: "x", label: "X" }] }, adapter: { capabilities: { effortLevels: ["none", "low", "high"] as const } } };
     expect(routeDirectTurn({ instanceId: "codex", model: "x", effort: "none" }, codex, true).effort).toBe("none");

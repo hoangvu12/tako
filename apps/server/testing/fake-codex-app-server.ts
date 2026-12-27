@@ -56,6 +56,9 @@
 //   FAKE_CODEX_TEXT_LOG  `codex exec`: append {argv, cwd, prompt, env, instructions} per call
 //   FAKE_CODEX_TEXT_MODE  `codex exec`: ok (default) | fail | exit | hang | tool | noisy
 //   FAKE_CODEX_TEXT_REFUSE  `codex exec`: comma-separated models answered with the 400 a ChatGPT account gets for gpt-5.4-mini
+//   FAKE_CODEX_FAST_MODE  "1": model/list offers gpt-fake-default at the "priority" speed tier too (0.179.0's shape)
+//   FAKE_CODEX_REFUSE_FAST_MODE  while this file exists, a turn at the "priority" tier fails with the file's text as codex-cli 0.179.0's
+//     does; FAKE_CODEX_REFUSE_FAST_MODE_LATE "1": only after a finished message
 //   FAKE_CODEX_LUNA  "1": model/list also offers gpt-6-luna
 //   FAKE_CODEX_MODELS_FILE  while this file exists, model/list also offers the comma-separated ids in it (a model new upstream)
 //   FAKE_CODEX_REFUSE_MODELS  comma-separated models whose turns fail as a ChatGPT account's do for a model it can't use
@@ -641,7 +644,8 @@ process.stdin.on("data", (chunk) => {
                 ...(hasAstra
                   ? [{ id: "gpt-6-astra", displayName: "GPT-6 Astra", hidden: false, isDefault: true }]
                   : []),
-                { id: "gpt-fake-default", displayName: "GPT Fake Default", hidden: false, isDefault: !hasAstra },
+                { id: "gpt-fake-default", displayName: "GPT Fake Default", hidden: false, isDefault: !hasAstra,
+                  ...(process.env.FAKE_CODEX_FAST_MODE === "1" ? { serviceTiers: [{ id: "priority", name: "Fast", description: "1.5x speed" }] } : {}) },
                 ...(process.env.FAKE_CODEX_LUNA === "1"
                   ? [{ id: "gpt-6-luna", displayName: "GPT-6 Luna", hidden: false, isDefault: false }]
                   : []),
@@ -950,6 +954,16 @@ process.stdin.on("data", (chunk) => {
         }
         const turnModel = msg.params?.model ?? threadModel;
         if (process.env.FAKE_CODEX_TURN_MODELS) appendFileSync(process.env.FAKE_CODEX_TURN_MODELS, `${turnModel}\n`);
+        const refuseFast = process.env.FAKE_CODEX_REFUSE_FAST_MODE;
+        if (refuseFast && existsSync(refuseFast) && msg.params?.serviceTier === "priority") {
+          out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
+          if (process.env.FAKE_CODEX_REFUSE_FAST_MODE_LATE === "1") notify("item/completed", { item: { type: "agentMessage", id: "before-refusal", text: "First half." } });
+          const error = { message: readFileSync(refuseFast, "utf8"), codexErrorInfo: null, additionalDetails: null };
+          notify("error", { willRetry: false, error });
+          notify("turn/completed", { turn: { status: "failed", error } });
+          dump();
+          break;
+        }
         if (mode === "plan-model-refused" || process.env.FAKE_CODEX_REFUSE_MODELS?.split(",").includes(turnModel)) {
           out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
           const refused = mode === "plan-model-refused" ? "gpt-6.1-sol" : turnModel;

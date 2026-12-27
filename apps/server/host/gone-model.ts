@@ -1,4 +1,4 @@
-import type { ModelSelection } from "../../../packages/shared/wire.ts";
+import type { BackupAi, ModelSelection } from "../../../packages/shared/wire.ts";
 import { addedAccount } from "../../../packages/shared/engine-accounts.ts";
 import { goneModelBackup, otherAccountOf } from "../automatic-recovery.ts";
 import type { DefaultSelectionContext, SelectableInstance } from "../default-model-selection.ts";
@@ -7,17 +7,15 @@ import { conversationLanguage } from "../server-lines.ts";
 import type { Store } from "../store.ts";
 import { translatedLine } from "./app-line.ts";
 
-type Backup = Pick<ModelSelection, "instanceId" | "model">;
-
 export interface GoneModelDeps {
   store: Pick<Store, "bot" | "ownBot" | "switchTaskModel" | "taskByThread" | "projectBotForTask" | "applyModelDefault" | "tasks" | "followBotModel" | "appendMessage">;
   registry: Pick<ProviderRegistry, "get" | "instances" | "access" | "knownSnapshot">;
   selectable<T extends SelectableInstance>(instances: readonly T[]): T[];
   context: DefaultSelectionContext;
-  recovery(): { enabled: boolean; backup?: Backup } | undefined;
+  recovery(): { enabled: boolean; backup?: BackupAi } | undefined;
   held(instanceId: string): boolean;
   settling(botId: string, threadId: string, instanceId: string): boolean;
-  withEffort(pick: Backup): ModelSelection;
+  withEffort(pick: BackupAi): ModelSelection;
   modelName(selection: ModelSelection): string;
 }
 
@@ -35,9 +33,10 @@ export function createGoneModel(deps: GoneModelDeps) {
     const pick = sibling ?? goneModelBackup(bot, all, from, { ...options, recovery: deps.recovery() });
     if (!pick) return;
     const next: ModelSelection = sibling
-      ? { ...from, ...sibling, ...(sibling.model === from.model ? {} : { variant: undefined }) }
+      ? { ...from, ...sibling, ...(sibling.model === from.model ? {} : { variant: undefined, fastMode: undefined }) }
       : deps.withEffort(pick);
     if (next.variant === undefined) delete next.variant;
+    if (next.fastMode === undefined) delete next.fastMode;
     if (store.ownBot(botId)) {
       store.applyModelDefault(botId, next);
       const onIt = store.tasks(botId).filter((task) => task.modelSelection?.instanceId === from.instanceId).map((task) => task.threadId);

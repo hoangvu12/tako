@@ -107,8 +107,10 @@ describe("the phone header's Model row", () => {
     expect(modelRow({ instanceId: "opencode", model: "opencode/beam-free" })).toBe("Free model");
   });
 
-  it("never names a ChatGPT model when ChatGPT isn't connected", () => {
+  it("names the model of a program that only reads signed out, and never a ChatGPT model when the app holds that sign-in or ChatGPT isn't there", () => {
     fixture.instances = [free, codex];
+    expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("GPT-5.6 Sol");
+    fixture.instances = [free, { ...codex, snapshot: { ...codex.snapshot, chatgptPlan: true } }];
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Sign-in required");
     fixture.instances = [free];
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Unavailable");

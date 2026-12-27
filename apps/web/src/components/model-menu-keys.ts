@@ -3,7 +3,7 @@ import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText, type
 import { nextMenuIndex } from "./SidebarPopoverMenu";
 
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]";
-const FORWARD_ROWS = "[data-simple-sign-in], [data-picker-connect], [data-picker-more]";
+const FORWARD_ROWS = "[data-picker-own-sign-in], [data-picker-connect], [data-picker-more]";
 
 export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, typed, close }: {
   query: string;
@@ -28,7 +28,7 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
   }
   if (target instanceof HTMLSelectElement) return;
   const rtl = getComputedStyle(menu).direction === "rtl";
-  const pills = target.closest("[data-simple-effort], [data-picker-scope]");
+  const pills = target.closest("[data-picker-variants], [data-picker-scope]");
   if (pills) {
     const buttons = [...pills.querySelectorAll<HTMLElement>("button:not(:disabled)")];
     const step = { ArrowRight: rtl ? "ArrowUp" : "ArrowDown", ArrowLeft: rtl ? "ArrowDown" : "ArrowUp", Home: "Home", End: "End" }[event.key];
@@ -54,7 +54,7 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
     else if (event.key === "ArrowUp" && above.length > 0) goTo(above.at(-1));
     else if (event.key === "Enter") {
       handled();
-      if (query.trim()) rows.find((row) => row.hasAttribute("aria-pressed") && !row.hasAttribute("data-follow-bot-model"))?.click();
+      if (query.trim()) rows.find((row) => row.hasAttribute("aria-pressed") && !row.hasAttribute("data-picker-own-row"))?.click();
     }
     return;
   }

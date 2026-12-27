@@ -11,7 +11,7 @@ This page holds what search doesn't. Quoted words are the app's English labels. 
 - Sidebar: + ("New bot", "Templates"), "Search" (⌘K); at the bottom the avatar menu and "Connect apps" (an app > "Connect").
 - Avatar menu: "Connect your phone", "Keyboard shortcuts", "About", "Settings".
 - Bot row (right-click): "Pin", "Move to", "Move to device", "Rename bot", "Bot settings", "Archive", "Delete". Section header: "Move up", "Move down".
-- Bot panel (click the bot's name atop its chat): "Details" ("Conversations", "Model": "Use this model for" > "All bots" changes every bot), "Computer" ("Take control"), "Advanced" (the bot's settings).
+- Bot panel (click the bot's name atop its chat): "Details" ("Conversations", "Model": "Use for" > "All bots" changes every bot), "Computer" ("Take control"), "Advanced" (the bot's settings).
 - Call: the round button in an empty composer.
 - Chat cards: sign-in > "Take over", then "Done"; a bot wants to use a computer of yours > "Deny", "Always allow", "Allow for this chat"; page > "Share"; document > "Download"; changed settings > "Undo". A step that was stopped > "Deny", "Allow once", or the arrow beside it > "Always allow", which saves a rule under "Never ask"; the person's rules are in "Settings" > "Permissions" > "Add rule".
 

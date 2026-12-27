@@ -1,14 +1,13 @@
 import type { ProviderAdapter } from "./contracts.ts";
 import { supportsWorkspaceFiles } from "../../packages/shared/workspace-files.ts";
-import type { ModelSelection } from "../../packages/shared/wire.ts";
+import type { BackupAi, ModelSelection } from "../../packages/shared/wire.ts";
 import { backupOrder } from "../../packages/shared/ai-ranking.ts";
 import { accountsLike } from "../../packages/shared/engine-accounts.ts";
 import { readyToRun, type DefaultSelectionContext, type SelectableInstance } from "./default-model-selection.ts";
 
 type Engine = { driverKind: string; capabilities: ProviderAdapter["capabilities"] };
-type Backup = Pick<ModelSelection, "instanceId" | "model">;
 
-export function startupBackups(bot: { fallback?: Backup[] }, recovery?: { enabled: boolean; backup?: Backup }): Backup[] {
+export function startupBackups(bot: { fallback?: BackupAi[] }, recovery?: { enabled: boolean; backup?: BackupAi }): BackupAi[] {
   if (bot.fallback?.length) return bot.fallback;
   return recovery?.enabled && recovery.backup ? [recovery.backup] : [];
 }
@@ -24,7 +23,7 @@ export function recoveryCapabilityError(from: Engine, to: Engine): string | unde
   }
 }
 
-export function automaticBackups(bot: { fallback?: unknown[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">): Backup[] {
+export function automaticBackups(bot: { fallback?: unknown[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">): BackupAi[] {
   if (bot.fallback !== undefined) return [];
   const working = engines.filter((engine) => engine.instanceId !== from.instanceId && !engine.found && readyToRun(engine)
     && engine.snapshot.authenticated !== false && engine.models.default.trim());
@@ -38,7 +37,7 @@ type CarryOnOptions = {
 };
 
 function carriesOn(engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions) {
-  return (pick: Backup): boolean => {
+  return (pick: BackupAi): boolean => {
     const engine = engines.find((candidate) => candidate.instanceId === pick.instanceId);
     if (!engine || engine.instanceId === from.instanceId || engine.found || !pick.model.trim()) return false;
     if (!readyToRun(engine) || engine.snapshot.authenticated === false || options.held?.(engine.instanceId)) return false;
@@ -46,7 +45,7 @@ function carriesOn(engines: readonly SelectableInstance[], from: Pick<ModelSelec
   };
 }
 
-export function otherAccountOf(engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId" | "model">, options: CarryOnOptions = {}): Backup | null {
+export function otherAccountOf(engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId" | "model">, options: CarryOnOptions = {}): BackupAi | null {
   const fits = carriesOn(engines, from, options);
   for (const engine of accountsLike(engines, from.instanceId)) {
     for (const model of [from.model, engine.models.default]) {
@@ -56,11 +55,11 @@ export function otherAccountOf(engines: readonly SelectableInstance[], from: Pic
   return null;
 }
 
-export function goneModelBackup(bot: { fallback?: Backup[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions & {
-  recovery?: { enabled: boolean; backup?: Backup };
-} = {}): Backup | null {
+export function goneModelBackup(bot: { fallback?: BackupAi[] }, engines: readonly SelectableInstance[], from: Pick<ModelSelection, "instanceId">, options: CarryOnOptions & {
+  recovery?: { enabled: boolean; backup?: BackupAi };
+} = {}): BackupAi | null {
   const fits = carriesOn(engines, from, options);
   const pick = startupBackups(bot, options.recovery).find(fits)
     ?? automaticBackups(bot, engines, from).find(fits);
-  return pick ? { instanceId: pick.instanceId, model: pick.model } : null;
+  return pick ?? null;
 }

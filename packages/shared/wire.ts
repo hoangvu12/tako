@@ -61,7 +61,12 @@ export interface ModelSelection {
   effort?: EffortLevel;
   /** Explicit model-specific variant. Omitted leaves the native session alone. */
   variant?: string;
+  /** The engine's faster, dearer speed. Sent only to a model whose list entry says `fastMode`. */
+  fastMode?: true;
 }
+
+/** An AI that answers when another cannot, with a thinking level of its own. */
+export type BackupAi = Pick<ModelSelection, "instanceId" | "model" | "effort" | "variant">;
 
 /** The remote computer backend. Legacy "box" input is normalized to the user's VPS. */
 export type CloudBackend = "box" | "vps";
@@ -173,7 +178,7 @@ export interface WireTask extends TaskCompactionFields {
   modelSelection?: ModelSelection;
   /** true: the thread runs on its bot's model and moves with it; false: a
    * person picked this thread's model. Derived at projection, never stored. */
-  followsBotModel?: boolean; /** This conversation's own backups, in order; absent: its bot's, empty: No backup. */ fallback?: Array<{ instanceId: string; model: string }>;
+  followsBotModel?: boolean; /** This conversation's own backups, in order; absent: its bot's, empty: No backup. */ fallback?: BackupAi[];
   unread?: boolean;
   /** The newest message on screen the last time the person read this
    * conversation. The New divider goes after it. */
@@ -368,7 +373,7 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** "read-only": this bot looks and changes nothing, whatever the mode in Settings. Absent: it follows that mode. */
   approvals?: BotApprovals;
   /** Backups for a limited, signed-out or failing AI, in order. Absent: automatic; empty: No backup (patch null: automatic). */
-  fallback?: Array<{ instanceId: string; model: string }>;
+  fallback?: BackupAi[];
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and
    * carries on by itself at the reset, "ask" offers the free model or the wait on a card, "free" moves to the free model. */
   limitMode?: LimitMode;

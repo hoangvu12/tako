@@ -56,7 +56,7 @@ let root: Root;
 const settle = async () => {
   for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
-const render = (bot: Bot) => flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId, contained: true, withThinking: true })));
+const render = (bot: Bot) => flushSync(() => root.render(createElement(ModelPicker, { bot, threadId: bot.threadId, contained: true })));
 const open = async (bot: Bot) => {
   render(bot);
   flushSync(() => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!.click());
@@ -64,6 +64,7 @@ const open = async (bot: Bot) => {
 };
 const menu = () => document.querySelector<HTMLElement>("[data-model-picker-content]")!;
 const text = (element: Element | null | undefined) => element?.textContent ?? "";
+const marked = () => menu().querySelector('[data-picker-list] [data-menu-row][aria-pressed="true"]');
 
 beforeEach(() => {
   fixture.instances = [dagon, sol];
@@ -91,12 +92,11 @@ describe.each([
     expect(text(host)).not.toMatch(/Backup until|Unavailable/);
     flushSync(() => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!.click());
     await settle();
-    const current = menu().querySelector("[data-current-model]");
+    const current = marked();
     expect(text(current)).toContain("DeepSeek V4.1 Flash Abliterated");
     expect(text(current)).not.toContain("GPT-6.2 Sol");
     expect(text(menu())).not.toMatch(/Backup until|Unavailable/);
-    expect(text(current)).toContain("smm's model");
-    expect(menu().querySelector("[data-follow-bot-model]"), "no offer to switch to the model it is already on").toBeNull();
+    expect(menu().querySelector("[data-picker-own-row]"), "no offer to switch to the model it is already on").toBeNull();
   });
 });
 
@@ -104,6 +104,21 @@ it("still shows a usage limit's backup as the model answering until its reset", 
   const until = Date.now() + 40 * 60_000;
   fixture.bots = [{ ...smm(), tasks: [{ ...smm().tasks![0]!, backup: { from: own, until } }] }];
   await open(currentTaskBot(fixture.bots[0]!));
-  expect(text(menu().querySelector("[data-current-model]"))).toContain("GPT-6.2 Sol");
-  expect(text(menu().querySelector("[data-follow-bot-model]"))).toContain("DeepSeek V4.1 Flash Abliterated");
+  expect(text(marked())).toContain("GPT-6.2 Sol");
+  expect(text(menu().querySelector("[data-picker-own-row]"))).toContain("DeepSeek V4.1 Flash Abliterated");
+});
+
+it("saves a level moved while the backup answers for that chat only, and leaves the bot on its own model", async () => {
+  fixture.instances = [dagon, { ...sol, capabilities: { effortLevels: ["low", "medium", "high"] } } as InstanceInfo];
+  fixture.bots = [{ ...smm(), tasks: [{ ...smm().tasks![0]!, followsBotModel: true, backup: { from: own, until: Date.now() + 40 * 60_000 } }] }];
+  await open(currentTaskBot(fixture.bots[0]!));
+  const slider = menu().querySelector<HTMLInputElement>('[data-picker-thinking] input[type="range"]')!;
+  flushSync(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "3");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  flushSync(() => slider.dispatchEvent(new Event("change", { bubbles: true })));
+  const saved = fixture.dispatch.mock.calls.at(-1)?.[0];
+  expect(saved).toMatchObject({ type: "setModel", botId: "smm", threadId: "thread-smm", selection: { ...backupModel, effort: "high" } });
+  expect(saved.updateBotDefault).toBeUndefined();
 });

@@ -25,6 +25,9 @@ export interface Action {
   done: string | null;
 }
 
+export const modelForBots = z.unknown().refine((value) => (value as { fastMode?: unknown } | null | undefined)?.fastMode !== true,
+  "Fast mode costs extra, so only the person turns it on, in the model menu.");
+
 type Options = MoreOptions & ({ kind: BotKind; personOnly?: never } | { kind: PersonKind; personOnly: DoneIn });
 
 interface MoreOptions {

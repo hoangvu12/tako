@@ -8,20 +8,23 @@ export function claudeEffortByControl(checked: boolean, version: ClaudeCliVersio
   return checked && version !== null && versionAtLeast(version, CLAUDE_EFFORT_CONTROL_FLOOR);
 }
 
-/** `session.effort` is the effort the live CLI runs at (null: its default), undefined when its launch argv carries it.
- * Resolves false when stdin is gone. */
-export function applyClaudeEffort(session: { child: { stdin: Writable }; effort?: string | null }, effort: string | undefined,
+export interface ClaudeTurnFlags { effortLevel: string | null; fastMode: true | null }
+
+export const claudeTurnFlags = (turn: { effort?: string; fastMode?: boolean }): ClaudeTurnFlags =>
+  ({ effortLevel: turn.effort ?? null, fastMode: turn.fastMode ? true : null });
+
+/** Resolves false when stdin is gone. */
+export function applyClaudeTurnFlags(session: { child: { stdin: Writable }; flags?: ClaudeTurnFlags }, wanted: ClaudeTurnFlags,
   logged: (frame: unknown) => void): Promise<boolean> {
-  const wanted = effort ?? null;
   const { stdin } = session.child;
-  if (session.effort === undefined || session.effort === wanted) return Promise.resolve(true);
+  if (!session.flags || (session.flags.effortLevel === wanted.effortLevel && session.flags.fastMode === wanted.fastMode)) return Promise.resolve(true);
   if (!stdin.writable || stdin.destroyed) return Promise.resolve(false);
-  const frame = { type: "control_request", request_id: `effort-${randomUUID()}`, request: { subtype: "apply_flag_settings", settings: { effortLevel: wanted } } };
+  const frame = { type: "control_request", request_id: `turn-flags-${randomUUID()}`, request: { subtype: "apply_flag_settings", settings: wanted } };
   return new Promise((resolve) => {
     try {
       stdin.write(`${JSON.stringify(frame)}\n`, (error) => {
         if (error) return resolve(false);
-        session.effort = wanted;
+        session.flags = wanted;
         logged(frame);
         resolve(true);
       });

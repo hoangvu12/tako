@@ -60,7 +60,7 @@ import {
   messageFileRoots,
 } from "./message-file.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
-import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback } from "./quick-model-fallback.ts";
+import { hasFastMode, routeDirectTurn, withFastModeLeft } from "./turn-route.ts"; import { sameModelSelection } from "../../packages/shared/thread-model.ts"; import { withOfferedLevel } from "./own-models.ts"; import type { BackupAi } from "../../packages/shared/wire.ts"; import { TurnFallback } from "./turn-fallback.ts";
 import { settleChatFolder } from "./own-folders.ts";
 import { createPersonStop } from "./host/person-stop.ts"; import { queuedWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
 import { ENGINE_APPROVAL_WAIT_MS, RUN_APPROVAL_WAIT_MS } from "./routine-waits.ts"; import { OWN_TOOL_CARD_WAIT_MS, SCREEN_CARD_WAIT_MS } from "./harness-budget.ts"; import { createRunApprovals } from "./host/run-approvals.ts"; import { createAwayGuard } from "./host/away-guard.ts"; import { crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
@@ -655,6 +655,8 @@ function actorKey(auth: RequestAuth & { kind: "session" }): string {
 
 function onlyFullAccessHere(): boolean { return sessions.list().every((session) => session.scopes.includes("admin")); }
 
+const withoutFastMode = ({ fastMode: _personOnly, ...selection }: ModelSelection): ModelSelection => selection;
+
 function parentThreadModel(botId: string, parentThreadId: string): ModelSelection | undefined {
   return store.taskByThread(botId, parentThreadId)?.modelSelection;
 }
@@ -855,8 +857,8 @@ receiveDesktopMessages((event) => {
 });
 
 const contextOverflow = new ContextOverflow({ publish: (event) => bus.publish(event), log: (line) => console.warn(line) });
-const quickFallback = new QuickModelFallback({ file: join(DATA_DIR, "refused-quick-models.json"), publish: (event) => { if (!contextOverflow.take(event)) bus.publish(event); }, stopped: (threadId) => directRequestOwners.get(threadId)?.stopped === true });
-const rateLimits = createRateLimitWaits(); const bus = new EventBus(undefined, (event) => turnSends.isEndSendStopError(event) || quickFallback.take(event) || contextOverflow.take(event), { statusLanguage: (threadId) => threadLanguage(threadId), mark: (instanceId, event) => turnSends.mark(rateLimits.mark(instanceId, event)) });
+const turnFallback = new TurnFallback({ file: join(DATA_DIR, "refused-quick-models.json"), fastModeFile: join(DATA_DIR, "refused-fast-mode.json"), fastModeChanged: () => broadcast({ kind: "config", ...configStatus() }), publish: (event) => { if (!contextOverflow.take(event)) bus.publish(event); }, stopped: (threadId) => directRequestOwners.get(threadId)?.stopped === true });
+const rateLimits = createRateLimitWaits(); const bus = new EventBus(undefined, (event) => turnSends.isEndSendStopError(event) || turnFallback.take(event) || contextOverflow.take(event), { statusLanguage: (threadId) => threadLanguage(threadId), mark: (instanceId, event) => turnSends.mark(rateLimits.mark(instanceId, event)) });
 const engineEventBase = (threadId: string) => { const engine = runningTurnEngines.get(threadId); return { provider: engine?.driverKind ?? "tako", providerInstanceId: engine?.instanceId, threadId, createdAt: new Date().toISOString(), turnId: liveTurnByThread.get(threadId) }; };
 const showStatusFromScript = (threadId: string, status: string) => bus.publish({ ...engineEventBase(threadId), eventId: newId(), type: "item.started", itemType: "tool", title: STATUS_TOOL, input: JSON.stringify({ status }) });
 const turnSends = createTurnSends({ interrupt: (threadId) => void runningTurnEngines.get(threadId)?.adapter.interruptTurn(threadId, undefined, "reply-sent").catch(() => {}), backgroundRunning: (threadId) => runningTurnEngines.get(threadId)?.adapter.backgroundRunning?.(threadId) ?? false, publishUnreported: (threadId, sent) => bus.publish(sentEvent(engineEventBase(threadId), sent)) });
@@ -1826,8 +1828,7 @@ async function refreshUnsetModelSelections(instances?: readonly SelectableInstan
   lastSelectable = selectable; moveCodexModels(store, selectable);
   bootSelection = testedAi.settle(await defaultSelection(undefined, selectable.filter(instance => readyToRun(instance))), selectable, read);
   if (!bootSelection.instanceId || !bootSelection.model) return;
-  const selection = withNewBotEffort(bootSelection, cfg.newBots?.effort,
-    registry.get(bootSelection.instanceId)?.adapter.capabilities.effortLevels);
+  const selection = withNewBotEffort(bootSelection, cfg.newBots?.effort, registry.get(bootSelection.instanceId)?.adapter.capabilities.effortLevels);
   for (const bot of store.bots) {
     if (!bot.modelSelection.instanceId && !bot.modelSelection.model) store.applyModelDefault(bot.id, selection);
   }
@@ -1928,7 +1929,7 @@ function checkedModelSelection(
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, status: 400, error: "modelSelection must be an object" };
   }
-  const value = raw as { instanceId?: unknown; model?: unknown; effort?: unknown; variant?: unknown };
+  const value = raw as { instanceId?: unknown; model?: unknown; effort?: unknown; variant?: unknown; fastMode?: unknown };
   if (typeof value.instanceId !== "string" || !value.instanceId.trim()) {
     return { ok: false, status: 400, error: "modelSelection.instanceId is required" };
   }
@@ -1954,13 +1955,11 @@ function checkedModelSelection(
     }
     selection.variant = value.variant;
   }
-  const changed = current && (
-    selection.instanceId !== current.selection.instanceId ||
-    selection.model !== current.selection.model ||
-    selection.effort !== current.selection.effort ||
-    selection.variant !== current.selection.variant
-  );
-  if (current?.busy && changed) {
+  if (value.fastMode !== undefined) {
+    if (typeof value.fastMode !== "boolean") return { ok: false, status: 400, error: "fastMode must be true or false" };
+    if (value.fastMode) selection.fastMode = true;
+  }
+  if (current?.busy && !sameModelSelection(selection, current.selection)) {
     return { ok: false, status: 409, error: "the bot is working: stop it before changing models" };
   }
   const target = registry.get(selection.instanceId);
@@ -1983,7 +1982,14 @@ function checkedModelSelection(
   if (target && selection.variant !== undefined && !target.adapter.capabilities.modelVariants) {
     return { ok: false, status: 400, error: "model variants are not offered by this bot's engine" };
   }
+  if (target && !hasFastMode(target.models, selection.model)) delete selection.fastMode;
   return { ok: true, selection };
+}
+
+function backupRefusal(backup: BackupAi): string | undefined {
+  if (!registry.get(backup.instanceId)) return `fallback engine "${backup.instanceId}" is not available`;
+  const checked = checkedModelSelection(backup);
+  return checked.ok ? undefined : checked.error;
 }
 
 /** `nextTurn`: the person's pick while the thread works. The running turn keeps the engine and model it started on
@@ -2156,7 +2162,7 @@ let cacheKeepWarmStatus = (_threadId: string): CacheKeepWarmStatus | undefined =
 let threadBackup: (task: TaskRecord, model: ModelSelection) => WireTask["backup"] | undefined = () => undefined;
 const threadContexts = createThreadContexts({ store, onCompacted: (threadId) => { skillsHost.listAfresh(threadId); heldMemory.release(threadId); }, runningModel: (threadId) => {
   const owner = store.botByThread(threadId), bot = owner && botForThread(owner.id, threadId);
-  return { model: quickFallback.routedModel(threadId) ?? bot?.modelSelection.model, catalog: runningTurnInstance(bot, threadId)?.models };
+  return { model: turnFallback.routedModel(threadId) ?? bot?.modelSelection.model, catalog: runningTurnInstance(bot, threadId)?.models };
 } });
 const wireTask = (task: TaskRecord, botModel: ModelSelection, work = readOpenWork()): WireTask => {
   // Snoozes heal on read against the server clock; the 0 sentinel ("until new activity") survives reads.
@@ -3126,7 +3132,7 @@ bus.subscribe((event: RuntimeEvent) => {
 const sideJobs = createSideJobs({
   bot: (botId) => store.bot(botId),
   instance: (instanceId) => registry.get(instanceId),
-  smallModels: quickFallback,
+  smallModels: turnFallback,
   helper: cacheUntilConfigChanges((config) => helperSelection(config)),
   book: bookTurnUsage,
   alwaysChecksOn: () => cfg.permissions?.checkingModel ?? null,
@@ -4566,7 +4572,7 @@ bus.subscribe((event: RuntimeEvent) => {
   const routineRun = privateImageEvent ? null : (routines?.handleRuntimeEvent(event) ?? null);
   limitClock.noteRuntimeEvent(runningTurnEngines.get(event.threadId)?.instanceId, event);
   const ownerBot = store.botByThread(event.threadId); // A quick route's model is the one this turn ran on, so its holds and its working turns are that model's.
-  const bot = ownerBot ? botForThread(ownerBot.id, event.threadId) ?? undefined : undefined; if (bot) limitTakeover.noteRuntimeEvent(bot.id, { ...bot.modelSelection, model: quickFallback.routedModel(event.threadId) ?? bot.modelSelection.model }, event);
+  const bot = ownerBot ? botForThread(ownerBot.id, event.threadId) ?? undefined : undefined; if (bot) limitTakeover.noteRuntimeEvent(bot.id, { ...bot.modelSelection, model: turnFallback.routedModel(event.threadId) ?? bot.modelSelection.model }, event);
   if (!bot) return;
 
   const pushMessage = (m: Omit<Message, "id" | "at">) => {
@@ -4968,7 +4974,7 @@ bus.subscribe((event: RuntimeEvent) => {
           settleTrackedRequest(event.threadId);
         };
         const tokens = event.usage ?? lastReported;
-        const routedModel = quickFallback.routedModel(event.threadId);
+        const routedModel = turnFallback.routedModel(event.threadId);
         store.addTaskUsage(bot.id, event.threadId, {
           input: tokens?.input,
           output: tokens?.output,
@@ -6056,8 +6062,9 @@ async function beginTurn(
   const instanceId = instance.instanceId;
   const automated = commsDepth > 0 || opts?.automationSource !== undefined
     || Boolean(opts?.unattended || opts?.cardContinuation || opts?.peerAsk || opts?.coordination || opts?.computerSelectionContinuation || opts?.compact);
-  const route = routeDirectTurn(bot.modelSelection, instance, !automated && routineHost.allowance.saverOn(), task.usage?.context?.tokens, quickFallback.refused(instance.instanceId)); turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
-  const { model, effort, variant } = route;
+  const route = routeDirectTurn(bot.modelSelection, instance, !automated && routineHost.allowance.saverOn(), task.usage?.context?.tokens, turnFallback.refused(instance.instanceId), turnFallback.withoutFastMode(instance.instanceId)); turnBeats.start({ botId: bot.id, threadId, text: resolvedImages.text, attachments: resolvedImages.images.length, unattended: automated || spoken || Boolean(answer.quiet) || isUnattended(bot.id, threadId) });
+  const normalSpeed = (id: string) => task.fastModeSent?.includes(instanceId) && hasFastMode(instance.models, id) ? false : undefined;
+  const { model, effort, variant } = route, fastMode = route.fastMode ?? normalSpeed(route.model);
   assertModelVariantSupported({ variant, effort }, instance.adapter.capabilities);
   if (effort && !instance.adapter.capabilities.effortLevels?.includes(effort)) {
     throw Object.assign(
@@ -6646,8 +6653,8 @@ async function beginTurn(
       const ownBackups = () => turnBot(bot.id, threadId) ?? bot;
       const startupRecovery = (opts?.automaticRecoveryIndex ?? 0) < startupBackups(ownBackups(), cfg.automaticRecovery).length;
       if (opts?.automationSource === undefined && !opts?.commsDepth && !opts?.cardContinuation) { rateLimits.release(instanceId); if (limitClock.heldByGuess(instanceId)) limitClock.release(instanceId); } // a person's own message tries an AI out of credit or waiting out a rate limit again: a top-up or the limit's end can come at any moment
-      let held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); if (held?.scope === "engine" && rateLimits.until(instanceId) !== null) { if (!await rateLimits.waitOut(instanceId, () => directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId) && !directRequestOwners.get(threadId)?.stopped)) throw new DirectTurnSetupCancelled("turn stopped while its AI waited out a rate limit"); held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); } // a limit or a sign-out already known: straight to an AI that can carry on, with the reset only when one was named; a turn nobody can hold (a card's continuation, a teammate's ask, an introduction, a routine's run) waits out a rate limit here instead
-      if (held) throw held.scope === "signed-out" ? new TurnAuthenticationRefusedError(`signed-out-${randomUUID()}`, `${engineName(instanceId)} is signed out.`, true) : new TurnUsageLimitRefusedError(`limit-${randomUUID()}`, held.scope === "provider" ? `${engineName(instanceId)} did not answer a few minutes ago.` : rateLimits.until(instanceId) !== null ? `${engineName(instanceId)} hit a rate limit.` : `${engineName(instanceId)} is at its usage limit.`, held.resetsAt, held.scope, true);
+      let held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); if (held?.scope === "engine" && rateLimits.until(instanceId) !== null) { if (!await rateLimits.waitOut(instanceId, () => directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId) && !directRequestOwners.get(threadId)?.stopped)) throw new DirectTurnSetupCancelled("turn stopped while its AI waited out a rate limit"); held = limitTakeover.heldAtStart(bot, { instanceId, model }, startupRecovery, threadId); } // a limit already known: straight to an AI that can carry on, with the reset only when one was named; a turn nobody can hold (a card's continuation, a teammate's ask, an introduction, a routine's run) waits out a rate limit here instead
+      if (held) throw new TurnUsageLimitRefusedError(`limit-${randomUUID()}`, rateLimits.until(instanceId) !== null ? `${engineName(instanceId)} hit a rate limit.` : `${engineName(instanceId)} is at its usage limit.`, held.resetsAt, held.scope, true);
       const turnNotes = turnBeats.note(threadId);
       const approvalWaitMs = activeRoutineRunForThread(threadId) && (opts?.automationSource !== undefined || opts?.commsDepth || opts?.cardContinuation) ? RUN_APPROVAL_WAIT_MS : undefined;
       if (approvalWaitMs) engineApprovalWaitMs.set(threadId, approvalWaitMs);
@@ -6666,6 +6673,7 @@ async function beginTurn(
         model,
         effort,
         variant,
+        fastMode,
         resumeCursor: context.resumeCursor,
         sessionReset: context.sessionReset,
         ...(opts?.compact ? { compact: opts.compact } : {}),
@@ -6681,10 +6689,11 @@ async function beginTurn(
         cwd,
         botSettingsFile: botSettingsFile(bot), ownEngineSetup, engineSkills: skillsHost.usesEngineSkills(bot, threadId, instance.driverKind), ...(privateWorkspace ? { ownSkills: { folders: ownSkills.linked.map((skill) => skill.folder), linkedIn: privateWorkspace } } : {}), projectSkills: skillsHost.projectSkills(bot, threadId, instance, ownEngineSetup), chatBackups: (why) => chatBackups(quotaSwitchEnabled() ? limitTakeover.backups(bot.id, { instanceId, model }, why === "limit" ? "engine" : "provider", threadId) : startupBackups(ownBackups(), cfg.automaticRecovery), (id) => registry.get(id), engineName, instanceId),
       });
-      const quickRoute = route.quickModel ? { model, own: bot.modelSelection, onFallback: () => store.patchMessage(threadId, userMessage.id, { quickModel: undefined }) } : undefined;
+      const quickRoute = route.quickModel ? { model, own: { ...bot.modelSelection, fastMode: normalSpeed(bot.modelSelection.model) }, onFallback: () => store.patchMessage(threadId, userMessage.id, { quickModel: undefined }) } : undefined;
+      if (fastMode) store.markFastModeSent(bot.id, threadId, instanceId);
       const dispatch = await guardTurnDispatch(contextOverflow.sendTurn({
         input: turnInput(dispatchContext),
-        send: (input, retry) => quickFallback.sendTurn(instance, input, retry ? undefined : quickRoute),
+        send: (input, retry) => turnFallback.sendTurn(instance, input, retry ? undefined : quickRoute),
         interrupt: () => instance.adapter.interruptTurn(threadId),
         stopped: () => directRequestOwners.get(threadId)?.stopped === true,
         rescue: {
@@ -6754,7 +6763,7 @@ async function beginTurn(
         directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId);
       if (e instanceof TurnNotStartedError) {
         retireProviderTurn(e.turnId);
-        if (e instanceof TurnUsageLimitRefusedError && !e.known) { if (e.scope === "engine") limitClock.noteLimit(instanceId, e.resetsAt); else if (e.scope !== "provider") limitTakeover.holdModel({ instanceId, model }, e.scope, e.resetsAt); } else if (e instanceof TurnAuthenticationRefusedError && !e.known) limitTakeover.noteSignedOut(instanceId);
+        if (e instanceof TurnUsageLimitRefusedError && !e.known) { if (e.scope === "engine") limitClock.noteLimit(instanceId, e.resetsAt); else if (e.scope !== "provider") limitTakeover.holdModel({ instanceId, model }, e.scope, e.resetsAt); } else if (e instanceof TurnAuthenticationRefusedError) registry.forgetSnapshots();
         if (!mayRecover) e = new DirectTurnSetupCancelled("turn stopped during provider setup");
       }
       handoffs.abandon(threadId, dispatchClaimId);
@@ -6816,7 +6825,7 @@ async function beginTurn(
         // No await between releasing the failed attempt and admitting its replacement: a newer send or Stop must never lose to a stale retry.
         store.setTaskActivity(bot.id, threadId, "idle");
         directTurnBots.delete(threadId);
-        const checked = checkedTaskModelSwitch(current, backup, false, false, true);
+        const checked = checkedTaskModelSwitch(current, withOfferedLevel(backup, registry.get(backup.instanceId)?.adapter.capabilities), false, false, true);
         const target = checked.ok ? registry.get(checked.selection.instanceId) : null;
         const refusal = !checked.ok ? checked.error : !target || !target.enabled ? "The backup AI is unavailable."
           : recoveryCapabilityError(
@@ -6956,7 +6965,7 @@ async function interruptRoutineGoal(
 
 const engineName = (engine: string) => engineLabel(engine, registry.get(engine) ?? undefined);
 const limitClock = new LimitResetClock({ file: join(DATA_DIR, "limit-holds.json"), usageFile: join(DATA_DIR, "limit-usage.json"), accounts: () => planAccountsFromInstances(instanceConfigs(cfg)), onChange: () => routines?.retimeLimitResets(),
-  waiting: () => Boolean(routines?.listRoutines().some((routine) => routine.enabled && routine.schedule.type === "limit_reset")) }); const goneModel = createGoneModel({ store, registry, selectable: selectableInstances, context: selectionContext, recovery: () => cfg.automaticRecovery, held: (id) => limitClock.blockedUntil(id) !== null, modelName, settling: (botId, threadId, id) => !apiKeys.sealedKeysRead() || threadBusy(botId, threadId) || providerInstancesChanging.has(id), withEffort: (pick) => withNewBotEffort(pick, cfg.newBots?.effort, registry.get(pick.instanceId)?.adapter.capabilities.effortLevels) }); const limitTakeover = createLimitTakeover({ file: join(DATA_DIR, "limit-notices.json"), limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", holdsFile: join(DATA_DIR, "limit-takeover-holds.json"), configs: () => instanceConfigs(cfg), context: selectionContext, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), rateLimited: (engine) => rateLimits.until(engine) !== null, rateStretchEnd: (engine) => rateLimits.stretchEnd(engine), enabled: () => quotaSwitchEnabled(), where: "on this computer", signedOutNow: (id) => registry.knownSnapshot(id)?.authenticated === false, signedOutNoticed: () => registry.forgetSnapshots(), engineName, engines: goneModel.engines, chosen: (botId, threadId) => [...(backupsHolder(botId, threadId)?.fallback ?? []), ...(cfg.automaticRecovery?.backup ? [cfg.automaticRecovery.backup] : [])], automatic: (botId, from, engines, threadId) => { const bot = backupsHolder(botId, threadId); return bot && !cfg.automaticRecovery?.backup ? automaticBackups(bot, engines, from) : []; }, signedOutChosen: (botId, threadId) => { const bot = backupsHolder(botId, threadId); if (!bot) return []; const pick = testedAi.appPick(botId); return [...startupBackups(bot, cfg.automaticRecovery), ...(pick ? [pick] : [])]; }, tell: (about, text) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), record: (failover) => limitFailovers.record(failover) });
+  waiting: () => Boolean(routines?.listRoutines().some((routine) => routine.enabled && routine.schedule.type === "limit_reset")) }); const goneModel = createGoneModel({ store, registry, selectable: selectableInstances, context: selectionContext, recovery: () => cfg.automaticRecovery, held: (id) => limitClock.blockedUntil(id) !== null, modelName, settling: (botId, threadId, id) => !apiKeys.sealedKeysRead() || threadBusy(botId, threadId) || providerInstancesChanging.has(id), withEffort: (pick) => withNewBotEffort(withOfferedLevel(pick, registry.get(pick.instanceId)?.adapter.capabilities), cfg.newBots?.effort, registry.get(pick.instanceId)?.adapter.capabilities.effortLevels) }); const limitTakeover = createLimitTakeover({ file: join(DATA_DIR, "limit-notices.json"), limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", holdsFile: join(DATA_DIR, "limit-takeover-holds.json"), configs: () => instanceConfigs(cfg), context: selectionContext, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), rateLimited: (engine) => rateLimits.until(engine) !== null, rateStretchEnd: (engine) => rateLimits.stretchEnd(engine), enabled: () => quotaSwitchEnabled(), where: "on this computer", signedOutNoticed: () => registry.forgetSnapshots(), engineName, engines: goneModel.engines, chosen: (botId, threadId) => [...(backupsHolder(botId, threadId)?.fallback ?? []), ...(cfg.automaticRecovery?.backup ? [cfg.automaticRecovery.backup] : [])], automatic: (botId, from, engines, threadId) => { const bot = backupsHolder(botId, threadId); return bot && !cfg.automaticRecovery?.backup ? automaticBackups(bot, engines, from) : []; }, signedOutChosen: (botId, threadId) => { const bot = backupsHolder(botId, threadId); if (!bot) return []; const pick = testedAi.appPick(botId); return [...startupBackups(bot, cfg.automaticRecovery), ...(pick ? [pick] : [])]; }, tell: (about, text) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), record: (failover) => limitFailovers.record(failover) });
 const limitHold = createLimitHold({ file: join(DATA_DIR, "limit-held-turns.json"), rateLimited: (engine) => rateLimits.until(engine) !== null, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), refreshUsage: () => limitClock.refresh(true), canProbe: (engine) => limitClock.heldByGuess(engine) && Boolean(registry.get(engine)?.generateText), usageUnreadable: (engine) => limitClock.usageUnreadable(engine), release: (engine) => void limitClock.release(engine), probe: (turn) => { const selection = store.projectBotForTask(turn.botId, turn.threadId)?.modelSelection, instance = registry.get(turn.engine); return selection?.instanceId === turn.engine && instance?.generateText ? probeEngine(instance.generateText.bind(instance), selection.model) : Promise.resolve(null); },
   threadEngine: (botId, threadId) => (store.taskByThread(botId, threadId) ? store.projectBotForTask(botId, threadId)?.modelSelection.instanceId : undefined),
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId),
@@ -6968,7 +6977,7 @@ const limitHold = createLimitHold({ file: join(DATA_DIR, "limit-held-turns.json"
   waitEnded: (threadId) => { for (const row of store.messagesFor(threadId).slice(-200)) if (row.tool?.limitHold) store.patchMessage(threadId, row.id, { tool: { ...row.tool, limitHold: undefined } }); },
   language: threadLanguage });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) limitHold.onEvent(event); }); onThreadSeen((threadId) => void limitHold.checkNow(threadId)); store.onChange((change) => { if (change.type === "bot.left" || change.type === "bot.deleted") limitHold.forgetBot(change.botId); });
-const limitFailovers = new LimitFailovers({ file: join(DATA_DIR, "limit-failovers.json"), blockedUntil: (engine) => limitClock.blockedUntil(engine), signedOut: (engine) => limitTakeover.stillSignedOut(engine), engineName,
+const limitFailovers = new LimitFailovers({ file: join(DATA_DIR, "limit-failovers.json"), blockedUntil: (engine) => limitClock.blockedUntil(engine), engineName,
   threadModel: (botId, threadId) => store.projectBotForTask(botId, threadId)?.modelSelection ?? null,
   note: appLines.backupNote,
   switchBack: ({ botId, threadId, from }) => {
@@ -8097,7 +8106,7 @@ function configStatus() {
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     checkIn: checkIn.status(),
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
-    newBots: cfg.newBots?.effort ? { effort: cfg.newBots.effort } : {}, ...(cfg.defaultModelSelection ? { defaultModelSelection: cfg.defaultModelSelection } : {}),
+    newBots: cfg.newBots ?? {}, ...(cfg.defaultModelSelection ? { defaultModelSelection: cfg.defaultModelSelection } : {}),
     threads: {
       maxConcurrentPerBot: maxConcurrentBotThreads(cfg),
       ...(eventLogMaxBytes !== undefined ? { eventLogMaxBytes } : {}),
@@ -8175,7 +8184,7 @@ async function describeInstances() {
   return engines.map((instance) => {
     const entry = configs[instance.instanceId];
     const described = {
-      ...instance, ...testedAi.info(instance),
+      ...instance, models: withFastModeLeft(instance.models, turnFallback.withoutFastMode(instance.instanceId)), ...testedAi.info(instance),
       ...instanceIcon(entry),
       ...(entry?.access ? { access: entry.access } : {}), ...(entry?.driver === "openai-compat" && typeof (entry.config as { replyWaitMinutes?: unknown } | undefined)?.replyWaitMinutes === "number" ? { replyWaitMinutes: (entry.config as { replyWaitMinutes: number }).replyWaitMinutes } : {}),
     };
@@ -8497,11 +8506,11 @@ ROUTES.push(createBotSettingsRoutes({
 }));
 ROUTES.push(createBotOrderRoutes({ store }));
 ROUTES.push(createBotPatchRoutes({
-  store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm,
+  store, cfg, sessions, browserRuntime, browserLive, cacheKeepWarm,
   activeVpsThreads,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS,
   wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
-  checkedModelSelection, currentBrowserSession,
+  checkedModelSelection, backupRefusal, currentBrowserSession,
   assertComputerChangeIdle: prepareComputerChange, forgetTemporaryBrowser, mainThreadTasks, desktopManaged: DESKTOP_MANAGED,
 }));
 ROUTES.push(createMainBotRoutes({
@@ -8520,11 +8529,11 @@ ROUTES.push(createMemoryLibraryRoutes({
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });
-ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, engine: localVoice, stopUsing: () => stopUsingLocalVoice() }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => quickFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, chats: { store, dataDir: DATA_DIR, owner: isHomeOwner, instanceExists: (id) => Boolean(registry.get(id)) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: isHomeOwner, profileScope: () => userScope(ABOUT_OWNER), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
+ROUTES.push(createTtsRoutes({ config: () => cfg }), localVoiceRoutes({ models: localModels, engine: localVoice, stopUsing: () => stopUsingLocalVoice() }), createVoiceRoutes({ instance: (id) => registry.get(id), helper: () => helperSelection(cfg), fallbacks: () => [...new Set([...store.bots.map((bot) => bot.modelSelection.instanceId), ...connectedOnly(registry.instances(), instanceConfigs(cfg)).map((instance) => instance.instanceId)])], refusedSmall: (id) => turnFallback.refused(id) }), createProactiveStopRoutes({ sender: (threadId, messageId) => { const line = store.messagesFor(threadId).find((one) => one.id === messageId)?.automation; const routine = line ? routines?.listRoutines().find((one) => one.id === line.routineId) : undefined; return routine && line ? { routineId: routine.id, name: line.name, botId: routine.botId } : null; }, pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, rule: (rule, text, actor) => proactive.prefs.rule(rule, text, actor), tell: (botId, threadId, name) => routineGuard.tell(botId, threadId, serverLine(conversationLanguage(threadId), "server.routine.stopped", { routine: name }), true) }), createSetupRequestRoutes({ store, language: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(broadcast), serverUpdates.routes, createTimeZoneRoutes(personZone), createCloudSendRoutes({ appVersion: serverVersion(), bots: () => store.bots, chats: { store, dataDir: DATA_DIR, owner: isHomeOwner, instanceExists: (id) => Boolean(registry.get(id)) }, move: { dataDir: DATA_DIR, store, routines: () => routines, webhooks: () => webhooks, instanceExists: (id) => Boolean(registry.get(id)), owner: isHomeOwner, profileScope: () => userScope(ABOUT_OWNER), aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), createTodayRoutes({ sources: () => ({ bots: store.bots, routines, parked: parkedOnPerson(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
 ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (auth, threadId) => { if (ownerOrAdmin(auth) && store.botByThread(threadId)) sawThread(threadId); }, active: (zone) => { if (zone) personZone.ownerActiveIn(zone); awayGuard.seen(); } }),
    createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body) => saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, sealer }));
 const taskRoutes = createTaskRoutes({
-  store, threadRead: placeInbox.seen, leftForNewChat, greetNewChat, mainThread: botMainThread, engineHere: (instanceId) => Boolean(registry.get(instanceId)),
+  store, threadRead: placeInbox.seen, leftForNewChat, greetNewChat, mainThread: botMainThread, backupRefusal,
   starChat: (botId, threadId) => { if (onlyFullAccessHere() && mainThreadTasks(botId).some((task) => task.threadId === threadId && !apartThread(task) && task.archivedAt === undefined)) store.patchBot(botId, { mainThreadChoice: threadId }); },
   desktopManaged: DESKTOP_MANAGED,
   routines: () => routines,
@@ -9965,7 +9974,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const fields = threadStart.check(from, fromThreadId, body);
         if ("error" in fields) return json(res, 400, fields);
         if ("existing" in fields) return json(res, 200, { ...fields.existing, botId: from.id, botName: from.name, existing: true });
-        const inheritedModel = picked?.ok ? picked.selection : parentThreadModel(from.id, fromThreadId);
+        const startsOn = picked?.ok ? picked.selection : parentThreadModel(from.id, fromThreadId), inheritedModel = startsOn && withoutFastMode(startsOn);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
         const task = store.createTask(from.id, title, false, fields.projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inheritedModel, fields.projectId ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
         if (!task) return json(res, 500, { error: "couldn't create that thread" }); remoteThreads.keepOpened(fromThreadId, task); outsideLineage.carry(fromThreadId, task.threadId);
@@ -10029,7 +10038,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         } else {
           const checked = checkedModelSelection(body.modelSelection, undefined, true);
           if (!checked.ok) return json(res, checked.status, { error: checked.error });
-          selection = checked.selection;
+          selection = withoutFastMode(checked.selection);
         }
         let cwd: string | undefined;
         if (body.cwd !== undefined) {

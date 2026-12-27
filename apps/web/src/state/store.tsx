@@ -181,6 +181,7 @@ export interface ModelSelection {
   model: string;
   effort?: EffortLevel;
   variant?: string;
+  fastMode?: true;
 }
 
 export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup" | "hostedOn"> {
@@ -288,7 +289,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "approvals" | "masc
   composio?: boolean;
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
-  fallback?: Array<{ instanceId: string; model: string }>;
+  fallback?: WireBot["fallback"];
   limitMode?: WireBot["limitMode"];
   threadsUse?: WireBot["threadsUse"];
   browser?: boolean;

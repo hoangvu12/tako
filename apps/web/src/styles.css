@@ -2141,7 +2141,8 @@ body {
 /* The brand draws no lines, so keyboard focus is a tint, never a ring: the focused control darkens (or, on a dark
    skin, lightens) by a tenth of the ink over its own fill. Unlayered and !important on the line colours, so no
    outline-*, ring-* or inset-ring-* utility, nor a component's own focus outline, can draw one. Forced colours keep
-   the system ring, which is what those users rely on. */
+   the system ring, which is what those users rely on. A slider is the one exception: its fill shows its value, so only
+   a ring can show that the arrow keys move it. */
 @media not (forced-colors: active) {
   :focus-visible,
   :focus-visible::before,
@@ -2153,6 +2154,7 @@ body {
     --tw-inset-ring-color: transparent !important;
   }
   :focus { --tw-ring-color: transparent !important; --tw-inset-ring-color: transparent !important; }
+  [data-stop-slider]:has(:focus-visible) { outline-color: var(--color-focus) !important; }
 }
 /* the bot panel's model pill keeps one look: its 7% hairline at rest and after a pick (the focus reset above would clear
    it), swapped for a 6% fill on hover, open or keyboard focus, never both */

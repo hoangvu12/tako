@@ -130,7 +130,7 @@ export const CONFIG_SETTINGS = {
   talkingStyle: { label: "settings.talkingStyle.title", settingsPage: GENERAL, shows: TALKING, whenUnset: "warm" },
   spokenProgress: { label: "settings.voice.progress", settingsPage: VOICE, shows: PROGRESS, whenUnset: "human" },
   defaultModelSelection: { label: "settings.newBotModel.title", settingsPage: MODELS, shows: "model" },
-  newBots: { fields: { effort: { label: "settings.newBotEffort.title", settingsPage: MODELS, shows: EFFORT, whenUnset: null, emptyLabel: "settings.newBotEffort.default" } } },
+  newBots: { fields: { effort: { label: "settings.newBotModel.title", settingsPage: MODELS, shows: EFFORT, whenUnset: null, emptyLabel: "settings.newBotEffort.default" } } },
   newBotDefaults: { label: "settings.advanced.bots.defaults", settingsPage: "settings.pane.bots", shows: "long", alwaysAsks: true },
   automaticRecovery: { label: "settings.recovery.title", settingsPage: MODELS, shows: "model", whenUnset: { enabled: false }, emptyLabel: "botPanel.sheet.off" },
   anthropic: { fields: { key: KEY, url: KEY, everyClaudeBot: { label: "keys.anthropic.everyBot", settingsPage: MODELS, shows: "switch", whenUnset: true } } },

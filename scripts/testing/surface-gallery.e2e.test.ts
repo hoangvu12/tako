@@ -37,16 +37,10 @@ const TYPE = (text: string) => `(() => { const field = document.querySelector("t
 const MODEL_TRIGGER = "[data-panel-row=model] [data-tour=model]";
 const OPEN_PICKER = `(() => { const trigger = document.querySelector(${JSON.stringify(MODEL_TRIGGER)}); if (!trigger) return false; trigger.click();
   return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-model-picker-content]"))), 400)); })()`;
-const PICKER_STARRED = `(async () => { if (!(await ${OPEN_PICKER})) return false; const stars = [...document.querySelectorAll("[data-simple-provider] [data-star-toggle]")];
+const PICKER_STARRED = `(async () => { if (!(await ${OPEN_PICKER})) return false; const stars = [...document.querySelectorAll("[data-picker-list] [data-star-toggle]")];
   if (stars.length < 3) return false; stars[1].click(); await new Promise((done) => setTimeout(done, 100)); stars[2].click();
-  return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-picker-starred]"))), 300)); })()`;
-const PICKER_CONNECT = `(async () => { if (!(await ${OPEN_PICKER})) return false; const row = document.querySelector('[data-picker-connect="openrouter"]');
-  if (!row) return false; row.click(); return new Promise((done) => setTimeout(() => done(Boolean(document.querySelector("[data-connect-ai]"))), 600)); })()`;
-const PICKER_CONNECTED = `(async () => { if (!(await ${PICKER_CONNECT})) return false;
-  const { instances } = await (await fetch("/api/instances")).json();
-  const next = instances.map((one) => one.instanceId === "openrouter" ? { ...one, snapshot: { ...one.snapshot, state: "available", authenticated: true, reason: undefined } } : one);
-  window.__surfaceGallery.dispatch({ type: "instances", instances: next });
-  return new Promise((done) => setTimeout(() => done(true), 800)); })()`;
+  await new Promise((done) => setTimeout(done, 100)); document.querySelector('[data-picker-tab="starred"]').click();
+  return new Promise((done) => setTimeout(() => done(document.querySelectorAll("[data-picker-list] [data-model-row]").length === 2), 300)); })()`;
 const CHAT: Record<string, { open: string | null; run?: string }> = {
   empty: { open: `{ type: "select", id: window.__surfaceGallery.botId }` },
   typing: { open: `{ type: "select", id: window.__surfaceGallery.botId }`, run: TYPE("Can you sort out the payouts report and book the call for Monday?") },
@@ -128,9 +122,7 @@ const SURFACES: Surface[] = [
   ...["available", "downloading", "ready"].map((state) => ({ id: `card:app-update-${state}`, open: null, query: `card=app-update-${state}`, scope: "[data-sidebar-footer]" })),
   { id: "dialog:connect-ai-from-chat", open: `{ type: "select", id: window.__surfaceGallery.botId }`, query: "card=connect-ai", scope: "[data-connect-ai]" },
   { id: "picker:model", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: OPEN_PICKER, ready: MODEL_TRIGGER, scope: "[data-model-picker-content]" },
-  { id: "picker:model-starred", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_STARRED, ready: MODEL_TRIGGER, hover: "[data-simple-provider] [data-model-row]", scope: "[data-model-picker-content]" },
-  { id: "picker:connect", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_CONNECT, ready: MODEL_TRIGGER, scope: "[data-connect-ai]" },
-  { id: "picker:connected", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_CONNECTED, scope: "#root" },
+  { id: "picker:model-starred", open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, run: PICKER_STARRED, ready: MODEL_TRIGGER, hover: "[data-picker-list] [data-model-row]", scope: "[data-model-picker-content]" },
   { id: "panel:local-browser-working", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-working", scope: "[data-local-browser]" },
   { id: "panel:local-browser-open", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", scope: "[data-local-browser]" },
   { id: "panel:local-browser-confirm", open: `{ type: "toggleSettings", open: true, section: "computer", botId: window.__surfaceGallery.botId }`, query: "card=local-browser-open", run: CLICK("[data-local-browser-action=close]"), scope: "[data-local-browser]" },

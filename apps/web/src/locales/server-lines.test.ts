@@ -387,7 +387,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/drivers/codex-unsupported-calls.ts", "Couldn't use  …  with this model. Pick another model for this bot to u"],
     ["apps/server/host/app-lines.ts", "This thread's model ( … ) isn't available, so it now uses  … 's model"],
     ["apps/server/host/app-lines.ts", "Automatic recovery:  …  could not start. Trying  …  ·  …  once in this"],
-    ["apps/server/limit-failover.ts", "…  is signed in again, so this conversation is back on  … ."],
     ["apps/server/limit-failover.ts", "… 's limit has reset, so this conversation is back on  … ."],
     ["apps/server/limit-failover.ts", "…  is signed out, so  …  took over."],
     ["apps/server/quota-switch.ts", "while  …  is signed out"],

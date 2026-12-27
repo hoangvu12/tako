@@ -22,7 +22,7 @@ const CHAT_FIELDS: Record<keyof TaskRecord, Where> = {
   parent: "travels", subagent: "travels", side: "travels", background: "travels", routineRunId: "travels", outside: "travels", chatGroup: "travels",
   modelSelection: "travels", modelChosen: "travels", fallback: "travels",
   surface: "travels", surfaceSource: "travels", cwd: "travels", usage: "travels", compactIdle: "travels", setupRequest: "travels",
-  busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", appliedCompactionId: "this device only",
+  busy: "this device only", activity: "this device only", turnStartedAt: "this device only", resumeCursors: "this device only", lastInstanceId: "this device only", handedMessages: "this device only", fastModeSent: "this device only", appliedCompactionId: "this device only",
   contextFloor: "this device only", lastContextModel: "this device only", cacheExpiresAt: "this device only", cacheKeepWarm: "this device only", commands: "this device only", hostedOn: "this device only",
   waitingForTeammates: "worked out again", botJobs: "worked out again",
 };

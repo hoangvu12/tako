@@ -4,10 +4,11 @@ import { shortModelLabel } from "@/lib/model-friendly";
 import { modelName, providerName } from "@/lib/simple-model-menu";
 import { useStore, type Bot } from "@/state/store";
 import { Icon } from "../Icon";
-import { BackupChooser, modelKey, type Backup } from "./BackupAis";
+import { InstanceProviderMark } from "../ProviderIcons";
+import { BackupChooser, backupLevelName, modelKey, type Backup } from "./BackupAis";
 
 const PILL = cn(
-  "group inline-flex h-6 min-w-0 max-w-[160px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
+  "group inline-flex h-6 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
   "transition-[color,background-color] duration-100 ease-[ease] hover:bg-ink/6 aria-expanded:bg-ink/6",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
   "disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent",
@@ -18,13 +19,17 @@ function useShortName() {
   return (pick: Backup) => {
     const instance = state.instances.find((candidate) => candidate.instanceId === pick.instanceId);
     const option = instance?.models.options.find((candidate) => candidate.id === pick.model);
-    return instance && option ? shortModelLabel(option.label, providerName(instance)) : modelName(instance, pick.model);
+    const level = backupLevelName(pick, instance);
+    return `${instance && option ? shortModelLabel(option.label, providerName(instance)) : modelName(instance, pick.model)}${level ? ` · ${level}` : ""}`;
   };
 }
 
-function PillFace({ text }: { text: string }) {
+function PillFace({ text, pick }: { text: string; pick?: Backup }) {
+  const { state } = useStore();
+  const instance = pick && state.instances.find((candidate) => candidate.instanceId === pick.instanceId);
   return (
     <>
+      {instance && <InstanceProviderMark instance={instance} size={14} className="me-0.5" />}
       <span className="min-w-0 truncate">{text}</span>
       <Icon name="chevron-down-small" size={10} className="shrink-0 text-ink/[0.66]" />
     </>
@@ -55,7 +60,7 @@ export function MainAiPill({ bot, value, onChange, disabled, className }: {
       data-panel-action="own-main"
       className={cn(PILL, className)}
     >
-      <PillFace text={text} />
+      <PillFace text={text} pick={value} />
     </BackupChooser>
   );
 }
@@ -86,7 +91,7 @@ export function BackupPill({ bot, main, value, onChange, disabled, className }: 
       data-panel-action="own-backup"
       className={cn(PILL, className)}
     >
-      <PillFace text={text} />
+      <PillFace text={text} pick={first} />
     </BackupChooser>
   );
 }

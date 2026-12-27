@@ -55,7 +55,7 @@ it("after a restart, a new conversation still starts on the backup that carries 
   });
 }, 180_000);
 
-it("a signed-out Claude with Automatic recovery on: its turns go to the chosen backup, and the way to sign in is said once", async () => {
+it("a signed-out Claude with Automatic recovery on: every message asks Claude first, the chosen backup answers each one, and the way to sign in is said once", async () => {
   await withLimitFixture({ signedOut: true, recovery: { enabled: true, backup: codex } }, async ({ api, control, claudePrompts, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Kai");
     const threadId = bot.activeTaskId;
@@ -79,9 +79,19 @@ it("a signed-out Claude with Automatic recovery on: its turns go to the chosen b
     expect(recoveryLines(next)).toEqual(["recovery: Verification fixture is signed out, so Codex took over."]);
     expect(next.some((message) => message.tool?.name?.startsWith("notice:")), "said once, not again").toBe(false);
     expect(await reply(other.threadId)).toBe("done from fake codex");
-    expect(claudePrompts(), "the signed-out Claude is not asked again").toHaveLength(1);
+    expect(claudePrompts(), "the new conversation asked Claude itself first").toHaveLength(2);
+
+    const sentAt = Date.now();
+    await control("send", "--bot", bot.id, "--task", threadId, "--text", "Now the timeline");
+    expect((await control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
+    const refusedTryAndBackupMs = Date.now() - sentAt;
+    const again = await messagesOf(api, threadId);
+    expect(claudePrompts(), "the same conversation asked Claude itself again").toHaveLength(3);
+    expect(recoveryLines(again)).toEqual(Array(2).fill("recovery: Verification fixture is signed out, so Codex took over."));
+    expect(again.filter((message) => message.role === "bot" && message.kind === "text").map((message) => message.text).slice(-2)).toEqual(Array(2).fill("done from fake codex"));
+    expect(again.some((message) => message.tool?.ok === false), "no failed turn").toBe(false);
     const notified = (await api("GET", "/api/notifications")).notifications as any[];
     expect(notified.filter((entry) => entry.kind === "notice").map((entry) => entry.body)).toEqual([told]);
-    evidence.push({ first, next, notified });
+    evidence.push({ first, next, again, notified, refusedTryAndBackupMs });
   });
 }, 180_000);

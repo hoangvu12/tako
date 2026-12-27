@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DATA_DIR, ensureDirs, instanceConfigs, NATIVE_DIR, type AppConfig } from "../config.ts";
-import { TurnAuthenticationRefusedError, type ProviderInstance, type SendTurnInput } from "../contracts.ts";
+import { TurnAuthenticationRefusedError, type ModelCatalog, type ProviderInstance, type SendTurnInput } from "../contracts.ts";
 import { modelProvider } from "../../../packages/shared/model-providers.ts";
 import { buildConnection } from "../model-providers.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
@@ -30,7 +30,7 @@ import { claudeCostSnapshot, restoredCostBase, turnCostFromRunningTotal } from "
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { claudeLimitMessage } from "./claude-limits.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
-import { writeStartupModelCache } from "../startup-model-catalog.ts";
+import { readStartupModelCache, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { rebuiltSessionNotice } from "../resume-recovery.ts";
 import { BASH_MAX_TIMEOUT_MS } from "../system-prompt.ts";
 import { ephemeralWorkspaceTokenPath } from "../workspace-backup-policy.ts";
@@ -257,6 +257,63 @@ describe("ClaudeDriver.decodeConfig", () => {
       await removeTempDir(home);
     }
   }, 60_000);
+
+  it.each([
+    ["says it has fast mode", true, ["claude-fable-5-2", "claude-opus-5-5", "claude-opus-5"]],
+    ["offers none", undefined, []],
+  ])("says which models have fast mode when Claude Code %s", async (_, supportsFastMode, expected) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-claude-fast-models-"));
+    const listed = join(home, "models.json");
+    writeFileSync(listed, JSON.stringify([
+      { value: "default", resolvedModel: "claude-opus-5-6", displayName: "Default (recommended)" },
+      { value: "fable", resolvedModel: "claude-fable-5-2", displayName: "Fable 5.2", supportsFastMode },
+      { value: "sonnet", resolvedModel: "claude-sonnet-5-6", displayName: "Sonnet 5.6" },
+    ]));
+    const instanceId = `claude-fast-models-${supportsFastMode}`;
+    const instance = await ClaudeDriver.create({
+      instanceId, displayName: "Fixture", enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
+      environment: { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), FAKE_CLAUDE_MODELS_FILE: listed },
+    });
+    try {
+      await instance.startupModelRefresh;
+      await instance.refreshModels?.();
+      const fast = (options: ModelCatalog["options"] = []) => options.filter((option) => option.fastMode).map((option) => option.id).sort();
+      expect(fast(instance.models.options)).toEqual([...expected].sort());
+      expect(fast(readStartupModelCache(instanceId)?.options)).toEqual([...expected].sort());
+    } finally {
+      await instance.dispose();
+      await removeTempDir(home);
+    }
+  });
+
+  it.each([
+    ["a subscription", { account: { subscriptionType: "Claude Max" }, fast_mode_state: "on" }, { fastMode: true, fastModeCost: "usage-credits" }],
+    ["an API key", { account: { apiKeySource: "ANTHROPIC_API_KEY" }, fast_mode_state: "on" }, { fastMode: true }],
+    ["a proxy the person says has it", { account: { tokenSource: "ANTHROPIC_AUTH_TOKEN" }, fast_mode_state: "on" }, { fastMode: true }],
+    ["an account it still asks about", { account: { subscriptionType: "Claude Max" }, fast_mode_state: "off", fast_mode_disabled_reason: "pending" }, { fastMode: true, fastModeCost: "usage-credits" }],
+    ["a proxy with only a token", { account: { tokenSource: "ANTHROPIC_AUTH_TOKEN" }, fast_mode_state: "off", fast_mode_disabled_reason: "preference" }, {}],
+  ])("lists fast mode as Claude Code's start answer has it for %s", async (_, answer, expected) => {
+    const home = mkdtempSync(join(tmpdir(), "tako-claude-fast-account-"));
+    const listed = join(home, "models.json");
+    writeFileSync(listed, JSON.stringify([{ value: "fable", resolvedModel: "claude-fable-5-2", displayName: "Fable 5.2", supportsFastMode: true }]));
+    const instance = await ClaudeDriver.create({
+      instanceId: "claude-fast-account", displayName: "Fixture", enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
+      environment: { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), FAKE_CLAUDE_MODELS_FILE: listed, FAKE_CLAUDE_START_ANSWER: JSON.stringify(answer) },
+    });
+    try {
+      await instance.startupModelRefresh;
+      await instance.refreshModels?.();
+      for (const options of [instance.models.options, readStartupModelCache("claude-fast-account")!.options]) {
+        for (const id of ["claude-fable-5-2", "claude-opus-5-5"]) {
+          const { fastMode, fastModeCost } = options.find((option) => option.id === id)!;
+          expect({ ...(fastMode ? { fastMode } : {}), ...(fastModeCost ? { fastModeCost } : {}) }).toEqual(expected);
+        }
+      }
+    } finally {
+      await instance.dispose();
+      await removeTempDir(home);
+    }
+  });
 
   it("starts on the models Claude Code last listed without waiting for it to list them again", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-claude-model-probe-"));
@@ -3652,6 +3709,45 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     } finally {
       delete process.env.FAKE_CLAUDE_CONTROL_LOG;
     }
+  });
+
+  it("switches fast mode on the live process, and off again", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.354" });
+    const dump = join(scratch, "fast-control.json");
+    const controls = join(scratch, "fast-control.ndjson");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    process.env.FAKE_CLAUDE_CONTROL_LOG = controls;
+    try {
+      const pids = new Set<number>();
+      for (const fastMode of [undefined, true, true, false]) {
+        const completed = recorder.events.filter((e) => e.type === "turn.completed").length;
+        await instance.adapter.sendTurn({ threadId: "t-fast-control", text: "hi", fastMode });
+        await recorder.until(() => recorder.events.filter((e) => e.type === "turn.completed").length > completed);
+        pids.add(JSON.parse(readFileSync(dump, "utf8")).pid);
+      }
+      expect(pids.size).toBe(1);
+      const speeds = readFileSync(controls, "utf8").trim().split("\n").map((line) => JSON.parse(line))
+        .filter((frame) => frame.request?.subtype === "apply_flag_settings").map((frame) => frame.request.settings.fastMode);
+      expect(speeds).toEqual([true, null]);
+    } finally {
+      delete process.env.FAKE_CLAUDE_CONTROL_LOG;
+    }
+  });
+
+  it("launches a CLI that cannot change it mid-session in fast mode, and again without it", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.287" });
+    const dump = join(scratch, "fast-launch.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    const seen: Array<{ pid: number; fastMode: unknown }> = [];
+    for (const fastMode of [true, false]) {
+      const completed = recorder.events.filter((e) => e.type === "turn.completed").length;
+      await instance.adapter.sendTurn({ threadId: "t-fast-launch", text: "hi", fastMode });
+      await recorder.until(() => recorder.events.filter((e) => e.type === "turn.completed").length > completed);
+      const launch = JSON.parse(readFileSync(dump, "utf8"));
+      seen.push({ pid: launch.pid, fastMode: launch.settings.fastMode });
+    }
+    expect(seen.map((launch) => launch.fastMode)).toEqual([true, undefined]);
+    expect(seen[0]!.pid).not.toBe(seen[1]!.pid);
   });
 
   it("keeps effort on the command line for a CLI that cannot change it mid-session", async () => {

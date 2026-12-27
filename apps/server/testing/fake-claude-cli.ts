@@ -10,6 +10,10 @@
 //   FAKE_CLAUDE_RATE_LIMIT  JSON rate_limit_info reported in a `rate_limit_event` after init
 //   FAKE_CLAUDE_LIMITED_FILE  path: while it exists, every turn plays usage-limit with the file's JSON rate_limit_info
 //   FAKE_CLAUDE_API_ERROR_FILE  path: while it exists, every turn plays api-error with the file's text
+//   FAKE_CLAUDE_START_ANSWER  JSON fields the `initialize` answer has beside its models (2.1.354: account, fast_mode_state,
+//     fast_mode_disabled_reason)
+//   FAKE_CLAUDE_REFUSE_FAST_MODE  path: while it exists, a turn after apply_flag_settings {fastMode: true} plays what the file says, as
+//     2.1.354 does: "off" (normal speed, said in the result), "credits" (normal speed, said in a notification), else api-error with that text
 //   FAKE_CLAUDE_DOCTOR  JSON array: what `doctor` says of the --settings file, each `<field>: <why>` (2.1.354's lines); "none": it
 //     fails, as a CLI without a readable doctor
 //   FAKE_CLAUDE_MCP_FAILED  comma list of MCP servers init reports as failed (`mcp_servers`)
@@ -378,7 +382,7 @@ const out = (obj: any) => {
   for (const block of obj?.type === "user" && Array.isArray(obj.message?.content) ? obj.message.content : []) {
     if (block?.type === "tool_result") toolResultsSent.push(typeof block.content === "string" ? block.content : JSON.stringify(block.content));
   }
-  const said = spokenBySend(obj);
+  const said = spokenBySend(obj?.type === "result" && fastModeOn ? { ...obj, fast_mode_state: fastModeRefusal() === "off" ? "off" : "on" } : obj);
   process.stdout.write(JSON.stringify(answerModel && said.type === "assistant" && !said.message?.model ? { ...said, message: { ...said.message, model: answerModel } } : said) + "\n");
 };
 const contextGrowth = (() => {
@@ -629,6 +633,11 @@ let lateContinuation = false;
 let lateTurnWaiting = false;
 type FakeModelUsage = { inputTokens: number; outputTokens: number; cacheReadInputTokens: number; cacheCreationInputTokens: number; costUSD: number; contextWindow?: number };
 const costStateFile = process.env.FAKE_CLAUDE_COST_STATE ? join(process.env.FAKE_CLAUDE_COST_STATE, `${sessionId}.json`) : null;
+let fastModeOn = false;
+const fastModeRefusal = (): string | null => {
+  const file = process.env.FAKE_CLAUDE_REFUSE_FAST_MODE;
+  return fastModeOn && file && existsSync(file) ? readFileSync(file, "utf8") : null;
+};
 const runningCost: { total: number; modelUsage: Record<string, FakeModelUsage> } = (() => {
   if (costStateFile && argv.includes("--resume")) {
     try {
@@ -884,7 +893,7 @@ const relayAsk = async (ask: TestAsk): Promise<TestAnswer> => {
   return { behavior: "allow", updatedInput: response.updatedInput, ...(response.updatedPermissions ? { always: true } : {}) };
 };
 
-const modelProbe = argv.join(" ") === '--print --input-format stream-json --output-format stream-json --verbose --strict-mcp-config --settings {"disableAllHooks":true}';
+const modelProbe = argv.join(" ") === '--print --input-format stream-json --output-format stream-json --verbose --strict-mcp-config --settings {"disableAllHooks":true,"fastMode":true}';
 const askSocket = argAfter("--input-format") === "stream-json" && !modelProbe ? (() => {
   const name = `fake-claude-ask-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
   const shared = process.env.FAKE_CLAUDE_DUMP ? dirname(process.env.FAKE_CLAUDE_DUMP) : process.env.FAKE_CLAUDE_DUMP_DIR ?? tmpdir();
@@ -1264,7 +1273,9 @@ const playTurn = (prompt: JsonValue, late = false) => {
     return;
   }
   const apiErrorFile = process.env.FAKE_CLAUDE_API_ERROR_FILE;
-  const filedError = apiErrorFile && existsSync(apiErrorFile) ? readFileSync(apiErrorFile, "utf8") : null;
+  const fastRefusal = fastModeRefusal(), answersAnyway = fastRefusal === "off" || fastRefusal === "credits";
+  if (fastRefusal === "credits") out({ type: "system", subtype: "notification", key: "fast-mode-overage-rejected", text: "Fast mode disabled \u00b7 Out of usage credits", priority: "immediate" });
+  const filedError = apiErrorFile && existsSync(apiErrorFile) ? readFileSync(apiErrorFile, "utf8") : answersAnyway ? null : fastRefusal;
   if (mode === "api-error" || resumedError || filedError !== null) {
     const text = filedError ?? process.env.FAKE_CLAUDE_API_ERROR ??"API Error: 529 Overloaded. This is a server-side issue, usually temporary.";
     out({ type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text }] }, error: process.env.FAKE_CLAUDE_API_ERROR_KIND ?? "unknown", is_api_error_message: true });
@@ -1630,8 +1641,9 @@ process.stdin.on("data", (c) => {
       continue;
     }
     if ((prompt as { type?: unknown } | null)?.type === "control_request") {
-      const request = prompt as { request_id?: unknown; request?: { subtype?: unknown; tool_use_id?: unknown; task_id?: unknown } };
+      const request = prompt as { request_id?: unknown; request?: { subtype?: unknown; tool_use_id?: unknown; task_id?: unknown; settings?: { fastMode?: unknown } } };
       if (process.env.FAKE_CLAUDE_CONTROL_LOG) appendFileSync(process.env.FAKE_CLAUDE_CONTROL_LOG, `${line}\n`);
+      if (request.request?.subtype === "apply_flag_settings") fastModeOn = request.request.settings?.fastMode === true;
       if (request.request?.subtype === "background_tasks") answerBackgroundTasks(request);
       else if (request.request?.subtype === "stop_task") answerStopTask(request);
       else if (request.request?.subtype === "side_question" && process.env.FAKE_CLAUDE_SIDE_QUESTION) answerSideQuestion(request.request_id);
@@ -1642,7 +1654,7 @@ process.stdin.on("data", (c) => {
       else if (request.request?.subtype === "initialize") {
         const file = process.env.FAKE_CLAUDE_MODELS_FILE;
         const models = file ? JSON.parse(readFileSync(file, "utf8")) : [{ value: "default", resolvedModel: "claude-sonnet-5", displayName: "Default (recommended)" }];
-        const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models } } };
+        const answer = { type: "control_response", response: { subtype: "success", request_id: request.request_id, response: { models, ...JSON.parse(process.env.FAKE_CLAUDE_START_ANSWER ?? "{}") } } };
         setTimeout(() => out(answer), Number(process.env.FAKE_CLAUDE_INITIALIZE_MS ?? 0));
       }
       else out({ type: "control_response", response: { subtype: "success", request_id: request.request_id } });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { InstanceInfo } from "@/state/store";
-import { effortLevelsFor, offersReasoning } from "./model-picker-reasoning";
+import { effortLevelsFor } from "./model-picker-reasoning";
 
 const engine = (capabilities: InstanceInfo["capabilities"], options: InstanceInfo["models"]["options"]) =>
   ({ instanceId: "grok", driverKind: "grok", displayName: "Grok (API)", snapshot: { state: "available" }, models: { default: options[0]!.id, options }, capabilities }) as InstanceInfo;
@@ -19,8 +19,5 @@ describe("a bot's thinking level", () => {
     ]);
     expect(effortLevelsFor(grok, "grok-4.7")).toEqual(["low", "medium", "high", "xhigh"]);
     expect(effortLevelsFor(grok, "grok-4-fast")).toBeUndefined();
-    const state = { instances: [grok], modelVariantSessions: {} };
-    expect(offersReasoning(state, grok, { instanceId: "grok", model: "grok-4.7" }, undefined)).toBe(true);
-    expect(offersReasoning(state, grok, { instanceId: "grok", model: "grok-4-fast" }, undefined)).toBe(false);
   });
 });

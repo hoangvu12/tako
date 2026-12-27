@@ -97,7 +97,7 @@ describe("a picker that opens before its engine has listed its models", () => {
     expect(text()).toContain("Loading Claude models");
     expect(text()).not.toContain("No local models found");
     await act(async () => arrive());
-    expect(text()).toContain("Claude Sonnet 5");
+    expect(text()).toContain("Sonnet 5");
     expect(text()).not.toContain("Loading Claude models");
     expect(text()).not.toContain("No local models found");
     expect(text()).not.toContain("Back to Claude models");

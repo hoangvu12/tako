@@ -117,16 +117,19 @@ it.each([
   });
 }, 120_000);
 
-it("gives way to a signed-out engine when the bot's model is on another engine that can run", async () => {
+it("asks a chat's own model on an engine that reads signed out; when that engine refuses, the bot's AI answers that one message and the next asks the chat's own model again", async () => {
   await withEngines(async (fixture) => {
-    const { bot, threadId, thread } = await botWithOwnModel(fixture, { instanceId: SPARE, model: "claude-opus-5" });
+    const { bot, threadId } = await botWithOwnModel(fixture, { instanceId: SPARE, model: "claude-opus-5" });
     await fixture.restart({ spare: "signed-out" });
-    const messages = await sendAndSettle(fixture, bot.id, threadId, "SIGNED_OUT_ELSEWHERE_6M");
-    expect(fixture.prompts(SPARE)).toHaveLength(0);
-    expect(fixture.prompts("claude")).toHaveLength(1);
-    expect(messages.filter(notice)).toHaveLength(1);
-    expect(messages.find(notice).tool.name).toContain("This thread's model (Spare Claude · Claude Opus 5) isn't available");
-    expect((await thread()).followsBotModel).toBe(true);
+    await fixture.control("send", "--bot", bot.id, "--task", threadId, "--text", "SIGNED_OUT_ELSEWHERE_6M");
+    await expect.poll(() => fixture.prompts("claude").length, { timeout: 30_000 }).toBe(1);
+    expect(fixture.prompts(SPARE)).toHaveLength(1);
+    expect((await fixture.control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30")).status).toBe("settled");
+    await fixture.control("send", "--bot", bot.id, "--task", threadId, "--text", "ASKS_ITS_OWN_MODEL_AGAIN_2Q");
+    await expect.poll(() => fixture.prompts(SPARE).length, { timeout: 30_000 }).toBe(2);
+    await fixture.control("wait", "--bot", bot.id, "--task", threadId, "--timeout", "30");
+    const messages = (await fixture.api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
+    expect(messages.filter(notice)).toHaveLength(0);
   });
 }, 120_000);
 

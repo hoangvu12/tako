@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import type { SettingsBotTarget } from "@/lib/open-settings";
-import { BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
+import { BotEditorStore, useStore, type Bot, type ConfigStatus, type ModelSelection } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
@@ -18,7 +18,6 @@ import { MESSENGER_LABELS } from "../../../../packages/shared/messengers";
 import { ModelPicker } from "./ModelPicker";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { DialogPane } from "./ui/GrokDialog";
-import { NewBotEffortRow } from "./AppSettingsRows";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 
 export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
@@ -40,7 +39,6 @@ export function BotDefaultsRows() {
     <SettingsGroup label={t("settings.advanced.bots.defaults")} block="bot-defaults">
       <SettingsRows>
         <NewBotModelRow />
-        <NewBotEffortRow />
       </SettingsRows>
     </SettingsGroup>
   );
@@ -50,6 +48,8 @@ const MODEL_AS_SELECT = cn(
   "[&_[data-tour=model]]:h-7! [&_[data-tour=model]]:max-w-[240px]! [&_[data-tour=model]]:gap-1.5! [&_[data-tour=model]]:ps-3! [&_[data-tour=model]]:pe-2! [&_[data-tour=model]]:tracking-[-0.08px]",
   "[&_[data-tour=model]]:bg-ink/[0.06] [&_[data-tour=model]]:text-ink! [&_[data-tour=model]]:inset-ring-0! [&_[data-tour=model]:hover]:bg-ink/[0.09] [&_[data-tour=model][aria-expanded=true]]:bg-ink/[0.09]",
   "[&_[data-tour=model]>span:first-child]:hidden [&_[data-tour=model]_[data-usage-bars]]:hidden",
+  "[&_[data-model-level]]:-ms-1.5",
+  "max-sm:[&_[data-tour=model]]:max-w-full!",
   "[&_[data-tour=model]>svg:last-child]:ms-0! [&_[data-tour=model]>svg:last-child]:size-2.5! [&_[data-tour=model]>svg:last-child]:text-ink/[0.66]!",
 );
 
@@ -72,16 +72,17 @@ function NewBotModelRow() {
     return () => { live = false; };
   }, [api, attempt]);
   if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : null;
-  const save = (next: ModelSelection) => {
+  const effort = parent.state.config?.newBots?.effort;
+  const save = ({ effort: nextEffort, ...next }: ModelSelection) => {
     const previous = selection;
     setSelection(next);
     setError("");
-    api("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: next }) })
-      .catch(() => { setSelection(previous); setError(t("settings.newBotModel.error")); });
+    api<ConfigStatus>("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: next, ...(nextEffort !== effort ? { newBots: { effort: nextEffort ?? null } } : {}) }) })
+      .then((config) => parent.dispatch({ type: "configStatus", config }), () => { setSelection(previous); setError(t("settings.newBotModel.error")); });
   };
   const bot: Bot = {
     id: DEFAULTS_ID, threadId: DEFAULTS_ID, name: "", title: "", description: "", soul: "",
-    color: "green", notifications: true, unread: false, messages: [], modelSelection: selection,
+    color: "green", notifications: true, unread: false, messages: [], modelSelection: effort ? { ...selection, effort } : selection,
   };
   const scoped: ReturnType<typeof useStore> = {
     ...parent,
@@ -96,7 +97,7 @@ function NewBotModelRow() {
     <>
       <BotEditorStore value={scoped}>
         <div className={cn(rowCls, MODEL_AS_SELECT)}>
-          <ModelPicker bot={bot} threadId={bot.threadId} contained label={<RowText title={t("settings.newBotModel.title")} />} />
+          <ModelPicker bot={bot} threadId={bot.threadId} contained forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
       {error && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{error}</p>}

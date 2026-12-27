@@ -16,11 +16,23 @@ export function refusesModel(message: string | null | undefined, model: string):
   return [model, model.split("::").at(-1), model.split("/").at(-1)].some((name) => name && message.includes(name));
 }
 
+// Claude Code 2.1.354 and codex-cli 0.179.0 pass on the provider's own words for a refused speed, with no code of its own.
+const REQUEST_REFUSED = /\b(?:400|403|404)\b|invalid_request_error|permission_error|fast mode|service[_ ]tier|not supported|unsupported|not available|not enabled/i;
+
+export const CONTINUE_AT_NORMAL_SPEED = "[Tako app: your previous turn here was cut off because the AI service stopped answering in fast mode. It runs at normal speed now. " +
+  "Pick up exactly where you left off and finish the request; do not redo anything already done or tell the person again what you already told them. This adds no approval for anything else.]";
+
 export interface QuickRoute {
   model: string;
-  own: { model: string; effort?: EffortLevel; variant?: string };
+  own: { model: string; effort?: EffortLevel; variant?: string; fastMode?: boolean };
   /** The conversation stops saying the quick model answered. */
   onFallback: () => void;
+}
+
+export function showsWorkDone(event: RuntimeEvent): boolean {
+  if (event.synthetic) return false;
+  return event.type === "content.delta" || event.type === "item.started" || event.type === "item.updated" ||
+    event.type === "item.completed" || event.type === "request.opened";
 }
 
 type Engine = { instanceId: string; adapter: Pick<ProviderAdapter, "sendTurn" | "interruptTurn"> };
@@ -45,21 +57,26 @@ export function retriedTurnEvent(turn: RetriedTurn, event: RuntimeEvent): Runtim
 interface Armed extends RetriedTurn {
   engine: Engine;
   input: SendTurnInput;
-  quick: QuickRoute;
-  phase: "quick" | "refused" | "retrying";
-  /** The refusal and the rest of the quick turn, published only if no retry runs. */
+  quick?: QuickRoute;
+  phase: "first" | "refused" | "retrying";
+  showedWork: boolean;
+  session: unknown;
+  /** The refusal and the rest of the first turn, published only if no retry runs. */
   held: RuntimeEvent[];
 }
 
-export interface QuickModelFallbackDeps {
+export interface TurnFallbackDeps {
   file: string;
+  fastModeFile: string;
+  fastModeChanged: () => void;
   publish: (event: RuntimeEvent) => void;
   /** The person stopped this thread's request. */
   stopped: (threadId: string) => boolean;
   now?: () => number;
 }
 
-const REFUSED_FOR_MS = 24 * 60 * 60_000;
+const QUICK_REFUSED_FOR_MS = 24 * 60 * 60_000;
+const FAST_MODE_REFUSED_FOR_MS = 60 * 60_000;
 
 type RefusedAt = Map<string, Map<string, number>>;
 
@@ -74,36 +91,69 @@ function load(file: string): RefusedAt {
   }
 }
 
-export class QuickModelFallback {
-  private readonly armed = new Map<string, Armed>();
-  private readonly refusedModels: RefusedAt;
-  private readonly deps: QuickModelFallbackDeps;
+class RefusedModels {
+  private readonly file: string;
+  private readonly keptMs: number;
+  private readonly now: () => number;
+  private readonly at: RefusedAt;
 
-  constructor(deps: QuickModelFallbackDeps) {
+  constructor(file: string, keptMs: number, now: () => number) {
+    this.file = file;
+    this.keptMs = keptMs;
+    this.now = now;
+    this.at = load(file);
+  }
+
+  on(instanceId: string): ReadonlySet<string> {
+    const now = this.now();
+    return new Set([...this.at.get(instanceId) ?? []].filter(([, at]) => now - at < this.keptMs).map(([model]) => model));
+  }
+
+  add(instanceId: string, model: string): void {
+    if (this.on(instanceId).has(model)) return;
+    const models = this.at.get(instanceId) ?? new Map<string, number>();
+    models.set(model, this.now());
+    this.at.set(instanceId, models);
+    try {
+      writeFileAtomic(this.file, JSON.stringify(Object.fromEntries([...this.at].map(([id, refused]) => [id, Object.fromEntries(refused)]))), { mode: 0o600 });
+    } catch (error) {
+      console.warn(`refused models not saved in ${this.file}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+export class TurnFallback {
+  private readonly armed = new Map<string, Armed>();
+  private readonly quickRefused: RefusedModels;
+  private readonly fastModeRefused: RefusedModels;
+  private readonly deps: TurnFallbackDeps;
+
+  constructor(deps: TurnFallbackDeps) {
     this.deps = deps;
-    this.refusedModels = load(deps.file);
+    const now = deps.now ?? Date.now;
+    this.quickRefused = new RefusedModels(deps.file, QUICK_REFUSED_FOR_MS, now);
+    this.fastModeRefused = new RefusedModels(deps.fastModeFile, FAST_MODE_REFUSED_FOR_MS, now);
   }
 
   /** Quick models this engine instance refused in the last day. */
   refused(instanceId: string): ReadonlySet<string> {
-    const now = this.now();
-    return new Set([...this.refusedModels.get(instanceId) ?? []].filter(([, at]) => now - at < REFUSED_FOR_MS).map(([model]) => model));
+    return this.quickRefused.on(instanceId);
   }
 
-  private now(): number {
-    return (this.deps.now ?? Date.now)();
+  withoutFastMode(instanceId: string): ReadonlySet<string> {
+    return this.fastModeRefused.on(instanceId);
   }
 
   /** The quick model the thread's turn ran on, until that turn settles or runs again on the bot's own model. */
   routedModel(threadId: string): string | undefined {
     const armed = this.armed.get(threadId);
-    return armed && armed.phase !== "retrying" ? armed.quick.model : undefined;
+    return armed && armed.phase !== "retrying" ? armed.quick?.model : undefined;
   }
 
   sendTurn(engine: Engine, input: SendTurnInput, quick?: QuickRoute): Promise<TurnStartResult> {
     this.armed.delete(input.threadId);
-    if (!quick) return engine.adapter.sendTurn(input);
-    const armed: Armed = { engine, input, quick, phase: "quick", held: [] };
+    if (!quick && !input.fastMode) return engine.adapter.sendTurn(input);
+    const armed: Armed = { engine, input, ...(quick ? { quick } : {}), phase: "first", showedWork: false, session: input.resumeCursor, held: [] };
     this.armed.set(input.threadId, armed);
     return engine.adapter.sendTurn(input).then((sent) => {
       armed.turnId ??= sent.turnId;
@@ -118,11 +168,13 @@ export class QuickModelFallback {
   take(event: RuntimeEvent): boolean {
     const armed = this.armed.get(event.threadId);
     if (!armed || !event.turnId) return false;
-    if (armed.phase === "quick") {
+    if (armed.phase === "first") {
       if (!armed.turnId && event.type === "turn.started") armed.turnId = event.turnId;
       if (event.turnId !== armed.turnId) return false;
-      const refused = (event.type === "runtime.error" && refusesModel(event.message, armed.quick.model)) ||
-        (event.type === "turn.completed" && !event.ok && refusesModel(event.stopReason, armed.quick.model));
+      if (showsWorkDone(event)) armed.showedWork = true;
+      if (event.type === "session.started") armed.session = event.sessionId;
+      const words = event.type === "runtime.error" ? event.message : event.type === "turn.completed" && !event.ok ? event.stopReason : undefined;
+      const refused = armed.quick ? refusesModel(words, armed.quick.model) : REQUEST_REFUSED.test(words ?? "");
       if (refused) armed.phase = "refused";
       else if (event.type === "turn.completed") {
         this.settle(armed, event);
@@ -146,6 +198,11 @@ export class QuickModelFallback {
 
   /** Published before the turn is forgotten: the conversation reads routedModel() while it settles. */
   private settle(armed: Armed, completed: RuntimeEvent): void {
+    if (!armed.quick && completed.type === "turn.completed" && completed.ok && (armed.phase === "retrying" || completed.fastModeUnavailable)) {
+      this.fastModeRefused.add(armed.engine.instanceId, armed.input.model!);
+      this.deps.fastModeChanged();
+      completed = { ...completed, fastModeUnavailable: true };
+    }
     this.deps.publish(completed);
     if (this.armed.get(armed.input.threadId) === armed) this.armed.delete(armed.input.threadId);
   }
@@ -160,37 +217,40 @@ export class QuickModelFallback {
   private retry(armed: Armed, interrupted: boolean): void {
     const { threadId } = armed.input;
     if (interrupted || this.deps.stopped(threadId)) return this.giveUp(armed);
-    this.remember(armed.engine.instanceId, armed.quick.model);
-    console.warn(`quick model ${armed.quick.model} refused on ${armed.engine.instanceId}: ${threadId} runs again on ${armed.quick.own.model}`);
     armed.phase = "retrying";
-    try {
-      armed.quick.onFallback();
-    } catch (error) {
-      console.warn(`quick model note left on ${threadId}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const { model, effort, variant } = armed.quick.own;
+    const input = armed.quick ? this.onOwnModel(armed, armed.quick) : this.atNormalSpeed(armed);
     // After the adapter that emitted the refusal has finished settling the quick turn.
     setImmediate(() => {
       if (this.armed.get(threadId) !== armed) return;
-      armed.engine.adapter.sendTurn({ ...armed.input, model, effort, variant }).then((sent) => {
+      armed.engine.adapter.sendTurn(input).then((sent) => {
         armed.retryTurnId ??= sent.turnId;
         if (this.deps.stopped(threadId)) void armed.engine.adapter.interruptTurn(threadId).catch(() => {});
       }, (error: unknown) => {
-        console.warn(`quick model retry on ${threadId} did not start: ${error instanceof Error ? error.message : String(error)}`);
+        console.warn(`second run on ${threadId} did not start: ${error instanceof Error ? error.message : String(error)}`);
         if (this.armed.get(threadId) === armed) this.giveUp(armed);
       });
     });
   }
 
-  remember(instanceId: string, model: string): void {
-    if (this.refused(instanceId).has(model)) return;
-    const models = this.refusedModels.get(instanceId) ?? new Map<string, number>();
-    models.set(model, this.now());
-    this.refusedModels.set(instanceId, models);
+  private onOwnModel({ engine, input }: Armed, quick: QuickRoute): SendTurnInput {
+    this.remember(engine.instanceId, quick.model);
+    console.warn(`quick model ${quick.model} refused on ${engine.instanceId}: ${input.threadId} runs again on ${quick.own.model}`);
     try {
-      writeFileAtomic(this.deps.file, JSON.stringify(Object.fromEntries([...this.refusedModels].map(([id, refused]) => [id, Object.fromEntries(refused)]))), { mode: 0o600 });
+      quick.onFallback();
     } catch (error) {
-      console.warn(`refused quick models not saved: ${error instanceof Error ? error.message : String(error)}`);
+      console.warn(`quick model note left on ${input.threadId}: ${error instanceof Error ? error.message : String(error)}`);
     }
+    const { model, effort, variant, fastMode } = quick.own;
+    return { ...input, model, effort, variant, fastMode };
+  }
+
+  private atNormalSpeed({ engine, input, showedWork, session }: Armed): SendTurnInput {
+    console.warn(`fast mode refused for ${input.model} on ${engine.instanceId}: ${input.threadId} ${showedWork ? "carries on" : "runs again"} at normal speed`);
+    return { ...input, fastMode: false,
+      ...(showedWork ? { text: CONTINUE_AT_NORMAL_SPEED, images: [], resumeCursor: session, sessionReset: false, recoveryText: undefined } : {}) };
+  }
+
+  remember(instanceId: string, model: string): void {
+    this.quickRefused.add(instanceId, model);
   }
 }

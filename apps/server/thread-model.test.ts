@@ -154,15 +154,12 @@ describe("threadModelFallback", () => {
     expect(threadModelFallback({ ...spare, variant: "low" }, sonnet, engines({}))).toBeNull();
   });
 
-  it("gives way to a signed-out engine only when the bot's model is on another engine that can run", () => {
+  it("runs a model on an engine that reads signed out as picked, whatever the bot's model is on", () => {
     const signedOut = engine("spare", { snapshot: snapshot({ authenticated: false }) });
-    expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut }))).toBe("signed-out");
+    expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut }))).toBeNull();
     const claudeOut = engine("claude", { snapshot: snapshot({ authenticated: false }) });
     expect(threadModelFallback(opus, sonnet, engines({ claude: claudeOut }))).toBeNull();
     expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut, claude: claudeOut }))).toBeNull();
-    expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut, claude: undefined }))).toBeNull();
-    expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut, claude: engine("claude", { enabled: false }) }))).toBeNull();
-    expect(threadModelFallback(spare, sonnet, engines({ spare: { ...signedOut, access: "custom" } }))).toBeNull();
   });
 
   it("never gives way to the same model", () => {

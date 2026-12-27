@@ -9,7 +9,7 @@ import type { InstanceConfigMap } from "../contracts.ts";
 import { PROVIDER_FAILURE_HOLD_MS } from "../drivers/provider-failover.ts";
 import { LimitResetClock, UNNAMED_LIMIT_MS } from "../limit-resets.ts";
 import { automaticBackups } from "../automatic-recovery.ts";
-import { MODEL_HOLD_MS, SIGNED_OUT_RECHECK_MS, createLimitTakeover, signedOutStop, type LimitTakeoverDeps, type TakeoverEngine } from "./limit-takeover.ts";
+import { MODEL_HOLD_MS, createLimitTakeover, signedOutStop, type LimitTakeoverDeps, type TakeoverEngine } from "./limit-takeover.ts";
 
 const NOW = Date.parse("2026-10-27T10:00:00Z");
 const HOUR = 3_600_000;
@@ -338,10 +338,12 @@ describe("an AI that is signed out", () => {
     instance.noteRuntimeEvent("kai", CLAUDE_ON, event("turn.completed", { ok: false, stopReason: "auth_required" }));
   };
 
-  it("sends new turns to a backup the person chose, says it once with the way to sign in, and goes back once signed in", () => {
-    const { instance, told, record } = takeover({ chosen: () => [on("codex", "gpt-6")], where: "on the Cloud" });
+  it("is asked again by every new turn, gives the refused turn a backup the person chose, and says the way to sign in once", () => {
+    const read: string[] = [];
+    const { instance, told, record } = takeover({ chosen: () => [on("codex", "gpt-6")], where: "on the Cloud", signedOutNoticed: (id) => { read.push(id); } });
     signedOut(instance);
-    expect(instance.heldAtStart(KAI, CLAUDE_ON)).toEqual({ scope: "signed-out" });
+    expect(read, "its status is read again").toEqual(["claude"]);
+    expect(instance.heldAtStart(KAI, CLAUDE_ON), "the next turn asks Claude itself").toBeNull();
     expect(instance.backups("kai", CLAUDE_ON, "signed-out")).toEqual([on("codex", "gpt-6")]);
     expect(instance.tell(KAI, CLAUDE_ON, { scope: "signed-out" })).toBe("Claude is signed out on the Cloud. Sign in again in Settings → Models to keep using it.");
     expect(instance.tell(KAI, CLAUDE_ON, { scope: "signed-out", backup: on("codex", "gpt-6") }), "once, not once a turn").toBeNull();
@@ -352,8 +354,6 @@ describe("an AI that is signed out", () => {
     expect(record.mock.calls.at(-1)![0]).toMatchObject({ threadId: "t2", why: "signed-out", resetsAt: null });
 
     instance.signedIn("claude");
-    expect(instance.heldAtStart(KAI, CLAUDE_ON)).toBeNull();
-    expect(instance.stillSignedOut("claude")).toBe(false);
     signedOut(instance);
     expect(instance.carriedOn(KAI, "t3", CLAUDE_ON, on("codex", "gpt-6"), { scope: "signed-out" }), "a new sign-out is told again").toEqual([
       { name: "recovery: Claude is signed out, so Codex took over.", ok: true, event: expect.objectContaining({ state: "switched", name: "Codex" }) },
@@ -368,38 +368,24 @@ describe("an AI that is signed out", () => {
     expect(instance.heldAtStart(KAI, CLAUDE_ON)).toBeNull();
   });
 
-  it("lets another sign-in to the same AI stand in when the person chose it, never a signed-out one", () => {
+  it("lets another sign-in to the same AI stand in when the person chose it", () => {
     const work = engine("claude-work", "claudeAgent", ["claude-opus-5-5"]);
     const { instance } = takeover({ engines: () => [CLAUDE, work, CODEX], chosen: () => [on("claude-work", "claude-opus-5-5"), on("codex", "gpt-6")] });
     signedOut(instance);
     expect(instance.backups("kai", CLAUDE_ON, "signed-out")).toEqual([on("claude-work", "claude-opus-5-5"), on("codex", "gpt-6")]);
-    expect(instance.backups("kai", on("codex", "gpt-6")), "and no limit's backup is an AI known to be signed out").not.toContainEqual(on("claude", "claude-opus-5-5"));
   });
 
-  it("is tried again by a new turn an hour on, unless its status still says signed out; a turn that works ends it", () => {
-    let status = false;
-    const { instance, now } = takeover({ chosen: () => [on("codex", "gpt-6")], signedOutNow: () => status });
-    signedOut(instance);
-    now.at = NOW + SIGNED_OUT_RECHECK_MS + 1;
-    expect(instance.heldAtStart(KAI, CLAUDE_ON)).toBeNull();
-    expect(instance.stillSignedOut("claude"), "a conversation that moved still waits for it").toBe(true);
-    status = true;
-    expect(instance.heldAtStart(KAI, CLAUDE_ON)).toEqual({ scope: "signed-out" });
-    instance.noteRuntimeEvent("rosa", CLAUDE_ON, event("turn.started"));
-    instance.noteRuntimeEvent("rosa", CLAUDE_ON, event("turn.completed", { ok: true }));
-    expect(instance.stillSignedOut("claude")).toBe(false);
-  });
-
-  it("remembers a sign-out through a restart", () => {
+  it("keeps no sign-out through a restart: the next turn asks the AI itself", () => {
     const dir = freshDir();
     signedOut(takeover({}, dir).instance);
-    expect(takeover({ chosen: () => [on("codex", "gpt-6")] }, dir).instance.heldAtStart(KAI, CLAUDE_ON)).toEqual({ scope: "signed-out" });
+    expect(takeover({ chosen: () => [on("codex", "gpt-6")] }, dir).instance.heldAtStart(KAI, CLAUDE_ON)).toBeNull();
   });
 
   it("an account out of credit is no sign-out, even when its AI stops the turn as one", () => {
-    const { instance } = takeover({ chosen: () => [on("codex", "gpt-6")] });
+    const read: string[] = [];
+    const { instance } = takeover({ chosen: () => [on("codex", "gpt-6")], signedOutNoticed: (id) => { read.push(id); } });
     signedOut(instance, "Your Grok account is out of credits. Add credits with Grok, then run it again.");
-    expect(instance.stillSignedOut("claude")).toBe(false);
+    expect(read).toEqual([]);
     expect(signedOutStop("auth_required", "Grok is not signed in to your grok.com account")).toBe(true);
     expect(signedOutStop("auth_required", undefined)).toBe(true);
     expect(signedOutStop("auth_required", "Your xAI subscription is inactive")).toBe(false);
@@ -426,7 +412,8 @@ it("sends a signed-out AI's turns only to the backups a turn its AI never starte
   expect(instance.heldAtStart(KAI, on("claude", "claude-opus-5-5"))).toBeNull();
   expect(instance.backups("kai", on("codex", "gpt-6")), "a usage limit's backups stay its own").toEqual([on("opencode", "go-default")]);
   startup = [on("codex", "gpt-6")];
-  expect(instance.heldAtStart(KAI, on("claude", "claude-opus-5-5"))).toEqual({ scope: "signed-out" });
+  expect(instance.backups("kai", on("claude", "claude-opus-5-5"), "signed-out")).toEqual([on("codex", "gpt-6")]);
+  expect(instance.heldAtStart(KAI, on("claude", "claude-opus-5-5")), "and the next turn still asks Claude itself").toBeNull();
 });
 
 describe("a model whose provider failed a turn before it did anything", () => {
@@ -475,24 +462,21 @@ describe("a turn that began before another turn was refused", () => {
   const OPUS = on("claude", "claude-opus-5-5");
   const event = (threadId: string, type: string, body: object = {}) => ({ eventId: "e", provider: "claudeAgent", createdAt: new Date(NOW).toISOString(), threadId, type, ...body }) as RuntimeEvent;
 
-  it("ends no hold on its model or sign-in when it works, and one that began later does", () => {
+  it("ends no hold on its model when it works, and one that began later does", () => {
     const { instance, now } = takeover({ chosen: () => [OPUS, on("codex", "gpt-6")] });
     const finishes = (threadId: string) => instance.noteRuntimeEvent("kai", OPUS, event(threadId, "turn.completed", { ok: true }));
     instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.started"));
     instance.noteRuntimeEvent("kai", OPUS, event("longer", "turn.started"));
     now.at += 60_000;
     instance.noteRuntimeEvent("rosa", OPUS, event("t2", "runtime.error", { message: "limit", limit: "model", limitResetsAt: NOW + 2 * HOUR }));
-    instance.noteSignedOut("claude");
     instance.holdProvider(OPUS);
     now.at += 60_000;
     finishes("long");
     expect(instance.modelHeld(OPUS)).not.toBeNull();
-    expect(instance.stillSignedOut("claude")).toBe(true);
 
     instance.noteRuntimeEvent("kai", OPUS, event("later", "turn.started"));
     finishes("later");
     expect(instance.modelHeld(OPUS)).toBeNull();
-    expect(instance.stillSignedOut("claude")).toBe(false);
     expect(instance.backups("kai", on("codex", "gpt-6"))).toEqual([OPUS]);
 
     now.at += 60_000;
@@ -505,10 +489,8 @@ describe("a turn that began before another turn was refused", () => {
     const { instance } = takeover({ chosen: () => [OPUS] });
     if (seenStarting) instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.started"));
     instance.noteRuntimeEvent("rosa", OPUS, event("t2", "runtime.error", { message: "limit", limit: "model", limitResetsAt: NOW + 2 * HOUR }));
-    instance.noteSignedOut("claude");
     instance.noteRuntimeEvent("kai", OPUS, event("long", "turn.completed", { ok: true }));
     expect(instance.modelHeld(OPUS)).not.toBeNull();
-    expect(instance.stillSignedOut("claude")).toBe(true);
   });
 });
 

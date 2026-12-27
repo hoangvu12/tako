@@ -2,8 +2,10 @@ import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
 import { botEngine, signedOutWithoutBackup } from "@/lib/failed-turn";
+import { trailingRows } from "@/lib/failed-reply";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { freeFallback } from "../../../../packages/shared/ai-ranking";
+import { rowFailureKind } from "../../../../packages/shared/failure-plan";
 import { engineReady } from "./EngineLibrary";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { NOTICE_LINE } from "./ChatErrorBanner";
@@ -23,7 +25,8 @@ export function ComposerSignInNotice({ bot }: { bot: Bot }) {
   const { capabilities } = useDesktopCapabilities();
   const device = useOtherDevice();
   const [connecting, setConnecting] = useState(false);
-  const engine = signedOutWithoutBackup(bot, state.instances, state.config?.automaticRecovery);
+  const refused = trailingRows(bot.messages).failures.some((message) => message.tool !== undefined && rowFailureKind(message.tool) === "signed_out");
+  const engine = refused ? signedOutWithoutBackup(bot, state.instances, state.config?.automaticRecovery) : undefined;
   const backup = !engine && bot.messages.some((message) => message.role === "user") ? freeBackupAnswering(bot, state.instances) : undefined;
   if (backup) {
     return (

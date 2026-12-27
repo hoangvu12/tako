@@ -82,7 +82,7 @@ export const SETTINGS_SPOTS = {
   "your-ai": spot("engines", "settings.simple.ai.yours"),
   "connect-ai": spot("engines", "onboarding.meet.connectAi"),
   "new-bot-model": spot("engines", "settings.newBotModel.title"),
-  "new-bot-effort": spot("engines", "settings.newBotEffort.title"),
+  "new-bot-effort": spot("engines", "settings.newBotModel.title"),
   "usage-display": spot("usage", "settings.usage.display.title"),
   "usage-breakdown": spot("usage", "settings.usage.breakdown"),
   attachments: spot("storage", "settings.attachments.title"),

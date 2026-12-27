@@ -1,29 +1,49 @@
-import type { ModelSelection } from "../../packages/shared/wire.ts";
+import { isEffortLevel, type BackupAi, type ModelSelection } from "../../packages/shared/wire.ts";
+import { isModelVariant, type ProviderAdapter } from "./contracts.ts";
 
-export type Backup = Pick<ModelSelection, "instanceId" | "model">;
+type OwnModel = Pick<ModelSelection, "instanceId" | "model">;
 
 /** As many backups as one bot, conversation or routine keeps. */
 export const MAX_BACKUPS = 5;
 
-const LIST_ERROR = "fallback must be a list of up to five { instanceId, model } entries";
+const LIST_ERROR = "fallback must be a list of up to five { instanceId, model } entries, each with an effort or a variant of its own if wanted";
 
 /** One AI as asked for: an engine id and a model, trimmed; null when it is not one. */
-export function cleanPick(value: unknown): Backup | null {
+export function cleanPick(value: unknown): OwnModel | null {
   const row = value && typeof value === "object" ? (value as { instanceId?: unknown; model?: unknown }) : null;
   if (!row || typeof row.instanceId !== "string" || !/^[\w.-]+$/.test(row.instanceId) || typeof row.model !== "string"
     || !row.model.trim() || row.model.length > 500) return null;
   return { instanceId: row.instanceId, model: row.model.trim() };
 }
 
-/** A backup list as asked for, in order and without repeats; `available` refuses an engine that is not here. */
-export function parseBackups(value: unknown, available: (instanceId: string) => boolean = () => true):
-  { ok: true; backups: Backup[] } | { ok: false; error: string } {
+function cleanBackup(value: unknown): BackupAi | null {
+  const pick = cleanPick(value);
+  if (!pick) return null;
+  const { effort, variant } = value as { effort?: unknown; variant?: unknown };
+  if (effort !== undefined && (variant !== undefined || !isEffortLevel(effort))) return null;
+  if (variant !== undefined && !isModelVariant(variant)) return null;
+  return { ...pick, ...(effort === undefined ? {} : { effort }), ...(variant === undefined ? {} : { variant }) };
+}
+
+export function withOfferedLevel(backup: BackupAi, engine: Pick<ProviderAdapter["capabilities"], "effortLevels" | "modelVariants"> | undefined): BackupAi {
+  const { instanceId, model, effort, variant } = backup;
+  return {
+    instanceId, model,
+    ...(effort && engine?.effortLevels?.includes(effort) ? { effort } : {}),
+    ...(variant && engine?.modelVariants ? { variant } : {}),
+  };
+}
+
+/** A backup list as asked for, in order and without repeats. */
+export function parseBackups(value: unknown, refusal: (backup: BackupAi) => string | undefined = () => undefined):
+  { ok: true; backups: BackupAi[] } | { ok: false; error: string } {
   if (!Array.isArray(value) || value.length > MAX_BACKUPS) return { ok: false, error: LIST_ERROR };
-  const backups: Backup[] = [];
+  const backups: BackupAi[] = [];
   for (const entry of value) {
-    const pick = cleanPick(entry);
+    const pick = cleanBackup(entry);
     if (!pick) return { ok: false, error: LIST_ERROR };
-    if (!available(pick.instanceId)) return { ok: false, error: `fallback engine "${pick.instanceId}" is not available` };
+    const refused = refusal(pick);
+    if (refused) return { ok: false, error: refused };
     if (!backups.some((seen) => seen.instanceId === pick.instanceId && seen.model === pick.model)) backups.push(pick);
   }
   return { ok: true, backups };
@@ -32,15 +52,15 @@ export function parseBackups(value: unknown, available: (instanceId: string) => 
 /** What a conversation or a routine set for itself; absent fields follow whoever it belongs to. */
 export interface OwnModels {
   /** Its own AI; absent: its bot's, or the conversation's own when a routine run continues one. */
-  modelSelection?: Backup;
+  modelSelection?: OwnModel;
   /** Its own backups, in order; absent: its bot's, empty: No backup. */
-  fallback?: Backup[];
+  fallback?: BackupAi[];
 }
 
 /** OwnModels as a request changes it: null goes back to following. */
 export interface OwnModelsInput {
-  modelSelection?: Backup | null;
-  fallback?: Backup[] | null;
+  modelSelection?: OwnModel | null;
+  fallback?: BackupAi[] | null;
 }
 
 /** A routine update's own AI and backups: what the patch names, else what the routine had. */
@@ -57,7 +77,7 @@ export function dropOwnModels(saved: OwnModels, clean: OwnModels): void {
   if (!clean.fallback) delete saved.fallback;
 }
 
-type ModelHolder = { modelSelection: ModelSelection; fallback?: Backup[] };
+type ModelHolder = { modelSelection: ModelSelection; fallback?: BackupAi[] };
 
 /** A bot's conversation as its turns see it, a routine run working in a conversation, and the routine it runs. */
 export interface TurnModelsDeps<T extends ModelHolder> {
@@ -84,8 +104,8 @@ export function createTurnModels<T extends ModelHolder>(deps: TurnModelsDeps<T>)
 }
 
 /** The conversations whose own backups name a retired engine, each with the list it keeps (none: follow the bot). */
-export function backupsWithout(tasks: ReadonlyArray<{ threadId: string; fallback?: Backup[] }>, retired: (backup: Backup) => boolean): Array<[string, Backup[] | undefined]> {
-  return tasks.flatMap((task): Array<[string, Backup[] | undefined]> => {
+export function backupsWithout(tasks: ReadonlyArray<{ threadId: string; fallback?: BackupAi[] }>, retired: (backup: BackupAi) => boolean): Array<[string, BackupAi[] | undefined]> {
+  return tasks.flatMap((task): Array<[string, BackupAi[] | undefined]> => {
     const had = task.fallback ?? [];
     const kept = had.filter((candidate) => !retired(candidate));
     return kept.length < had.length ? [[task.threadId, kept.length ? kept : undefined]] : [];
@@ -100,7 +120,7 @@ export function ownModelsOf(routine: OwnModels | undefined): OwnModels | null {
 
 /** `bot` as one conversation or routine run sees it: its own model while that engine is here (`available`), and its own
  * backups, an empty list included. */
-export function withOwnModels<T extends { modelSelection: ModelSelection; fallback?: Backup[] }>(
+export function withOwnModels<T extends { modelSelection: ModelSelection; fallback?: BackupAi[] }>(
   bot: T, own: OwnModels | null | undefined, available: (instanceId: string) => boolean,
 ): T {
   if (!own) return bot;

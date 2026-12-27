@@ -24,6 +24,14 @@ export function codexSignInIdentity(stored: string | null): string | null {
   } catch { return null; }
 }
 
+export function isChatGptLogin(stored: string | null): boolean {
+  if (stored === null) return false;
+  try {
+    const auth = JSON.parse(stored) as { auth_mode?: unknown; tokens?: unknown };
+    return typeof auth.auth_mode === "string" ? /chatgpt/i.test(auth.auth_mode) : Boolean(auth.tokens);
+  } catch { return false; }
+}
+
 const readable = (stored: string | null): boolean => {
   if (stored === null) return false;
   try { JSON.parse(stored); return true; } catch { return false; }
