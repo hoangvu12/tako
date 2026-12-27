@@ -36,6 +36,7 @@ beforeEach(() => {
   forgetAnswers();
   answers = {
     "GET /api/devices": { devices: [] },
+    "GET /api/waits": { waits: [] },
     "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } },
   };
   asked = [];

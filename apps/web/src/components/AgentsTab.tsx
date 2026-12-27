@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { stillRunning, type WorkNode } from "@/lib/started-work";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { formatElapsed } from "@/lib/working-time";
-import { stopBotJob } from "@/state/bot-work-actions";
+import { stopBotJob } from "@/state/server-data/bot-work";
 import { useStore, type Task } from "@/state/store";
 import { FoldTree, type TreeBranch } from "./FoldTree";
 import { useOpenHelper } from "./right-side/use-open-helper";

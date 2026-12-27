@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { closedJobs, jobsIn, jobsOf, loadTrackedTasks, OPEN_GROUPS, useTrackedTasks, type Job } from "@/lib/tracked-tasks";
+import { closedJobs, jobsIn, jobsOf, OPEN_GROUPS, type Job } from "@/lib/tracked-tasks";
+import { useTrackedTasks } from "@/state/server-data/tracked-tasks";
 import { useStore } from "@/state/store";
 import { ChevronRight } from "../../icons";
 import { buttonCls, NoteRow } from "../bot-panel/rows";
@@ -54,14 +55,15 @@ function ClosedGroup({ jobs, now }: { jobs: readonly Job[]; now: number }) {
 
 export function TasksTab(): ReactNode {
   const { state } = useStore();
-  const { tasks, missing, failed } = useTrackedTasks();
+  const { value, failed, askAgain } = useTrackedTasks();
   const now = useRelativeNow();
-  if (!tasks) return failed && (
+  if (!value) return failed && (
     <div className="m-auto flex flex-col items-center gap-2 px-6">
       <NoteRow tone="danger">{t("tasks.loadFailed")}</NoteRow>
-      <button type="button" onClick={() => void loadTrackedTasks()} className={buttonCls}>{t("chat.retry")}</button>
+      <button type="button" onClick={() => void askAgain()} className={buttonCls}>{t("chat.retry")}</button>
     </div>
   );
+  const { tasks, missing } = value;
   const jobs = jobsOf(state.bots, tasks);
   if (!jobs.length && !missing.length) return <Gone>{t("tasks.empty")}</Gone>;
   return (

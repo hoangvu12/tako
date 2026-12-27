@@ -5,11 +5,12 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type Bot } from "@/state/store";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { RoutinesSheet } from "./RoutinesSheet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); forgetAnswers(); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 const bot = (id: string, name: string): Bot => ({ id, threadId: `thread-${id}`, name, title: "", description: "", color: "green",
   modelSelection: { instanceId: "fake", model: "fake" }, notifications: true, unread: false, messages: [] });

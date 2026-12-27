@@ -1,13 +1,10 @@
-import { useSyncExternalStore } from "react";
-
-import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import type { DeviceName } from "../../../../packages/shared/device-link";
 import type { BotWaitView } from "../../../../packages/shared/waits";
 import { nextWhen } from "./automations";
 import { t } from "./i18n";
-import { listenLiveFrames } from "./live-events";
 import { upperFirst } from "./lower-first";
 import type { RoutineRun } from "./routines";
-import { api } from "@/state/store";
+import { cancelRunAgain, useCancelWait, useOpenWaits } from "@/state/server-data/open-waits";
 
 /** Something a bot set to happen later on its own, beside its routines: a wait it set (wait_until), or one more run of a
  * routine it asked for (trigger action=again). */
@@ -15,41 +12,6 @@ export type FollowUp =
   | { kind: "wait"; id: string; botId: string; name: string; at?: number; until: number; wait: BotWaitView }
   | { kind: "again"; id: string; botId: string; name: string; at: number; routineId: string };
 export type WaitFollowUp = Extract<FollowUp, { kind: "wait" }>;
-
-interface OpenWaits { waits: readonly BotWaitView[]; missing: readonly DeviceName[]; failed: boolean; loaded: boolean }
-let open: OpenWaits = { waits: [], missing: [], failed: false, loaded: false };
-let loading: Promise<void> | null = null;
-let again = false;
-const listeners = new Set<() => void>();
-
-function load(): Promise<void> {
-  if (loading) { again = true; return loading; }
-  loading = api<{ waits?: unknown } & MissingDevices>("/api/waits")
-    .then(({ waits, missingDevices = [] }) => { open = { waits: Array.isArray(waits) ? waits as BotWaitView[] : [], missing: missingDevices, failed: false, loaded: true }; })
-    .catch(() => { open = { ...open, failed: true }; })
-    .finally(() => {
-      loading = null;
-      for (const listener of listeners) listener();
-      if (again) { again = false; void load(); }
-    });
-  return loading;
-}
-
-let unlisten: (() => void) | null = null;
-const WAITS_CHANGED: ReadonlySet<string> = new Set(["waits", "automations.stale"]);
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    unlisten = listenLiveFrames({ onFrame: (frame) => { if (WAITS_CHANGED.has(frame.kind)) void load(); }, onMissedFrames: () => void load() });
-    void load();
-  }
-  return () => {
-    listeners.delete(listener);
-    if (!listeners.size) { unlisten?.(); unlisten = null; }
-  };
-};
-const current = () => open;
 
 export const EVERY_BOT = Symbol("every bot");
 
@@ -69,17 +31,17 @@ export function followUpWhen(item: FollowUp): string {
 }
 
 export function useWait(id: string | null): { wait: WaitFollowUp | undefined; loaded: boolean; failed: boolean; retry: () => Promise<void> } {
-  const { waits, loaded, failed } = useSyncExternalStore(subscribe, current, current);
-  const wait = followUpsFor(EVERY_BOT, waits, []).find((item): item is WaitFollowUp => item.kind === "wait" && item.id === id);
-  return { wait, loaded, failed, retry: load };
+  const { value, failed, askAgain } = useOpenWaits();
+  const wait = followUpsFor(EVERY_BOT, value?.waits ?? [], []).find((item): item is WaitFollowUp => item.kind === "wait" && item.id === id);
+  return { wait, loaded: value !== null, failed, retry: askAgain };
 }
 
-export async function cancelFollowUp(item: FollowUp): Promise<void> {
-  await api(item.kind === "wait" ? `/api/waits/${item.id}/cancel` : `/api/routine-runs/${item.id}/cancel`, { method: "POST" });
-  if (item.kind === "wait") await load();
+export function useCancelFollowUp(): (item: FollowUp) => Promise<void> {
+  const cancelWait = useCancelWait();
+  return ({ kind, id }) => (kind === "wait" ? cancelWait(id) : cancelRunAgain(id));
 }
 
 export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; missing: readonly DeviceName[]; failed: boolean; retry: () => Promise<void> } {
-  const { waits, missing, failed } = useSyncExternalStore(subscribe, current, current);
-  return { followUps: followUpsFor(whose, waits, runs), missing, failed, retry: load };
+  const { value, failed, askAgain } = useOpenWaits();
+  return { followUps: followUpsFor(whose, value?.waits ?? [], runs), missing: value?.missing ?? [], failed, retry: askAgain };
 }

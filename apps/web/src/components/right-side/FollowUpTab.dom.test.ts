@@ -4,8 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import { BotEditorStore, initialState, type Bot } from "@/state/store";
 import type { BotWaitView } from "../../../../../packages/shared/waits";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { FollowUpTab } from "./FollowUpTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,7 +21,7 @@ let root: Root;
 let waits: BotWaitView[];
 let sent: string[];
 const dispatch = vi.fn();
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
 const text = () => document.body.textContent ?? "";
 const action = (name: string) => document.querySelector<HTMLButtonElement>(`[data-follow-up-action="${name}"]`)!;
 
@@ -31,6 +33,7 @@ async function open(bot: Bot = scout) {
 }
 
 beforeEach(() => {
+  forgetAnswers();
   setLocale("en");
   waits = [wait];
   sent = [];
@@ -69,6 +72,23 @@ it("is cancelled from its page, which then says it is over", async () => {
   await settle();
   expect(sent).toEqual(["/api/waits/w1/cancel"]);
   expect(text()).toBe("This follow-up is over.");
+});
+
+it("shows at once when opened again without asking, and is over once it fired while closed", async () => {
+  await open();
+  const reads = () => vi.mocked(fetch).mock.calls.filter(([path]) => path === "/api/waits").length;
+  expect(reads()).toBe(1);
+  act(() => root.unmount());
+  await open();
+  expect(text()).toContain("https://ci.example/42 to say “Passed”");
+  expect(reads()).toBe(1);
+
+  act(() => root.unmount());
+  waits = [];
+  publishLiveFrame({ kind: "waits" });
+  await open();
+  expect(text()).toBe("This follow-up is over.");
+  expect(reads()).toBe(2);
 });
 
 it("stays readable while its device is offline, and can't be cancelled", async () => {

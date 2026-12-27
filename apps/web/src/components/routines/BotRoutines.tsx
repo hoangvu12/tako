@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { cancelFollowUp, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { followUpWhen, useBotFollowUps, useCancelFollowUp, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, plainWhen, type Automation } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
@@ -108,6 +108,7 @@ function OpenButton({ name, hint, tone, onOpen }: { name: string; hint: string; 
 }
 
 function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["color"]; onOpen: () => void }) {
+  const cancelFollowUp = useCancelFollowUp();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = () => {

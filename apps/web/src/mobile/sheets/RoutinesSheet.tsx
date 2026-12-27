@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
 import { MissingDevicesLine } from "@/components/MissingDevicesLine";
 import { OffWhen } from "@/components/OfflineDevice";
-import { cancelFollowUp as cancel, EVERY_BOT, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { EVERY_BOT, followUpWhen, useBotFollowUps, useCancelFollowUp, type FollowUp } from "@/lib/bot-follow-ups";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -36,6 +36,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const offline = state.bots.flatMap((entry) => (entry.deviceOffline && entry.device ? [entry.device] : []));
   const unread = [...new Map([...state.routinesMissing, ...missingFollowUps, ...offline].map((device) => [device.id, device])).values()];
   const missing = sheet.botId ? unread.filter((device) => device.id === bot?.device?.id) : unread;
+  const cancel = useCancelFollowUp();
   const cancelFollowUp = async (item: FollowUp) => {
     if (pending.current.has(item.id)) return;
     pending.current.add(item.id);

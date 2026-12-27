@@ -2,7 +2,8 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { finishTrackedTask, type Job, type JobState } from "@/lib/tracked-tasks";
+import type { Job, JobState } from "@/lib/tracked-tasks";
+import { useFinishTask } from "@/state/server-data/tracked-tasks";
 import { useStore } from "@/state/store";
 import { useTurnLive } from "@/state/turn-status";
 import { CheckCircle2, CircleAlert, CircleDashed, Clock3, Loader2, XCircle, type GlyphIcon } from "../../icons";
@@ -33,10 +34,11 @@ function leadOf({ state, task }: Job): string | undefined {
 
 function FinishMark({ job }: { job: Job }) {
   const { dispatch } = useStore();
+  const finishTask = useFinishTask();
   const [busy, setBusy] = useState(false);
   const finish = () => {
     setBusy(true);
-    finishTrackedTask(job.task).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error) })).finally(() => setBusy(false));
+    finishTask(job.task).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error) })).finally(() => setBusy(false));
   };
   return (
     <button type="button" data-finish-task disabled={busy} onClick={finish} aria-label={t("tasks.finish", { title: job.task.title })} title={t("tasks.finish", { title: job.task.title })}

@@ -19,6 +19,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { BotRoutines } = await import("./BotRoutines");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 
 const now = Date.now();
 const scout = { id: "bot-a", name: "Scout", color: "green", threadId: "thread-a", hidden: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, tasks: [{ threadId: "thread-r", title: "Inbox digests" }] } as unknown as Bot;
@@ -44,8 +45,9 @@ const writes = () => fixture.api.mock.calls.filter(([, init]) => (init as { meth
 });
 
 beforeEach(() => {
+  forgetAnswers();
   fixture.api.mockReset();
-  fixture.api.mockResolvedValue({});
+  fixture.api.mockResolvedValue({ waits: [] });
   fixture.dispatch.mockReset();
   fixture.dispatch.mockImplementation((next: { type: string; routine?: Routine; routineId?: string }) => {
     const routines = fixture.state.routines as Routine[];
@@ -110,7 +112,7 @@ describe("a bot's routines that have not loaded", () => {
   it("says the list failed, not that there are none, and Try again reloads it", async () => {
     fixture.state.routines = [];
     fixture.state.routinesLoadState = "error";
-    fixture.api.mockResolvedValue({ routines: [routine], runs: [] });
+    fixture.api.mockResolvedValue({ routines: [routine], runs: [], waits: [] });
     mount();
     expect(panelText()).not.toContain(empty);
     expect(container.querySelector("[role=alert]")!.textContent).toContain("Couldn't load routines");
@@ -154,6 +156,18 @@ describe("what a bot set to happen later on its own", () => {
     flushSync(() => followUp("run-again")!.querySelector<HTMLButtonElement>("[role=switch]")!.click());
     await settle();
     expect(writes()).toEqual([["/api/waits/wait-1/cancel", "POST", undefined], ["/api/routine-runs/run-again/cancel", "POST", undefined]]);
+  });
+
+  it("lists its waits at once when the panel is opened again, and asks nothing", async () => {
+    fixture.api.mockImplementation(async (path: unknown) => (path === "/api/waits" ? { waits: [wait] } : {}));
+    mount();
+    await vi.waitFor(() => expect(followUp("wait-1")).not.toBeNull());
+    fixture.api.mockClear();
+    root!.unmount();
+    mount();
+    expect(followUp("wait-1")).not.toBeNull();
+    await settle();
+    expect(fixture.api).not.toHaveBeenCalled();
   });
 
   it("opens a wait on its own page, and a next run on its routine's", async () => {

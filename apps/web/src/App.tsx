@@ -4,6 +4,7 @@ import { OnBotDevice } from "@/components/OnBotDevice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
+import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
 import { openBot, StoreProvider, useStore } from "@/state/store";
 
 import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
@@ -80,6 +81,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useDesktopOutbox();
   useInboxLoader(needsYouVersion(state.bots, state.notifications));
   useWarmChatImages(state.bots);
+  useOpenWaitsAhead();
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;

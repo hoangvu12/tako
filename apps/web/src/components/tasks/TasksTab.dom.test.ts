@@ -7,8 +7,10 @@ import type { TrackedTaskView } from "../../../../../packages/shared/tracked-tas
 import type { AppState, Bot, Task } from "@/state/store";
 
 const { RightSide } = await import("../right-side/RightSide");
+const { TasksTab } = await import("./TasksTab");
 const { publishLiveFrame } = await import("@/lib/live-events");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
 const { emptyRightSide } = await import("@/state/right-side");
 
 const chat = (threadId: string, change: Partial<Task> = {}): Task => ({ threadId, title: threadId, createdAt: 1, ...change });
@@ -28,6 +30,7 @@ let onServer: { tasks: TrackedTaskView[]; missingDevices?: Array<{ id: string; n
 let listFails: boolean;
 let holdList: Promise<void> | null;
 let heldReads: number;
+let listsRead: number;
 let finishRefused: { status: number; body: object } | null;
 let root: Root;
 let screen: HTMLElement;
@@ -45,9 +48,11 @@ function App() {
 }
 
 beforeEach(() => {
+  forgetAnswers();
   listFails = false;
   holdList = null;
   heldReads = 0;
+  listsRead = 0;
   finishRefused = null;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
@@ -59,6 +64,7 @@ beforeEach(() => {
       return json({ task: onServer.tasks.find((one) => one.botId === finished[1] && one.key === finished[2])! });
     }
     if (path.endsWith("/api/tracked-tasks")) {
+      listsRead++;
       const answer = listFails ? json({ error: "busy" }, 503) : json(onServer);
       if (holdList) {
         heldReads++;
@@ -136,6 +142,29 @@ describe("the list of every bot's tasks", () => {
     publishLiveFrame({ kind: "trackedTasks", botId: "quill" });
     await until(showsJob("Seat plan"));
     expect(shown().map(({ group }) => group)).toEqual(["Queued2"]);
+  });
+
+  it("shows the list at once when opened again, asks nothing, and catches up with what changed while it was closed", async () => {
+    await openTasks({ tasks: [task("nova", "Venue tour", "queued")] });
+    await until(showsJob("Venue tour"));
+    const reopen = () => {
+      root.unmount();
+      root = createRoot(screen);
+      flushSync(() => root.render(createElement(BotEditorStore, { value: { state: { ...initialState, bots: BOTS }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(TasksTab) })));
+    };
+    listsRead = 0;
+    reopen();
+    expect(screen.textContent).toContain("Venue tour");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(listsRead).toBe(0);
+
+    root.unmount();
+    onServer = { tasks: [task("quill", "Seat plan", "queued")] };
+    publishLiveFrame({ kind: "trackedTasks", botId: "quill" });
+    reopen();
+    expect(screen.textContent).toContain("Venue tour");
+    await until(() => screen.textContent!.includes("Seat plan"));
+    expect(listsRead).toBe(1);
   });
 
   it("finishes a task for review with its check, and offers no check for any other", async () => {

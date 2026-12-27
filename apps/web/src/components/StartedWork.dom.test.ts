@@ -4,9 +4,11 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Action, AppState, Bot, Task } from "@/state/store";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { StartedWorkCard, StartedWorkPill, useStartedWorkJoined } = await import("./StartedWork");
+const { CommandsTab } = await import("./CommandsTab");
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
 const { botWork } = await import("../../../../scripts/testing/fixtures/bot-work");
 
@@ -42,9 +44,10 @@ const fleet = (ended: readonly string[] = [], commands?: Task["commands"]): Bot[
 let host: HTMLDivElement;
 let root: Root;
 let state: AppState;
+let failing = false;
 const sent: Action[] = [];
 const asked: Array<{ method: string; path: string }> = [];
-const outputs: Record<string, { text: string; truncated: boolean } | undefined> = {};
+const outputs: Record<string, { text: string; truncated: boolean; state?: "done" } | undefined> = {};
 
 function show(bots: Bot[], threadId = "chat", panelOf?: Bot) {
   state = { ...initialState, bots };
@@ -76,6 +79,7 @@ const pointer = (type: "pointerenter" | "pointerleave", over: Element) => flushS
 });
 
 beforeEach(() => {
+  forgetAnswers();
   sent.length = 0;
   asked.length = 0;
   for (const id of Object.keys(outputs)) delete outputs[id];
@@ -83,8 +87,9 @@ beforeEach(() => {
     asked.push({ method: init?.method ?? "GET", path });
     const output = /\/commands\/([^/]+)\/output$/.exec(path);
     if (!output) return Response.json({ stopped: true, stopping: true });
+    if (failing) return Response.json({ error: "busy" }, { status: 503 });
     const found = outputs[output[1]!];
-    return found ? Response.json({ ...found, state: "running" }) : Response.json({ error: "gone" }, { status: 404 });
+    return found ? Response.json({ state: "running", ...found }) : Response.json({ error: "gone" }, { status: 404 });
   });
   host = document.createElement("div");
   document.body.append(host);
@@ -218,6 +223,39 @@ describe("what a chat started that still runs", () => {
     const reads = asked.length;
     await new Promise((resolve) => setTimeout(resolve, 1200));
     expect(asked).toHaveLength(reads);
+  });
+
+  it("shows a finished command's output at once when it is opened again, and asks nothing", async () => {
+    outputs.j1 = { text: "installed\n", truncated: false, state: "done" };
+    const shell = document.body.appendChild(document.createElement("div"));
+    const again = createRoot(shell);
+    const draw = (shown: boolean) => flushSync(() => again.render(shown ? createElement(CommandsTab, { threadId: "chat", commands: [JOBS[0]!], read: new Map([["j1", "done" as const]]), onRead: () => {}, now: 5 }) : null));
+    const unfold = () => click(shell.querySelector("[data-fold-show]"));
+    draw(true);
+    unfold();
+    await vi.waitFor(() => expect(shell.textContent).toContain("installed"));
+    const reads = asked.length;
+    draw(false);
+    draw(true);
+    unfold();
+    expect(shell.textContent).toContain("installed");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(asked).toHaveLength(reads);
+    flushSync(() => again.unmount());
+    shell.remove();
+  });
+
+  it("says it couldn't load a command's output, and loads it on Try again", async () => {
+    show(fleet([], JOBS));
+    openPill("commands");
+    failing = true;
+    const row = host.querySelector('[data-started-command="j2"]')!;
+    click(row.querySelector("button"));
+    await vi.waitFor(() => expect(row.querySelector("[role=alert]")).not.toBeNull());
+    failing = false;
+    outputs.j2 = { text: "1 passed\n", truncated: false };
+    click(row.querySelector("[role=alert] + button"));
+    await vi.waitFor(() => expect(row.textContent).toContain("1 passed"));
   });
 
   it("says so when a command has printed nothing yet, and when its output is gone", async () => {

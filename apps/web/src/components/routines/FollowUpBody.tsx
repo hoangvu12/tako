@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { cancelFollowUp, followUpWhen, type WaitFollowUp } from "@/lib/bot-follow-ups";
+import { followUpWhen, useCancelFollowUp, type WaitFollowUp } from "@/lib/bot-follow-ups";
 import { conversationLabel } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -26,6 +26,7 @@ function waitsForText(waitsFor: WaitsFor): string | null {
 
 export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFollowUp; onOpenChat?: () => void }) {
   const { dispatch } = useStore();
+  const cancelFollowUp = useCancelFollowUp();
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string>();
   const { threadId, waitsFor, followUp } = item.wait;

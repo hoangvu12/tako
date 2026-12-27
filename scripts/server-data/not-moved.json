@@ -51,7 +51,6 @@
     "apps/web/src/lib/assistant-notes.ts",
     "apps/web/src/lib/bot-defaults-prefetch.ts",
     "apps/web/src/lib/bot-files.ts",
-    "apps/web/src/lib/bot-follow-ups.ts",
     "apps/web/src/lib/bot-move.ts",
     "apps/web/src/lib/computer-in-use.ts",
     "apps/web/src/lib/computer-use.ts",
@@ -76,7 +75,6 @@
     "apps/web/src/lib/setup-import.ts",
     "apps/web/src/lib/spend.ts",
     "apps/web/src/lib/synced-prefs.ts",
-    "apps/web/src/lib/tracked-tasks.ts",
     "apps/web/src/lib/update-digest.ts",
     "apps/web/src/lib/use-home.ts",
     "apps/web/src/lib/voice-call/session.ts",
@@ -84,8 +82,7 @@
     "apps/web/src/mobile/onboarding/Success.tsx",
     "apps/web/src/mobile/sheets/RoutinesSheet.tsx",
     "apps/web/src/mobile/sheets/SearchSheet.tsx",
-    "apps/web/src/mobile/sheets/UpdatesPage.tsx",
-    "apps/web/src/state/bot-work-actions.ts"
+    "apps/web/src/mobile/sheets/UpdatesPage.tsx"
   ],
   "writes": [
     "apps/web/src/App.tsx",
