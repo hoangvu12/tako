@@ -28,7 +28,6 @@ export const ownSkillSchema = z.object({
   compatibility: z.string().optional(),
   warnings: z.array(z.string()),
   readRevision: hash.optional(),
-  foundBy: z.string().optional(),
   folder: z.string().optional(),
   appliedStageId: z.string().optional(),
 });
@@ -96,7 +95,7 @@ export const ownSkillsEver = (botId: string): OwnSkill[] => {
 };
 
 export const waitsFor = (skill: OwnSkill): SkillListing["waiting"] =>
-  (skill.warnings.length && skill.readRevision !== skill.revision) || !filesIntact(skill) ? "read" : skill.foundBy ? "ask" : undefined;
+  (skill.warnings.length && skill.readRevision !== skill.revision) || !filesIntact(skill) ? "read" : undefined;
 export const inUse = (skill: OwnSkill): boolean => !skill.off && !waitsFor(skill);
 
 export const ownSkillText = (botId: string, name: string): SkillText | null => {
@@ -142,7 +141,7 @@ function place(list: List, skill: OwnSkill): { skill: OwnSkill; added: boolean }
 
 const readMark = (trusted: boolean | undefined, text: Pick<OwnSkill, "warnings" | "revision">) => (trusted && text.warnings.length ? { readRevision: text.revision } : {});
 
-export interface NewSkill extends Pick<OwnSkill, "source" | "off" | "foundBy" | "folder" | "appliedStageId"> {
+export interface NewSkill extends Pick<OwnSkill, "source" | "off" | "folder" | "appliedStageId"> {
   text: SkillText;
   trusted?: boolean;
 }
@@ -170,16 +169,12 @@ function patchOwnSkill(botId: string, name: string, patch: (skill: OwnSkill) => 
 }
 
 export const switchOwnSkill = (botId: string, name: string, on: boolean): OwnSkill | Refused => patchOwnSkill(botId, name, (skill) => {
-  if (!on) skill.off = true;
-  else {
-    delete skill.off;
-    delete skill.foundBy;
-  }
+  if (on) delete skill.off;
+  else skill.off = true;
 });
 
 export const markSkillRead = (botId: string, name: string): OwnSkill | Refused => patchOwnSkill(botId, name, (skill) => {
   if (skill.warnings.length) skill.readRevision = skill.revision;
-  delete skill.foundBy;
 });
 
 export function replaceOwnSkill(botId: string, name: string, given: SkillText, { trusted, ...extras }: Partial<Pick<NewSkill, "source" | "appliedStageId" | "trusted">> = {}): OwnSkill | Refused {

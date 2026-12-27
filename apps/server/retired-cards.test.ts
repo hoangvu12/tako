@@ -45,12 +45,15 @@ it("closes every card a previous run left open, the expired and the unnumbered o
     ask(YOUR_COMPUTER_TOOL, { requestId: "computer", dismissed: false }),
     ask(ASK_FIRST_CARDS[0], { requestId: "first", expired: true }),
     ask("lending_lift"),
+    ask("background_job", { requestId: "job" }),
+    ask("stage_skill", { requestId: "skill" }),
     ask("lending_lift", { answered: "" }),
   ];
   const settled = [
     ask("ask_bot", { requestId: "allowed", answered: "allow" }),
     ask(YOUR_COMPUTER_TOOL, { requestId: "waved-away", dismissed: true }),
     ask("lending_lift", { answered: "allow" }),
+    ask("stage_skill", { requestId: "applied", answered: "allow", autoApplied: true }),
     ask("Bash", { requestId: "another-kind" }),
   ];
   const cards = (ids: string[]) => store.messagesFor(threadId).filter((row) => ids.includes(row.id)).map((row) => row.card);

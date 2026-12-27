@@ -229,7 +229,7 @@ function AppliedChangeLine({
 }
 
 export function showsSettledChange(card: OptionCardData | undefined): card is OptionCardData {
-  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && (settledSettings(card) || appliedLines(card).length > 0));
+  return Boolean(card && card.answered === "allow" && (!card.held || card.settingsChange) && !card.expired && card.requestId && (settledSettings(card) || appliedLines(card).length > 0));
 }
 
 export function SettledChangeEvent({ message, threadId }: { message: Message; threadId?: string }) {

@@ -11,8 +11,8 @@ export interface SkillListing {
   /** Started by the person with /name: the bot is not told about it. */
   personOnly?: true;
   /** The bot does not use it yet. "read": a person reads it first, because the scan flagged its text or its files changed
-   * outside the app. "ask": the bot found it by itself, and it waits for the person to ask for it. */
-  waiting?: "read" | "ask";
+   * outside the app. */
+  waiting?: "read";
   /** From the project folder the bot works in, not its own. */
   project?: true;
   license?: string;

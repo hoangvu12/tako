@@ -144,19 +144,12 @@ export const SCRIPT_REFUSALS = {
   owner: "Only this computer's owner can set up a script check.",
 } as const;
 
-type ProbeFields = { kind?: unknown; access?: unknown };
-
-function setsProbe(value: unknown, matches: (probe: ProbeFields) => boolean): boolean {
-  if (!value || typeof value !== "object") return false;
-  const record = value as { probe?: ProbeFields | null; routine?: unknown; changes?: unknown };
-  return (record.probe ? matches(record.probe) : false) || setsProbe(record.routine, matches) || setsProbe(record.changes, matches);
-}
-
 /** A routine, a change to one or a trigger request that sets a script check. */
-export const setsScript = (value: unknown): boolean => setsProbe(value, (probe) => probe.kind === "script");
-
-/** A routine, a change to one or a trigger request that lets a script check run outside the fence. */
-export const setsFullAccess = (value: unknown): boolean => setsProbe(value, (probe) => probe.access === "full");
+export function setsScript(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const record = value as { probe?: { kind?: unknown } | null; routine?: unknown; changes?: unknown };
+  return record.probe?.kind === "script" || setsScript(record.routine) || setsScript(record.changes);
+}
 
 export function scriptRoutineRefusal(body: unknown, owner: boolean): string | null {
   return setsScript(body) && !owner ? SCRIPT_REFUSALS.owner : null;

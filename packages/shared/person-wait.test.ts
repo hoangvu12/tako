@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { TAKO_ACTION_CARD } from "./ask-first.ts";
 import { openPersonWait, personWait, restingOnPerson } from "./person-wait.ts";
 import type { WireMessage } from "./wire.ts";
 
@@ -17,6 +18,11 @@ describe("what a row waits on the person for", () => {
     expect(personWait(options({ subtitle: "Which day?" }))).toMatchObject({ kind: "question", label: "Which day?" });
     expect(personWait(options({ tool: "Bash", subtitle: "rm" }))).toMatchObject({ kind: "approval", tool: "Bash" });
     expect(personWait(options({ skillRequest: {} }))).toMatchObject({ kind: "review" });
+  });
+
+  it("names a step of Tako's own by the line on its card, not by its details", () => {
+    const card = { tool: TAKO_ACTION_CARD, requestType: "permission", title: "Delete 2 of Nova's conversations", subtitle: "bot: Nova\nconversations: Trip notes, Recipes" };
+    expect(personWait(options(card))).toMatchObject({ kind: "approval", label: "Delete 2 of Nova's conversations" });
   });
 
   it.each([

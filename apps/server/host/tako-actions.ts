@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
-import { ACTION_KINDS } from "../../../packages/shared/action-kinds.ts";
+import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
@@ -62,7 +62,9 @@ export interface HeldAction extends ScriptListItem { kind: "action"; action: str
 interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
 type Prepared = PreparedCall | { status: number; error: string };
 
-export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny"> }
+export interface GoneForGood { kind: ActionKind; title: string; change: string }
+
+export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny">; gone?: GoneForGood }
 
 export interface TakoActionsDeps {
   actingAs(): RequestAuth;
@@ -169,10 +171,21 @@ export function createTakoActions(deps: TakoActionsDeps) {
     return [...Object.entries(input).flatMap(([name, value]) => line(name, value)), ...(device ? [`on: ${device.name}`] : []), ...(staysBehind.length ? [`does not move along:\n${staysBehindText(staysBehind)}`] : [])].join("\n");
   }
 
-  function subjectOf({ action, input }: Pick<PreparedCall, "action" | "input">, language: string | undefined): string {
+  function conversationsDeletedBy({ action, input }: Pick<PreparedCall, "action" | "input">): { count: number; name: string } | undefined {
     const count = action.id === "thread.delete" ? 1 : action.id === "thread.delete-many" && Array.isArray(input.threadIds) ? input.threadIds.length : 0;
     const name = count ? deps.nameOf("bot", String(input.id)) : undefined;
-    return name ? serverLine(language, count === 1 ? "server.approval.deleteConversation" : "server.approval.deleteConversations", { count, name }) : action.title;
+    return name ? { count, name } : undefined;
+  }
+
+  function subjectOf(call: Pick<PreparedCall, "action" | "input">, language: string | undefined): string {
+    const deleted = conversationsDeletedBy(call);
+    return deleted ? serverLine(language, deleted.count === 1 ? "server.approval.deleteConversation" : "server.approval.deleteConversations", deleted) : call.action.title;
+  }
+
+  function goneAfter(call: PreparedCall, language: string | undefined): GoneForGood | undefined {
+    const { cannotUndo, kind } = call.action, deleted = conversationsDeletedBy(call);
+    if (!cannotUndo || kind === "delete-bot") return undefined;
+    return { kind, title: deleted ? serverLine(language, deleted.count === 1 ? "server.done.deletedConversation" : "server.done.deletedConversations", deleted) : cannotUndo, change: changeInWords(call, true) };
   }
 
   function held({ action, input, device, staysBehind }: PreparedCall, words: Pick<ScriptListItem, "title" | "text" | "bot">): HeldAction {
@@ -183,8 +196,8 @@ export function createTakoActions(deps: TakoActionsDeps) {
     return { kind: "action", what, action: action.id, input, ...(device ? { device: device.id } : {}), staysBehind: staysBehindText(staysBehind), ...(bot ? { bot } : {}), ...(name ? { name } : {}), ...(names ? { names } : {}), ...words };
   }
 
-  const logDone = ({ bot, threadId }: Pick<TakoActionsContext, "bot" | "threadId">, { title }: PreparedCall, change: string, asked: ActionDecision["asked"]) =>
-    deps.decided({ threadId, botId: bot.id, botName: bot.name, tool: "tako_action", summary: `${title}: ${change.replace(/\n/g, "; ")}`, asked });
+  const logDone = ({ bot, threadId }: Pick<TakoActionsContext, "bot" | "threadId">, { title }: PreparedCall, change: string, asked: ActionDecision["asked"], gone?: GoneForGood) =>
+    deps.decided({ threadId, botId: bot.id, botName: bot.name, tool: "tako_action", summary: `${title}: ${change.replace(/\n/g, "; ")}`, asked, ...(gone ? { gone } : {}) });
 
   async function withinMakersComputers({ bot: { id }, threadId }: TakoActionsContext, { action, input, device }: PreparedCall, auth: RequestAuth, answer: RouteAnswer): Promise<RouteAnswer> {
     if (!MAKES_BOTS.has(action.id) || answer.status !== 201) return answer;
@@ -216,7 +229,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
       ...(deletedName ? { requestId } : {}),
       ...(widens ? { onlyThePerson: true, settingsChange: { rows: putBack, byBotId: ctx.bot.id } } : {}),
     };
-    const asksFirst = action.asksFirst(input, asksByKind(ctx));
+    const asksFirst = action.asksFirst(input, asksByKind(ctx)), gone = goneAfter(call, conversationLanguage(ctx.threadId));
     if (asksFirst && !action.answerNeeded && ctx.holdForScriptEnd?.(request, [held(call, { title: action.title, text: request.change })])) {
       return ctx.json(ctx.res, 200, { text: HELD_FOR_THE_END, data: { queued: true } });
     }
@@ -224,7 +237,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     if (asked === "deny") return ctx.json(ctx.res, 403, { error: NOT_ALLOWED });
     const answer = await withinMakersComputers(ctx, call, auth, await run(widens && asked === "allow" ? allowedByPerson(auth) : auth, call));
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
-    if (action.method !== "GET") logDone(ctx, call, change, asked);
+    if (action.method !== "GET") logDone(ctx, call, change, asked, gone);
     if (deletedName) deps.showDeletedBot(ctx.bot, ctx.threadId, requestId, { name: deletedName });
     return ctx.json(ctx.res, 200, { text: `${action.title}: done.${action.done ? ` ${action.done}` : ""}\n${answerText(answer)}`, data: answer.body });
   }

@@ -7,7 +7,7 @@ import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
 import { continuityCarry } from "./routine-execution.ts";
 import { createRoutineProbes, NO_SCRIPTS, sectionOf, withProbes } from "./routine-probe.ts";
 import { cleanProbe } from "./routine-quiet.ts";
-import { bwrapArgs, runCheckScript, sandboxProfile, setsFullAccess, setsScript, wakeAsked } from "./routine-script.ts";
+import { bwrapArgs, runCheckScript, sandboxProfile, setsScript, wakeAsked } from "./routine-script.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import type { PublicPage } from "./wait-probes.ts";
 
@@ -132,11 +132,9 @@ describe("check parts", () => {
     expect(await runCheckScript(`"${process.execPath}" "${file}"`, { sandbox: false })).toEqual({ ok: true, output: "two new\n" });
   });
 
-  it("knows a change that sets a script check, and one that sets it unfenced", () => {
+  it("knows a change that sets a script check", () => {
     expect(setsScript({ action: "create", routine: { probe: { kind: "script" } } })).toBe(true);
     expect(setsScript({ action: "update", changes: { probe: { kind: "page" } } })).toBe(false);
-    expect(setsFullAccess({ action: "update", changes: { probe: { kind: "script", access: "full" } } })).toBe(true);
-    expect(setsFullAccess({ action: "create", routine: { probe: { kind: "script" } } })).toBe(false);
   });
 });
 

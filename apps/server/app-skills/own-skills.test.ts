@@ -32,14 +32,6 @@ describe("skills with one name", () => {
   });
 });
 
-it("a skill a bot found by itself waits for the person, who can turn it on", () => {
-  const nova = newBot();
-  expect(waitsFor(giveSkill(nova, "found", { foundBy: nova.id }))).toBe("ask");
-  expect(switchedOn(skills, nova)).toEqual([]);
-  switchOwnSkill(nova.id, "found", true);
-  expect(switchedOn(skills, nova).map((skill) => skill.name)).toEqual(["found"]);
-});
-
 describe("a removed skill", () => {
   it("comes back whole for its bot", () => {
     const nova = newBot(), travel = giveSkill(nova, "travel", { files: { "references/prices.md": "Look twice.\n" } });

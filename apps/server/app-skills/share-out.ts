@@ -14,6 +14,7 @@ const sharedSkillSchema = ownSkillSchema.omit({ off: true, folder: true }).exten
   id: z.string(),
   aliases: z.array(z.string()).default([]),
   everyBot: z.literal(true).optional(),
+  foundBy: z.string().optional(),
   origins: z.array(z.object({ app: z.string(), path: z.string(), importedRevision: z.string() })).default([]),
 });
 type SharedSkill = z.infer<typeof sharedSkillSchema>;
@@ -47,8 +48,8 @@ const workspaceFolderOf = (skill: SharedSkill) => skill.origins.find(({ app }) =
 const ownerOfFolder = (path: string) => /^workspaces[\\/]([^\\/]+)[\\/]/.exec(path)?.[1];
 
 function ownFrom(skill: SharedSkill, extras: Pick<OwnSkill, "off"> = {}): OwnSkill {
-  const { id: _id, aliases: _aliases, everyBot: _everyBot, origins: _origins, ...own } = skill, folder = workspaceFolderOf(skill);
-  return { ...own, ...(folder ? { folder } : {}), ...extras };
+  const { id: _id, aliases: _aliases, everyBot: _everyBot, origins: _origins, foundBy, ...own } = skill, folder = workspaceFolderOf(skill);
+  return { ...own, ...(folder ? { folder } : {}), ...(foundBy ? { off: true as const } : {}), ...extras };
 }
 
 export function shareOutSkills({ bots, save, curator }: ShareOutDeps): "done" | "no-bot-here" {

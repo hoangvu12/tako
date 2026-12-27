@@ -151,7 +151,6 @@ export function createBotSkillManage(deps: {
     return order.on && order.copy && isOn(bot, order.name) === undefined ? addHere(bot, order.copy) : switchHere(bot, order.name, order.on);
   }
 
-  const WAITS: Record<NonNullable<SkillListing["waiting"]>, string> = { read: "the person has to read it first", ask: "found by a bot, waits for the person's yes" };
   function listHere(from: RosterMember, botId: string, named: readonly string[] | undefined): { text: string } | Refused {
     const bot = botHere(from, botId);
     if (isRefused(bot)) return bot;
@@ -159,7 +158,7 @@ export function createBotSkillManage(deps: {
     const all = host.everySkill(bot), missing = named?.filter((name) => !all.some((skill) => skill.name === name)) ?? [];
     if (missing.length) return { error: `${bot.name} has no skill named ${listed(missing.map((name) => `"${name}"`))}.` };
     const line = (skill: SkillListing) => {
-      const facts = [skill.enabled ? "on" : "off", ...(skill.waiting ? [WAITS[skill.waiting]] : []), ...(skill.project ? ["from its project's folder"] : []),
+      const facts = [skill.enabled ? "on" : "off", ...(skill.waiting ? ["the person has to read it first"] : []), ...(skill.project ? ["from its project's folder"] : []),
         ...(skill.personOnly ? [`only the person starts it, with /${skill.name}`] : [])];
       return `- ${skill.name} (${facts.join("; ")}): ${short(skill.description)}`;
     };

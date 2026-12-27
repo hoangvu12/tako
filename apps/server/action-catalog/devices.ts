@@ -43,7 +43,7 @@ export const DEVICES: readonly Action[] = [
   action("ui.set", "PUT /api/settings-sync/ui", "Change a synced screen preference", { name: z.enum(SYNCED_UI_PREFS), value: z.string().nullable(), at: z.number().default(() => Date.now()) }, { kind: "small-change" }),
   action("kept.list", "GET /api/kept-values", "See what other devices had for settings, contacts and mailboxes where a later change won", {}, { kind: "look" }),
   action("kept.use", "POST /api/kept-values/:id/use", "Use another device's earlier version of a setting, contact or mailbox", {}, { kind: "app-upkeep" }),
-  action("kept.remove", "DELETE /api/kept-values/:id", "Remove another device's earlier version of a setting, contact or mailbox", {}, { kind: "delete-data", cannotUndo: true }),
+  action("kept.remove", "DELETE /api/kept-values/:id", "Remove another device's earlier version of a setting, contact or mailbox", {}, { kind: "delete-data", cannotUndo: "Removed another device's earlier version of a setting, contact or mailbox" }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { kind: "small-change" }),
   action("config.set-spoken-progress", "PATCH /api/config", "Choose what a call says while a bot works", { spokenProgress: z.enum(SPOKEN_PROGRESS) }, { kind: "small-change" }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { kind: "small-change" }),

@@ -209,6 +209,14 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).toContain("ActionAllowed once · Delete a bot");
   });
 
+  it("says what is gone for good on the bar of a deletion nobody was asked about", async () => {
+    await draw(transcript([card("gone", { title: "Deleted 2 of Nova's conversations", subtitle: "bot: Nova\nconversations: Kettle notes, Old plan", options: [], requestId: "d4", requestType: "permission", tool: "tako_action_card", actionKind: "delete-data", answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]));
+    expect(shown()).toContain("ActionDeleted 2 of Nova's conversations");
+    expect(shown()).not.toContain("Allowed once");
+    await press("Deleted 2");
+    for (const part of ["Kettle notes, Old plan", "Deleted without asking first, as your rules allow"]) expect(shown()).toContain(part);
+  });
+
   it("opens a message sent without asking to where it went, the account and its plain text", async () => {
     await draw(transcript([card("posted", { title: "Approval needed", subtitle: JSON.stringify({ channel: "launch", text: "Kettles land Friday." }), options: [], requestId: "s2", requestType: "permission", tool: "slack/slack_post_message",
       actionKind: "message", appAction: { app: "Slack", action: "Post message", target: "#launch" }, messageReview: { app: "Slack", to: "#launch", account: "Harrow Studio", text: "Kettles land Friday." },

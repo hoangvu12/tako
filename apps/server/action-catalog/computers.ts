@@ -3,11 +3,11 @@ import { z } from "zod";
 import { action, type Action } from "./action.ts";
 export const COMPUTERS: readonly Action[] = [
   action("storage.report", "GET /api/storage", "See what uses the app's disk and what can be cleaned up", {}, { kind: "look" }),
-  action("storage.clean", "POST /api/storage/clean", "Clean up caches and old temporary files, also on the bots' computers", {}, { kind: "delete-data", asksEvenWithFullAccess: true }),
+  action("storage.clean", "POST /api/storage/clean", "Clean up caches and old temporary files, also on the bots' computers", {}, { kind: "delete-data", asksEvenWithFullAccess: true, cannotUndo: "Cleaned up caches and old temporary files, also on the bots' computers" }),
   action("storage.bot-files", "GET /api/storage/bot-files", "See how much each chat's work folder holds", {}, { kind: "look" }),
-  action("storage.clean-chat", "DELETE /api/storage/bot-files/:bot/:conversation", "Delete the work files of one chat", {}, { kind: "delete-data", asksEvenWithFullAccess: true }),
+  action("storage.clean-chat", "DELETE /api/storage/bot-files/:bot/:conversation", "Delete the work files of one chat", {}, { kind: "delete-data", asksEvenWithFullAccess: true, cannotUndo: "Deleted the work files of one chat" }),
   action("engine.leftover-files", "GET /api/instances/:id/leftover-files", "See how much space Antigravity's leftover files take", {}, { kind: "look" }),
-  action("engine.leftover-files-remove", "POST /api/instances/:id/leftover-files/remove", "Delete Antigravity's leftover files", {}, { kind: "delete-data", asksEvenWithFullAccess: true }),
+  action("engine.leftover-files-remove", "POST /api/instances/:id/leftover-files/remove", "Delete Antigravity's leftover files", {}, { kind: "delete-data", asksEvenWithFullAccess: true, cannotUndo: "Deleted Antigravity's leftover files" }),
   action("backup.make", "POST /api/chat-backup", "Make a full backup of everything: a card in this chat takes its password from the person", { botId: z.string().optional(), threadId: z.string().optional() }, {
     kind: "file",
     done: "End your turn now with one short line that points to the card; never ask for the password in chat. When they typed it, Tako makes the backup as soon as every bot is quiet and puts the download in this chat. Only the person can restore a backup.",
@@ -18,7 +18,7 @@ export const COMPUTERS: readonly Action[] = [
   action("custom-domain.remove", "DELETE /api/settings/custom-domain", "Stop using the server's own domain", {}, { kind: "app-upkeep" }),
   action("vps.list", "GET /api/computers/vps", "List the desktops on your VPS servers", {}, { kind: "look" }),
   action("vps.restart", "POST /api/computers/vps/:name/restart", "Restart a VPS desktop", {}, { kind: "app-upkeep" }),
-  action("vps.remove", "POST /api/computers/vps/:name/remove", "Remove a VPS desktop and its leftovers", { confirmName: z.string(), alias: z.string().optional() }, { kind: "delete-data", cannotUndo: true }),
+  action("vps.remove", "POST /api/computers/vps/:name/remove", "Remove a VPS desktop and its leftovers", { confirmName: z.string(), alias: z.string().optional() }, { kind: "delete-data", cannotUndo: "Removed a VPS desktop and its leftovers" }),
   action("config.set-vps", "PATCH /api/config", "Change VPS desktop preferences", { vps: z.unknown() }, { kind: "app-upkeep" }),
   action("computer-host.add-ssh", "POST /api/computers", "Add an SSH computer", { kind: z.literal("ssh"), name: z.string(), address: z.string(), login: z.string(), secret: z.string() }, { kind: "type-secret", personOnly: { place: "add-computer" } }),
   action("computer-host.add-e2b", "POST /api/computers", "Add an E2B account", { kind: z.literal("e2b"), name: z.string(), secret: z.string() }, { kind: "type-secret", personOnly: { place: "add-e2b" } }),

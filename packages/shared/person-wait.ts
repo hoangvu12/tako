@@ -1,5 +1,6 @@
 // What a conversation waits on the person for: the one reading behind the sidebar's Waiting, the inbox, the phone's
 // Updates, what a "done" notification may say and what other bots are told.
+import { TAKO_ACTION_CARD } from "./ask-first.ts";
 import { liveCardKind } from "./live-approval.ts";
 import { signInWaits } from "./sign-in-request.ts";
 import type { WireMessage } from "./wire.ts";
@@ -52,7 +53,7 @@ export function personWait(row: WaitRow): PersonWait | null {
   if (row.kind !== "options" || row.inbox || card?.quotaSwitch || card?.teamMemoryRequest || card?.autoApplied) return null;
   const kind = liveCardKind(card);
   if (!kind) return null;
-  return { ...own, kind, label: (card?.email ? [card.email.to.join(", "), card.email.subject].filter(Boolean).join(" · ") : card?.settingsChange || card?.scriptList ? card.title : card?.subtitle) || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}), ...(card?.waits ? { outlastsNewMessages: true } : {}) };
+  return { ...own, kind, label: (card?.email ? [card.email.to.join(", "), card.email.subject].filter(Boolean).join(" · ") : card?.settingsChange || card?.scriptList || card?.tool === TAKO_ACTION_CARD ? card.title : card?.subtitle) || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}), ...(card?.waits ? { outlastsNewMessages: true } : {}) };
 }
 
 function newestWait(path: readonly WaitRow[], counts: (wait: PersonWait) => boolean): PersonWait | undefined {

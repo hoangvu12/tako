@@ -120,7 +120,7 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       const asked = await call.ask({ tool: TAKO_ACTION_CARD, kind: "delete-data", subject: "Delete a Design", change: which, identity: design.id });
       if (asked === "deny") return refused(403, NOT_ALLOWED);
       if (!await writer.remove(botId, design.id)) return refused(404, unknownTo(designId));
-      decided({ threadId, botId, botName: bot(botId)!.name, tool: "delete_design", summary: `Delete a Design: ${which}`, asked });
+      decided({ threadId, botId, botName: bot(botId)!.name, tool: "delete_design", summary: `Delete a Design: ${which}`, asked, gone: { kind: "delete-data", title: "Deleted a Design", change: which } });
       return answered({ text: `${JSON.stringify(design.name)} is deleted. Its cards in the chat keep their pictures.` });
     }
 

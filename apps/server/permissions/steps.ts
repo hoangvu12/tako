@@ -88,10 +88,17 @@ export function withNames(args: Args, nameOf: (id: string) => string | undefined
   return Object.fromEntries(Object.entries(args).map(([name, value]) => [name.replace(/_ids?$/, ""), named(value)]));
 }
 
-export function ownToolStep(tool: string, args: Args, language: string | undefined, shown: object): StepAsk {
+export function ownersNamedIn(args: Args, ownerOf: (kind: "bot" | "automation", id: string) => string | undefined): string | undefined {
+  const inPlan = Array.isArray(args.operations) ? args.operations.map((one) => (isRecord(one) ? one.botId : undefined)) : [];
+  const bots = [args.for_bot_id, args.targetBotId, ...[args.bots].flat(), ...inPlan].map((id) => ["bot", id] as const);
+  const owners = [...bots, ["automation", args.trigger_id] as const].flatMap(([kind, id]) => (typeof id === "string" ? ownerOf(kind, id) ?? [] : []));
+  return owners.length ? [...new Set(owners)].join(", ") : undefined;
+}
+
+export function ownToolStep(tool: string, args: Args, language: string | undefined, shown: object, belongsToBot?: string): StepAsk {
   const known = toolKind(`mcp__agents__${tool}`, args), kind = known === "by what it calls" ? "added-tool" : known;
   return {
-    step: { kind, tool, input: shown, identity: args },
+    step: { kind, tool, input: shown, identity: args, ...(belongsToBot ? { belongsToBot } : {}) },
     card: { tool: TAKO_ACTION_CARD, subject: serverLine(language, SUBJECTS[kind] ?? "server.approval.startWork"), change: argumentsInWords(shown) },
   };
 }

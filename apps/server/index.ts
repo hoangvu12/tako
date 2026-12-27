@@ -45,7 +45,7 @@ import { createSignInSettle, lineSettlesSignIn } from "./host/sign-in-settle.ts"
 import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, type AutoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { changesOwnChatFile, readsOwnFiles } from "./own-file-reads.ts"; import { toolKind } from "../../packages/shared/kinds-of.ts";
 import { createAroundTheStep } from "./permissions/around-the-step.ts";
 import { createDecide, type DecidingTurn, type StepCard } from "./permissions/decide.ts";
-import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
+import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
 import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
 import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
 import { createStepGate } from "./permissions/step-gate.ts";
@@ -107,7 +107,7 @@ import { createSideJobs, helperSelection } from "./side-jobs.ts";
 import { watchUnseenLearnings } from "./learnings-unseen.ts";
 import { createHeldMemory, type HeldMemory } from "./held-memory.ts"; import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { ABOUT_OWNER, botScope, factsIn, libraryFactRows, userScope } from "./memory-library.ts";
 import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../../packages/shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
-import { canReach, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts";
+import { canReach, namesTeammate, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts";
 import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import { attachForTurn, saveBotAttachment, type SavedBotAttachment, savedScreenAttachment } from "./bot-attachment.ts";
 import {
@@ -277,7 +277,7 @@ import { linkTurnSkills } from "./app-skills/links.ts"; import { removeSkillPlug
 import { forgetEarlierSkills, onOwnSkillsChange } from "./app-skills/own-skills.ts"; import { SKILLS_FRAME, usesEngineSkills } from "../../packages/shared/app-skills.ts";
 import { shareOutSkills } from "./app-skills/share-out.ts";
 import {
-  applyStagedSkillWrite, getStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, skillReferencesSha256, stageSkillWrite, undoSkillWrite,
+  applyStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, stageSkillWrite, undoSkillWrite,
   type StagedSkillWrite,
 } from "./app-skills/written.ts";
 import { parseSkillManageReferences, previousSkillVersion, skillCardCopy, skillRequestReferences, skillsChangeCard } from "./skill-request-card.ts";
@@ -367,7 +367,7 @@ import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"
 import { addressFor } from "./webhook-address.ts";
 import { assertModelVariantSupported } from "./member-turn.ts";
 import { WebhookManager } from "./webhooks.ts";
-import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { startInstantEvents, type InstantEventsHost } from "./instant-events/instant-events.ts"; import { prepareEvent } from "./routine-event-request.ts"; import { createRoutineEventRoutes } from "./routes/routine-events.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptRoutineRefusal, setsFullAccess, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
+import { recordsText } from "./records-block.ts"; import { appScriptIn, appScriptRefusal, runMaySaveScript } from "./routine-app-script.ts"; import { startInstantEvents, type InstantEventsHost } from "./instant-events/instant-events.ts"; import { prepareEvent } from "./routine-event-request.ts"; import { createRoutineEventRoutes } from "./routes/routine-events.ts"; import { SCRIPT_CHECK_ON_NOTE, scriptRoutineRefusal, setsScript } from "./routine-script.ts"; import { tieAutomationsToBots } from "./bot-automations.ts"; import { WaitManager } from "./waits.ts"; import { createWaitListRoutes } from "./routes/wait-list.ts"; import { createThreadCommandRoutes } from "./routes/thread-commands.ts"; import { createRunningCommands, type RunningCommands } from "./running-commands.ts"; import { cancelWaitFromCard, createWaitHost } from "./wait-host.ts"; import { limitResetRoutineOf } from "./routine-run-definition.ts"; import { createWaitRoutes, findWaitPeer, hostWaitRefusal, waitSourceRefusal, type WaitRouteContext } from "./routes/waits.ts"; import { createJobsHost, JOB_NOTIFY_PATH } from "./jobs/host.ts"; import { routineFailRequest, routineNoteRequest } from "./routine-notes.ts"; import { againPerDay, routineAgainRequest } from "./routine-again.ts"; import { selfSpawnRefusal } from "./routine-bot-guard.ts"; import { repeatedBubble } from "./repeat-bubbles.ts";
 import { commandEnvironment, hostShellLaunch, mountsHostShell, SELF_HOSTED_ENV } from "./host-shell-mcp.ts";
 import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./trail.ts"; import { traceRuntimeEvents } from "./trail-events.ts";
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
@@ -3599,13 +3599,19 @@ bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") pe
 const stepGate = createStepGate({ decide: permissions.decide, showCard: ({ bot, threadId }, card, ended) => askFirst(approvalBus, store.bot(bot.id)!, threadId, card, ended) });
 const engineApprovalWaitMs = new Map<string, number>();
 const asksBelowAuto = ({ level }: Pick<DecidingTurn, "level">) => level !== "auto" && level !== "full";
-function othersWordsAtAsk(turn: DecidingTurn): boolean {
-  if (!asksBelowAuto(turn)) return false;
-  const { startedBy, readOutsideTextSincePersonWrote } = aroundTheStep(turn);
-  return startedBy === "another bot" || readOutsideTextSincePersonWrote;
+function whoLedAtAsk(turn: DecidingTurn): string | undefined {
+  if (!asksBelowAuto(turn)) return undefined;
+  const { startedBy, readOutsideTextSincePersonWrote } = aroundTheStep(turn), language = threadLanguage(turn.threadId);
+  if (startedBy === "another bot") {
+    const asker = coordinator.node(handoffOf(turn) ?? "")?.requester, name = asker?.kind === "bot_turn" && asker.botId ? teammateWho(asker.botId)?.name : undefined;
+    return name ? serverLine(language, "server.approval.botAsked", { name }) : serverLine(language, "server.approval.anotherBotAsked");
+  }
+  const messageArrived = store.activePath(turn.threadId).some(({ role }) => role === "user");
+  if (startedBy === "outside event" && messageArrived) return serverLine(language, "server.approval.eventAsked");
+  return readOutsideTextSincePersonWrote ? serverLine(language, "server.approval.readOutside") : undefined;
 }
 const asksAtAsk = (turn: DecidingTurn, tool: string, kind: ActionKind): boolean =>
-  tool === JOB_TOOL ? asksBelowAuto(turn) : ASKED_WHEN_OTHERS_WORDS_LEAD.has(kind) && othersWordsAtAsk(turn);
+  tool === JOB_TOOL ? asksBelowAuto(turn) : ASKED_WHEN_OTHERS_WORDS_LEAD.has(kind) && whoLedAtAsk(turn) !== undefined;
 const decidingTurn = (capability: InternalCapability) => {
   const { botId, threadId, generation, handoffId, depth } = capability;
   const bot = store.bot(botId)!;
@@ -3732,7 +3738,13 @@ const compactionRows = createCompactionRows({
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
 });
 compactionRows.stopLeftRunning(runningCompactionMessages());
-const logDecided = ({ asked, ...row }: ActionDecision) => asked !== "allowed-by-second-ai" && appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : "level" });
+function logDecided({ asked, gone, ...row }: ActionDecision): void {
+  if (asked !== "allowed-by-second-ai") appendDecision(DATA_DIR, { ...row, decision: asked === "allow" ? "user-approved" : "auto-approved", source: asked === "allow" ? "user" : asked === "allowed-by-full-access" ? "full-access" : "level" });
+  const bot = store.bot(row.botId);
+  if (!gone || asked === "allow" || !bot) return;
+  store.appendMessage(row.threadId, { role: "bot", kind: "options", from: { botId: bot.id, name: bot.name, color: bot.color },
+    card: { title: gone.title, subtitle: gone.change, options: [], requestId: randomUUID(), requestType: "permission", tool: TAKO_ACTION_CARD, actionKind: gone.kind, answered: "allow", autoApplied: true, sendResult: { state: "sent" } } });
+}
 const designs = createDesigns({
   dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),
   stopped: (threadId, turnId) => personStops.stopped(threadId, turnId),
@@ -8378,173 +8390,6 @@ function appendSkillRequestCard(args: {
   };
 }
 
-function resolveSkillRequest(args: {
-  botId: string;
-  botName?: string;
-  threadId: string;
-  requestId: string;
-  behavior: "allow" | "deny" | "answer";
-  reviewedSha256?: string;
-}):
-  | { claimed: false }
-  | { claimed: true; status: number; error: string }
-  | { claimed: true; outcome: "allowed-once" | "rejected"; alreadySettled?: true } {
-  const message = store.messagesFor(args.threadId).find(
-    (candidate) => candidate.card?.requestId === args.requestId && candidate.card.skillRequest,
-  );
-  const card = message?.card;
-  const request = card?.skillRequest;
-  if (!request || !card || !message) return { claimed: false };
-  if (request.botId !== args.botId) {
-    return { claimed: true, status: 403, error: "this skill request belongs to a different bot" };
-  }
-  if (card.answered || card.dismissed) {
-    const cleanup = rejectStagedSkillWrite(args.botId, request.stagedId);
-    if ("applied" in cleanup && cleanup.applied && card.answered !== "allow") {
-      store.patchMessage(args.threadId, message.id, {
-        card: { ...card, answered: "allow", dismissed: false, held: undefined },
-      });
-      return { claimed: true, outcome: "allowed-once", alreadySettled: true };
-    }
-    return { claimed: true, outcome: card.answered === "allow" ? "allowed-once" : "rejected", alreadySettled: true };
-  }
-  if (args.behavior !== "allow") {
-    const rejected = rejectStagedSkillWrite(args.botId, request.stagedId);
-    if ("error" in rejected && rejected.error !== "no such staged skill") {
-      return { claimed: true, status: 409, error: rejected.error };
-    }
-    if ("applied" in rejected) {
-      store.patchMessage(args.threadId, message.id, {
-        card: { ...card, answered: "allow", dismissed: false, held: undefined },
-      });
-      appendDecision(DATA_DIR, {
-        threadId: args.threadId,
-        requestId: args.requestId,
-        botId: args.botId,
-        botName: args.botName,
-        tool: card.tool,
-        summary: card.subtitle,
-        decision: "user-approved",
-        source: "user",
-      });
-      return { claimed: true, outcome: "allowed-once" };
-    }
-    store.patchMessage(args.threadId, message.id, {
-      card: { ...card, answered: "deny", dismissed: true, held: undefined },
-    });
-    appendDecision(DATA_DIR, {
-      threadId: args.threadId,
-      requestId: args.requestId,
-      botId: args.botId,
-      botName: args.botName,
-      tool: card.tool,
-      summary: card.subtitle,
-      decision: "user-denied",
-      source: "user",
-    });
-    return { claimed: true, outcome: "rejected" };
-  }
-  if (typeof request.preview !== "string" || typeof request.sha256 !== "string") {
-    return {
-      claimed: true,
-      status: 409,
-      error: "this proposal was created by an older build: deny it and ask the bot to create it again",
-    };
-  }
-  if (args.reviewedSha256 !== request.sha256) {
-    return {
-      claimed: true,
-      status: 409,
-      error: "reviewedSha256 must match the skill shown on the approval card",
-    };
-  }
-  const previewSha256 = createHash("sha256").update(request.preview).digest("hex");
-  if (previewSha256 !== request.sha256 || skillReferencesSha256(request.references ?? []) !== request.referencesSha256) {
-    return { claimed: true, status: 422, error: "the skill preview changed after review: deny and recreate it" };
-  }
-  const bot = store.bot(args.botId);
-  if (!bot) return { claimed: true, status: 404, error: "no such bot" };
-  const staged = getStagedSkillWrite(args.botId, request.stagedId);
-  if (!staged) {
-    const replayed = applyStagedSkillWrite(bot.id, request.stagedId);
-    if (
-      "error" in replayed ||
-      replayed.name !== request.name ||
-      replayed.source !== request.source
-    ) {
-      return {
-        claimed: true,
-        status: 422,
-        error: "the staged skill no longer matches this approval card",
-      };
-    }
-    const patched = store.patchMessage(args.threadId, message.id, {
-      card: { ...card, answered: "allow", held: undefined },
-    });
-    if (!patched) {
-      return { claimed: true, status: 409, error: "the learned-skill approval card is no longer available" };
-    }
-    appendDecision(DATA_DIR, {
-      threadId: args.threadId,
-      requestId: args.requestId,
-      botId: args.botId,
-      botName: args.botName,
-      tool: card.tool,
-      summary: card.subtitle,
-      decision: "user-approved",
-      source: "user",
-    });
-    return { claimed: true, outcome: "allowed-once" };
-  }
-  if (
-    request.requestId !== args.requestId ||
-    request.threadId !== args.threadId ||
-    staged.action !== request.action ||
-    staged.name !== request.name ||
-    staged.source !== request.source ||
-    staged.sha256 !== request.sha256 ||
-    staged.referencesSha256 !== request.referencesSha256
-  ) {
-    return { claimed: true, status: 422, error: "the staged skill no longer matches this approval card" };
-  }
-  const applied = applyStagedSkillWrite(bot.id, request.stagedId, () => {
-    const patched = store.patchMessage(args.threadId, message.id, {
-      card: { ...card, answered: "allow", held: undefined },
-    });
-    if (!patched) throw new Error("the learned-skill approval card is no longer available");
-  });
-  if ("error" in applied) {
-    store.patchMessage(args.threadId, message.id, {
-      card: { ...card, held: applied.error },
-    });
-    return { claimed: true, status: 422, error: applied.error };
-  }
-  appendDecision(DATA_DIR, {
-    threadId: args.threadId,
-    requestId: args.requestId,
-    botId: args.botId,
-    botName: args.botName,
-    tool: card.tool,
-    summary: card.subtitle,
-    decision: "user-approved",
-    source: "user",
-  });
-  return { claimed: true, outcome: "allowed-once" };
-}
-
-function sendSkillResolution(
-  res: ServerResponse,
-  result: ReturnType<typeof resolveSkillRequest>,
-): boolean {
-  if (!result.claimed) return false;
-  if ("error" in result) {
-    json(res, result.status, { error: result.error });
-    return true;
-  }
-  json(res, 200, { ok: true, outcome: result.outcome, alreadySettled: result.alreadySettled });
-  return true;
-}
-
 function connectorMessage(botId: string, threadId: string, messageId: string) {
   if (!connectorThread(botId, threadId)) return null;
   const message = store.messagesFor(threadId).find((candidate) => candidate.id === messageId);
@@ -9091,7 +8936,7 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   saveRuleRefusal: (auth, req, behavior) => (behavior !== "allow" ? "A rule is saved only with a yes." : pressedByPerson(auth, req, DESKTOP_MANAGED) ? null : "Only the person saves a rule from a card."), requestBehavior, requestedTaskBot, botForThread, threadBusy,
   runningTurnInstance, engineSteersImages, resolveReplyTarget,
   turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
-  resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
+  resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, answerRequest,
   deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
   harnessCardOutcome, answeredIn: (threadId, requestId) => automationReports.answeredIn(threadId, requestId),
   goals: oneOnOneGoals, designPicks: designs.picks, referenceSources: references.forSend, typedCardAnswer: askCards.typed,
@@ -9899,7 +9744,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       });
       const ended = new AbortController();
       res.once("close", () => ended.abort());
-      const ownStep = (tool: string, args: Record<string, unknown>, shown?: object) => ownToolStep(tool, args, threadLanguage(internalCapability.threadId), shown ?? withNames(args, (id) => nameOnDevices("bot", id) ?? nameOnDevices("automation", id) ?? nameOnDevices("conversation", id)));
+      const ownStep = (tool: string, args: Record<string, unknown>, shown?: object) => ownToolStep(tool, args, threadLanguage(internalCapability.threadId), shown ?? withNames(args, (id) => nameOnDevices("bot", id) ?? nameOnDevices("automation", id) ?? nameOnDevices("conversation", id)), ownersNamedIn(args, (kind, id) => kind === "bot" && namesTeammate(internalSender, id) ? undefined : otherOwnerOf(kind, id, internalSender.id)));
       const ownToolGate = async (tool: string, args: Record<string, unknown>, shown?: object) => {
         const turn = decidingTurn(internalCapability), { step, card } = ownStep(tool, args, shown);
         if (!asksAtAsk(turn, tool, step.kind)) return stepGate(turn, { step, card }, { signal: ended.signal, script: scriptRun });
@@ -9909,7 +9754,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const allowed = allowedWithoutAsking(request);
         if (allowed) return allowed;
         const showCard = (card: AskFirstCardRequest) => askFirst(approvalBus, internalSender, internalCapability.threadId, card, ended.signal);
-        const { input: _input, identity: _identity, belongsToBot: _belongsToBot, onlyThePerson, ...card } = request;
+        const { input: _input, identity: _identity, belongsToBot: _belongsToBot, onlyThePerson, ...asking } = request, held = whoLedAtAsk(decidingTurn(internalCapability));
+        const card: AskFirstCardRequest = held ? { ...asking, held } : asking;
         if (onlyThePerson) return scriptRun ? scriptRun.ask(card, showCard) : showCard(card);
         const deciding = permissions.decide(decidingTurn(internalCapability), askedStep(request));
         const decided = await (scriptRun ? scriptRun.whileCardIsOpen(deciding) : deciding);
@@ -9985,7 +9831,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         try { requireActiveInternalCapability(); return opened; }
         catch (error) { await opened.handle.close(); throw error; }
       };
-      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, level: decidingTurn(internalCapability).level, othersWords: othersWordsAtAsk(decidingTurn(internalCapability)), ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
+      if (await internalToolRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment }) !== PASS || await checklistRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await computers.choice({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, whyNoComputer: () => whyNoComputer(internalCapability), hasTools: toolsOfTurn(internalCapability) !== undefined, moveNow: (surface) => moveTurn(internalCapability, surface), moveAfterTurn: (surface) => selectTurnPlace(internalCapability, surface) }) !== PASS || await takoManage.internal({ method, path, res, json, readBody: readInternalBody }) !== PASS || await takoActions.internal({ method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, generation: internalCapability.generation, readBody: readInternalBody, level: decidingTurn(internalCapability).level, othersWords: whoLedAtAsk(decidingTurn(internalCapability)) !== undefined, ask: askPerson, holdForScriptEnd, withStoredAvatar: (auth, input) => withStoredAvatar(auth, { threadId: internalCapability.threadId, saveFile: (file) => saveTurnFile(internalCapability, internalSender.id, file) }, input) }) !== PASS || await botReactions({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await purchaseRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, browserSession: browserSessionOf(internalCapability), active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await documentRoutes.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await designs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, openAttachment, active: () => internalCapabilityIsActive(internalCapability), authored: (id) => handoffs.authored(internalCapability.threadId, internalCapability.generation, id), ask: askPerson }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await jobs.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, personWords: () => typedHere(store.activePath(internalCapability.threadId)).words, started: (jobId) => turnWorkers.started(internalCapability.threadId, internalCapability.generation, { kind: "job", botId: internalSender.id, jobId }) }) !== PASS || await messagePerson({ inbox: placeInbox, hold: outboundHold, store }, { method, path, res, json, bot: internalSender, threadId: internalCapability.threadId, readBody: readInternalBody, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS ||await appSettings.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await botSkillManage.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS || await messengerHost.internal({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody }) !== PASS) return;
       if (path === "/api/internal/computer/select" && (method === "GET" || method === "POST")) {
         const source = computerSelectionTurns.get(internalCapability.threadId);
         const bot = store.projectBotForTask(internalSender.id, internalCapability.threadId);
@@ -10201,7 +10047,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           { botId: target.forBot?.botId ?? from.id, proposal: request.proposal, existing: routines!.listRoutines().find((routine) => routine.id === request.proposal.routineId), outside: outsideDrivenThread(fromThreadId) }) : null;
         if (withEvent && "error" in withEvent) return json(res, 400, { error: withEvent.error });
         if (withEvent && "proposal" in request) request.proposal = withEvent.proposal;
-        const forBot = target.forBot, turn = decidingTurn(internalCapability), scriptOnCard = "proposal" in request && setsScript(request.proposal) && (setsFullAccess(request.proposal) || (turn.level === "ask" && !othersWordsAtAsk(turn)));
+        const forBot = target.forBot, turn = decidingTurn(internalCapability), scriptOnCard = "proposal" in request && setsScript(request.proposal) && asksBelowAuto(turn) && whoLedAtAsk(turn) === undefined;
         const appScript = "proposal" in request ? appScriptIn(request.proposal) : undefined, noScript = appScript === undefined ? null
           : appScriptRefusal({ otherBot: Boolean(forBot) || !store.ownBot(from.id), outside: outsideDrivenThread(fromThreadId), removed: routineOfRun(fromThreadId, (routine) => routine.scriptRemoved === true) });
         if (noScript) return json(res, 403, { error: noScript });
@@ -10337,7 +10183,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const { targetBotId, reason } = parsed.data, { step, card } = ownStep("propose_bot_deletion", { targetBotId }, { bot: nameOnDevices("bot", targetBotId) ?? targetBotId, why: reason });
         const deletion = { botId: chief.id, threadId: internalCapability.threadId, targetBotId, reason };
         teamSetupRequests.checkDeletion(deletion);
-        const allowed = await askPerson({ ...card, kind: step.kind, input: step.input, identity: targetBotId });
+        const allowed = await askPerson({ ...card, kind: step.kind, input: step.input, identity: targetBotId, belongsToBot: step.belongsToBot });
         if (allowed === "deny") return json(res, 403, { error: NOT_ALLOWED });
         const proposed = await teamSetupRequests.submitDeletion({ allowed, ...deletion,
           canCommit: () => internalCapabilityIsActive(internalCapability) });

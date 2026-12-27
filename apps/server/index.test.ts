@@ -6998,8 +6998,6 @@ describe("harness HTTP API", () => {
       expect(first.skillRequest.preview).not.toContain(stagedSecret);
       expect(first.skillRequest.preview).toContain("redacted");
       expect(await skillText("reviewed-skill-one")).toBe(first.skillRequest.preview);
-      expect((await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId: first.requestId, behavior: "deny" })).body)
-        .toMatchObject({ outcome: "allowed-once", alreadySettled: true });
 
       const updated = await stage("reviewed-skill-one", "Use only the newly reviewed workflow.\n", "update", "Uses the revised reviewed workflow.");
       expect(updated.skillRequest.previous?.preview).toBe(first.skillRequest.preview);

@@ -200,6 +200,7 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
   const titled = STEP_TITLE[card.tool ?? ""];
   if (kind === "file-change") return { icon: <FileText size={12} />, label: t("chat.bar.file"), what: firstLineOf(text), title: t(titled ?? "approval.tool.editFile"), detail: <Exact text={text} /> };
   if (kind === "browser-commit" || titled) return { icon: <Globe size={12} />, label: t("chat.bar.web"), what: firstLineOf(text), title: t(titled ?? "approval.tool.fetchWebPage"), detail: <Exact text={text} /> };
+  if (card.tool === TAKO_ACTION_CARD && card.autoApplied) return { icon: <ShieldCheck size={12} />, label: t("chat.bar.action"), what: "", did: { words: card.title, tone: "done" }, title: card.title, detail: <>{text.trim() && <Exact text={text} />}<Unasked words={t("chat.bar.deletedUnasked")} /></> };
   const own = (ASK_FIRST_CARDS as readonly string[]).includes(card.tool ?? "");
   const tool = card.tool ? appToolWords(card.tool) ?? inWords(card.tool.replace(/^mcp__[^_]+__/u, "")) : t("approval.tool.takeAction");
   const what = own ? card.tool === TAKO_ACTION_CARD ? card.title : firstLineOf(text) || card.title : tool;

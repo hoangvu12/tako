@@ -79,7 +79,7 @@ describe("tako_action when someone else's words lead the turn", () => {
   });
 
   it.each([
-        ["bot.set-color", { id: "b2", color: "teal" }],
+    ["bot.set-color", { id: "b2", color: "teal" }],
   ])("runs %s with %j without asking", async (action, input) => {
     const ask = vi.fn(async () => "deny" as const);
     expect((await run(action, input, { othersWords: true, ask })).status).toBe(200);

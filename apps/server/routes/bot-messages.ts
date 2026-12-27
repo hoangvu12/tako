@@ -46,11 +46,6 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 type RunningInstance = ReturnType<ProviderRegistry["get"]>;
 
-type SkillResolution =
-  | { claimed: false }
-  | { claimed: true; status: number; error: string }
-  | { claimed: true; outcome: "allowed-once" | "rejected"; alreadySettled?: true };
-
 type CardAnswer = { botId: string; botName?: string; threadId: string; requestId: string; behavior: string };
 
 type Behavior = "allow" | "deny" | "answer";
@@ -106,8 +101,6 @@ export interface BotMessageRouteDeps {
   resolveAndSendRoutine(res: ServerResponse, args: CardAnswer): boolean;
   resolveAndSendProfile(res: ServerResponse, args: CardAnswer): boolean;
   resolveAndSendModel(res: ServerResponse, args: CardAnswer): boolean;
-  resolveSkillRequest(args: CardAnswer & { behavior: Behavior; reviewedSha256?: string }): SkillResolution;
-  sendSkillResolution(res: ServerResponse, result: SkillResolution): boolean;
   answerRequest(
     threadId: string, instanceId: string, requestId: string, behavior: Behavior, message?: string,
     decidedFor?: { id: string; name: string }, always?: boolean,
@@ -144,7 +137,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     cardAnswerRefusal, saveRuleRefusal, offersRule, saveRuleFromCard, requestBehavior, requestedTaskBot, botForThread, threadBusy,
     runningTurnInstance, engineSteersImages, resolveReplyTarget,
     turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
-    resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
+    resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, answerRequest,
     deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
     harnessCardOutcome, answeredIn, goals,
   } = deps;
@@ -573,7 +566,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const bot = botForThread(selected.id, answering)!;
       if (body.always === true && !offersMoreThanOnce(bot.threadId, body.requestId)) body.always = false;
       const behavior = requestBehavior(body.behavior);
-      const reviewedSha256 = typeof body.reviewedSha256 === "string" ? body.reviewedSha256 : undefined;
       if (!behavior) return json(res, 400, { error: "behavior must be allow, deny, or answer" });
       const refusal = cardAnswerRefusal(auth, selected.threadId, String(body.requestId), behavior) ??
         (selected.threadId === bot.threadId ? null : cardAnswerRefusal(auth, bot.threadId, String(body.requestId), behavior));
@@ -615,14 +607,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           requestId: String(body.requestId),
           behavior,
         })) return;
-        if (sendSkillResolution(res, resolveSkillRequest({
-          botId: bot.id,
-          botName: bot.name,
-          threadId: bot.threadId,
-          requestId: String(body.requestId),
-          behavior,
-          reviewedSha256,
-        }))) return;
         const requestId = String(body.requestId);
         const own = await harnessCardOutcome(bot.threadId, requestId, behavior, body.message, body.always === true);
         if (own) return json(res, 200, { ok: true, outcome: own });
@@ -648,7 +632,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     if (m && method === "POST") {
       const body = await readBody(req);
       const behavior = requestBehavior(body.behavior);
-      const reviewedSha256 = typeof body.reviewedSha256 === "string" ? body.reviewedSha256 : undefined;
       if (!behavior) return json(res, 400, { error: "behavior must be allow, deny, or answer" });
       const requestId = String(body.requestId);
       const threadId = answeredIn(m[1], requestId);
@@ -676,22 +659,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) {
           allowedHere = store.messagesFor(threadId).some(({ card }) => card?.requestId === requestId && card.answered === "allow");
           return;
-        }
-        const skillCard = store.messagesFor(threadId).find(
-          (message) => message.card?.requestId === requestId && message.card.skillRequest,
-        );
-        if (skillCard?.card?.skillRequest) {
-          const skillBotId = skillCard.from?.botId ?? store.botByThread(threadId)?.id;
-          if (!skillBotId) return json(res, 400, { error: "this skill request has no valid owner" });
-          const skillOwner = store.bot(skillBotId);
-          if (sendSkillResolution(res, resolveSkillRequest({
-            botId: skillBotId,
-            botName: skillOwner?.name,
-            threadId,
-            requestId,
-            behavior,
-            reviewedSha256,
-          }))) return;
         }
         const routineCard = store.messagesFor(threadId).find(
           (message) => message.card?.requestId === requestId && message.card.routineRequest,

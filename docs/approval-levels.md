@@ -136,9 +136,11 @@ stays closed to outside work); the level decides:
 - **Decide for me:** the second AI is told who started the work, whether the bot
   read outside text since you last wrote, and which other bot a thing belongs
   to. It lets the step run or shows you the card.
-- **Ask:** when another bot started the work, or the bot read outside text since
-  you last wrote, a card also comes before standing instructions, skills,
-  routines, new bots and deletions. A background job always asks.
+- **Ask:** when another bot, a webhook or an app in the chat started the work,
+  or the bot read outside text since you last wrote, a card also comes before
+  standing instructions, skills, routines, new bots and deletions, and says
+  which of these it was. Starting a background job and a routine's script check
+  always ask.
 - **Full access:** it runs.
 
 The bot's `ask_user` and browser prompts name what always stops: paying,
