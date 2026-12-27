@@ -13,8 +13,9 @@ const { platform } = process;
 const lastSeenAt = expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 
 function linkCall(to: string, from: string, path: string, method = "POST", { headers = {}, body = {} }: { headers?: Record<string, string>; body?: object } = {}): Promise<{ status: number; body: any }> {
+  const caller = linked.servers.find((server) => server.address === from)?.id ?? "no-linked-device";
   return new Promise((resolve, reject) => {
-    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-tako-device": "test", ...headers } }, (res) => {
+    const req = request({ host: to, port: linked.linkPort, path, method, localAddress: from, headers: { "content-type": "application/json", "x-tako-device": caller, ...headers } }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(Buffer.concat(chunks).toString("utf8") || "null") }));
