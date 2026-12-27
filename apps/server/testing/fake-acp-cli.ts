@@ -95,6 +95,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const SEND_ONLY_MARK = "Only send_message reaches";
 const toldSendOnly = (sessionId: unknown, prompt: unknown): boolean => {
@@ -512,6 +513,63 @@ let permissionPrompts = 0;
 const alwaysAllowedPrograms = new Set<string>();
 const programOf = (toolCall: any) => String(toolCall.rawInput?.command ?? toolCall.rawInput?.CommandLine ?? toolCall.title).split(" ")[0]!;
 let lastPermissionCancelled = false;
+
+type OpenCodeStep = { version: 1 | 2; tool: "bash" | "edit"; outside?: boolean; command?: string; log: string };
+type OpenCodeRules = { permission?: Record<string, unknown>; agent?: Record<string, { permission: Record<string, unknown> }> };
+
+function mergeDeep(under: Record<string, any>, over: Record<string, any>): Record<string, any> {
+  const result = { ...under };
+  for (const [key, value] of Object.entries(over)) {
+    const both = [result[key], value].every((side) => side && typeof side === "object" && !Array.isArray(side));
+    result[key] = both ? mergeDeep(result[key], value) : value;
+  }
+  return result;
+}
+
+const wildcard = (pattern: string, value: string) => new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")}$`).test(value);
+
+function openCodeEffect(permission: Record<string, unknown>, agent: Record<string, unknown> | undefined, tool: string, resource: string): string {
+  const rules = [permission, agent ?? {}].flatMap((rulesOf) => Object.entries(rulesOf))
+    .flatMap(([name, rule]) => typeof rule === "string" ? [{ name, pattern: "*", effect: rule }] : Object.entries(rule as Record<string, string>).map(([pattern, effect]) => ({ name, pattern, effect })));
+  return rules.findLast(({ name, pattern }) => wildcard(name, tool) && wildcard(pattern, resource))?.effect ?? "allow";
+}
+
+async function playOpenCodeStep(step: OpenCodeStep, complete: () => void): Promise<void> {
+  const command = step.command ?? "git push", path = "/elsewhere/notes.md";
+  const file: OpenCodeRules = JSON.parse(readFileSync(join(process.env.XDG_CONFIG_HOME!, "opencode", "opencode.json"), "utf8"));
+  const content = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}");
+  const config: OpenCodeRules = step.version === 2 ? file
+    : mergeDeep(mergeDeep(file, content), { permission: JSON.parse(process.env.OPENCODE_PERMISSION || "{}") });
+  const evaluation = {
+    action: step.tool === "bash" ? "shell" : "edit",
+    effect: openCodeEffect(config.permission ?? {}, config.agent?.build?.permission, step.tool, step.tool === "bash" ? command : path),
+  };
+  if (step.version === 2 && evaluation.effect !== "deny") {
+    for (const folder of content.plugins ?? []) {
+      const plugin = (await import(pathToFileURL(join(folder, "index.ts")).href)).default;
+      await plugin.setup({ permission: { hook: async (_name: string, handler: (event: typeof evaluation) => void) => handler(evaluation) } });
+    }
+  }
+  const own = { kind: step.tool === "bash" ? "execute" : "edit", title: step.tool === "bash" ? command : path, rawInput: step.tool === "bash" ? { command } : { filepath: path, diff: "+hi" } };
+  const folder = step.version === 1 ? { ...own, kind: "other", title: step.tool === "bash" ? command : "/elsewhere", rawInput: step.tool === "bash" ? { command, directories: ["/elsewhere"] } : { filepath: path, parentDir: "/elsewhere" } } : own;
+  const ask = (toolCall: object) => new Promise<boolean>((resolve) => {
+    pendingPermissionId = 9001;
+    onPermissionAnswered = (_allowed, optionId) => {
+      appendFileSync(step.log, `${optionId}\n`);
+      resolve(optionId !== "reject");
+    };
+    out({ jsonrpc: "2.0", id: pendingPermissionId, method: "session/request_permission", params: {
+      toolCall: { toolCallId: "step-1", ...toolCall },
+      options: [{ optionId: "once", kind: "allow_once" }, { optionId: "always", kind: "allow_always" }, { optionId: "reject", kind: "reject_once" }],
+    } });
+  });
+  out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "tool_call", toolCallId: "step-1", kind: own.kind, title: own.title, status: "pending" } } });
+  if (step.version === 1 && command.startsWith("cd ")) evaluation.effect = "allow";
+  const runs = (!step.outside || await ask(folder)) && evaluation.effect !== "deny" && (evaluation.effect === "allow" || await ask(own));
+  appendFileSync(step.log, runs ? "ran" : "did not run");
+  out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "done" } } } });
+  complete();
+}
 let pendingAskQuestionId: number | null = null;
 let onAskQuestionAnswered: (() => void) | null = null;
 
@@ -1607,6 +1665,7 @@ function handle(msg: any) {
           ? JSON.parse(process.env.FAKE_ACP_PERMISSION_TOOL_CALL)
           : { kind: "execute", rawInput: { command: "echo hi" }, title: "echo hi" };
         const toolCall = Array.isArray(asked) ? asked[permissionPrompts++] : asked;
+        if (process.env.FAKE_ACP_OPENCODE_STEP) return void playOpenCodeStep(JSON.parse(process.env.FAKE_ACP_OPENCODE_STEP), complete);
         if (alwaysAllowedPrograms.has(programOf(toolCall))) {
           complete();
           return;

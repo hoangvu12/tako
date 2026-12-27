@@ -3,15 +3,16 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
+import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
 import { isRecord } from "../../../../packages/shared/json.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
-import { withoutJsonComments, withoutTrailingCommas } from "../../setup-import.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
+import { askBeforeOpenCodeSteps } from "./opencode-ask.ts";
+import { opencodeConfigDir, ownOpenCodeConfig } from "./opencode-own-config.ts";
 import { openCodeCommand } from "./opencode-pick.ts";
 import { createAcpDriver, type AccountErrorCode, type AcpConfig, type AcpSupport } from "./core.ts";
 import { offeredModels, surveyModelVariants } from "./config-options.ts";
@@ -481,11 +482,6 @@ export function resetOpenCodeModelCache() {
   paidModels.clear();
 }
 
-function opencodeConfigDir(env: Record<string, string | undefined>): string {
-  const home = env.HOME || env.USERPROFILE || homedir();
-  return join(env.XDG_CONFIG_HOME || join(home, ".config"), "opencode");
-}
-
 export function ensureOpenCodeInjectModel(
   modelId: string,
   env: Record<string, string | undefined>,
@@ -629,68 +625,6 @@ export function openCodeOwnedDirectories(botId?: string, cwd?: string): string[]
   return cwd ? directories.filter((directory) => !withinFolder(cwd, directory)) : directories;
 }
 
-function parseJsonc(text: string): unknown {
-  try {
-    return JSON.parse(withoutTrailingCommas(withoutJsonComments(text)));
-  } catch {
-    return undefined;
-  }
-}
-
-function readText(path: string): string | undefined {
-  try {
-    return readFileSync(path, "utf8");
-  } catch {
-    return undefined;
-  }
-}
-
-/** The person's own folder rule when it is a single action. OPENCODE_PERMISSION merges over the config
- * and an object replaces a string, so a "deny" would otherwise become the default "ask". Sources in
- * OpenCode's order: global config, OPENCODE_CONFIG, project files root down, .opencode, OPENCODE_CONFIG_CONTENT. */
-export function configuredOpenCodeFolderAction(
-  env: Record<string, string | undefined>,
-  cwd: string,
-  projectConfig: boolean,
-): string | undefined {
-  let rule: unknown;
-  const apply = (raw: string | undefined) => {
-    if (!raw) return;
-    const config = parseJsonc(raw) as { permission?: unknown } | undefined;
-    const permission = config && typeof config === "object" ? config.permission : undefined;
-    if (!permission || typeof permission !== "object" || Array.isArray(permission)) return;
-    const value = (permission as Record<string, unknown>).external_directory;
-    if (typeof value === "string") rule = value;
-    else if (value && typeof value === "object" && !Array.isArray(value)) {
-      rule = rule && typeof rule === "object" ? { ...rule as object, ...value } : value;
-    }
-  };
-  const global = opencodeConfigDir(env);
-  for (const name of ["config.json", "opencode.json", "opencode.jsonc"]) apply(readText(join(global, name)));
-  if (env.OPENCODE_CONFIG) apply(readText(env.OPENCODE_CONFIG));
-  const projectFolders: string[] = [];
-  if (projectConfig) {
-    for (let folder = resolvePath(cwd); ; folder = dirname(folder)) {
-      projectFolders.push(folder);
-      if (existsSync(join(folder, ".git")) || dirname(folder) === folder) break;
-    }
-    for (const folder of [...projectFolders].reverse()) {
-      for (const name of ["opencode.json", "opencode.jsonc"]) apply(readText(join(folder, name)));
-    }
-  }
-  const home = env.HOME || env.USERPROFILE || homedir();
-  const configFolders = [
-    ...projectFolders.map((folder) => join(folder, ".opencode")),
-    join(home, ".opencode"),
-    ...(env.OPENCODE_CONFIG_DIR ? [env.OPENCODE_CONFIG_DIR] : []),
-  ];
-  for (const folder of configFolders) {
-    for (const name of ["opencode.json", "opencode.jsonc"]) apply(readText(join(folder, name)));
-  }
-  apply(env.OPENCODE_CONFIG_CONTENT);
-  return typeof rule === "string" ? rule : undefined;
-}
-
 /** OpenCode asks before a tool touches a folder outside the working folder (`external_directory`). */
 function allowOwnedDirectories(env: Record<string, string | undefined>, botId: string | undefined, cwd: string): void {
   let permission: Record<string, unknown> = {};
@@ -711,8 +645,10 @@ function allowOwnedDirectories(env: Record<string, string | undefined>, botId: s
   if (typeof existing === "string") rules = { "*": existing };
   else if (existing && typeof existing === "object" && !Array.isArray(existing)) rules = { ...(existing as Record<string, unknown>) };
   else {
-    const configured = configuredOpenCodeFolderAction(env, cwd, env.OPENCODE_DISABLE_PROJECT_CONFIG !== "1");
-    rules = configured ? { "*": configured } : {};
+    // OPENCODE_PERMISSION merges over the config and an object replaces a string, so a "deny" would become the default "ask":
+    // https://github.com/sst/opencode/blob/v1.19.6/packages/opencode/src/config/config.ts
+    const configured = ownOpenCodeConfig(env, cwd).permission.external_directory;
+    rules = typeof configured === "string" ? { "*": configured } : {};
   }
   for (const directory of directories) {
     rules[directory] = "allow";
@@ -789,6 +725,8 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess: Map<string, bool
   shareProcess: true,
   credentialEnv: ["OPENCODE_API_KEY", ...OPENCODE_PROVIDER_ENV],
   selectModel: { configId: "model" },
+  asksTwicePerToolCall: true,
+  allowAlwaysOutlivesSession: true,
   fallbackModel: (sessionConfig, catalogDefault) => {
     const offered = offeredModels(sessionConfig, "model");
     if (catalogDefault && offered.includes(catalogDefault)) return catalogDefault;
@@ -808,6 +746,7 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess: Map<string, bool
     if (takoOwnsWorkingFolder(cwd)) env.OPENCODE_DISABLE_PROJECT_CONFIG = "1";
     if (!fullAuto) {
       allowOwnedDirectories(env, botId, cwd);
+      askBeforeOpenCodeSteps(env, cwd);
       return;
     }
       // A wildcard alone leaves OpenCode's more-specific external-directory and read rules in place.

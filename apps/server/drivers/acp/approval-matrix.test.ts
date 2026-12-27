@@ -85,10 +85,10 @@ describe("remaining ACP approval mappings", () => {
           if (driver === OpenCodeDriver) {
             const permission = JSON.parse(JSON.parse(readFileSync(dump, "utf8")).env.OPENCODE_PERMISSION);
             if (approvalMode === "full") expect(permission).toMatchObject({ "*": "allow", external_directory: "allow", read: "allow", bash: "allow", edit: "allow" });
-            else expect(permission).toEqual({ external_directory: {
+            else expect(permission.external_directory).toEqual({
               "*": "ask",
               ...Object.fromEntries(openCodeOwnedDirectories().flatMap((directory) => [[directory, "allow"], [join(directory, "*"), "allow"]])),
-            } });
+            });
           }
         }
         const methods = JSON.parse(readFileSync(rpcDump, "utf8")) as string[];

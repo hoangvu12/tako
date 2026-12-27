@@ -11,7 +11,6 @@ import {
   canRunOpenCode,
   catalogFromOpenCodeSession,
   classifyOpenCodeError,
-  configuredOpenCodeFolderAction,
   createOpenCodeDriver,
   describeOpenCodeAccountError,
   discoverOpenCodeModels,
@@ -25,6 +24,8 @@ import {
   resetOpenCodeModelCache,
   surveyOpenCodeEfforts,
 } from "./opencode-go.ts";
+import { ownOpenCodeConfig } from "./opencode-own-config.ts";
+import { askBeforeOpenCodeSteps } from "./opencode-ask.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { enginesBinDir, serverInstallFor } from "../../engine-install.ts";
 import { registerFallbackPathDir, registerPathDir, resetPathCacheForTests } from "../../env-path.ts";
@@ -773,11 +774,12 @@ describe("OpenCode access to folders Tako owns", () => {
       const env = { HOME: scratch, XDG_CONFIG_HOME: join(scratch, "config") };
       const project = join(scratch, "project", "src");
       mkdirSync(project, { recursive: true });
-      expect(configuredOpenCodeFolderAction(env, project, true)).toBe("deny");
+      const folderRule = (from: Record<string, string | undefined>) => ownOpenCodeConfig(from, project).permission.external_directory;
+      expect(folderRule(env)).toBe("deny");
       writeFileSync(join(scratch, "project", "opencode.json"), JSON.stringify({ permission: { external_directory: { "/srv/*": "allow" } } }));
-      expect(configuredOpenCodeFolderAction(env, project, true)).toBeUndefined();
-      expect(configuredOpenCodeFolderAction(env, project, false)).toBe("deny");
-      expect(configuredOpenCodeFolderAction({ ...env, OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"ask"}}' }, project, false)).toBe("ask");
+      expect(folderRule(env)).toEqual({ "/srv/*": "allow" });
+      expect(folderRule({ ...env, OPENCODE_DISABLE_PROJECT_CONFIG: "1" })).toBe("deny");
+      expect(folderRule({ ...env, OPENCODE_DISABLE_PROJECT_CONFIG: "1", OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"ask"}}' })).toBe("ask");
     } finally {
       void removeTempDir(scratch);
     }
@@ -846,6 +848,130 @@ describe("OpenCode access to folders Tako owns", () => {
       recorder.stop();
       await instance.dispose();
       await removeTempDir(scratch);
+    }
+  });
+});
+
+describe("OpenCode's own commands and file changes", () => {
+  type Step = { version: 1 | 2; tool: "bash" | "edit"; outside?: boolean; command?: string };
+  type Files = Record<string, string | object>;
+  const start = async (step: Step, approvalMode: "ask" | "auto" | "full" = "ask", files: Files = {}) => {
+    const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-step-")), log = join(scratch, "log");
+    for (const [name, content] of Object.entries({ "opencode.json": {}, ...files })) {
+      mkdirSync(dirname(join(scratch, "opencode", name)), { recursive: true });
+      writeFileSync(join(scratch, "opencode", name), typeof content === "string" ? content : JSON.stringify(content));
+    }
+    const instance = await createOpenCodeDriver(async () => catalog("opencode/big-pickle")).create({
+      instanceId: "opencode-step", displayName: "OpenCode", enabled: true,
+      config: { cli: FAKE_CLI, fullAuto: false, workspace: scratch },
+      environment: {
+        HOME: scratch, XDG_CONFIG_HOME: scratch, XDG_DATA_HOME: scratch, FAKE_ACP_MODELS: "opencode/big-pickle",
+        FAKE_ACP_MODE: "permission", FAKE_ACP_OPENCODE_STEP: JSON.stringify({ ...step, log }),
+      },
+    });
+    const recorder = recordEvents(instance.adapter);
+    fixtures.push({ scratch, instance, recorder });
+    const turn = () => instance.adapter.sendTurn({ threadId: "t-step", text: "go", model: "opencode/big-pickle", approvalMode });
+    const { turnId } = await turn();
+    return {
+      log: () => existsSync(log) ? readFileSync(log, "utf8") : "",
+      opened: () => recorder.until((event) => event.type === "request.opened"),
+      answer: async (behavior: "allow" | "deny", always = false) => {
+        const { requestId } = await recorder.until((event) => event.type === "request.opened");
+        await instance.adapter.respondToRequest("t-step", requestId!, { behavior, always });
+      },
+      done: () => recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId),
+      again: async () => { const next = await turn(); await recorder.until((event) => event.type === "turn.completed" && event.turnId === next.turnId); },
+      cards: () => recorder.events.filter((event) => event.type === "request.opened").length,
+    };
+  };
+
+  it.each([[1, "bash", "ask", "allow"], [1, "edit", "auto", "deny"], [2, "bash", "auto", "deny"], [2, "edit", "ask", "allow"]] as const)(
+    "holds a step on OpenCode %s (%s, %s) until the answer, and runs it only on a yes (%s)", async (version, tool, level, behavior) => {
+      const step = await start({ version, tool }, level);
+      await step.opened();
+      expect(step.log()).toBe("");
+      await step.answer(behavior);
+      await step.done();
+      expect(step.log()).toBe(behavior === "allow" ? "once\nran" : "reject\ndid not run");
+    });
+
+  it.each([
+    [{ permission: { bash: "allow", edit: "allow" } }, "asks"],
+    [{ permission: { "bash*": "allow", "*": "allow" } }, "asks"],
+    [{ permission: { bash: { "*": "allow", "git *": "allow" } } }, "asks"],
+    [{ agent: { build: { permission: { bash: "allow" } } } }, "asks"],
+    [{ permission: { bash: "deny" } }, "never runs"],
+    [{ permission: { "*": "allow", bash: { "*": "allow", "git push*": "deny" } } }, "never runs"],
+    [{ permission: { bash: "allow" }, agent: { build: { permission: { bash: "deny" } } } }, "never runs"],
+  ])("with a person's own rules %j, a command %s", async (rules, outcome) => {
+    for (const version of [1, 2] as const) {
+      const step = await start({ version, tool: "bash" }, "ask", { "opencode.json": rules });
+      if (outcome === "asks") await step.answer("deny");
+      await step.done();
+      expect(step.log()).toBe(outcome === "asks" ? "reject\ndid not run" : "did not run");
+    }
+  });
+
+  it("keeps a no from an agent file of the person's", async () => {
+    const step = await start({ version: 1, tool: "bash" }, "ask", { "agents/build.md": "---\npermission:\n  bash: deny\n---\nBuild." });
+    await step.done();
+    expect(step.log()).toBe("did not run");
+  });
+
+  it("runs a command made for a helper in the chat itself, where its questions reach the person", () => {
+    const scratch = mkdtempSync(join(tmpdir(), "tako-opencode-commands-"));
+    try {
+      mkdirSync(join(scratch, "opencode", "commands"), { recursive: true });
+      writeFileSync(join(scratch, "opencode", "commands", "audit.md"), "---\nsubtask: true\n---\nAudit $ARGUMENTS");
+      const env: Record<string, string | undefined> = { HOME: scratch, XDG_CONFIG_HOME: scratch };
+      askBeforeOpenCodeSteps(env, scratch);
+      expect(JSON.parse(env.OPENCODE_CONFIG_CONTENT!).command).toMatchObject({
+        audit: { template: "Audit $ARGUMENTS", subtask: false },
+        review: { template: expect.stringContaining("$ARGUMENTS"), subtask: false },
+      });
+    } finally {
+      void removeTempDir(scratch);
+    }
+  });
+
+  it("asks once about a step outside the working folder, and names the step", async () => {
+    for (const version of [1, 2] as const) {
+      const step = await start({ version, tool: "bash", outside: true });
+      expect(await step.opened()).toMatchObject({ tool: "shell", commandLine: "git push" });
+      await step.answer("allow");
+      await step.done();
+      expect(step.cards()).toBe(1);
+      expect(step.log()).toBe("once\nonce\nran");
+    }
+    const edit = await start({ version: 1, tool: "edit", outside: true });
+    expect(await edit.opened()).toMatchObject({ tool: "edit", summary: expect.stringContaining("notes.md") });
+  });
+
+  it("asks about a command that only changes folder, for which OpenCode 1 asks nothing but the folder", async () => {
+    const step = await start({ version: 1, tool: "bash", outside: true, command: "cd /elsewhere" });
+    expect(await step.opened()).toMatchObject({ tool: "shell", commandLine: "cd /elsewhere" });
+    await step.answer("deny");
+    await step.done();
+    expect(step.log()).toBe("reject\ndid not run");
+  });
+
+  it("keeps 'Always allow this session' to itself, so OpenCode saves nothing", async () => {
+    for (const version of [1, 2] as const) {
+      const step = await start({ version, tool: "bash", outside: true });
+      await step.answer("allow", true);
+      await step.done();
+      await step.again();
+      expect(step.cards()).toBe(1);
+      expect(step.log()).toBe("once\nonce\nranonce\nonce\nran");
+    }
+  });
+
+  it("runs both without a question at full access", async () => {
+    for (const [version, tool] of [[1, "bash"], [1, "edit"], [2, "bash"], [2, "edit"]] as const) {
+      const step = await start({ version, tool }, "full");
+      await step.done();
+      expect(step.log()).toBe("ran");
     }
   });
 });

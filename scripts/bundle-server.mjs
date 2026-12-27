@@ -61,6 +61,7 @@ const ENTRY_POINTS = [
   "harness-mcp-proxy.ts",
   "drivers/agents-proxy.ts",
   "drivers/dweb-proxy.ts",
+  "drivers/acp/opencode-steps/index.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own

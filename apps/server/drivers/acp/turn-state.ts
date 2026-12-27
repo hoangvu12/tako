@@ -65,6 +65,8 @@ export interface AcpTurn {
   asks: Map<string, AcpAskFinish>;
   /** Tool calls started and not yet finished: a tool such as `sleep` sends nothing while it runs. */
   runningTools: Set<string>;
+  stepKindByToolCallId: Map<string, "execute" | "edit">;
+  allowedToolCallIds: Set<string>;
   unkeyedToolIds: string[];
   endedToolIds: Set<string>;
   /** Calls that only look something up (`read`, `search`): they have no live output, so their result ends them. */
@@ -126,8 +128,9 @@ export function availableCommandNames(update: unknown): string[] | null {
 }
 
 /** A `tool_call` without a status is pending (ACP's default); a `tool_call_update` without one leaves the call as it was. */
-export function trackRunningTool(current: AcpTurn, update: { toolCallId?: unknown; status?: unknown }, defaultStatus?: "pending"): void {
+export function trackRunningTool(current: AcpTurn, update: { toolCallId?: unknown; status?: unknown; kind?: unknown }, defaultStatus?: "pending"): void {
   if (typeof update.toolCallId !== "string" || !update.toolCallId) return;
+  if (update.kind === "execute" || update.kind === "edit") current.stepKindByToolCallId.set(update.toolCallId, update.kind);
   const status = update.status ?? defaultStatus;
   if (status === "completed" || status === "failed") current.runningTools.delete(update.toolCallId);
   else if (status === "pending" || status === "in_progress") current.runningTools.add(update.toolCallId);

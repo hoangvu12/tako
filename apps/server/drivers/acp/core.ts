@@ -80,6 +80,9 @@ import { learnedMcpToolBudget, retryUnderToolLimit } from "../../tool-count-limi
 export interface AcpSupport {
   questionRequests?: Readonly<Record<string, AcpQuestionRequest>>; askTool?: string;
   selectsNativeTools?: true;
+  /** A step outside the working folder asks about the folder, then about itself, under one tool call id. */
+  asksTwicePerToolCall?: true;
+  allowAlwaysOutlivesSession?: true;
   sessionParams?(turn: SendTurnInput, initializeResult: unknown, hasMcp: boolean,
     context: { config: AcpConfig; env: Record<string, string | undefined>; cwd: string }): Record<string, unknown>;
   /** Existing native restrictions also participate in scoped session reuse. */
@@ -728,7 +731,13 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               result: allow ? { outcome: { outcome: "selected", optionId: allow } } : cancelled,
             });
           }
-          const kind = String(toolCall.kind ?? "");
+          const stepKind = support.asksTwicePerToolCall ? current.stepKindByToolCallId.get(toolCall.toolCallId) : undefined;
+          const kind = stepKind ?? String(toolCall.kind ?? "");
+          const editFolderQuestion = stepKind === "edit" && toolCall.kind === "other";
+          const allowed = optionFor("allow");
+          if (stepKind && allowed && (editFolderQuestion || current.allowedToolCallIds.has(toolCall.toolCallId))) {
+            return send({ jsonrpc: "2.0", id: msg.id, result: { outcome: { outcome: "selected", optionId: allowed } } });
+          }
           const tool = kind === "execute" ? "shell" : kind === "edit" ? "edit" : kind || "tool";
           // Security: one allow_always on a tool-directory call_tool would pre-approve every tool on that server.
           const { rawSummary, sendKey, isDirectoryCall } = acpDirectoryPermission(toolCall, tool, current.directoryServers, isQuestion);
@@ -736,6 +745,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           if (operationKey && answersAlone(commandLine) && sessionAllows.get(threadId)?.has(operationKey)) {
             const allow = optionFor("allow");
             if (allow) {
+              if (stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);
               return send({ jsonrpc: "2.0", id: msg.id, result: { outcome: { outcome: "selected", optionId: allow } } });
             }
           }
@@ -759,7 +769,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             clearTimeout(timer);
             const want = behavior === "allow" ? "allow" : "reject";
             const forSession = want === "allow" && always === true && !isQuestion && !isDirectoryCall;
-            const agentRemembers = forSession && !safetyFloorOn() ? optionAlways : null;
+            const agentRemembers = forSession && !safetyFloorOn() && !support.allowAlwaysOutlivesSession ? optionAlways : null;
             const picked = askQuestions
               ? questionAnswersByQuestion(message ?? "", askQuestions)[askQuestions[0]!.question] ?? message
               : message;
@@ -771,6 +781,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
               : isQuestion
                 ? named.length === 1 && typeof named[0].optionId === "string" ? named[0].optionId : null
                 : agentRemembers ?? optionFor(want);
+            if (want === "allow" && optionId && stepKind) current.allowedToolCallIds.add(toolCall.toolCallId);
             if (forSession && !agentRemembers && optionId && operationKey) {
               const remembered = sessionAllows.get(threadId) ?? new Set<string>();
               remembered.add(operationKey);
@@ -1156,6 +1167,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           acknowledge,
           asks,
           runningTools: new Set(),
+          stepKindByToolCallId: new Map(),
+          allowedToolCallIds: new Set(),
           unkeyedToolIds: [],
           endedToolIds: new Set(),
           lookupTools: new Set(),
