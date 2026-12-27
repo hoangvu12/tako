@@ -50,7 +50,7 @@ export function chromeLaunchArgs(profile: string, args: string[], platform: Node
  * keychain it would otherwise put up a dialog to look for. */
 export function chromeLaunchEnv(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
   const home = userInfo().homedir;
-  return { ...env, ...(platform === "win32" ? { USERPROFILE: home } : { HOME: home }) };
+  return { ...env, ...(platform === "win32" ? { USERPROFILE: home } : { HOME: home }), ...(platform === "linux" ? { LC_CTYPE: "C.UTF-8" } : {}) };
 }
 
 export async function launchPipeChrome(binary: string, args: string[]): Promise<PipeChrome> {

@@ -1,15 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { agentBrowserIntegration, closeBrowserSession, prepareBrowserSessionState, resolveAgentBrowserBinary, setBrowserViewport } from "../../apps/server/browser-engine.ts";
 import { BrowserLive } from "../../apps/server/browser-live.ts";
 import { BROWSER_VIEWPORT, type PageSize } from "../../apps/server/browser-page-size.ts";
-import { relay, relayDevTools, RelayPorts, relayTarget } from "../../apps/server/browser-relay.ts";
+import { relay, relayCommand, relayDevTools, RelayPorts, relayTarget } from "../../apps/server/browser-relay.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
@@ -27,6 +27,7 @@ if (!enabled) {
 }
 const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
 const LOGIN = `<!doctype html><title>Log in</title><form><input name="username" autocomplete="username"><input id="password" type="password" autocomplete="current-password"><button>Log in</button></form>`;
+const PAPERS = `<!doctype html><title>Papers</title><input type="file" multiple onchange="Promise.all([...files].map(async (file) => [file.name, await file.text()])).then((read) => { document.title = JSON.stringify(read); })">`;
 const run = enabled ? it : it.skip;
 const posix = process.platform !== "win32";
 
@@ -83,10 +84,11 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
 
   beforeAll(async () => {
     if (!enabled) return;
+    for (const name of ["LC_ALL", "LC_CTYPE", "LANG"]) vi.stubEnv(name, undefined);
     const browser = await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
     server = createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : req.url === "/login" ? LOGIN : PAGE);
+      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : req.url === "/login" ? LOGIN : req.url === "/papers" ? PAPERS : PAGE);
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -104,6 +106,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     spec = { ...integration, env: { ...integration.env, HOME: home, USERPROFILE: home, TMPDIR: join(home, "tmp"), AGENT_BROWSER_SOCKET_DIR: sockets } };
     await prepareBrowserSessionState(browser.binary, session, { env: spec.env, persistent: false });
     runtime = new BrowserRuntime({
+      relayCommand,
       applyViewport: (value, size) => {
         applied.push({ size, at: Date.now() });
         return setBrowserViewport(value.command, value.env, size);
@@ -122,6 +125,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     await gate?.close();
     await removeTempDir(home);
     await removeTempDir(sockets);
+    vi.unstubAllEnvs();
   }, 60_000);
 
   const call = (name: string, args: Record<string, unknown> = {}) =>
@@ -224,5 +228,13 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     await input.engine(["tab", filled]);
     expect(await page<string>("document.title")).toBe("Log in");
     expect(await left()).toBe("");
+  }, 300_000);
+
+  run("gives a page a file named in Vietnamese on a server started without a language", async () => {
+    const paper = join(home, "Hóa đơn.txt");
+    writeFileSync(paper, "the invoice");
+    expect((await call("open", { url: `${base}/papers` })).isError).not.toBe(true);
+    expect((await call("upload", { selector: "input", files: [paper] })).isError).not.toBe(true);
+    await until(() => page<string>("document.title"), same(JSON.stringify([["Hóa đơn.txt", "the invoice"]])));
   }, 300_000);
 });
