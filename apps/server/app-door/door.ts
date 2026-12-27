@@ -230,7 +230,8 @@ export function createAppDoor(deps: AppDoorDeps) {
     const alreadyAnswered = turn.script?.hasAnswerFor(onceForScript) === true;
     const checked = await (turn.script ? turn.script.whileCardIsOpen(decide()) : decide());
     const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
-    const decided = alreadyAnswered && !ownRule ? undefined : checked;
+    const refusedReadOnly = checked.outcome === "refused" && checked.readOnly === true;
+    const decided = alreadyAnswered && !ownRule && !refusedReadOnly ? undefined : checked;
     if (decided?.outcome === "refused") return { text: decided.text };
     if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : decided.secondAiAllowed ? { notAskedBecause: "second-ai" } : {};
     const stopped = decided;

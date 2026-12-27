@@ -19,9 +19,9 @@ const engine = (instanceId: string, driverKind: string, displayName: string, mor
 }) as unknown as InstanceInfo;
 const claude = engine("claude", "claudeAgent", "Claude");
 const hermes = engine("hermes", "hermesAgent", "Hermes");
-const oldCodex = engine("old-codex", "codex", "Codex", { capabilities: { permissionCheck: true, stepsUnasked: true } });
-const codex = engine("codex", "codex", "Codex", { capabilities: { permissionCheck: true, stepsUnasked: false } });
-const antigravity = engine("antigravity", "antigravityAgent", "Antigravity", { capabilities: { permissionCheck: false, stepsUnasked: true }, quickCheckModel: undefined });
+const oldCodex = engine("old-codex", "codex", "Codex", { capabilities: { permissionCheck: true, runsStepsWithoutAsking: true } });
+const codex = engine("codex", "codex", "Codex", { capabilities: { permissionCheck: true, runsStepsWithoutAsking: false } });
+const antigravity = engine("antigravity", "antigravityAgent", "Antigravity", { capabilities: { permissionCheck: false, runsStepsWithoutAsking: true }, quickCheckModel: undefined });
 const bot = (more: Partial<Bot> = {}) => ({ id: "nova", name: "Nova", modelSelection: { instanceId: "claude", model: "big" }, ...more }) as unknown as Bot;
 
 let root: Root;

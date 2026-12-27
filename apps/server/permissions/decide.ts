@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { ACTION_KINDS, type ActionKind } from "../../../packages/shared/action-kinds.ts";
+import { ACTION_KINDS, KINDS_A_READ_ONLY_BOT_MAY_DO, type ActionKind } from "../../../packages/shared/action-kinds.ts";
 import { sendDecline, sendKey, type SendDecline, type SendRow } from "../../../packages/shared/declined-sends.ts";
 import type { CardRuleField, PermissionRules } from "../../../packages/shared/permission-rules.ts";
-import type { TurnMode } from "../../../packages/shared/permissions.ts";
+import { stricterMode, type TurnMode } from "../../../packages/shared/permissions.ts";
 import { READ_ONLY_STEP } from "../ask-first.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { serverLine } from "../server-lines.ts";
@@ -56,6 +56,7 @@ export interface DecideDeps {
   around(turn: DecidingTurn): AroundTheStep;
   rows(threadId: string): readonly AnsweredRow[];
   rules(): PermissionRules;
+  modeNow(turn: Pick<DecidingTurn, "bot" | "threadId">): TurnMode;
   now?(): number;
   language(threadId: string): string | undefined;
   log(row: Omit<DecisionRow, "at">): void;
@@ -63,8 +64,6 @@ export interface DecideDeps {
 }
 
 const DECLINED_STEP = "Tako did not do this: the person already said no to this exact step in this chat. Do not try it again or do the same thing another way; tell them it was not done, unless they ask you for it again.";
-
-const ONLY_LOOKS: ReadonlySet<ActionKind> = new Set<ActionKind>(["look", "browser-move", "computer-move", "message-bot", "found", "bot-card", "call", "app-note", "words"]);
 
 const STOPPED_STEP = "Tako did not do this: the turn was stopped.";
 export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
@@ -86,7 +85,7 @@ export function createDecide(deps: DecideDeps) {
     const { bot, threadId } = turn;
     if (asks !== "person") {
       if (mode === "full") return { outcome: "go" };
-      if (mode === "read-only" && !ONLY_LOOKS.has(step.kind)) {
+      if (mode === "read-only" && !KINDS_A_READ_ONLY_BOT_MAY_DO.has(step.kind)) {
         deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision: "auto-denied", source: "read-only-bot" });
         return { outcome: "refused", text: READ_ONLY_STEP, readOnly: true };
       }
@@ -123,6 +122,8 @@ export function createDecide(deps: DecideDeps) {
       step: { kind: what, target: target ?? step.tool, details: account ? { account, input } : input, ...(step.app ? { app: step.app } : {}), ...(click ? { click } : {}), ...(step.belongsToBot ? { belongsToBot: step.belongsToBot } : {}), ...(drafted ? { goesOutAsWritten: true as const } : {}) },
     }, deps.limitMs);
     if (!live()) return refuse("stopped", STOPPED_STEP);
+    const now = deps.modeNow(turn);
+    if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
     if (decline() === "refused-until-person-writes") return refuse("declined-before", DECLINED_STEP);
     if (result.outcome === "allow") {
       if (!PRESSES.has(step.kind) && !drafted) allowed.add(sameStep);

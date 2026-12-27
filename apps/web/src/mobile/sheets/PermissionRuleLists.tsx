@@ -71,7 +71,7 @@ export function PhoneRuleLists({ resting = false }: { resting?: boolean }) {
   return (
     <div className={cn("flex flex-col gap-3 [&>section]:mt-0", resting && "opacity-50")}>
       <RuleListCard list="askFirst" heading={t("permissionMode.rules")} title={t("permissionMode.rules.askFirst")} editing={editing}
-        mark={<span className="flex size-5 items-center justify-center rounded-full bg-warning text-menu"><Pause size={11} /></span>} />
+        mark={<span className="flex size-5 items-center justify-center rounded-full bg-warning text-menu"><Pause size={11} fill="currentColor" /></span>} />
       <RuleListCard list="neverAsk" title={t("permissionMode.rules.neverAsk")} editing={editing} startWith={asked?.rule}
         mark={<span className="flex size-5 items-center justify-center rounded-full bg-success text-menu"><Check size={12} /></span>} />
       <p className="px-8 text-[14px] leading-5 text-ink-secondary">{t("permRules.covers")}</p>

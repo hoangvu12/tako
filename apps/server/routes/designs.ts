@@ -129,6 +129,8 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
     const code = redactSecretsInText(written);
     const name = text(body.name);
     const copyId = text(body.copy);
+    const mayDraw = await call.ask({ tool: TAKO_ACTION_CARD, kind: "design", subject: "Draw a Design", change: name ?? designId ?? "a new Design" });
+    if (mayDraw === "deny" || mayDraw === "refused-read-only") return refused(403, refusalOf(mayDraw)!);
     if (copyId && designId) return refused(400, "Give design to go on with one of your Designs, or copy to start a new one from a copy, not both.");
     const copyOf = copyId ? otherBots.toCopy(botId, copyId) : undefined;
     if (copyId && !copyOf) return refused(404, `There is no Design with the id ${JSON.stringify(copyId)} to copy. read_design lists yours, and with bot another bot's.`);

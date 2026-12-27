@@ -242,7 +242,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
           ) : (
             <p className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
               <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-              <span>{heldNote}</span>
+              <span className="max-h-[90px] min-w-0 overflow-y-auto break-words">{heldNote}</span>
             </p>
           ))}
           <div id={detailsId} hidden={!open} className="space-y-2">

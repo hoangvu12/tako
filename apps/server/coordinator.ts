@@ -128,7 +128,6 @@ export interface CoordinatorHost {
   names(node: HandoffView, parent?: HandoffView): EnvelopeNames;
   /** `restored` shows the question again only if the first showing never happened; a root parked on its own cards shows nothing more. */
   park(node: HandoffView, question: string, restored?: boolean): void;
-  /** The mode the target bot runs in, so the envelope states the truth. */
   levelOf(target: ConversationAddress): Level;
   /** What the cut turn already did outward (sent, posted, paid): a turn that acted outward is not run again. */
   outward?(node: HandoffView): string[];
@@ -191,6 +190,7 @@ export interface Coordinator {
   activeDirect(threadId: string): boolean;
   worksForBot(threadId: string): boolean;
   handedLevel(threadId: string): Level | undefined;
+  giversTo(threadId: string): string[];
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
   waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;

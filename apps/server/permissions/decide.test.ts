@@ -15,7 +15,7 @@ type Answer = "allow" | "ask" | { decision: "allow" | "ask"; rule?: string; matc
 const NOON = Date.UTC(2026, 11, 27, 12);
 
 function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
-  const rows: Row[] = [], asked: string[] = [];
+  const rows: Row[] = [], asked: string[] = [], chosen = { mode };
   const { decide, turnEnded } = createDecide({
     reviewer: () => ({ model: "fake", review: async (question) => {
       asked.push(JSON.stringify(question));
@@ -23,11 +23,12 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
       return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
     } }),
     around: () => ({ personWordsOldestFirst: ["Clean up."], startedBy, readOutsideTextSincePersonWrote: false }),
-    rows: () => rows, rules: () => rules, now: () => NOON, language: () => undefined, log: () => {}, limitMs,
+    rows: () => rows, rules: () => rules, modeNow: () => chosen.mode, now: () => NOON, language: () => undefined, log: () => {}, limitMs,
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode };
   return {
     asked, turnEnded,
+    personPicks: (picked: TurnMode) => { chosen.mode = picked; },
     step: (step: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, step),
     answered: (send: { key: string; declined?: true }, answer: "allow" | "deny") => { rows.push({ role: "bot", kind: "options", card: { send, answered: answer } }); },
     wrote: () => { rows.push({ role: "user", kind: "text", text: "Again please." }); },
@@ -139,6 +140,13 @@ it("does nothing when the turn was stopped while the second AI checked", async (
   let live = true;
   const auto = onAuto({ answer: async () => { live = false; return "allow"; } });
   expect(await auto.step(COMMAND, () => live)).toMatchObject({ outcome: "refused", text: expect.stringContaining("stopped") });
+});
+
+it("goes by a stricter mode the person picked while the second AI checked, whatever it answers", async () => {
+  const picks = (picked: TurnMode) => { const auto = onAuto({ answer: async () => { auto.personPicks(picked); return "allow"; } }); return auto.step(); };
+  expect(await picks("supervised")).toMatchObject({ outcome: "card" });
+  expect(await picks("read-only")).toMatchObject({ outcome: "refused", text: expect.stringContaining("set to Read-only") });
+  expect(await picks("full")).toMatchObject({ outcome: "go" });
 });
 
 it("asks the person when the second AI does not answer in time or breaks", async () => {

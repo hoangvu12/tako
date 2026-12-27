@@ -93,7 +93,6 @@ export interface ConfigStatus {
   spokenProgress?: import("../../../../packages/shared/spoken-progress").SpokenProgress;
   /** Dictation choices that follow the person; null while none were shared, absent from older servers. */
   voiceInput?: import("../../../../packages/shared/voice-input-sync").SyncedVoiceInput | null;
-  /** How much every bot asks before it acts, the model that checks in Auto, and the person's own rules. */
   permissions?: import("../../../../packages/shared/permissions").PermissionSettings;
   /** Opt-in flags. Absent means off. */
   features?: { skillAuthoring: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; };

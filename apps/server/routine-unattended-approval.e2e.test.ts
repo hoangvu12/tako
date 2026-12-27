@@ -65,21 +65,21 @@ it("waits for the person, tells them at once, and stops saying nobody answered t
   events = await openSse(`${url}/api/events`, { origin: url });
   const notified = () => events!.frames.filter((frame) => frame.kind === "notify").map((frame) => frame.notification as { kind: string; title: string; body: string });
 
-  await askIn(() => api("POST", `/api/routines/${routine.id}/run`), "mcp__apps__find_app_actions");
+  await askIn(() => api("POST", `/api/routines/${routine.id}/run`), "mcp__apps__run_action");
 
-  await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use find_app_actions" });
+  await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use run_action" });
   await expect.poll(notified, { timeout: hostTimeout(15_000) }).toContainEqual(expect.objectContaining({
-    kind: "approval", title: "Inbox bot needs approval", body: "Inbox brief: Waiting for your approval to use find_app_actions",
+    kind: "approval", title: "Inbox bot needs approval", body: "Inbox brief: Waiting for your approval to use run_action",
   }));
   const waiting = await run();
   const chat = async () => (await api("GET", `/api/threads/${waiting.resultsThreadId}/messages?limit=100`)).messages as any[];
   expect(waiting.threadId).toBe(waiting.resultsThreadId);
-  const card = await cardIn(waiting.threadId, "mcp__apps__find_app_actions");
+  const card = await cardIn(waiting.threadId, "mcp__apps__run_action");
   expect(card).toMatchObject({ card: { requestType: "permission" } });
   expect(card.automation).toBeUndefined();
 
   writeFileSync(join(dataDir, "expire-approvals"), "");
-  const stopped = "Stopped: nobody answered the approval to use find_app_actions";
+  const stopped = "Stopped: nobody answered the approval to use run_action";
   await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "failed", error: stopped });
   await expect.poll(notified, { timeout: hostTimeout(15_000) }).toContainEqual(expect.objectContaining({ kind: "routine-failed", body: `Inbox brief: ${stopped}` }));
   await expect.poll(async () => (await chat()).find((message) => message.id === card.id)?.card?.answered, { timeout: hostTimeout(15_000) }).toBeTruthy();

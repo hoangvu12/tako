@@ -208,7 +208,8 @@ const support: AcpSupport = {
   },
   // A raw -m changes the model only within the saved provider; ACP switches and confirms the whole route.
   // Qwen Code 0.24 (qwen --help): `--yolo` approves everything and `--approval-mode default` asks; without either it
-  // takes the mode of the person's own settings.
+  // takes the mode of the person's own settings (`tools.approvalMode`):
+  // https://github.com/QwenLM/qwen-code/blob/main/docs/users/configuration/settings.md
   spawnArgs: (config) => ["--acp", ...(config.fullAuto ? ["--yolo"] : ["--approval-mode", "default"])],
   // Qwen's live session/load returns its cached MCP clients, ignoring fresh credentials.
   restartOnMcpChange: true,

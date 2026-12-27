@@ -39,6 +39,7 @@ const sent = (card: Partial<OptionCardData>): Partial<OptionCardData> => ({
 
 const LOOKS: Array<Omit<GalleryScenario, "unfolded">> = [
   { id: "stopped", title: "A step the second AI stopped, waiting", messages: () => chat("stopped", "Get the supplier prices ready for Dana.", [drive()]) },
+  { id: "stopped-long-reason", title: "A step the second AI stopped with a very long reason, waiting", messages: () => chat("stopped-long-reason", "Get the supplier prices ready for Dana.", [drive({ held: `The second AI stopped this: ${"the person asked for prices for Dana only, and a public link reaches everyone. ".repeat(12)}` })]) },
   { id: "own-rule", title: "A step paused by the person's own Ask first rule, waiting", messages: () => chat("own-rule", "Tidy up my Notion.", [notion()]) },
   { id: "unchecked", title: "A step the second AI couldn't check, waiting", messages: () => chat("unchecked", "Get the supplier prices ready for Dana.", [drive({ held: "The second AI couldn't check this, so it asks you.", stoppedBy: "unchecked", ruleOffer: undefined })]) },
   { id: "routine-waiting", title: "A card in a routine, waiting until a time", messages: () => chat("routine-waiting", "Every Friday: tidy the shared folder.", [drive({ waitsUntil: base + 30 * 60_000 })]) },

@@ -24,30 +24,30 @@ it("starts a fresh folder and one saved by the version before on Auto, and the u
   try {
     expect(await mode()).toBe("auto");
 
-    const { bot: keeper } = await made("POST", "/api/bots", { name: "Keeper" }) as { bot: Bot };
+    const { bot: saver } = await made("POST", "/api/bots", { name: "Saver" }) as { bot: Bot };
     const { bot: reader } = await made("POST", "/api/bots", { name: "Reader" }) as { bot: Bot };
     await made("PATCH", `/api/bots/${reader.id}`, { approvals: "read-only" });
-    await made("POST", `/api/bots/${keeper.id}/tasks`, { title: "Tax papers", select: false });
-    await runControlTako(["send", "--bot", keeper.id, "--text", "remember the dentist on Friday", "--url", url]);
-    await runControlTako(["wait", "--bot", keeper.id, "--timeout", "60", "--url", url]);
-    await made("POST", "/api/routines", { name: "Morning news", prompt: "Read me the news.", botId: keeper.id, enabled: false, schedule: { type: "once", at: Date.now() + 86_400_000 } });
-    await made("POST", `/api/bots/${keeper.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
+    await made("POST", `/api/bots/${saver.id}/tasks`, { title: "Tax papers", select: false });
+    await runControlTako(["send", "--bot", saver.id, "--text", "remember the dentist on Friday", "--url", url]);
+    await runControlTako(["wait", "--bot", saver.id, "--timeout", "60", "--url", url]);
+    await made("POST", "/api/routines", { name: "Morning news", prompt: "Read me the news.", botId: saver.id, enabled: false, schedule: { type: "once", at: Date.now() + 86_400_000 } });
+    await made("POST", `/api/bots/${saver.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
     await made("POST", "/api/mcp/servers", { name: "orders", command: process.execPath, args: ["--version"] });
-    await made("POST", "/api/logins", { site: "stilt.example", username: "someone", password: "fake-password", bots: [keeper.id] });
+    await made("POST", "/api/logins", { site: "stilt.example", username: "someone", password: "fake-password", bots: [saver.id] });
 
     const everything = async () => {
-      const bots = ((await send(url, "GET", "/api/bots?messages=0")).body.bots as Array<Bot & { approvals?: string }>).filter((bot) => [keeper.id, reader.id].includes(bot.id));
+      const bots = ((await send(url, "GET", "/api/bots?messages=0")).body.bots as Array<Bot & { approvals?: string }>).filter((bot) => [saver.id, reader.id].includes(bot.id));
       return {
         bots: bots.map(({ id, name, approvals, tasks }) => ({ id, name, approvals, chats: tasks.map((task) => [task.threadId, task.title]).sort() })),
-        chat: ((await send(url, "GET", `/api/threads/${keeper.threadId}/messages?limit=200`)).body.messages as Array<{ role: string; kind: string; text?: string }>).filter((line) => line.kind === "text").map(({ role, text }) => [role, text]),
+        chat: ((await send(url, "GET", `/api/threads/${saver.threadId}/messages?limit=200`)).body.messages as Array<{ role: string; kind: string; text?: string }>).filter((line) => line.kind === "text").map(({ role, text }) => [role, text]),
         routines: ((await send(url, "GET", "/api/routines")).body.routines as Array<{ id: string; name: string; prompt: string; botId: string; enabled: boolean }>).map(({ id, name, prompt, botId, enabled }) => ({ id, name, prompt, botId, enabled })),
-        memory: ((await send(url, "GET", `/api/bots/${keeper.id}/library`)).body.facts as Array<{ text: string }>).map(({ text }) => text),
+        memory: ((await send(url, "GET", `/api/bots/${saver.id}/library`)).body.facts as Array<{ text: string }>).map(({ text }) => text),
         apps: ((await send(url, "GET", "/api/mcp/servers")).body.servers as Array<{ name: string }>).map(({ name }) => name).sort(),
         logins: ((await send(url, "GET", "/api/logins")).body.logins as Array<{ site: string; username: string; bots?: string[] }>).map(({ site, username, bots }) => ({ site, username, bots })),
       };
     };
     const before = await everything();
-    expect(before.bots.map((bot) => [bot.name, bot.approvals])).toEqual(expect.arrayContaining([["Keeper", undefined], ["Reader", "read-only"]]));
+    expect(before.bots.map((bot) => [bot.name, bot.approvals])).toEqual(expect.arrayContaining([["Saver", undefined], ["Reader", "read-only"]]));
     expect(before.chat.map(([, text]) => text)).toContain("remember the dentist on Friday");
     expect([before.routines.length, before.memory, before.apps, before.logins.length]).toEqual([1, ["Sam drinks green tea."], ["orders"], 1]);
 
@@ -56,7 +56,7 @@ it("starts a fresh folder and one saved by the version before on Auto, and the u
     const savedBots = JSON.parse(readFileSync(botsFile, "utf8")) as Array<Record<string, unknown> & { id: string; threadId: string; tasks: Array<Record<string, unknown>> }>;
     writeFileSync(botsFile, JSON.stringify(savedBots.map((bot) => ({
       ...bot,
-      ...(bot.id === keeper.id
+      ...(bot.id === saver.id
         ? { approvalMode: "custom", autoApprove: false, approvalGrant: { requestId: "r1", mode: "custom", phase: "prepared", threadId: bot.threadId, threadOnly: true } }
         : { approvalMode: "full", autoApprove: false }),
       alwaysAllow: ["Bash(git status)"], approvePeerComms: true, emailReview: false, outbound: { policy: "allow", dailyCap: 20 },

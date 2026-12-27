@@ -614,7 +614,7 @@ export class ProviderRegistry {
             cancelActiveTool: inst.adapter.capabilities.cancelActiveTool === true,
             backgroundText: inst.generateText !== undefined || inst.generateMemoryText !== undefined,
             permissionCheck: inst.reviewPermission !== undefined,
-            stepsUnasked: stepsGoUnasked(inst.driverKind, snapshot.state === "available" ? snapshot.version : undefined),
+            runsStepsWithoutAsking: stepsGoUnasked(inst.driverKind, snapshot.state === "available" ? snapshot.version : undefined),
           },
           access: driver?.metadata.access ?? "subscription",
           install: withServerInstall(driver?.install, npmPresent, this.appStandaloneCopy(driver, cli ?? cliDefaultOf(driver))),

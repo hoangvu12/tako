@@ -2308,8 +2308,13 @@ const modeInSettings = () => permissionModeOf(cfg.permissions?.mode ?? process.e
 
 function turnMode(bot: Pick<BotRecord, "id" | "approvals">, threadId: string): TurnMode {
   const own = turnModeOf(modeInSettings(), store.bot(bot.id) ? store.approvalsSetting(bot.id, threadId) : bot.approvals), handed = coordinator.handedLevel(threadId);
-  const mode = handed ? stricterMode(own, handed) : own;
+  const mode = askedByReadOnlyBot(threadId) ? "read-only" : handed ? stricterMode(own, handed) : own;
   return mode !== "read-only" && (lockedThread(threadId) || proactive.fence.confines(threadId)) ? "supervised" : mode;
+}
+
+function askedByReadOnlyBot(threadId: string): boolean {
+  return store.activePath(threadId).findLast((line) => line.role === "user" && line.kind === "text")?.peerAsk?.readOnly === true
+    || coordinator.giversTo(threadId).some((id) => store.bot(id)?.approvals === "read-only");
 }
 
 function threadMode(botId: string, threadId: string): TurnMode {
@@ -3144,7 +3149,7 @@ const aroundTheStep = createAroundTheStep({
   wordsPassedOn: (turn) => personWordsFor({ threadId: turn.threadId, generation: turn.generation ?? "", handoffId: handoffOf(turn) }, passOnToFollowUp),
 });
 const permissions = createDecide({
-  reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep,
+  reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
   rows: (threadId) => store.activePath(threadId), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
 });
 bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed") permissions.turnEnded(event.threadId); });
@@ -4728,12 +4733,12 @@ bus.subscribe((event: RuntimeEvent) => {
       const app = appTool && appSpec ? connectedAppOf(appTool.server, appSpec) : undefined;
       const appCard = appTool && appSpec && app ? mcpAppCard(appTool.tool, app, mcpToolHints.get(appTool.server, appSpec, appTool.tool), event.callFacts ?? toolCallFactsFromSummary(event.summary)) : undefined;
       const readOnly = Boolean(providerTool && configuredMcp !== undefined && mcpToolHints.readsOnly({ server: providerTool.server, tool: providerTool.tool, spec: configuredMcp, facts: event.callFacts, apiServer: app?.apiServer }));
-      const commandOnlyReads = permission && !inChatAppGroup && mode !== "auto" && toolKind(event.tool) === "command" && engineStep(event).kind === "look";
+      const onlyLooks = permission && !inChatAppGroup && mode !== "auto" && engineStep(event).kind === "look";
       const verdict = permission && bot && event.requestId
         ? autoVerdict(mode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval, serverAsksPerson: event.serverAsksPerson, needsCardAfterDecline: decline === "needs-new-card",
           ownFilesRead: !inChatAppGroup && readsOwnFiles(DATA_DIR, bot.id, event),
-          readOnly: readOnly || commandOnlyReads,
+          readOnly: readOnly || onlyLooks,
         })
         : null;
       const answerOrShowCard = (verdict: AutoVerdict | null, stopped?: StepCard) => {
@@ -9257,6 +9262,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const ownStep = (tool: string, args: Record<string, unknown>, shown?: object) => ownToolStep(tool, args, threadLanguage(internalCapability.threadId), shown ?? withNames(args, (id) => nameOnDevices("bot", id) ?? nameOnDevices("automation", id) ?? nameOnDevices("conversation", id)), ownersNamedIn(args, (kind, id) => kind === "bot" && namesTeammate(internalSender, id) ? undefined : otherOwnerOf(kind, id, internalSender.id)));
       const ownToolGate = async (tool: string, args: Record<string, unknown>, shown?: object) => {
         const turn = decidingTurn(internalCapability), { step, card } = ownStep(tool, args, shown);
+        if (turn.mode === "read-only" && tool === "attach_file" && changesOwnChatFile(DATA_DIR, internalSender.id, internalCapability.threadId, args)) return null;
         if (!asksOnSupervised(turn, tool, step.kind)) return stepGate(turn, { step, card }, { signal: ended.signal, script: scriptRun });
         return refusalOf(await askPerson({ ...card, kind: step.kind, input: step.input }));
       };
@@ -9270,6 +9276,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const deciding = permissions.decide(decidingTurn(internalCapability), askedStep(request));
         const decided = await (scriptRun ? scriptRun.whileCardIsOpen(deciding) : deciding);
         const ownRule = decided.outcome === "card" && decided.rule?.stoppedBy === "your-rule";
+        if (decided.outcome === "refused" && decided.readOnly) return "refused-read-only";
         if (scriptRun?.hasAnswerFor(request.oncePerScript) && !ownRule) return scriptRun.ask(card, showCard);
         if (decided.outcome === "go") return "allowed-by-second-ai";
         if (decided.outcome === "refused") return decided.readOnly ? "refused-read-only" : "deny";
@@ -9894,7 +9901,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         if (!task) return json(res, 404, { error: "no such thread on that bot" });
         requireActiveInternalCapability();
         try {
-          await retryThread({ chief: from, bot: target, threadId, note, unattended: isUnattended(from.id, fromThreadId) });
+          await retryThread({ chief: from, bot: target, threadId, note, unattended: isUnattended(from.id, fromThreadId), readOnly: turnMode(from, fromThreadId) === "read-only" });
         } catch (error) {
           return json(res, 409, { error: error instanceof Error ? error.message : String(error) });
         }

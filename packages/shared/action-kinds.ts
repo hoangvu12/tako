@@ -58,5 +58,7 @@ export const ACTION_KINDS = {
 } as const satisfies Record<string, KindRow>;
 
 export type ActionKind = keyof typeof ACTION_KINDS;
+
+export const KINDS_A_READ_ONLY_BOT_MAY_DO: ReadonlySet<ActionKind> = new Set<ActionKind>(["look", "browser-move", "computer-move", "message-bot", "found", "bot-card", "call", "app-note", "words"]);
 export type PersonKind = { [Kind in ActionKind]: (typeof ACTION_KINDS)[Kind]["asks"] extends "person" ? Kind : never }[ActionKind];
 export type BotKind = Exclude<ActionKind, PersonKind>;

@@ -86,7 +86,6 @@ type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "appAct
 type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
-  /** Full access sends at once and a Read-only bot never sends; otherwise a send is checked or waits on its card. */
   hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; mode: TurnMode; active: () => boolean;
     nonSendingCalls?: number;
     attachments?: Attachment[];
@@ -95,7 +94,6 @@ export interface OutboundHold {
     emailDetails?: () => Promise<EmailCardDetails>;
     appAction?: () => Promise<OptionCardData["appAction"]> }): Promise<OutboundHoldAnswer>;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
-  /** The "Confirm purchase" card for a purchase the bot makes in its browser; it waits for the person's tap, except at Full access, which confirms at once. */
   confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean }): Promise<OutboundHoldAnswer>;
 }
 

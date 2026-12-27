@@ -278,6 +278,15 @@ it("asks during the script, once, where the script needs the answer, and ends at
   expect(await cards(ruth)).toHaveLength(2);
 }, 120_000);
 
+it("ends at its next call when the bot is made Read-only while the script's card waits", async () => {
+  const ruth = await asksFirst("Ruth");
+  const running = script(ruth, pairingCodes(2));
+  await expect.poll(async () => (await cards(ruth)).length, { timeout: 30_000 }).toBe(1);
+  expect((await api(`/api/bots/${ruth.id}`, { method: "PATCH", body: { approvals: "read-only" } })).status).toBe(200);
+  expect((await api(`/api/threads/${ruth.threadId}/respond`, { body: { requestId: (await cards(ruth))[0]!.requestId, behavior: "allow" } })).status).toBe(200);
+  expect(await running).toMatchObject({ ok: false, text: expect.stringContaining("this bot is set to Read-only") });
+}, 120_000);
+
 const DELETE = (bots: Bot[], then = "") => `
   const answers = [];
   for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) answers.push(await tako("tako_action", { action: "bot.delete", input: { id } }));

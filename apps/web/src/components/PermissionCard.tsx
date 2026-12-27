@@ -59,7 +59,7 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
         {why && (
           <p data-permission-why="" className="mt-2.5 flex items-start gap-2 text-[14px] leading-5 text-ink">
             <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
-            <span dir="auto" className="min-w-0 break-words">{why}</span>
+            <span dir="auto" className="max-h-[100px] min-w-0 overflow-y-auto break-words">{why}</span>
           </p>
         )}
         {bar.detail && !command && (

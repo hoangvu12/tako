@@ -18,6 +18,7 @@ export type BotDefaultsProfile = Partial<Pick<WireBot,
   toolScope?: ToolScope | null;
   parkDirectMessages?: boolean;
   helperModel?: boolean;
+  approvals?: "read-only";
 };
 
 export type BotRoutineTemplate = Omit<RoutineInput, "botId" | "target" | "resultsThreadId">;

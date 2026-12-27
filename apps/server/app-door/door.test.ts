@@ -80,7 +80,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ personWordsOldestFirst: ["Tidy my notes."], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), language: () => language, log: decide, limitMs: 200,
+    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
@@ -246,6 +246,13 @@ describe("a Read-only bot", () => {
     expect(heldForTheEnd).toEqual([]);
     expect(cards).toEqual([]);
     expect(waiting).toEqual([]);
+    expect(ran()).toEqual([]);
+  });
+
+  it("is refused a change in a script that already has the person's yes for that kind of change", async () => {
+    const { door, turn, ran } = world({ level: "read-only" });
+    const script = { heldForTheEnd: [], hasAnswerFor: () => true, whileCardIsOpen: <T>(work: Promise<T>) => work, askOnce: () => "allow", words: "the script" };
+    expect(text(await door.run({ ...turn, script } as never, { app: "notes", action: "addNote", input: { title: "Launch plan" } }))).toContain("this bot is set to Read-only");
     expect(ran()).toEqual([]);
   });
 });

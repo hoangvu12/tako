@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
@@ -106,13 +107,43 @@ it("refuses a Read-only bot's change in words, with no card, in every mode", asy
     const refused = await mainBotTurn(`PM-RO-${to}`, [
       { tool: "tako_action", arguments: { action: "bot.delete", input: { id: kept.id } }, expectError: true },
       { tool: "tako_action", arguments: { action: "bot.set-pinned", input: { id: kept.id, pinned: true } }, expectError: true },
+      { tool: "app_settings", arguments: { action: "set", setting: "theme", value: "midnight" }, expectError: true },
+      { tool: "create_tracked_tasks", arguments: { tasks: [{ title: "Order seeds", body: "Tomatoes" }] }, expectError: true },
+      { tool: "create_document", arguments: { title: "Garden rules", kind: "markdown", content: "Water at noon." }, expectError: true },
     ]);
-    expect(refused).toHaveLength(2);
+    expect(refused).toHaveLength(5);
     for (const words of refused) expect(words).toContain("this bot is set to Read-only");
   }
   expect(await cards()).toHaveLength(before);
   expect((await bots()).find((bot) => bot.id === kept.id)?.pinned ?? false).toBe(false);
+  expect((await api("GET", "/api/config")).body.theme).not.toBe("midnight");
+  expect((await api("GET", `/api/bots/${mainBot.id}/documents`)).body.documents ?? []).toEqual([]);
 }, 300_000);
+
+it("lets a Read-only bot hand over a file from the chat's own folder, and draws, waits for and attaches nothing else", async () => {
+  await mode("full");
+  const ownFolder = join(server.dataDir, "task-workspaces", mainBot.id, mainBot.threadId), elsewhere = join(server.dataDir, "workspaces", mainBot.id);
+  for (const folder of [ownFolder, elsewhere]) { mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "report.txt"), "The answer."); }
+  const told = await mainBotTurn("PM-RO-FILES", [
+    { tool: "attach_file", arguments: { path: join(ownFolder, "report.txt") } },
+    { tool: "attach_file", arguments: { path: join(elsewhere, "report.txt") }, expectError: true },
+    { tool: "draw_design", arguments: { name: "Shop app", code: 'Insert("canvas", { type: "frame", name: "Home", width: 390, height: 200 });' }, expectError: true },
+    { tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600 }, expectError: true },
+    { tool: "cancel_wait", arguments: { id: "any" }, expectError: true },
+  ]);
+  expect(told[0]).toContain("Attached report.txt");
+  expect(told).toHaveLength(5);
+  for (const words of told.slice(1)) expect(words).toContain("this bot is set to Read-only");
+  const attached = ((await api("GET", `/api/threads/${mainBot.threadId}/messages?limit=200`)).body.messages as Array<{ attachments?: Array<{ name: string }> }>).flatMap((message) => message.attachments ?? []);
+  expect(attached.map(({ name }) => name)).toEqual(["report.txt"]);
+  expect((await api("GET", `/api/bots/${mainBot.id}/designs`)).body.designs ?? []).toEqual([]);
+}, 240_000);
+
+it("creates a bot Read-only when the request that creates it says so", async () => {
+  const made = await api("POST", "/api/bots", { name: "Spare copy", settings: { approvals: "read-only" } });
+  expect(made.status).toBe(201);
+  expect((await bots()).find((bot) => bot.id === made.body.bot.id)).toMatchObject({ approvals: "read-only" });
+});
 
 it("lets only the person change the mode or the checking model; a caller with no page behind it saves other settings", async () => {
   await mode("supervised");

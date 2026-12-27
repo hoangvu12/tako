@@ -15,7 +15,7 @@ export function ApprovalsRow({ bot, onChange }: { bot: Bot; onChange: (approvals
   const engine = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
   const turn = turnModeOf(state.config?.permissions?.mode, bot.approvals);
   const canRunTheCheck = turn === "read-only" || engine?.capabilities?.permissionCheck !== false;
-  const unchecked = turn !== "full" && engine?.snapshot.state === "available" && (!canRunTheCheck || engine.capabilities?.stepsUnasked === true)
+  const unchecked = turn !== "full" && engine?.snapshot.state === "available" && (!canRunTheCheck || engine.capabilities?.runsStepsWithoutAsking === true)
     ? t(UNCHECKED[turn], { engine: engine.displayName }) : null;
   return (
     <div data-panel-row="approvals" data-select-row="" className={cn(rowCls, "relative gap-1.5")}>

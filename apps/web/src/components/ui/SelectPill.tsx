@@ -207,7 +207,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
                 else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(active); }
               }}
               style={{ top: place.top, bottom: place.bottom, right: place.right, maxHeight: place.maxHeight, minWidth: MENU_MIN, transformOrigin: place.up ? "right bottom" : "right top" }}
-              className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
+              className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl border-[0.5px] border-ink/10 bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
             >
               {options.map((option, index) => (
                 <div

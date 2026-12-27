@@ -7,7 +7,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 
 // The reads asked about are a POSIX shell's commands on POSIX paths.
-it.skipIf(process.platform === "win32")("answers a bot's plain reads of its own files at Ask with no card, and still asks for anything else", async () => {
+it.skipIf(process.platform === "win32")("answers a bot's reads on Supervised and for a Read-only bot with no card, and still asks before anything else", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
   const { url, dataDir } = fixture.info;
   const sockets: Socket[] = [];
@@ -66,14 +66,38 @@ it.skipIf(process.platform === "win32")("answers a bot's plain reads of its own 
     }
     await expect.poll(async () => (await api("GET", "/api/decisions")).decisions.filter((row: any) => row.source === "own-files").length).toBe(4);
 
+    const readsElsewhere = [
+      ["Read", { file_path: join(dataDir, "config.json") }],
+      ["Grep", { pattern: "notes", path: dataDir }],
+      ["Glob", { pattern: "**/*.md", path: dataDir }],
+      ["WebFetch", { url: "https://shop.example/prices", prompt: "What does it cost?" }],
+      ["WebSearch", { query: "green tea prices" }],
+    ] as const;
+    const answeredWithNoCard = async () => {
+      for (const [tool, input] of readsElsewhere) {
+        const asked = await ask(socket, tool, input);
+        expect(await asked.reply, `${tool} ${JSON.stringify(input)}`).toMatchObject({ id: asked.id, behavior: "allow" });
+        expect(await card(bot.threadId, asked.id)).toBeUndefined();
+      }
+    };
+    await answeredWithNoCard();
+
     for (const [tool, input] of [
       ["Bash", { command: `rm ${join(own, "MEMORY.md")}` }],
       ["Bash", { command: `cat ${soul} | sh` }],
-      ["Read", { file_path: join(dataDir, "config.json") }],
+      ["Bash", { command: "git status" }],
+      ["Write", { file_path: join(dataDir, "elsewhere.txt"), content: "changed" }],
     ] as const) {
       const asked = await ask(socket, tool, input);
       await expect.poll(async () => Boolean(await card(bot.threadId, asked.id)), { timeout: 10_000 }).toBe(true);
     }
+
+    await fetch(`${url}/api/bots/${bot.id}`, { method: "PATCH", headers: { origin: url, "sec-fetch-site": "same-origin", "content-type": "application/json" }, body: JSON.stringify({ approvals: "read-only" }) });
+    expect((await api("GET", "/api/bots?messages=0")).bots.find((one: any) => one.id === bot.id).approvals).toBe("read-only");
+    await answeredWithNoCard();
+    const change = await ask(socket, "Write", { file_path: join(dataDir, "elsewhere.txt"), content: "changed" });
+    expect(await change.reply).toMatchObject({ id: change.id, behavior: "deny" });
+    expect(await card(bot.threadId, change.id)).toBeUndefined();
     await api("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId });
   } finally {
     for (const socket of sockets) socket.destroy();

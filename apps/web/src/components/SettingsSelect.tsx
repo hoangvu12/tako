@@ -157,6 +157,12 @@ function SelectMenu({ value, onChange, options: given, children, disabled, repor
     setPlace({ right: window.innerWidth - box.right, up, maxHeight: Math.min(MENU_TALLEST, up ? above : below), ...(up ? { bottom: window.innerHeight - box.top + GAP } : { top: box.bottom + GAP }) });
   }, [open, options.length, headings, hintLines, motion.shown]);
 
+  useLayoutEffect(() => {
+    if (!place || !list.current) return;
+    const roomAtItsRight = window.innerWidth - WINDOW_EDGE - list.current.offsetWidth;
+    if (place.right > roomAtItsRight && roomAtItsRight >= WINDOW_EDGE) setPlace({ ...place, right: roomAtItsRight });
+  }, [place]);
+
   const placed = place !== null;
   useEffect(() => {
     if (open && placed) list.current?.focus({ preventScroll: true });

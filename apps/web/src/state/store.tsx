@@ -2060,7 +2060,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             })
             .catch((error) => {
-              // A failed settings flush stops the response so work never resumes under a stale permission mode.
               if (action.onError) action.onError(friendlyError(error), () => showError(error));
               else showError(error);
             });

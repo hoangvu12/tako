@@ -607,8 +607,9 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   /** Set on the user-role line another bot delivered into this bot's own
    * conversation (coordinate_bots, start_thread). `incident`: kept on older
    * lines, a failure notice an earlier version gave a Chief about the thread
-   * in `threadId`, not its words; `notified`: the person was already buzzed. */
-  peerAsk?: { botId: string; name: string; unattended?: boolean; incident?: { threadId: string; notified?: boolean } };
+   * in `threadId`, not its words; `notified`: the person was already buzzed.
+   * `readOnly`: the asking bot's own turn was Read-only, so the turn this line starts is too. */
+  peerAsk?: { botId: string; name: string; unattended?: boolean; readOnly?: true; incident?: { threadId: string; notified?: boolean } };
   /** One reaction per person or bot (packages/shared/reactions.ts REACTIONS). `by` is "user" for the person, else the
    * bot's key (botReactor); `name` is that bot's; `at` is when it was chosen. */
   reactions?: Array<{ emoji: string; by: string; name?: string; at?: number }>;

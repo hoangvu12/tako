@@ -47,6 +47,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   parkDirectMessages: z.boolean().optional(),
   /** At creation, so a copy of a bot kept off the helper model is off it from its first moment. */
   helperModel: z.boolean().optional(),
+  approvals: z.literal("read-only").optional(),
 }).strict();
 
 const withoutRetiredTemplateFields = (value: unknown) => {

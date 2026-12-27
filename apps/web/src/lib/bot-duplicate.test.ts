@@ -24,9 +24,13 @@ describe("what a duplicated bot is created with", () => {
     }
   });
 
+  it("keeps a copy of a Read-only bot Read-only", () => {
+    expect(restrictedCopyRequest({ approvals: "read-only" })).toEqual({ settings: { approvals: "read-only" } });
+  });
+
   it("carries every restriction together, in the one request that creates the copy", () => {
-    const source = { toolScope: { allow: [] }, helperModel: false };
-    expect(restrictedCopyRequest(source)).toEqual({ settings: { toolScope: { allow: [] }, helperModel: false } });
+    const source = { toolScope: { allow: [] }, helperModel: false, approvals: "read-only" as const };
+    expect(restrictedCopyRequest(source)).toEqual({ settings: { toolScope: { allow: [] }, helperModel: false, approvals: "read-only" } });
   });
 
   it("keeps a copy of a VPS bot on its source's own server, and on the default when the source has none", () => {

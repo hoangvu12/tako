@@ -473,6 +473,17 @@ export class RuntimeCoordinator implements Coordinator {
       .reduce<Level | undefined>((strictest, level) => strictest ? stricterMode(strictest, level) : level, undefined);
   }
 
+  giversTo(threadId: string): string[] {
+    this.ready();
+    const givers: string[] = [];
+    for (const given of this.live().filter(n => n.assignee.destination.threadId === threadId && n.parentId !== undefined)) {
+      for (let at: Assignment | undefined = given; at; at = at.parentId ? this.store.get(at.parentId) : undefined) {
+        if (at.requester.kind === "bot_turn" && at.requester.botId) givers.push(at.requester.botId);
+      }
+    }
+    return givers;
+  }
+
   worksForBot(threadId: string): boolean {
     this.ready();
     return this.live().some(n => {

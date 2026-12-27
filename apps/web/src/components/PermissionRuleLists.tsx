@@ -114,7 +114,7 @@ export function RuleLists({ resting = false }: { resting?: boolean }) {
   return (
     <SettingsGroup label={t("permissionMode.rules")} hint={t("permRules.covers")} block="permission-rules">
       <div className={cn("flex flex-col gap-2.5", resting && "opacity-50")}>
-        <RuleListCard list="askFirst" title={t("permissionMode.rules.askFirst")} editing={editing} mark={<RuleMark className="bg-warning"><Icon name="pause" size={8} /></RuleMark>} />
+        <RuleListCard list="askFirst" title={t("permissionMode.rules.askFirst")} editing={editing} mark={<RuleMark className="bg-warning"><Icon name="pause" size={8} variant="filled" /></RuleMark>} />
         <RuleListCard list="neverAsk" title={t("permissionMode.rules.neverAsk")} editing={editing} startWith={asked?.rule} mark={<RuleMark className="bg-success"><Icon name="check" size={9} /></RuleMark>} />
         {editing.message}
       </div>

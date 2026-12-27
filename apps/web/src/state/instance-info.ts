@@ -29,7 +29,6 @@ export interface InstanceInfo {
   /** Why it didn't answer, in plain words, when it said (signed out, a used-up limit…). */
   aiTestError?: string;
   models: { default: string; options: Array<{ id: string; label: string; custom?: boolean; loaded?: boolean; provider?: string; variants?: ModelVariantOption[]; effortLevels?: readonly EffortLevel[]; orgBlocked?: true }> };
-  /** The model the second AI runs on when this account checks a step; absent when the account cannot check. */
   quickCheckModel?: string;
   capabilities?: {
     computerMcp?: boolean;
@@ -47,8 +46,7 @@ export interface InstanceInfo {
     cancelActiveTool?: boolean;
     backgroundText?: boolean;
     permissionCheck?: boolean;
-    /** The installed AI runs commands or changes files without asking Tako first, whatever the mode. */
-    stepsUnasked?: boolean;
+    runsStepsWithoutAsking?: boolean;
   };
   access?: "subscription" | "custom" | "api";
   authentication?: { method: "device-code" | "paste-code" | "browser" | "browser-pkce"; signOut?: boolean };
