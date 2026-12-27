@@ -12,7 +12,6 @@ export interface Voice {
   description?: string;
   sampleUrl?: string;
   publicOwnerId?: string;
-  standsInFor?: readonly string[];
 }
 
 export interface Audio {

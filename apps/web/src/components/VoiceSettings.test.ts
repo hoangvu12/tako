@@ -131,15 +131,6 @@ describe("VoiceSettings", () => {
     expect(keyField()).not.toBeNull();
   });
 
-  it("shows the voice that speaks in place of a saved one the service no longer has", async () => {
-    fixture.config = { tts: { configured: true, provider: "openai", voice: "" } };
-    fixture.api.mockResolvedValue({ voices: [{ id: "marin", label: "Marin" }, { id: "coral", label: "Coral", standsInFor: ["nova"] }] });
-    await render({ ...bot("pepper"), voice: "nova" }, vi.fn());
-    expect(trigger().textContent).toContain("Coral");
-    await render({ ...bot("salt"), voice: "marin" }, vi.fn());
-    expect(trigger().textContent).toContain("Marin");
-  });
-
   it("lists the built-in voice and the other eight providers under one select", async () => {
     fixture.config = { tts: { configured: true, provider: "system", voice: "" } };
     fixture.api.mockResolvedValue({ voices: [] });

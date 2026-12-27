@@ -59,7 +59,7 @@ export function VoiceSettings({
   const [savingFishModel, setSavingFishModel] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [voices, setVoices] = useState<Array<{ id: string; label: string; description?: string; standsInFor?: readonly string[] }>>([]);
+  const [voices, setVoices] = useState<Array<{ id: string; label: string; description?: string }>>([]);
   const [loadingVoices, setLoadingVoices] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [addingVoice, setAddingVoice] = useState<PickerVoice | null>(null);
@@ -232,8 +232,7 @@ export function VoiceSettings({
 
   if (!tts) return null;
 
-  const savedVoice = bot.voice ?? "";
-  const selectedVoice = voices.find((voice) => voice.standsInFor?.includes(savedVoice))?.id ?? savedVoice;
+  const selectedVoice = bot.voice ?? "";
   const ready = configured && (provider === "system" || Boolean(selectedVoice || tts.voice));
   const selectedDescription = voices.find((voice) => voice.id === selectedVoice)?.description;
   const providerOptions = [
