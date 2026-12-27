@@ -209,6 +209,30 @@ it("changes a memory in place with the pencil", async () => {
   expect(sentences()[0]).toBe("The train to Porto leaves Friday at 9:40.");
 });
 
+it("keeps the words being typed when that memory is forgotten elsewhere meanwhile, and saves them as a new one", async () => {
+  await render();
+  await press("Change “Asha moved to Lisbon”");
+  await type(writing(), "Asha moved to Porto");
+  view = { ...view, facts: view.facts.filter((one) => one.id !== "asha") };
+  await render({ busy: true });
+  expect(heading()).toBe("2 memories");
+  expect(writing().value).toBe("Asha moved to Porto");
+  await press("Save");
+  expect(sent).toEqual([{ method: "POST", path: "/api/bots/scout/library/facts", body: { type: "behavior", fact: "Asha moved to Porto" } }]);
+  expect(host.querySelector("textarea")).toBeNull();
+  expect(sentences()).toContain("Asha moved to Porto");
+});
+
+it("keeps the words being typed when another memory comes in above", async () => {
+  await render();
+  await press("Change “The train to Porto leaves Friday at 9:10.”");
+  await type(writing(), "The train to Porto leaves Friday at 9:40.");
+  view = { ...view, facts: [...view.facts, fact("newer", "Works Monday to Thursday", -0.001)] };
+  await render({ busy: true });
+  expect(sentences()[0]).toBe("Works Monday to Thursday");
+  expect(writing().value).toBe("The train to Porto leaves Friday at 9:40.");
+});
+
 it("forgets one memory at once and Undo brings it back", async () => {
   await render();
   await press("Forget “Asha moved to Lisbon”");

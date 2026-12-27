@@ -37,9 +37,10 @@ export const keepFact = (botId: string, id: string) =>
 
 export const markLearningsSeen = (botId: string) => api(`${library(botId)}/seen`, post);
 
+export const newestFirst = (facts: readonly LibraryFactView[]): LibraryFactView[] => [...facts].sort((a, b) => b.learnedAt - a.learnedAt || a.id.localeCompare(b.id));
+
 export function memoriesOf(view: Pick<LibraryView, "facts" | "shared">, place: MemoryPlace): LibraryFactView[] {
-  return (place === "own" ? view.facts : view.shared).filter((fact) => fact.state === "live")
-    .sort((a, b) => b.learnedAt - a.learnedAt || a.id.localeCompare(b.id));
+  return newestFirst((place === "own" ? view.facts : view.shared).filter((fact) => fact.state === "live"));
 }
 
 const folded = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();

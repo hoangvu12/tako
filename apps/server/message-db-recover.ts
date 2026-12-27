@@ -182,13 +182,17 @@ export function openMessageDb(file: string, open: (file: string) => DatabaseSync
 
 let checkedThisStart = false;
 let recoveredThisStart: MessageDbRecovery | null = null;
+let damagedThisStart = false;
 
 export function openAtStart(file: string, open: (file: string) => DatabaseSync): DatabaseSync {
   const opened = openMessageDb(file, open, { check: !checkedThisStart });
   checkedThisStart = true;
   recoveredThisStart ??= opened.recovered;
+  damagedThisStart ||= opened.recovered !== null;
   return opened.db;
 }
+
+export const wasDamagedAtStart = (): boolean => damagedThisStart;
 
 export function takeStartRecovery(): MessageDbRecovery | null {
   const recovered = recoveredThisStart;

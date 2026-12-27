@@ -13,8 +13,8 @@ standing rules, and one for you yourself.
   named in full ("Sally Kim"), holding roles, relationships and lasting
   details, not public trivia.
 - **You** (`user_profile`): your job, city, family, time zone. This file is
-  shared: every one of your bots reads it, and each line says which bot saved
-  it.
+  shared: every one of your bots reads it, on all your linked computers, and
+  each line says which bot saved it.
 - **Your standing rules** for how a bot works (`behavior`): corrections and
   "always do it this way". A one-off request becomes a rule only once you say
   it always holds.
@@ -116,6 +116,16 @@ The library is in the data folder's `messages.db` (`apps/server/memory-library.t
 **Scopes.** A bot's own notes are in `bot:<layer>`, where the layer is the bot's
 id. The shared profile is `user:<owner>`: the server's owner. A turn reads its bot scope and its shared scope,
 never another bot's.
+
+**Linked computers.** Every computer keeps its own copy of the shared profile
+and Home merges them (`apps/server/home/shared-facts.ts`), so a bot still has
+it while Home is off. The first time, all lists become one: a sentence with
+exactly the same words once, with its earliest day. After that a line added,
+changed or forgotten on one computer is so on all, also on one that was off
+meanwhile.
+
+- A computer that joins for the first time brings its own lines along, also ones the others had forgotten; after choosing another Home or restoring a backup the lists join again, so a forgotten line can return if the backup, or a computer that missed the forgetting, still holds it.
+- Two computers changing the same line at the same moment leaves both answers.
 
 **Types and paths.**
 

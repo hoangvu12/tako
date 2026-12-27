@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 
 import { listChanged } from "./list-changes.ts";
 import { localDay } from "./local-time.ts";
@@ -219,7 +220,7 @@ export function forgetExact(scope: Scope, type: LibraryType, meta: FactMeta, tex
     const file = resolveFile(scope, type, meta, false);
     if (!file) return { status: "missing" };
     const ident = identOf(text);
-    const row = db().prepare("SELECT id, text, learned_at, writer, writer_name FROM library_facts WHERE file_id = ? AND ident = ? AND state = 'live'").get(file.id, ident) as
+    const row = db().prepare("SELECT id, text, learned_at, writer, writer_name FROM library_facts WHERE file_id = ? AND ident = ? AND state = 'live' ORDER BY text = ? DESC").get(file.id, ident, text.replace(/\s+/g, " ").trim()) as
       { id: string; text: string; learned_at: number; writer: string | null; writer_name: string | null } | undefined;
     if (!row) return { status: "missing" };
     if (onlyBy !== null && row.writer !== onlyBy) return { status: "foreign", writerName: row.writer_name ?? "the person" };
@@ -434,4 +435,53 @@ export function approvedSince(scopes: readonly Scope[], since: number): Array<{ 
     const row = approvedAt.get(fact.id, since) as { at: number } | undefined;
     return row ? [{ fact, approvedAt: row.at }] : [];
   }).sort((a, b) => b.approvedAt - a.approvedAt || a.fact.id.localeCompare(b.fact.id));
+}
+
+export interface KnownFact {
+  text: string;
+  learnedAt: number;
+  writer: string | null;
+  writerName: string | null;
+  source: string | null;
+  messageId: string | null;
+  state: FactState;
+  approvedAt: number | null;
+}
+
+function profileRows(scope: Scope): Array<{ id: string; fact: KnownFact }> {
+  const rows = db().prepare(
+    "SELECT f.id, f.text, f.learned_at AS learnedAt, f.writer, f.writer_name AS writerName, f.source, f.message_id AS messageId, f.state, a.at AS approvedAt FROM library_facts f JOIN library_files l ON l.id = f.file_id " +
+    "LEFT JOIN library_approved a ON a.fact_id = f.id WHERE l.scope = ? AND l.type = 'user_profile' " +
+    "ORDER BY f.text, f.state = 'live' DESC, f.learned_at, f.state, f.writer, f.writer_name, f.source, f.message_id, a.at",
+  ).all(scope) as unknown as Array<KnownFact & { id: string }>;
+  return rows.map(({ id, ...fact }) => ({ id, fact }));
+}
+
+export const readProfile = (scope: Scope): KnownFact[] => profileRows(scope).map(({ fact }) => fact);
+
+export function replaceProfile(scope: Scope, facts: readonly KnownFact[]): void {
+  inLibraryTransaction(() => {
+    const outdated = profileRows(scope);
+    const take = (matches: (fact: KnownFact) => boolean) => {
+      const at = outdated.findIndex(({ fact }) => matches(fact));
+      return at < 0 ? undefined : outdated.splice(at, 1)[0];
+    };
+    const arriving = facts.filter((fact) => !take((here) => isDeepStrictEqual(here, fact)));
+    if (!outdated.length && !arriving.length) return;
+    const handle = db();
+    for (const fact of arriving) {
+      const changed = take((here) => here.text === fact.text);
+      const id = changed?.id ?? randomUUID();
+      if (!changed) {
+        const file = resolveFile(scope, "user_profile", {}, true, fact.learnedAt)!;
+        handle.prepare("INSERT INTO library_facts (id, file_id, text, ident, learned_at, state) VALUES (?, ?, ?, ?, ?, ?)").run(id, file.id, fact.text, identOf(fact.text), fact.learnedAt, fact.state);
+      }
+      handle.prepare("UPDATE library_facts SET learned_at = ?, writer = ?, writer_name = ?, source = ?, message_id = ?, state = ? WHERE id = ?")
+        .run(fact.learnedAt, fact.writer, fact.writerName, fact.source, fact.messageId, fact.state, id);
+      handle.prepare("DELETE FROM library_approved WHERE fact_id = ?").run(id);
+      if (fact.approvedAt !== null) handle.prepare("INSERT INTO library_approved (fact_id, at) VALUES (?, ?)").run(id, fact.approvedAt);
+    }
+    removeFacts(outdated.map(({ id }) => id));
+    bump(scope);
+  });
 }

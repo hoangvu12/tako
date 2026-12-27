@@ -42,6 +42,7 @@ const stateSchema = z.object({
   joinedHome: z.array(z.string()).default([]),
   unreadable: z.array(z.string()).default([]),
   timesLost: z.record(z.string(), z.number()).default({}),
+  restoredAt: z.number().default(0),
   approval: approvalSchema.default(NOTHING_APPROVED),
 });
 type State = z.infer<typeof stateSchema>;
@@ -53,8 +54,10 @@ export const savedHome = (dataDir: string): string | null => load(join(dataDir, 
 /** After a restore, so Home does not take what the backup left out for deleted: this device's things are added to Home's instead. */
 export function joinHomeAfresh(dataDir: string, thisDevice: string | undefined): void {
   const file = join(dataDir, "home.json");
-  const { home, at, approval } = load(file);
-  if (home !== thisDevice) writeFileAtomicIfChanged(file, `${JSON.stringify(stateSchema.parse({ home, at, approval }), null, 2)}\n`);
+  const saved = load(file);
+  const homeRestored: State = { ...saved, restoredAt: Date.now() };
+  const thisDeviceJoinsAgain: State = stateSchema.parse({ home: saved.home, at: saved.at, approval: saved.approval });
+  writeFileAtomicIfChanged(file, `${JSON.stringify(saved.home === thisDevice ? homeRestored : thisDeviceJoinsAgain, null, 2)}\n`);
 }
 
 
@@ -70,6 +73,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
 
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(state, null, 2)}\n`);
   const isHome = () => state.home === link.id;
+  const timesLostOrRestored = () => ({ ...state.timesLost, ...Object.fromEntries(docs.filter((doc) => doc.joinsAgainAfterHomeRestore).map(({ name }) => [name, (state.timesLost[name] ?? 0) + state.restoredAt])) });
   const stampOf = (doc: SharedDoc) => { try { return doc.stamp(); } catch { return null; } };
   const readOf = (doc: SharedDoc) => { try { return { value: doc.read() }; } catch { return null; } };
 
@@ -245,7 +249,7 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
         if (own) out[doc.name] = { version, sealed: sealer.seal(own.value, key) };
       }
     }
-    return { home: state.home, at: state.at, approval: state.approval, key: sealer.publicKey, docs: out, timesLost: isHome() ? state.timesLost : {},
+    return { home: state.home, at: state.at, approval: state.approval, key: sealer.publicKey, docs: out, timesLost: isHome() ? timesLostOrRestored() : {},
       handed: isHome() ? Object.fromEntries(docs.filter((doc) => doc.handToHome).map((doc) => [doc.name, state.versions[doc.name] ?? 0])) : {} };
   });
   link.handle(homePush, async ({ key, docs: sent }) => {

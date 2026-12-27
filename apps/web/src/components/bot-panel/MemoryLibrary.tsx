@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, 
 
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
-import { dayCards, daysAgo, matching, memoriesOf, type LibraryFactView, type MemoryPlace } from "@/lib/memory-library";
+import { dayCards, daysAgo, matching, memoriesOf, newestFirst, type LibraryFactView, type MemoryPlace } from "@/lib/memory-library";
 import { type Bot } from "@/state/store";
 import { useAskOnBotDevice } from "../AskConfirm";
 import { Icon } from "../Icon";
@@ -157,7 +157,7 @@ function MemoryRow({ fact, day, picked, busy, onPick, onChange, onForget }: {
 export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryLibraryState; place: MemoryPlace }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const [changing, setChanging] = useState<string | null>(null);
+  const [changing, setChanging] = useState<LibraryFactView | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const askConfirm = useAskOnBotDevice();
   const { view, readFailed, reload, error, dismissError, working, forgotten, settleForgotten } = library;
@@ -169,6 +169,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
   const all = memoriesOf(view, place);
   const searching = Boolean(query.trim());
   const shown = matching(all, query);
+  const rows = changing && !shown.some((fact) => fact.id === changing.id) ? newestFirst([...shown, changing]) : shown;
   const chosen = picked ? shown.filter((fact) => picked.has(fact.id)) : [];
   const heading = picked ? t("botPanel.memories.selected", { count: chosen.length })
     : !searching ? all.length ? memoryCount(all.length) : t("botPanel.memories.title")
@@ -180,10 +181,10 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
     setQuery("");
     setAdding(true);
   };
-  const startChanging = (id: string) => {
+  const startChanging = (fact: LibraryFactView) => {
     dismissError();
     setAdding(false);
-    setChanging(id);
+    setChanging(fact);
   };
   const startPicking = () => {
     setAdding(false);
@@ -205,7 +206,10 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
     if (sure && await library.forgetMany(chosen.map((fact) => fact.id))) setPicked(null);
   };
   const save = async (text: string) => { if (await library.add(place, text)) setAdding(false); };
-  const change = async (fact: LibraryFactView, text: string) => { if (await library.change(fact, text)) setChanging(null); };
+  const change = async (fact: LibraryFactView, text: string) => {
+    const stillThere = all.some((one) => one.id === fact.id);
+    if (await (stillThere ? library.change(fact, text) : library.add(place, text))) setChanging(null);
+  };
 
   return (
     <section data-memory-list={place} aria-label={t("botPanel.memories.title")} className="flex flex-col gap-2.5">
@@ -234,7 +238,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
             <SentenceField start="" label={t("common.add")} busy={working} error={error} onSave={(text) => void save(text)} onCancel={() => setAdding(false)} />
           </Card>
         )}
-        {shown.length === 0 ? (
+        {rows.length === 0 ? (
           <Card data-memory-none="" className="mt-0">
             <div className={cn(rowCls, textCls, "justify-between text-ink-secondary")}>
               <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-[16px] max-sm:leading-[22px]">
@@ -243,14 +247,14 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
               {searching && <button type="button" className={rowButtonCls} onClick={() => setQuery("")}>{t("botPanel.memory.clearSearch")}</button>}
             </div>
           </Card>
-        ) : dayCards(shown, now).map((card) => (
-          <Card key={card[0]!.id} data-memory-day="" className="mt-0">
-            {card.map((fact) => changing === fact.id ? (
+        ) : dayCards(rows, now).map((card) => (
+          <Card key={Math.min(daysAgo(card[0]!.learnedAt, now), 2)} data-memory-day="" className="mt-0">
+            {card.map((fact) => changing?.id === fact.id ? (
               <SentenceField key={fact.id} start={fact.text} label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} busy={working} error={error}
                 onSave={(text) => void change(fact, text)} onCancel={() => setChanging(null)} />
             ) : (
               <MemoryRow key={fact.id} fact={fact} day={learnedOn(fact.learnedAt, now)} picked={picked ? picked.has(fact.id) : null} busy={working}
-                onPick={() => toggle(fact.id)} onChange={() => startChanging(fact.id)} onForget={() => void library.forget(fact)} />
+                onPick={() => toggle(fact.id)} onChange={() => startChanging(fact)} onForget={() => void library.forget(fact)} />
             ))}
           </Card>
         ))}

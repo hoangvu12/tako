@@ -5,10 +5,13 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { EmailStore } from "../email/store.ts";
 import { createVaultContacts } from "../host/vault-contacts.ts";
+import { factsIn, insertFact, removeFacts, userScope, type Scope } from "../memory-library.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { devicesWithHome, SHOWS } from "../testing/devices-with-home.ts";
 import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
+import { joinHomeAfresh } from "./home.ts";
 import { personalDocs } from "./personal-docs.ts";
+import { sharedFactsDoc } from "./shared-facts.ts";
 
 const PASSWORD = "correct horse battery staple";
 const cleanups: (() => Promise<void>)[] = [];
@@ -25,7 +28,7 @@ async function desktopAndLaptop(startFrom: Record<string, string> = {}) {
     if (startFrom[name]) cpSync(startFrom[name], dataDir, { recursive: true });
     const contacts = createVaultContacts({ dataDir });
     const mailboxes = new EmailStore(dataDir);
-    return { contacts, mailboxes, docs: personalDocs({ dataDir, self: () => ({ id: link.id, name }), contacts, mailboxes }) };
+    return { contacts, mailboxes, docs: [...personalDocs({ dataDir, self: () => ({ id: link.id, name }), contacts, mailboxes }), sharedFactsDoc({ scope: userScope(`restored-${name}`), databaseWasDamaged: () => false })] };
   });
   cleanups.push(close);
   return { devices, close };
@@ -52,4 +55,31 @@ it("a laptop restored on a new computer gets the mailboxes and contacts back fro
 
   const { devices: after } = await desktopAndLaptop({ desktop, laptop: newComputer });
   await allThere(after);
+}, 90_000);
+
+it("Home restored from an older backup gets back the shared facts learned since, and a contact deleted on Home stays deleted", async () => {
+  const [onDesktop, onLaptop] = [userScope("restored-desktop"), userScope("restored-laptop")];
+  const facts = (scope: Scope) => factsIn([scope]).map(({ text }) => text).sort();
+  const bothHave = (devices: Awaited<ReturnType<typeof desktopAndLaptop>>["devices"], people: string[], known: string[]) => vi.waitFor(() => {
+    expect(devices.map(({ contacts }) => contacts.list("me").map(({ name }) => name).sort())).toEqual([people, people]);
+    expect([facts(onDesktop), facts(onLaptop)]).toEqual([known, known]);
+  }, SHOWS);
+  const { devices: before, close } = await desktopAndLaptop();
+  const [desk, book] = [before[0]!, before[1]!];
+  for (const name of ["Mira", "Sam"]) desk.contacts.save("me", { name, relation: "", emails: [`${name}@a.example`], phones: [], addresses: [] });
+  for (const text of ["Lives in Lisbon.", "Learned since the backup."]) insertFact(onLaptop, { type: "user_profile", meta: {}, text, writer: null });
+  await bothHave(before, ["Mira", "Sam"], ["Learned since the backup.", "Lives in Lisbon."]);
+
+  desk.device.away(true);
+  await vi.waitFor(() => { expect(book.device.link.devices().find((one) => !one.self)?.online).toBe(false); }, SHOWS);
+  desk.contacts.remove("me", desk.contacts.list("me").find(({ name }) => name === "Sam")!.id);
+  const [desktop, laptop] = [folder(), folder()];
+  cpSync(desk.device.dataDir, desktop, { recursive: true });
+  cpSync(book.device.dataDir, laptop, { recursive: true });
+  await close();
+  removeFacts(factsIn([onDesktop]).filter(({ text }) => text === "Learned since the backup.").map(({ id }) => id));
+  joinHomeAfresh(desktop, desk.device.link.id);
+
+  const { devices: after } = await desktopAndLaptop({ desktop, laptop });
+  await bothHave(after, ["Mira"], ["Learned since the backup.", "Lives in Lisbon."]);
 }, 90_000);

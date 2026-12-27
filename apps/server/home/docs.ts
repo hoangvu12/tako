@@ -22,6 +22,7 @@ export interface SharedDoc {
   write(value: unknown, joining?: boolean): void;
   merge(home: unknown, theirs: unknown, seen?: AgreedVersions): unknown;
   seen?(value: unknown): AgreedVersions;
+  joinsAgainAfterHomeRestore?: true;
   handToHome?: { heldHere(): boolean; clearHere(): void };
 }
 
