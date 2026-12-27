@@ -47,7 +47,7 @@ export function readOnlyPaths(command: string): string[] | null {
   const parts = words(command);
   if (!parts) return null;
   const [name, ...rest] = parts;
-  const reader = READERS[name!];
+  const reader = Object.hasOwn(READERS, name!) ? READERS[name!] : undefined;
   if (!reader) return null;
   const paths: string[] = [];
   let patternTaken = !reader.pattern, scriptTaken = !reader.script, endOfFlags = false;
