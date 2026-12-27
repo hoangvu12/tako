@@ -8,6 +8,9 @@ import type { Message } from "@/state/store";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
+import { BotEditorStore, initialState } from "@/state/store";
+import { ConnectAppsHost } from "./connect-apps";
+import { closeConnectApps } from "./connect-apps/open";
 import { ConnectorCard } from "./ConnectorCard";
 
 const field = (name: string, kind = "text") => ({ name, label: name, kind, required: true });
@@ -25,6 +28,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
+    if (path.endsWith("/api/connectors/directory")) return Response.json({ apps: [] });
+    if (path.endsWith("/api/connectors/account-choices")) return Response.json({ defaults: {}, bots: {} });
     if (path.endsWith("/api/connectors/accounts")) return connected ? Response.json({ accounts: connected }) : Response.json({ error: "no" }, { status: 500 });
     if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
@@ -114,6 +119,26 @@ it("counts the connected accounts while the task waits, and is one line that nam
   expect(host.textContent).toContain("Connected · 1 account");
   await show("gmail", "Gmail", { status: "connected", connectedAs: "ada@example.test", resumed: true });
   expect(host.textContent).toBe("Connected Gmail");
+});
+
+it("opens the app's own page, with its connected account, when the line is pressed", async () => {
+  connected = [{ id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
+  await preloadConnectedApps({ force: true });
+  const message: Message = { id: "gmail", role: "bot", kind: "connector", at: 1,
+    connector: { slug: "gmail", label: "Gmail", description: "Read mail", status: "connected", resumeKey: "r1", resumed: true } };
+  const value = { state: { ...initialState, connected: true }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  await act(async () => root.render(createElement(BotEditorStore, { value, children: [
+    createElement(ConnectorCard, { key: "card", botId: "atlas", threadId: "thread", message }), createElement(ConnectAppsHost, { key: "apps" })] })));
+  try {
+    await press("Connected Gmail");
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+      expect([...(openWindow()?.querySelectorAll("h2") ?? [])].map((title) => title.textContent)).toContain("Gmail");
+      expect(openWindow()?.textContent).toContain("ada@example.test");
+    }, 10_000);
+  } finally {
+    act(() => closeConnectApps());
+  }
 });
 
 it.each<[string, ConnectedAccount[] | null]>([

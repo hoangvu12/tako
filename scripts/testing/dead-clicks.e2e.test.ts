@@ -6,7 +6,7 @@ import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { encodePng } from "./png.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { GALLERY_IMAGE, GALLERY_WIDE_IMAGE, SCENARIOS } from "./chat-gallery/fixtures.ts";
-import { crawlDeadClicks, type CrawlPage, type CrawlReport, type DeadClick } from "./dead-clicks/crawl.ts";
+import { crawlDeadClicks, type CrawlPage, type CrawlReport } from "./dead-clicks/crawl.ts";
 import { lanePool, uiLanes } from "./ui-lanes.ts";
 import { openChrome, type ChromeTab } from "./dead-clicks/chrome.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
@@ -17,14 +17,6 @@ const ONLY = process.env.TAKO_DEAD_CLICKS_ONLY;
 const [PART, PARTS] = (process.env.TAKO_GALLERY_PART || "1/1").split("/").map(Number) as [number, number];
 const started = Date.now();
 const log = (line: string) => console.log(`[dead-clicks ${Math.round((Date.now() - started) / 1000)}s] ${line}`);
-
-const ALLOWED: Record<string, string> = {
-  "gallery cards-settled button:Manage#": "opens the Connect apps window, not mounted in the gallery",
-  "gallery cards-settled button:manage#": "opens the Connect apps window, not mounted in the gallery",
-  "gallery connect-connected button:Manage#": "opens the Connect apps window, not mounted in the gallery",
-  "gallery connect-long button:Connect#": "an app the catalogue does not list opens its page in the Connect apps window, not mounted in the gallery",
-};
-const allowed = (dead: DeadClick) => Object.keys(ALLOWED).some((pattern) => `${dead.surface} ${dead.key}`.includes(pattern));
 
 const photo = encodePng(240, 160, (x, y) => [80 + (x % 120), 120 + (y % 80), 200]);
 const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]);
@@ -91,7 +83,7 @@ const crawlPage = (tab: ChromeTab, url: string, ready: string): CrawlPage => ({
     const dialogs = lanes.flatMap((lane) => lane.tab?.dialogs ?? []);
     if (dialogs.length) log(`native dialogs cancelled: ${dialogs.join(" | ")}`);
     writeFileSync(join(evidence, "report.json"), JSON.stringify(reports, null, 2));
-    const dead = reports.flatMap((report) => report.dead).filter((one) => !allowed(one)).map((one) => `${one.surface}: ${one.key} ${one.html}`);
+    const dead = reports.flatMap((report) => report.dead).map((one) => `${one.surface}: ${one.key} ${one.html}`);
     expect(reports.reduce((sum, report) => sum + report.pressed, 0)).toBeGreaterThan(0);
     expect(dead).toEqual([]);
   } finally {

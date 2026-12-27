@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
+import { ConnectAppsHost, useConnectApps } from "../../apps/web/src/components/connect-apps";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
 import { StoreProvider, useStore, type Bot } from "../../apps/web/src/state/store";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
@@ -77,4 +78,8 @@ function Gallery() {
   return <div data-gallery-ready={done ? scenario.id : undefined} className="flex h-dvh flex-col bg-app text-ink"><div className="min-h-0 flex-1"><ChatView bot={bot} /></div></div>;
 }
 
-createRoot(document.getElementById("root")!).render(<DesktopCapabilitiesProvider><StoreProvider><Gallery /></StoreProvider></DesktopCapabilitiesProvider>);
+function AppsWindow() {
+  return useConnectApps().open ? <ConnectAppsHost /> : null;
+}
+
+createRoot(document.getElementById("root")!).render(<DesktopCapabilitiesProvider><StoreProvider><Gallery /><AppsWindow /></StoreProvider></DesktopCapabilitiesProvider>);
