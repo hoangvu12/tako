@@ -52,7 +52,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     await expect.poll(() => existsSync(modelFile(model, "json")), { timeout: 15_000 }).toBe(true);
     return JSON.parse(readFileSync(modelFile(model, "json"), "utf8"));
   };
-  const permission = async (model: string, id: string, input: Record<string, unknown> = { command: "ls -la ./dist" }) => {
+  const permission = async (model: string, id: string, input: Record<string, unknown> = { command: "mkdir ./dist" }) => {
     const launched = await dump(model);
     const socketPath = launched.askSocket;
     const socket = connect(socketPath);

@@ -67,7 +67,7 @@ it.skipIf(process.platform === "win32")("answers a bot's plain reads of its own 
     await expect.poll(async () => (await api("GET", "/api/decisions")).decisions.filter((row: any) => row.source === "own-files").length).toBe(4);
 
     for (const [tool, input] of [
-      ["Bash", { command: `cat ${join(dataDir, "config.json")}` }],
+      ["Bash", { command: `rm ${join(own, "MEMORY.md")}` }],
       ["Bash", { command: `cat ${soul} | sh` }],
       ["Read", { file_path: join(dataDir, "config.json") }],
     ] as const) {

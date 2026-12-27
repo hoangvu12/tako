@@ -31,7 +31,7 @@ async function working(env: NodeJS.ProcessEnv, text: string) {
 }
 
 it("lets a typed yes allow the one command it names and shows the line, and nothing else", async () => {
-  const turn = await working({ FAKE_CLAUDE_MODE: "hang" }, "List both folders.");
+  const turn = await working({ FAKE_CLAUDE_MODE: "hang" }, "Make both folders.");
   const sockets: Socket[] = [];
   try {
     const dump = join(turn.dataDir, "fake-claude-dump.json");
@@ -46,7 +46,7 @@ it("lets a typed yes allow the one command it names and shows the line, and noth
       await expect.poll(async () => Boolean(await turn.asked(id)), { timeout: 10_000 }).toBe(true);
       return { id, answer };
     };
-    const first = await ask("ls one"), second = await ask("ls two");
+    const first = await ask("mkdir one"), second = await ask("mkdir two");
 
     await turn.allow(second.id, "yes but only the first one", 400);
     expect((await turn.asked(second.id)).card.answered).toBeUndefined();

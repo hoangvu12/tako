@@ -87,7 +87,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
     });
     const answers: any[] = [];
     createInterface({ input: socket }).on("line", (line) => answers.push(JSON.parse(line)));
-    socket.write(`${JSON.stringify({ t: "ask", id: requestId, kind: "permission", tool: "Bash", input: { command: "ls -la ./dist" } })}\n`);
+    socket.write(`${JSON.stringify({ t: "ask", id: requestId, kind: "permission", tool: "Bash", input: { command: "mkdir ./dist" } })}\n`);
     return answers;
   };
 
