@@ -8,13 +8,14 @@ import type { Bot, Message, Task } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   wide: true,
-  api: vi.fn(),
+  asked: [] as string[],
+  lines: {} as Record<string, string>,
+  fails: false,
 }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return {
     ...original,
-    api: (...args: unknown[]) => fixture.api(...args),
     useStore: () => ({ state: original.initialState, dispatch: fixture.dispatch }),
   };
 });
@@ -24,7 +25,9 @@ vi.mock("@/lib/use-media-query", async (importOriginal) => ({
   usePhoneLayout: () => !fixture.wide,
 }));
 
-const { BotConversations, CONVERSATIONS_SHOWN, forgetConversationLines } = await import("./Conversations");
+const { BotConversations, CONVERSATIONS_SHOWN } = await import("./Conversations");
+const { forgetAnswers } = await import("@/state/server-data/kept-answers");
+const { publishLiveFrame } = await import("@/lib/live-events");
 
 const now = Date.now();
 const task = (threadId: string, title: string, order: number, extra: Partial<Task> = {}): Task =>
@@ -60,9 +63,9 @@ const research = (extra: Partial<Bot> = {}): Bot => ({
 
 let host: HTMLDivElement;
 let root: Root;
-const render = (bot: Bot) => flushSync(() => root.render(createElement(BotConversations, { bot })));
+const render = (bot: Bot | null) => flushSync(() => root.render(bot && createElement(BotConversations, { bot })));
 const settle = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 80));
 };
 const listed = () => [...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"));
 const row = (threadId: string) => host.querySelector(`[data-conversation="${threadId}"]`)!;
@@ -79,11 +82,18 @@ const type = (input: HTMLInputElement, value: string) => {
 beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.wide = true;
-  fixture.api.mockReset();
-  forgetConversationLines();
-  fixture.api.mockImplementation((path: string) => {
-    const threadId = decodeURIComponent(path.split("/")[3]!);
-    return Promise.resolve({ messages: lines[threadId] ? [reply(threadId, lines[threadId])] : [], activeLeafId: null });
+  fixture.asked = [];
+  fixture.lines = { ...lines };
+  fixture.fails = false;
+  forgetAnswers();
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), "http://tako.test").href.replace("http://tako.test", "");
+    const threadId = /^\/api\/threads\/([^/]+)\/messages/.exec(path)?.[1];
+    if (!threadId) return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    fixture.asked.push(path);
+    if (fixture.fails) return new Response(JSON.stringify({ error: "busy" }), { status: 503, headers: { "content-type": "application/json" } });
+    const line = fixture.lines[threadId];
+    return new Response(JSON.stringify({ messages: line ? [reply(threadId, line)] : [], activeLeafId: null }), { status: 200, headers: { "content-type": "application/json" } });
   });
   document.documentElement.dataset.reducedMotion = "true";
   host = document.createElement("div");
@@ -93,6 +103,7 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
 describe("a bot's conversations in its panel", () => {
@@ -166,11 +177,53 @@ describe("a bot's conversations in its panel", () => {
     expect(row("who").textContent).toContain("You're the owner of this install");
     expect(row("launch").textContent).toContain("Done. Want me to translate another post?");
     expect(row("hiring").textContent).toContain("Draft ready for review");
-    expect(fixture.api.mock.calls.map(([path]) => path).sort()).toEqual([
+    expect(fixture.asked.sort()).toEqual([
       "/api/threads/hiring/messages?limit=8",
       "/api/threads/launch/messages?limit=8",
     ]);
-    expect(fixture.api.mock.calls[0]![1]).toEqual({ background: true });
+  });
+
+  it("shows the last lines at once when opened again, and asks nothing", async () => {
+    render(research());
+    await settle();
+    fixture.asked = [];
+    render(null);
+    render(research());
+    expect(row("launch").textContent).toContain("Done. Want me to translate another post?");
+    expect(row("hiring").textContent).toContain("Draft ready for review");
+    await settle();
+    expect(fixture.asked).toEqual([]);
+  });
+
+  it("asks only for the conversation that went on, and keeps its old line up until the new one is in", async () => {
+    render(research());
+    await settle();
+    fixture.asked = [];
+    fixture.lines.launch = "Translated the second post";
+    const wentOn = research({ tasks: tasks.map((one) => (one.threadId === "launch" ? { ...one, updatedAt: now } : one)) });
+    render(wentOn);
+    expect(row("launch").textContent).toContain("Done. Want me to translate another post?");
+    await settle();
+    expect(row("launch").textContent).toContain("Translated the second post");
+    expect(fixture.asked).toEqual(["/api/threads/launch/messages?limit=8"]);
+  });
+
+  it("follows a conversation that was taken back to an earlier message", async () => {
+    render(research());
+    await settle();
+    fixture.lines.launch = "Back at the first draft";
+    publishLiveFrame({ kind: "thread", threadId: "launch", activeLeafId: "launch-reply" });
+    await settle();
+    expect(row("launch").textContent).toContain("Back at the first draft");
+  });
+
+  it("keeps the last line when asking again fails", async () => {
+    render(research());
+    await settle();
+    fixture.fails = true;
+    publishLiveFrame({ kind: "thread", threadId: "launch", activeLeafId: "launch-reply" });
+    await settle();
+    expect(row("launch").textContent).toContain("Done. Want me to translate another post?");
   });
 
   it("searches titles and last lines, and says when nothing matches", async () => {

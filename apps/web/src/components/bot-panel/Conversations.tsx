@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { ChevronDown, ChevronUp, Search, SquarePen } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
 import { activeLocale, t } from "@/lib/i18n";
 import { usePhoneLayout } from "@/lib/use-media-query";
-import { api, currentTaskBot, openBotThread, useStore, visibleMessages, type Bot, type Message } from "@/state/store";
+import { useLastMessages } from "@/state/server-data/last-messages";
+import { currentTaskBot, openBotThread, useStore, visibleMessages, type Bot, type Task } from "@/state/store";
 import { lastLine } from "../sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
@@ -14,44 +15,26 @@ import { apartThread } from "../../../../../packages/shared/wire"; import { Chil
 
 export const CONVERSATIONS_SHOWN = 3;
 const PANEL_ROW_LOOK = "[&_.font-semibold]:font-medium [&_time]:text-[12px] [&_time]:text-ink-tertiary [&_span.bg-accent]:size-2";
-const LAST_LINE_PAGE = 8;
-const MAX_CACHED = 200;
 
-type Page = { messages?: Message[]; activeLeafId?: string | null };
-const fetched = new Map<string, Message[]>();
-const asked = new Set<string>();
+const ROOM_FOR_THE_LINE = "\u00a0";
 
-const lineKey = (task: { threadId: string; updatedAt?: number; createdAt?: number }) => `${task.threadId}@${threadRecency(task)}`;
+type PanelThread = Pick<Task, "threadId" | "title" | "createdAt"> & Partial<Task>;
+type RowProps = Omit<ComponentProps<typeof SidebarThreadRow>, "panel" | "preview" | "task" | "ownerId" | "current" | "folders" | "now" | "locale">;
 
-/** Each listed conversation's newest messages: the open one from the chat, the rest fetched once per change. */
-function useRecentMessages(bot: Bot, threads: readonly { threadId: string; updatedAt?: number; createdAt?: number }[]): (threadId: string) => Message[] | undefined {
-  const [, settle] = useState(0);
-  const wanted = threads.filter((task) => task.threadId !== bot.threadId).map(lineKey);
-  const missing = wanted.filter((key) => !fetched.has(key) && !asked.has(key)).join(",");
-  useEffect(() => {
-    if (!missing) return;
-    for (const key of missing.split(",")) {
-      asked.add(key);
-      const threadId = key.slice(0, key.lastIndexOf("@"));
-      void api<Page>(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=${LAST_LINE_PAGE}`, { background: true })
-        .then((page) => {
-          fetched.set(key, visibleMessages({ messages: page.messages ?? [], activeLeafId: page.activeLeafId ?? undefined }));
-          if (fetched.size > MAX_CACHED) fetched.delete(fetched.keys().next().value!);
-          settle((count) => count + 1);
-        })
-        .catch(() => {})
-        .finally(() => asked.delete(key));
-    }
-  }, [missing]);
-  const open = visibleMessages(bot);
-  const byThread = new Map(threads.map((task) => [task.threadId, lineKey(task)]));
-  return (threadId) => threadId === bot.threadId ? open : fetched.get(byThread.get(threadId) ?? "");
-}
-
-/** Tests only. */
-export function forgetConversationLines(): void {
-  fetched.clear();
-  asked.clear();
+function ConversationRow({ bot, task, now, onlyIfLineSays, ...actions }: { bot: Bot; task: PanelThread; now: number; onlyIfLineSays?: string } & RowProps) {
+  const { instances } = useStore().state;
+  const isOpen = task.threadId === bot.threadId;
+  const fetched = useLastMessages(isOpen ? null : { threadId: task.threadId, changedAt: threadRecency(task) });
+  const messages = isOpen ? visibleMessages(bot) : fetched;
+  const preview = messages ? lastLine(currentTaskBot(bot, task.threadId), messages, instances) : ROOM_FOR_THE_LINE;
+  if (onlyIfLineSays && !preview.toLowerCase().includes(onlyIfLineSays.toLowerCase())) return null;
+  return (
+    <div role="listitem" data-conversation={task.threadId}>
+      <SidebarThreadRow panel preview={preview} task={task} ownerId={bot.id} current={isOpen}
+        folders={bot.projects} now={stampClock(threadRecency(task), now)} locale={activeLocale()} {...actions} />
+      <ChildThreads parents={[task.threadId]} level={task.threadId} unnamedBotIds={[bot.id]} />
+    </div>
+  );
 }
 
 export function BotConversations({ bot }: { bot: Bot }) {
@@ -81,16 +64,9 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const archived = orderedThreadList(threads.filter((task) => isArchived(task) && task.threadId !== bot.threadId));
   const needle = query.trim();
   const collapsed = conversations.filter((task, index) => index < CONVERSATIONS_SHOWN || task.threadId === bot.threadId);
-  const recent = useRecentMessages(bot, [...(needle || expanded ? conversations : collapsed), ...(showArchived ? archived : [])]);
-  const preview = (threadId: string) => {
-    const messages = recent(threadId);
-    return messages ? lastLine(currentTaskBot(bot, threadId), messages, state.instances) : undefined;
-  };
   const byTitle = filterTasks(conversations, needle);
-  const matches = needle
-    ? [...byTitle, ...conversations.filter((task) => !byTitle.includes(task) && preview(task.threadId)?.toLowerCase().includes(needle.toLowerCase()))]
-    : conversations;
-  const shown = needle ? matches : expanded ? conversations : collapsed;
+  const byLastLineOnly = needle ? conversations.filter((task) => !byTitle.includes(task)) : [];
+  const shown = needle ? byTitle : expanded ? conversations : collapsed;
   const hidden = conversations.length - collapsed.length;
   const project = bot.projects?.find((folder) => folder.id === bot.tasks?.find((task) => task.threadId === bot.threadId)?.projectId);
 
@@ -113,13 +89,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
   // An open search stays up even if archiving leaves one conversation, so it can still be cleared.
   // An archived open conversation stays listed too, so it is not hidden while it is open.
   const listed = conversations.length >= 2 || searching || hasChildThreads(state.bots, conversations.map((task) => task.threadId)) || conversations.some((task) => task.threadId === bot.threadId && isArchived(task));
-  const row = (task: (typeof threads)[number]) => (
-    <div role="listitem" key={task.threadId} data-conversation={task.threadId}>
-      <SidebarThreadRow panel preview={preview(task.threadId)} task={task} ownerId={bot.id} current={task.threadId === bot.threadId}
-        folders={bot.projects} now={stampClock(threadRecency(task), now)} locale={activeLocale()} onSelect={select} {...actions} />
-      <ChildThreads parents={[task.threadId]} level={task.threadId} unnamedBotIds={[bot.id]} />
-    </div>
-  );
+  const row = (task: (typeof threads)[number], onlyIfLineSays?: string) => <ConversationRow key={task.threadId} bot={bot} task={task} now={now} onlyIfLineSays={onlyIfLineSays} onSelect={select} {...actions} />;
 
   return (
     <section data-panel-card="conversations" aria-label={t("botPanel.conversations.title")} className="mt-3.5">
@@ -164,11 +134,12 @@ export function BotConversations({ bot }: { bot: Bot }) {
           className="mb-1.5"
         />
       )}
-      {listed && <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-px", PANEL_ROW_LOOK)}>
-        {shown.map(row)}
+      {listed && <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("peer flex flex-col gap-px", PANEL_ROW_LOOK)}>
+        {shown.map((task) => row(task))}
+        {byLastLineOnly.map((task) => row(task, needle))}
       </div>}
-      {listed && needle && shown.length === 0 && (
-        <p className="px-3 py-3 text-[13px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
+      {listed && needle && byTitle.length === 0 && (
+        <p className="hidden peer-empty:block px-3 py-3 text-[13px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>
       )}
       {listed && !needle && hidden > 0 && (
         <button
@@ -196,7 +167,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
       )}
       {!needle && showArchived && archived.length > 0 && (
         <div role="list" aria-label={t("botPanel.ui.taskArchivedList", { count: archived.length })} className={cn("flex flex-col gap-px", PANEL_ROW_LOOK)}>
-          {archived.map(row)}
+          {archived.map((task) => row(task))}
         </div>
       )}
       <BotDmsCard bot={bot} />
