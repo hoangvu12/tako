@@ -83,6 +83,7 @@ Use only mapped, tested commands:
 - [Chat widgets](widgets.md)
 - [Lists and quotes in the message box](composer-lists.md)
 - [The Inbox](inbox.md)
+- [Opening a place a second time](open-twice.md)
 - [Reactions](reactions.md)
 - [Task fidelity: right place, right route, sent once](task-fidelity.md)
 - [Chat widgets: prompts to try with a real bot](widget-prompts.md)
