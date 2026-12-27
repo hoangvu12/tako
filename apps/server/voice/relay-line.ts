@@ -10,6 +10,7 @@ import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
 const PERSON_GONE_MS = 10_000;
+const OWN_LINE_CUTS_WITHIN_MS = 1_000;
 
 export type TellVoice = (text: string) => void;
 export interface ToolAnswer { id: string; name: string; text: string; wantsReply: boolean; endsCall: boolean }
@@ -32,6 +33,7 @@ export abstract class RelayLine implements CallLine {
   protected personTalking = false;
   private personSeenAt = 0;
   private replyDue = 0;
+  private lineSentAt = 0;
   private readonly called = new Map<string, { name: string; announced: boolean }>();
   private news: string[] = [];
   private toTell: string[] = [];
@@ -132,6 +134,7 @@ export abstract class RelayLine implements CallLine {
   private askToSpeak(text: string, { tell = (words) => this.tellVoice(words), results = [] }: { tell?: TellVoice; results?: readonly string[] } = {}): void {
     this.toTell.push(...results);
     this.replyIsDue();
+    this.lineSentAt = Date.now();
     tell(text);
   }
 
@@ -179,6 +182,11 @@ export abstract class RelayLine implements CallLine {
 
   protected replyIsDue(): void {
     if (!this.voiceTurn) this.replyDue = Date.now() + REPLY_START_GRACE_MS;
+  }
+
+  protected serviceCutTheVoice(): void {
+    if (!this.personTalking && Date.now() - this.lineSentAt < OWN_LINE_CUTS_WITHIN_MS) this.voiceDone();
+    else this.personInterrupts();
   }
 
   protected personInterrupts(): PersonTurn {

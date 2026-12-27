@@ -173,8 +173,7 @@ class ElevenLabsLine extends RelayLine {
       case "interruption":
         this.log("in interruption");
         this.cutBefore = message.interruption_event?.event_id ?? this.cutBefore;
-        this.personInterrupts();
-        return;
+        return this.serviceCutTheVoice();
       case "user_transcript": {
         const text = message.user_transcription_event?.user_transcript ?? "";
         this.log("in user_transcript");

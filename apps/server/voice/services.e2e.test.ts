@@ -29,7 +29,7 @@ const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts"), FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const { good: key } = STAND_IN_KEYS;
-const TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
+const STEERED_TURN_SETTLES_MS = 2_000, TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
 const COMPARISON = "The Falcon weighs less than the Heron and costs a little more.";
 const WRITTEN = "The Falcon weighs 980 g and costs 1,400 in silver. The Heron weighs 1,120 g, costs 1,300 and is not sold in silver.";
 const KEY_FACTS = "Only the Falcon comes in silver, and it is the lighter one. The rest is in the chat.";
@@ -295,6 +295,28 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       expect(await jobs()).toBe(1);
       expect(remote.askedToSay).toEqual([]);
     }, 40_000);
+
+    it.runIf(id !== "openai")("knows a result at once that lands after three corrections, while the muted voice keeps handing over nothing", async () => {
+      const { remote, page, isQuiet, finishes } = await working();
+      await isQuiet();
+      for (const words of ["only silver ones", "under a kilo", "and with two ports"]) {
+        remote.person(words, { delegate: `The laptops: ${words}.` });
+        await pause(1_000);
+      }
+      const muted = setInterval(() => page.socket.send(Buffer.alloc(3_200)), 100), voice = setInterval(() => void remote.handsOverNothing().catch(() => {}), 400);
+      try {
+        await pause(3_000);
+        expect(remote.askedToSay).toEqual([]);
+        await finishes();
+        await remote.until(() => remote.knows.some((text) => text.includes("The Falcon weighs less")), STEERED_TURN_SETTLES_MS + 1_000);
+        await expect.poll(() => remote.askedToSay.length, { timeout: 8_000 }).toBe(1);
+      } finally {
+        clearInterval(muted);
+        clearInterval(voice);
+      }
+      await pause(4_000);
+      expect(remote.askedToSay).toHaveLength(1);
+    }, 60_000);
 
     it("gives a result that waited when the line dropped to the next line, once", async () => {
       const { remote, isQuiet, goesOn, transcript } = await working("speaks");

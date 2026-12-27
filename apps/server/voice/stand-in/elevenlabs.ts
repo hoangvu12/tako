@@ -41,7 +41,10 @@ export class ElevenLabsStandInCall extends StandInCall {
 
   protected personBegan(cut: boolean): void {
     this.soundsLoud();
-    if (!cut) return;
+    if (cut) this.cutItself();
+  }
+
+  private cutItself(): void {
     this.tell({ type: "interruption", interruption_event: { event_id: this.events } });
     this.tell({ type: "audio", audio_event: { audio_base_64: SOUND_SENT_BEFORE_CUT.toString("base64"), event_id: this.events } });
   }
@@ -98,7 +101,10 @@ export class ElevenLabsStandInCall extends StandInCall {
   }
 
   private takeTyped(text: string): void {
-    if (this.talking) this.startTalking();
+    if (this.talking) {
+      this.hush();
+      this.cutItself();
+    }
     this.personTalking = false;
     this.askedToSay.push(text);
     this.tell({ type: "user_transcript", user_transcription_event: { user_transcript: text, event_id: ++this.events } });

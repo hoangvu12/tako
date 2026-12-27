@@ -155,7 +155,7 @@ class GeminiLine extends RelayLine {
     if (interrupted) {
       this.log("in interrupted");
       this.cutEnds = true;
-      this.personInterrupts();
+      this.serviceCutTheVoice();
     }
     if (inputTranscription?.text) {
       // The words can arrive after the reply to them began, and must not cut it then.

@@ -314,6 +314,16 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(of("cut-off")).toEqual([]);
   });
 
+  it.runIf(id === "elevenlabs" || id === "gemini")("does not take a voice cut by a line of the app's own for the person talking", async () => {
+    const { line, remote, of, sees, talk } = await call(await kit());
+    remote.say("Once there was a sea.", 3);
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await remote.until(() => remote.askedToSay.length === 1);
+    line.say({ kind: "line", full: "The page is ready.", gist: "", when: "at-a-pause" });
+    await sees(talk).toEqual(["voice: Here is what came back.", "voice: Here is what came back."]);
+    expect(of("person-started")).toEqual([]);
+  });
+
   it("answers what the person typed once the voice has finished, and never takes it for words they said", async () => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });

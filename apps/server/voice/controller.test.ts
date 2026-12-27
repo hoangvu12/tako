@@ -894,6 +894,17 @@ describe("asked again", () => {
     expect(t.said()).toEqual([]);
   });
 
+  it("says that no work is going on after a result, also while a hand-over with nothing new is being weighed", async () => {
+    const t = await onCall();
+    t.hear("which laptop is lighter");
+    await t.ask("j1", "Find the lighter laptop.");
+    t.patch(RESULT);
+    await t.settle();
+    t.line().tell({ type: "job", jobId: "j2" });
+    t.line().tell({ type: "look-up", lookUpId: "l1" });
+    expect(t.line().answered.at(-1)).toEqual(["l1", expect.stringContaining("No work is going on.")]);
+  });
+
   it("shows what the bot waits for", async () => {
     const t = await onCall();
     t.message({ id: "q1", kind: "options", card: { title: "Your bot has a question", subtitle: "Which account?", options: ["Main", "Savings"], requestId: "r7" } });

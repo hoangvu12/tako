@@ -468,7 +468,6 @@ export class CallController {
     if ((request?.length ?? 0) > MAX_TASK_CHARS) return call.line?.answerCalled(jobId, TOO_LONG, "speak");
     const job: CalledJob = { id: jobId, request, calledAt: this.now(), isTaken: false };
     if (request && call.handOvers.hasNews(call.heard.hasPending)) this.take(call, job);
-    call.onTheWay.add(jobId);
     call.jobs.add((callIsEnding) => (callIsEnding || call.goodbye ? this.handOverLast(call, job) : this.delegate(call, job))
       .catch(() => this.recordError(call, "internal"))
       .finally(() => call.onTheWay.delete(jobId)));
@@ -477,6 +476,7 @@ export class CallController {
   private take(call: Call, job: CalledJob): void {
     if (!job.isTaken) call.line?.took(job.id, call.pendingCall.size ? "running-work" : "new-work");
     job.isTaken = true;
+    call.onTheWay.add(job.id);
   }
 
   private mayStart(call: Call, { request, calledAt }: CalledJob, said: string): boolean {
@@ -489,7 +489,6 @@ export class CallController {
   }
 
   private startNothing(call: Call, jobId: string): void {
-    call.onTheWay.delete(jobId);
     call.stats.nothingNew += 1;
     call.line?.answerCalled(jobId, nothingStarted(this.standing(call)), "stay-silent");
   }
