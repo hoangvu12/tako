@@ -153,7 +153,7 @@ async function main() {
 
 async function importedNow(api: Api, bots: Bots) {
   const { byBot, shared, review } = await readLibraries(api, bots);
-  const reports = Object.fromEntries(Object.entries(byBot).map(([name, view]) => [name, { report: view.imported, rolledBack: view.rolledBack, facts: view.facts.length }]));
+  const reports = Object.fromEntries(Object.entries(byBot).map(([name, view]) => [name, { facts: view.facts.length }]));
   return { ...reports, sharedFacts: shared.length, heldForReview: review.length, contactLinesHeld: review.filter((fact) => /@|\+\d{3}|\bRua\b/.test(fact.text)).length };
 }
 

@@ -380,7 +380,7 @@ it("knows every place that holds something of a bot, and brings along what goes 
   expect(staysBehind.map((one: { kind: string }) => one.kind)).toEqual(["webhook", "browserSteps", "command"]);
 
   const left = broughtAlong(laptopC, bot.id, chats);
-  expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db tracked_task_links"]);
+  expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db library_ledger", "messages.db tracked_task_links"]);
   await moved(bot.id, laptopC, desktopF);
   expect(broughtAlong(desktopF, bot.id, chats)).toEqual(left);
   expect([laptopC, desktopF].map((server) => broughtAlong(server, "another-bot", [])["messages.db notification_log"])).toEqual([[expect.stringContaining("notice-of-another-bot")], []]);

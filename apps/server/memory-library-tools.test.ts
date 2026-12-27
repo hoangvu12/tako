@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { approvedSince, botScope, factsIn, heldFacts, ledgerSince, userScope } from "./memory-library.ts";
+import { approvedSince, botScope, factsIn, heldFacts, userScope } from "./memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts";
 import { closeMessageDb } from "./message-db.ts";
 
@@ -48,9 +48,6 @@ describe("memory_update", () => {
 
     expect(memoryUpdate(direct, moved)).toMatchObject({ ok: true, status: "saved" });
     expect(shared()).toEqual([["Scout", moved.fact]]);
-    expect(ledgerSince(direct.shared).map((entry) => [entry.op, entry.fact.text, entry.fact.writer])).toEqual([
-      ["write", "Lives in Lisbon", "quill"], ["forget", "Lives in Lisbon", "quill"], ["write", moved.fact, "scout"],
-    ]);
   });
 
   it("refuses a world fact that doesn't name its subject, and a contact detail that belongs in the Vault", () => {

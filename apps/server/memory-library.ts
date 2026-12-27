@@ -130,11 +130,6 @@ export function setGeneration(scope: Scope, generation: "legacy" | "library", re
   listChanged("memory");
 }
 
-export function scopeReport(scope: Scope): unknown {
-  const row = db().prepare("SELECT report FROM library_scopes WHERE scope = ?").get(scope) as { report: string | null } | undefined;
-  return row?.report ? JSON.parse(row.report) : null;
-}
-
 type LibraryWatcher = (scope: Scope, heldBy?: string | null) => void;
 let tellWatcher: LibraryWatcher | null = null;
 
@@ -146,28 +141,6 @@ function bump(scope: Scope): void {
   db().prepare("INSERT INTO library_scopes (scope, generation, revision) VALUES (?, 'library', 1) ON CONFLICT(scope) DO UPDATE SET revision = revision + 1").run(scope);
   listChanged("memory");
   tellWatcher?.(scope);
-}
-
-function record(scope: Scope, op: "write" | "forget", fact: object, now: number): void {
-  db().prepare("INSERT INTO library_ledger (scope, at, op, fact) VALUES (?, ?, ?, ?)").run(scope, now, op, JSON.stringify(fact));
-}
-
-export function ledgerSince(scope: Scope, afterSeq = 0): Array<{ seq: number; at: number; op: "write" | "forget"; fact: StoredFact }> {
-  return (db().prepare("SELECT seq, at, op, fact FROM library_ledger WHERE scope = ? AND seq > ? ORDER BY seq").all(scope, afterSeq) as Array<{ seq: number; at: number; op: "write" | "forget"; fact: string }>)
-    .map((row) => ({ ...row, fact: JSON.parse(row.fact) as StoredFact }));
-}
-
-export function clearLedger(scope: Scope): void {
-  db().prepare("DELETE FROM library_ledger WHERE scope = ?").run(scope);
-}
-
-export interface StoredFact {
-  type: LibraryType;
-  kind: string | null;
-  name: string | null;
-  text: string;
-  learnedAt: number;
-  writer: string | null;
 }
 
 export interface NewFact {
@@ -184,15 +157,17 @@ export interface NewFact {
 
 export type WriteOutcome = { status: "saved" | "known"; path: string; id: string };
 
-export function insertFact(scope: Scope, fact: NewFact, opts: { ledger?: boolean } = {}): WriteOutcome {
+export function insertFact(scope: Scope, fact: NewFact, opts: { everyKeyedLine?: boolean } = {}): WriteOutcome {
   return inLibraryTransaction(() => {
     const now = fact.learnedAt ?? Date.now();
     const file = resolveFile(scope, fact.type, fact.meta, true, now)!;
     const text = fact.text.replace(/\s+/g, " ").trim();
     const ident = identOf(text);
     const state = fact.state ?? "live";
-    const held = state === "live" ? heldTwin(file.id, ident) : null;
-    const known = db().prepare("SELECT id FROM library_facts WHERE file_id = ? AND ident = ? AND state = ?").get(file.id, ident, state) as { id: string } | undefined;
+    if (fact.importKey && db().prepare("SELECT 1 FROM library_facts WHERE import_key = ?").get(fact.importKey)) return { status: "known", path: file.path, id: "" };
+    const sameWordsCount = !(opts.everyKeyedLine && fact.importKey);
+    const held = state === "live" && sameWordsCount ? heldTwin(file.id, ident) : null;
+    const known = sameWordsCount ? db().prepare("SELECT id FROM library_facts WHERE file_id = ? AND ident = ? AND state = ?").get(file.id, ident, state) as { id: string } | undefined : undefined;
     if (known) {
       if (held) {
         approveInPlaceOf(held, known.id);
@@ -200,14 +175,12 @@ export function insertFact(scope: Scope, fact: NewFact, opts: { ledger?: boolean
       }
       return { status: "known", path: file.path, id: known.id };
     }
-    if (fact.importKey && db().prepare("SELECT 1 FROM library_facts WHERE import_key = ?").get(fact.importKey)) return { status: "known", path: file.path, id: "" };
     const id = randomUUID();
     db().prepare("INSERT INTO library_facts (id, file_id, text, ident, learned_at, writer, writer_name, source, message_id, state, import_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, file.id, text, ident, now, fact.writer?.id || null, fact.writer?.name || null, fact.source ?? null, fact.messageId ?? null, state, fact.importKey ?? null);
     if (held) approveInPlaceOf(held, id);
     bump(scope);
     if (state === "quarantine") tellWatcher?.(scope, fact.writer?.id || null);
-    if (opts.ledger !== false && state === "live") record(scope, "write", storedFact(file, text, now, fact.writer?.id ?? null), now);
     return { status: "saved", path: file.path, id };
   });
 }
@@ -239,8 +212,6 @@ export function rejectHeld(scope: Scope, type: LibraryType, meta: FactMeta, text
   });
 }
 
-const storedFact = (file: FileRow, text: string, learnedAt: number, writer: string | null): StoredFact => ({ type: file.type, kind: file.kind, name: file.name, text, learnedAt, writer });
-
 export type ForgetOutcome = { status: "forgotten"; path: string } | { status: "missing" } | { status: "foreign"; writerName: string };
 
 export function forgetExact(scope: Scope, type: LibraryType, meta: FactMeta, text: string, onlyBy: string | null): ForgetOutcome {
@@ -254,7 +225,6 @@ export function forgetExact(scope: Scope, type: LibraryType, meta: FactMeta, tex
     if (onlyBy !== null && row.writer !== onlyBy) return { status: "foreign", writerName: row.writer_name ?? "the person" };
     removeFacts([row.id]);
     bump(scope);
-    record(scope, "forget", storedFact(file, row.text, row.learned_at, row.writer), Date.now());
     return { status: "forgotten", path: file.path };
   });
 }
@@ -275,15 +245,31 @@ export function removeFacts(ids: readonly string[]): void {
   }
 }
 
-export function personForgets(scopes: readonly Scope[], id: string): LibraryFact | null {
-  const fact = factsIn(scopes, ["live", "history", "quarantine"]).find((one) => one.id === id);
-  if (!fact) return null;
-  inLibraryTransaction(() => {
-    removeFacts([id]);
-    bump(fact.scope);
-    if (fact.state === "live") record(fact.scope, "forget", { type: fact.type, kind: fact.kind, name: fact.name, text: fact.text, learnedAt: fact.learnedAt, writer: fact.writer }, Date.now());
+export interface ForgottenFact extends LibraryFact {
+  source: string | null;
+  importKey: string | null;
+}
+
+export function personForgets(scopes: readonly Scope[], ids: readonly string[]): ForgottenFact[] {
+  const wanted = new Set(ids);
+  const found = factsIn(scopes, ["live", "history", "quarantine"]).filter((fact) => wanted.has(fact.id));
+  if (!found.length) return [];
+  const origin = db().prepare("SELECT source, import_key FROM library_facts WHERE id = ?");
+  const gone = found.map((fact): ForgottenFact => {
+    const row = origin.get(fact.id) as { source: string | null; import_key: string | null };
+    return { ...fact, source: row.source, importKey: row.import_key };
   });
-  return fact;
+  inLibraryTransaction(() => {
+    removeFacts(gone.map((fact) => fact.id));
+    for (const scope of new Set(gone.map((fact) => fact.scope))) bump(scope);
+  });
+  return gone;
+}
+
+export function personRevises(scopes: readonly Scope[], id: string, text: string): LibraryFact | null {
+  const fact = factsIn(scopes).find((one) => one.id === id);
+  if (!fact || !reviseFactText(id, text)) return null;
+  return { ...fact, text: text.replace(/\s+/g, " ").trim() };
 }
 
 export function libraryFactRows(ids: readonly string[]): Array<Record<string, unknown>> {
@@ -292,7 +278,7 @@ export function libraryFactRows(ids: readonly string[]): Array<Record<string, un
     .all(...ids) as Array<Record<string, unknown>>;
 }
 
-export function reviseFactText(id: string, text: string): boolean {
+function reviseFactText(id: string, text: string): boolean {
   return inLibraryTransaction(() => {
     const row = db().prepare("SELECT f.text, f.learned_at, f.writer, f.state, l.id AS file_id, l.scope, l.type, l.kind, l.name, l.norm, l.path FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE f.id = ?")
       .get(id) as { text: string; learned_at: number; writer: string | null; state: FactState; file_id: string; scope: Scope; type: LibraryType; kind: string | null; name: string | null; norm: string | null; path: string } | undefined;
@@ -300,12 +286,6 @@ export function reviseFactText(id: string, text: string): boolean {
     const next = text.replace(/\s+/g, " ").trim();
     db().prepare("UPDATE library_facts SET text = ?, ident = ? WHERE id = ?").run(next, factIdentity(foldForMatch(next)), id);
     bump(row.scope);
-    if (row.state === "live") {
-      const file: FileRow = { id: row.file_id, scope: row.scope, type: row.type, kind: row.kind, name: row.name, norm: row.norm, path: row.path };
-      const now = Date.now();
-      record(row.scope, "forget", storedFact(file, row.text, row.learned_at, row.writer), now);
-      record(row.scope, "write", storedFact(file, next, row.learned_at, row.writer), now);
-    }
     return true;
   });
 }
@@ -318,7 +298,19 @@ export function restoreFact(fact: LibraryFact): WriteOutcome {
   });
 }
 
-export function deleteScope(scope: Scope): void {
+export function putBack(fact: ForgottenFact): void {
+  inLibraryTransaction(() => {
+    const handle = db();
+    if (handle.prepare("SELECT 1 FROM library_facts WHERE id = ?").get(fact.id)) return;
+    const file = resolveFile(fact.scope, fact.type, { ...(fact.kind ? { kind: fact.kind } : {}), ...(fact.name ? { name: fact.name } : {}) }, true, fact.learnedAt)!;
+    const keyFree = fact.importKey && !handle.prepare("SELECT 1 FROM library_facts WHERE import_key = ?").get(fact.importKey);
+    handle.prepare("INSERT INTO library_facts (id, file_id, text, ident, learned_at, writer, writer_name, source, message_id, state, import_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(fact.id, file.id, fact.text, identOf(fact.text), fact.learnedAt, fact.writer, fact.writerName, fact.source, fact.messageId, fact.state, keyFree ? fact.importKey : null);
+    bump(fact.scope);
+  });
+}
+
+function deleteScope(scope: Scope): void {
   inLibraryTransaction(() => {
     const handle = db();
     handle.prepare("DELETE FROM library_approved WHERE fact_id IN (SELECT f.id FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE l.scope = ?)").run(scope);
@@ -426,7 +418,6 @@ export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFa
     if (known) return approveInPlaceOf(id, known.id);
     db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
     markApproved(id);
-    record(fact.scope, "write", { type: fact.type, kind: fact.kind, name: fact.name, text: fact.text, learnedAt: fact.learnedAt, writer: fact.writer }, Date.now());
   });
   return { ...fact, state: "live" };
 }

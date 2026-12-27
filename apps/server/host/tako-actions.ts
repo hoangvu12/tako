@@ -52,7 +52,8 @@ const bodySchema = z.union([
 ]);
 const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer, so it was left as it is now.";
 const HELD_FOR_THE_END = "Queued, not done yet: the person sees it on one card when the script finishes.";
-const COUNTED_AS: Readonly<Record<string, ScriptListWhat>> = { "memory.forget": "facts", "bot.delete": "bots", "thread.delete": "chats" };
+const COUNTED_AS: Readonly<Record<string, ScriptListWhat>> = { "memory.forget": "facts", "memory.forget-many": "facts", "bot.delete": "bots", "thread.delete": "chats" };
+const LISTS_FACTS_IN: Readonly<Record<string, string>> = { "memory.forget-many": "ids" };
 const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
 const FACT_CHARS = 120;
 const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
@@ -145,9 +146,15 @@ export function createTakoActions(deps: TakoActionsDeps) {
   const went = (answer: RouteAnswer) => answer.status >= 200 && answer.status < 300;
   const leftBehind = (calls: readonly PreparedCall[]) => calls.flatMap(({ staysBehind }) => (staysBehind.length ? [`Does not move along:\n${staysBehindText(staysBehind)}`] : [])).join("\n");
 
+  const factsListedIn = ({ action, input }: Pick<PreparedCall, "action" | "input">): string[] | undefined => {
+    const ids = input[LISTS_FACTS_IN[action.id] ?? ""];
+    return Array.isArray(ids) ? ids.flatMap((id) => { const fact = deps.nameOf("fact", String(id)); return fact ? [oneLine(fact, FACT_CHARS)] : []; }) : undefined;
+  };
+
   function changeInWords({ action, input, device, staysBehind }: PreparedCall, factText = false): string {
-    const kinds = kindsByParam(action.path);
+    const kinds = kindsByParam(action.path), listed = factsListedIn({ action, input });
     const line = (name: string, value: unknown) => {
+      if (listed && name === LISTS_FACTS_IN[action.id]) return [`facts: ${listed.length}`, ...(factText ? listed.map((fact) => `fact: ${fact}`) : [])];
       const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];
       if (kind === "fact" && factText) {
         const fact = deps.nameOf(kind, String(value));
@@ -160,11 +167,11 @@ export function createTakoActions(deps: TakoActionsDeps) {
   }
 
   function held({ action, input, device, staysBehind }: PreparedCall, words: Pick<ScriptListItem, "title" | "text" | "bot">): HeldAction {
-    const what = COUNTED_AS[action.id] ?? "changes", kinds = kindsByParam(action.path);
-    const names = Object.fromEntries([...kinds].flatMap(([param, kind]) => { const name = deps.nameOf(kind, String(input[param])); return name ? [[kind, name]] : []; }));
-    const bot = kinds.get("id") === "bot" && names.bot ? { id: String(input.id), name: names.bot } : undefined;
-    const name = what === "facts" ? names.fact && oneLine(names.fact, FACT_CHARS) : what === "bots" ? names.bot : what === "chats" ? names.conversation : undefined;
-    return { kind: "action", what, action: action.id, input, ...(device ? { device: device.id } : {}), staysBehind: staysBehindText(staysBehind), ...(bot ? { bot } : {}), ...(name ? { name } : {}), ...words };
+    const what = COUNTED_AS[action.id] ?? "changes", kinds = kindsByParam(action.path), names = factsListedIn({ action, input });
+    const named = Object.fromEntries([...kinds].flatMap(([param, kind]) => { const name = deps.nameOf(kind, String(input[param])); return name ? [[kind, name]] : []; }));
+    const bot = kinds.get("id") === "bot" && named.bot ? { id: String(input.id), name: named.bot } : undefined;
+    const name = what === "facts" ? named.fact && oneLine(named.fact, FACT_CHARS) : what === "bots" ? named.bot : what === "chats" ? named.conversation : undefined;
+    return { kind: "action", what, action: action.id, input, ...(device ? { device: device.id } : {}), staysBehind: staysBehindText(staysBehind), ...(bot ? { bot } : {}), ...(name ? { name } : {}), ...(names ? { names } : {}), ...words };
   }
 
   const logDone = ({ bot, threadId }: Pick<TakoActionsContext, "bot" | "threadId">, { title }: PreparedCall, change: string, asked: ActionDecision["asked"]) =>

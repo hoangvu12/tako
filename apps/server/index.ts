@@ -9231,8 +9231,7 @@ ROUTES.push(createBotLifecycleRoutes({
 onOwnSkillsChange(() => broadcast({ kind: SKILLS_FRAME })); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, stagedSkillListing }));
 ROUTES.push(createEmailRoutes({ service: emailService, sealer }), messengerHost.routes);
 ROUTES.push(createMemoryLibraryRoutes({
-  dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => ABOUT_OWNER, today: () => memoryDate(),
-  aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } },
+  bot: (id) => store.bot(id), owner: () => ABOUT_OWNER, today: () => memoryDate(),
   changed: () => broadcast({ kind: "config", ...configStatus() }),
   seenLearnings: watchUnseenLearnings(store, ABOUT_OWNER).seen,
 }));

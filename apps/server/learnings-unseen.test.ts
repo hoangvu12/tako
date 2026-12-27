@@ -38,6 +38,6 @@ it("drops the mark when nothing waits any more, however the last thing was answe
   const clinic = hold("Sally Kim now leads the clinic");
   keepQuarantined([botScope("scout")], porto.id);
   expect(unseen()).toEqual(["scout"]);
-  personForgets([botScope("scout")], clinic.id);
+  personForgets([botScope("scout")], [clinic.id]);
   expect(unseen()).toEqual([]);
 });

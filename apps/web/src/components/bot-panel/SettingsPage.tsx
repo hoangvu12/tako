@@ -16,6 +16,7 @@ import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
 import { SelectPill } from "../ui/SelectPill";
 import { useSkillsLine } from "../skills/use-skills";
+import { memoryCount } from "./MemoryLibrary";
 import { useMemoryCount } from "./use-memory-library";
 import { ALL_COMPUTERS, useComputerChoices } from "./use-computer-choices";
 
@@ -24,9 +25,9 @@ type Derived = ReturnType<typeof useBotSettingsDerived>;
 const THREADS_USE_WORDS = { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" } as const;
 
 function useMemoryLine(bot: Bot): string {
-  const notes = useMemoryCount(bot) ?? 0;
+  const memories = useMemoryCount(bot) ?? 0;
   if (bot.memoryEnabled === false) return t("botPanel.memory.off");
-  return notes === 0 ? t("botPanel.memory.nothingYet") : notes === 1 ? t("botPanel.memory.note") : t("botPanel.memory.notes", { count: notes });
+  return memories === 0 ? t("botPanel.memory.nothingYet") : memoryCount(memories);
 }
 
 /** The bot's settings as Grok-style list rows: what it knows, then what it can reach, each row opening its page of the

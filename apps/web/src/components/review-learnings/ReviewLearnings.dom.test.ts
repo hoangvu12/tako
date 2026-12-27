@@ -55,7 +55,7 @@ beforeEach(() => {
       libraries[botId!] = { review: library.review.filter((one) => one !== fact), approved };
       return new Response(JSON.stringify({ fact }));
     }
-    return new Response(JSON.stringify({ facts: [], shared: [], imported: null, rolledBack: false, ...library }));
+    return new Response(JSON.stringify({ facts: [], shared: [], ...library }));
   }));
 });
 afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });

@@ -67,7 +67,7 @@ async function remember(bot: Bot, facts: string[]): Promise<void> {
   for (const fact of facts) expect((await api(`/api/bots/${bot.id}/library/facts`, { body: { type: "behavior", fact } })).status).toBe(200);
 }
 
-interface List { requestId: string; title: string; options: string[]; answered?: string; script: unknown; scriptList: { items: Array<{ title: string; text: string; name?: string; state?: string; error?: string }> } }
+interface List { requestId: string; title: string; subtitle: string; options: string[]; answered?: string; script: unknown; scriptList: { items: Array<{ title: string; text: string; name?: string; names?: string[]; state?: string; error?: string }> } }
 
 async function cards(bot: Bot): Promise<Array<Partial<List> & { requestId: string; tool?: string }>> {
   const { messages } = (await api(`/api/threads/${bot.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { requestId: string } }> };
@@ -92,6 +92,12 @@ const FORGET_EVERYTHING = (bots: Bot[]) => `
   for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) {
     const { facts } = await tako("tako_action", { action: "memory.list", input: { id } });
     for (const { id: factId } of facts) await tako("tako_action", { action: "memory.forget", input: { id, factId } });
+  }`;
+
+const FORGET_EVERYTHING_AT_ONCE = (bots: Bot[]) => `
+  for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) {
+    const { facts } = await tako("tako_action", { action: "memory.list", input: { id } });
+    await tako("tako_action", { action: "memory.forget-many", input: { id, ids: facts.map((fact) => fact.id) } });
   }`;
 
 async function listed(): Promise<Array<{ name: string; _meta?: unknown }>> {
@@ -214,6 +220,22 @@ it("removes every fact of several bots after one yes, on a card that counts them
   await answerOnlyCard(hugo, "allow");
   await expect.poll(() => outcomes(hugo), { timeout: 30_000 }).toEqual(["done", "done", "done", "done"]);
   expect([await factsOf(hugo), await factsOf(iris)]).toEqual([[], []]);
+}, 120_000);
+
+it("counts and shows every memory when a bot removes many of them in one go", async () => {
+  const nell = await asksFirst("Nell"), otto = await create("Otto");
+  await remember(nell, ["The ferry leaves at seven", "Nets dry on the quay"]);
+  await remember(otto, ["Plums go in the cellar", "The cellar key is brass"]);
+  const { ok, text } = await script(nell, FORGET_EVERYTHING_AT_ONCE([nell, otto]));
+  expect(ok, text).toBe(true);
+  const [list] = await lists(nell);
+  expect(list).toMatchObject({ title: "Remove 4 facts from 2 bots?", options: ["Remove 4 facts", "Deny"] });
+  expect(list!.scriptList.items.flatMap(({ names }) => names).sort()).toEqual(["Nets dry on the quay", "Plums go in the cellar", "The cellar key is brass", "The ferry leaves at seven"]);
+  expect(list!.subtitle).toContain("fact: The ferry leaves at seven");
+  expect(list!.subtitle).not.toContain("ids:");
+  await answerOnlyCard(nell, "allow");
+  await expect.poll(() => outcomes(nell), { timeout: 30_000 }).toEqual(["done", "done"]);
+  expect([await factsOf(nell), await factsOf(otto)]).toEqual([[], []]);
 }, 120_000);
 
 it("removes nothing after the person's no", async () => {

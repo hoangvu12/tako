@@ -15,7 +15,7 @@ import { useOpenDocument } from "../documents/document-data";
 import { DocumentPage } from "../documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
 import { buttonCls, Card, fieldCls, NoteRow, CheckRow, rowCls } from "./rows";
-import { MemoryLibrary } from "./MemoryLibrary";
+import { MemoryList } from "./MemoryLibrary";
 import { useMemoryLibrary } from "./use-memory-library";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
@@ -32,7 +32,7 @@ export function RoutinesPage({ bot }: PageContext) {
 export function MemoryPage({ bot }: PageContext) {
   const library = useMemoryLibrary(bot);
   if (!library.memoryOn) return <Card><NoteRow>{t("botPanel.library.memoryOff", { name: bot.name })}</NoteRow></Card>;
-  return <MemoryLibrary bot={bot} library={library} />;
+  return <MemoryList bot={bot} library={library} place="own" />;
 }
 
 export function FolderPage({ bot }: PageContext) {

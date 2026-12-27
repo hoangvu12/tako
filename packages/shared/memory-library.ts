@@ -5,7 +5,7 @@ export interface LibraryFactView {
   id: string;
   /** Its file in the library, like /bot/person/sally-kim or /user/profile. */
   path: string;
-  /** world, user_profile, behavior or workstream; profile and journal hold read-only notes from before the library. */
+  /** world, user_profile, behavior or workstream; profile and journal hold notes brought in from files, which a bot reads and only the person changes. */
   type: string;
   /** For world: person, place or organization. */
   kind: string | null;
@@ -28,16 +28,6 @@ export interface ApprovedFactView extends LibraryFactView {
   approvedAt: number;
 }
 
-export interface LibraryImportReport {
-  inputs: number;
-  mapped: number;
-  history: number;
-  quarantined: number;
-  skipped: number;
-  duplicates: number;
-  importedAt?: number;
-}
-
 /** GET /api/bots/:id/library */
 export interface LibraryView {
   facts: LibraryFactView[];
@@ -47,9 +37,6 @@ export interface LibraryView {
   review: HeldFactView[];
   /** Lines the person approved in the last week, newest first. */
   approved: ApprovedFactView[];
-  imported: LibraryImportReport | null;
-  /** The person moved this bot's memory back to the old files; POST .../library/import brings it in again. */
-  rolledBack: boolean;
 }
 
 /** One fact as a move or a team backup carries it, without its id, file or scope on the side it came from. */

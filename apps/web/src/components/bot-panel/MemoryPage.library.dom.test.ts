@@ -10,37 +10,55 @@ import { MemoryModal } from "./modals/MemoryModal";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = { id: "scout", threadId: "t1", name: "Scout", title: "", description: "", notifications: true, color: "green", unread: false, messages: [],
   modelSelection: { instanceId: "x", model: "x" } } as unknown as Bot;
-const fact = (over: Partial<LibraryFactView>): LibraryFactView => ({
-  id: "f1", path: "/bot/person/asha", type: "world", kind: "person", name: "Asha", text: "Asha moved to Lisbon", learnedAt: Date.UTC(2026, 11, 1),
-  writerName: null, state: "live", ...over,
+const HOUR = 60 * 60 * 1_000;
+const fact = (id: string, text: string, hoursAgo: number, over: Partial<LibraryFactView> = {}): LibraryFactView => ({
+  id, path: "/bot/behavior", type: "behavior", kind: null, name: null, text, learnedAt: Date.now() - hoursAgo * HOUR, writerName: null, state: "live", ...over,
 });
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 let view: LibraryView;
 let removed: Map<string, LibraryFactView>;
 let sent: Array<{ method: string; path: string; body?: unknown }>;
+let refusal: string | null;
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
   sent = [];
+  refusal = null;
   removed = new Map();
   view = {
-    facts: [fact({}), fact({ id: "f2", path: "/bot/behavior", type: "behavior", kind: null, name: null, text: "Reply in short lines" })],
-    shared: [fact({ id: "f3", path: "/user/profile", type: "user_profile", kind: null, name: null, text: "Lives in Porto", writerName: "Nova" })],
-    review: [{ ...fact({ id: "f4", path: "/bot/profile", type: "profile", kind: null, name: null, text: "Call Asha on Sundays", state: "quarantine" }), from: "import" }],
+    facts: [
+      fact("train", "The train to Porto leaves Friday at 9:10.", 0),
+      fact("asha", "Asha moved to Lisbon", 24 * 40, { path: "/bot/person/asha", type: "world", kind: "person", name: "Asha" }),
+      fact("old", "An old note from a file", 24 * 400, { path: "/bot/profile", type: "profile" }),
+    ],
+    shared: [fact("porto", "Lives in Porto", 24 * 90, { path: "/user/profile", type: "user_profile", writerName: "Nova" })],
+    review: [{ ...fact("held", "Call Asha on Sundays", 1, { state: "quarantine" }), from: "import" }],
     approved: [],
-    imported: null,
-    rolledBack: false,
   };
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://x");
     const method = init?.method ?? "GET";
-    if (method !== "GET") sent.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-    if (method === "DELETE") {
-      const gone = view.facts.find((one) => url.pathname.endsWith(`/${one.id}`)) ?? view.review.find((one) => url.pathname.endsWith(`/${one.id}`));
-      view = { ...view, facts: view.facts.filter((one) => one !== gone), review: view.review.filter((one) => one !== gone) };
-      if (gone) removed.set(`undo-${gone.id}`, gone);
-      return reply(200, { fact: gone, undo: `undo-${gone?.id}` });
+    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
+    if (method !== "GET") sent.push({ method, path: url.pathname, body });
+    if (method !== "GET" && refusal) return reply(400, { error: refusal });
+    const id = /\/facts\/([\w-]+)$/.exec(url.pathname)?.[1];
+    const without = (ids: readonly string[]) => ({ ...view, facts: view.facts.filter((one) => !ids.includes(one.id)), shared: view.shared.filter((one) => !ids.includes(one.id)) });
+    if (method === "DELETE" && id) {
+      const gone = [...view.facts, ...view.shared].find((one) => one.id === id)!;
+      view = without([id]);
+      removed.set(`undo-${id}`, gone);
+      return reply(200, { fact: gone, undo: `undo-${id}` });
+    }
+    if (method === "PATCH" && id) {
+      const change = (one: LibraryFactView) => (one.id === id ? { ...one, text: String(body!.text) } : one);
+      view = { ...view, facts: view.facts.map(change), shared: view.shared.map(change) };
+      return reply(200, { fact: [...view.facts, ...view.shared].find((one) => one.id === id) });
+    }
+    if (url.pathname.endsWith("/library/forget")) {
+      const ids = body!.ids as string[];
+      view = without(ids);
+      return reply(200, { forgotten: ids.length });
     }
     const undone = /\/library\/undo\/([\w-]+)$/.exec(url.pathname);
     if (undone) {
@@ -50,57 +68,224 @@ beforeEach(() => {
       view = { ...view, facts: [...view.facts, back] };
       return reply(200, { fact: back });
     }
-    if (method === "POST") return reply(200, { ok: true, status: "saved" });
+    if (url.pathname.endsWith("/library/facts")) {
+      const added = fact("added", String(body!.fact), 0, body!.type === "user_profile" ? { type: "user_profile", path: "/user/profile" } : {});
+      view = body!.type === "user_profile" ? { ...view, shared: [...view.shared, added] } : { ...view, facts: [...view.facts, added] };
+      return reply(200, { ok: true, status: "saved" });
+    }
     return reply(200, view);
   }));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+afterEach(async () => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+  await vi.waitFor(async () => {
+    await settle();
+    if (document.querySelector("[role=alertdialog]")) throw new Error("The question is still on screen");
+  });
+  document.body.innerHTML = "";
+});
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-const render = async () => {
+const render = async (over: Partial<Bot> = {}) => {
   const store = { state: { ...initialState, config: {} }, dispatch: vi.fn() } as never;
-  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot, derived: {} as never }))); });
+  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot: { ...bot, ...over }, derived: {} as never }))); });
   await settle();
 };
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((one) => one.textContent === name || one.getAttribute("aria-label") === name);
+const press = async (name: string) => { await act(async () => button(name)!.click()); await settle(); };
+const type = async (field: HTMLInputElement | HTMLTextAreaElement, text: string) => {
+  const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+};
+const key = async (field: Element, name: string) => { await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); }); await settle(); };
+const sentences = () => [...host.querySelectorAll("[data-memory-fact] [data-selectable]")].filter((one) => !one.closest("[inert]")).map((one) => one.textContent);
+const heading = () => host.querySelector("[data-memory-heading]")?.textContent;
+const writing = () => host.querySelector("textarea")!;
+const sharedRow = () => [...host.querySelectorAll("button")].find((one) => one.textContent?.startsWith("Shared with all your bots"))!;
+const search = () => host.querySelector<HTMLInputElement>("input[type=search]")!;
 
-it("shows rules, the shared profile with who saved it, and people by name", async () => {
+it("lists the bot's own memories newest first with a day each, and counts the shared ones on their own row", async () => {
   await render();
-  const text = host.textContent ?? "";
-  for (const line of ["Standing rules", "Reply in short lines", "About you", "Lives in Porto", "Saved by Nova", "People", "Asha moved to Lisbon"]) {
-    expect(text).toContain(line);
-  }
+  expect(heading()).toBe("3 memories");
+  expect(sentences()).toEqual(["The train to Porto leaves Friday at 9:10.", "Asha moved to Lisbon", "An old note from a file"]);
+  expect(host.textContent).toContain("Today");
+  expect(host.textContent).not.toContain("Lives in Porto");
+  expect(host.textContent).not.toContain("Call Asha on Sundays");
+  expect(sharedRow().textContent).toBe("Shared with all your botsWhat every bot knows about you1");
 });
 
-it("forgets a fact by its id and Undo brings that fact back", async () => {
+it("shows only the switch while memory is off", async () => {
+  await render({ memoryEnabled: false });
+  expect(host.querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("false");
+  expect(heading()).toBeUndefined();
+  expect(host.textContent).not.toContain("Shared with all your bots");
+  expect(host.textContent).not.toContain("Checking");
+});
+
+it("says what shows up here while nothing is remembered, and offers only Add", async () => {
+  view = { ...view, facts: [] };
   await render();
-  await act(async () => button("Forget “Asha moved to Lisbon”")!.click());
+  expect(heading()).toBe("Memories");
+  expect(host.textContent).toContain("What Scout learns about you shows up here");
+  expect(button("Select")).toBeUndefined();
+  expect(button("Add")).toBeTruthy();
+});
+
+it("counts the matches of a search, and offers to clear one that finds nothing", async () => {
+  await render();
+  await type(search(), "lisbon");
+  expect(heading()).toBe("1 of 3 match");
+  expect(sentences()).toEqual(["Asha moved to Lisbon"]);
+  await type(search(), "zebra");
+  expect(heading()).toBe("No matches");
+  expect(host.textContent).toContain("Nothing matches “zebra”");
+  expect(button("Select")!.disabled).toBe(true);
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-memory-none] button")!.click());
   await settle();
-  expect(sent).toEqual([{ method: "DELETE", path: "/api/bots/scout/library/facts/f1", body: undefined }]);
-  expect(host.textContent).not.toContain("Asha moved to Lisbon");
-  await act(async () => button("Undo")!.click());
-  await settle();
-  expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/bots/scout/library/undo/undo-f1", body: undefined });
-  expect(host.textContent).toContain("Asha moved to Lisbon");
+  expect(heading()).toBe("3 memories");
+});
+
+it("adds what is typed in the field at the top when Enter is pressed, for this bot only", async () => {
+  await render();
+  await press("Add");
+  await type(writing(), "Mira prefers calls after 3 PM");
+  await key(writing(), "Enter");
+  expect(sent).toEqual([{ method: "POST", path: "/api/bots/scout/library/facts", body: { type: "behavior", fact: "Mira prefers calls after 3 PM" } }]);
+  expect(sentences()[0]).toBe("Mira prefers calls after 3 PM");
+  expect(host.querySelector("textarea")).toBeNull();
+});
+
+it("says why an entry was refused right at the field it was typed in, and keeps the typed words", async () => {
+  await render();
+  refusal = "That one could not be saved.";
+  await press("Add");
+  await type(writing(), "Mira prefers calls after 3 PM");
+  await key(writing(), "Enter");
+  expect(host.querySelector("[data-memory-adding]")!.textContent).toContain("That one could not be saved.");
+  expect(writing().value).toBe("Mira prefers calls after 3 PM");
+  await key(writing(), "Escape");
+  await press("Change “The train to Porto leaves Friday at 9:10.”");
+  expect(host.textContent).not.toContain("That one could not be saved.");
+  await type(writing(), "The train to Porto leaves Friday at 9:40.");
+  await press("Save");
+  expect(writing().closest("[data-memory-day]")!.textContent).toContain("That one could not be saved.");
+});
+
+it("clears a search when Add is pressed, so the new entry is seen first", async () => {
+  await render();
+  await type(search(), "lisbon");
+  await press("Add");
+  await type(writing(), "Mira prefers calls after 3 PM");
+  await key(writing(), "Enter");
+  expect(search().value).toBe("");
+  expect(sentences()[0]).toBe("Mira prefers calls after 3 PM");
+});
+
+it("leaves the list as it was when Escape is pressed in the field", async () => {
+  await render();
+  await press("Add");
+  await type(writing(), "Never mind");
+  await key(writing(), "Escape");
+  expect(sent).toEqual([]);
+  expect(host.querySelector("textarea")).toBeNull();
+});
+
+it("changes a memory in place with the pencil", async () => {
+  await render();
+  await press("Change “The train to Porto leaves Friday at 9:10.”");
+  expect(writing().value).toBe("The train to Porto leaves Friday at 9:10.");
+  await type(writing(), "The train to Porto leaves Friday at 9:40.");
+  await press("Save");
+  expect(sent).toEqual([{ method: "PATCH", path: "/api/bots/scout/library/facts/train", body: { text: "The train to Porto leaves Friday at 9:40." } }]);
+  expect(sentences()[0]).toBe("The train to Porto leaves Friday at 9:40.");
+});
+
+it("forgets one memory at once and Undo brings it back", async () => {
+  await render();
+  await press("Forget “Asha moved to Lisbon”");
+  expect(sent).toEqual([{ method: "DELETE", path: "/api/bots/scout/library/facts/asha", body: undefined }]);
+  expect(sentences()).not.toContain("Asha moved to Lisbon");
+  expect(document.body.textContent).toContain("Memory forgotten");
+  await press("Undo");
+  expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/bots/scout/library/undo/undo-asha", body: undefined });
+  expect(sentences()).toContain("Asha moved to Lisbon");
 });
 
 it("says so when it is too late to undo", async () => {
   await render();
-  await act(async () => button("Forget “Asha moved to Lisbon”")!.click());
-  await settle();
+  await press("Forget “Asha moved to Lisbon”");
   removed.clear();
-  await act(async () => button("Undo")!.click());
-  await settle();
-  expect(document.body.textContent).toContain("Memory changed since, so the note couldn't come back.");
-  expect(host.textContent).not.toContain("Asha moved to Lisbon");
+  await press("Undo");
+  expect(document.body.textContent).toContain("Memory changed since, so it couldn't come back.");
+  expect(sentences()).not.toContain("Asha moved to Lisbon");
 });
 
-it("leaves what waits for the person's yes to the Review learnings tab", async () => {
+it("forgets the ticked memories after one question, also one that came from an old file", async () => {
   await render();
-  expect(host.textContent).toContain("Asha moved to Lisbon");
-  expect(host.textContent).not.toContain("Call Asha on Sundays");
+  await press("Select");
+  expect(heading()).toBe("0 selected");
+  expect(button("Forget")!.disabled).toBe(true);
+  await act(async () => host.querySelector<HTMLElement>("[data-memory-fact=asha]")!.click());
+  await act(async () => host.querySelector<HTMLElement>("[data-memory-fact=old]")!.click());
+  expect(heading()).toBe("2 selected");
+  await press("Forget");
+  expect(document.body.textContent).toContain("Forget 2 memories?");
+  expect(document.body.textContent).toContain("Scout will no longer know any of this. This can't be undone.");
+  expect(sent).toEqual([]);
+  await press("Forget 2 memories");
+  expect(sent).toEqual([{ method: "POST", path: "/api/bots/scout/library/forget", body: { ids: ["asha", "old"] } }]);
+  expect(sentences()).toEqual(["The train to Porto leaves Friday at 9:10."]);
+  expect(button("Select")).toBeTruthy();
 });
 
+it("keeps everything when the question is answered with Cancel", async () => {
+  await render();
+  await press("Select");
+  await press("Select all");
+  expect(heading()).toBe("3 selected");
+  await press("Forget");
+  await act(async () => [...document.body.querySelectorAll("[role=alertdialog] button, [role=dialog] button")].find((one) => one.textContent === "Cancel")!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await settle();
+  expect(sent).toEqual([]);
+  expect(sentences()).toHaveLength(3);
+});
+
+it("ticks only what a search shows when Select all is pressed", async () => {
+  await render();
+  await type(search(), "lisbon");
+  await press("Select");
+  await press("Select all");
+  await type(search(), "");
+  expect(heading()).toBe("1 selected");
+  await press("Forget");
+  await press("Forget 1 memory");
+  expect(sent).toEqual([{ method: "POST", path: "/api/bots/scout/library/forget", body: { ids: ["asha"] } }]);
+});
+
+it("opens what every bot shares on its own page, where adding and forgetting count for all of them", async () => {
+  await render();
+  await act(async () => sharedRow().click());
+  await settle();
+  expect(host.textContent).toContain("What every bot knows about you. Forgetting one here forgets it for all of them.");
+  expect(sentences()).toEqual(["Lives in Porto"]);
+  await press("Add");
+  await type(writing(), "Works Monday to Thursday");
+  await press("Save");
+  expect(sent).toEqual([{ method: "POST", path: "/api/bots/scout/library/facts", body: { type: "user_profile", fact: "Works Monday to Thursday" } }]);
+  await press("Select");
+  await press("Select all");
+  await press("Forget");
+  expect(document.body.textContent).toContain("None of your bots will know this any more. This can't be undone.");
+  await press("Forget 2 memories");
+  expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/bots/scout/library/forget", body: { ids: ["added", "porto"] } });
+  expect(sentences()).toEqual([]);
+});

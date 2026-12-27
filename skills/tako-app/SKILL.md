@@ -26,7 +26,6 @@ This page holds what search doesn't. Quoted words are the app's English labels. 
 
 ## Desktop, web, phone
 - Desktop only: the place switcher atop the sidebar, "Save logs", "Copy to…".
-- Web only: "People".
 - Phone app: avatar ("You and settings") > "Computers" > "Add a computer or server", "Notifications", "Routines"; a bot's settings open from its "Profile". No "Templates", archive or delete.
 
 ## Not in the app

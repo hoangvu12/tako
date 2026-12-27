@@ -40,8 +40,8 @@ const TAKO_RESTARTED = "Tako restarted before it got to this one, so it was not 
 const lineOf = ({ title, text }: ScriptListItem) => oneLine(`${title}: ${text}`, NEWS_CHARS);
 const listed = (lines: readonly string[]) => [...lines.slice(0, NEWS_LINES), ...(lines.length > NEWS_LINES ? [`and ${lines.length - NEWS_LINES} more`] : [])].join("\n");
 const wentAsAsked = ({ state, error }: ScriptListItem) => state === "done" && !error;
-const itemOf = ({ what, title, text, name, bot, email, app }: HeldCall): ScriptListItem =>
-  ({ what, title, text, ...(name ? { name } : {}), ...(bot ? { bot } : {}), ...(email ? { email } : {}), ...(app ? { app } : {}) });
+const itemOf = ({ what, title, text, name, names, bot, email, app }: HeldCall): ScriptListItem =>
+  ({ what, title, text, ...(name ? { name } : {}), ...(names ? { names } : {}), ...(bot ? { bot } : {}), ...(email ? { email } : {}), ...(app ? { app } : {}) });
 
 function outcomeInWords(item: ScriptListItem): string {
   if (item.state === "done") return item.error ? `done, but ${item.error}` : "done";

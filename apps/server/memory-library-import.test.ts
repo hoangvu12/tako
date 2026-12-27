@@ -1,13 +1,12 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import { keepImported } from "./import-distill.ts";
-import { memoryProjection, memoryUpdate } from "./memory-library-tools.ts";
 import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
-import { applyLibraryImport, applyProfileImport, backupSealer, importLegacyMemory, importMemoryText, planLibraryImport, planProfileImport, restoreLegacy } from "./memory-library-import.ts";
-import { botScope, factsIn, forgetExact, insertFact, libraryGeneration, recallFacts, userScope } from "./memory-library.ts";
+import { applyLibraryImport, applyProfileImport, backupSealer, importLegacyMemory, importMemoryText, planLibraryImport, planProfileImport } from "./memory-library-import.ts";
+import { botScope, factsIn, libraryGeneration, recallFacts, setGeneration, userScope } from "./memory-library.ts";
 import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
 import { readMemoryTopic, workspaceDir, writeMemoryFile, writeMemoryLog, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
 
@@ -75,36 +74,62 @@ it("refuses to import the same memory twice", () => {
   expect(applyLibraryImport(planLibraryImport("scout", "2026-12-19"), deps())).toEqual({ ok: false, error: "This memory was imported already." });
 });
 
-it("rolls back to the old files with the changes made since, deletes applied last", () => {
-  seed("scout");
-  applyLibraryImport(planLibraryImport("scout", "2026-12-19"), deps());
+it("brings a bot that was put back on its old files in again at start, with every line and its old date", () => {
   const scope = botScope("scout");
-  const scout = { id: "scout", name: "Scout" };
-  insertFact(scope, { type: "world", meta: { kind: "person", name: "Mira Rao" }, text: "Mira Rao became publisher on 2026-06-08 after being editor until then", writer: scout });
-  insertFact(scope, { type: "behavior", meta: {}, text: "Sign emails with the owner's first name", writer: scout, messageId: "msg-2" });
-  forgetExact(scope, "profile", {}, "Lives in Porto", null);
+  setGeneration(scope, "legacy", { rolledBack: true, at: Date.UTC(2026, 11, 20) });
+  writeMemoryFile("scout", "# Memory\n\n- 2026-06-10 \u00b7 Lives in Porto\n- 2026-08-02 \u00b7 Plays the cello\n");
+  writeMemoryTopic("scout", "trips.md", "---\ntitle: Trips\n---\n- 2026-04-02 \u00b7 Kyoto in April 2026 with Sam\n");
 
-  expect(restoreLegacy(scope, deps())).toEqual({ ok: true, replayed: 3 });
-  const memory = readFileSync(join(workspaceDir("scout"), "MEMORY.md"), "utf8");
-  expect(memory).toContain("Standing rule from the person: Sign emails with the owner's first name");
-  expect(memory).toContain(RULE);
-  expect(memory).not.toContain("Lives in Porto");
-  expect(readFileSync(join(workspaceDir("scout"), "memory", "mira-rao.md"), "utf8")).toContain("Mira Rao became publisher");
-  expect(readFileSync(join(workspaceDir("scout"), "memory", "trips.md"), "utf8")).toContain("Kyoto");
-  expect(memoryStoreDb().prepare("SELECT ident FROM standing_rules WHERE owner = 'scout'").all()).toHaveLength(2);
-  expect(libraryGeneration(scope)).toBe("legacy");
-  expect(factsIn([scope], ["live", "history", "quarantine"])).toEqual([]);
+  expect(importLegacyMemory({ dataDir: DATA_DIR, layers: ["scout"], today: "2026-12-27", profile: null })).toMatchObject({ layers: 1, failed: [] });
+  expect(factsIn([scope]).map((fact) => [fact.text, new Date(fact.learnedAt).toISOString().slice(0, 10)]).sort()).toEqual([
+    ["Kyoto in April 2026 with Sam", "2026-04-02"], ["Lives in Porto", "2026-06-10"], ["Plays the cello", "2026-08-02"],
+  ]);
+  expect(libraryGeneration(scope)).toBe("library");
 });
 
-it("moves learned About me lines into the shared profile with their writer, leaving the person's own lines, and puts them back on rollback", () => {
+const clock = (at: number) => { const d = new Date(at); const two = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+
+it("keeps a journal line that says the same on two days as two memories, each on its own day and hour", () => {
+  writeMemoryLog("scout", "2026-11-01.md", "- 09:30 \u00b7 Deployed the site\n");
+  writeMemoryLog("scout", "2026-11-02.md", "- 23:40 \u00b7 Deployed the site\n- 23:55 \u00b7 Deployed the site\n");
+
+  expect(importLegacyMemory({ dataDir: DATA_DIR, layers: ["scout"], today: "2026-12-27", profile: null })).toMatchObject({ layers: 1, failed: [] });
+  expect(factsIn([botScope("scout")]).map((fact) => [fact.text, clock(fact.learnedAt)]).sort()).toEqual([
+    ["Deployed the site", "2026-11-01 09:30"], ["Deployed the site", "2026-11-02 23:40"], ["Deployed the site", "2026-11-02 23:55"],
+  ]);
+});
+
+it("leaves an old file where it is when it holds a line the move did not take in, and takes the other files away", () => {
+  const folder = join(workspaceDir("scout"), "memory");
+  writeMemoryFile("scout", "# Memory\n\n- 2026-06-10 \u00b7 Lives in Porto\n");
+  writeMemoryLog("scout", "2026-11-02.md", "- 09:30 \u00b7 Deployed the site\n");
+  mkdirSync(join(folder, "clients"), { recursive: true });
+  writeFileSync(join(folder, "clients", "acme.md"), "Acme pays on the 5th.\n");
+  writeFileSync(join(folder, "log", "calls.md"), "- Called the bank\n");
+
+  expect(importLegacyMemory({ dataDir: DATA_DIR, layers: ["scout"], today: "2026-12-27", profile: null })).toMatchObject({ layers: 1, failed: [] });
+  expect(factsIn([botScope("scout")]).map((fact) => fact.text).sort()).toEqual(["Deployed the site", "Lives in Porto"]);
+  expect(readFileSync(join(folder, "clients", "acme.md"), "utf8")).toBe("Acme pays on the 5th.\n");
+  expect(readFileSync(join(folder, "log", "calls.md"), "utf8")).toBe("- Called the bank\n");
+  expect([existsSync(join(workspaceDir("scout"), "MEMORY.md")), existsSync(join(folder, "log", "2026-11-02.md"))]).toEqual([false, false]);
+});
+
+it("takes in a line that starts with # and is no heading, from the daily log, the main file and a topic file", () => {
+  writeMemoryFile("scout", "# Memory\n\n#invoice for Harrow Studio is unpaid\n");
+  writeMemoryLog("scout", "2026-11-02.md", "## 2026-11-02\n#standup moved to Tuesdays\n");
+  writeFileSync(join(workspaceDir("scout"), "memory", "clients.md"), "# Clients\n\n#acme pays on the 5th\n");
+
+  expect(importLegacyMemory({ dataDir: DATA_DIR, layers: ["scout"], today: "2026-12-27", profile: null })).toMatchObject({ layers: 1, failed: [] });
+  expect(factsIn([botScope("scout")]).map((fact) => fact.text).sort()).toEqual(["#acme pays on the 5th", "#invoice for Harrow Studio is unpaid", "#standup moved to Tuesdays"]);
+});
+
+it("moves learned About me lines into the shared profile with their writer, leaving the person's own lines", () => {
   let aboutMe = "My name is Priya.\n- 2026-02-01 · learned by Scout · Plays the cello\n- 2026-03-01 · learned by Quill · Works night shifts";
   const store = { read: () => aboutMe, write: (text: string) => { aboutMe = text; } };
   const plan = planProfileImport("about", aboutMe, (name) => (name === "Scout" ? "scout" : undefined));
   expect(applyProfileImport(plan, store, deps()).ok).toBe(true);
   expect(aboutMe).toBe("My name is Priya.");
   expect(factsIn([userScope("about")]).map((fact) => [fact.text, fact.writerName])).toEqual([["Plays the cello", "Scout"], ["Works night shifts", "Quill"]]);
-  expect(restoreLegacy(userScope("about"), { ...deps(), aboutMe: store }).ok).toBe(true);
-  expect(aboutMe).toContain("learned by Quill · Works night shifts");
 });
 
 it("holds notes brought over from another assistant for review instead of loading them, and saves them once", () => {
@@ -143,14 +168,4 @@ it("masks a key inside imported notes", () => {
   const [fact] = factsIn([botScope("quill")], ["live", "quarantine"]);
   expect(fact!.text).toContain("The staging key is");
   expect(fact!.text).not.toContain(key);
-});
-
-it("keeps a rolled-back bot reading its old notes, and refuses changes until they come back into the library", () => {
-  seed("scout");
-  applyLibraryImport(planLibraryImport("scout", "2026-12-19"), deps());
-  restoreLegacy(botScope("scout"), deps());
-  const turn = { scope: botScope("scout"), shared: userScope("owner"), writer: { id: "scout", name: "Scout" }, trust: { from: "person" as const }, personMessageId: "m1", profileWrites: true };
-  expect(memoryProjection(turn, { tools: true })).toContain("Lives in Porto");
-  expect(memoryUpdate(turn, { action: "write", type: "workstream", fact: "Atlas ships in March", meta: { name: "Atlas" } })).toMatchObject({ ok: false });
-  expect(factsIn([botScope("scout")])).toEqual([]);
 });

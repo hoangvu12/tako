@@ -43,7 +43,7 @@ export const PAGES: Record<PageId, PageMeta> = {
   instructions: { title: "botPanel.ui.botSettingsSimpleInstructions", home: "details" },
   approvals: { title: "botPanel.page.approvals", home: "details" },
   routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
-  memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memory.intro" },
+  memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memories.intro" },
   folder: { title: "botPanel.page.folder", home: "advanced", intro: "botPanel.folder.intro" },
   android: { title: "botPanel.page.android", home: "advanced" },
   voice: { title: "botPanel.page.voice", home: "details" },

@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { approvedSince, botScope, factsIn, forgetExact, heldFacts, insertFact, keepQuarantined, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
+import { approvedSince, botScope, factsIn, forgetExact, heldFacts, insertFact, keepQuarantined, personForgets, putBack, recallFacts, userScope } from "./memory-library.ts";
 import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
 
 beforeEach(() => {
@@ -81,9 +81,9 @@ it("lets an assistant forget only its own lines of the shared profile", () => {
 it("puts a removed shared-profile line back with the assistant that saved it and its date", () => {
   const shared = userScope("about");
   insertFact(shared, { type: "user_profile", meta: {}, text: "Lives in Lisbon", writer: { id: "quill", name: "Quill" }, learnedAt: Date.UTC(2026, 4, 1) });
-  const removed = personForgets([shared], factsIn([shared])[0]!.id)!;
+  const [removed] = personForgets([shared], [factsIn([shared])[0]!.id]);
   expect(factsIn([shared])).toEqual([]);
-  restoreFact(removed);
+  putBack(removed!);
   expect(factsIn([shared]).map((fact) => [fact.text, fact.writer, fact.writerName, fact.learnedAt])).toEqual([["Lives in Lisbon", "quill", "Quill", Date.UTC(2026, 4, 1)]]);
   expect(forgetExact(shared, "user_profile", {}, "Lives in Lisbon", "scout").status).toBe("foreign");
 });

@@ -172,7 +172,7 @@ export function MemoryReadError({ readAgain }: { readAgain: () => Promise<void> 
   const [trying, setTrying] = useState(false);
   return (
     <div role="alert" className={rowCls}>
-      <div className="min-w-0 flex-1 text-[13px] leading-[18px] tracking-[0.015em] text-warning">{t("botPanel.library.memoryError")}</div>
+      <div className="min-w-0 flex-1 text-[13px] leading-[18px] tracking-[0.015em] text-warning">{t("botPanel.memories.readFailed")}</div>
       <button type="button" className={buttonCls} disabled={trying} onClick={() => { setTrying(true); void readAgain().finally(() => setTrying(false)); }}>
         {t("common.tryAgain")}
       </button>

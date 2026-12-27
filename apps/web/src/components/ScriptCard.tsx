@@ -38,14 +38,14 @@ function rowOf(item: ScriptListItem, index: number): Row {
 function rowsOf(items: readonly ScriptListItem[]): Row[] {
   const rows: Row[] = [], ofBot = new Map<string, string[]>();
   items.forEach((item, index) => {
-    const { what, bot, name } = item, failed = item.state === "failed" || item.state === "unknown";
+    const { what, bot, name, names } = item, failed = item.state === "failed" || item.state === "unknown";
     if (what !== "facts" || !bot || failed) return rows.push(rowOf(item, index));
     const facts = ofBot.get(bot.id) ?? [];
     if (!facts.length) {
       ofBot.set(bot.id, facts);
       rows.push({ key: bot.id, name: bot.name, bot, facts, ...(item.state ? { state: item.state } : {}) });
     }
-    facts.push(name ?? item.title);
+    facts.push(...(names ?? [name ?? item.title]));
   });
   return rows;
 }

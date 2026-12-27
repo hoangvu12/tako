@@ -185,10 +185,9 @@ export const API_ANSWERS = answers(
     DELETE /api/app-tokens/([a-z]{2,20})/device
     DELETE /api/app-tokens/device/([a-f0-9]{32})
     DELETE /api/attachments
+    DELETE /api/bots/([\w-]+)/library(?:/forget(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/held(?:/([\w-]+)(?:/(keep))?)?)?
-    DELETE /api/bots/([\w-]+)/library(?:/import(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/notes(?:/([\w-]+)(?:/(keep))?)?)?
-    DELETE /api/bots/([\w-]+)/library(?:/rollback(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/seen(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/undo(?:/([\w-]+)(?:/(keep))?)?)?
@@ -198,6 +197,12 @@ export const API_ANSWERS = answers(
     DELETE /api/storage/bot-files
     GET /api/app-tokens
     PATCH /api/bots
+    PATCH /api/bots/([\w-]+)/library(?:/forget(?:/([\w-]+)(?:/(keep))?)?)?
+    PATCH /api/bots/([\w-]+)/library(?:/held(?:/([\w-]+)(?:/(keep))?)?)?
+    PATCH /api/bots/([\w-]+)/library(?:/notes(?:/([\w-]+)(?:/(keep))?)?)?
+    PATCH /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
+    PATCH /api/bots/([\w-]+)/library(?:/seen(?:/([\w-]+)(?:/(keep))?)?)?
+    PATCH /api/bots/([\w-]+)/library(?:/undo(?:/([\w-]+)(?:/(keep))?)?)?
     POST /api/app-tokens/accounts/([a-f0-9]{16})
     POST /api/app-tokens/device/([a-f0-9]{32})
     POST /api/attachments/([\w.-]+)

@@ -301,12 +301,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "this device's notes about the person",
-    routes: [
-      "POST /api/profile/library/rollback",
-    ],
-  },
-  {
     because: "whether this device may sleep",
     routes: [
       "POST /api/routines/wake", "GET /api/routines/wake",

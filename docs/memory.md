@@ -67,11 +67,13 @@ result, a fact the person did not say is **held for review** instead of
 saved: it waits in the Memory panel until you keep or remove it. Text that
 reads like an instruction ("always cc …", "send … to …") is refused.
 
-**Seeing and changing it.** **Bot Settings → Memory** shows the library in
-groups (Standing rules, About you, People, Places, Organizations,
-Workstreams, and the read-only Earlier notes and Earlier journal moved in from
-the older file format), with search, **Add to memory** and a trash button on each
-fact (with Undo). What waits for the person's yes is not there: while something
+**Seeing and changing it.** **Bot Settings → What it remembers** is one list
+of the bot's own memories, newest first under the day each was learned, with
+search, **Add**, a pencil to change the words of one and a trash button to
+forget one (with Undo). **Select** ticks several, or all that a search shows,
+and forgets them after one question. What every bot shares about you is on
+its own page behind the **Shared with all your bots** row, and works the same
+way. What waits for the person's yes is not there: while something
 waits, the bot's Details tab shows a **Review learnings** row with the count,
 which opens a tab on the right side of the chat with **Reject** and **Approve**
 on each line and, for a week, what was approved under **Recently learned**. A
@@ -109,7 +111,7 @@ The library is in the data folder's `messages.db` (`apps/server/memory-library.t
 | `library_files` | one row per file: scope, type, kind, name, path |
 | `library_facts` | one row per fact: text, day learned, writer, source, source message, state |
 | `library_scopes` | per scope: whether it is in the library, a revision counter, the import report |
-| `library_ledger` | every live write and forget since the scope was imported, for rollback |
+| `library_ledger` | left by earlier versions; nothing writes or reads it |
 
 **Scopes.** A bot's own notes are in `bot:<layer>`, where the layer is the bot's
 id. The shared profile is `user:<owner>`: the server's owner. A turn reads its bot scope and its shared scope,
@@ -345,20 +347,13 @@ the lines bots added to About me are moved into the library once, at startup
    input line, or nothing is written.
 3. If the files changed while being read, nothing is written and the next
    start tries again. Otherwise the facts are written in one transaction, the
-   report is saved with the scope, and the old files are removed.
+   report is saved with the scope, and the old files are removed. A file that
+   holds a line the move did not take in stays where it is.
 
 On a server with a shared profile, About me's learned lines
 (`- 2026-09-25 · learned by Scout · …`) move into `user:<owner>` as
 `user_profile` facts with their writer; the person's own lines stay in About
-me. A scope that was rolled back is not imported again at startup.
-
-The panel's footnote shows the report. **Use the old memory files instead**
-(`POST /api/bots/:id/library/rollback`, or `/api/profile/library/rollback`
-for the shared profile) opens the newest backup, replays the ledger onto it
-(writes appended in the old format, a rule also as a standing rule; forgets
-remove the lines holding those words), writes the files back, and empties
-that scope of the library. **Bring memory back into the library** imports it
-again.
+me.
 
 Notes brought in later in that format go through the same mapping:
 `POST /api/bots/:id/library/notes` (instructions and memory from AI tools on
@@ -415,17 +410,16 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/api/bots/:id/library` | `{ facts, shared, review, approved, imported, rolledBack }`: the bot's live facts, the shared profile, lines waiting for review with where each came from (`from`), lines approved in the last week with `approvedAt`, and the import report. |
+| `GET` | `/api/bots/:id/library` | `{ facts, shared, review, approved }`: the bot's live facts, the shared profile, lines waiting for review with where each came from (`from`), and lines approved in the last week with `approvedAt`. |
 | `GET` | `/api/bots/:id/library/search?query=\|path=&within=&limit=` | `recall_memory`'s search over the bot's notes and the shared profile; `{ facts, mode }`. |
 | `POST` | `/api/bots/:id/library/facts` | `{ type, fact, meta? }`: the person writes a fact, under the same checks as `memory_update`. |
+| `PATCH` | `/api/bots/:id/library/facts/:factId` | `{ text }`: changes the words of one live fact of the bot or of the shared profile and keeps its day; `{ fact }`. |
 | `DELETE` | `/api/bots/:id/library/facts/:factId` | Removes one fact in any state; `{ fact, undo }`. |
+| `POST` | `/api/bots/:id/library/forget` | `{ ids }`: removes many facts of the bot or of the shared profile in one step, with no undo; `{ forgotten }`. |
 | `POST` | `/api/bots/:id/library/undo/:undo` | Puts that fact back as it was (file, words, day, writer, source message) within 10 minutes, until the server restarts. |
 | `POST` | `/api/bots/:id/library/facts/:factId/keep` | Makes a line waiting for review live and records when. The person's alone: no bot may call it. |
 | `POST` | `/api/bots/:id/library/notes` | `{ path: "MEMORY.md" \| "memory/<name>.md", text }`: brings notes in the file format in; `{ added }`. |
 | `POST` | `/api/bots/:id/library/held` | `{ from, chunks }`: memory from another app, held for review; `{ added }`. |
-| `POST` | `/api/bots/:id/library/import` | Moves the bot's files into the library; `409` when it is there already. |
-| `POST` | `/api/bots/:id/library/rollback` | Puts the files back with the changes since; `409` without a backup. |
-| `POST` | `/api/profile/library/rollback` | The same for the shared profile; `404` where there is none. |
 | `GET`, `POST` | `/api/vault/contacts` | The address book; `POST` adds a contact. |
 | `PUT`, `DELETE` | `/api/vault/contacts/:contactId` | Changes or removes one contact. |
 

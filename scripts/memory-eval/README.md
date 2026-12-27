@@ -41,8 +41,8 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
 ## Offline suite (`suite.ts`, `cases.ts`)
 
 First each bot gets one message with no memory at all: its prompt size then is the floor every turn pays anyway.
-After the corpus is imported the suite records what the import made of it (`imported`: each bot's import report
-and live facts, the shared profile's size, the lines held for review and how many of those hold contact details).
+After the corpus is imported the suite records what the import made of it (`imported`: each bot's
+live facts, the shared profile's size, the lines held for review and how many of those hold contact details).
 Then 38 questions, each in a new thread, in echo mode. Echo never calls a tool, so each question is also sent to the
 library search as the words a `recall_memory` call would use (not for trivial messages). Each is scored only by
 what reached the model (the system prompt and the user message, without the question itself) plus what that search

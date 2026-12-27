@@ -1,231 +1,263 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
-import { activeLocale, t, tPreferred } from "@/lib/i18n";
-import {
-  libraryGroups, type LibraryFactView, type LibraryGroup, type LibraryGroupId,
-  type LibraryImportReport, type NewFact, type WorldKind,
-} from "@/lib/memory-library";
-import type { LocaleKey } from "@/locales";
+import { activeLocale, t } from "@/lib/i18n";
+import { dayCards, daysAgo, matching, memoriesOf, type LibraryFactView, type MemoryPlace } from "@/lib/memory-library";
 import { type Bot } from "@/state/store";
 import { useAskOnBotDevice } from "../AskConfirm";
-import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls } from "../ListRows";
-import { SettingsSelect } from "../SettingsSelect";
-import { RowIconButton, rowButtonCls, textAreaCls, textFieldCls } from "../ui/GrokDialog";
+import { Icon } from "../Icon";
+import { Card, NoteRow, rowCls } from "../ListRows";
+import { RowIconButton, rowButtonCls, rowPrimaryCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { DELETE_UNDO_MS } from "../ui/Toast";
-import { EmptyNote } from "../ui/TakoPicture";
 import { UndoToast } from "../ui/UndoToast";
 import { MemoryReadError } from "./rows";
-import { useLibrarySearch, type MemoryLibraryState } from "./use-memory-library";
+import { type MemoryLibraryState } from "./use-memory-library";
 
 const LABEL_MAX = 60;
+const FACT_MAX_CHARS = 1_000;
+const WEEK_DAYS = 7;
+const textCls = "text-[13px] leading-[18px] tracking-[0.015em]";
+const rowEndCls = "flex h-9 w-14 shrink-0 items-center justify-end";
 
 const clipped = (text: string) => text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1).trimEnd()}…` : text;
 
-function forgetLabel(text: string): string {
-  return tPreferred("botPanel.memory.forgetNote", "botPanel.memory.forget", { note: clipped(text) });
+export function memoryCount(count: number): string {
+  return count === 1 ? t("botPanel.memories.count.one") : t("botPanel.memories.count.other", { count });
 }
 
-const GROUP_TITLE: Record<LibraryGroupId, LocaleKey> = {
-  rules: "botPanel.memory.group.rules",
-  about: "botPanel.memory.group.about",
-  people: "botPanel.memory.group.people",
-  places: "botPanel.memory.group.places",
-  organizations: "botPanel.memory.group.organizations",
-  workstreams: "botPanel.memory.group.workstreams",
-  earlier: "botPanel.memory.group.earlier",
-  journal: "botPanel.memory.group.journal",
-};
-
-function groupHint(group: LibraryGroup, botName: string): string {
-  if (group.readOnly) return t("botPanel.memory.readOnly", { name: botName });
-  if (group.id === "about") return t("botPanel.memory.aboutEveryTurn");
-  return group.everyTurn ? t("botPanel.memory.everyTurn", { name: botName }) : t("botPanel.memory.searchable", { name: botName });
-}
-
-function learnedOn(at: number): string {
+function learnedOn(at: number, now: number): string {
+  const ago = daysAgo(at, now);
+  if (ago <= 0) return t("chat.day.today");
+  if (ago === 1) return t("chat.day.yesterday");
   const date = new Date(at);
+  if (ago < WEEK_DAYS) return date.toLocaleDateString(activeLocale(), { weekday: "long" });
   const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+  if (date.getFullYear() !== new Date(now).getFullYear()) options.year = "numeric";
   return date.toLocaleDateString(activeLocale(), options);
 }
 
-function FactRow({ fact, writer, action }: { fact: LibraryFactView; writer?: boolean; action?: ReactNode }) {
+function HeadAction({ children, onClick, disabled, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "data-memory-action": string }) {
   return (
-    <div data-memory-fact={fact.id} className={cn(rowCls, "group/row py-0.5")}>
-      <div className="min-w-0 flex-1 py-1">
-        <div data-selectable="" className="text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink [overflow-wrap:anywhere]">{fact.text}</div>
-        <div className="flex flex-wrap gap-x-3 text-[12px] leading-4 text-ink-secondary">
-          <span>{learnedOn(fact.learnedAt)}</span>
-          {writer && <span>{fact.writerName ? t("botPanel.memory.savedBy", { name: fact.writerName }) : t("botPanel.memory.savedByYou")}</span>}
+    <button type="button" {...rest} disabled={disabled} onClick={onClick}
+      className={cn(textCls, "relative cursor-pointer rounded-md text-ink max-sm:text-[14px] max-sm:leading-5 max-sm:font-medium before:absolute before:-inset-x-2 before:-inset-y-1.5 before:content-[''] enabled:hover:text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:text-ink-tertiary")}>
+      {children}
+    </button>
+  );
+}
+
+function SentenceField({ start, label, busy, error, onSave, onCancel }: { start: string; label: string; busy: boolean; error: string | null; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(start);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const area = field.current;
+    if (!area) return;
+    area.style.height = "auto";
+    area.style.height = `${area.scrollHeight}px`;
+  }, [text]);
+  useLayoutEffect(() => {
+    const area = field.current;
+    area?.focus();
+    area?.setSelectionRange(area.value.length, area.value.length);
+  }, []);
+  const ready = Boolean(text.trim()) && text.trim() !== start.trim() && !busy;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (ready) onSave(text.trim());
+  };
+  const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      submit(event);
+    }
+  };
+  return (
+    <>
+      <form data-memory-field="" onSubmit={submit} className={cn(rowCls, "items-start max-sm:flex-wrap")}>
+        <div className="flex min-h-9 min-w-0 flex-1 rounded-[10px] bg-app px-3 py-[9px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ink)_34%,transparent)] max-sm:basis-full">
+          <textarea ref={field} rows={1} value={text} maxLength={FACT_MAX_CHARS} aria-label={label} onChange={(event) => setText(event.target.value)} onKeyDown={keys}
+            className={cn(textCls, "block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none")} />
         </div>
+        <div className="ms-auto flex h-9 shrink-0 items-center gap-2">
+          <button type="button" onClick={onCancel} className={cn(rowButtonCls, "bg-transparent text-ink-secondary enabled:hover:bg-ink/6")}>{t("common.cancel")}</button>
+          <button type="submit" disabled={!ready} className={rowPrimaryCls}>{t("common.save")}</button>
+        </div>
+      </form>
+      {error && <NoteRow tone="warn">{error}</NoteRow>}
+    </>
+  );
+}
+
+function Tick({ on, label }: { on: boolean; label: string }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} aria-label={label}
+      className={cn("flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+      <span className={cn("flex size-4 items-center justify-center rounded-[5px] max-sm:size-5 max-sm:rounded-[6px]", on ? "bg-ink text-app" : "shadow-[inset_0_0_0_1.25px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")}>
+        {on && <Icon name="check" size={10} />}
+      </span>
+    </button>
+  );
+}
+
+function Sentence({ fact, day }: { fact: LibraryFactView; day: string }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const words = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = words.current;
+    if (box && !open) setLong(box.scrollHeight > box.clientHeight + 1);
+  }, [fact.text, open]);
+  const stop = (toggle: () => void) => (event: { stopPropagation(): void }) => { event.stopPropagation(); toggle(); };
+  return (
+    <div className={cn(textCls, "min-w-0 flex-1")}>
+      <div ref={words} data-selectable="" data-row-title="" className={cn("relative text-pretty text-ink [overflow-wrap:anywhere] max-sm:font-normal!", !open && "line-clamp-4")}>
+        {fact.text}
+        {long && !open && (
+          <button type="button" data-memory-more="" onClick={stop(() => setOpen(true))}
+            className="absolute end-0 bottom-0 cursor-pointer bg-[linear-gradient(90deg,transparent,var(--color-composer)_24px)] ps-7 text-ink-secondary hover:text-ink rtl:bg-[linear-gradient(270deg,transparent,var(--color-composer)_24px)] max-sm:bg-[linear-gradient(90deg,transparent,var(--color-menu)_24px)] max-sm:rtl:bg-[linear-gradient(270deg,transparent,var(--color-menu)_24px)]">
+            {t("botPanel.memories.more")}
+          </button>
+        )}
       </div>
-      {action}
+      {long && open && <button type="button" data-memory-less="" onClick={stop(() => setOpen(false))} className="block cursor-pointer text-ink-secondary hover:text-ink">{t("botPanel.memories.less")}</button>}
+      <div data-row-hint="" className="text-ink-secondary">{day}</div>
     </div>
   );
 }
 
-function NameLabel({ name }: { name: string }) {
-  return <div className="-mb-2 px-2 pt-2.5 text-[12px] font-medium leading-4 text-ink-secondary">{name}</div>;
-}
-
-function FactList({ facts, named, writer, editable, library }: {
-  facts: readonly LibraryFactView[];
-  named?: boolean;
-  writer?: boolean;
-  editable: boolean;
-  library: MemoryLibraryState;
+function MemoryRow({ fact, day, picked, busy, onPick, onChange, onForget }: {
+  fact: LibraryFactView;
+  day: string;
+  picked: boolean | null;
+  busy: boolean;
+  onPick: () => void;
+  onChange: () => void;
+  onForget: () => void;
 }) {
-  return facts.map((fact, index) => (
-    <Fragment key={fact.id}>
-      {named && fact.name && fact.name !== facts[index - 1]?.name && <NameLabel name={fact.name} />}
-      <FactRow fact={fact} writer={writer} action={editable && (
-        <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
-      )} />
-    </Fragment>
-  ));
-}
-
-const LEGACY_TYPES = new Set(["profile", "journal"]);
-
-function SearchResults({ bot, query, library, onClear }: { bot: Bot; query: string; library: MemoryLibraryState; onClear: () => void }) {
-  const { facts, failed } = useLibrarySearch(bot.id, query, library.view);
+  const picking = picked !== null;
   return (
-    <Card data-sheet-group="memory-search">
-      {failed ? <NoteRow tone="warn">{t("botPanel.memory.searchFailed")}</NoteRow>
-        : facts === null ? <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>
-          : facts.length === 0 ? (
-            <div className={rowCls}>
-              <div className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("botPanel.memory.noMatch", { query: query.trim() })}</div>
-              <button type="button" className={rowButtonCls} onClick={onClear}>{t("botPanel.memory.clearSearch")}</button>
-            </div>
-          ) : facts.map((fact) => (
-            <FactRow key={fact.id} fact={fact} writer={fact.type === "user_profile"} action={!LEGACY_TYPES.has(fact.type) && (
-              <RowIconButton reveal endsRow icon="trash" data-modal-action="forget" label={forgetLabel(fact.text)} disabled={library.working} onClick={() => void library.forget(fact)} />
-            )} />
-          ))}
-    </Card>
+    <div data-memory-fact={fact.id} onClick={picking ? onPick : undefined}
+      className={cn(rowCls, "group/row items-start hover:bg-ink/[0.04]", picking && "cursor-pointer")}>
+      <Sentence fact={fact} day={day} />
+      <div className={rowEndCls}>
+        {picking ? <Tick on={picked} label={clipped(fact.text)} /> : (
+          <>
+            <RowIconButton reveal icon="pencil" data-modal-action="change" label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onChange} />
+            <RowIconButton reveal icon="trash" data-modal-action="forget" label={t("botPanel.memories.forgetOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onForget} />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
-function importedNote(report: LibraryImportReport): string {
-  return t("botPanel.memory.imported", {
-    mapped: report.mapped, history: report.history, quarantined: report.quarantined, skipped: report.skipped, duplicates: report.duplicates,
-  });
-}
-
-function LibrarySourceCard({ bot, library }: { bot: Bot; library: MemoryLibraryState }) {
-  const askConfirm = useAskOnBotDevice();
-  const view = library.view!;
-  if (view.rolledBack) {
-    return (
-      <Card data-sheet-group="memory-source" footnote={t("botPanel.memory.rolledBack", { name: bot.name })}>
-        <NavRow data-sheet-row="memory-import" drill={false} disabled={library.working} title={t("botPanel.memory.bringBack")} onClick={() => void library.bringBack()} />
-      </Card>
-    );
-  }
-  if (!view.imported) return null;
-  const useOldFiles = async () => {
-    const sure = await askConfirm({
-      title: t("botPanel.memory.useOldTitle"),
-      body: t("botPanel.memory.useOldBody", { name: bot.name }),
-      confirmLabel: t("botPanel.memory.useOldConfirm"),
-      tone: "neutral",
-    });
-    if (sure) await library.rollBack();
-  };
-  return (
-    <Card data-sheet-group="memory-source" footnote={importedNote(view.imported)}>
-      <NavRow data-sheet-row="memory-rollback" drill={false} disabled={library.working} title={t("botPanel.memory.useOldFiles")} onClick={() => void useOldFiles()} />
-    </Card>
-  );
-}
-
-type AddChoice = "behavior" | WorldKind | "workstream" | "user_profile";
-
-const ADD_CHOICES: readonly AddChoice[] = ["behavior", "person", "place", "organization", "workstream", "user_profile"];
-
-function newFact(choice: AddChoice, fact: string, name: string): NewFact {
-  if (choice === "behavior" || choice === "user_profile") return { type: choice, fact };
-  if (choice === "workstream") return { type: choice, fact, meta: { name } };
-  return { type: "world", fact, meta: { kind: choice, name } };
-}
-
-function AddFactDialog({ bot, library, onClose }: { bot: Bot; library: MemoryLibraryState; onClose: () => void }) {
-  const [choice, setChoice] = useState<AddChoice>("behavior");
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const named = choice !== "behavior" && choice !== "user_profile";
-  const save = async () => {
-    const problem = await library.add(newFact(choice, text.trim(), name.trim()));
-    if (problem) setError(problem);
-    else onClose();
-  };
-  return (
-    <FormDialog
-      data-panel-modal="memory-add"
-      title={t("botPanel.memory.add")}
-      saveLabel={t("common.add")}
-      canSave={Boolean(text.trim()) && (!named || Boolean(name.trim()))}
-      busy={library.working}
-      error={error}
-      onSave={save}
-      onClose={onClose}
-    >
-      <FormField label={t("botPanel.memory.addKind")}>
-        <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind" className="h-8! w-full max-w-none! justify-between rounded-[10px]! bg-ink/[0.08]! px-[9px]! text-ink!"
-          onChange={(event) => setChoice(event.target.value as AddChoice)}
-          options={ADD_CHOICES.map((value) => ({ value, label: t(`botPanel.memory.kind.${value}`) }))} />
-      </FormField>
-      {named && (
-        <FormField label={t("botPanel.memory.addName")}>
-          <input data-panel-form="memory-add-name" value={name} maxLength={120} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
-        </FormField>
-      )}
-      <FormField label={t("botPanel.memory.addFact", { name: bot.name })}>
-        <textarea data-autofocus data-panel-form="memory-add" rows={3} maxLength={1_000} value={text} onChange={(event) => setText(event.target.value)} className={textAreaCls} />
-      </FormField>
-      {named && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("botPanel.memory.addNameHint")}</p>}
-    </FormDialog>
-  );
-}
-
-export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibraryState }) {
+export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryLibraryState; place: MemoryPlace }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const { view, readFailed, reload, error, forgotten, settleForgotten } = library;
+  const [changing, setChanging] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const askConfirm = useAskOnBotDevice();
+  const { view, readFailed, reload, error, dismissError, working, forgotten, settleForgotten } = library;
 
   if (!view) {
     return <Card data-sheet-group="memory">{readFailed ? <MemoryReadError readAgain={reload} /> : <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>}</Card>;
   }
-  const groups = libraryGroups(view);
-  const hints = groups.map((group) => groupHint(group, bot.name));
+  const now = Date.now();
+  const all = memoriesOf(view, place);
+  const searching = Boolean(query.trim());
+  const shown = matching(all, query);
+  const chosen = picked ? shown.filter((fact) => picked.has(fact.id)) : [];
+  const heading = picked ? t("botPanel.memories.selected", { count: chosen.length })
+    : !searching ? all.length ? memoryCount(all.length) : t("botPanel.memories.title")
+      : shown.length ? t("botPanel.memories.matching", { shown: shown.length, count: all.length }) : t("botPanel.memories.noMatches");
+
+  const startAdding = () => {
+    dismissError();
+    setChanging(null);
+    setQuery("");
+    setAdding(true);
+  };
+  const startChanging = (id: string) => {
+    dismissError();
+    setAdding(false);
+    setChanging(id);
+  };
+  const startPicking = () => {
+    setAdding(false);
+    setChanging(null);
+    setPicked(new Set());
+  };
+  const toggle = (id: string) => setPicked((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+  const forgetChosen = async () => {
+    const count = chosen.length;
+    const sure = await askConfirm({
+      title: count === 1 ? t("botPanel.memories.askForget.one") : t("botPanel.memories.askForget.other", { count }),
+      body: place === "shared" ? t("botPanel.memories.askBodyShared") : t("botPanel.memories.askBody", { name: bot.name }),
+      confirmLabel: count === 1 ? t("botPanel.memories.confirmForget.one") : t("botPanel.memories.confirmForget.other", { count }),
+    });
+    if (sure && await library.forgetMany(chosen.map((fact) => fact.id))) setPicked(null);
+  };
+  const save = async (text: string) => { if (await library.add(place, text)) setAdding(false); };
+  const change = async (fact: LibraryFactView, text: string) => { if (await library.change(fact, text)) setChanging(null); };
+
   return (
-    <>
-      {readFailed && <Card><MemoryReadError readAgain={reload} /></Card>}
-      <Card data-sheet-group="memory-find">
-        <div className="px-[var(--row-x,8px)] py-[var(--row-y,6px)]"><SearchField value={query} onChange={setQuery} label={t("botPanel.memory.search")} /></div>
-        <NavRow data-sheet-row="add-note" title={t("botPanel.memory.add")} onClick={() => setAdding(true)} />
-      </Card>
-      {query.trim() ? <SearchResults bot={bot} query={query} library={library} onClear={() => setQuery("")} />
-        : groups.length === 0 ? (
-          <Card data-sheet-group="memory">
-            <EmptyNote tako={{ look: "wide-eyes" }} title={t("empty.memory.title")} className="py-6">{t("empty.memory.hint", { name: bot.name })}</EmptyNote>
+    <section data-memory-list={place} aria-label={t("botPanel.memories.title")} className="flex flex-col gap-2.5">
+      {readFailed && <Card className="mt-0"><MemoryReadError readAgain={reload} /></Card>}
+      <div className={cn(textCls, "flex min-h-[18px] items-center justify-between gap-4 ps-3.5 pe-0.5 text-ink-secondary max-sm:px-4")}>
+        <h3 data-memory-heading="" data-settings-heading="" aria-live="polite" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px] tabular-nums">{heading}</h3>
+        <div className="flex shrink-0 items-center gap-[18px]">
+          {picked ? (
+            <>
+              <HeadAction data-memory-action="select-all" disabled={!shown.length} onClick={() => setPicked(new Set(shown.map((fact) => fact.id)))}>{t("botPanel.memories.selectAll")}</HeadAction>
+              <HeadAction data-memory-action="forget" disabled={!chosen.length || working} onClick={() => void forgetChosen()}>{t("botPanel.memories.forget")}</HeadAction>
+              <HeadAction data-memory-action="cancel" onClick={() => setPicked(null)}>{t("common.cancel")}</HeadAction>
+            </>
+          ) : (
+            <>
+              {all.length > 0 && <HeadAction data-memory-action="select" disabled={!shown.length} onClick={startPicking}>{t("botPanel.memories.select")}</HeadAction>}
+              <HeadAction data-memory-action="add" onClick={startAdding}>{t("common.add")}</HeadAction>
+            </>
+          )}
+        </div>
+      </div>
+      <SearchField value={query} onChange={setQuery} label={t("botPanel.memories.search")} className="h-9 bg-composer ps-3 max-sm:h-11 max-sm:bg-menu max-sm:ps-4" />
+      <div className="flex flex-col gap-2">
+        {adding && (
+          <Card data-memory-adding="" className="mt-0">
+            <SentenceField start="" label={t("common.add")} busy={working} error={error} onSave={(text) => void save(text)} onCancel={() => setAdding(false)} />
           </Card>
-        ) : groups.map((group, index) => (
-          <Card key={group.id} data-sheet-group={`memory-${group.id}`} label={t(GROUP_TITLE[group.id])}
-            footnote={hints[index] === hints[index + 1] ? undefined : hints[index]}>
-            <FactList facts={group.facts} named={group.id !== "rules" && group.id !== "about"} writer={group.id === "about"} editable={!group.readOnly} library={library} />
+        )}
+        {shown.length === 0 ? (
+          <Card data-memory-none="" className="mt-0">
+            <div className={cn(rowCls, textCls, "justify-between text-ink-secondary")}>
+              <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-[16px] max-sm:leading-[22px]">
+                {searching ? t("botPanel.memories.noMatch", { query: query.trim() }) : place === "shared" ? t("botPanel.memories.sharedEmpty") : t("botPanel.memories.empty", { name: bot.name })}
+              </span>
+              {searching && <button type="button" className={rowButtonCls} onClick={() => setQuery("")}>{t("botPanel.memory.clearSearch")}</button>}
+            </div>
+          </Card>
+        ) : dayCards(shown, now).map((card) => (
+          <Card key={card[0]!.id} data-memory-day="" className="mt-0">
+            {card.map((fact) => changing === fact.id ? (
+              <SentenceField key={fact.id} start={fact.text} label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} busy={working} error={error}
+                onSave={(text) => void change(fact, text)} onCancel={() => setChanging(null)} />
+            ) : (
+              <MemoryRow key={fact.id} fact={fact} day={learnedOn(fact.learnedAt, now)} picked={picked ? picked.has(fact.id) : null} busy={working}
+                onPick={() => toggle(fact.id)} onChange={() => startChanging(fact.id)} onForget={() => void library.forget(fact)} />
+            ))}
           </Card>
         ))}
-      {error && <Card><NoteRow tone="warn">{error}</NoteRow></Card>}
-      <LibrarySourceCard bot={bot} library={library} />
-      <AnimatePresence>{adding && <AddFactDialog key="memory-add" bot={bot} library={library} onClose={() => setAdding(false)} />}</AnimatePresence>
-      {forgotten && <UndoToast key={forgotten.id} text={t("botPanel.memory.forgotten")} failedText={t("botPanel.memory.undoFailed")}
+      </div>
+      {error && !adding && changing === null && <Card className="mt-0"><NoteRow tone="warn">{error}</NoteRow></Card>}
+      {forgotten && <UndoToast key={forgotten.id} text={t("botPanel.memories.forgotten")} failedText={t("botPanel.memories.undoFailed")}
         timeoutMs={DELETE_UNDO_MS} onUndo={forgotten.restore} onDone={settleForgotten} />}
-    </>
+    </section>
   );
 }

@@ -5,6 +5,7 @@ export interface ScriptListItem {
   title: string;
   text: string;
   name?: string;
+  names?: string[];
   bot?: { id: string; name: string };
   email?: { to: string; subject: string };
   app?: string;
@@ -42,9 +43,11 @@ type Tenses = (typeof WORDS)[ScriptListWhat];
 export type ScriptListKey = Counted["one" | "other"] | Tenses["do" | "done" | "none"] | `server.scriptList.${Line}`;
 type Say = (key: ScriptListKey, params?: Record<string, string | number>) => string;
 
+const thingsIn = (items: readonly ScriptListItem[]) => items.reduce((count, { names }) => count + (names?.length ?? 1), 0);
+
 function countsOf(items: readonly ScriptListItem[]): Array<[ScriptListWhat, number]> {
   const kinds = [...new Set(items.map(({ what }) => what))];
-  return kinds.length > 2 ? [["changes", items.length]] : kinds.map((kind) => [kind, items.filter(({ what }) => what === kind).length]);
+  return kinds.length > 2 ? [["changes", items.length]] : kinds.map((kind) => [kind, thingsIn(items.filter(({ what }) => what === kind))]);
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -70,7 +73,7 @@ export function scriptListNothingDone(items: readonly ScriptListItem[], say: Say
 export function scriptListQuestion(items: readonly ScriptListItem[], say: Say): string {
   const bots = botsOf(items);
   const what = items.every((item) => item.what === "facts") && bots.length
-    ? say("server.scriptList.doFrom", { things: things(say, "facts", items.length), bots: bots.length === 1 ? bots[0]!.name : things(say, "bots", bots.length) })
+    ? say("server.scriptList.doFrom", { things: things(say, "facts", thingsIn(items)), bots: bots.length === 1 ? bots[0]!.name : things(say, "bots", bots.length) })
     : scriptListToDo(items, say);
   return say("server.scriptList.ask", { what });
 }

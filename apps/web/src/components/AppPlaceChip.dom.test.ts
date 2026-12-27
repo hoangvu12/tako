@@ -28,7 +28,7 @@ const answers: Record<string, unknown> = {
   "/api/logins": { logins: [{ id: "l1", site: "shop.example", hosts: [], exactHost: false, username: "sam", hasTotp: false, source: "settings", bots: "all", createdAt: 1 }], onePassword: { connected: false } },
   "/api/vault/contacts": { contacts: [] },
   "/api/secrets": { secrets: [] },
-  "/api/bots/nova/library": { facts: [], shared: [], review: [], approved: [], imported: null, rolledBack: false },
+  "/api/bots/nova/library": { facts: [], shared: [], review: [], approved: [] },
   "/api/bots/nova/skills": { skills: [] },
   "/api/bot-defaults": { defaults: { profile: {} }, modelSelection: { instanceId: "claude", model: "m1" }, suggestedName: "" },
   "/api/mobile/devices": { devices: [], current: null },

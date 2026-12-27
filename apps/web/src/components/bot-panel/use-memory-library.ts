@@ -3,13 +3,11 @@ import { useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import {
-  fetchLibrary, forgetFact, importLibrary, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
-  type LibraryFactView, type LibraryView, type NewFact,
+  changeFact, fetchLibrary, forgetFact, forgetFacts, memoriesOf, saveFact, undoForget,
+  type LibraryFactView, type LibraryView, type MemoryPlace,
 } from "@/lib/memory-library";
 import { friendlyError } from "@/lib/plain-error";
 import type { Bot } from "@/state/store";
-
-const SEARCH_DELAY_MS = 250;
 
 export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">) {
   const [read, setRead] = useState<{ botId: string; view: LibraryView | null; failed: boolean }>({ botId: bot.id, view: null, failed: false });
@@ -36,17 +34,16 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">
   }, [bot.id, memoryOn, busy]);
   useRereadOn(["memory"], () => { if (memoryOn) void reload(); });
 
-  const act = async (change: () => Promise<unknown>): Promise<string | null> => {
+  const act = async (change: () => Promise<unknown>): Promise<boolean> => {
     setWorking(true);
     setError(null);
     try {
       await change();
       await reload();
-      return null;
+      return true;
     } catch (cause) {
-      const message = friendlyError(cause, t("botPanel.memory.changeFailed"));
-      setError(message);
-      return message;
+      setError(friendlyError(cause, t("botPanel.memory.changeFailed")));
+      return false;
     } finally {
       setWorking(false);
     }
@@ -71,10 +68,11 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">
     reload: () => reload(),
     working,
     error,
+    dismissError: () => setError(null),
     forget,
-    add: (fact: NewFact) => act(() => saveFact(bot.id, fact)),
-    rollBack: () => act(() => rollBackLibrary(bot.id)),
-    bringBack: () => act(() => importLibrary(bot.id)),
+    forgetMany: (ids: readonly string[]) => act(() => forgetFacts(bot.id, ids)),
+    add: (place: MemoryPlace, fact: string) => act(() => saveFact(bot.id, place, fact)),
+    change: (fact: LibraryFactView, text: string) => act(() => changeFact(bot.id, fact.id, text)),
     forgotten,
     settleForgotten: () => setForgotten(null),
   };
@@ -82,23 +80,7 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">
 
 export type MemoryLibraryState = ReturnType<typeof useMemoryLibrary>;
 
-export function useLibrarySearch(botId: string, query: string, revision: unknown) {
-  const [found, setFound] = useState<{ facts: LibraryFactView[] | null; failed: boolean }>({ facts: null, failed: false });
-  const asked = query.trim();
-  useEffect(() => {
-    if (!asked) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      searchLibrary(botId, asked)
-        .then((result) => { if (!cancelled) setFound({ facts: result.facts, failed: false }); })
-        .catch(() => { if (!cancelled) setFound({ facts: null, failed: true }); });
-    }, SEARCH_DELAY_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [botId, asked, revision]);
-  return { facts: asked ? found.facts : null, failed: Boolean(asked) && found.failed };
-}
-
 export function useMemoryCount(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">): number | null {
   const { view } = useMemoryLibrary(bot);
-  return view && libraryGroups(view).reduce((total, group) => total + group.facts.length, 0);
+  return view && memoriesOf(view, "own").length;
 }
