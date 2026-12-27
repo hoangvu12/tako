@@ -1,18 +1,18 @@
 # Purchases and email review
 
 A purchase (an order, a booking, a subscription, a payment, money sent) waits on a
-**Confirm purchase** card with its order summary at every access level, Full access
-included, whether the bot buys through a connected app, its browser or a computer:
-an app call that buys is refused until the person confirmed a `confirm_purchase`
-summary in that conversation, which lets one such call through. An email a bot
-sends through Gmail, Outlook or a mailbox connected by address and password shows
+**Confirm purchase** card with its order summary, whether the bot buys through a
+connected app, its browser or a computer. At Full access the browser and the
+computer press Pay without asking. An app call that buys is refused until the
+person confirmed a `confirm_purchase` summary in that conversation, which lets
+one such call through. An email a bot sends through Gmail, Outlook or a mailbox connected by address and password shows
 as a **Send this email?** card with its recipients, subject and whole text, which
 the person can edit before **Send email**.
 
 ## Run
 
 ```sh
-TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts packages/shared/commit-words.test.ts apps/server/purchase-gate.test.ts apps/server/browser/step-kind.test.ts apps/server/browser/reading-script.test.ts apps/server/computers/step-kind.test.ts apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
@@ -20,15 +20,29 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
 - `packages/shared/purchase.test.ts`: which app tools buy (create an order, a payment, a
   booking, a subscription, a transfer) and which do not (reads, refunds,
   cancellations, updates); which button names on which pages are a purchase's
-  last step, in several languages, and which only look like one (Add to cart,
+  last step, in every language Tako ships, and which only look like one (Add to cart,
   Proceed to checkout, Purchase history, Subscribe outside a checkout); the
   summary masks a full card number; the email review reads Gmail and Outlook
   sends and writes the person's edits where each app reads them.
-- `apps/server/purchase-gate.test.ts`: the bots' browser refuses Place order, Buy
-  now, Pay and the like (by ref, agent-browser `@ref`, selector or text; Enter
-  or a submitting fill on a checkout page; a batch step) until a confirmation,
-  which lets exactly one through, is given back when that click fails, lasts ten
-  minutes and stays with its own browser session.
+- `packages/shared/commit-words.test.ts`: the button names that send, delete, share,
+  book or save in every language Tako ships, the ones that only open or sort, and
+  that a name in a script or language the words do not cover counts as committing.
+- `apps/server/browser/reading-script.test.ts`: which page scripts only read.
+- `apps/server/browser/step-kind.test.ts`: Place order, Buy now, Pay and the like
+  (by ref, selector, text or point), and Enter or a submitting fill on a
+  checkout page, are sorted as buying, also inside a batch; other named buttons
+  that send or change something, and buttons without a name, as committing;
+  looking, scrolling and filling in as neither.
+- `apps/server/purchase-gate.test.ts`: a confirmation lets exactly one buying step
+  through, is given back when that step fails, lasts ten minutes and stays with
+  its own browser session or, for a computer, its own conversation.
+- `apps/server/host/browser-call.test.ts`: a step that only looks asks nothing, a
+  committing one is asked about once, and a refused one never reaches the page;
+  two purchases in one call are refused, and a press that breaks off uses the yes up.
+- `scripts/testing/browser-shop-ui.e2e.test.ts`: the real server and browser with a
+  stand-in bot and second AI, from a search in a small shop to its payment: one
+  check, one purchase card, one order; and a page of menus, links, sorting and a
+  cookie notice with no check at all.
 - `apps/server/routes/purchases.test.ts`: `confirm_purchase` grants the browser its
   one step only after the person's tap; Cancel leaves the browser refusing;
   "buy without asking" stands only on a quote of the person's own latest
@@ -47,13 +61,12 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once
   answered.
-- `apps/server/computer-purchase.test.ts`: on a computer (This Mac, a
-  cloud computer) each driver bridge reads its screen from the driver's own
-  answers (page addresses, window titles, element labels by index) and marks a
-  click on Place order or Buy now, a click by point or on an unseen element on a
-  checkout or payment screen, and Enter or a typed line break there; the harness
-  refuses a marked call until the conversation's purchase is confirmed, for ten
-  minutes.
+- `apps/server/computers/step-kind.test.ts`: on a computer, the window titles and
+  element names the bot last read sort a click on Place order or Buy now, and a
+  click by point or Enter on a checkout or payment screen, as buying; a named
+  Send or Delete, or an element without a name, as committing. A confirmed
+  purchase lets one press on a named Pay button through; any other press at the
+  checkout is checked.
 - `apps/server/email/host.test.ts`: a send from a mailbox connected by address and
   password reaches the mail server only after the review answers, with the
   person's edits; a declined one never does.

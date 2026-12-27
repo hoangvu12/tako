@@ -52,7 +52,9 @@ export function withoutSecrets(value: unknown): unknown {
   });
 }
 
-const mayHoldASecret = (field: string | undefined): boolean => field === undefined || SECRET_FIELD.test(field) || NAMELESS_FIELD.test(field);
+export const namesASecret = (field: string): boolean => SECRET_FIELD.test(field);
+
+const mayHoldASecret = (field: string | undefined): boolean => field === undefined || namesASecret(field) || NAMELESS_FIELD.test(field);
 
 const withoutTypedText = (script: string): string => FILLS_A_FIELD.test(script)
   ? script.replace(LITERAL, (whole, quote: string, text: string, at: number) => NAMES_A_PLACE.test(script.slice(0, at)) ? whole : `${quote}${mask(text)}${quote}`)

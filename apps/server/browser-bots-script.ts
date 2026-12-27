@@ -1,4 +1,4 @@
-import { isPointNameScript } from "./purchase-gate.ts";
+import { isControlScript } from "./browser/page-control.ts";
 
 const RAN = "__takoBotsScriptRan";
 
@@ -10,7 +10,7 @@ export const markedBotsScript = (script: string) => MARK + script;
 export function withMarkedScript(params: unknown): unknown {
   const call = params as { arguments: Record<string, unknown> };
   const { script } = call.arguments;
-  return typeof script !== "string" || isPointNameScript(script) ? params : { ...call, arguments: { ...call.arguments, script: markedBotsScript(script) } };
+  return typeof script !== "string" || isControlScript(script) ? params : { ...call, arguments: { ...call.arguments, script: markedBotsScript(script) } };
 }
 
 export const BOTS_SCRIPT_RAN_AT = `document.${RAN} === true ? location.href : ""`;

@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vite-plus/test";
 import WebSocket from "ws";
 
-import { purchaseGate } from "../../purchase-gate.ts";
+import { browserPages } from "../step-kind.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { botAddress, endRelay, openBrowsers, saveAddress } from "./address.ts";
 import { createDeviceBrowser } from "./device-browser.ts";
@@ -290,14 +290,14 @@ async function purchaseCheckAfterLooking(folder: string, lastSeenAt: string) {
     personsBrowser: { connected: async () => (await openBrowsers(folder))[0] ?? null, setUp: () => Promise.reject(new Error("not asked for")) },
   });
   const session = randomUUID();
-  purchaseGate.observe(session, { content: [{ type: "text", text: lastSeenAt }] });
+  browserPages.observe(session, { content: [{ type: "text", text: lastSeenAt }] });
   const unread = await seeTabsOrSayWhyNot(session, {
     async call(tool, args, signal) {
       await setupFor(PAINTER.id, tool, { open: () => { throw new Error("not asked for"); }, defaultBrowser: async () => null });
       return call({ bot: { ...PAINTER, color: "#c4a1ff" }, chat: PAINTER.id, turn: "turn-1" }, tool, args, signal, async () => {});
     },
   }, new AbortController().signal);
-  return { unread, atCheckout: purchaseGate.atCheckout(session) };
+  return { unread, atCheckout: browserPages.atCheckout(session) };
 }
 
 const tabsAt = (...addresses: unknown[]) => async ({ method }: Command) => method === "Target.getTargets" ? { targetInfos: addresses.map((at, i) => ({ targetId: `tab ${i}`, type: "page", addresses: at })) } : {};

@@ -1,6 +1,8 @@
 // Purchases and other money moves (checkout, payment, booking, subscribing, sending money): the order summary a bot
 // shows on the "Confirm purchase" card, and how the harness recognises such a step in an app tool or on a web page.
-// Security: a purchase waits for the person's tap at every access level, Full access included.
+// Security: below Full access a purchase waits for the person's tap.
+
+import { cleanedName, wholeWords } from "./words-in-names.ts";
 
 /** One line of an order. */
 export interface PurchaseItem {
@@ -110,22 +112,41 @@ export function isPurchaseTool(slug: string): boolean {
   return tokens.some((token) => MONEY_WORDS.has(token)) && tokens.some((token) => CREATES.has(token));
 }
 
-/** A button or link whose words finish a purchase. Words a shop uses on its last step, in the languages Tako ships. */
-export const PURCHASE_BUTTON = /\b(?:place (?:your |my )?order|buy now|buy it now|complete (?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|pay(?: now| securely| with| \$| €| £| ₹)?|submit (?:order|payment)|order now|checkout now|book now|reserve now|subscribe(?: now)?|start (?:subscription|membership)|send money|send payment|purchase|pagar|comprar(?: ahora)?|realizar pedido|finalizar (?:compra|pedido)|confirmar (?:compra|pedido|pago)|bezahlen|jetzt kaufen|kaufen|zahlungspflichtig bestellen|commander|payer|passer (?:la|ma) commande|acheter)\b|注文を確定|購入する|支払う|ऑर्डर करें|भुगतान करें/iu;
+const BUYS_ANYWHERE = new RegExp(`${wholeWords(
+  "place (?:your |my |an )?order|buy now|buy it now|buy|complete (?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|submit (?:order|payment)|order now|checkout now|book now|reserve now|send money|send payment|purchase",
+  "comprar(?: ahora)?|realizar (?:el )?pedido|finalizar (?:la )?(?:compra|pedido)|confirmar (?:la |el )?(?:compra|pedido|pago)|jetzt kaufen|kaufen|zahlungspflichtig bestellen|passer (?:la |ma )?commande|acheter|acheter maintenant",
+  "acquista(?: ora)?|compra(?: ora)?|ordina ora|conferma (?:l['’])?ordine|effettua (?:l['’])?ordine|comprar agora|finalizar (?:a )?compra|finalizar pedido|fazer pedido|confirmar pedido|kup(?: teraz)?|kupuję|zamawiam|złóż zamówienie|zamawiam i płacę|satın al|hemen al|sipariş ver|siparişi (?:tamamla|onayla)",
+  "đặt hàng|mua ngay|mua|đặt mua|купить(?: сейчас)?|оформить заказ|подтвердить заказ|заказать|купити(?: зараз)?|оформити замовлення|підтвердити замовлення|замовити",
+)}|注文を確定|注文する|購入(?!履歴)|下单|下單|(?:购买|購買)(?![记記紀][录錄])|提交订单|提交訂單|送出訂單|주문하기|구매(?! ?내역)|ऑर्डर करें|खरीदें`, "iu");
+
+const BUYS_AT_A_CHECKOUT = new RegExp(`${wholeWords(
+  "pay(?: now| securely| with)?|subscribe(?: now)?|start (?:my |your )?(?:subscription|membership|free trial|trial)|try (?:it )?(?:for )?free|upgrade(?: now| to [\\p{L}\\p{N}+ ]+)?|donate",
+  "pagar|suscribirse|bezahlen|bestellen|abonnieren|commander|payer|s['’]abonner|paga|ordina(?! per)|abbonati|assinar|zapłać|zamów|subskrybuj|öde|ödeme yap|abone ol|thanh toán|оплатить|подписаться|сплатити|оплатити|підписатися",
+)}|^order[^\\p{L}]*$|支払(?!い?方法)|(?:支付|付款)(?!方式)|結帳|结账|结算|订阅|訂閱|결제(?! ?(?:수단|내역))|^주문$|구독|भुगतान करें`, "iu");
 
 /** Words a button carries that only look like the last step: adding to a cart, going to checkout, saving a card. */
-const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|view cart|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status)|buy (?:it )?again|subscribe to (?:our |the )?newsletter)\b/giu;
+const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|continue shopping|order by|sort order|view (?:cart|order)|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status|summary|number)|buy (?:it )?again|subscribe to (?:our |the )?newsletter|pay (?:bills|in \d+(?: payments)?|later))\b/giu;
 
 /** A page that is the last steps of a purchase, by its address or title. */
 export const CHECKOUT_PAGE = /(?:checkout|\/buy\/|\/payment|\/pay\b|\/order[-_/]?review|place[-_]?order|\/purchase|\/billing|\/subscribe|\/booking|\/reserve|\/cart\/confirm|spc\b|gp\/buy)/iu;
 
 const PAYS_AMOUNT = /\b(?:pay(?: now| securely)?|pagar|payer) +(?:[a-z]{0,3} ?[$€£₹¥] ?\d|(?:usd|eur|gbp|inr|jpy) ?\d|\d[\d.,]* ?(?:[$€£₹¥]|(?:usd|eur|gbp|inr|jpy)\b))|\d ?(?:€|eur) bezahlen\b/iu;
 
+const withoutLookalikes = (controlName: string): string => cleanedName(controlName).replace(NOT_YET, " ");
+
+export function namesPurchase(controlName: string): boolean {
+  const name = withoutLookalikes(controlName);
+  return BUYS_ANYWHERE.test(name) || BUYS_AT_A_CHECKOUT.test(name);
+}
+
 /** Is clicking a control with this name a purchase's final step? `page` is the page's address and title. */
 export function finishesPurchase(controlName: string, page: string): boolean {
-  const name = controlName.replace(NOT_YET, " ");
-  if (PAYS_AMOUNT.test(name)) return true;
-  if (!PURCHASE_BUTTON.test(name)) return false;
-  // "Pay" or "Subscribe" alone is common outside a checkout (a "Pay bills" menu, a newsletter): those need a checkout page.
-  return /\b(?:place|buy|complete|confirm|submit|order now|checkout now|book now|reserve now|send money|send payment|purchase|comprar|pedido|kaufen|bestellen|commande|acheter)|注文|購入|ऑर्डर/iu.test(name) || CHECKOUT_PAGE.test(page);
+  const name = withoutLookalikes(controlName);
+  return PAYS_AMOUNT.test(name) || BUYS_ANYWHERE.test(name) || BUYS_AT_A_CHECKOUT.test(name) && CHECKOUT_PAGE.test(page);
+}
+
+export function linkFinishesPurchase(linkName: string, page: string): boolean {
+  if (!finishesPurchase(linkName, page)) return false;
+  const rest = [PAYS_AMOUNT, BUYS_ANYWHERE, BUYS_AT_A_CHECKOUT].reduce((left, one) => left.replace(one, " "), withoutLookalikes(linkName));
+  return CHECKOUT_PAGE.test(page) || !/\p{L}/u.test(rest);
 }

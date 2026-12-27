@@ -1,7 +1,7 @@
 import { CHECKOUT_PAGE } from "../../../packages/shared/purchase.ts";
-import { couldFinishPurchaseOnUnreadCheckout } from "../purchase-gate.ts";
 import { BROWSER_CONTROL_REFUSAL, PersonHoldAnswer } from "../browser-refusals.ts";
 import { errorResult, type Content, type ToolResult } from "./shape.ts";
+import { couldFinishPurchaseOnUnreadCheckout } from "./step-kind.ts";
 
 export const BATCH_TEXT_CHARS = 60_000;
 const ACTION_TEXT_CHARS = 2_000;

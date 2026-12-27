@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
 import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
-import { COMPUTER_PURCHASE_REFUSAL } from "../../computer-purchase.ts";
+import { COMPUTER_PURCHASE_REFUSAL } from "../../purchase-gate.ts";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
@@ -451,6 +451,7 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
 
   it("presses nothing on the screen while its tab is at a checkout or on its way to one, wherever it saw it last, and looks there without debugging the tab", async () => {
     const bot = await botOnDesk("Van");
+    expect((await api("PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
     const browsing = await startTurn(bot, "Look at the kettle");
     await afterTheYes(bot, browsing.use("open", { url: `${origin}/kettle` }));
     await browsing.end();

@@ -17,10 +17,10 @@ import { DeviceLinkError, type WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import type { FillLoginDeps } from "../../login-fill.ts";
-import { isPointNameScript } from "../../purchase-gate.ts";
 import { BATCH_TOOL, closesItsTabs } from "../tools.ts";
 import { agentBrowserArguments } from "../agent-browser-args.ts";
 import { agentBrowserProgram } from "../agent-browser-program.ts";
+import { isControlScript } from "../page-control.ts";
 import { REFUSAL_TEXT } from "../egress/policy.ts";
 import type { PersonsDesktop } from "../extension-setup/extension-setup.ts";
 import { botAddress, type OpenBrowser } from "./address.ts";
@@ -68,7 +68,7 @@ const shortHash = (text: string, length: number) => createHash("sha256").update(
 
 function asBotsScript(args: Record<string, unknown>): Record<string, unknown> {
   const asked = agentBrowserArguments(SCRIPT_TOOL, args);
-  return typeof asked.script !== "string" || isPointNameScript(asked.script) ? asked : { ...asked, script: `${asked.script}\n${LAST_LINE_OF_BOTS_SCRIPT}` };
+  return typeof asked.script !== "string" || isControlScript(asked.script) ? asked : { ...asked, script: `${asked.script}\n${LAST_LINE_OF_BOTS_SCRIPT}` };
 }
 
 function newsOf() {

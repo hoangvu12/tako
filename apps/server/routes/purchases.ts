@@ -4,8 +4,7 @@ import type { ServerResponse } from "node:http";
 
 import { parsePurchaseSummary } from "../../../packages/shared/purchase.ts";
 import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
-import { computerPurchases } from "../computer-purchase.ts";
-import { purchaseGate } from "../purchase-gate.ts";
+import { computerPurchases, purchaseGate } from "../purchase-gate.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { PASS } from "./table.ts";
 
@@ -25,7 +24,7 @@ export interface PurchaseRouteContext {
   threadId: string;
   readBody: () => Promise<unknown>;
   /** The browser session this turn drives, which a confirmation lets finish the purchase. */
-  browserSession?: string;
+  browserSession: string;
   active?: () => boolean;
 }
 
@@ -40,8 +39,8 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     if (!parsed.ok) return void ctx.json(ctx.res, 400, { error: parsed.error });
     const answer = await deps.hold.confirmPurchase({ bot, threadId: ctx.threadId, summary: parsed.value, active: ctx.active ?? (() => true) });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
-    if (ctx.browserSession) purchaseGate.grant(ctx.browserSession);
-    computerPurchases.confirm(ctx.threadId);
+    purchaseGate.grant(ctx.browserSession);
+    computerPurchases.grant(ctx.threadId);
     return void ctx.json(ctx.res, 200, {
       text: "The person confirmed this purchase. Take the final step now, once, then tell them it is done with the order number if the page shows one.",
     });

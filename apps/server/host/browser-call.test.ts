@@ -1,12 +1,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { gatedAgentRpc } from "../browser/gated-calls.ts";
 import type { RunOnComputer } from "../computers/virtual/page-uploads.ts";
 import { createVirtualComputers } from "../computers/virtual/virtual-computers.ts";
+import { purchaseGate } from "../purchase-gate.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { createBrowserLoops } from "./browser-loops.ts";
 import { createBrowserCall, type BrowserCallDeps, type BrowserTurn } from "./browser-call.ts";
@@ -31,7 +34,7 @@ function browserCalls(more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
     store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
     withSecrets: async (_turn, frame) => frame,
     requireActive() {},
-    stopped: async () => null,
+    asksNothing: () => true,
     device: () => null,
     whyNoBrowser: () => null,
     onVirtualComputer: (turn) => computers.target(turn) !== null,
@@ -74,6 +77,105 @@ describe("a call of the browser's tools", () => {
     await seats.take(turnIn("one chat"), SESSION);
     expect(await call(turnIn("another chat"), OPEN, new AbortController().signal)).toEqual({ content: [{ type: "text", text: browserBusyText(WAIT_MS) }], isError: true });
     expect(attachedFor).toEqual([]);
+  });
+});
+
+describe("a press in the browser", () => {
+  const SNAPSHOT = '- button "Send" [ref=e1]\n- button "Pay now" [ref=e2]\n- button "Menu" [ref=e3]';
+  const YES = Promise.resolve(null);
+
+  function pageAt(address: string, answer: Promise<string | null>, more: Partial<BrowserCallDeps<BrowserTurn>> = {}) {
+    const session = randomUUID(), reached: string[] = [], asked: { kind: string; button?: string; page: string }[] = [];
+    const { call } = browserCalls({
+      store: { bot: () => ({ id: "bot", memoryEnabled: false }) as ReturnType<BrowserCallDeps<BrowserTurn>["store"]["bot"]> },
+      asksNothing: () => false,
+      stopped: async (_turn, { kind, button, page }) => { asked.push({ kind, button, page }); return answer; },
+      browserIntegration: async () => ({ profile: "", session, spec: { command: "", args: [], env: {} }, integration: { command: "", args: [], env: {} } }),
+      browserToolCall: gatedAgentRpc({ agentRpc: async (_session, _spec, _method, params) => {
+        const { name, arguments: args } = params as { name: string; arguments: { ref?: string } };
+        if (name !== "agent_browser_get_url" && name !== "agent_browser_eval") reached.push(`${name.replace("agent_browser_", "")}${args.ref ? ` ${args.ref}` : ""}`);
+        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : name === "agent_browser_get_url" ? address : "done" }], ...(args.ref === "e2" && reached.filter((step) => step === "click e2").length === 1 ? { isError: true } : {}) };
+      } }),
+      browserChat: { used() {}, screenshot() {} } as unknown as BrowserCallDeps<BrowserTurn>["browserChat"],
+      noteVpsTurnActivity() {},
+      liveTurn: () => null,
+      ...more,
+    });
+    const use = async (tool: string, args: object = {}) => {
+      const answered = await call({ ...turnIn("chat"), browserSession: session }, { method: "tools/call", params: { name: `agent_browser_${tool}`, arguments: { ...args } } }, new AbortController().signal);
+      return (answered as { content: { text: string }[] }).content[0]!.text;
+    };
+    return { session, reached, asked, use };
+  }
+
+  it("asks before a button that sends, not before looking, scrolling or a menu", async () => {
+    const { use, asked, reached } = pageAt("https://mail.example/inbox", YES);
+    for (const [tool, args] of [["snapshot", {}], ["scroll", {}], ["click", { ref: "e3" }]] as const) await use(tool, args);
+    expect(asked).toEqual([]);
+    expect(await use("click", { ref: "e1" })).toBe("done");
+    expect(asked).toEqual([{ kind: "browser-commit", button: "Send", page: "https://mail.example/inbox" }]);
+    expect(reached).toEqual(["snapshot", "scroll", "click e3", "click e1"]);
+  });
+
+  it("tells the bot why it was stopped, and presses nothing", async () => {
+    const { use, reached } = pageAt("https://mail.example/inbox", Promise.resolve("The person said no."));
+    await use("snapshot");
+    expect(await use("click", { ref: "e1" })).toBe("The person said no.");
+    expect(reached).toEqual(["snapshot"]);
+  });
+
+  it("pays only after the person's yes to the purchase, which one press that works uses up", async () => {
+    const { session, use, asked } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."));
+    await use("snapshot");
+    expect(await use("click", { ref: "e2" })).toBe("Show the order first.");
+    expect(asked).toEqual([{ kind: "buy", button: "Pay now", page: "https://shop.example/checkout" }]);
+    purchaseGate.grant(session);
+    expect([await use("click", { ref: "e2" }), await use("click", { ref: "e2" }), await use("click", { ref: "e2" })]).toEqual(["done", "done", "Show the order first."]);
+  });
+
+  it("still asks about another button that sends beside a confirmed payment", async () => {
+    const { session, use, asked, reached } = pageAt("https://shop.example/checkout", Promise.resolve("The person said no."));
+    await use("snapshot");
+    purchaseGate.grant(session);
+    expect(await use("batch", { steps: [{ do: "click", ref: "e1" }, { do: "click", ref: "e2" }] })).toBe("The person said no.");
+    expect([asked.map(({ kind, button }) => [kind, button]), reached]).toEqual([[["browser-commit", "Send"]], ["snapshot"]]);
+  });
+
+  it("uses up the yes when the call breaks off after the press", async () => {
+    const { session, use } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), {
+      browserToolCall: async (_session, _spec, _method, params) => {
+        const { name } = params as { name: string };
+        if (name === "agent_browser_click") throw new Error("The turn was stopped.");
+        return { content: [{ type: "text", text: name === "agent_browser_snapshot" ? SNAPSHOT : "https://shop.example/checkout" }] };
+      },
+    });
+    await use("snapshot");
+    purchaseGate.grant(session);
+    await expect(use("click", { selector: "text=Pay now" })).rejects.toThrow("stopped");
+    expect(await use("click", { selector: "text=Pay now" })).toBe("Show the order first.");
+  });
+
+  it("takes one purchase for one yes, also in one call", async () => {
+    const { session, use, reached } = pageAt("https://shop.example/checkout", YES);
+    await use("snapshot");
+    purchaseGate.grant(session);
+    expect(await use("batch", { steps: [{ do: "click", ref: "e2" }, { do: "click", ref: "e2" }] })).toContain("one purchase at a time");
+    expect(reached).toEqual(["snapshot"]);
+  });
+
+  it("still asks about Enter at the checkout after a confirmed payment", async () => {
+    const { session, use, asked } = pageAt("https://shop.example/checkout", YES);
+    await use("snapshot");
+    purchaseGate.grant(session);
+    await use("press", { key: "Enter" });
+    expect(asked.map(({ kind, button }) => [kind, button])).toEqual([["browser-commit", "Enter"]]);
+  });
+
+  it("asks nothing with full access, paying included", async () => {
+    const { use, asked, reached } = pageAt("https://shop.example/checkout", Promise.resolve("Show the order first."), { asksNothing: () => true });
+    await use("snapshot");
+    await use("click", { ref: "e2" });
+    expect([asked, reached]).toEqual([[], ["snapshot", "click e2"]]);
   });
 });
 

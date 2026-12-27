@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus
 import { MASCOT_INK } from "../../../packages/shared/bot-colors.ts";
 import type { ComputerStop } from "../../../packages/shared/computer-use.ts";
 import type { WireBot, WireMessage } from "../../../packages/shared/wire.ts";
-import { COMPUTER_PURCHASE_REFUSAL } from "../computer-purchase.ts";
+import { COMPUTER_PURCHASE_REFUSAL } from "../purchase-gate.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { startFakeOpenAIProvider, sseText } from "../testing/fake-openai-provider.ts";
 import { launchDumps } from "../testing/launch-dumps.ts";
@@ -560,6 +560,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
 
   it("leaves the last step of a purchase to the person, in a script too", async () => {
     const bot = await botOn(desk, "Lin");
+    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
     const computer = await turn(bot, "Order the kettle on my computer");
     const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
     await answerYourComputer(home.url, bot.threadId);
@@ -571,6 +572,27 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
       await desktop("press", { combo: "tab" });` } });
     expect(script).toMatchObject({ failed: true, text: expect.stringContaining(COMPUTER_PURCHASE_REFUSAL) });
     expect(tools(desk).slice(1)).toEqual(["desktop_find", "desktop_find"]);
+    await endTurn(bot);
+  });
+
+  it("takes the last step of a purchase once after the person confirmed it", async () => {
+    const bot = await botOn(desk, "Pia");
+    expect((await api(home, "PATCH", `bots/${bot.id}`, { approvalMode: "ask" })).status).toBe(200);
+    const { computer, agents } = await mountedFor(bot, "Order one kettle on my computer");
+    const find = call(computer, { name: "desktop_observe", arguments: { command: "find", name: "Place your order" } });
+    await answerYourComputer(home.url, bot.threadId);
+    expect((await find).text).toContain("Place your order");
+
+    const summary = { merchant: "Shop", items: [{ name: "Kettle", quantity: 1, price: "$45.00" }], total: "$45.00", payment_method: "Visa ending 4242" };
+    const confirmed = api(home, "POST", "internal/purchase/confirm", { summary }, { authorization: `Bearer ${agentsEnv(agents).TAKO_COMMS_TOKEN}` });
+    const waiting = async () => (await threadOf(bot)).find(({ card }) => card?.purchase && !card.answered)?.card;
+    await soon(async () => Boolean(await waiting())).toEqual(true);
+    expect((await api(home, "POST", `threads/${bot.threadId}/respond`, { requestId: (await waiting())!.requestId, behavior: "allow" }, await signInAsPerson(home.url))).status).toBe(200);
+    expect((await confirmed).status).toBe(200);
+
+    expect(await call(computer, CLICK)).toEqual(done);
+    expect(await call(computer, CLICK)).toEqual(refused(COMPUTER_PURCHASE_REFUSAL));
+    expect(clicks(desk)).toBe(1);
     await endTurn(bot);
   });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { editedEmailArguments, mailOf, normalizeEmailEdits } from "./email-review.ts";
 import { liveCardKind, liveDecisionRefusal } from "./live-approval.ts";
 import { isOutboundTool } from "./outbound.ts";
-import { finishesPurchase, isPurchaseTool, maskPaymentMethod, parsePurchaseSummary } from "./purchase.ts";
+import { finishesPurchase, isPurchaseTool, linkFinishesPurchase, maskPaymentMethod, parsePurchaseSummary } from "./purchase.ts";
 
 describe("app tools that buy", () => {
   it.each([
@@ -36,6 +36,14 @@ describe("a purchase's last step on a page", () => {
     ["Pay now US$45.00", "https://shop.example/step-3"],
     ["Pay 45,00 €", "https://shop.example/step-3"],
     ["Jetzt 45 € bezahlen", "https://laden.example/kasse"],
+    ["Đặt hàng", "https://shop.example/cart"],
+    ["Thanh toán", "https://shop.example/checkout"],
+    ["Оплатить", "https://shop.example/checkout"],
+    ["Order", "https://shop.example/checkout"],
+    ["Upgrade to Pro", "https://app.example/billing"],
+    ["Start free trial", "https://app.example/checkout"],
+    ["결제하기", "https://shop.example/checkout"],
+    ["提交订单", "https://shop.example/cart"],
   ])("%s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(true);
   });
@@ -50,9 +58,18 @@ describe("a purchase's last step on a page", () => {
     ["Purchase history", "https://shop.example/account"],
     ["Payment methods", "https://shop.example/checkout"],
     ["Search", "https://shop.example/checkout"],
+    ["Edit order", "https://shop.example/checkout"],
+    ["Order", "https://shop.example/menu"],
+    ["付款方式", "https://shop.example/checkout"],
   ])("not %s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(false);
   });
+});
+
+it("takes a link that buys as the last step by its whole name, or at a checkout", () => {
+  expect(["Buy now", "Pay $45.00"].filter((name) => !linkFinishesPurchase(name, "https://shop.example/product/1"))).toEqual([]);
+  expect(linkFinishesPurchase("How to send money abroad", "https://bank.example/help")).toBe(false);
+  expect(linkFinishesPurchase("Continue and pay now", "https://shop.example/checkout")).toBe(true);
 });
 
 describe("the order summary", () => {

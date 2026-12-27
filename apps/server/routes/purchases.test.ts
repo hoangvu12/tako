@@ -1,11 +1,10 @@
 import type { ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { PURCHASE_REFUSAL, purchaseGate } from "../purchase-gate.ts";
+import { purchaseGate } from "../purchase-gate.ts";
 import { CONFIRM_PURCHASE_PATH, createPurchaseRoutes } from "./purchases.ts";
 
 const summary = { merchant: "Acme", items: [{ name: "Kettle", quantity: 1 }], total: "$45.00" };
-const checkout = { content: [{ type: "text", text: 'Page t1: "Checkout" at https://shop.example/checkout\n- button "Place order" [ref=e9]' }] };
 
 function call(body: unknown, answer: Promise<{ ok: true; approved: true } | { ok: false; text: string }> = Promise.resolve({ ok: true, approved: true })) {
   const confirmPurchase = vi.fn(() => answer);
@@ -18,36 +17,31 @@ function call(body: unknown, answer: Promise<{ ok: true; approved: true } | { ok
 
 describe("confirm_purchase", () => {
   it("lets the browser take the purchase's last step once the person confirmed", async () => {
-    purchaseGate.observe("route-s1", checkout);
-    expect(purchaseGate.check("route-s1", "agent_browser_click", { ref: "e9" })).toBe(PURCHASE_REFUSAL);
+    expect(purchaseGate.spend("route-s1")).toBe(false);
     const { done, sent, confirmPurchase } = call({ summary });
     await done;
     expect(confirmPurchase).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.objectContaining({ merchant: "Acme" }) }));
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/confirmed/) } }]);
-    expect(purchaseGate.check("route-s1", "agent_browser_click", { ref: "e9" })).toBeNull();
-    purchaseGate.forget("route-s1");
+    expect(purchaseGate.spend("route-s1")).toBe(true);
   });
 
-  it("a Cancel leaves the browser refusing", async () => {
-    purchaseGate.observe("route-s1", checkout);
+  it("a Cancel gives the browser nothing", async () => {
     const { done, sent } = call({ summary }, Promise.resolve({ ok: false, text: "Tako did not buy this: the user declined." }));
     await done;
     expect(sent[0]).toMatchObject({ status: 409 });
-    expect(purchaseGate.check("route-s1", "agent_browser_click", { ref: "e9" })).toBe(PURCHASE_REFUSAL);
-    purchaseGate.forget("route-s1");
+    expect(purchaseGate.spend("route-s1")).toBe(false);
   });
 
   it("still waits for the person's tap when the call asks to buy without asking", async () => {
-    purchaseGate.observe("route-s1", checkout);
     let tap: (answer: { ok: true; approved: true }) => void = () => {};
     const { done, sent } = call({ summary, without_asking: true, quote: "just buy it, no need to ask me first" }, new Promise((resolve) => { tap = resolve; }));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sent).toEqual([]);
-    expect(purchaseGate.check("route-s1", "agent_browser_click", { ref: "e9" })).toBe(PURCHASE_REFUSAL);
+    expect(purchaseGate.spend("route-s1")).toBe(false);
     tap({ ok: true, approved: true });
     await done;
     expect(sent).toEqual([{ status: 200, body: { text: expect.stringMatching(/confirmed/) } }]);
-    purchaseGate.forget("route-s1");
+    expect(purchaseGate.spend("route-s1")).toBe(true);
   });
 
   it("refuses a summary without a total", async () => {
