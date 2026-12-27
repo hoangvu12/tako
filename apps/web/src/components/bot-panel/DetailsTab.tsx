@@ -11,7 +11,7 @@ import { ReviewLearningsRow } from "../review-learnings/ReviewLearningsRow";
 import { BotDmsCard } from "../BotDms";
 import { OffWhileOffline } from "../OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
-import { Card, PanelSections, PillRow, rowCls, RowText } from "./rows";
+import { Card, LabelAction, PanelSections, PillRow, rowCls, RowText } from "./rows";
 import { ModelSelectRow } from "../native/ModelSelectRow";
 import { ModelRowSlot } from "./model-row-slot";
 import { BackupPill } from "./OwnModelPills";
@@ -30,7 +30,8 @@ import { SteadyLabel } from "../ui/SteadyLabel";
 import { ChatAppsModal } from "./modals/ChatAppsModal";
 import { PhoneSettingsPage } from "./PhoneSettingsPage";
 import { buttonCls } from "./rows";
-import { stateLine, useChatApps } from "./use-chat-apps";
+import { useChatApps } from "@/state/server-data/chat-apps";
+import { stateLine } from "./chat-app-state";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -108,7 +109,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
 
 export function ChannelsCard({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
-  const { apps, failed, load } = useChatApps(bot);
+  const { value, failed, askAgain } = useChatApps(bot.id);
   const [onPhone, setOnPhone] = useState<{ app: MessengerPlatform; open: boolean } | null>(null);
   const open = (app: MessengerPlatform) => {
     if (!phoneApp()) return dispatch(openBotSettings({ id: bot.id, row: "chatApps", chatApp: app }));
@@ -118,19 +119,19 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
   const closeOnPhone = () => setOnPhone((shown) => shown && { ...shown, open: false });
   const actions = [t("placeSetup.connect"), t("connectApps.manageApp"), t("common.tryAgain")];
   return (
-    <Card label={t("botPanel.section.channels")} anchor="channels">
+    <Card label={t("botPanel.section.channels")} anchor="channels" action={value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>}>
       {MESSENGER_PLATFORMS.map((platform) => {
         const name = MESSENGER_LABELS[platform];
         const logo = appLogo(platform);
-        const app = apps?.find((one) => one.platform === platform);
+        const app = value?.platforms.find((one) => one.platform === platform);
         const unread = !app && failed;
         const action = unread ? t("common.tryAgain") : t(!app || app.state === "not_connected" ? "placeSetup.connect" : "connectApps.manageApp");
         return (
           <div key={platform} data-panel-row={platform} className={cn(rowCls, "gap-2.5")}>
             <ServiceTile size={28} card={{ label: name, image: logo?.src, padded: logo?.padded }} />
-            <RowText title={name} hint={<span className={cn((unread || app?.state === "error") && "text-danger")}>{(app && stateLine(app)) || unread || "\u00a0"}</span>} />
+            <RowText title={name} hint={<span className={cn((unread || app?.state === "error") && "text-danger")}>{(app && stateLine(app)) || (unread && t("chatApps.loadFailed")) || "\u00a0"}</span>} />
             <button type="button" data-panel-action={platform} aria-label={`${action}: ${name}`} disabled={!app && !unread} className={cn(buttonCls, "min-w-20 px-3 disabled:invisible")}
-              onClick={() => (unread ? void load() : open(platform))}>
+              onClick={() => (unread ? void askAgain() : open(platform))}>
               <SteadyLabel words={actions}>{action}</SteadyLabel>
             </button>
           </div>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { AlertTriangle, ChevronRight } from "../../icons";
-import { buttonCls, rowCls } from "../bot-panel/rows";
+import { buttonCls, LabelAction, rowCls } from "../bot-panel/rows";
 import { Surface } from "../routines/RoutineRows";
 import type { CheckInLook, CheckInView } from "../../../../../packages/shared/check-in";
 import { lookCost, lookDetail, lookWhen, outcomeLine } from "./look-lines";
@@ -14,21 +14,22 @@ const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary");
 const pressRowCls = "w-full cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const TONE: Record<CheckInLook["outcome"]["kind"], string> = { told: "text-ink", quiet: "text-ink-secondary", failed: "text-ink-secondary", paused: "text-ink-secondary", skipped: "text-ink-tertiary" };
 
-export function RecentLooks({ view, failed, readAgain }: { view: CheckInView | null; failed: boolean; readAgain: () => Promise<void> }) {
+export function RecentLooks({ view, failed, askAgain }: { view: CheckInView | null; failed: boolean; askAgain: () => Promise<void> }) {
   const [all, setAll] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [trying, setTrying] = useState(false);
   const looks = view?.looks ?? [];
   return (
     <section data-check-in-looks="" aria-labelledby="check-in-looks">
-      <Heading id="check-in-looks" end={looks.length > 0 && t("checkIn.recent.week", { amount: lookCost(view!.weekUsd) })}>{t("checkIn.recent")}</Heading>
+      <Heading id="check-in-looks" end={view && failed ? <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction> : looks.length > 0 && t("checkIn.recent.week", { amount: lookCost(view!.weekUsd) })}>{t("checkIn.recent")}</Heading>
       <Surface className="mt-0 [--row-min:40px]">
         {failed && !view && (
           <div role="alert" className={quietRowCls}>
             <span className="min-w-0 flex-1 text-warning">{t("checkIn.recent.unread")}</span>
-            <button type="button" className={buttonCls} disabled={trying} onClick={() => { setTrying(true); void readAgain().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</button>
+            <button type="button" className={buttonCls} disabled={trying} onClick={() => { setTrying(true); void askAgain().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</button>
           </div>
         )}
+        {!failed && !view && <div aria-busy="true" className={quietRowCls} />}
         {view && looks.length === 0 && <div className={quietRowCls}>{t("checkIn.recent.none")}</div>}
         {looks.length > 0 && (
           <ul className="contents">

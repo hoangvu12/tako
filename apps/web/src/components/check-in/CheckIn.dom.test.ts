@@ -7,6 +7,7 @@ import { noteConnectedAccounts } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
 import { emptyRightSide, frontTab } from "@/state/right-side";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
 import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView, ProactivePrefs } from "../../../../../packages/shared/check-in";
@@ -51,6 +52,7 @@ function App({ start }: { start: AppState }) {
 
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   writes = [];
   refusal = null;
   kept = view(OFF);
@@ -75,7 +77,8 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const settle = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 80); }));
+const reads = () => vi.mocked(fetch).mock.calls.filter(([path, init]) => String(path) === "/api/check-in" && !init?.method).length;
 const said = (one: Element) => one.getAttribute("aria-label") ?? one.textContent?.trim() ?? "";
 const named = (name: string) => {
   const one = [...document.querySelectorAll<HTMLElement>("button")].find((each) => said(each).startsWith(name));
@@ -345,5 +348,45 @@ describe("What to tell me about", () => {
     await checkInChanged();
     expect(quietHoursOn()).toBe(false);
     expect(fields()).toEqual(["Tell me about", "Never tell me about"]);
+  });
+});
+
+describe("opening the check-in again", () => {
+  const checkInChanged = async () => { await act(async () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "check-in" })); };
+  const told = (id: string, about: string) => look(id, { kind: "told", about, threadId: "tako-main", messageId: "m1" });
+
+  it("shows what it showed at once and asks nothing", async () => {
+    kept = view(ON, [told("a", "the deck is due")]);
+    await openPage();
+    const before = reads();
+    act(() => root.unmount());
+    await openPage();
+    expect(text()).toContain("Told you: the deck is due");
+    expect(reads()).toBe(before);
+  });
+
+  it("asks once more after a change while it was closed", async () => {
+    kept = view(ON, [told("a", "the deck is due")]);
+    await openPage();
+    const before = reads();
+    act(() => root.unmount());
+    kept = view(ON, [told("b", "your flight is delayed")]);
+    await checkInChanged();
+    await openPage();
+    expect(text()).toContain("Told you: your flight is delayed");
+    expect(reads()).toBe(before + 1);
+  });
+
+  it("keeps the looks when a refresh fails, says so, and Try again clears that", async () => {
+    kept = view(ON, [told("a", "the deck is due")]);
+    await openPage();
+    const answers = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    await checkInChanged();
+    await settle();
+    expect(text()).toContain("Told you: the deck is due");
+    vi.stubGlobal("fetch", answers);
+    await press("Couldn't refresh. Try again");
+    expect(text()).not.toContain("Couldn't refresh");
   });
 });

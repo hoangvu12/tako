@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { setLocale, t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type AppState, type Bot } from "@/state/store";
 import { SearchSheet } from "@/mobile/sheets/SearchSheet";
 import { CommandPalette, openCommandPalette } from "./CommandPalette";
@@ -32,6 +33,7 @@ let answers: Record<string, unknown>;
 let asked: string[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   answers = {
     "GET /api/devices": { devices: [] },
     "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } },

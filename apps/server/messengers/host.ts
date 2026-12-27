@@ -9,6 +9,7 @@ import { MESSENGER_TOOL_PATH } from "../drivers/agents-messenger-tool.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
+import { listChanged } from "../list-changes.ts";
 import type { SavedSecretsKey } from "../saved-secrets.ts";
 import { createMessengerBridge, lastWroteFrom, type MessengerBridgeDeps, type MessengerTransport } from "./bridge.ts";
 import { createDiscordApi, createDiscordGateway, createDiscordTransport, deferDiscordChoice, readDiscordInteraction, readDiscordReaction, discordInviteUrl, discordMe, DiscordError, DISCORD_TOKEN, readDiscordMessage, type DiscordApi } from "./discord.ts";
@@ -114,7 +115,11 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     },
   });
 
-  const setRuntime = (botId: string, platform: MessengerPlatform, value: Runtime) => runtime.set(runKey(botId, platform), value);
+  const setRuntime = (botId: string, platform: MessengerPlatform, value: Runtime) => {
+    const key = runKey(botId, platform), before = runtime.get(key);
+    runtime.set(key, value);
+    if (before?.state !== value.state || before.error !== value.error) listChanged("chat-apps");
+  };
 
   async function telegramUpdate(botId: string, update: Record<string, unknown>): Promise<void> {
     const one = link(botId, "telegram");

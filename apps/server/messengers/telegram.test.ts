@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
+import { onListChanged } from "../list-changes.ts";
 import { HeldSecrets, LoginStore } from "../login-store.ts";
 import { addHeldSecretScrubber } from "../redact.ts";
 import { chatAppRig, until } from "../testing/chat-app-rig.ts";
@@ -62,6 +63,16 @@ const replyToBot = { message_id: 90, text: "Looking them up.", from: { id: 70000
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("connecting a Telegram bot", () => {
+  it("tells open pages each time the connection's state changes", async () => {
+    let state = () => "";
+    const told: string[] = [];
+    onListChanged((list) => { if (list === "chat-apps") told.push(state()); });
+    cleanups.push(() => onListChanged(() => {}));
+    const f = await connected();
+    state = () => f.status("telegram").state;
+    await until(() => told.includes("online"));
+  });
+
   it("tells the bot nobody claimed it once too many wrong codes used up its code", async () => {
     const f = await connected();
     for (let i = 0; i < 20; i++) f.fake.message({ from: STRANGER, text: "/start wrongcode" });

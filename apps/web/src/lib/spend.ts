@@ -9,7 +9,6 @@ import { deviceHourCycle } from "@/lib/format-time";
 
 export type { AllowanceReport, BatteryReport, BatteryRow, DailyUsageReport, DailyUsageSeries, RoutineForecast } from "../../../../packages/shared/spend";
 
-export const fetchForecast = (routineId: string): Promise<RoutineForecast> => api(`/api/routines/${encodeURIComponent(routineId)}/forecast`);
 export const saveCap = (input: SpendCapInput): Promise<unknown> => api("/api/usage/caps", { method: "PUT", body: JSON.stringify(input) });
 export const setSaver = (on: boolean): Promise<AllowanceReport> => api("/api/usage/allowance/saver", { method: "POST", body: JSON.stringify({ on }) });
 

@@ -7,6 +7,7 @@ import { useOwnConfigSaver } from "@/lib/config-saver";
 import { setLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "@/state/store";
 import { configSecrets, sealKeySigningInput, type CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { CREDENTIAL_TARGETS, credentialSaveRequest, type CredentialTargetId } from "../../../../packages/shared/credential-request";
@@ -51,6 +52,7 @@ let asked: string[];
 let dispatched: Action[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   answers = { "GET /api/auth/session": { kind: "loopback" }, "GET /api/devices": { devices: [] }, "GET /api/instances": { instances: [] },
     "GET /api/routines/r1/forecast": { runsPerWeek: 7, perRunUsd: null, weekUsd: null, shareOfWeek: null, warnings: [], spentUsd: 0, usage: { week: { runs: 0, usd: 0, tokens: 0 }, month: { runs: 0, usd: 0, tokens: 0 } } } };
   asked = [];

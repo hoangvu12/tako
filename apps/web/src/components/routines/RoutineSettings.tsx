@@ -10,8 +10,8 @@ import { lowerFirst, upperFirst } from "@/lib/lower-first";
 import { clockText, probeLine } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routines";
-import { saveCap, type RoutineForecast } from "@/lib/spend";
 import { phoneApp } from "@/lib/store-app";
+import { useRoutineCost, useWeeklyCap } from "@/state/server-data/routine-cost";
 import type { Bot } from "@/state/store";
 import { appsInCode } from "../../../../../packages/shared/routines";
 import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
@@ -37,14 +37,11 @@ type Schedule = Routine["schedule"];
 type IntervalSchedule = Extract<Schedule, { type: "interval" }>;
 const hasClockTime = ({ preset }: WhenDraft) => preset !== "hourly" && preset !== "keep";
 
-export interface ForecastState { value: RoutineForecast | null; failed: boolean; reload: () => void }
-
-export function RoutineSettings({ bot, shown: { automation, routine }, saves, actions, forecast }: {
+export function RoutineSettings({ bot, shown: { automation, routine }, saves, actions }: {
   bot: Bot;
   shown: ShownRoutine & { routine: Routine };
   saves: RowSaves;
   actions: ReturnType<typeof useAutomationActions>;
-  forecast: ForecastState;
 }) {
   const [draft, setDraft] = useState<WhenDraft | null>(null);
   const event = draft ? undefined : routine.probe?.event;
@@ -85,7 +82,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
       {event && routine.probe?.code && <AppScript routine={routine} code={routine.probe.code} saves={saves} />}
       {!event && !onlyOnce && <ChecksFirst routine={routine} saves={saves} />}
       <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
-        <More bot={bot} routine={routine} saves={saves} forecast={forecast} when={when} />
+        <More bot={bot} routine={routine} saves={saves} when={when} />
         <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
           <button type="button" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)} className={pillCls}>
             <AddressLabel copied={actions.copied !== null} has={automation.addressId !== undefined} />
@@ -208,13 +205,15 @@ function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
   return <>{first}{second}<span className="@max-[420px]:hidden">{others}</span></>;
 }
 
-function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Routine; saves: RowSaves; forecast: ForecastState; when: WhenDraft }) {
+function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves: RowSaves; when: WhenDraft }) {
+  const cost = useRoutineCost(routine.id), cap = useWeeklyCap(routine.id);
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;
     if (usd !== null && !(Number.isFinite(usd) && usd > 0)) return saves.fail("cap", t("usage.cap.invalid"));
-    void saves.run("cap", () => saveCap({ kind: "routine", id: routine.id, usd })).then((saved) => { if (saved) forecast.reload(); });
+    saves.fail("cap", undefined);
+    void cap.save(usd);
   };
   return (
     <>
@@ -224,10 +223,10 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
         </>
       )}
-      <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={saves.errors.cap}>
+      <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={saves.errors.cap ?? cap.error}>
         <span aria-hidden="true">$</span>
-        <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!forecast.value && !forecast.failed} placeholder={t("usage.cap.none")}
-          value={forecast.value?.capUsd ? String(forecast.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
+        <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!cost.value && !cost.failed} placeholder={t("usage.cap.none")}
+          value={cost.value?.capUsd ? String(cost.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
       </Row>
       {mayStartLate(routine, when.preset === "once") && (
         <Row name="late" label={t("routines.catchUp.label")} hint={t("routines.catchUp.hint")} error={saves.errors.late}>

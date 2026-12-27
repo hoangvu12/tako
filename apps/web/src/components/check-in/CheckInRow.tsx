@@ -2,10 +2,10 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
 import { phoneApp } from "@/lib/store-app";
+import { useCheckIn, useCheckInChange } from "@/state/server-data/check-in";
 import { useStore, type Bot } from "@/state/store";
 import { BotSwitch, Card, rowCls, RowText } from "../bot-panel/rows";
 import { OffWhileOffline } from "../OfflineDevice";
-import { useCheckIn, useCheckInChange } from "./use-check-in";
 
 export function CheckInRow({ bot }: { bot: Bot }) {
   const mainBot = useMainBot();
@@ -15,7 +15,7 @@ export function CheckInRow({ bot }: { bot: Bot }) {
 function MainBotRow({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const { status } = useCheckIn();
-  const { busy, error, change } = useCheckInChange();
+  const { error, change } = useCheckInChange();
   const paused = !status.enabled && status.pausedAt !== undefined;
   const hint = error ?? (paused ? t("checkIn.paused") : t(`checkIn.row.${status.enabled ? "on" : "off"}.${status.looksPerDay}`));
   return (
@@ -30,7 +30,7 @@ function MainBotRow({ bot }: { bot: Bot }) {
           <RowText title={t("checkIn.title")} hint={<span role={error ? "alert" : undefined} className={cn("block truncate", error ? "text-danger" : paused && "text-warning")}>{hint}</span>} />
         </button>
         <OffWhileOffline>
-          <BotSwitch color={bot.color} checked={status.enabled} disabled={busy} aria-label={t("checkIn.title")} onClick={() => change({ enabled: !status.enabled })} className="relative z-[1]" />
+          <BotSwitch color={bot.color} checked={status.enabled} aria-label={t("checkIn.title")} onClick={() => change({ enabled: !status.enabled })} className="relative z-[1]" />
         </OffWhileOffline>
       </div>
     </Card>

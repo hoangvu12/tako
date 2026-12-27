@@ -5,10 +5,11 @@ import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { isRoutineProblemRun, type RoutineRun } from "@/lib/routines";
-import { fetchForecast, forecastWarning, lessOften, pauseLine, useLoadedState } from "@/lib/spend";
+import { forecastWarning, lessOften, pauseLine } from "@/lib/spend";
 import { formatTokens } from "@/lib/usage";
 import { formatCost } from "@/lib/usage-trace";
 import { recentDeliveries } from "@/lib/webhooks";
+import { useRoutineCost } from "@/state/server-data/routine-cost";
 import { useStore, type Bot } from "@/state/store";
 import type { UsagePeriod } from "../../../../../packages/shared/spend";
 import { AlertTriangle, Copy, FlaskConical, Trash2 } from "../../icons";
@@ -59,9 +60,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
   const { dispatch } = useStore();
   const { automation, routine, webhook } = shown;
   const saves = useRowSaves();
-  const [reloads, setReloads] = useState(0);
-  const { value, failed } = useLoadedState(() => (routine ? fetchForecast(routine.id) : Promise.resolve(null)), `${routine?.id}:${routine?.updatedAt}:${reloads}:${automation.runs[0]?.status}`);
-  const forecast = { value, failed, reload: () => setReloads((count) => count + 1) };
+  const { value } = useRoutineCost(routine?.id);
 
   useEffect(() => {
     for (const run of automation.runs) if (isRoutineProblemRun(run) && !run.seenAt) dispatch({ type: "markRoutineRunSeen", runId: run.id });
@@ -84,7 +83,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
         slower={slower && <button type="button" data-routine-action="less-often" onClick={() => void saves.routine("slower", automation.id, { schedule: slower })} className={pillCls}>{t("routines.lessOften")}</button>}
         slowerError={saves.errors.slower} />
       <Words draft={draft} error={saves.errors.words} onSave={saveWords} onCancel={() => { saves.fail("words", undefined); draft.drop(); }} />
-      {routine && <RoutineSettings bot={bot} shown={{ automation, routine }} saves={saves} actions={actions} forecast={forecast} />}
+      {routine && <RoutineSettings bot={bot} shown={{ automation, routine }} saves={saves} actions={actions} />}
       {webhook && <WebhookSettings bot={bot} webhook={webhook} saves={saves} actions={actions} onMoved={onMoved} />}
       <Runs runs={automation.runs} usage={value?.usage} />
       {webhook && <Deliveries webhookId={webhook.id} />}

@@ -1,18 +1,18 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
+import { useChatApps, useChatAppSaves, useConnectChatApp } from "@/state/server-data/chat-apps";
 import type { Bot } from "@/state/store";
-import { MESSENGER_LABELS, type MessengerPlatform, type MessengerStatus } from "../../../../../../packages/shared/messengers";
+import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform, type MessengerStatus } from "../../../../../../packages/shared/messengers";
 import { useAskOnBotDevice } from "../../AskConfirm";
-import { Card, CopyRow, fieldRowCls, FormDialog, FormField, ItemRow, NavRow, NoteRow, pillCls, SheetPane, useSubPage } from "../../ListRows";
+import { Card, CopyRow, fieldRowCls, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, pillCls, SheetPane, useSubPage } from "../../ListRows";
 import { textFieldCls } from "../../ui/GrokDialog";
 import { SteadyLabel } from "../../ui/SteadyLabel";
-import { stateLine, useChatApps, type ChatAppChange } from "../use-chat-apps";
-
-const READ_EVERY_MS = 2_500;
+import { stateLine } from "../chat-app-state";
 
 const MAKE_A_BOT: Record<MessengerPlatform, string> = {
   telegram: "https://t.me/BotFather",
@@ -20,8 +20,7 @@ const MAKE_A_BOT: Record<MessengerPlatform, string> = {
 };
 const KEY_EXAMPLE: Record<MessengerPlatform, string> = { telegram: "123456789:AAF…", discord: "MTIzNDU2Nzg5…" };
 
-type Change = (what: ChatAppChange) => Promise<string | null>;
-interface AppProps { bot: Bot; app: MessengerStatus; change: Change }
+interface AppProps { bot: Bot; app: MessengerStatus; notRefreshed: ReactNode }
 
 export function ChatAppsModal({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   return (
@@ -33,18 +32,19 @@ export function ChatAppsModal({ bot, only }: { bot: Bot; only?: MessengerPlatfor
 
 function ChatApps({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   const { at, open } = useSubPage();
-  const { apps, failed, load, change } = useChatApps(bot, READ_EVERY_MS);
-  const opened = apps?.find((app) => app.platform === (only ?? at));
-  if (opened) return <ChatApp key={opened.platform} bot={bot} app={opened} change={(what) => change(opened.platform, what)} />;
+  const { value, failed, askAgain } = useChatApps(bot.id);
+  const wanted = only ?? at;
+  const opened = value?.platforms.find((app) => app.platform === wanted);
+  const notRefreshed = value && failed && <LabelAction onClick={() => void askAgain()}>{t("common.notRefreshed")}</LabelAction>;
+  if (opened) return <ChatApp key={opened.platform} bot={bot} app={opened} notRefreshed={notRefreshed} />;
+  const notLoaded = !value && failed;
   return (
-    <Card data-sheet-group="chat-apps" footnote={t("chatApps.about", { name: bot.name })}>
-      {apps?.map((app) => (
-        <NavRow key={app.platform} data-sheet-row={app.platform} title={MESSENGER_LABELS[app.platform]} value={stateLine(app)}
-          onClick={() => open(app.platform, MESSENGER_LABELS[app.platform])} />
-      ))}
-      {!apps && (failed
-        ? <><NoteRow tone="danger">{failed}</NoteRow><NavRow drill={false} title={t("common.tryAgain")} onClick={() => void load()} /></>
-        : <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow>)}
+    <Card data-sheet-group="chat-apps" footnote={notRefreshed || t("chatApps.about", { name: bot.name })}>
+      {notLoaded && <><NoteRow tone="danger">{t("chatApps.loadFailed")}</NoteRow><NavRow drill={false} title={t("common.tryAgain")} onClick={() => void askAgain()} /></>}
+      {!notLoaded && (wanted ? <NoteRow>{t("botPanel.ui.commonChecking")}</NoteRow> : MESSENGER_PLATFORMS.map((platform) => {
+        const app = value?.platforms.find((one) => one.platform === platform);
+        return <NavRow key={platform} data-sheet-row={platform} title={MESSENGER_LABELS[platform]} value={app && stateLine(app)} disabled={!app} onClick={() => open(platform, MESSENGER_LABELS[platform])} />;
+      }))}
     </Card>
   );
 }
@@ -56,13 +56,13 @@ function ChatApp(props: AppProps) {
   return <ToConnect {...props} />;
 }
 
-function ToConnect({ app, change }: AppProps) {
+function ToConnect({ bot, app, notRefreshed }: AppProps) {
   const [key, setKey] = useState("");
-  const { busy, error, run } = useChange(change);
+  const { busy, error, connect } = useConnect(bot, app.platform);
   const telegram = app.platform === "telegram";
   return (
     <>
-      <Card label={t("chatApps.makeBot", { app: MESSENGER_LABELS[app.platform] })} data-sheet-group="make-bot">
+      <Card label={t("chatApps.makeBot", { app: MESSENGER_LABELS[app.platform] })} action={notRefreshed} data-sheet-group="make-bot">
         <NavRow external title={t(telegram ? "chatApps.telegram.open" : "chatApps.discord.open")} hint={t(telegram ? "chatApps.telegram.openHint" : "chatApps.discord.openHint")}
           onClick={() => void openExternalLink(MAKE_A_BOT[app.platform])} />
         {telegram
@@ -70,7 +70,7 @@ function ToConnect({ app, change }: AppProps) {
           : <ItemRow title={t("chatApps.discord.reset")} hint={t("chatApps.discord.resetHint")} />}
       </Card>
       <Card label={t(telegram ? "chatApps.telegram.paste" : "chatApps.discord.paste")} data-sheet-group="key" footnote={t(telegram ? "chatApps.telegram.keyHint" : "chatApps.discord.keyHint")}>
-        <form className={cn(fieldRowCls, "flex-row items-center")} onSubmit={(event) => { event.preventDefault(); if (key.trim() && !busy) void run({ connect: key }); }}>
+        <form className={cn(fieldRowCls, "flex-row items-center")} onSubmit={(event) => { event.preventDefault(); if (key.trim() && !busy) void connect(key); }}>
           <KeyField app={app.platform} value={key} onChange={setKey} />
           <button type="submit" className="ui-button shrink-0" disabled={busy || !key.trim()}>
             <SteadyLabel words={[t("placeSetup.connect"), t("placeSetup.connecting")]}>{t(busy ? "placeSetup.connecting" : "placeSetup.connect")}</SteadyLabel>
@@ -82,23 +82,23 @@ function ToConnect({ app, change }: AppProps) {
   );
 }
 
-function ToClaim({ bot, app, change }: AppProps) {
+function ToClaim({ bot, app, notRefreshed }: AppProps) {
   const { handle = "", openUrl, pairUrl, pairCode = "" } = app;
   return (
     <>
-      <Card label={t("chatApps.claim")} data-sheet-group="claim" footnote={t("chatApps.claimHint")}>
+      <Card label={t("chatApps.claim")} action={notRefreshed} data-sheet-group="claim" footnote={t("chatApps.claimHint")}>
         {pairUrl
           ? <NavRow external title={t("chatApps.telegram.start", { handle })} hint={t("chatApps.telegram.startHint")} onClick={() => void openExternalLink(pairUrl)} />
           : openUrl && <NavRow external title={t("chatApps.discord.add", { handle })} hint={t("chatApps.discord.addHint")} onClick={() => void openExternalLink(openUrl)} />}
         <CopyRow title={t(pairUrl ? "chatApps.telegram.code" : "chatApps.discord.code", { handle })} text={pairCode} />
         {app.error ? <NoteRow tone="danger">{app.error}</NoteRow> : <NoteRow>{t("chatApps.waitingForYou")}</NoteRow>}
       </Card>
-      <Rare bot={bot} app={app} change={change} />
+      <Rare bot={bot} app={app} />
     </>
   );
 }
 
-function Connected({ bot, app, change }: AppProps) {
+function Connected({ bot, app, notRefreshed }: AppProps) {
   const { openUrl } = app;
   return (
     <>
@@ -108,81 +108,87 @@ function Connected({ bot, app, change }: AppProps) {
         {openUrl && <NavRow external title={t(app.platform === "telegram" ? "chatApps.telegram.openChat" : "chatApps.discord.addServer")} onClick={() => void openExternalLink(openUrl)} />}
         {app.error && <NoteRow tone="danger">{app.error}</NoteRow>}
       </Card>
-      <Groups key={app.handle} bot={bot} app={app} change={change} />
-      <Rare bot={bot} app={app} change={change} />
+      <Groups key={app.handle} bot={bot} app={app} notRefreshed={notRefreshed} />
+      <Rare bot={bot} app={app} />
     </>
   );
 }
 
 const groupsOf = (app: MessengerStatus) => [...app.waiting, ...app.groups].map(({ id, name }) => ({ id, name: name ?? id }));
 
-function Groups({ bot, app, change }: AppProps) {
+function Groups({ bot, app, notRefreshed }: AppProps) {
   const [listed, setListed] = useState(() => groupsOf(app));
-  const { busy, error, run } = useChange(change);
+  const saves = useChatAppSaves(bot.id, app.platform);
   const added = groupsOf(app).filter((group) => !listed.some((one) => one.id === group.id));
   if (added.length > 0) setListed([...listed, ...added]);
   const telegram = app.platform === "telegram";
   const labels = [t("chatApps.letIn"), t("chatApps.remove"), t("chatApps.removed")];
   return (
-    <Card label={t(telegram ? "chatApps.groups" : "chatApps.channels")} data-sheet-group="groups" footnote={t("chatApps.groupsHint", { name: bot.name })}>
+    <Card label={t(telegram ? "chatApps.groups" : "chatApps.channels")} action={notRefreshed} data-sheet-group="groups" footnote={t("chatApps.groupsHint", { name: bot.name })}>
       {listed.length === 0 && <NoteRow>{t(telegram ? "chatApps.telegram.noGroups" : "chatApps.discord.noGroups", { handle: app.handle ?? bot.name })}</NoteRow>}
       {listed.map(({ id, name }) => {
         const inside = app.groups.some((one) => one.id === id), waiting = !inside && app.waiting.some((one) => one.id === id);
         const label = inside ? t("chatApps.remove") : waiting ? t("chatApps.letIn") : t("chatApps.removed");
+        const failed = saves.failed(id);
         return (
-          <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} value={waiting ? t("chatApps.waiting") : undefined}>
-            <button type="button" className={pillCls} aria-label={`${label}: ${name}`} disabled={busy || !(inside || waiting)}
-              onClick={() => void run(inside ? { remove: id } : { letIn: id })}><SteadyLabel words={labels}>{label}</SteadyLabel></button>
+          <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} hint={failed && <span role="alert" className="text-danger">{failed}</span>} value={waiting ? t("chatApps.waiting") : undefined}>
+            <button type="button" className={pillCls} aria-label={`${label}: ${name}`} disabled={saves.busy(id) || !(inside || waiting)}
+              onClick={() => void (inside ? saves.removeGroup(id) : saves.letIn(id))}><SteadyLabel words={labels}>{label}</SteadyLabel></button>
           </ItemRow>
         );
       })}
-      {error && <NoteRow tone="danger">{error}</NoteRow>}
     </Card>
   );
 }
 
-function Rare({ bot, app, change }: AppProps) {
+function Rare({ bot, app }: Pick<AppProps, "bot" | "app">) {
   const ask = useAskOnBotDevice();
   const [typing, setTyping] = useState(false);
-  const { busy, error, run } = useChange(change);
+  const saves = useChatAppSaves(bot.id, app.platform);
+  const busy = saves.busy(), error = saves.failed();
   const label = MESSENGER_LABELS[app.platform];
   const disconnect = async () => {
     const yes = await ask({ title: t("chatApps.disconnectAsk", { app: label }), body: t("chatApps.disconnectBody", { name: bot.name, app: label }), confirmLabel: t("chatApps.disconnectYes", { app: label }), tone: "danger" });
-    if (yes) await run("disconnect");
+    if (yes) await saves.disconnect();
   };
   return (
     <Card data-sheet-group="rare">
       <NavRow drill={false} data-sheet-row="new-key" title={t("chatApps.newKey")} disabled={busy} onClick={() => setTyping(true)} />
-      <NavRow drill={false} data-sheet-row="disconnect" title={t("chatApps.disconnect")} disabled={busy} onClick={() => void disconnect()} />
-      {error && <NoteRow tone="danger">{error}</NoteRow>}
-      <AnimatePresence>{typing && <NewKeyDialog key="new-key" app={app.platform} change={change} onClose={() => setTyping(false)} />}</AnimatePresence>
+      <NavRow drill={false} data-sheet-row="disconnect" title={t("chatApps.disconnect")} hint={error && <span role="alert" className="text-danger">{error}</span>} disabled={busy} onClick={() => void disconnect()} />
+      <AnimatePresence>{typing && <NewKeyDialog key="new-key" bot={bot} app={app.platform} onClose={() => setTyping(false)} />}</AnimatePresence>
     </Card>
   );
 }
 
-function NewKeyDialog({ app, change, onClose }: { app: MessengerPlatform; change: Change; onClose: () => void }) {
+function NewKeyDialog({ bot, app, onClose }: { bot: Bot; app: MessengerPlatform; onClose: () => void }) {
   const [key, setKey] = useState("");
-  const { busy, error, run } = useChange(change);
+  const { busy, error, connect } = useConnect(bot, app);
   return (
     <FormDialog title={t("chatApps.newKey")} saveLabel={t("placeSetup.connect")} canSave={Boolean(key.trim())} busy={busy} error={error} onClose={onClose}
-      onSave={async () => { if (await run({ connect: key }) === null) onClose(); }}>
+      onSave={async () => { if (await connect(key)) onClose(); }}>
       <FormField label={t("chatApps.key")}><KeyField data-autofocus app={app} value={key} onChange={setKey} /></FormField>
     </FormDialog>
   );
 }
 
-function useChange(change: Change) {
+function useConnect(bot: Bot, app: MessengerPlatform) {
+  const connectWith = useConnectChatApp(bot.id, app);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run: Change = async (what) => {
+  const connect = async (key: string): Promise<boolean> => {
     setBusy(true);
     setError(null);
-    const failed = await change(what);
-    setError(failed);
-    setBusy(false);
-    return failed;
+    try {
+      await connectWith(key);
+      return true;
+    } catch (cause) {
+      setError(friendlyError(cause, t("chatApps.changeFailed")));
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
-  return { busy, error, run };
+  return { busy, error, connect };
 }
 
 function KeyField({ app, value, onChange, ...rest }: { app: MessengerPlatform; value: string; onChange: (value: string) => void; "data-autofocus"?: boolean }) {

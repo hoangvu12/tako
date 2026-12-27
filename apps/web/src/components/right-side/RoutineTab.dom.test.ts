@@ -4,10 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { loadLocale, setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import type { WebhookTrigger } from "@/lib/webhooks";
 import { emptyRightSide, frontTab, openTabs } from "@/state/right-side";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
+import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import { BotRoutines } from "../routines/BotRoutines";
 import { RoutineTab } from "./RoutineTab";
 
@@ -45,6 +48,7 @@ function App({ start }: { start: AppState }) {
 
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   sent = [];
   writes = [];
   answers = {
@@ -293,5 +297,66 @@ describe("a routine's tab", () => {
     await act(async () => update({ type: "frontTab", id: "bot" }));
     await act(async () => update({ type: "openRoutine", routineId: "r1" }));
     expect(named("What to do").value).toBe(typed);
+  });
+
+  describe("what it costs", () => {
+    const spent = (usd: number) => ({ ...forecast, usage: { week: { runs: 1, usd, tokens: 1 }, month: { runs: 1, usd, tokens: 1 } } });
+    const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => String(path).endsWith("/forecast")).length;
+    const settled = () => act(() => new Promise<void>((done) => { setTimeout(done, 120); }));
+    const usageChanged = () => act(async () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "usage" }));
+    const leaveTab = () => act(async () => update({ type: "frontTab", id: "bot" }));
+    const openAgain = () => act(async () => update({ type: "openRoutine", routineId: "r1" }));
+    const ran = { routineRuns: [run("good", "completed", { output: "Three new emails." })] };
+
+    it("shows at once when the tab opens again, and is asked only once", async () => {
+      answers["GET /api/routines/r1/forecast"] = () => spent(0.75);
+      await open(ran);
+      await leaveTab();
+      await openAgain();
+      expect(text()).toContain("$0.75");
+      await settled();
+      expect(asked()).toBe(1);
+    });
+
+    it("is asked again after the bot used more while the tab was closed, with the old amount up meanwhile", async () => {
+      answers["GET /api/routines/r1/forecast"] = () => spent(0.75);
+      await open(ran);
+      await leaveTab();
+      answers["GET /api/routines/r1/forecast"] = () => spent(0.9);
+      await usageChanged();
+      await settled();
+      expect(asked()).toBe(1);
+      await openAgain();
+      await settled();
+      expect(text()).toContain("$0.90");
+      expect(asked()).toBe(2);
+    });
+
+    it("stays up when it can't be asked again", async () => {
+      answers["GET /api/routines/r1/forecast"] = () => spent(0.75);
+      await open(ran);
+      answers["GET /api/routines/r1/forecast"] = refuse("not now");
+      await usageChanged();
+      await settled();
+      expect(asked()).toBe(2);
+      expect(text()).toContain("$0.75");
+    });
+
+    it("keeps a new weekly cap in its field, and puts the old one back with the reason when it is refused", async () => {
+      let capUsd = 5;
+      answers["GET /api/routines/r1/forecast"] = () => ({ ...forecast, capUsd });
+      answers["PUT /api/usage/caps"] = ({ usd }) => { capUsd = usd as number; return {}; };
+      await open();
+      await press("MoreAI, weekly cap, late start, address");
+      const cap = () => document.querySelector<HTMLInputElement>("[data-routine-row=cap] input")!;
+      const typeCap = async (value: string) => { await type(said(cap()), value); await leave(); await settled(); };
+      await typeCap("8");
+      expect(writes).toEqual([["PUT /api/usage/caps", { kind: "routine", id: "r1", usd: 8 }]]);
+      expect(cap().value).toBe("8");
+      answers["PUT /api/usage/caps"] = refuse("Caps can't be changed here");
+      await typeCap("9");
+      expect(cap().value).toBe("8");
+      expect(alerts()).toEqual(["Caps can't be changed here"]);
+    });
   });
 });
