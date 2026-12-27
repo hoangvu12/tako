@@ -11,7 +11,7 @@ const nameOf = (audio: HTMLAudioElement) => /call-(\w+)\.mp3/.exec(audio.src)?.[
 
 let started: Array<string | undefined>;
 let speakers: HTMLAudioElement[];
-let start: () => Response;
+let start: () => Response | Promise<Response>;
 let microphone: { connect(): void; disconnect(): void; onaudioprocess: ((event: unknown) => void) | null };
 let lines: Line[];
 let hungUp: unknown[];
@@ -175,4 +175,14 @@ it("hangs up a call that waits for Try again when its page is closed or reloaded
   expect(hungUp).toEqual([]);
   window.dispatchEvent(new Event("pagehide"));
   expect(hungUp).toEqual([{ callId: "c1" }]);
+});
+
+it("starts the next call only once the server has let go of the one hung up while it rang", async () => {
+  let answerFirst!: (answer: Response) => void;
+  start = () => new Promise((resolve) => { answerFirst = resolve; });
+  openCall(ADA).hangUp();
+  const hungUpWhenAskedAgain = new Promise<unknown[]>((resolve) => { start = () => { resolve([...hungUp]); return answered(); }; });
+  openCall(ADA);
+  answerFirst(answered());
+  expect(await hungUpWhenAskedAgain).toEqual([{ callId: "c1" }]);
 });

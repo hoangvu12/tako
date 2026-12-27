@@ -81,6 +81,7 @@ const RING_FADES_FROM_ROOM_MS = 200;
 const QUIET = { person: 0, bot: 0 };
 
 let current: CallLink | null = null;
+let ringingOut: Promise<unknown> | null = null;
 const watchers = new Set<() => void>();
 const notify = () => { for (const watcher of watchers) watcher(); };
 
@@ -133,6 +134,7 @@ export function openCall(target: CallTarget): CallLink {
   let view: CallView = { ...target, phase: "connecting", muted: false, turns: [] };
   let sound: SoundPath | null = null;
   let started: CallStart | null = null;
+  let asking: Promise<unknown> | null = null;
   let attempt = 0;
   let heldAt = 0;
 
@@ -164,6 +166,7 @@ export function openCall(target: CallTarget): CallLink {
   const leave = () => {
     window.removeEventListener("online", backOnline);
     window.removeEventListener("pagehide", leftByThePage);
+    if (asking) ringingOut = asking;
     closeSound();
     if (view.phase !== "trouble") playEnded();
     endCall(target.botId);
@@ -180,12 +183,13 @@ export function openCall(target: CallTarget): CallLink {
     const host: CallHost = {
       target,
       start: async (offer) => {
-        const answer = await askToStart(target, view.callId, offer);
-        if (!("call" in answer)) return answer;
-        if (!live()) {
-          void endOnServer(answer.call.callId);
-          return answer;
-        }
+        if (ringingOut) await ringingOut;
+        ringingOut = null;
+        if (!live()) throw new CallFailed("ended");
+        const asked = askToStart(target, view.callId, offer);
+        asking = asked.then((answer) => (live() || !("call" in answer) ? undefined : endOnServer(answer.call.callId)), () => undefined);
+        const answer = await asked.finally(() => { if (live()) asking = null; });
+        if (!("call" in answer) || !live()) return answer;
         started = answer;
         if (answer.call.callId !== view.callId) {
           heldAt = 0;
