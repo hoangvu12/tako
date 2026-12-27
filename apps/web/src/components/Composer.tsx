@@ -71,7 +71,7 @@ import { ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { X } from "../icons";
 import { PhonePlus } from "./PhonePlus";
 import { useTypedYes } from "./use-typed-yes";
-import { usePillHeight, useSlideOnChange, useStackedField } from "./composer-wrap";
+import { useHintFits, usePillHeight, useSlideOnChange, useStackedField } from "./composer-wrap";
 import "@/styles/composer.css";
 import { ComposerReplyStrip, ComposerSelectionQuote } from "./ReplyQuote";
 import { SelectionAskPill } from "./SelectionAskPill";
@@ -783,6 +783,11 @@ export const Composer = memo(function Composer({
   };
   const goal = { on: effectiveChannelMode === "goal", onToggle: toggleGoal };
 
+  const hint = (shortHint: boolean) => composerPlaceholder({
+    approval: blocking || Boolean(asks.inChat), attaching: attachmentPending, attached: attachments.length > 0, listening: hearing, transcribing: take.phase === "finishing",
+    replying: Boolean(replyTo), busy, goal: channelMode === "goal", botName: bot?.name ?? "", invitation, setupHint: setupRequestPlaceholder(bot, threadId), question: pendingQuestion(bot?.messages), shortHint,
+  });
+  const longHintFits = useHintFits(inputRef, hint(false));
   return (
     <div className={cn("pointer-events-none relative px-5", simpleDock ? "pb-4" : "pb-3")}>
       {pickers.problem && <PickProblemCard pickers={pickers} />}{attachmentNotice && <AttachNoticeCard notice={attachmentNotice} onDismiss={() => setAttachmentNotice(null)} onPick={pickers.files} />}
@@ -939,12 +944,7 @@ export const Composer = memo(function Composer({
           disabled={locked}
           style={fieldHeightStyle(fieldHeight)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
-          placeholder={composerPlaceholder({
-            approval: blocking || Boolean(asks.inChat), attaching: attachmentPending, attached: attachments.length > 0, listening: hearing, transcribing: take.phase === "finishing",
-            replying: Boolean(replyTo), busy, goal: channelMode === "goal", botName: bot?.name ?? "", invitation,
-            setupHint: setupRequestPlaceholder(bot, threadId),
-            question: pendingQuestion(bot?.messages), narrow: phoneApp(),
-          })}
+          placeholder={hint(phoneApp() || !longHintFits)}
           aria-describedby={followUpHinted ? followUpHintId : undefined} aria-label={invitation ?? t("composer.placeholder.bot", { name: bot?.name ?? "" })}
             className={cn(
               // the hint stays on one line and trails off: a long name must not make the empty bar taller than the

@@ -9,7 +9,7 @@ describe("the composer's hint while a question waits", () => {
   });
 
   it("keeps to a hint that fits a phone's field", () => {
-    expect(composerPlaceholder({ ...base, narrow: true })).toBe("Type your answer");
+    expect(composerPlaceholder({ ...base, shortHint: true })).toBe("Type your answer");
   });
 });
 
@@ -17,7 +17,7 @@ describe("the composer's hint while an approval waits", () => {
   const approval = { ...base, question: false, approval: true };
   it("points at the approval in full where there is room, and in two words on a phone", () => {
     expect(composerPlaceholder(approval)).toBe("Answer the approval above");
-    expect(composerPlaceholder({ ...approval, narrow: true })).toBe("Answer above");
+    expect(composerPlaceholder({ ...approval, shortHint: true })).toBe("Answer above");
   });
 });
 
@@ -28,6 +28,6 @@ describe("the composer's hint with a file attached", () => {
   });
 
   it("keeps to the bot's name on a phone, where the longer hint is cut off", () => {
-    expect(composerPlaceholder({ ...attached, narrow: true })).toBe("Message Pip");
+    expect(composerPlaceholder({ ...attached, shortHint: true })).toBe("Message Pip");
   });
 });

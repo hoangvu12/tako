@@ -102,6 +102,34 @@ export function useStackedField(inputRef: RefObject<HTMLTextAreaElement | null>,
   return stacked;
 }
 
+function fitsOnOneLine(field: HTMLTextAreaElement, words: string): boolean {
+  if (!field.clientWidth) return true;
+  const style = getComputedStyle(field);
+  const ruler = document.createElement("span");
+  ruler.textContent = words;
+  Object.assign(ruler.style, { position: "absolute", visibility: "hidden", whiteSpace: "nowrap", font: style.font, letterSpacing: style.letterSpacing });
+  document.body.append(ruler);
+  const needed = ruler.getBoundingClientRect().width;
+  ruler.remove();
+  return needed <= field.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+}
+
+export function useHintFits(inputRef: RefObject<HTMLTextAreaElement | null>, hint: string): boolean {
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input || typeof ResizeObserver === "undefined") return;
+    let watching = true;
+    const measure = () => { if (watching) setFits(fitsOnOneLine(input, hint)); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(input);
+    void document.fonts?.ready.then(measure);
+    return () => { watching = false; observer.disconnect(); };
+  }, [inputRef, hint]);
+  return fits;
+}
+
 export function movesLess(): boolean {
   if (document.documentElement.dataset.reducedMotion === "true") return true;
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
