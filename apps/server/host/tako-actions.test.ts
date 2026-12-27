@@ -89,7 +89,8 @@ describe("tako_action when someone else's words lead the turn", () => {
   it.each([
     ["thread.delete-many", { id: "n1", threadIds: ["t2", "t3"] }, "Delete 2 of Nils's conversations"],
     ["thread.delete", { id: "n1", threadId: "t2" }, "Delete one of Nils's conversations"],
-  ])("names in the line of the card for %s whose conversations go", async (action, input, subject) => {
+    ["bot.delete", { id: "n1" }, "Delete the bot Nils"],
+  ])("names in the line of the card for %s what goes", async (action, input, subject) => {
     const ask = vi.fn(async (_request: Parameters<TakoActionsContext["ask"]>[0]) => "deny" as const);
     await run(action, input, { ask, nameOf: (kind, id) => (kind === "bot" && id === "n1" ? "Nils" : undefined) });
     expect(ask.mock.calls[0]![0].subject).toBe(subject);

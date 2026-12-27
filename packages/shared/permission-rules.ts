@@ -22,6 +22,7 @@ export interface CardRuleField {
   ruleSaved?: { rule: string; undone?: true; wasThere?: true };
   /** The Never ask rule this went out under, with no card. */
   underRule?: string;
+  notAskedBecause?: NotAskedBecause;
   /** In work the person didn't start: when the card stops waiting, as epoch milliseconds. */
   waitsUntil?: number;
 }
@@ -58,3 +59,5 @@ export function withRuleChanged(rules: PermissionRules, list: RuleList, from: st
   if (!sameRule(from, rule) && ruleIn(rules[list], rule)) return withoutRule(rules, list, from);
   return { ...rules, [list]: rules[list].map((one) => (sameRule(one, from) ? rule : one)) };
 }
+
+export type NotAskedBecause = "full-access" | "second-ai";

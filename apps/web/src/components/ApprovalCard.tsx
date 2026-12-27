@@ -3,7 +3,7 @@ import type { Bot, Message, OptionCardData } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPreview";
+import { SkillFiles } from "@/components/SkillRequestPreview";
 import { outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
 import { PurchaseRecord, ReviewRecord, showsReviewRecord } from "./ReviewCards";
@@ -290,17 +290,13 @@ export function ApprovalCard({
           allowedWords={card.routineRequest || card.skillRequest || card.profileRequest || card.modelRequest || titledCard(card) ? approvalCardOutcome(card) : undefined} />;
   }
   const isRoutineRequest = Boolean(card.routineRequest);
-  const isSkillRequest = Boolean(card.skillRequest);
   const isProfileRequest = Boolean(card.profileRequest);
   const titled = titledCard(card);
   const routineAction = card.routineRequest?.operation.action;
-  const skillAction = card.skillRequest?.action;
   const heldNote = tFromServer(card.heldCode, card.held);
   const outbound = outboundSummary(card);
   const displayTool = isRoutineRequest
     ? routineAction === "create" ? "schedule_routine" : "manage_routine"
-    : isSkillRequest
-      ? skillAction === "update" ? "update_skill" : "stage_skill"
     : isProfileRequest
       ? "update_profile"
     : card.tool;
@@ -313,7 +309,7 @@ export function ApprovalCard({
         })
     : undefined;
 
-  if (!isRoutineRequest && !isSkillRequest && !isProfileRequest && !titled && !card.modelRequest) {
+  if (!isRoutineRequest && !isProfileRequest && !titled && !card.modelRequest) {
     const ask = yourComputerAsk(card, bot?.name ?? t("approval.someone"));
     const appLine = !ask && !outbound ? appActionLine(card) : undefined;
     const header = appLine ?? askFirstLine(card, bot?.name ?? t("approval.someone")) ?? (ask ? ask.line : outbound ? outbound.headline
@@ -347,9 +343,7 @@ export function ApprovalCard({
         aria-label={
           isRoutineRequest
             ? t("approval.aria.routineDetails")
-            : isSkillRequest
-              ? t("approval.aria.skillDetails")
-              : isProfileRequest
+            : isProfileRequest
                 ? t("approval.aria.profileChange")
                 : t("approval.aria.details")
         }
@@ -357,8 +351,6 @@ export function ApprovalCard({
       >
         <RevealedText text={card.subtitle} />
       </pre>
-
-      {card.skillRequest && <SkillRequestPreview request={card.skillRequest} />}
 
       {heldNote && (
         <div className="mt-2 text-[13px] text-warning">
@@ -368,7 +360,7 @@ export function ApprovalCard({
 
       <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ink-secondary">
         <ShieldCheck size={14} className="text-accent" />
-        {isRoutineRequest || isSkillRequest || isProfileRequest || card.modelRequest || titled
+        {isRoutineRequest || isProfileRequest || card.modelRequest || titled
           ? t("approval.status.waitingConfirmation")
           : t("approval.status.waitingAnswer")}
       </div>

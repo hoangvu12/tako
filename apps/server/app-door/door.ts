@@ -15,17 +15,19 @@ import type { Attachment } from "../email/attachments.ts";
 import { draftDetour, reserveGmailDraft } from "../gmail-draft-policy.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
-import { QUEUED, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
+import { QUEUED, type EmailCardDetails, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import type { SendDecline } from "../../../packages/shared/declined-sends.ts";
 import type { Step, StepDecision } from "../permissions/decide.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange, RecordUnasked } from "./change-card.ts";
+import { appAction, thingNamed } from "./named-thing.ts";
 import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
 import type { ScriptRun } from "../script-run.ts";
 import { appCallRefusal, appEventRefusal, type AppBot, type AppRefusal } from "./rules.ts";
+import type { NotAskedBecause } from "../../../packages/shared/permission-rules.ts";
 
 export type DoorBot = AppBot & OutboundHoldBot;
 
@@ -124,6 +126,11 @@ function unsent(call: AppCall, { why, status }: Extract<AppRunResult, { ok: fals
   return turnedDown && (!mail || mail.certain) ? "failed" : "unknown";
 }
 
+function sayingWhichAccount(details: EmailCardDetails, several: boolean): EmailCardDetails {
+  if (!several) return details;
+  return details.savedDraft ? { ...details, savedDraft: { ...details.savedDraft, appHasSeveralAccounts: true } } : { ...details, reviewOverrides: { ...details.reviewOverrides, appHasSeveralAccounts: true } };
+}
+
 export function createAppDoor(deps: AppDoorDeps) {
   const { actions, accounts } = deps;
   const listingOf = (id: string): AppListing | undefined => actions.apps().find((app) => app.id === id);
@@ -202,17 +209,18 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
-  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; text?: string; waits?: true; asked?: true }> {
+  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ card?: string; underRule?: string; notAskedBecause?: NotAskedBecause; text?: string; waits?: true; asked?: true }> {
     const mode = deps.mode(turn.botId, turn.threadId);
     const step: Step = { kind: appActionKind(call), tool: call.slug, input: call.arguments ?? {}, app: app.label, target: call.app.label, ...(call.app.account ? { account: call.app.account } : {}) };
     const decide = () => deps.decideStep(bot, turn.threadId, step);
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(turn.script ? { holdForScriptEnd: (held) => { turn.script!.heldForTheEnd.push(held); } } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
-      return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : {};
+      return answer.approvedCardId ? { card: answer.approvedCardId, asked: true } : answer.underRule ? { underRule: answer.underRule } : answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {};
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
-    if (answeredByFence || !changesApp(call) || mode === "full") return {};
+    if (answeredByFence || !changesApp(call)) return {};
+    if (mode === "full") return { notAskedBecause: "full-access" };
     if (turn.script && call.app.effect === "delete" && mode !== "read-only") {
       turn.script.heldForTheEnd.push({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
@@ -224,7 +232,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     const ownRule = checked.outcome === "card" && checked.rule?.stoppedBy === "your-rule";
     const decided = alreadyAnswered && !ownRule ? undefined : checked;
     if (decided?.outcome === "refused") return { text: decided.text };
-    if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : {};
+    if (decided?.outcome === "go") return decided.underRule ? { underRule: decided.underRule } : decided.secondAiAllowed ? { notAskedBecause: "second-ai" } : {};
     const stopped = decided;
     let changeCard: string | undefined;
     const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, stopped, shown: (cardId) => { changeCard = cardId; }, ...(turn.script && repeats && !ownRule ? { script: turn.script.words } : {}) });
@@ -262,7 +270,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       const read = deps.files.read(bot.id, turn.threadId, filePaths(input));
       if (typeof read === "string") return { ok: false, text: read };
       log("auto-approved", bot.connectorTools ? `connectorTools.${app.id}` : bot.connectorScopes ? `scope:${app.id}` : "apps");
-      const { card: approvedCard, underRule, text, waits, asked } = await approval(turn, bot, app, call, read.attachments);
+      const { card: approvedCard, underRule, notAskedBecause, text, waits, asked } = await approval(turn, bot, app, call, read.attachments);
       if (text) return { ok: false, text, ...(waits ? { waits } : {}) };
       card = approvedCard;
       const result = await start(turn, call, read.files, () => {
@@ -274,7 +282,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
       if (result.ok) {
         const kind = appActionKind(call);
-        if (!asked && !turn.script && (kind === "app-send" || kind === "app-delete" || kind === "message")) deps.recordUnasked({ threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}) });
+        if (!asked && !turn.script && (kind === "app-send" || kind === "app-delete" || kind === "message")) await deps.recordUnasked({ botId: bot.id, threadId: turn.threadId, call, app, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) });
         return { ok: true, call, output: result.output, files: result.files };
       }
       return result.reconnect ? signedOut(app, account) : failed(app, call, result);

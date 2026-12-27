@@ -58,7 +58,7 @@ export function PermissionCardPanel({ pending, name, pager, actions }: { pending
         {command && <AskDetail text={command} mono label={t("approval.aria.reviewDetails")} />}
         {why && (
           <p data-permission-why="" className="mt-2.5 flex items-start gap-2 text-[14px] leading-5 text-ink">
-            <TriangleAlert size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
+            <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
             <span dir="auto" className="min-w-0 break-words">{why}</span>
           </p>
         )}

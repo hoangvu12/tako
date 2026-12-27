@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { request } from "node:http";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
@@ -47,7 +48,7 @@ const now = async () => {
   const { talkingStyle } = await api<{ talkingStyle?: string }>("GET", "/api/config");
   return { composio, replyStyle, soul, talkingStyle };
 };
-const mode = (mode: "full" | "supervised") => api("PATCH", "/api/config", { permissions: { mode } });
+const mode = (mode: "full" | "supervised" | "auto") => api("PATCH", "/api/config", { permissions: { mode } });
 const appsOff = () => ({ action: "bot.set-composio", input: { id: bot.id, composio: false } });
 const personWritesAgain = () => api("POST", `/api/bots/${bot.id}/messages`, { text: "Try that again.", threadId: bot.threadId });
 
@@ -309,6 +310,42 @@ it("leaves a card with Undo for a theme it changed without asking", async () => 
   await undo(card);
   const { prefs } = await api<{ prefs: Record<string, { value: string | null }> }>("GET", "/api/settings-sync/ui");
   expect(prefs["tako-skin"]?.value ?? null).toBeNull();
+}, 60_000);
+
+it("adds a rule on the person's yes, from their page, or at Full access without a card, and never for a caller with no page behind it", async () => {
+  const rules = async () => (await api<{ permissions?: { rules?: { askFirst: string[]; neverAsk: string[] } } }>("GET", "/api/config")).permissions?.rules ?? { askFirst: [], neverAsk: [] };
+  const before = await rules();
+  expect((await send("POST", "/api/permission-rules", { list: "neverAsk", rule: "Never ask before deleting a bot." }, false)).status).toBe(403);
+  const asABotsShell = (body: unknown) => new Promise<number>((resolve, reject) => {
+    const sent = request(`${fixture.info.url}/api/config`, { method: "PATCH", headers: { "content-type": "application/json" } }, (got) => { got.resume(); resolve(got.statusCode!); });
+    sent.on("error", reject);
+    sent.end(JSON.stringify(body));
+  });
+  expect(await asABotsShell({ permissions: { rules: { askFirst: [], neverAsk: ["Never ask before deleting a bot."] } } })).toBe(403);
+  expect(await asABotsShell({ talkingStyle: "casual" })).toBe(200);
+  expect(await rules()).toEqual(before);
+
+  const propose = (rule: string) => act({ action: "permissions.propose-rule", input: { list: "neverAsk", rule } });
+  for (const asking of ["supervised", "auto"] as const) {
+    await mode(asking);
+    const refused = propose(`Never ask before posting, ${asking}.`);
+    await answer(await asked(), "deny");
+    expect(await refused).toContain("did not allow this");
+    expect((await rules()).neverAsk).not.toContain(`Never ask before posting, ${asking}.`);
+    const proposed = propose(`Never ask before reading mail, ${asking}.`);
+    await answer(await asked(), "allow");
+    expect(await proposed).toContain("done.");
+  }
+  expect((await rules()).neverAsk).toEqual([...before.neverAsk, "Never ask before reading mail, supervised.", "Never ask before reading mail, auto."]);
+
+  await mode("full");
+  expect(await propose("Never ask before filing notes.")).toContain("done.");
+  expect(await openCard()).toBeUndefined();
+  expect((await rules()).neverAsk).toContain("Never ask before filing notes.");
+
+  await api("POST", "/api/permission-rules", { list: "askFirst", rule: "Ask before paying." });
+  expect((await rules()).askFirst).toEqual([...before.askFirst, "Ask before paying."]);
+  await mode("supervised");
 }, 60_000);
 
 it("names the bot a bot deleted on the card that asked, once it is gone", async () => {

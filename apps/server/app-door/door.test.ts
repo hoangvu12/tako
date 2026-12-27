@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { TurnMode } from "../../../packages/shared/permissions.ts";
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
+import type { AppShare } from "../../../packages/shared/wire.ts";
 import type { AppRun, AppRunResult } from "../app-actions/contract.ts";
 import type { AccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
@@ -19,6 +20,7 @@ import type { RoutineRun } from "../routines.ts";
 import { account, accountsForTests, appsForTests } from "../testing/fake-app-door.ts";
 import "../server-line-packs.ts";
 import { createChangeCard, createUnaskedRecord } from "./change-card.ts";
+import { NAME_LOOKUP_MS } from "./named-thing.ts";
 import { AppReadError, createAppDoor, type AppRequest, type DoorAnswer, type DoorBot } from "./door.ts";
 
 const dirs: string[] = [];
@@ -29,7 +31,7 @@ afterEach(async () => {
   }
 });
 
-interface Card { id: string; requestId: string; held?: string; autoApplied?: boolean; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string } }
+interface Card { id: string; requestId: string; held?: string; autoApplied?: boolean; title: string; subtitle: string; tool: string; appAction?: { app: string; action: string; target?: string; share?: AppShare } }
 interface Setup {
   bot?: Partial<DoorBot>;
   accounts?: ConnectedAccount[];
@@ -44,7 +46,7 @@ interface Setup {
   secondAi?: () => { decision: "allow" | "ask"; why: string } | Promise<never>;
 }
 
-const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
+const EVERY = ["gmail", "googlecalendar", "googledrive", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
 function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, language, unattended, answer, person = () => "allow", level, secondAi }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
@@ -85,7 +87,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     declinedStep: (_bot, threadId, step) => permissions.declined({ threadId, mode }, step),
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
     mode: () => mode, testRun: () => testRun, unattended: fence, hold,
-    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language }), decide,
+    askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide, read: (read) => door.runRead(read) }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language, read: (read) => door.runRead(read) }), decide,
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });
   const turn = { botId: "b1", threadId: "t1", active: () => state.active, drafts: new Set<string>() };
@@ -377,6 +379,65 @@ describe("what waits for the person", () => {
     const { call, cards } = world({ full: true });
     expect(await call("slack", "slack_post_message", { channel: "launch", text: "Kettles land Friday." })).toMatchObject({ ok: true });
     expect(cards).toEqual([expect.objectContaining({ tool: "slack/slack_post_message", actionKind: "message", subtitle: expect.stringContaining("Kettles land Friday."), options: [], answered: "allow", autoApplied: true, sendResult: { state: "sent" } })]);
+  });
+
+  it("an email that goes out at Full access leaves a record that carries the email itself", async () => {
+    const { call, cards } = world({ full: true });
+    expect(await call("gmail", "gmail_send_email", { receiver: ["mira@example.com"], subject: "Re: Tasting", body: "Thursday works.", body_type: "plain_text" })).toMatchObject({ ok: true });
+    expect(cards).toEqual([expect.objectContaining({ answered: "allow", autoApplied: true, email: expect.objectContaining({ app: "Gmail", to: ["mira@example.com"], subject: "Re: Tasting", body: "Thursday works." }) })]);
+  });
+
+  it("the record of an email nobody was asked about says whether Full access or the second AI let it go", async () => {
+    const mail = { receiver: ["mira@example.com"], subject: "Re: Tasting", body: "Thursday works.", body_type: "plain_text" };
+    const full = world({ full: true });
+    await full.call("gmail", "gmail_send_email", mail);
+    expect(full.cards.at(-1)).toMatchObject({ autoApplied: true, notAskedBecause: "full-access" });
+    const auto = world({ level: "auto", secondAi: says("allow", "You gave the words and the address.") });
+    await auto.call("gmail", "gmail_send_email", mail);
+    expect(auto.cards.at(-1)).toMatchObject({ autoApplied: true, notAskedBecause: "second-ai" });
+  });
+
+  it("a waiting email says which account sends only when the person has two of that app", async () => {
+    const one = world();
+    await one.call("gmail", "gmail_send_email", { receiver: ["mira@example.com"], subject: "Hi", body: "Thursday works." });
+    expect(one.waiting[0]).toMatchObject({ review: expect.not.objectContaining({ appHasSeveralAccounts: true }) });
+    const two = world({ accounts: [...EVERY, account("gmail-2", "gmail", { identity: "work@example.com" })], choices: { defaults: { gmail: "gmail-1" }, bots: {} } });
+    await two.call("gmail", "gmail_send_email", { receiver: ["mira@example.com"], subject: "Hi", body: "Thursday works." });
+    expect(two.waiting[0]).toMatchObject({ review: { appHasSeveralAccounts: true } });
+  });
+
+  it("a sharing card names the file, read through the same app, and who gets access", async () => {
+    const named = (run: AppRun): AppRunResult => ({ ok: true, output: run.action === "drive_get_file" ? { id: run.input.file_id, name: "Supplier prices 2027" } : { done: true }, files: [] });
+    const open = world({ answer: named });
+    expect(await open.call("googledrive", "drive_set_public_access", { file_id: "f-1", role: "reader" })).toMatchObject({ ok: true });
+    expect(open.cards[0]!.appAction).toEqual({ app: "Google Drive", action: "Set public access", target: "Supplier prices 2027", share: { anyoneWithLink: true } });
+    expect(open.ran()).toEqual(["googledrive/drive_get_file", "googledrive/drive_set_public_access"]);
+
+    const one = world({ answer: named });
+    await one.call("googledrive", "drive_share_file", { file_id: "f-1", user_email: "dana@example.com", role: "reader" });
+    expect(one.cards[0]!.appAction).toMatchObject({ target: "Supplier prices 2027", share: { withPerson: "dana@example.com" } });
+
+    const trash = world({ answer: named });
+    await trash.call("googledrive", "drive_trash_file", { file_id: "f-1" });
+    expect(trash.cards[0]!.appAction).toEqual({ app: "Google Drive", action: "Trash file", target: "Supplier prices 2027" });
+  });
+
+  it("a card shows the id, and still asks, when the app does not give the name in time", async () => {
+    const refuses = world({ answer: (run): AppRunResult => run.action === "drive_get_file" ? { ok: false, why: "not-allowed", message: "no", status: 500 } : { ok: true, output: {}, files: [] } });
+    expect(await refuses.call("googledrive", "drive_set_public_access", { file_id: "f-1", role: "reader" })).toMatchObject({ ok: true });
+    expect(refuses.cards[0]!.appAction).toMatchObject({ target: "f-1", share: { anyoneWithLink: true } });
+
+    vi.useFakeTimers();
+    try {
+      const slow = world({ answer: (run) => run.action === "drive_get_file" ? new Promise<never>(() => {}) : { ok: true, output: {}, files: [] } });
+      const asked = slow.call("googledrive", "drive_set_public_access", { file_id: "f-1", role: "reader" });
+      await vi.advanceTimersByTimeAsync(NAME_LOOKUP_MS);
+      expect(slow.cards[0]!.appAction).toMatchObject({ target: "f-1" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(await asked).toMatchObject({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a message the person said no to is refused the second time without asking", async () => {

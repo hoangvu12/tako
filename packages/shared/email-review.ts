@@ -15,6 +15,7 @@ export interface EmailReview {
   app: string;
   /** The person's own address it goes out from, when known. */
   from?: string;
+  appHasSeveralAccounts?: true;
   to: string[];
   cc?: string[];
   bcc?: string[];

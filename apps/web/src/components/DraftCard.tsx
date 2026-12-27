@@ -7,7 +7,7 @@ import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import { formatAppBytes } from "./app/AppChrome";
-import { Unasked } from "./AnsweredBar";
+import { AppLogo, RuleLine, Unasked, unaskedWords } from "./AnsweredBar";
 import { PausedByRule, WaitsUntil } from "./PermissionCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING, CardSettledRow, CardTitlebar, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
 import { appLogo } from "./connect-apps/logos";
@@ -35,8 +35,7 @@ function placeOf({ email, messageReview }: DraftCardData): string {
 function AppMark({ card }: { card: DraftCardData }) {
   const logo = appLogo(card.email?.app ?? card.messageReview?.app);
   if (!logo) return card.email ? <Mail size={13} /> : <Send size={13} />;
-  const size = logo.padded ? 14 : 22;
-  return <img src={logo.src} alt="" draggable={false} width={size} height={size} className="max-w-none shrink-0 object-contain" />;
+  return <AppLogo logo={logo} />;
 }
 
 function Note({ label, children }: { label?: string; children: ReactNode }) {
@@ -47,7 +46,7 @@ function Note({ label, children }: { label?: string; children: ReactNode }) {
   );
 }
 
-function notesOf({ email, messageReview }: DraftCardData): ReactNode {
+function notesOf({ email, messageReview }: DraftCardData, place: "waiting" | "record"): ReactNode {
   if (messageReview) {
     return (
       <>
@@ -60,10 +59,10 @@ function notesOf({ email, messageReview }: DraftCardData): ReactNode {
   const mail = email!;
   return (
     <>
-      {mail.from && <Note label={t("emailReview.from")}>{mail.from}</Note>}
       {mail.to.length > 0 && mail.cc?.length ? <Note label={t("emailReview.cc")}>{listOf(mail.cc)}</Note> : null}
       {(mail.to.length > 0 || mail.cc?.length) && mail.bcc?.length ? <Note label={t("emailReview.bcc")}>{listOf(mail.bcc)}</Note> : null}
       {mail.inReplyTo && <Note label={t("emailReview.inReplyTo")}>{mail.inReplyTo}</Note>}
+      {mail.from && (place === "record" || mail.app === mail.from || mail.appHasSeveralAccounts) && <Note label={t("emailReview.from")}>{mail.from}</Note>}
     </>
   );
 }
@@ -120,9 +119,9 @@ function EmailAddressFields({ email, draft, setDraft }: { email: EmailReview; dr
   );
 }
 
-const QUIET_WORD = "-me-2 inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const QUIET_WORD = "-ms-2 inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-export function DraftCard({ pending, threadId, bot, tag }: { pending: Pending; threadId: string; bot?: Bot; tag?: string }) {
+export function DraftCard({ pending, threadId, bot, tag, pager }: { pending: Pending; threadId: string; bot?: Bot; tag?: string; pager?: ReactNode }) {
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
   const card = pending.message.card as DraftCardData;
@@ -148,21 +147,11 @@ export function DraftCard({ pending, threadId, bot, tag }: { pending: Pending; t
       <CardTitlebar icon={<AppMark card={card} />} label={appName(card)} trailing={card.waitsUntil ? <WaitsUntil at={card.waitsUntil} /> : undefined} />
       <div className="px-4 pt-2">
         {!(draft && email && !email.reply) && <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{placeOf(card)}</p>}
-        {notesOf(card)}
+        {notesOf(card, "waiting")}
         {card.askFirstRule && <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary"><PausedByRule rule={card.askFirstRule} /></p>}
         {draft && email && <EmailAddressFields email={email} draft={draft} setDraft={setDraft} />}
       </div>
-      <div aria-hidden="true" className="mx-4 mt-2 h-px bg-edge" />
-      <div className="flex h-[30px] items-center justify-between gap-3 px-4 mt-2.5 text-[13px] leading-[18px] text-ink-tertiary">
-        <span>{t("draft.label")}</span>
-        {editable && (
-          <button type="button" aria-pressed={Boolean(draft)} onClick={() => setDraft(draft ? null : email ? draftOf(email) : messageDraftOf(messageReview!))} className={QUIET_WORD}>
-            {!draft && <Pencil size={13} aria-hidden="true" />}
-            {draft ? t("emailReview.undoEdits") : t("emailReview.edit")}
-          </button>
-        )}
-      </div>
-      <div className="px-4">
+      <div className="px-4 pt-3">
         {draft
           ? <textarea aria-label={t(email ? "emailReview.body" : "messageReview.text")} dir="auto" rows={email ? 8 : 6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "mt-1 max-h-72 resize-y")} />
           : <DraftText card={card} />}
@@ -170,8 +159,17 @@ export function DraftCard({ pending, threadId, bot, tag }: { pending: Pending; t
         {card.emailProblem && <div className="pt-3"><EmailProblemLine problem={card.emailProblem} /></div>}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5 px-4 pb-4 pt-5">
-        {draft && waits && <button type="button" disabled={!edits} onClick={() => decide("answer")} className={cn(cardSecondary(), "me-auto")}>{t("common.save")}</button>}
-        <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { decide("deny"); setDraft(null); }} className={cardTertiary()}>{t("draft.discard")}</button>
+        {pager}
+        <div className="me-auto flex items-center gap-1.5">
+          {editable && (
+            <button type="button" aria-pressed={Boolean(draft)} onClick={() => setDraft(draft ? null : email ? draftOf(email) : messageDraftOf(messageReview!))} className={QUIET_WORD}>
+              {!draft && <Pencil size={13} aria-hidden="true" />}
+              {draft ? t("emailReview.undoEdits") : t("emailReview.edit")}
+            </button>
+          )}
+          {draft && waits && <button type="button" disabled={!edits} onClick={() => decide("answer")} className={cardSecondary()}>{t("common.save")}</button>}
+        </div>
+        <button type="button" {...marked("deny")} data-approval-deny="" onClick={() => { decide("deny"); setDraft(null); }} className={cardTertiary()}>{t("emailReview.dontSend")}</button>
         <button type="button" {...marked("allow")} data-approval-allow="" disabled={Boolean(draft && !edits)} onClick={() => { decide("allow"); setDraft(null); }} className={cardPrimary()}>
           {t(email ? "emailReview.send" : messageReview!.post ? "messageReview.post" : "draft.sendMessage")}
         </button>
@@ -193,9 +191,10 @@ function draftOutcome(card: DraftCardData): { line: string; tone: "done" | "clos
 export function DraftRecord({ card }: { card: OptionCardData }) {
   if (!isDraftCard(card)) return null;
   const { line, tone } = draftOutcome(card);
+  const sentEmail = Boolean(card.email) && tone === "done" && card.sendResult?.state === "sent" && !card.sendResult.refused?.length;
   return (
-    <CardSettledRow icon={<AppMark card={card} />} label={appName(card)} summary={`${line} · ${placeOf(card)}`} tone={tone}
+    <CardSettledRow icon={<AppMark card={card} />} label={appName(card)} summary={sentEmail ? t("emailReview.sentTo", { to: placeOf(card) }) : `${line} · ${placeOf(card)}`} tone={tone}
       ariaLabel={t(card.email ? "emailReview.recordTitle" : card.messageReview!.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: appName(card) })}
-      title={placeOf(card)} detail={<div className="pt-0.5">{notesOf(card)}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.autoApplied && tone === "done" && <Unasked words={t("chat.bar.sentUnasked")} />}</div></div>} />
+      title={sentEmail ? undefined : placeOf(card)} detail={<div className="pt-0.5">{notesOf(card, "record")}<div className="pt-3"><DraftText card={card} /><WhatGoesWithIt card={card} />{card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} /> : card.autoApplied && tone === "done" && <Unasked words={unaskedWords("sent", card.notAskedBecause)} />}</div></div>} />
   );
 }

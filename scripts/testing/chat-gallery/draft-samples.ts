@@ -30,10 +30,10 @@ const BEFORE_SLACK = () => bot("The launch review just ended. The date moves to 
 const BEFORE_MAIL = () => [user("Mail Ana the plan for Porto."), bot("Here is the email. Check it and send it.")];
 
 export const DRAFT_SCENARIOS: GalleryScenario[] = [
-  { id: "draft-message", title: "A Slack message as a draft card in the chat, with Edit, Discard and Send message", messages: () => [BEFORE_SLACK(), slack("draft-slack")] },
+  { id: "draft-message", title: "A Slack message as a draft card above the message box, with Edit, Don’t send and Send message", messages: () => [BEFORE_SLACK(), slack("draft-slack")] },
   { id: "draft-message-sent", title: "The same draft once sent, folded to one line", messages: () => [BEFORE_SLACK(), slack("draft-slack-sent", { answered: "allow", sendResult: { state: "sent" } }), bot("Sent. I’ll watch the channel for replies.")] },
   { id: "draft-message-discarded", title: "The same draft once discarded, folded to one line", messages: () => [BEFORE_SLACK(), slack("draft-slack-discarded", { answered: "deny" })] },
-  { id: "draft-email", title: "An email as a draft card in the chat, with Edit, Discard and Send email", messages: () => [...BEFORE_MAIL(), gmail("draft-mail")] },
+  { id: "draft-email", title: "An email as a draft card above the message box, with Edit, Don’t send and Send email", messages: () => [...BEFORE_MAIL(), gmail("draft-mail")] },
   { id: "draft-email-sent", title: "The same email once sent, folded to one line", messages: () => [...BEFORE_MAIL(), gmail("draft-mail-sent", { answered: "allow", sendResult: { state: "sent" } })] },
   {
     id: "draft-kinds",

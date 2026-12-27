@@ -35,7 +35,10 @@ const APPS: Record<string, { label: string; account?: string | null; actions: Re
   } },
   googledrive: { label: "Google Drive", actions: {
     drive_search_files: ["Search Files and Folders", "read", "query"],
-    drive_set_public_access: ["Set Public Access", "write", "fileId", "role"],
+    drive_get_file: ["Get File or Folder", "read", "file_id"],
+    drive_set_public_access: ["Set Public Access", "write", "file_id", "role"],
+    drive_share_file: ["Share File with User", "write", "file_id", "user_email", "role"],
+    drive_trash_file: ["Trash File", "delete", "file_id"],
     [RAW]: ["Custom API Call", "write"],
   } },
   slack: { label: "Slack", account: "Harrow Studio", actions: {
@@ -83,7 +86,7 @@ export async function startFakeApps(): Promise<FakeApps> {
   }
 
   let held: { asked: () => void; released: Promise<void> } | undefined;
-  const fake = { calls: [] as FakeAppCall[], answer: (() => ({ ok: true })) as FakeApps["answer"] };
+  const fake = { calls: [] as FakeAppCall[], answer: ((call) => call.action === "drive_get_file" ? { id: call.input.file_id, name: "Supplier prices 2027" } : { ok: true }) as FakeApps["answer"] };
   const server = createServer(async (request, response) => {
     const path = request.url ?? "/", archive = archives.get(path);
     if (archive) {

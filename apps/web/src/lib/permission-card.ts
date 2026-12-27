@@ -16,7 +16,7 @@ export function allowTitle(card: OptionCardData, name: string): string {
   const kind = cardKind(card);
   const app = card.appAction?.app ?? (card.outboundRequest ? outboundApp(outboundCalls(card)) ?? card.outboundRequest.app : null);
   if (app) {
-    const shares = /share|public_access|invite/iu.test(card.tool ?? "");
+    const shares = Boolean(card.appAction?.share) || /share|public_access|invite/iu.test(card.tool ?? "");
     if (kind === "app-delete") return t("permCard.title.delete", { name, app });
     if (kind === "app-change") return t(shares ? "permCard.title.share" : "permCard.title.change", { name, app });
     if (kind === "app-send" || kind === "message" || card.outboundRequest) return t(shares ? "permCard.title.share" : "permCard.title.send", { name, app });

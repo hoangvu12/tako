@@ -3294,7 +3294,7 @@ function logDecided({ asked, gone, ...row }: ActionDecision): void {
   const bot = store.bot(row.botId);
   if (!gone || asked === "allow" || !bot) return;
   store.appendMessage(row.threadId, { role: "bot", kind: "options", from: { botId: bot.id, name: bot.name, color: bot.color },
-    card: { title: gone.title, subtitle: gone.change, options: [], requestId: randomUUID(), requestType: "permission", tool: TAKO_ACTION_CARD, actionKind: gone.kind, answered: "allow", autoApplied: true, sendResult: { state: "sent" } } });
+    card: { title: gone.title, subtitle: gone.change, options: [], requestId: randomUUID(), requestType: "permission", tool: TAKO_ACTION_CARD, actionKind: gone.kind, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(asked === "allowed-by-full-access" ? { notAskedBecause: "full-access" as const } : {}) } });
 }
 const designs = createDesigns({
   dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),

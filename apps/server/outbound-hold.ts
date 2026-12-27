@@ -22,6 +22,7 @@ import { outboundCard } from "./outbound-requests.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
+import type { NotAskedBecause } from "../../packages/shared/permission-rules.ts";
 
 export const OUTBOUND_HOLD_MS = Number(process.env.TAKO_OUTBOUND_HOLD_MS) || 9 * 60_000;
 
@@ -36,7 +37,7 @@ export interface OutboundHoldDeps {
   notify: (notification: Notification | null) => void;
 }
 
-export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string } | { ok: false; text: string; waits?: true };
+export type OutboundHoldAnswer = { ok: true; approvedCardId?: string; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true };
 
 export interface EmailCardDetails {
   files: Attachment[];
@@ -81,7 +82,7 @@ function messageText(message: MessageReview): string {
   return `${message.to ? `To ${message.to}\n\n` : ""}${message.text}`;
 }
 
-type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send" | "held" | "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
+type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "appAction" | "messageReview" | "purchase" | "send" | "held" | "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
 type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
@@ -91,7 +92,8 @@ export interface OutboundHold {
     attachments?: Attachment[];
     holdForScriptEnd?: (call: HeldCall) => void;
     step?: { declined?: SendDecline; decide(): Promise<StepDecision> };
-    emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
+    emailDetails?: () => Promise<EmailCardDetails>;
+    appAction?: () => Promise<OptionCardData["appAction"]> }): Promise<OutboundHoldAnswer>;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
   /** The "Confirm purchase" card for a purchase the bot makes in its browser; it waits for the person's tap, except at Full access, which confirms at once. */
   confirmPurchase(input: { bot: OutboundHoldBot; threadId: string; summary: PurchaseSummary; mode: TurnMode; active: () => boolean }): Promise<OutboundHoldAnswer>;
@@ -154,7 +156,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, mode, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, mode, active, nonSendingCalls, attachments = [], holdForScriptEnd, step, emailDetails, appAction }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -171,7 +173,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "read-only-bot" });
         return refuseOutbound(READ_ONLY_STEP);
       }
-      if (mode === "full") return { ok: true };
+      if (mode === "full") return { ok: true, notAskedBecause: "full-access" };
       if (ask.kind === "purchase") {
         const until = purchasePasses.get(threadId);
         purchasePasses.delete(threadId);
@@ -183,7 +185,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const { app, calls, summary } = outboundCard(outboundCalls);
       const decided = step && !holdForScriptEnd ? await step.decide() : undefined;
       if (decided && !active()) return refuseOutbound(TURN_ENDED);
-      if (decided?.outcome === "go") return { ok: true, ...(decided.underRule ? { underRule: decided.underRule } : {}) };
+      if (decided?.outcome === "go") return { ok: true, ...(decided.underRule ? { underRule: decided.underRule } : {}), ...(decided.secondAiAllowed ? { notAskedBecause: "second-ai" as const } : {}) };
       if (decided?.outcome === "refused") return refuseOutbound(decided.text);
       const stopped = decided?.outcome === "card" ? decided : undefined;
       if (ask.kind === "email") {
@@ -203,9 +205,10 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         return QUEUED_SEND;
       }
       const outboundRequest = { tool: outboundTool, app, calls };
+      const named = ask.kind !== "message" && appAction ? await appAction() : undefined;
       const card: CardInput = ask.kind === "message"
         ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest, ...stopped?.rule }
-        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest, ...(stopped?.held ? { held: stopped.held } : {}), ...stopped?.rule };
+        : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest, ...(stopped?.held ? { held: stopped.held } : {}), ...stopped?.rule, ...(named ? { appAction: named } : {}) };
       const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: stopped?.send ?? { key: sent } });
       if (!asked.ok) return refuseOutbound(asked.text);
       stopped?.allowed();
@@ -244,12 +247,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   };
 }
 
-export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string } | { ok: false; text: string; waits?: true };
+export type OwnEmailAnswer = { ok: true; asked: boolean; underRule?: string; notAskedBecause?: NotAskedBecause } | { ok: false; text: string; waits?: true };
 
 export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; mode: TurnMode; decide?: () => Promise<StepDecision>; active: () => boolean; holdForScriptEnd?: (call: HeldCall) => void }): Promise<OwnEmailAnswer> {
   const { bot, active, mail, holdForScriptEnd, ...rest } = input;
   if (!bot) return { ok: false, text: "This bot no longer exists." };
   const answer = await hold.hold({ bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], mode: rest.mode, ...(rest.decide ? { step: { decide: rest.decide } } : {}), emailDetails: async () => mail, active, holdForScriptEnd });
   if (!answer.ok) return answer;
-  return { ok: true, asked: Boolean(answer.approvedCardId), ...(answer.underRule ? { underRule: answer.underRule } : {}) };
+  return { ok: true, asked: Boolean(answer.approvedCardId), ...(answer.underRule ? { underRule: answer.underRule } : {}), ...(answer.notAskedBecause ? { notAskedBecause: answer.notAskedBecause } : {}) };
 }

@@ -51,6 +51,8 @@ export function isEffortLevel(value: unknown): value is EffortLevel {
   return typeof value === "string" && (EFFORT_LEVELS as readonly string[]).includes(value);
 }
 
+export type AppShare = { anyoneWithLink: true } | { withPerson: string };
+
 /** instanceId is the routing key. */
 export interface ModelSelection {
   instanceId: string;
@@ -701,7 +703,7 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   /** permission cards for a connected app's tool: the app, the action in a few plain words (the tool's own title, or its
    * name without the app's prefix) and the thing it works on, so the card reads "Create a page in Notion: Launch
    * checklist" with the raw input behind Details. */
-  appAction?: { app: string; domain?: string; action: string; target?: string };
+  appAction?: { app: string; domain?: string; action: string; target?: string; share?: AppShare };
   /** why this card is waiting: guard, mode, sandbox or delivery error. */
   held?: string;
   /** Terminal: no answer came in time, or this proposal went stale while open (revision mismatch or a superseding

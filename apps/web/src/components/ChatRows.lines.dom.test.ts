@@ -112,6 +112,6 @@ describe("an approval nobody answered in time", () => {
   it("stays in the chat as a bar that says it expired and what was asked", () => {
     const expired = row({ kind: "options", card: { title: "Approval needed", subtitle: "pnpm publish", options: ["Allow", "Deny"], requestId: "ask-1", tool: "Bash", answered: "deny", dismissed: true, expired: true } });
     linesOf([said("Publishing needs your OK."), expired]);
-    expect(screen.textContent).toContain("Expired · pnpm publish");
+    expect(screen.textContent).toContain("Expired, not done · pnpm publish");
   });
 });

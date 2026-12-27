@@ -45,7 +45,7 @@ export interface StepCard {
 }
 
 export type StoppedRule = Pick<CardRuleField, "stoppedBy" | "askFirstRule" | "ruleOffer" | "waitsUntil">;
-export type StepDecision = { outcome: "go"; underRule?: string } | { outcome: "refused"; text: string; readOnly?: true } | StepCard;
+export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?: true } | { outcome: "refused"; text: string; readOnly?: true } | StepCard;
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "personWordsOldestFirst" | "botQuestionTheyConfirmed" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
@@ -127,7 +127,7 @@ export function createDecide(deps: DecideDeps) {
     if (result.outcome === "allow") {
       if (!PRESSES.has(step.kind) && !drafted) allowed.add(sameStep);
       log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
-      return { outcome: "go", ...(result.underRule ? { underRule: result.underRule } : {}) };
+      return { outcome: "go", ...(result.underRule ? { underRule: result.underRule } : { secondAiAllowed: true }) };
     }
     if (result.outcome === "ask" && result.askFirstRule) {
       log("card-shown", "ask-first-rule", result.askFirstRule);

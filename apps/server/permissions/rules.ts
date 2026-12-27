@@ -81,6 +81,7 @@ export function createPermissionRulesRoute(deps: { rules: CardRules; person(auth
       return body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
     };
     if (path === PERMISSION_RULES_PATH && method === "POST") {
+      if (!deps.person(auth, req)) return json(res, 403, { error: "Only the person adds a rule: propose it with permissions.propose-rule, which asks them on a card." });
       const body = await bodyOf();
       const list = RULE_LISTS.find((name) => name === body.list);
       if (!list || typeof body.rule !== "string") return json(res, 400, { error: "list must be askFirst or neverAsk, and rule the rule's words" });

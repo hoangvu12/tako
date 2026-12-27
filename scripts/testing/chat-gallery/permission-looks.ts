@@ -19,7 +19,8 @@ function chat(name: string, asked: string, cards: Array<Partial<OptionCardData>>
 
 const drive = (card: Partial<OptionCardData> = {}): Partial<OptionCardData> => ({
   title: "Share a file", subtitle: "Share “Supplier prices 2027” with anyone who has the link", tool: "googledrive/drive_set_public_access",
-  outboundRequest: { tool: "googledrive/drive_set_public_access", app: "Google Drive" }, held: WHY, stoppedBy: "second-ai", ruleOffer: RULE, ...card,
+  outboundRequest: { tool: "googledrive/drive_set_public_access", app: "Google Drive" },
+  appAction: { app: "Google Drive", action: "Set public access", target: "Supplier prices 2027", share: { anyoneWithLink: true } }, held: WHY, stoppedBy: "second-ai", ruleOffer: RULE, ...card,
 });
 const notion = (card: Partial<OptionCardData> = {}): Partial<OptionCardData> => ({
   title: "Delete pages", subtitle: "Delete 12 pages in “Old drafts”.", tool: "notion/delete_pages",

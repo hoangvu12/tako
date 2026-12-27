@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { ChevronLeft, ChevronRight } from "../icons";
+import { DraftCard, isDraftCard } from "./DraftCard";
 import { ELEVATED_CARD } from "./elevated";
 import { PendingApprovalActions, PendingApprovalPanel, type Pending } from "./PendingApproval";
 
@@ -80,6 +81,13 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
   approval: ReturnType<typeof useShownApproval>; threadId: string; bot: Bot | undefined; onCancelTurn: () => void;
 }) {
   if (!shown) return null;
+  if (isDraftCard(shown.message.card)) {
+    return (
+      <fieldset data-approval-dock="" disabled={running} className="mb-2 min-w-0">
+        <DraftCard pending={shown} threadId={threadId} bot={bot} pager={pager} />
+      </fieldset>
+    );
+  }
   const actions = { pending: shown, threadId, bot, onCancelTurn };
   return (
     <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-[24px] shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>

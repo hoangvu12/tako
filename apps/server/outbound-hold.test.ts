@@ -190,9 +190,9 @@ describe("the mode the person picked", () => {
     const held = setup(bot());
     let asked = 0;
     const full = { ...held.input, mode: "full" as const, active: () => true, step: { decide: async (): Promise<StepDecision> => { asked += 1; return { outcome: "refused", text: "no" }; } } };
-    for (let sent = 0; sent < 26; sent++) await expect(held.hold.hold(full), `send ${sent + 1}`).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold({ ...full, calls: [appCall("gmail/gmail_send_email", EMAIL)] })).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold({ ...full, tool: "slack/slack_post_message", calls: [appCall("slack/slack_post_message", { channel: "launch", text: "Hi" })] })).resolves.toEqual({ ok: true });
+    for (let sent = 0; sent < 26; sent++) await expect(held.hold.hold(full), `send ${sent + 1}`).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
+    await expect(held.hold.hold({ ...full, calls: [appCall("gmail/gmail_send_email", EMAIL)] })).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
+    await expect(held.hold.hold({ ...full, tool: "slack/slack_post_message", calls: [appCall("slack/slack_post_message", { channel: "launch", text: "Hi" })] })).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
     expect(asked).toBe(0);
     expect([held.appended, held.waiting, held.notified]).toEqual([[], [], []]);
     expect(held.outboundRequests.pending("t1")).toEqual([]);
@@ -215,7 +215,7 @@ describe("the mode the person picked", () => {
   it("a purchase is confirmed at once at Full access, waits on its card at Supervised, and a Read-only bot is refused in words", async () => {
     const full = setup(bot());
     await expect(full.hold.confirmPurchase({ bot: bot(), threadId: "t1", summary, mode: "full", active: () => true })).resolves.toEqual({ ok: true });
-    await expect(full.hold.hold({ ...full.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "full", active: () => true })).resolves.toEqual({ ok: true });
+    await expect(full.hold.hold({ ...full.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode: "full", active: () => true })).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
     expect(full.appended).toEqual([]);
 
     const supervised = setup(bot());
@@ -287,7 +287,7 @@ describe("purchases and emails on their own cards", () => {
     }]);
 
     await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), decide: decides({ outcome: "go" }).decide }), "the person gave the words and who gets them").resolves.toEqual({ ok: true, asked: false });
-    await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), mode: "full" }), "Full access").resolves.toEqual({ ok: true, asked: false });
+    await expect(holdOwnEmail(held.hold, { ...send, bot: bot(), mode: "full" }), "Full access").resolves.toEqual({ ok: true, asked: false, notAskedBecause: "full-access" });
     expect(held.waiting).toHaveLength(1);
   });
 
@@ -418,7 +418,7 @@ describe("a declined send is final for the chat", () => {
     state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[2]!.message.card!.requestId as string, behavior: "allow" });
     await expect(again).resolves.toMatchObject({ ok: true, approvedCardId: "m3" });
 
-    await expect(state.hold.hold({ ...input, mode: "full", calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true })).resolves.toEqual({ ok: true });
+    await expect(state.hold.hold({ ...input, mode: "full", calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true })).resolves.toEqual({ ok: true, notAskedBecause: "full-access" });
     expect(state.appended).toHaveLength(3);
   });
 

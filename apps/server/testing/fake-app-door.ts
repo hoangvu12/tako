@@ -18,6 +18,9 @@ const CATALOG: Record<string, { label: string; categories?: string[]; ways?: App
   ] },
   googlesheets: { label: "Google Sheets", actions: [action("sheets_get_next_rows", "read", "Get Next Rows"), action("sheets_scrape", "read", "Scrape"), action("sheets_add_row", "write", "Add Row"), action("custom_api_call", "write", "Custom API Call", true)] },
   slack: { label: "Slack", actions: [action("get_channels", "read", "List Channels"), action("send_channel_message", "write", "Send Message To A Channel"), action("slack_post_message", "write", "Post Message"), action("custom_api_call", "write", "Custom API Call", true)] },
+  googledrive: { label: "Google Drive", actions: [
+    action("drive_get_file", "read", "Get File or Folder"), action("drive_set_public_access", "write", "Set Public Access"), action("drive_share_file", "write", "Share File with User"), action("drive_trash_file", "delete", "Trash File"),
+  ] },
   notes: { label: "Notes", actions: [
     action("find_note", "read", "Find Note"), action("find_or_create_note", "write", "Find or Create Note"), action("addNote", "write", "Add Note"), action("delete_note", "delete", "Delete Note"),
     action("custom_api_call", "write", "Custom API Call", true),

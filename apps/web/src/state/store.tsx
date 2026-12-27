@@ -61,11 +61,7 @@ import type { RoutineRequestCardData } from "../../../../packages/shared/routine
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import type { GroupGoalRunCardData } from "../../../../packages/shared/group-goal-run";
 import type { PlaceRow } from "../../../../packages/shared/place-view";
-import {
-  reviewedSkillSha256,
-  skillRequestBehavior,
-  type SkillRequestCardData,
-} from "../../../../packages/shared/skill-request";
+import type { SkillRequestCardData } from "../../../../packages/shared/skill-request";
 import type { Routine, RoutineInput, RoutineRun } from "@/lib/routines";
 import type { WebhookAttempt, WebhookIngressStatus, WebhookTrigger } from "@/lib/webhooks";
 import { duplicateBot } from "@/lib/bot-duplicate";
@@ -583,7 +579,6 @@ export type Action =
       requestId: string;
       behavior: "allow" | "deny" | "answer";
       message?: string; typedYes?: string;
-      reviewedSha256?: string;
       always?: boolean;
       saveRule?: boolean; revision?: number; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
       onError?: AnswerNotSent;
@@ -2052,7 +2047,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 requestId: action.requestId,
                 behavior: action.behavior,
                 message: action.message, typedYes: action.typedYes,
-                reviewedSha256: action.reviewedSha256,
                 always: action.always,
                 saveRule: action.saveRule, edits: action.edits, revision: action.revision,
               }),
@@ -2077,17 +2071,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)
             .then(() => {
               if (card?.requestId && host) {
-                const response = card.skillRequest
-                  ? { behavior: skillRequestBehavior(action.answer) }
-                  : answerResponse(card, action.answer);
                 return api(`/api/threads/${action.threadId ?? host.threadId}/respond`, {
                   method: "POST",
                   body: JSON.stringify({
                     requestId: card.requestId,
-                    ...response,
-                    reviewedSha256: response.behavior === "allow" && card.skillRequest
-                      ? reviewedSkillSha256(card.skillRequest)
-                      : undefined,
+                    ...answerResponse(card, action.answer),
                   }),
                 });
               }

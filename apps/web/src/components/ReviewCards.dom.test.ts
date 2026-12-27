@@ -8,8 +8,9 @@ import type { Bot, Message } from "@/state/store";
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ dispatch: fixture.dispatch, state: { bots: [] } }) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-import { approvalsByPlace, PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
+import { approvalsByPlace, inTheChat, openApproval, PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
 import { ApprovalCard } from "./ApprovalCard";
+import { OpenApproval } from "./OpenApproval";
 import { optionsCardRow } from "./OptionsCardRow";
 
 const purchase = { merchant: "Acme Kitchen", items: [{ name: "Electric kettle", quantity: 2, price: "$40.00" }], total: "$85.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St, Springfield", delivery: "Fri, Nov 21" };
@@ -44,7 +45,9 @@ function pendingView(message: Message) {
 
 const pepper = { id: "b1", name: "Pepper", color: "green" } as Bot;
 function draw(message: Message) {
-  act(() => root.render(optionsCardRow({ message, transcript: [message], botId: "b1", botName: "Pepper", threadId: "t1", asker: pepper })));
+  act(() => root.render(openApproval(message) && !inTheChat(message)
+    ? createElement(OpenApproval, { message, threadId: "t1", bot: pepper, name: "Pepper" })
+    : optionsCardRow({ message, transcript: [message], botId: "b1", botName: "Pepper", threadId: "t1", asker: pepper })));
   return (name: string) => [...container.querySelectorAll("button")].find((node) => node.textContent === name);
 }
 
@@ -83,14 +86,23 @@ describe("the purchase card", () => {
 describe("the email card", () => {
   const message = card({ title: "Send this email?", tool: "GMAIL_SEND_EMAIL", email, outboundRequest: { tool: "GMAIL_SEND_EMAIL", app: "Gmail" } });
 
-  it("is a card in the chat, not above the message box", () => {
-    expect(approvalsByPlace([message]).docked).toEqual([]);
-    expect(draw(message)("Send email")).toBeDefined();
+  it("waits above the message box, with Edit, Don't send and Send email", () => {
+    expect(approvalsByPlace([message]).docked.map(({ requestId }) => requestId)).toEqual(["r1"]);
+    const button = draw(message);
+    for (const name of ["Edit", "Don't send", "Send email"]) expect(button(name), name).toBeDefined();
+  });
+
+  it("says which account sends only when the person has several of that app", () => {
+    const from = (extra: { appHasSeveralAccounts?: true }) => card({ title: "Send this email?", tool: "GMAIL_SEND_EMAIL", email: { ...email, from: "work@example.com", ...extra }, outboundRequest: { tool: "GMAIL_SEND_EMAIL", app: "Gmail" } });
+    draw(from({}));
+    expect(container.textContent).not.toContain("work@example.com");
+    draw(from({ appHasSeveralAccounts: true }));
+    expect(container.textContent).toContain("From work@example.com");
   });
 
   it("shows the app, recipients, subject and the whole text, and sends it as written", () => {
     const button = draw(message);
-    for (const part of ["Gmail", "sam@example.com", "Draft", "Friday", "See you at 5."]) expect(container.textContent).toContain(part);
+    for (const part of ["Gmail", "sam@example.com", "Friday", "See you at 5."]) expect(container.textContent).toContain(part);
     act(() => button("Send email")!.click());
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: undefined }));
   });
@@ -113,6 +125,28 @@ const type = (label: string, value: string) => act(() => {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
+describe("an email sent under the person's own rule", () => {
+  it("opens to the email as written and the rule, with no field rows", () => {
+    const button = draw(card({ title: "", tool: "gmail/gmail_send_email", subtitle: JSON.stringify({ receiver: ["sam@example.com"], subject: "Friday", body: "See you at 5.", body_type: "plain_text" }),
+      email, appAction: { app: "Gmail", action: "Send Email", target: "Friday" }, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, underRule: "Replying to Sam" }));
+    expect(container.textContent).toBe("GmailSent email to sam@example.com");
+    act(() => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    for (const part of ["sam@example.com", "Friday", "See you at 5.", "Auto-approved by your rule", "Replying to Sam"]) expect(container.textContent).toContain(part);
+    for (const raw of ["plain_text", "Receiver", "Body type", "{"]) expect(container.textContent).not.toContain(raw);
+    expect(button("Edit rule")).toBeDefined();
+  });
+
+  it.each([
+    ["full-access", "Sent without asking first: Full access doesn't ask"],
+    ["second-ai", "Sent without asking first: the second AI allowed it"],
+    [undefined, "Sent without asking first, as your rules allow"],
+  ] as const)("says why nobody was asked when that was %s", (notAskedBecause, words) => {
+    draw(card({ title: "", tool: "gmail/gmail_send_email", email, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(notAskedBecause ? { notAskedBecause } : {}) }));
+    act(() => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    expect(container.textContent).toContain(words);
+  });
+});
+
 describe("the message card", () => {
   it("shows who it goes out as, who gets it, its subject and its text", () => {
     draw(card({ title: "Send this message?", tool: "example/send", messageReview: { app: "SMS", from: "+15550002222", to: "+15550001111", subject: "Order", text: "It's ready." }, outboundRequest: { tool: "example/send", app: "SMS" } }));
@@ -126,10 +160,10 @@ describe("an email that waits in the conversation", () => {
     email: { ...email, from: "me@shop.example", inReplyTo: "Lunch · sam@example.com" }, outboundRequest: { tool: "EMAIL_SEND_MESSAGE", app: "Email" }, ...extra,
   });
 
-  it("sits in the chat and leaves the message box free", () => {
+  it("waits above the message box too, naming who gets it and what it answers", () => {
     draw(waiting());
-    for (const part of ["From", "me@shop.example", "In reply to", "Lunch · sam@example.com", "sam@example.com", "See you at 5."]) expect(container.textContent).toContain(part);
-    expect(pendingApprovals([waiting()])).toEqual([]);
+    for (const part of ["In reply to", "Lunch · sam@example.com", "sam@example.com", "See you at 5."]) expect(container.textContent).toContain(part);
+    expect(approvalsByPlace([waiting()]).docked.map(({ requestId }) => requestId)).toEqual(["w1"]);
   });
 
   it("saves an edit without sending it, and shows the saved version once it arrives", () => {
@@ -215,15 +249,15 @@ describe("what an email card shows beside its text", () => {
   });
 
   it.each([
-    [undefined, "Approved"],
-    [{ state: "sending" }, "Sending…"],
-    [{ state: "sent" }, "Sent"],
-    [{ state: "sent", refused: ["boss@example.com"] }, "Sent, but refused for boss@example.com"],
-    [{ state: "failed" }, "Couldn't send"],
-    [{ state: "unknown" }, "Not sure it was sent. Check Gmail"],
+    [undefined, "Approved · sam@example.com"],
+    [{ state: "sending" }, "Sending… · sam@example.com"],
+    [{ state: "sent" }, "Sent email to sam@example.com"],
+    [{ state: "sent", refused: ["boss@example.com"] }, "Sent, but refused for boss@example.com · sam@example.com"],
+    [{ state: "failed" }, "Couldn't send · sam@example.com"],
+    [{ state: "unknown" }, "Not sure it was sent. Check Gmail · sam@example.com"],
   ] as const)("once approved, a send that is %o folds to one line that reads %s", (sendResult, line) => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ title: "Send this email?", email: whole, answered: "allow", ...(sendResult ? { sendResult: sendResult as never } : {}) }) })));
-    expect(container.textContent).toContain(`Gmail${line} · sam@example.com`);
+    expect(container.textContent).toContain(`Gmail${line}`);
   });
 });
 
@@ -232,7 +266,7 @@ describe("the message card", () => {
   const message = card({ title: "Send this message?", tool: "SLACK_SEND_MESSAGE", messageReview: slack, outboundRequest: { tool: "SLACK_SEND_MESSAGE", app: "Slack" } });
   it("shows where it goes and the whole text, never the raw call, and sends the person's edit", () => {
     const button = draw(message);
-    for (const part of ["Slack", "#launch", "Draft", "Shipping at 5", "2 attachments"]) expect(container.textContent).toContain(part);
+    for (const part of ["Slack", "#launch", "Shipping at 5", "2 attachments"]) expect(container.textContent).toContain(part);
     expect(container.textContent).not.toContain("{");
     expect(button("Always allow")).toBeUndefined();
     act(() => button("Edit")!.click());
@@ -243,11 +277,11 @@ describe("the message card", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: { text: "Shipping at 6" } }));
   });
 
-  it("offers Post for a public post, and Discard refuses it", () => {
+  it("offers Post for a public post, and Don't send refuses it", () => {
     const button = draw(card({ title: "Post this?", tool: "TWITTER_CREATION_OF_A_POST", messageReview: { app: "X", to: "", text: "We launched.", post: true }, outboundRequest: { tool: "TWITTER_CREATION_OF_A_POST", app: "X" } }));
     for (const part of ["X", "Public post", "We launched."]) expect(container.textContent).toContain(part);
     expect(button("Post")).toBeDefined();
-    act(() => button("Discard")!.click());
+    act(() => button("Don't send")!.click());
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "deny" }));
   });
 
@@ -260,9 +294,9 @@ describe("the message card", () => {
   it("names the account it goes out from under where it goes, when the server knows it", () => {
     const from = (account?: string) => card({ title: "Send this message?", messageReview: { ...slack, ...(account ? { account } : {}) }, outboundRequest: { tool: "SLACK_SEND_MESSAGE", app: "Slack" } });
     draw(from("Harrow Studio"));
-    expect(container.textContent).toContain("#launchHarrow StudioDraft");
+    expect(container.textContent).toContain("#launchHarrow StudioShipping at 5");
     draw(from());
-    expect(container.textContent).toContain("#launchDraft");
+    expect(container.textContent).toContain("#launchShipping at 5");
   });
 
   it("folds to one line once answered, and that line opens to what was written", () => {

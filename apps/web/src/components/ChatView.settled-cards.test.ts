@@ -98,7 +98,7 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("step", { ...permission, answered: "deny" })]));
     expect(shown()).toContain("CommandDenied · ls ~/Desktop");
     await draw(transcript([card("step", { ...permission, answered: "deny", dismissed: true, expired: true })]));
-    expect(shown()).toContain("CommandExpired · ls ~/Desktop");
+    expect(shown()).toContain("CommandExpired, not done · ls ~/Desktop");
     await draw(transcript([card("step", { ...permission, answered: "allow" })]));
     expect(shown()).toContain("CommandAllowed once · ls ~/Desktop");
     expect(shown()).not.toContain("Run a command");
@@ -164,7 +164,7 @@ describe("a settled card in a simple chat", () => {
     await draw(transcript([card("del", { ...remove, answered: "allow", sendResult: { state: "unknown" } })]));
     expect(shown()).toContain("NotionNot sure it worked. Check Notion · Delete page: Roadmap");
     await draw(transcript([card("del", { ...remove, answered: "unavailable", dismissed: true, expired: true })]));
-    expect(shown()).toContain("NotionExpired · Delete page: Roadmap");
+    expect(shown()).toContain("NotionExpired, not done · Delete page: Roadmap");
   });
 
   it("says an engine step in plain words, never as raw data: a file's path and what was written, a search's words, a tool's named values", async () => {
@@ -246,6 +246,13 @@ describe("a settled card in a simple chat", () => {
     expect(shown()).not.toContain("Allowed once");
     await press("Deleted 2");
     for (const part of ["Kettle notes, Old plan", "Deleted without asking first, as your rules allow"]) expect(shown()).toContain(part);
+  });
+
+  it("says that Full access let a deletion go when the record knows it", async () => {
+    await draw(transcript([card("gone-at-full-access", { title: "Deleted 2 of Nova's conversations", subtitle: "bot: Nova\nconversations: Kettle notes, Old plan", options: [], requestId: "d5", requestType: "permission", tool: "tako_action_card", actionKind: "delete-data", answered: "allow", autoApplied: true, notAskedBecause: "full-access", sendResult: { state: "sent" } })]));
+    await press("Deleted 2");
+    expect(shown()).toContain("Deleted without asking first: Full access doesn't ask");
+    expect(shown()).not.toContain("as your rules allow");
   });
 
   it("opens a message sent without asking to where it went, the account and its plain text", async () => {

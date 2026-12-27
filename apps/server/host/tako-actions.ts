@@ -177,7 +177,9 @@ export function createTakoActions(deps: TakoActionsDeps) {
 
   function subjectOf(call: Pick<PreparedCall, "action" | "input">, language: string | undefined): string {
     const deleted = conversationsDeletedBy(call);
-    return deleted ? serverLine(language, deleted.count === 1 ? "server.approval.deleteConversation" : "server.approval.deleteConversations", deleted) : call.action.title;
+    if (deleted) return serverLine(language, deleted.count === 1 ? "server.approval.deleteConversation" : "server.approval.deleteConversations", deleted);
+    const bot = call.action.id === "bot.delete" ? deps.nameOf("bot", String(call.input.id)) : undefined;
+    return bot ? serverLine(language, "server.approval.deleteBotNamed", { name: bot }) : call.action.title;
   }
 
   function goneAfter(call: PreparedCall, language: string | undefined): GoneForGood | undefined {
@@ -233,7 +235,7 @@ export function createTakoActions(deps: TakoActionsDeps) {
     }
     const asked = asksFirst ? await ctx.ask(request) : undefined;
     if (asked === "deny" || asked === "refused-read-only") return ctx.json(ctx.res, 403, { error: refusalOf(asked) });
-    const answer = await withinMakersComputers(ctx, call, auth, await run(widens && asked === "allow" ? allowedByPerson(auth) : auth, call));
+    const answer = await withinMakersComputers(ctx, call, auth, await run((widens && asked === "allow") || (action.id === "permissions.propose-rule" && (asked === "allow" || asked === "allowed-by-full-access")) ? allowedByPerson(auth) : auth, call));
     if (!went(answer)) return ctx.json(ctx.res, answer.status, { error: `${action.title}: ${errorOf(answer)}` });
     if (action.method !== "GET") logDone(ctx, call, change, asked, gone);
     if (deletedName) deps.showDeletedBot(ctx.bot, ctx.threadId, requestId, { name: deletedName });

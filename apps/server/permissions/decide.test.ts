@@ -196,7 +196,7 @@ describe("a message that goes out as written", () => {
 
   it("shows the draft unless the second AI finds the exact words and recipient, or a rule, in what the person said", async () => {
     expect(await onAuto({ answer: async () => "ask" }).step(EMAIL)).toEqual({ outcome: "card", send: expect.anything(), allowed: expect.any(Function) });
-    expect(await onAuto({ answer: async () => "allow" }).step(EMAIL)).toEqual({ outcome: "go" });
+    expect(await onAuto({ answer: async () => "allow" }).step(EMAIL)).toEqual({ outcome: "go", secondAiAllowed: true });
     expect(await onAuto({ answer: () => Promise.reject(new Error("overloaded")) }).step(EMAIL)).toMatchObject({ outcome: "card" });
   });
 

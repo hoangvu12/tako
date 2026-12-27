@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
-import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { RevealedText } from "@/components/RevealedText";
 import { allowLabel, AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
 import { appActionLine } from "@/lib/app-action";
@@ -14,7 +13,6 @@ import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardSecondary, ca
 import { AllowAllMenu, type AllowAll } from "./AllowAllMenu";
 import { BotAvatar } from "./Avatar";
 import { outboundSummary } from "@/lib/approval-summary";
-import { reviewedSkillSha256 } from "../../../../packages/shared/skill-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
@@ -48,10 +46,6 @@ export function isRoutineApproval(pending: Pending): boolean {
   return Boolean(pending.message.card?.routineRequest);
 }
 
-export function isSkillApproval(pending: Pending): boolean {
-  return Boolean(pending.message.card?.skillRequest);
-}
-
 export function isProfileApproval(pending: Pending): boolean {
   return Boolean(pending.message.card?.profileRequest);
 }
@@ -62,14 +56,13 @@ export function pendingApprovals(messages: Message[]): Pending[] {
   return messages.flatMap((message) => (message.card?.waits ? [] : openApproval(message) ?? []));
 }
 
-export const inTheChat = ({ card }: Message): boolean => Boolean(waitsAsEmail(card) || card?.computer || isDraftCard(card));
+export const inTheChat = ({ card }: Message): boolean => Boolean(card?.computer || (waitsAsEmail(card) && !isDraftCard(card)));
 
-export function approvalsByPlace(messages: Message[]): { docked: Pending[]; inChat: Pending | undefined; draft: Pending | undefined } {
+export function approvalsByPlace(messages: Message[]): { docked: Pending[]; inChat: Pending | undefined } {
   const asks = pendingApprovals(messages);
   return {
     docked: messages.flatMap((message) => (inTheChat(message) ? [] : openApproval(message) ?? [])),
     inChat: asks.find(({ message }) => message.card?.computer),
-    draft: asks.find(({ message }) => isDraftCard(message.card)),
   };
 }
 
@@ -94,20 +87,7 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
   if (card && titledCard(card)) return `${requester}: ${card.title} review the details and choose ${card.options[0]} or ${card.options[1] ?? "cancel"}.`;
   const appLine = card && !outboundSummary(card) ? appActionLine(card) : undefined;
   if (appLine) return t("approval.voice.app", { requester, action: lowerFirst(appLine) });
-  const isSkillRequest = isSkillApproval(pending);
-  const isProfileRequest = isProfileApproval(pending);
-  if (isSkillRequest) {
-    const updating = pending.message.card?.skillRequest?.action === "update";
-    const title = pending.message.card?.title.trim() || t(
-      updating ? "approval.voice.defaultUpdateSkill" : "approval.voice.defaultEnableSkill",
-    );
-    return t("approval.voice.skill", {
-      requester,
-      title: `${title}${/[.!?]$/.test(title) ? "" : "."}`,
-      action: t(updating ? "approval.voice.actionUpdate" : "approval.voice.actionEnable"),
-    });
-  }
-  if (isProfileRequest) {
+  if (isProfileApproval(pending)) {
     const title = pending.message.card?.title.trim() || t("approval.voice.defaultUpdateProfile");
     return t("approval.voice.profile", { requester, title });
   }
@@ -117,11 +97,6 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
 function label(pending: Pending): string {
   const card = pending.message.card;
   if (card && titledCard(card)) return card.title;
-  if (isSkillApproval(pending)) {
-    return pending.message.card?.skillRequest?.action === "update"
-      ? t("approval.label.updateSkill")
-      : t("approval.label.enableSkill");
-  }
   if (isProfileApproval(pending)) {
     return t("approval.label.confirmProfileChange");
   }
@@ -149,7 +124,7 @@ function readsAsCode(tool: string, text: string): boolean {
 
 function isDurable(pending: Pending): boolean {
   const card = pending.message.card;
-  return isSkillApproval(pending) || isProfileApproval(pending) ||
+  return isProfileApproval(pending) ||
     titledCard(card) || Boolean(card?.modelRequest);
 }
 
@@ -210,20 +185,17 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const line = questionUnderName(asked, botName ?? asker?.name);
   const detailsId = `approval-details-${pending.requestId}`;
   const hidden = detail && detail !== inline ? detail : "";
-  const skill = pending.message.card?.skillRequest;
   const icon = asker
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
-  const hasMore = Boolean(hidden || skill || more);
+  const hasMore = Boolean(hidden || more);
   const titled = !askerNamedAbove || hasMore;
   return (
     <div
       role="region"
       aria-label={
-        isSkillApproval(pending)
-          ? t("approval.aria.pendingSkill")
-          : isRoutineApproval(pending)
+        isRoutineApproval(pending)
             ? t("approval.aria.pendingRoutine")
             : isProfileApproval(pending)
               ? t("approval.aria.pendingProfile")
@@ -232,7 +204,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       data-ask-card="approval"
     >
       {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : source} trailing={hasMore ? <>
-        {(hidden || skill || more) && (
+        {(hidden || more) && (
           <button
             type="button"
             aria-expanded={open}
@@ -280,7 +252,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
                 <RevealedText text={hidden} />
               </pre>
             )}
-            {skill && <SkillRequestPreview request={skill} />}
             {more}
           </div>
         </div>
@@ -314,13 +285,9 @@ export function PendingApprovalActions({
   const answerFailed = useAnswerFailed();
   const ownerOrAdmin = useOwnerOrAdmin();
   const isRoutineRequest = isRoutineApproval(pending);
-  const isSkillRequest = isSkillApproval(pending);
   const isProfileRequest = isProfileApproval(pending);
   const titled = titledCard(pending.message.card);
-  const durableRequest = isRoutineRequest || isSkillRequest || isProfileRequest || titled;
-  const reviewedSha256 = pending.message.card?.skillRequest
-    ? reviewedSkillSha256(pending.message.card.skillRequest)
-    : undefined;
+  const durableRequest = isRoutineRequest || isProfileRequest || titled;
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
   const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
@@ -331,7 +298,6 @@ export function PendingApprovalActions({
       requestId: pending.requestId,
       behavior,
       message: behavior === "deny" ? "Denied by the user." : undefined,
-      reviewedSha256: behavior === "allow" ? reviewedSha256 : undefined,
       always: always && (pending.allowSession || pending.allowTask || computer) ? true : undefined,
       ...(waits ? { revision: pending.message.card?.revision } : {}),
       onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
@@ -385,14 +351,9 @@ export function PendingApprovalActions({
             data-approval-allow=""
             type="button"
             onClick={() => decide("allow")}
-            disabled={isSkillRequest && !reviewedSha256}
             className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
           >
-            {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isSkillRequest
-              ? pending.message.card?.skillRequest?.action === "update"
-                ? t("approval.action.update")
-                : t("approval.action.enable")
-              : isRoutineRequest || isProfileRequest
+            {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isRoutineRequest || isProfileRequest
                 ? t("approval.action.confirm")
                 : t(allowLabel(pending.message.card))}
           </button>

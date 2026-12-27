@@ -104,6 +104,14 @@ function Asked({ text, alreadyNamed }: { text: string; alreadyNamed?: string }) 
   );
 }
 
+const UNASKED = {
+  sent: { "full-access": "chat.bar.sentByLevel", "second-ai": "chat.bar.sentBySecondAi", unknown: "chat.bar.sentUnasked" },
+  deleted: { "full-access": "chat.bar.deletedByLevel", "second-ai": "chat.bar.deletedBySecondAi", unknown: "chat.bar.deletedUnasked" },
+} as const;
+
+export const unaskedWords = (did: keyof typeof UNASKED, because: OptionCardData["notAskedBecause"]): string =>
+  t(UNASKED[did][because ?? "unknown"], { level: t("permissionMode.full") });
+
 export function Unasked({ words }: { words: string }) {
   return (
     <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-[18px]">
@@ -122,7 +130,7 @@ function EditRule({ rule, className }: { rule: string; className?: string }) {
   );
 }
 
-function RuleLine({ title, rule, editOnBar = false }: { title: string; rule: string; editOnBar?: boolean }) {
+export function RuleLine({ title, rule, editOnBar = false }: { title: string; rule: string; editOnBar?: boolean }) {
   return (
     <div data-under-rule="" className="mt-3 flex items-end gap-3">
       <div className="min-w-0 flex-1">
@@ -137,8 +145,9 @@ function RuleLine({ title, rule, editOnBar = false }: { title: string; rule: str
   );
 }
 
-function AppLogo({ logo }: { logo: NonNullable<ReturnType<typeof appLogo>> }) {
-  return <img src={logo.src} alt="" draggable={false} width={logo.padded ? 14 : 22} height={logo.padded ? 14 : 22} className="max-w-none shrink-0 object-contain" />;
+export function AppLogo({ logo }: { logo: NonNullable<ReturnType<typeof appLogo>> }) {
+  const size = logo.padded ? 14 : 34;
+  return <img src={logo.src} alt="" draggable={false} width={size} height={size} className="max-w-none shrink-0 object-contain" />;
 }
 
 function whatHappened(card: OptionCardData, app: string, left: "sent" | "deleted" | undefined): Bar["did"] {
@@ -150,12 +159,13 @@ function whatHappened(card: OptionCardData, app: string, left: "sent" | "deleted
 }
 
 function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
-  const { app, domain, action, target } = card.appAction!;
+  const { app, domain, action, target, share } = card.appAction!;
   const logo = appLogo(app);
   const left = kind === "app-send" || kind === "message" ? "sent" : kind === "app-delete" ? "deleted" : undefined;
   const asked = card.script?.first ?? card.subtitle;
   const shortFacts = target ? "" : (fieldsOf(asked) ?? []).filter(([, value]) => value.length <= 40).slice(0, 3).map(([field, value]) => `${field} ${value}`).join(", ");
-  const named = target || shortFacts ? t("chat.bar.actionOn", { action, target: target ?? shortFacts }) : action;
+  const named = share && target ? "anyoneWithLink" in share ? t("permCard.shareAnyone", { thing: target }) : t("permCard.shareWith", { thing: target, who: share.withPerson })
+    : target || shortFacts ? t("chat.bar.actionOn", { action, target: target ?? shortFacts }) : action;
   const did = allowed ? whatHappened(card, app, left) : undefined, done = did?.tone === "done";
   const message = left === "sent" ? messageIn(asked) : undefined;
   return {
@@ -169,7 +179,7 @@ function appBar(card: OptionCardData, kind: ToolKind, allowed: boolean): Bar {
         {done && target && <p>{action}</p>}
         {message ? <p dir="auto" className="mt-2 whitespace-pre-wrap text-ink">{message}</p> : <Asked text={asked} alreadyNamed={left === "deleted" && done ? target : undefined} />}
         {card.underRule ? <RuleLine title={t("permCard.underRule")} rule={card.underRule} />
-          : done && card.autoApplied && <Unasked words={t(left === "sent" ? "chat.bar.sentUnasked" : "chat.bar.deletedUnasked")} />}
+          : done && card.autoApplied && <Unasked words={unaskedWords(left === "sent" ? "sent" : "deleted", card.notAskedBecause)} />}
       </>
     ),
   };
@@ -218,7 +228,7 @@ function stepBar(card: OptionCardData, kind: ToolKind, botName: string, here: st
     return { icon: <FileText size={13} />, label: t("chat.bar.file"), what: named, title: t(titled ?? "approval.tool.editFile"), detail: written ? <><p dir="auto" className="break-words">{named}</p><Exact text={written} /></> : <Asked text={text} /> };
   }
   if (kind === "browser-commit" || titled) return { icon: <Globe size={13} />, label: t("chat.bar.web"), what: named, title: t(titled ?? "approval.tool.fetchWebPage"), detail: <Asked text={text} /> };
-  if (card.tool === TAKO_ACTION_CARD && card.autoApplied) return { icon: <ShieldCheck size={13} />, label: t("chat.bar.action"), what: "", did: { words: card.title, tone: "done" }, title: card.title, detail: <>{text.trim() && <Exact text={text} />}<Unasked words={t("chat.bar.deletedUnasked")} /></> };
+  if (card.tool === TAKO_ACTION_CARD && card.autoApplied) return { icon: <ShieldCheck size={13} />, label: t("chat.bar.action"), what: "", did: { words: card.title, tone: "done" }, title: card.title, detail: <>{text.trim() && <Exact text={text} />}<Unasked words={unaskedWords("deleted", card.notAskedBecause)} /></> };
   const own = (ASK_FIRST_CARDS as readonly string[]).includes(card.tool ?? "");
   const tool = card.tool ? appToolWords(card.tool) ?? inWords(card.tool.replace(/^mcp__[^_]+__/u, "")) : t("approval.tool.takeAction");
   const botToDelete = card.actionKind === "delete-bot" ? /^bot: (.+)$/mu.exec(text)?.[1] : undefined;
@@ -275,7 +285,7 @@ export function AnsweredBar({ card, botName, allowedWords, threadId }: { card: O
   const bar = barFor(card, botName, allowed, elsewhere?.name ?? here?.name ?? "");
   const { ruleSaved } = card;
   const saved = ruleSaved && !ruleSaved.undone ? ruleSaved.rule : undefined;
-  const answered = bar.did?.words ?? (expired ? t("chat.bar.expired")
+  const answered = bar.did?.words ?? (expired ? t(card.computer ? "chat.bar.expired" : "chat.bar.expiredNotDone")
     : !allowed ? t(proposal ? "approval.status.cancelled" : "approval.status.denied")
     : card.computer ? t(card.computer.answer === "always" ? "chat.bar.alwaysAllowed" : "chat.bar.allowedChat")
     : card.allowedFor ? t("chat.bar.allowedSession")

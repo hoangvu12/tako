@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
+import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import type { AppListing } from "../../../packages/shared/connected-apps.ts";
 import { messageReviewOf } from "../../../packages/shared/message-review.ts";
 import type { ScriptWords } from "../../../packages/shared/script-list.ts";
 import type { DecisionRow } from "../decision-log.ts";
-import { appActionCard, toolCallFacts } from "../mcp-tool-hints.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { OutboundRequestService } from "../outbound-requests.ts";
 import type { StepCard } from "../permissions/decide.ts";
@@ -15,6 +15,8 @@ import { mayRepeat } from "../script-run.ts";
 import { serverLine } from "../server-lines.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { turnWaitedOnPerson } from "../waiting-on-person.ts";
+import { appAction, thingNamed, type ReadsApp } from "./named-thing.ts";
+import type { NotAskedBecause } from "../../../packages/shared/permission-rules.ts";
 
 const SHOWN_CHARS = 2_000;
 
@@ -25,6 +27,7 @@ export interface ChangeCardDeps {
   language(threadId: string): string | undefined;
   notify(notification: Notification | null): void;
   decide(row: Omit<DecisionRow, "at">): void;
+  read: ReadsApp;
 }
 
 export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords; stopped?: StepCard; shown?(cardId: string): void }) => Promise<string | null>;
@@ -34,34 +37,27 @@ function shownInput(call: AppCall, language: string | undefined): string {
   return text.length > SHOWN_CHARS ? `${text.slice(0, SHOWN_CHARS)}… (${serverLine(language, "server.approval.charactersLeft", { count: text.length - SHOWN_CHARS })})` : text;
 }
 
-function appAction(call: AppCall, app: AppListing) {
-  const input = (call.arguments ?? {}) as Record<string, unknown>;
-  const shown = { id: app.id, label: app.label, domain: app.website && URL.canParse(app.website) ? new URL(app.website).hostname : null };
-  return call.app.raw
-    ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: input.path }))
-    : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: call.app.effect === "read", destructive: call.app.effect === "delete" }, toolCallFacts(input));
-}
+export type RecordUnasked = (input: { botId: string; threadId: string; call: AppCall; app: AppListing; underRule?: string; notAskedBecause?: NotAskedBecause }) => Promise<void>;
 
-export type RecordUnasked = (input: { threadId: string; call: AppCall; app: AppListing; underRule?: string }) => void;
-
-export function createUnaskedRecord({ store, language }: Pick<ChangeCardDeps, "store" | "language">): RecordUnasked {
-  return ({ threadId, call, app, underRule }) => {
-    const spoken = language(threadId), messageReview = messageReviewOf([call]);
+export function createUnaskedRecord({ store, language, read }: Pick<ChangeCardDeps, "store" | "language" | "read">): RecordUnasked {
+  return async ({ botId, threadId, call, app, underRule, notAskedBecause }) => {
+    const spoken = language(threadId), messageReview = messageReviewOf([call]), email = appMailOf(call)?.review, named = await thingNamed(botId, call, read);
     store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(messageReview ? { messageReview } : {}), ...(underRule ? { underRule } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle: shownInput(call, spoken), options: [], requestId: randomUUID(), requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app, named), answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(messageReview ? { messageReview } : {}), ...(email ? { email } : {}), ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) },
     });
   };
 }
 
-export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
+export function createChangeCard({ store, requests, holdMs, language, notify, decide, read }: ChangeCardDeps): AskForChange {
   return async ({ bot, threadId, call, app, active, script, stopped, shown: cardShown }) => {
+    const named = await thingNamed(bot.id, call, read);
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: stopped?.rule?.waitsUntil ? stopped.rule.waitsUntil - Date.now() : holdMs });
     const spoken = language(threadId);
     const first = shownInput(call, spoken), subtitle = `${first}${script ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
     const card = store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held, ...stopped.rule } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app, named), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held, ...stopped.rule } : {}) },
     });
     cardShown?.(card.id);
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };

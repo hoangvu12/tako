@@ -181,6 +181,7 @@ describe("the rules' addresses", () => {
     const bots = await served(false);
     await bots.ask("r2", { ruleOffer: OFFER, waitsUntil: Date.now() + 30 }).catch(() => {});
     expect(await bots.send("POST", `/api/threads/${bots.bot.threadId}/card-rule`, { requestId: "r2", save: true })).toMatchObject({ status: 403 });
+    expect(await bots.send("POST", PERMISSION_RULES_PATH, { list: "neverAsk", rule: "Never ask before deleting." })).toMatchObject({ status: 403 });
     bots.rules.add("askFirst", "Ask before posting.");
     expect(await bots.send("PATCH", PERMISSION_RULES_PATH, { list: "askFirst", from: "Ask before posting.", to: "" })).toMatchObject({ status: 403 });
     expect(bots.saved.read()).toEqual({ askFirst: ["Ask before posting."], neverAsk: [] });

@@ -18,6 +18,7 @@ import type { Store } from "../store.ts";
 import { createChangeCard, createUnaskedRecord } from "./change-card.ts";
 import { createConnectCards } from "./connect-cards.ts";
 import { accountsAway, createAppDoor, type AppDoorDeps, type DoorBot, type DoorTurn } from "./door.ts";
+import type { ReadsApp } from "./named-thing.ts";
 import type { PlainNames } from "./plain-tools.ts";
 import { createAppTools, type AppToolResult } from "./tools.ts";
 
@@ -57,9 +58,10 @@ function keepFiles(folder: string, files: readonly AppFile[]): string[] {
 
 export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
+  const namesThings: ReadsApp = (read) => door.runRead(read);
   const door = createAppDoor({
     actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), mode: deps.mode, testRun: deps.testRun, unattended: deps.unattended,
-    hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), recordUnasked: createUnaskedRecord({ store, language: deps.language }), decide,
+    hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide, read: namesThings }), recordUnasked: createUnaskedRecord({ store, language: deps.language, read: namesThings }), decide,
     files: {
       read(botId, threadId, paths) {
         const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), savedFilesDir(dataDir, botId, threadId)]);

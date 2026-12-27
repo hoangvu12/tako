@@ -123,6 +123,7 @@ it("at Full access, what a bot deletes for good leaves one bar, and what the per
   await finished(key);
   expect(await old.left()).toBe(0);
   expect(await barsOf(worker)).toEqual([`Deleted 2 of ${await nameOf(owner)}'s conversations`]);
+  expect((await cardsOf(worker)).flatMap(({ card }) => (card.autoApplied ? [card.notAskedBecause] : []))).toEqual(["full-access"]);
 }, 120_000);
 
 const soulOf = async (bot: ScriptedBot): Promise<string> => (await api("GET", `bots/${bot.id}/soul`)).soul;

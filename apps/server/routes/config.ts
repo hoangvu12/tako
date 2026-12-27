@@ -90,8 +90,8 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       if (!opened.ok) return json(res, opened.status, opened.body);
       const body = opened.body;
       const patch = parseConfigPatch(body as JsonValue);
-      if ((patch.permissions?.mode !== undefined || patch.permissions?.checkingModel !== undefined) && !pressedByPerson(auth, req, deps.desktopManaged)) {
-        return json(res, 403, { error: "Only the person chooses how much bots ask before they act, in Settings under Permissions." });
+      if ((patch.permissions?.mode !== undefined || patch.permissions?.checkingModel !== undefined || patch.permissions?.rules !== undefined) && !pressedByPerson(auth, req, deps.desktopManaged)) {
+        return json(res, 403, { error: "Only the person chooses how much bots ask before they act and changes their rules, in Settings under Permissions." });
       }
       if (patch.defaultModelSelection !== undefined || patch.newBotDefaults?.profile.modelSelection) patch.defaultModelChosen = true;
       else delete patch.defaultModelChosen;

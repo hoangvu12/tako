@@ -19,6 +19,7 @@ import { EMAIL_INSTRUCTIONS, EMAIL_NOT_CONNECTED_TEXT, EMAIL_PROMPT } from "./in
 import type { EmailService } from "./service.ts";
 import type { EmailAccount } from "./store.ts";
 import { EMAIL_TOOLS, emailError, emailText, emailToolCallProblem, isEmailRead, isEmailToolName, type EmailTool, type EmailToolResult } from "./tools.ts";
+import type { NotAskedBecause } from "../../../packages/shared/permission-rules.ts";
 
 export const EMAIL_INTERNAL_MCP_PATH = "/api/internal/email/mcp";
 
@@ -186,7 +187,7 @@ export function createEmailHost(deps: EmailHostDeps) {
       const mailbox = account(bot, args.account);
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
-      let files: MailFile[] = [], inReplyToId: string | undefined, asked = true, underRule: string | undefined;
+      let files: MailFile[] = [], inReplyToId: string | undefined, asked = true, underRule: string | undefined, notAskedBecause: NotAskedBecause | undefined;
       if (name === "EMAIL_MARK_MESSAGES" && args.read === undefined && args.flagged === undefined) return emailError("Say how to mark them, in read or flagged.");
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       if (name === "EMAIL_SEND_MESSAGE") {
@@ -202,6 +203,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
         asked = review.asked;
         underRule = review.underRule;
+        notAskedBecause = review.notAskedBecause;
         const read = readUnchanged(attached.files);
         if ("problem" in read) return emailError(`${read.problem.what} ${read.problem.kind === "gone" ? "was removed" : "changed"} while this email was being sent. Nothing was sent; send it again.`);
         files = read.files;
@@ -225,7 +227,7 @@ export function createEmailHost(deps: EmailHostDeps) {
         if (!asked && !holdForScriptEnd) deps.appendMessage(capability.threadId, {
           role: "bot", kind: "options",
           card: { title: "", subtitle: JSON.stringify({ from: mailbox.address, to: to.join(", "), subject: args.subject, text: args.text }), options: [], requestId: randomUUID(), requestType: "permission", tool: `mcp__${EMAIL_MCP_SERVER}__${name}`,
-            actionKind: "message", appAction: { app: mailbox.address, action: "Send email", target: to.join(", ") }, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(underRule ? { underRule } : {}) },
+            actionKind: "message", appAction: { app: mailbox.address, action: "Send email", target: to.join(", ") }, answered: "allow", autoApplied: true, sendResult: { state: "sent" }, ...(underRule ? { underRule } : {}), ...(notAskedBecause ? { notAskedBecause } : {}) },
         });
       }
       return result;
