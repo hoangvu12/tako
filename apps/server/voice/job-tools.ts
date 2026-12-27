@@ -52,7 +52,9 @@ export const SAY_NOTHING = "Say nothing now, not even that you are checking, and
 const RECEIPT = "It is under way. The result is not known yet. If you have not told the user, say so in a few words; if you have, do not say it again. Go on with the conversation.";
 const RECEIPT_FOR_RUNNING_WORK = "It goes to the work you are already doing. When it changes that work, it is still the same job: never say that something new started. The result is not known yet. If you have not told the user, say in a few words what you are changing; if you have, do not say it again. Go on with the conversation.";
 export const receiptFor = (to: "new-work" | "running-work"): string => to === "running-work" ? RECEIPT_FOR_RUNNING_WORK : RECEIPT;
+export const receiptToSay = (receipt: string): string => `${REPORT} ${receipt}`;
 export const nothingStarted = (standing: string): string => `Nothing was started: the user has said nothing new. ${standing} ${SAY_NOTHING}`;
+export const ANSWER_FOLLOWS = "If there is an answer to this, it comes later. First do what the next message says.";
 export const NOT_LOOKED_UP = "That could not be looked up just now. Say so in one short sentence.";
 export const SAY_YOU_ARE_ON_IT = "The user has not heard from you that you are on it. Say so now in a few words.";
 export const ENDING = "The call ends now.";

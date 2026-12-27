@@ -154,7 +154,14 @@ apps/web/src/lib/call/                 apps/server/voice/
   in the chat. What the bot sends to the call is said whole. An answer that comes only in the chat
   is told on the call as well, at a pause, shortened to at most two sentences for a service that reads lines word for word.
   A result goes into the voice's session once and at once, also while someone talks, and
-  the voice is asked to speak about it at the next pause. When the person talks over it,
+  the voice is asked to speak about it at the next pause. It counts as asked only once the
+  request to speak has gone out: Grok takes none while a function waits for its answer, so there
+  the item and the request go out together right after the last answer. When functions leave no gap
+  for two seconds, Tako answers the open ones itself. A look-up's answer, and that a job is under
+  way when the voice has not said so, then come after the result. A request that Grok refuses goes
+  out at most four more times. A person who speaks before the request went out does not end the wait:
+  the request goes out at the next pause. A silent answer to a function makes a result untold
+  only when the voice has not begun within three seconds of being asked. When the person talks over it,
   the sound stops, the voice is told how much was heard, and the app does not send
   the result again: the voice still knows it.
   A result the voice had not begun to tell when the line dropped, one it was in the middle

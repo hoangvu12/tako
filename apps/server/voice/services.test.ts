@@ -9,7 +9,7 @@ import { landedOf, NEWS, nothingStarted, SAY_NOTHING, TOO_LONG } from "./job-too
 import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
 import { LOOK_UPS } from "./look-ups/look-ups.ts";
 import { createCallServices } from "./registry.ts";
-import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
+import { NEWS_TOLD, ON_IT, STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn } from "./stand-in/deepgram.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "./stand-in/gemini.ts";
@@ -189,7 +189,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     line.say({ jobId: "fc_1", kind: "result", full: "The Falcon is the lightest of the three.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
     // GPT-Live does not say where one of its turns ends and the next begins.
     await sees(() => talk().join(" / ").replaceAll("deep. / voice: ", "deep. ")).toBe(
-      `person: compare the three laptops / voice: I'm on it. / person: tell me a story / voice: Once there was a sea. It was deep. ${service.saysResults === "exact" ? "The Falcon is the lightest." : "Here is what came back."}`,
+      `person: compare the three laptops / voice: I'm on it. / person: tell me a story / voice: Once there was a sea. It was deep. ${service.saysResults === "exact" ? "The Falcon is the lightest." : `${NEWS_TOLD} The Falcon is the lightest of the three.`}`,
     );
     expect(of("cut-off")).toEqual([]);
     expect(remote.askedToSay).toHaveLength(1);
@@ -217,6 +217,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await pause(4_000);
     expect(remote.knows.filter((text) => text.includes("The Falcon is the lightest."))).toHaveLength(1);
     expect(remote.askedToSay).toHaveLength(1);
+    expect(remote.saidAloud).toEqual(["The Falcon is it, at nine hundred.", `${NEWS_TOLD} The Falcon is the lightest.`]);
     expect(of("cut-off")).toEqual([]);
   }, 20_000);
 
@@ -307,6 +308,60 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await sees(talk).toContain("voice: I am here.");
   });
 
+  it.runIf(id !== "openai")("asks once for a result that a slow voice is about to tell, whatever hand-over is answered in silence meanwhile", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.thinksForMs = 1_500;
+    line.note(landedOf("The Falcon is the lightest."), "result");
+    void remote.handsOver("Is it back?");
+    await sees(() => of("job").length).toBe(1);
+    line.say({ resultId: "r1", again: true, kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
+    await sees(() => remote.askedToSay.length).toBe(1);
+    line.answerCalled("fc_1", nothingStarted("No work is going on."), "stay-silent");
+    void remote.handsOver("Is it back now?");
+    await sees(() => of("job").length).toBe(2);
+    line.answerCalled("fc_2", nothingStarted("No work is going on."), "stay-silent");
+    await sees(() => of("told").map(({ resultIds }) => resultIds)).toEqual([["r1"]]);
+    await pause(3_500);
+    expect(of("untold")).toEqual([]);
+    expect(remote.saidAloud).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`]);
+  }, 20_000);
+
+  it("says a result once that landed while empty hand-overs overlapped, when they end", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    const timesSaid = () => remote.saidAloud.filter((text) => text.includes("The Falcon is the lightest.")).length;
+    void remote.handsOverNothing();
+    await sees(() => of("job").length).toBe(1);
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
+    void remote.handsOverNothing();
+    await sees(() => of("job").length).toBe(2);
+    for (const { jobId } of of("job")) line.answerCalled(jobId, nothingStarted("No work is going on."), "stay-silent");
+    await expect.poll(timesSaid, { timeout: 5_000 }).toBe(1);
+    await pause(4_000);
+    expect(timesSaid()).toBe(1);
+    expect(of("untold")).toEqual([]);
+  }, 20_000);
+
+  it.runIf(id !== "openai").each([["repeats itself", true], ["says nothing twice", false]] as const)("says two results that land close together once each, with a voice that %s", async (_which, repeats) => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    const results = { r1: "The Falcon is the lightest.", r2: "The Heron is sold out." };
+    remote.repeatsWhatItToldWhenAskedAgain = repeats;
+    void remote.handsOverNothing();
+    await sees(() => of("job").length).toBe(1);
+    for (const [resultId, full] of Object.entries(results)) {
+      await pause(200);
+      line.note(landedOf(full), "result");
+      line.say({ resultId, kind: "result", full, gist: full, when: "at-a-pause" });
+    }
+    await pause(300);
+    line.answerCalled("fc_1", nothingStarted("No work is going on."), "stay-silent");
+    await pause(9_000);
+    expect(Object.values(results).map((full) => remote.saidAloud.filter((text) => text.includes(full)).length)).toEqual([1, 1]);
+    expect(of("told").flatMap(({ resultIds }) => resultIds).toSorted()).toEqual(["r1", "r2"]);
+  }, 20_000);
+
   it.runIf(id !== "openai")("does not take a result for told in the turn after the voice stayed silent about it, and tells it when asked again", async () => {
     const { standIn, service } = await kit();
     const { line, remote, of, sees, talk } = await call({ standIn, service });
@@ -327,9 +382,9 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(of("untold")).toEqual([{ type: "untold", resultIds: ["r1"] }]);
     expect(of("told")).toEqual([]);
     line.say({ ...result, again: true });
-    await sees(talk).toContain("voice: Here is what came back.");
+    await sees(talk).toContainEqual(expect.stringContaining(NEWS_TOLD));
     const [{ turnId } = { turnId: "" }] = of("told");
-    expect(of("voice-words").findLast((event) => event.turnId === turnId)?.text).toBe("Here is what came back.");
+    expect(of("voice-words").findLast((event) => event.turnId === turnId)?.text).toContain(NEWS_TOLD);
   }, 20_000);
 
   it.runIf(id === "gemini" || id === "xai")("names the person's turn it stayed silent about, also for words of it that come late", async () => {
@@ -374,7 +429,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
     await remote.until(() => remote.askedToSay.length === 1);
     line.say({ kind: "line", full: "The page is ready.", gist: "", when: "at-a-pause" });
-    await sees(talk).toEqual(["voice: Here is what came back.", "voice: Here is what came back."]);
+    await sees(talk).toEqual([`voice: ${NEWS_TOLD} The Falcon is the lightest.`, `voice: ${NEWS_TOLD}`]);
     expect(of("person-started")).toEqual([]);
   });
 
@@ -713,6 +768,7 @@ describe("what one service does on its own", () => {
   it("Deepgram tells a result once that lands while it still owes the person an answer", async () => {
     const standIn = await using(startDeepgramStandIn());
     const { line, remote, of, sees } = await call({ standIn, service: serviceAt("deepgram", standIn) });
+    remote.repeatsWhatItToldWhenAskedAgain = false;
     remote.person("which one is it");
     await sees(() => of("person-words").length).toBe(1);
     line.note(landedOf("The Falcon is the lightest."), "result");
@@ -721,7 +777,7 @@ describe("what one service does on its own", () => {
     remote.say("The Falcon is the lightest.");
     await sees(() => of("voice-stopped").length).toBeGreaterThanOrEqual(1);
     await pause(3_000);
-    expect(remote.saidAloud.filter((text) => text === "The Falcon is the lightest.")).toHaveLength(1);
+    expect(remote.saidAloud.join(" ").split("The Falcon is the lightest.")).toHaveLength(2);
     expect(remote.askedToSay).toEqual([NEWS]);
   }, 15_000);
 
@@ -744,6 +800,18 @@ describe("what one service does on its own", () => {
     expect(events.filter(({ type }) => type !== "sound" && type !== "voice-words").map(({ type }) => type)).toEqual(["open", "person-started", "cut-off", "person-words", "person-stopped"]);
   });
 
+  it("Gemini's voice cut by a note of the app is not taken for the person talking, and the result is told", async () => {
+    const standIn = await using(startGeminiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("gemini", standIn) });
+    remote.say("Once there was a sea.", 1);
+    remote.say("It was deep.", 4);
+    await sees(() => of("voice-words").length).toBeGreaterThan(0);
+    line.note("The bot is reading the reviews now.");
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await expect.poll(() => remote.saidAloud.at(-1), { timeout: 8_000 }).toBe(`${NEWS_TOLD} The Falcon is the lightest.`);
+    expect(of("person-started")).toEqual([]);
+  }, 20_000);
+
   it("ElevenLabs answers the person before it is asked to tell a result, also when they spoke into the end of the voice's sound", async () => {
     const { line, remote, sees, talk } = await call(await elevenLabsWithItsAgent());
     remote.say("Once there was a sea.", 3);
@@ -754,8 +822,8 @@ describe("what one service does on its own", () => {
     remote.finishTalking("and what does it cost");
     await pause(2_800);
     remote.say("It costs nine hundred.");
-    await sees(talk).toContain("voice: Here is what came back.");
-    expect(talk().slice(-2)).toEqual(["voice: It costs nine hundred.", "voice: Here is what came back."]);
+    await sees(talk).toContain(`voice: ${NEWS_TOLD} The Falcon is the lightest.`);
+    expect(talk().slice(-2)).toEqual(["voice: It costs nine hundred.", `voice: ${NEWS_TOLD} The Falcon is the lightest.`]);
   }, 20_000);
 
   it("Grok forgets what the person did not hear, and takes a new voice and speed in the call", async () => {
@@ -771,6 +839,101 @@ describe("what one service does on its own", () => {
     expect(line.change({ voice: "eve", speed: 0.8 })).toBe("now");
     await remote.until(() => remote.session.voice === "eve" && remote.session.audio.output.speed === 0.8);
   });
+
+  it("Grok tells a result it was asked for just as it began to speak by itself", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) });
+    remote.say("Once there was a sea.", 1);
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "now" });
+    await sees(() => remote.saidAloud).toEqual(["Once there was a sea.", `${NEWS_TOLD} The Falcon is the lightest.`]);
+    await sees(() => of("voice-words").at(-1)?.text).toContain("The Falcon is the lightest.");
+    expect(of("told").map(({ turnId }) => turnId)).toEqual([of("voice-words").at(-1)!.turnId]);
+  });
+
+  it("Grok says a result while a look-up takes long, and the look-up's answer after it", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) });
+    void remote.looksUp();
+    await sees(() => of("look-up").length).toBe(1);
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await expect.poll(() => remote.saidAloud, { timeout: 3_000 }).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`]);
+    line.answerCalled(of("look-up")[0]!.lookUpId, "One page is still open.", "speak");
+    await sees(() => remote.saidAloud).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`, `${NEWS_TOLD} One page is still open.`]);
+  }, 20_000);
+
+  it("Grok says that it is on a job which real words made of a hand-over that was answered early", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) });
+    const answered = remote.handsOver("Weigh the laptops.");
+    await sees(() => of("job").length).toBe(1);
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await answered;
+    line.took(of("job")[0]!.jobId, "new-work");
+    await sees(() => remote.saidAloud).toEqual([`${NEWS_TOLD} The Falcon is the lightest.`, ON_IT]);
+  }, 20_000);
+
+  it("Grok gets a request to speak that it keeps refusing a few times, and its words once", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote } = await call({ standIn, service: serviceAt("xai", standIn) });
+    remote.refusesReplies = true;
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await pause(12_000);
+    expect(remote.askedToSay).toHaveLength(1);
+    expect(remote.said("response.create").length).toBeLessThanOrEqual(5);
+  }, 20_000);
+
+  it("Grok says a result although the person made a sound twice before it could be asked", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) });
+    const answersTheHandOver = async (nth: number) => {
+      void remote.handsOverNothing();
+      await sees(() => of("job").length).toBe(nth);
+      setTimeout(() => line.answerCalled(of("job")[nth - 1]!.jobId, nothingStarted("No work is going on."), "stay-silent"), 700);
+    };
+    const makesASound = async () => {
+      remote.startTalking();
+      await pause(400);
+      remote.finishTalking("");
+    };
+    const result = { resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" } as const;
+    let isAskedAgain = false;
+    const asksAgainOnce = setInterval(() => {
+      if (isAskedAgain || !of("untold").length) return;
+      isAskedAgain = true;
+      line.say({ ...result, again: true });
+    }, 5);
+    await answersTheHandOver(1);
+    await pause(350);
+    line.say(result);
+    await pause(100);
+    await makesASound();
+    await pause(2_700);
+    await answersTheHandOver(2);
+    await pause(480);
+    await makesASound();
+    await pause(9_000);
+    clearInterval(asksAgainOnce);
+    expect(remote.saidAloud.filter((text) => text.includes("The Falcon is the lightest."))).toHaveLength(1);
+  }, 25_000);
+
+  it("Grok says a late look-up's answer although the person spoke before it could be asked", async () => {
+    const standIn = await using(startXaiStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) });
+    void remote.looksUp();
+    await sees(() => of("look-up").length).toBe(1);
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await sees(() => of("voice-stopped").length).toBe(1);
+    await pause(3_000);
+    void remote.handsOverNothing();
+    await sees(() => of("job").length).toBe(1);
+    line.answerCalled(of("look-up")[0]!.lookUpId, "One page is still open.", "speak");
+    await pause(500);
+    remote.person("one moment");
+    await sees(() => of("person-stopped").length).toBe(1);
+    line.answerCalled(of("job")[0]!.jobId, nothingStarted("No work is going on."), "stay-silent");
+    await pause(7_000);
+    expect(remote.saidAloud.filter((text) => text.includes("One page is still open."))).toHaveLength(1);
+  }, 25_000);
 
   it("OpenAI's page may only hang up over its own channel, and gets no key", async () => {
     const standIn = await using(startOpenAiStandIn());

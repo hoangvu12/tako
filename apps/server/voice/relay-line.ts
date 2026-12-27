@@ -3,7 +3,7 @@ import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
 import type { TurnImageInput } from "../contracts.ts";
-import { calledFor, cutOffAt, ENDING, landedOf, NEWS, receiptFor, reportOf } from "./job-tools.ts";
+import { ANSWER_FOLLOWS, calledFor, cutOffAt, ENDING, landedOf, NEWS, receiptFor, receiptToSay, reportOf } from "./job-tools.ts";
 import { isLoud } from "./loudness.ts";
 import { closeSocket, withoutSecrets } from "./service-socket.ts";
 import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
@@ -34,10 +34,13 @@ export abstract class RelayLine implements CallLine {
   protected personTalking = false;
   private personSeenAt = 0;
   private replyDue = 0;
-  private lineSentAt = 0;
+  protected lineSentAt = 0;
   private readonly called = new Map<string, CalledTool>();
+  private readonly answeredEarly = new Map<string, CalledTool>();
   protected passedOverTurn: string | undefined;
   private news: string[] = [];
+  private toAsk: string[] = [];
+  private holdsNews = false;
   private toTell: string[] = [];
   private playsUntil = 0;
   private readonly waiting: Array<() => void> = [];
@@ -91,9 +94,13 @@ export abstract class RelayLine implements CallLine {
       if (update.kind !== "result" || this.isFree) return void this.typing.then(() => this.atAPause(speak));
       this.learn(landedOf(update.full));
     }
+    if (this.holdsNews) return void this.toAsk.push(...results);
     this.news.push(...results);
     if (this.news.length > results.length) return;
-    this.atAPause(() => this.askToSpeak(NEWS, { results: this.news.splice(0) }));
+    this.atAPause(() => {
+      this.holdsNews = true;
+      this.askToSpeak(NEWS, { results: this.news.splice(0) });
+    });
   }
 
   protected toolCalled(id: string, name: string, args: unknown): void {
@@ -113,12 +120,26 @@ export abstract class RelayLine implements CallLine {
 
   private answerTool(id: string, text: string, { isReceipt = false, isSilent = false, endsCall = false } = {}): void {
     const tool = this.called.get(id);
-    if (!tool) return;
+    if (!tool) {
+      const early = this.answeredEarly.get(id);
+      this.answeredEarly.delete(id);
+      if (!early || isSilent) return;
+      if (isReceipt && early.announced) return this.learn(text);
+      return this.atAPause(() => this.askToSpeak(isReceipt ? receiptToSay(text) : reportOf({ kind: "result", full: text })));
+    }
     this.called.delete(id);
     const wantsReply = !endsCall && !isSilent && !(isReceipt && tool.announced);
     if (wantsReply) this.replyIsDue();
     this.sendToolAnswer({ id, name: tool.name, text, wantsReply, endsCall });
-    if (isSilent) this.leaveUntold(tool.owed);
+    if (isSilent && tool.owed.length) this.atAPause(() => this.leaveUntold(tool.owed));
+  }
+
+  protected answerOpenCalls(): void {
+    for (const [id, tool] of this.called) {
+      this.called.delete(id);
+      this.answeredEarly.set(id, tool);
+      this.sendToolAnswer({ id, name: tool.name, text: ANSWER_FOLLOWS, wantsReply: false, endsCall: false });
+    }
   }
 
   typedInChat(typed: TypedInChat): void {
@@ -139,10 +160,29 @@ export abstract class RelayLine implements CallLine {
   }
 
   private askToSpeak(text: string, { tell = (words) => this.tellVoice(words), results = [] }: { tell?: TellVoice; results?: readonly string[] } = {}): void {
-    this.toTell.push(...results);
+    this.toAsk.push(...results);
     this.replyIsDue();
-    this.lineSentAt = Date.now();
+    if (!this.mayHoldRequests) this.requestWentOut();
     tell(text);
+  }
+
+  protected get mayHoldRequests(): boolean {
+    return false;
+  }
+
+  protected requestWentOut(): void {
+    this.holdsNews = false;
+    this.toTell.push(...this.toAsk.splice(0));
+    this.lineSentAt = Date.now();
+    this.replyIsDue();
+  }
+
+  protected requestWasRefused(): void {
+    this.toAsk.unshift(...this.toTell.splice(0));
+  }
+
+  protected requestIsGivenUp(): void {
+    this.leaveUntold(this.toTell);
   }
 
   private leaveUntold(asked: readonly string[]): void {
@@ -259,7 +299,7 @@ export abstract class RelayLine implements CallLine {
   protected betweenReplies(): void {}
 
   private get isFree(): boolean {
-    return !this.isReplying && !this.personTalking && !this.playsForMs && !this.waiting.length;
+    return !this.isReplying && !this.personTalking && !this.playsForMs && !this.waiting.length && !(this.mayHoldRequests && this.hasUnansweredTools);
   }
 
   protected get quiet(): boolean {

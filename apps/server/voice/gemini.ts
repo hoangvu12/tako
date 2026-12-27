@@ -185,6 +185,7 @@ class GeminiLine extends RelayLine {
   }
 
   private tell(text: string, turnComplete: boolean): void {
+    this.lineSentAt = Date.now();
     this.send("clientContent", { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete } });
   }
 }

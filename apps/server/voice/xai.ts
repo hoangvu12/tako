@@ -62,10 +62,22 @@ const messageItem = (role: "user" | "system", text: string) => ({ item: { type: 
 const troubleIn = ({ code = "", message = "" }: NonNullable<ServerMessage["error"]>): CloseReason | null =>
   /credit|quota|billing|insufficient/i.test(`${code} ${message}`) ? "allowance" : /auth|api.?key/i.test(code) ? "refused" : /expired/i.test(code) ? "expired" : null;
 
+const HELD_AT_MOST_MS = 2_000;
+const ASKED_AGAIN_AFTER_REFUSAL_MS = [500, 1_000, 2_000, 4_000];
+const REPLY_UNDER_WAY = "conversation_already_has_active_response";
+
 class XaiLine extends RelayLine {
   private reply: string | null = null;
   private cut: string | null = null;
-  private asked = false;
+  private wantsReply = false;
+  private toTellVoice: string[] = [];
+  private lastTold: string[] = [];
+  private refusals = 0;
+  private wasRefused = false;
+  private answeredSinceTold = false;
+  private waitsForAPause = false;
+  private isHeldTooLong = false;
+  private askingLater: ReturnType<typeof setTimeout> | undefined;
   private readonly voiceItems = new Map<string, string>();
   private readonly personItems = new Map<string, PersonTurn>();
 
@@ -96,8 +108,10 @@ class XaiLine extends RelayLine {
   }
 
   protected tellVoice(text: string): void {
-    this.add("user", text);
-    this.askForReply();
+    const isFirst = !this.toTellVoice.length;
+    this.toTellVoice.push(text);
+    this.askWhenFree();
+    if (isFirst && this.toTellVoice.length) this.holdAtMost(HELD_AT_MOST_MS);
   }
 
   protected learn(text: string): void {
@@ -106,7 +120,9 @@ class XaiLine extends RelayLine {
 
   protected sendToolAnswer({ id, text: output, wantsReply }: ToolAnswer): void {
     this.send("function_call_output", { type: "conversation.item.create", item: { type: "function_call_output", call_id: id, output } });
-    if (wantsReply && !this.personTalking) this.askForReply();
+    this.answeredSinceTold = true;
+    this.wantsReply ||= wantsReply && !this.personTalking;
+    this.askWhenFree();
   }
 
   private add(role: "user" | "system", text: string): void {
@@ -120,8 +136,9 @@ class XaiLine extends RelayLine {
       case "input_audio_buffer.speech_started":
         this.log("in speech_started");
         this.cut = this.reply;
-        this.asked = false;
+        this.wantsReply = false;
         this.personItems.set(message.item_id ?? "", this.personInterrupts());
+        this.holdUntilAPause();
         return;
       case "input_audio_buffer.speech_stopped":
         this.log("in speech_stopped");
@@ -132,7 +149,6 @@ class XaiLine extends RelayLine {
       case "response.created":
         this.log("in response.created");
         this.reply = message.response?.id ?? null;
-        this.asked = false;
         return;
       case "response.output_audio.delta":
         if (!this.isCut(message) && message.delta) {
@@ -150,10 +166,10 @@ class XaiLine extends RelayLine {
         this.log(`in response.done ${/^\w+$/.exec(message.response?.status ?? "")?.[0] ?? ""}`);
         if (message.response?.id === this.reply) this.reply = null;
         if (!this.isCut({ response_id: message.response?.id })) this.voiceDone();
-        if (this.asked && !this.hasUnansweredTools && !this.reply) this.requestReply();
-        return;
+        return this.askWhenFree();
       case "error": {
         this.log("in error");
+        if (message.error?.code === REPLY_UNDER_WAY) return this.askAgainAfterRefusal();
         const trouble = troubleIn(message.error ?? {});
         if (trouble) this.fail(trouble, "error");
       }
@@ -168,15 +184,78 @@ class XaiLine extends RelayLine {
     return response_id !== undefined && response_id === this.cut;
   }
 
-  /** Grok wants every function answered and no reply under way before it is asked for the next. */
-  private askForReply(): void {
-    this.asked = true;
-    if (!this.reply && !this.hasUnansweredTools) this.requestReply();
+  protected override get mayHoldRequests(): boolean {
+    return true;
   }
 
-  private requestReply(): void {
-    this.asked = false;
+  private holdAtMost(ms: number): void {
+    clearTimeout(this.askingLater);
+    this.askingLater = setTimeout(() => {
+      this.isHeldTooLong = true;
+      this.askWhenFree();
+    }, ms);
+    this.askingLater.unref();
+  }
+
+  private get hasToTell(): boolean {
+    return this.toTellVoice.length > 0 || (this.wasRefused && this.lastTold.length > 0);
+  }
+
+  private holdUntilAPause(): void {
+    clearTimeout(this.askingLater);
+    this.isHeldTooLong = false;
+    if (!this.hasToTell || this.waitsForAPause) return;
+    this.waitsForAPause = true;
+    this.atAPause(() => {
+      this.waitsForAPause = false;
+      this.askWhenFree();
+      if (this.hasToTell) this.holdAtMost(HELD_AT_MOST_MS);
+    });
+  }
+
+  private askAgainAfterRefusal(): void {
+    const waitMs = ASKED_AGAIN_AFTER_REFUSAL_MS[this.refusals++];
+    if (waitMs === undefined) return this.requestIsGivenUp();
+    this.requestWasRefused();
+    if (this.personTalking) return;
+    this.wantsReply = true;
+    this.wasRefused = true;
+    this.holdAtMost(waitMs);
+  }
+
+  /** Grok wants every function answered and no reply under way before it is asked for the next. */
+  private askWhenFree(): void {
+    const tells = this.hasToTell && !this.waitsForAPause;
+    if (this.reply || (!this.wantsReply && !tells)) return;
+    if (this.hasUnansweredTools) {
+      if (tells && this.isHeldTooLong) this.answerOpenCalls();
+      return;
+    }
+    if (!this.wasRefused) this.refusals = 0;
+    this.wantsReply = false;
+    if (tells) this.tellHeld();
+    else this.replyOnly();
     this.send("response.create", { type: "response.create" });
+  }
+
+  private replyOnly(): void {
+    if (!this.hasToTell) {
+      this.wasRefused = false;
+      this.lastTold = [];
+    }
+    this.replyIsDue();
+  }
+
+  private tellHeld(): void {
+    clearTimeout(this.askingLater);
+    this.isHeldTooLong = false;
+    const refused = this.wasRefused ? this.lastTold : [], again = this.answeredSinceTold ? refused : [];
+    const texts = [...again, ...this.toTellVoice.splice(0)];
+    this.lastTold = [...(this.answeredSinceTold ? [] : refused), ...texts];
+    this.wasRefused = false;
+    this.answeredSinceTold = false;
+    for (const text of texts) this.add("user", text);
+    this.requestWentOut();
   }
 }
 

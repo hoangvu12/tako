@@ -77,7 +77,7 @@ export class OpenAiStandInCall extends StandInCall {
     if (!wantsAReply && type === "session.thinking.append") this.toldQuietly.push(content);
     if (!wantsAReply) return;
     this.askedToSay.push(content);
-    this.say("Here is what came back.");
+    this.tellsNews(type === "session.commentary.append" ? [content] : []);
   }
 }
 

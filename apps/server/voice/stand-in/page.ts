@@ -4,7 +4,7 @@ import { WebSocket } from "ws";
 import type { CallFrame } from "../../../../packages/shared/voice-call.ts";
 
 export async function joinSound(base: string, callId: string, { origin, session }: { origin: string; session?: string } = { origin: base }) {
-  const frames: CallFrame[] = [];
+  const frames: CallFrame[] = [], wordsCameAt: Array<{ text: string; at: number }> = [];
   let soundBytes = 0, playsUntil = 0, playing: Array<{ id: string; from: number }> = [];
   const tellHeard = (heard: typeof playing) => {
     playing = playing.filter((turn) => !heard.includes(turn));
@@ -20,6 +20,7 @@ export async function joinSound(base: string, callId: string, { origin, session 
     }
     const frame = JSON.parse(String(data)) as CallFrame;
     frames.push(frame);
+    if (frame.type === "words" && frame.who === "bot") wordsCameAt.push({ text: frame.text, at: Date.now() });
     if (frame.type === "voice") playing.push({ id: frame.turn, from: Math.max(playsUntil, Date.now()) });
     if (frame.type === "voice-end") setTimeout(() => tellHeard(playing.filter(({ id }) => id === frame.turn)), playsUntil - Date.now());
     if (frame.type === "stop") {
@@ -33,5 +34,6 @@ export async function joinSound(base: string, callId: string, { origin, session 
     await expect.poll(() => of("words").some(({ who, text, final }) => who === "bot" && final && text.includes(part)), { timeout: 20_000 }).toBe(true);
     await expect.poll(() => Date.now() > playsUntil + 500, { timeout: 10_000 }).toBe(true);
   };
-  return { socket, of, hearsToTheEnd, soundBytes: () => soundBytes };
+  const firstHeardAt = (part: string) => wordsCameAt.find(({ text }) => text.includes(part))?.at;
+  return { socket, of, firstHeardAt, hearsToTheEnd, soundBytes: () => soundBytes };
 }

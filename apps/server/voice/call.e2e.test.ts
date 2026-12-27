@@ -176,6 +176,7 @@ posixOnly("a call through a voice service", () => {
 
     writeFileSync(release, "");
     await line.asksToSay(SHORT_ANSWER);
+    await page.hearsToTheEnd(SHORT_ANSWER);
     expect((await lines(bot.threadId)).map(({ text }) => text)).toContain(LONG_ANSWER);
     expect(line.askedToSay.join(" ")).not.toContain(LONG_ANSWER);
     expect(line.toldQuietly).toContainEqual(expect.stringContaining(LONG_ANSWER));
@@ -207,13 +208,13 @@ posixOnly("a call through a voice service", () => {
   it("says what comes back from a background thread of the bot, long after the turn that was asked for ended", async () => {
     const bot = await createBot();
     const { body: hook } = await post("/api/webhooks", { name: "Laptop watch", prompt: "", botId: bot.id, delivery: "post" });
-    const { line } = await startCall(bot);
+    const { page } = await startCall(bot);
     const landed = await fetch(hook.credential.url, {
       method: "POST", headers: { authorization: `Bearer ${hook.credential.secret}`, "content-type": "application/json" },
       body: JSON.stringify({ text: "The comparison is ready." }),
     });
     expect(landed.status).toBe(202);
-    await line.asksToSay("The comparison is ready.");
+    await page.hearsToTheEnd("The comparison is ready.");
   }, 60_000);
 
   it.each([
@@ -222,10 +223,10 @@ posixOnly("a call through a voice service", () => {
   ])("says the result of what the bot handed to %s, after having said that it did", async (_whom, tool) => {
     const bot = await createBot("hands"), other = await createBot("hands");
     writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }]));
-    const { line } = await startCall(bot);
+    const { line, page } = await startCall(bot);
     line.person("compare the three laptops", { delegate: "compare the three laptops" });
-    await line.asksToSay("I have someone on it.");
-    await line.asksToSay(BACKGROUND_ANSWER);
+    await page.hearsToTheEnd("I have someone on it.");
+    await page.hearsToTheEnd(BACKGROUND_ANSWER);
   }, 60_000);
 
   it("approves a request by voice, and the card says it was decided on the call", async () => {
@@ -456,7 +457,7 @@ posixOnly("a call through a voice service", () => {
     const typed = await post(`/api/bots/${bot.id}/messages`, { text: link, sendId: "typed-on-a-call-1" });
     expect(typed.body).toMatchObject({ ok: true, message: { role: "user", text: link } });
     await line.asksToSay(link);
-    await line.asksToSay("Six times seven is 42.");
+    await page.hearsToTheEnd("Six times seven is 42.");
     line.handsOver(`Say how the page at ${link} looks.`);
     await expect.poll(async () => (await lines(bot.threadId)).filter(({ role }) => role === "user").map(({ text, via }) => [text, via]), { timeout: 20_000 })
       .toEqual([[link, undefined], [`Say how the page at ${link} looks.`, "call"]]);
@@ -475,9 +476,9 @@ posixOnly("a call through a voice service", () => {
 
   it("says on the call what the bot sends there and keeps it out of the unread chat, then wakes the bot when the call ends", async () => {
     const bot = await createBot("hands");
-    const { call, line, hangUp } = await startCall(bot);
+    const { call, line, page, hangUp } = await startCall(bot);
     line.person("which one is lighter", { delegate: "Weigh the laptops" });
-    await line.asksToSay(ALOUD_ANSWER);
+    await page.hearsToTheEnd(ALOUD_ANSWER);
     expect((await lines(bot.threadId)).filter(({ role, text }) => role === "bot" && text === ALOUD_ANSWER)).toEqual([expect.objectContaining({ via: "call", callId: call.callId })]);
     await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(false);
     await hangUp();
@@ -508,12 +509,12 @@ posixOnly("a call through a voice service", () => {
     const bot = await createBot("hangs", "fake-model");
     expect((await post(`/api/bots/${bot.id}/messages`, { text: "first" })).status).toBe(202);
     await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(true);
-    const { call, line, hangUp } = await startCall(bot);
+    const { call, line, page, hangUp } = await startCall(bot);
     line.person("spell the word banana", { delegate: "Spell banana." });
     const shown = async () => (await lines(bot.threadId)).find(({ text }) => text === "Spell banana.");
     await expect.poll(shown, { timeout: 20_000 }).toMatchObject({ role: "user", via: "call", callId: call.callId, steered: true });
     await stop(bot.id);
-    await line.asksToSay("The result is in the chat.");
+    await page.hearsToTheEnd("The result is in the chat.");
     expect(output).not.toMatch(/banana/i);
     await hangUp();
   }, 60_000);

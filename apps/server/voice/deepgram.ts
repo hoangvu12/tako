@@ -141,6 +141,7 @@ class DeepgramLine implements CallLine {
   private asked: Asked[] = [];
   private turns = 0;
   private personAskedAt = 0;
+  private resultAskedAt = 0;
   private sayTimer: ReturnType<typeof setTimeout> | null = null;
   private promptChars: number;
   private failure: CallRefused | null = null;
@@ -178,7 +179,7 @@ class DeepgramLine implements CallLine {
   answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void {
     const owed = this.called.get(id)?.owed ?? [];
     this.settle(id, text);
-    if (then === "stay-silent") this.leaveUntold(owed);
+    if (then === "stay-silent" && owed.length) setTimeout(() => this.leaveUntold(owed), Math.max(0, this.resultAskedAt + REPLY_START_GRACE_MS - Date.now())).unref();
   }
 
   private leaveUntold(ids: readonly string[]): void {
@@ -338,7 +339,7 @@ class DeepgramLine implements CallLine {
   private receiveCalls({ functions }: ServerMessage): void {
     for (const { id, name, arguments: args, client_side } of functions ?? []) {
       if (!id || !name || client_side === false) continue;
-      this.called.set(id, { name, owed: this.asked.map((asked) => asked.id) });
+      this.called.set(id, { name, owed: this.asked.filter(({ exactly }) => exactly === null).map((asked) => asked.id) });
       const event = calledFor(id, name, args);
       if (event.type === "hang-up-asked") this.settle(id, ENDING);
       this.on(event);
@@ -362,6 +363,7 @@ class DeepgramLine implements CallLine {
     this.saying = next;
     const { result, message } = next;
     if (result) this.asked = [...this.asked.filter(({ id }) => id !== result.id), { id: result.id, exactly: message.type === "InjectAgentMessage" ? message.message : null }];
+    if (result) this.resultAskedAt = Date.now();
     this.send(next.message);
     this.sayLater(() => this.sayTaken(), REFUSAL_WINDOW_MS);
   }

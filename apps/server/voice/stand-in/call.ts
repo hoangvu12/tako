@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 
+import { landedOf, NEWS, reportOf } from "../job-tools.ts";
+
 export type Reaction = { say: string; seconds?: number } | { delegate: string; announced?: string } | "hang-up";
 export interface ScriptedTurn { words: string; reaction: Reaction }
 export type Message = Record<string, any>;
@@ -11,8 +13,11 @@ export const SOUND_SENT_BEFORE_CUT = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
 export const NEWS_TOLD = "Here is what came back.";
 export const LOOKED = "This is where it stands.";
+const NEWS_TOLD_IN_S = 1.5;
+const LEADS_TO_A_RESULT = [landedOf(""), reportOf({ kind: "result", full: "" })];
+const HAND_OVERS_AT_ONCE = 3, HAND_OVERS_APART_MS = 270, NEXT_HAND_OVER_AFTER_MS = 100;
 const ASKS_FOR_SILENCE = /Say nothing now/;
-const REPLY_TO_TOOL = /^It (is under way|goes to the work)/;
+const REPLY_TO_TOOL = /^It (is under way|goes to the work)/, RECEIPT_TO_SAY = /^\[[^\]]*\] It (is under way|goes to the work)/;
 
 export const MIC_RATE = 16_000;
 export const VOICE_RATE = 24_000;
@@ -40,6 +45,8 @@ export abstract class StandInCall {
   openingInstructions = "";
   microphoneBytes = 0;
   personTalking = false;
+  thinksForMs = 0;
+  repeatsWhatItToldWhenAskedAgain = true;
   protected readonly wire: Wire;
   private readonly script: ScriptedTurn[];
   private readonly watchers = new Set<() => void>();
@@ -138,6 +145,27 @@ export abstract class StandInCall {
     return this.calls("delegate", {});
   }
 
+  keepsHandingOverNothing(how: "one by one" | "overlapping"): { stop(): void; readonly gaps: number } {
+    let open = 0, gaps = 0, isGoing = true, failure: unknown;
+    const handOver = (): void => {
+      if (!isGoing || this.closed) return;
+      open += 1;
+      void this.handsOverNothing().then(() => {
+        open -= 1;
+        if (!open) gaps += 1;
+        setTimeout(handOver, NEXT_HAND_OVER_AFTER_MS);
+      }, (error: unknown) => {
+        open -= 1;
+        failure ??= error;
+      });
+    };
+    for (let nth = 0; nth < (how === "overlapping" ? HAND_OVERS_AT_ONCE : 1); nth += 1) setTimeout(handOver, nth * HAND_OVERS_APART_MS);
+    return { stop: () => { isGoing = false; }, get gaps() {
+      if (failure) throw failure;
+      return gaps;
+    } };
+  }
+
   looksUp(name = "check_on_work", args: object = {}): Promise<string> {
     return this.calls(name, args);
   }
@@ -150,10 +178,23 @@ export abstract class StandInCall {
     this.isQuietNext = true;
   }
 
-  protected tellsNews(): void {
-    if (!this.isQuietNext) return this.say(NEWS_TOLD);
+  protected tellsNews(news = this.newsAskedFor()): void {
+    if (!this.isQuietNext && news) {
+      const text = RECEIPT_TO_SAY.test(this.askedToSay.at(-1)!) ? ON_IT : [NEWS_TOLD, ...news].join(" "), say = () => { if (!this.closed) this.say(text, NEWS_TOLD_IN_S); };
+      if (this.thinksForMs) setTimeout(say, this.thinksForMs).unref();
+      else say();
+      return;
+    }
     this.isQuietNext = false;
     void this.keepsQuiet().catch(() => {});
+  }
+
+  private newsAskedFor(): readonly string[] | null {
+    const asked = this.askedToSay.at(-1)!, resultsIn = (text: string) => LEADS_TO_A_RESULT.flatMap((lead) => text.split(lead).slice(1, 2));
+    if (asked !== NEWS) return resultsIn(asked);
+    const known = [...new Set(this.knows.flatMap(resultsIn))], untold = known.filter((result) => !this.saidAloud.some((text) => text.includes(result)));
+    if (known.length && !untold.length && !this.repeatsWhatItToldWhenAskedAgain) return null;
+    return untold.length ? untold : known.slice(-1);
   }
 
   private calls(name: string, args: object, announced?: string): Promise<string> {

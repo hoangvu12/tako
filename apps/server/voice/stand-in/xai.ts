@@ -1,16 +1,17 @@
 import type { WebSocket } from "ws";
 
-import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, NEWS_TOLD, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
   session: Message = {};
+  refusesReplies = false;
   readonly asksFor: string;
   private readonly ws: WebSocket;
   private replies = 0;
   private reply: { response_id: string; item_id: string } | null = null;
   private people = 0;
-  private asked: string | null = null;
+  private asked: (() => void) | null = null;
   private readonly unanswered = new Set<string>();
 
   constructor(ws: WebSocket, asksFor: string) {
@@ -79,22 +80,21 @@ export class XaiStandInCall extends StandInCall {
         const { type, role, content, call_id, output } = message.item;
         if (type === "function_call_output") {
           if (!output) return this.refuse("invalid_value");
-          this.asked = this.takeToolAnswer(call_id, output);
+          const reply = this.takeToolAnswer(call_id, output);
+          this.asked = this.repliesTo(output) ? () => this.say(reply) : null;
           this.unanswered.delete(call_id);
         } else if (role === "system") this.toldQuietly.push(content[0].text);
         else {
           this.askedToSay.push(content[0].text);
-          this.asked = NEWS_TOLD;
+          this.asked = () => this.tellsNews();
         }
         return;
       }
       case "response.create":
-        if (this.reply || this.unanswered.size) return this.refuse("conversation_already_has_active_response");
-        if (this.asked === NEWS_TOLD) {
-          this.asked = null;
-          return this.tellsNews();
-        }
-        if (this.asked) this.say(this.asked);
+        if (this.reply || this.unanswered.size || this.refusesReplies) return this.refuse("conversation_already_has_active_response");
+        if (this.asked) return this.asked();
+        this.replyBegins();
+        this.replyDone("completed");
     }
   }
 
