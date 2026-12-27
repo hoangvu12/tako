@@ -1,66 +1,55 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, X } from "../../icons";
+import { X } from "../../icons";
 import { t } from "@/lib/i18n";
-import { listenLiveFrames } from "@/lib/live-events";
-import { fetchTrace } from "@/lib/usage-trace";
-import type { TraceDetail } from "../../../../../packages/shared/usage-trace";
-import { TraceWaterfall } from "./TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
+import { traceRootTitle } from "@/lib/usage-trace";
+import { ApiError } from "@/state/api";
+import { useRun } from "@/state/server-data/usage-runs";
+import { LabelAction } from "../ListRows";
 import { formCloseCls } from "../ui/GrokDialog";
+import { LiveBadge, StatStrip, totalsStats, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
 
-const LIVE_REFRESH_MS = 1_000;
-
-export function useTrace(id: string, at?: number): { detail: TraceDetail | null; error: string | null; now: number } {
-  const [detail, setDetail] = useState<TraceDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function useSecondHand(isTicking: boolean): number {
   const [now, setNow] = useState(() => Date.now());
-  const running = Boolean(detail?.root.running);
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const load = useRef<() => void>(() => {});
-
   useEffect(() => {
-    let current = true;
-    load.current = () => {
-      void fetchTrace(id, at)
-        .then((next) => { if (current) { setDetail(next); setError(null); setNow(Date.now()); } })
-        .catch((cause) => { if (current) setError(friendlyError(cause)); });
-    };
-    setDetail(null);
-    load.current();
-    return () => {
-      current = false;
-      if (pending.current) clearTimeout(pending.current);
-      pending.current = null;
-    };
-  }, [id, at]);
-
-  useEffect(() => {
-    if (!running) return;
+    if (!isTicking) return;
+    setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), 1_000);
-    const stop = listenLiveFrames({
-      onFrame: (frame) => {
-        if (frame.kind !== "runtime" || pending.current) return;
-        pending.current = setTimeout(() => { pending.current = null; load.current(); }, LIVE_REFRESH_MS);
-      },
-      onMissedFrames: () => load.current(),
-    });
-    return () => { clearInterval(tick); stop(); };
-  }, [running]);
+    return () => clearInterval(tick);
+  }, [isTicking]);
+  return now;
+}
 
-  return { detail, error, now };
+const NOTHING_COUNTED = { durationMs: 0, costUsd: null, tokens: 0, input: 0, cachedInput: 0, output: 0, steps: 0, tools: 0, errors: 0 };
+
+const RunComing = () => <StatStrip items={totalsStats(NOTHING_COUNTED, t("trace.stat.duration")).map(({ label }) => ({ label, value: "-" }))} />;
+
+function RunNotLoaded({ why, onRetry }: { why: Error; onRetry: () => void }) {
+  const isUnknownRun = why instanceof ApiError && why.status === 404;
+  return (
+    <div className="flex items-center gap-2 px-5 py-4 text-[13px] text-ink-secondary">
+      <span role="alert" className="min-w-0 flex-1">{isUnknownRun ? t("trace.missing") : t("trace.error", { error: friendlyError(why) })}</span>
+      {!isUnknownRun && <button type="button" onClick={onRetry} className="ui-button">{t("common.tryAgain")}</button>}
+    </div>
+  );
 }
 
 export function TraceView({ id, at, actions }: { id: string; at?: number; actions?: ReactNode }) {
-  const { detail, error, now } = useTrace(id, at);
-  if (detail) return <TraceWaterfall detail={detail} now={now} actions={actions} />;
-  const missing = error !== null && /no such trace|404/i.test(error);
+  const { value: detail, whyFailed, askAgain } = useRun(id, at);
+  const isLive = detail?.root.running === true;
+  const now = useSecondHand(isLive);
+  const retry = () => void askAgain();
   return (
-    <div className="flex items-center gap-2 px-1 py-4 text-[13px] text-ink-secondary">
-      {error === null && <Loader2 size={14} className="shrink-0 animate-spin" />}
-      <span role={error === null ? undefined : "alert"} className="min-w-0 flex-1">{error === null ? t("trace.loading") : missing ? t("trace.missing") : t("trace.error", { error })}</span>
-      {actions}
-    </div>
+    <TraceFrame title={detail ? traceRootTitle(detail.root) : whyFailed ? "" : t("trace.loading")} isBusy={!detail && !whyFailed} actions={(
+      <>
+        {detail && whyFailed && <LabelAction onClick={retry}>{t("common.notRefreshed")}</LabelAction>}
+        {isLive && <LiveBadge />}
+        {actions}
+      </>
+    )}>
+      {detail ? <TraceWaterfall key={id} detail={detail} now={now} /> : whyFailed ? <RunNotLoaded why={whyFailed} onRetry={retry} /> : <RunComing />}
+    </TraceFrame>
   );
 }
 

@@ -1,9 +1,8 @@
-import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { toolStepLabel } from "@/lib/tool-step-label";
 import { toLocalDateInput } from "@/lib/routine-calendar";
 import { formatUsd, hasFiniteCost } from "@/lib/usage";
-import type { TraceDetail, TraceGroup, TraceNode, TraceRootSummary, TraceTool, TraceTurn } from "../../../../packages/shared/usage-trace.ts";
+import type { TraceGroup, TraceNode, TraceRootSummary, TraceTool, TraceTurn } from "../../../../packages/shared/usage-trace.ts";
 
 export type UsagePeriod = "today" | "week" | "month" | "lastMonth" | "days30";
 export const USAGE_PERIODS: readonly UsagePeriod[] = ["today", "week", "month", "lastMonth", "days30"];
@@ -32,10 +31,6 @@ export function usageExportHref(range: { from: string; to: string }): string {
 
 export function tracesPath(range: { from: string; to: string }, offset: number): string {
   return `/api/usage/traces?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&offset=${offset}&limit=50`;
-}
-
-export function fetchTrace(id: string, at?: number): Promise<TraceDetail> {
-  return api(`/api/usage/traces/${encodeURIComponent(id)}${at ? `?at=${Math.round(at)}` : ""}`);
 }
 
 const JOB_TITLES = { "skill-review": "trace.job.skillReview", compaction: "trace.job.compaction" } as const;

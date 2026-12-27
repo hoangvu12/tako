@@ -13,6 +13,7 @@ export interface Read<Answer> {
   answer(body: unknown): Answer;
   workedOutFrom?: string;
   neverRemembered?: true;
+  whileRunning?: { isRunning(answer: Answer): boolean; askEveryMs: number };
 }
 
 type ReadKey = readonly [device: string, path: string];

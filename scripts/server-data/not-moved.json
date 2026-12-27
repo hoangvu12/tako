@@ -90,7 +90,6 @@
     "apps/web/src/lib/synced-prefs.ts",
     "apps/web/src/lib/tracked-tasks.ts",
     "apps/web/src/lib/update-digest.ts",
-    "apps/web/src/lib/usage-trace.ts",
     "apps/web/src/lib/use-home.ts",
     "apps/web/src/lib/voice-call/session.ts",
     "apps/web/src/mobile/connection/phone-update.ts",

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { skipToken, useMutationState, useQuery, type MutationStatus } from "@tanstack/react-query";
+import { skipToken, useMutationState, useQuery, type MutationStatus, type Query } from "@tanstack/react-query";
 
 import { pageHidden } from "@/lib/cloud-power";
 import { apiOf } from "@/lib/device-api";
@@ -15,6 +15,7 @@ export interface Shown<Answer> {
   value: Answer | null;
   isNewest: boolean;
   failed: boolean;
+  whyFailed: Error | null;
   askAgain(): Promise<void>;
 }
 
@@ -39,10 +40,15 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
   const device = useAskedDevice(), answers = useKeptAnswers();
   const queryKey = keyOf(device, read ?? NOTHING_TO_READ);
   const workedOutFromNow = () => answers.getQueryCache().find({ queryKey, exact: true })?.meta?.read.workedOutFrom;
-  const { data, isError, isFetching, isStale, refetch } = useQuery<Kept<Answer>>({
+  const askEveryMs = ({ state }: Query<Kept<Answer>>) => {
+    const { whileRunning } = read ?? {};
+    return whileRunning && state.data && whileRunning.isRunning(state.data.answer) ? whileRunning.askEveryMs : undefined;
+  };
+  const { data, isError, error, isFetching, isStale, refetch } = useQuery<Kept<Answer>>({
     queryKey,
     ...(read ? { meta: { read } } : {}),
-    ...(read?.neverRemembered ? { staleTime: Infinity, refetchOnMount: "always", gcTime: 0 } : { staleTime: read?.due.afterMs ?? Infinity }),
+    ...(read?.neverRemembered ? { staleTime: Infinity, refetchOnMount: "always", gcTime: 0 } : { staleTime: (query) => askEveryMs(query) ?? read?.due.afterMs ?? Infinity }),
+    refetchInterval: askEveryMs,
     queryFn: read ? async ({ signal }) => {
       const isRefresh = answers.getQueryData(queryKey) !== undefined;
       let workedOutFrom: string | undefined, body: unknown;
@@ -64,6 +70,7 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
     value: data ? shownAtOnce.reduce((answer, { change }) => change.applied?.(answer) ?? answer, data.answer) : null,
     isNewest: data !== undefined && !isError && !isFetching && !isStale,
     failed: isError,
+    whyFailed: error,
     askAgain: async () => { await refetch({ cancelRefetch: false }); },
   };
 }

@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { formatTokens, hasFiniteCost } from "@/lib/usage";
 import {
-  formatCost, formatDuration, formatTick, groupLabel, timeAxis, toolLabel, traceBadges, traceRootTitle, traceRows, type TraceRow,
+  formatCost, formatDuration, formatTick, groupLabel, timeAxis, toolLabel, traceBadges, traceRows, type TraceRow,
 } from "@/lib/usage-trace";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { modelName } from "@/lib/model-label";
@@ -164,7 +164,21 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
   );
 }
 
-export function TraceWaterfall({ detail, now, actions }: { detail: TraceDetail; now: number; actions?: ReactNode }) {
+export function TraceFrame({ title, isBusy, actions, children }: { title: string; isBusy: boolean; actions: ReactNode; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-transparent bg-card" data-testid="trace-waterfall" aria-label={t("trace.title")} aria-busy={isBusy}>
+      <header className="flex items-center gap-3 border-b border-transparent px-5 py-4">
+        <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
+        <span className="shrink-0 text-[15px] font-semibold text-ink">{t("trace.title")}</span>
+        <span className="min-w-0 flex-1 truncate text-[15px] text-ink-secondary" title={title}>{title}</span>
+        {actions}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function TraceWaterfall({ detail, now }: { detail: TraceDetail; now: number }) {
   const { state } = useStore();
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const root = detail.root;
@@ -193,17 +207,8 @@ export function TraceWaterfall({ detail, now, actions }: { detail: TraceDetail; 
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const title = traceRootTitle(root);
-
   return (
-    <section className="overflow-hidden rounded-2xl border border-transparent bg-card" data-testid="trace-waterfall" aria-label={t("trace.title")}>
-      <header className="flex items-center gap-3 border-b border-transparent px-5 py-4">
-        <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
-        <span className="shrink-0 text-[15px] font-semibold text-ink">{t("trace.title")}</span>
-        <span className="min-w-0 flex-1 truncate text-[15px] text-ink-secondary" title={title}>{title}</span>
-        {live && <LiveBadge />}
-        {actions}
-      </header>
+    <>
       <StatStrip items={totalsStats(root, t("trace.stat.duration"))} />
       <div role="tree" aria-label={t("trace.spans")} className="border-t border-transparent">
         <div className="grid grid-cols-1 border-b border-transparent sm:grid-cols-[minmax(220px,38%)_1fr]">
@@ -255,6 +260,6 @@ export function TraceWaterfall({ detail, now, actions }: { detail: TraceDetail; 
           })}
         </div>
       </div>
-    </section>
+    </>
   );
 }

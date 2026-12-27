@@ -87,9 +87,9 @@ describe("trace helpers", () => {
     vi.unstubAllEnvs();
   });
 
-  it("draws the waterfall with its stat strip, Live badge, time and cost labels, badges and a red error", () => {
+  it("draws the waterfall with its stat strip, time and cost labels, badges and a red error", () => {
     const html = renderToStaticMarkup(createElement(TraceWaterfall, { detail, now: T0 + 51_000 }));
-    for (const text of ["Launch the new pricing page by Friday", "Duration", "51s", "$0.42", "85.2k", "AI steps", "Tool uses", "Live",
+    for (const text of ["Duration", "51s", "$0.42", "85.2k", "AI steps", "Tool uses",
       "Chief", "Writer", "AI step", "Search the web", "Rate limited", "Used the browser · 3 steps",
       "6.9s · $0.12", "23s · $0.09", "Slowest", "Most expensive", "0s", "20s", "40s", "1m"]) expect(html).toContain(text);
     expect(html.match(/role="treeitem"/g)).toHaveLength(7);
