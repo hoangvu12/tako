@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
+import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -22,8 +22,6 @@ import { SubPageContext, type SubPage } from "@/components/ListRows";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
 import { servicePage } from "@/components/voice/choose/VoicePages";
-import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
-import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
 import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
 import { NavStack } from "../NavStack";
@@ -65,7 +63,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
   return { title, subtitle };
 }
 
-const SETTINGS_PAGES = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "vault", "updates", "whatsNew", "advanced"] as const;
+const SETTINGS_PAGES = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "vault", "updates", "whatsNew", "advanced"] as const;
 
 type SettingsPage =
   | (typeof SETTINGS_PAGES)[number]
@@ -92,7 +90,7 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
   const close = pageHolds ? () => { closeTopSheet(); } : onClose;
   const pop = useCallback(() => setPage(null), []);
   const stack = useMemo(() => ({ back: pop }), [pop]);
-  const stepsBackOnBack = page !== null && page !== "skills";
+  const stepsBackOnBack = page !== null;
   useEffect(() => {
     if (stepsBackOnBack) return closesOnBack(pop);
   }, [stepsBackOnBack, pop]);
@@ -120,8 +118,7 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
     : page === "whatsNew" ? <WhatsNewPage onClose={pop} />
     : page === "voice" ? <VoicePage onClose={pop} />
     : null;
-  const skills = <PhoneSettingsPage open={page === "skills"} pageId="skills" onClose={pop}><SkillsSheet /></PhoneSettingsPage>;
-  const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.id}` : null;
+  const pageKey = typeof page === "string" ? page : page ? `${page.kind}:${page.place.id}` : null;
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
   return (
     <Sheet open={open} onClose={close} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
@@ -133,7 +130,6 @@ export const SettingsSheet = ({ sheet, open, onClose, onOpenSheet, onOpenChat }:
         onBack={pop}
         ignoresBackGesture={pageHolds}
       />
-      {skills}
     </Sheet>
   );
 };
@@ -225,7 +221,6 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
 
       <SettingsSection card title={t("mobile.settings.bots")}>
         <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
-        <SettingsRow icon={<BookOpen />} label={t("settings.section.skills")} onClick={() => push("skills")} />
         <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => openConnectApps()} />
         <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />

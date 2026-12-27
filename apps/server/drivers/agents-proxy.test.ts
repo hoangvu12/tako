@@ -1392,7 +1392,7 @@ describe("agents-proxy MCP surface", () => {
   it("lists, views, and stages skills without enabling them", async () => {
     const listed = await callTool("skills_list", {});
     expect(listed.result.content[0].text).toContain("file-expense");
-    expect(listed.result.content[0].text).toContain("file-expense (disabled, imported)");
+    expect(listed.result.content[0].text).toContain("file-expense (disabled, you can't edit it)");
     expect(listed.result.content[0].text).toContain("learned-expense (enabled, learned/editable)");
     expect(listed.result.content[0].text).toContain("pending-skill");
     expect(listed.result.content[0].text).not.toContain("UNREVIEWED");

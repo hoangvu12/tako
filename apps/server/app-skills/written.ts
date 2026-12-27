@@ -3,13 +3,12 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { mayUse, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
 import { isSkillName, parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, hash, putBackAppSkill, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
+import { addOwnSkill, hash, inUse, ownSkill, ownSkills, ownSkillText, putBackOwnSkill, removeOwnSkill, replaceOwnSkill, type OwnSkill } from "./own-skills.ts";
 import { sha256Hex, type SkillText } from "./files.ts";
 
 export const MAX_STAGED_SKILLS = 20;
@@ -73,19 +72,17 @@ function referenceError(references: readonly WrittenFile[], most: number): strin
 }
 
 const asSkillFiles = (files: readonly WrittenFile[]): SkillText["files"] => files.map((file) => ({ ...file, executable: false }));
-export const learned = (skill: Pick<AppSkill, "source">) => skill.source.startsWith(LEARN_SOURCE_PREFIX);
-const usedBy = (bot: SkillSwitches, skill: AppSkill) => mayUse(bot, appSkillWire(skill));
-
-export const editableBy = (bot: SkillSwitches, skill: AppSkill): boolean => learned(skill) && usedBy(bot, skill);
+export const learned = (skill: Pick<OwnSkill, "source">) => skill.source.startsWith(LEARN_SOURCE_PREFIX);
+export const editableByBot = (skill: OwnSkill): boolean => learned(skill) && inUse(skill);
 
 const isReference = (file: { path: string }) => REFERENCE_PATH.test(file.path);
 
-export function botWritableFiles(name: string): WrittenFile[] | null {
-  const text = appSkillText(name);
+function botWritableFiles(botId: string, name: string): WrittenFile[] | null {
+  const text = ownSkillText(botId, name);
   return text && [{ path: "SKILL.md", content: text.skillMd }, ...text.files.filter(isReference).map(({ path, content }) => ({ path, content }))];
 }
 
-export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
+export function stageSkillWrite(botId: string, input: {
   action: StagedSkillAction;
   targetName?: string;
   files: readonly WrittenFile[];
@@ -97,7 +94,7 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   const skillMd = given.find((file) => file.path === "SKILL.md")?.content;
   if (skillMd === undefined) return { error: "learned skills must contain exactly one SKILL.md" };
   const target = input.targetName?.trim() ?? "";
-  const current = input.action === "update" ? botWritableFiles(target) : null;
+  const current = input.action === "update" ? botWritableFiles(botId, target) : null;
   if (tooLarge(skillMd) && Buffer.byteLength(skillMd, "utf8") > Buffer.byteLength(current?.[0]!.content ?? "", "utf8") * 1.25) {
     const was = current ? `, the current version is ${formatKb(current[0]!.content)}` : "";
     return { error: `learned SKILL.md files must be at most ${LIMIT}; this SKILL.md is ${formatKb(skillMd)}${was}. ${REFERENCES_ADVICE}` };
@@ -107,15 +104,15 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
 
   const removed = given.filter((file) => file.path !== "SKILL.md" && !file.content.trim()).map((file) => file.path);
   const written = given.filter((file) => file.path !== "SKILL.md" && file.content.trim());
-  const held = appSkill(parsed.name);
+  const held = ownSkill(botId, parsed.name);
   let kept: WrittenFile[] = [];
   if (input.action === "create") {
     if (removed.length) return { error: `empty reference content removes a file only on update; give ${removed[0]} its content` };
-    if (held) return { error: `the app already has a skill named "${parsed.name}": choose a different name` };
+    if (held) return { error: `you already have a skill named "${parsed.name}": choose a different name` };
   } else {
     if (!isSkillName(target)) return { error: "skill_name is required for updates and must be a valid existing skill name" };
     if (parsed.name !== target) return { error: `updated SKILL.md name must remain "${target}"` };
-    if (!held || (!input.namedByPerson && !usedBy(bot, held))) return { error: `you have no skill named "${target}": create it instead` };
+    if (!held || (!input.namedByPerson && !inUse(held))) return { error: `you have no skill named "${target}": create it instead` };
     if (!learned(held) && !input.namedByPerson) return { error: `no bot wrote skill "${target}", so it changes only when the person asks for it by name: ask them whether to change ${target}` };
     if (!current) return { error: "the stored skill's files changed outside the app: ask the person to remove it before proposing an update" };
     const missing = removed.find((path) => !current.some((file) => file.path === path));
@@ -129,7 +126,7 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   const digest = skillReferencesSha256(files);
   if (current && current[0]!.content === skillMd && skillReferencesSha256(current) === digest) return { error: `skill "${target}" already matches the proposed SKILL.md` };
 
-  const writes = Object.fromEntries(Object.entries(readStaged(bot.id)).filter(([id]) => !appliedBy(id)));
+  const writes = Object.fromEntries(Object.entries(readStaged(botId)).filter(([id]) => !appliedBy(botId, id)));
   if (Object.keys(writes).length >= MAX_STAGED_SKILLS) return { error: `confirm or reject an existing staged skill first (max ${MAX_STAGED_SKILLS})` };
   if (Object.values(writes).some((one) => one.name === parsed.name)) return { error: `a learned skill named "${parsed.name}" is already waiting for confirmation` };
   const staged: StagedSkillWrite = {
@@ -145,14 +142,14 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
     createdAt: new Date().toISOString(),
     ...(input.action === "update" ? { baseRevision: held!.revision } : {}),
   };
-  writeStaged(bot.id, { ...writes, [staged.id]: staged });
+  writeStaged(botId, { ...writes, [staged.id]: staged });
   return staged;
 }
 
-const appliedBy = (stageId: string) => appSkills().find((skill) => skill.appliedStageId === stageId);
+const appliedBy = (botId: string, stageId: string) => ownSkills(botId).find((skill) => skill.appliedStageId === stageId);
 
 export const listStagedSkillWrites = (botId: string): StagedSkillWrite[] =>
-  Object.values(readStaged(botId)).filter((staged) => !appliedBy(staged.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  Object.values(readStaged(botId)).filter((staged) => !appliedBy(botId, staged.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
 export const getStagedSkillWrite = (botId: string, id: string): StagedSkillWrite | null => readStaged(botId)[id] ?? null;
 
@@ -162,43 +159,40 @@ function dropStaged(botId: string, id: string): void {
 }
 
 export function rejectStagedSkillWrite(botId: string, id: string): { rejected: true } | { applied: true } | { error: string } {
-  const applied = Boolean(appliedBy(id));
+  const applied = Boolean(appliedBy(botId, id));
   if (!getStagedSkillWrite(botId, id) && !applied) return { error: "no such staged skill" };
   dropStaged(botId, id);
   return applied ? { applied: true } : { rejected: true };
 }
 
-export type SaveSwitches = (botId: string, switches: Required<SkillSwitches>) => void;
-
-export function applyStagedSkillWrite(bot: SkillSwitches & { id: string }, id: string, save: SaveSwitches, settleCard?: (skill: AppSkill) => void): AppSkill | { error: string } {
-  const staged = getStagedSkillWrite(bot.id, id), before = appliedBy(id);
+export function applyStagedSkillWrite(botId: string, id: string, settleCard?: () => void): OwnSkill | { error: string } {
+  const staged = getStagedSkillWrite(botId, id), before = appliedBy(botId, id);
   if (!staged) return before ?? { error: "no such staged skill" };
   const text = { skillMd: staged.files[0]!.content, files: asSkillFiles(staged.files.slice(1)) };
-  const applied = before ?? (staged.action === "create" ? createWritten(bot.id, staged, text) : updateWritten(staged, text));
+  const applied = before ?? (staged.action === "create" ? createWritten(botId, staged, text) : updateWritten(botId, staged, text));
   if ("error" in applied) return applied;
-  if (staged.action === "create") save(bot.id, withSwitch(bot, applied, true));
-  settleCard?.(applied);
-  dropStaged(bot.id, id);
+  settleCard?.();
+  dropStaged(botId, id);
   return applied;
 }
 
-function createWritten(botId: string, staged: StagedSkillWrite, text: SkillText): AppSkill | { error: string } {
-  if (appSkill(staged.name)) return { error: `the app already has a skill named "${staged.name}": choose a different name` };
-  const added = addAppSkill({ text, source: staged.source, nameSuffix: botId, appliedStageId: staged.id, trusted: true });
+function createWritten(botId: string, staged: StagedSkillWrite, text: SkillText): OwnSkill | { error: string } {
+  if (ownSkill(botId, staged.name)) return { error: `you already have a skill named "${staged.name}": choose a different name` };
+  const added = addOwnSkill(botId, { text, source: staged.source, appliedStageId: staged.id, trusted: true });
   return "error" in added ? added : added.skill;
 }
 
-function updateWritten(staged: StagedSkillWrite, text: SkillText): AppSkill | { error: string } {
-  const held = appSkill(staged.name);
+function updateWritten(botId: string, staged: StagedSkillWrite, text: SkillText): OwnSkill | { error: string } {
+  const held = ownSkill(botId, staged.name);
   if (!held || held.revision !== staged.baseRevision) return { error: "the installed skill changed after this update was proposed: review a fresh update" };
-  const others = appSkillText(held.id)?.files.filter((file) => !isReference(file)) ?? [];
-  return replaceAppSkill(held.id, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), appliedStageId: staged.id, trusted: true });
+  const others = ownSkillText(botId, held.name)?.files.filter((file) => !isReference(file)) ?? [];
+  return replaceOwnSkill(botId, held.name, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), appliedStageId: staged.id, trusted: true });
 }
 
-export function undoSkillWrite(write: { stagedId: string; action: StagedSkillAction; previous?: { revision: string } }): AppSkill | { error: string } | null {
-  const held = appliedBy(write.stagedId);
+export function undoSkillWrite(botId: string, write: { stagedId: string; action: StagedSkillAction; previous?: { revision: string } }): OwnSkill | { error: string } | null {
+  const held = appliedBy(botId, write.stagedId);
   if (!held) return null;
-  if (write.action === "create") return removeAppSkill(held.id);
+  if (write.action === "create") return removeOwnSkill(botId, held.name);
   if (!write.previous) return { error: "This change can't be undone here." };
-  return putBackAppSkill(held.id, write.previous.revision, held);
+  return putBackOwnSkill(botId, held.name, write.previous.revision, held);
 }

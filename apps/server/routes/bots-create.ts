@@ -7,7 +7,6 @@ import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
-import { appSkills, keepOnlyAppSkills } from "../app-skills/list.ts";
 import type { AppSkillsHost } from "../host/app-skills.ts";
 import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, type PresetStore } from "../presets.ts";
 import { adminOnlyBotSetting, clientBotPatchViolation } from "../request-auth.ts";
@@ -146,7 +145,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         ...(fresh ? { look: fresh.look, takoBody: fresh.takoBody } : {}) },
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
       const createdRoutines: Array<{ id: string; enabled: boolean }> = [];
-      const skillsBefore = appSkills();
       try {
         const { chiefOfStaff: _chief, toolScope: _toolScope, ...ordinary } = settings;
         store.patchBot(bot.id, {
@@ -176,7 +174,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           if (presetSkills.has(skill.name)) continue;
           const parsed = parseSkillMd(skill.text);
           if ("error" in parsed || parsed.name !== skill.name) throw Object.assign(new Error("Skill name does not match its contents"), { status: 400 });
-          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, nameSuffix: bot.name, trusted: skill.enabled }, skill.enabled);
+          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, ...(skill.enabled ? { trusted: true } : { off: true }) });
           if ("error" in added) throw Object.assign(new Error(added.error), { status: 422 });
         }
         for (const routine of template.routines) {
@@ -186,7 +184,6 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);
         store.deleteBot(bot.id, { livesElsewhere: kept.id !== undefined });
-        keepOnlyAppSkills(skillsBefore);
         throw error;
       }
       const warnings: string[] = [];

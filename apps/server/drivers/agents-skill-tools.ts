@@ -15,12 +15,12 @@ export async function callBotSetupTool(args: Json, context: ToolCallContext): Pr
 export const BOT_SETUP_TOOL_DEFINITIONS = [
   {
     name: BOT_SETUP_TOOL,
-    description: "The app's one list of skills, on the person's ask: list (all with who has them on; named ones with their text), import from their AI apps (source: only that app), add (source: a link, or skill_md), update imported ones from their originals, enable, disable, remove from the app. Without skills, import and update take all. bots: names or ids, or \"everyone\"; left out, you. To change a skill's text use skill_manage.",
+    description: "A bot's own skills, on the person's ask: list (named ones with their text), add (source: a link, or skill_md), enable, disable, remove. bots: names or ids; left out, you. Enabling one of your skills for a bot without it gives that bot a copy. To change a skill's text use skill_manage; whether a bot also uses its AI app's skills is a bot setting.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
-        action: { type: "string", enum: ["list", "import", "add", "update", "enable", "disable", "remove"] },
+        action: { type: "string", enum: ["list", "add", "enable", "disable", "remove"] },
         skills: { type: "array", items: { type: "string" } },
         bots: { type: "array", items: { type: "string" } },
         source: { type: "string" },

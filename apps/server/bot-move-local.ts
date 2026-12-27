@@ -271,7 +271,7 @@ function titled(value: string): string {
 // OpenClaw (and Clawdbot, Moltbot, "moldbot" before it), as of 2026.3 through 2026.11: a JSON5 config whose agents are
 // `agents.list[]` (older) or `agents.entries.<id>` (newer); one workspace per agent holding its persona (SOUL.md,
 // IDENTITY.md), operating notes (AGENTS.md, USER.md, older TOOLS.md and HEARTBEAT.md), memory (MEMORY.md, daily
-// memory/YYYY-MM-DD.md) and skills/; shared skills in <state>/skills; cron jobs in cron/jobs.json (older) or the
+// memory/YYYY-MM-DD.md) and skills/; cron jobs in cron/jobs.json (older) or the
 // cron_jobs table of state/openclaw.sqlite (newer).
 const OPENCLAW_HOMES = [
   { dir: ".openclaw", app: "OpenClaw" },
@@ -329,7 +329,6 @@ function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
     const { agents, defaultId } = openClawAgents(config);
     const defaults = isRecord(config.agents) && isRecord(config.agents.defaults) ? config.agents.defaults : {};
     const defaultsWorkspace = text(defaults.workspace) ? configPath(machine, text(defaults.workspace), place.root) : "";
-    const shared = readSkills(reader, join(place.root, "skills"));
     const jobs = openClawJobs(reader, place.root, defaultId, now);
     const bots: GrokBot[] = [];
     for (const { id, entry } of agents.slice(0, MAX_BOTS)) {
@@ -348,7 +347,6 @@ function readOpenClaw(machine: SetupMachine, now: number): FoundApp[] {
       });
       if (setup) bot.memoryFiles = { ...bot.memoryFiles, [`memory/${place.app.toLowerCase()}-setup.md`]: setup };
       if (main && openClawChannels(config).some((name) => CARRIED.has(name))) bot.channelRef = `openclaw:${place.root}`;
-      bot.skills = [...bot.skills, ...shared.filter((skill) => !bot.skills.some((mine) => mine.name === skill.name))];
       bot.routines.push(...(jobs.get(id) ?? []));
       bots.push(bot);
     }

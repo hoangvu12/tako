@@ -20,7 +20,7 @@ export interface SkillUsage {
   usedAt?: number;
 }
 
-export interface ListedUsage {
+interface ListedUsage {
   uses?: number;
   lastUsedAt?: number;
 }

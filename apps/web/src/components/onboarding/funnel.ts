@@ -3,12 +3,11 @@ import { freeFallback } from "../../../../../packages/shared/ai-ranking";
 
 export interface FunnelFacts {
   aiFound?: boolean;
-  skillsFound?: boolean;
   voiceMissing?: boolean;
 }
 
 export function funnelSteps(facts: FunnelFacts): BeatId[] {
-  const shown: Record<BeatId, boolean> = { welcome: true, ai: !facts.aiFound, voice: facts.voiceMissing === true, skills: facts.skillsFound === true };
+  const shown: Record<BeatId, boolean> = { welcome: true, ai: !facts.aiFound, voice: facts.voiceMissing === true };
   return BEAT_ORDER.filter((step) => shown[step]);
 }
 

@@ -10,7 +10,6 @@ import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
-import { AdminOnly } from "./AdminOnly";
 import { useKeyFocus } from "./keys/key-focus";
 import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "./CompanionSection";
@@ -29,7 +28,6 @@ import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, use
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
-import { SkillsPane } from "./skills/SkillsPane";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, targetPages } from "./SettingsBots";
 import { OnSettingsDevice, SettingsDevicePicker } from "./SettingsDevice";
@@ -38,7 +36,7 @@ import "../styles/settings.css";
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
-  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "skills", "bots"] },
+  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
@@ -150,12 +148,10 @@ export function SettingsModal() {
     setPhoneList(false);
   }
   const [seenBot, setSeenBot] = useState(0);
-  const [skillsBotId, setSkillsBotId] = useState<string>();
   if (botTarget && botTarget.nonce !== seenBot) {
     setSeenBot(botTarget.nonce);
-    if (botTarget.row === "skills") setSkillsBotId(botTarget.id);
-    else setBotId(botTarget.id);
-    if (pane === "bots" || pane === "skills") setSub({ key: paneKey, stack: pane === "bots" ? botPages() : [] });
+    setBotId(botTarget.id);
+    if (pane === "bots") setSub({ key: paneKey, stack: botPages() });
   }
   useEffect(() => {
     if (botTarget) consumeBotTarget();
@@ -224,7 +220,6 @@ export function SettingsModal() {
       case "computer": return <ComputerPane remoteAccess={remoteAccess} />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane />;
-      case "skills": return <AdminOnly><SkillsPane botId={skillsBotId} onPickBot={setSkillsBotId} /></AdminOnly>;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
       case "usage": return <UsagePane />;
       case "storage": return <StoragePane />;

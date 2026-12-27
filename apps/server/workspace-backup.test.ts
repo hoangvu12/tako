@@ -757,7 +757,7 @@ describe("encrypted full workspace backups", () => {
     await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow(/outside the workspace/);
   });
 
-  it("carries the app's skills, and counts the links to them in work folders as managed, not as outside data", async () => {
+  it("carries the bots' own skills with their switches, and counts the links to them in work folders as managed, not as outside data", async () => {
     const root = directory();
     const outside = directory();
     const skill = join(root, "app-skills", "files", "0123456789abcdef", "pdf");
@@ -766,6 +766,10 @@ describe("encrypted full workspace backups", () => {
     const readOnly = (mode: number) => (process.platform === "win32" ? {} : { mode });
     writeFileSync(join(skill, "SKILL.md"), "# pdf", readOnly(0o400));
     writeFileSync(join(skill, "scripts", "run.sh"), "echo run\n", readOnly(0o500));
+    const list = { skills: [{ name: "pdf", off: true }], earlier: [] }, record = { id: "bot", engineSkills: false };
+    mkdirSync(join(root, "skill-state", "bot"), { recursive: true });
+    json(join(root, "skill-state", "bot", "own-skills.json"), list);
+    json(join(root, "bots.json"), [record]);
     const kind = process.platform === "win32" ? "junction" : "dir";
     const task = join(root, "task-workspaces", "bot", "thread");
     for (const family of [".claude", ".agents", ".grok"]) {
@@ -778,7 +782,10 @@ describe("encrypted full workspace backups", () => {
     expect(exported.summary.warnings.some((warning) => warning.startsWith("1 symbolic link(s) in conversation work folders"))).toBe(true);
     const target = directory();
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    expect(readFileSync(join(target, ".backups", staged.id, "staged", "data", "app-skills", "files", "0123456789abcdef", "pdf", "scripts", "run.sh"), "utf8")).toBe("echo run\n");
+    const restored = (...path: string[]) => readFileSync(join(target, ".backups", staged.id, "staged", "data", ...path), "utf8");
+    expect(restored("app-skills", "files", "0123456789abcdef", "pdf", "scripts", "run.sh")).toBe("echo run\n");
+    expect(JSON.parse(restored("skill-state", "bot", "own-skills.json"))).toEqual(list);
+    expect(JSON.parse(restored("bots.json"))).toMatchObject([record]);
   });
 
   it("recovers an interrupted top-level swap before any application state is loaded", async () => {

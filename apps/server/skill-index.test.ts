@@ -1,27 +1,27 @@
-import { rmSync, writeFileSync, chmodSync } from "node:fs";
+import { writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { APP_SKILLS_DIR, skillFolder } from "./app-skills/files.ts";
+import { skillFolder } from "./app-skills/files.ts";
 import { skillCurator } from "./skill-curator.ts";
 import { DESCRIPTIONS_MAX_BYTES } from "./skill-index.ts";
-import { botsWithSkills, skillInApp, skillMd } from "./testing/app-skills.ts";
+import { botsWithSkills, giveSkill, skillMd } from "./testing/app-skills.ts";
 
 const cursor = { instanceId: "cursor", driverKind: "cursorAgent" };
 const listedNames = (prompt: string) => [...prompt.matchAll(/^- ([a-z0-9-]+):/gm)].map((match) => match[1]);
 const lineOf = (prompt: string, name: string) => prompt.split("\n").find((line) => line.startsWith(`- ${name}:`)) ?? "";
 const describedAs = (prompt: string, name: string) => lineOf(prompt, name).slice(`- ${name}: `.length).replace(/ ?Read "[^"]*"\.$/, "");
 
+const { skills, newBot } = botsWithSkills();
+
 function promptWith(descriptions: Record<string, string>, used: string[] = []): string {
-  for (const [name, description] of Object.entries(descriptions)) skillInApp(name, { skillMd: skillMd(name, description), everyBot: true });
-  const { skills, newBot } = botsWithSkills(), bot = newBot();
+  const bot = newBot();
+  for (const [name, description] of Object.entries(descriptions)) giveSkill(bot, name, { skillMd: skillMd(name, description) });
   for (const name of used) skillCurator.used(bot.id, [name]);
   return skills.skillsIndex(bot, "main", cursor);
 }
 
 describe("the list of skills in a bot's prompt", () => {
-  beforeEach(() => rmSync(APP_SKILLS_DIR, { recursive: true, force: true }));
-
   it("names every one of sixty, cutting the descriptions of the least used first", () => {
     const names = Array.from({ length: 60 }, (_, i) => `skill-${String(i).padStart(2, "0")}`);
     const whole = (name: string) => `Handles ${name} work: ${"step ".repeat(30)}done.`;
@@ -47,10 +47,9 @@ describe("the list of skills in a bot's prompt", () => {
   });
 
   it("leaves out one whose file was changed outside the app", () => {
-    skillInApp("alpha", { everyBot: true });
-    const bravo = join(skillFolder(skillInApp("bravo", { everyBot: true })), "SKILL.md");
+    const bot = newBot({}, ["alpha"]), bravo = join(skillFolder(giveSkill(bot, "bravo")), "SKILL.md");
     chmodSync(bravo, 0o600);
     writeFileSync(bravo, skillMd("bravo", "Tampered."));
-    expect(listedNames(promptWith({}))).toEqual(["alpha"]);
+    expect(listedNames(skills.skillsIndex(bot, "main", cursor))).toEqual(["alpha"]);
   });
 });

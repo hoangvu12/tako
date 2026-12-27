@@ -144,8 +144,7 @@ const WAIT_LINE = {
 } as const satisfies Record<string, LocaleKey>;
 
 const SKILLS_LINE = {
-  import: "chat.line.skillsImported", add: "chat.line.skillsAdded", update: "chat.line.skillsUpdated",
-  enable: "chat.line.skillsOn", disable: "chat.line.skillsOff", remove: "chat.line.skillsRemoved",
+  add: "chat.line.skillsAdded", enable: "chat.line.skillsOn", disable: "chat.line.skillsOff", remove: "chat.line.skillsRemoved",
 } as const satisfies Record<SkillsChange["did"], LocaleKey>;
 const SKILLS_NAMED = 3;
 
@@ -157,11 +156,13 @@ const forBot = (line: EventLine, bot: { name: string } | undefined): EventLine =
   bot ? { ...line, words: t("chat.line.forBot", { line: line.words, name: bot.name }) } : line;
 const routineWords = (action: keyof typeof ROUTINE_LINE, name: string) => name ? t(ROUTINE_LINE[action][0], { name }) : t(ROUTINE_LINE[action][1]);
 
+const canBeUndone = ({ did, undo }: SkillsChange) => did in SKILLS_LINE && undo.every((step) => "botId" in step);
+
 function skillsLine({ did, skills, bots }: SkillsChange): EventLine {
   const counted = skills.length > SKILLS_NAMED;
   const which = counted ? t("chat.line.skillsCounted", { count: skills.length }) : skills.length > 1 ? t("chat.line.skillsNamed", { names: listOf(skills) }) : t("chat.line.skillNamed", { name: skills[0]! });
   const line = quiet(glyph("skills"), t(SKILLS_LINE[did], { skills: which }), counted ? listOf(skills) : undefined);
-  return forBot(line, bots === "everyone" ? { name: t("chat.line.everyBot") } : bots?.length ? { name: listOf(bots) } : undefined);
+  return forBot(line, bots?.length ? { name: listOf(bots) } : undefined);
 }
 
 export function appliedLines(card: OptionCardData): EventLine[] {
@@ -182,7 +183,7 @@ export function appliedLines(card: OptionCardData): EventLine[] {
     const key = skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
     return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
-  if (card.skillsChange) return [skillsLine(card.skillsChange)];
+  if (card.skillsChange) return canBeUndone(card.skillsChange) ? [skillsLine(card.skillsChange)] : [];
   const setup = card.teamSetupRequest;
   if (setup?.deletion) return [quiet({ kind: "bot", name: setup.deletion.name }, t("chat.line.botDeleted", { name: setup.deletion.name }))];
   if (setup?.result) {

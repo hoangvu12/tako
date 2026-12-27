@@ -15,7 +15,6 @@ async function installation() {
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
   const { createAppSkillsHost } = await import("./host/app-skills.ts");
-  const list = await import("./app-skills/list.ts");
   const workspace = await import("./workspace.ts");
   const presets = await import("./presets.ts");
   const importer = await import("./package-import.ts");
@@ -28,7 +27,7 @@ async function installation() {
     createTask: () => null,
     startTurn: async () => {},
   });
-  const skills = createAppSkillsHost({ device: "laptop", store });
+  const skills = createAppSkillsHost({ store, engineSkillsIn: () => false });
   const presetFile = join(home, "presets.json");
   const presetStore = presets.createPresetStore(presetFile);
   const mcp = { servers: {} as Record<string, unknown> };
@@ -43,7 +42,7 @@ async function installation() {
     presets: presetStore,
   };
   const applyDeps = { store, skills: deps.skills, memory: deps.memory };
-  return { store, list, skills, workspace, presets, importer, parsePackageDocument, presetStore, presetFile, deps, applyDeps };
+  return { store, skills, workspace, presets, importer, parsePackageDocument, presetStore, presetFile, deps, applyDeps };
 }
 
 afterEach(async () => {
@@ -164,7 +163,6 @@ describe("creating a bot from a preset", () => {
     const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
     expect(app.presets.applyPresetToBot(bot, resolved, app.applyDeps)).toEqual({ skills: ["objection-handling"], notes: 2 });
     expect(app.skills.everySkill(bot).filter((skill) => skill.name === "objection-handling")).toEqual([expect.objectContaining({ enabled: false, source: "package:sales-desk" })]);
-    expect(app.list.appSkill("objection-handling")).not.toHaveProperty("package");
     expect(app.workspace.readMemoryFile(bot.id).text).toBe("- Greets by name.\n");
     expect(app.workspace.readMemoryTopic(bot.id, "tone.md")).toBe("Warm.\n");
     const record = app.store.bot(bot.id)!;

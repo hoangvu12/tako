@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
+import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 
 // The fixture server's HOME is its own disposable data folder, so the files planted here are the only ones it can find.
 const SENTINEL = "SENTINEL-e2e-credential-51c0";
@@ -11,8 +11,8 @@ const SENTINEL = "SENTINEL-e2e-credential-51c0";
 it("is refused on a server that is not the desktop app's own, where any local process is the owner's loopback", async () => {
   const headless = await launchVerificationServer();
   try {
-    mkdirSync(join(headless.info.dataDir, ".claude", "skills", "notes"), { recursive: true });
-    writeFileSync(join(headless.info.dataDir, ".claude", "skills", "notes", "SKILL.md"), "---\nname: notes\ndescription: Takes notes.\n---\n\nWrite it down.\n");
+    mkdirSync(join(headless.info.dataDir, ".claude"), { recursive: true });
+    writeFileSync(join(headless.info.dataDir, ".claude", "CLAUDE.md"), "Use pnpm.\n");
     for (const [method, body] of [["GET", undefined], ["POST", JSON.stringify({ instructions: true })]] as const) {
       const response = await fetch(`${headless.info.url}/api/setup-import`, {
         method, headers: { "content-type": "application/json", origin: headless.info.url }, ...(body ? { body } : {}),
@@ -42,24 +42,6 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, text);
   };
-  /** One turn of `bot` on the fixture Claude: what it was told, how it was launched, and its task folder. */
-  const turn = async (bot: { id: string; threadId: string }, text: string) => {
-    const url = fixture.info.url;
-    await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", text, "--url", url]);
-    await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "60", "--url", url]);
-    const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { argv: string[]; cwd: string; systemPrompt?: string; prompt?: unknown };
-    const linked = (family: string, name: string) => {
-      try {
-        const link = join(dump.cwd, family, "skills", name);
-        // A Windows junction reads back with a \\?\ prefix.
-        return lstatSync(link).isSymbolicLink() ? resolve(readlinkSync(link).replace(/^\\\\\?\\/, "")) : "not a link";
-      } catch {
-        return null;
-      }
-    };
-    return { argv: dump.argv, system: dump.systemPrompt ?? "", message: JSON.stringify(dump.prompt ?? ""), linked };
-  };
-
   beforeAll(async () => {
     globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
       headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
@@ -70,13 +52,9 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     await fixture?.close();
   });
 
-  it("finds skills and an MCP server, has one copy of each skill on for the bots it is given to only, and doesn't offer the server, which is in every bot's list", async () => {
-    put(".claude/skills/release-notes/SKILL.md", "---\nname: release-notes\ndescription: Writes release notes from merged changes.\n---\n\nRun scripts/collect.sh first.\n");
-    put(".claude/skills/release-notes/scripts/collect.sh", "git log --oneline\n");
-    put(".codex/skills/review-pr/SKILL.md", "---\nname: review-pr\ndescription: Reviews a pull request.\n---\n\nRead the diff.\n");
+  it("finds an MCP server without offering it, which is in every bot's list", async () => {
     put(".claude.json", JSON.stringify({
       oauthAccount: { accessToken: SENTINEL },
-      skillUsage: { "release-notes": { usageCount: 7, lastUsedAt: 1 } },
       mcpServers: { github: { type: "stdio", command: "github-mcp-of-this-test", args: [], env: { GITHUB_TOKEN: "ghp_e2e_secret" } } },
     }));
     put(".codex/auth.json", SENTINEL);
@@ -85,60 +63,11 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     const found = await api("GET", "/api/setup-import");
     expect(found.status).toBe(200);
     expect(found.text).not.toContain("github");
-
-    // The starter bot the welcome flow names, and a bot made afterwards the way the New bot dialog makes one.
-    const starter = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string }> }).bots[0]!;
-    const later = JSON.parse((await api("POST", "/api/bots", { name: "Later Bot", useDefaults: false, requireAvailableModel: false })).text).bot as { id: string; threadId: string };
-    const importable = async () => JSON.parse((await api("GET", "/api/app-skills/import")).text).skills as Array<{ id: string; name: string }>;
-    const skills = await importable();
-    expect(skills).toMatchObject([{ name: "release-notes", app: "claudeCode", uses: 7 }, { name: "review-pr", app: "codex" }]);
-    const imported = await api("POST", "/api/app-skills/import", { ids: skills.map((skill) => skill.id), botId: starter.id });
-    expect(JSON.parse(imported.text)).toMatchObject({ skills: [{ name: "release-notes" }, { name: "review-pr" }], failed: [], filesLeftOut: 0 });
-    expect(await importable()).toEqual([]);
-    expect((await turn(later, "Write the release notes")).linked(".claude", "release-notes")).toBeNull();
-    for (const { name } of skills) await api("PATCH", `/api/bots/${later.id}/skills/${name}`, { enabled: true });
-    for (const bot of [starter, later]) {
-      const skills = await api("GET", `/api/bots/${bot.id}/skills`);
-      expect(JSON.parse(skills.text).skills).toEqual([
-        expect.objectContaining({ name: "release-notes", enabled: true, source: "~/.claude/skills/release-notes" }),
-        expect.objectContaining({ name: "review-pr", enabled: true, source: "~/.codex/skills/review-pr" }),
-      ]);
-      const told = await turn(bot, "Write the release notes");
-      expect(readFileSync(join(told.linked(".claude", "release-notes")!, "scripts", "collect.sh"), "utf8")).toBe("git log --oneline\n");
-      expect(readFileSync(join(told.linked(".agents", "review-pr")!, "SKILL.md"), "utf8")).toContain("Read the diff.");
-      expect(told.system, "Claude Code lists them itself").not.toContain("review-pr");
-    }
-    // The prompt preview in Bot Settings says the same.
-    const preview = JSON.parse((await api("GET", `/api/bots/${later.id}/system-prompt`)).text) as { sections: Array<{ id: string; text: string }> };
-    expect(preview.sections.find((section) => section.id === "skills")?.text ?? "").not.toContain("review-pr");
-    const called = await turn(later, "/review-pr the open change");
-    expect(called.message).toContain(
-      // `message` is the prompt as JSON, so the sentence appears JSON-escaped (on Windows the path's \ twice over).
-      JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(called.linked(".claude", "review-pr")!, "SKILL.md"))}`).slice(1, -1),
-    );
     const mcp = await api("GET", "/api/mcp/servers");
     expect(JSON.parse(mcp.text)).toMatchObject({ servers: [], own: [{ name: "github", source: "claudeCode" }] });
-
-    for (const said of [found.text, imported.text, mcp.text]) {
+    for (const said of [found.text, mcp.text]) {
       expect(said).not.toContain(SENTINEL);
       expect(said).not.toContain("ghp_e2e_secret");
     }
-  });
-
-  it("switches a skill from this computer off for one bot only", async () => {
-    const bots = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string; name: string }> }).bots;
-    const later = bots.find((bot) => bot.name === "Later Bot")!;
-    const starter = bots.find((bot) => bot !== later)!;
-    const switched = await api("PATCH", `/api/bots/${later.id}/skills/review-pr`, { enabled: false });
-    expect(switched.status).toBe(200);
-    expect(JSON.parse(switched.text).skill).toMatchObject({ name: "review-pr", enabled: false });
-    const enabled = async (botId: string) => Object.fromEntries((JSON.parse((await api("GET", `/api/bots/${botId}/skills`)).text).skills as Array<{ name: string; enabled: boolean }>)
-      .map((skill) => [skill.name, skill.enabled]));
-    expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": false });
-    expect(await enabled(starter.id)).toEqual({ "release-notes": true, "review-pr": true });
-    const told = await turn(later, "Review it");
-    expect(told.linked(".agents", "review-pr")).toBeNull();
-    expect((await api("PATCH", `/api/bots/${later.id}/skills/review-pr`, { enabled: true })).status).toBe(200);
-    expect(await enabled(later.id)).toEqual({ "release-notes": true, "review-pr": true });
   });
 });

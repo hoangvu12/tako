@@ -48,6 +48,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { kind: "small-change", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { kind: "small-change" }),
   action("bot.set-limit-mode", "PATCH /api/bots/:id", "Choose what a bot does at a usage limit", { limitMode: z.enum(LIMIT_MODES) }, { kind: "small-change" }),
+  action("bot.set-engine-skills", "PATCH /api/bots/:id", "Choose whether a bot on Claude, Codex or Pi uses the AI app's own skills in its own chat; its own skills stay either way", { engineSkills: z.boolean() }, { kind: "small-change", done: "It counts from the bot's next message." }),
   action("bot.set-threads-use", "PATCH /api/bots/:id", "Choose which skills the coding threads a bot opens use: engine is the AI app's own skills and plugins, bot the bot's skills", { threadsUse: z.enum(THREADS_USE) }, { kind: "small-change" }),
   action("bot.set-helper-model", "PATCH /api/bots/:id", "Turn a bot's helper model on or off", { helperModel: z.unknown() }, { kind: "small-change" }),
   action("bot.set-cache-keep-warm", "PATCH /api/bots/:id", "Keep a bot's cache warm", { cacheKeepWarm: z.unknown() }, { kind: "small-change" }),

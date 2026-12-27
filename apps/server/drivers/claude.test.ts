@@ -1941,6 +1941,25 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(fromBot.withDeploy).toEqual([]);
   });
 
+  it("a bot's own chat finds the person's skills while its switch is on, also one that came in since, and none of their commands or agents", async () => {
+    const person = join(scratch, "person-skills", ".claude");
+    const put = (path: string) => { mkdirSync(dirname(join(person, path)), { recursive: true }); writeFileSync(join(person, path), "---\nname: x\ndescription: X.\n---\n"); };
+    for (const path of ["skills/deploy/SKILL.md", "commands/ship.md", "agents/tester.md"]) put(path);
+    const dump = join(scratch, "engine-skills.json");
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump });
+    const reachable = async (engineSkills: boolean) => {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-engine-skills", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, engineSkills });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
+      const added = argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []));
+      return ["skills/deploy/SKILL.md", "skills/later/SKILL.md", "commands/ship.md", "agents/tester.md"].filter((path) => added.some((folder) => existsSync(join(folder, ".claude", path))));
+    };
+    expect(await reachable(true)).toEqual(["skills/deploy/SKILL.md"]);
+    put("skills/later/SKILL.md");
+    expect(await reachable(true)).toEqual(["skills/deploy/SKILL.md", "skills/later/SKILL.md"]);
+    expect(await reachable(false)).toEqual([]);
+  });
+
   it("leaves out the person's settings Claude Code refuses, which would take Tako's own with them, and keeps the ones it only tidies up", async () => {
     const person = mkdtempSync(join(scratch, "person-typo-"));
     writeFileSync(join(person, "settings.json"), JSON.stringify({ promptCacheTtl: "1h", cleanupPeriodDays: "30", enabledPlugins: { "a@b": "yes" }, permissions: { deny: ["WebFetch", "bash(("] } }));

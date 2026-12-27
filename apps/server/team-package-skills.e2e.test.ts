@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
@@ -34,10 +34,13 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     const before = await request("/api/bots", {}, url);
     const workspaces = join(fixture.info.dataDir, "workspaces");
     const beforeWorkspaces = existsSync(workspaces) ? readdirSync(workspaces).sort() : [];
-    const listFile = join(fixture.info.dataDir, "app-skills", "skills.json"), list = readFileSync(listFile, "utf8");
-    writeFileSync(listFile, "fixture-only broken list");
+    const texts = join(fixture.info.dataDir, "app-skills", "files"), aside = `${texts}-aside`;
+    mkdirSync(texts, { recursive: true });
+    renameSync(texts, aside);
+    writeFileSync(texts, "no folder, so no skill can be saved");
     await expect(post("/api/teams/import", document)).rejects.toThrow();
-    writeFileSync(listFile, list);
+    rmSync(texts);
+    renameSync(aside, texts);
     const { cursor: _cursor, ...beforeState } = before;
     const { cursor: _afterCursor, ...rolledBack } = await request("/api/bots", {}, url);
     expect(rolledBack).toEqual(beforeState);
@@ -69,9 +72,7 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     const copied = await post("/api/teams/import", exported.markdown);
     const target = copied.bots.find((bot: { name: string }) => bot.name === "Package skill probe 2");
     expect(target).toBeDefined();
-    expect((await request(`/api/bots/${target.id}/skills`, {}, url)).skills).toMatchObject([
-      { name: "private-notes", enabled: false }, { name: "source-check", enabled: false },
-    ]);
+    expect((await request(`/api/bots/${target.id}/skills`, {}, url)).skills).toMatchObject([{ name: "source-check", enabled: false }]);
     await command("send", "--bot", target.id, "--text", "Confirm this isolated copy is ready.");
     expect(await command("wait", "--bot", target.id, "--timeout", "30")).toMatchObject({ status: "settled" });
     const messages = await command("messages", "--bot", target.id, "--limit", "10");

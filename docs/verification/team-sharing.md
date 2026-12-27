@@ -47,19 +47,18 @@ The output includes the fixture log path and a sidebar screenshot saved at
 
 ## Explicit skills in setup packages
 
-The existing package export API accepts an explicit list of imported skill names:
+The existing package export API accepts an explicit list of skill names:
 `POST /api/teams/export` with
 `{"format":"package","skillIds":["source-check"]}`. It exports those names from
 visible bots only. Omitting `skillIds` or using `[]` includes no skills.
-The full workspace backup in Settings includes the complete workspace skill
-files and state.
+The full workspace backup in Settings includes the skill files and state of every bot.
 
 Packages carry only `SKILL.md`, never supporting files, enabled state or local
 attachment paths. At most 20 skill definitions are accepted, with the existing
 256 KiB per-file limit; Markdown exports must also fit the 1 MB import limit.
 Names and frontmatter must agree, references must resolve, and conflicting
 copies of a named skill are rejected. Teams → Import lists the included names;
-imported skills stay disabled until individually reviewed and enabled in the
+the skills stay switched off until individually reviewed and enabled in the
 bot profile. Existing scheduled routines still arrive paused.
 
 ```sh

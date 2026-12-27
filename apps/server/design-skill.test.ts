@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { ToolScope } from "../../packages/shared/tool-scope.ts";
 import { loadBundledSkills, type BundledSkill } from "./skill-library.ts";
-import { botsWithSkills, skillInApp } from "./testing/app-skills.ts";
+import { botsWithSkills } from "./testing/app-skills.ts";
 import { SPILL_BYTES } from "./tool-output-file.ts";
 
 const SKILLS = join(import.meta.dirname, "..", "..", "skills");
@@ -38,7 +38,6 @@ function builtIn(id: string, manifest: object, files: Record<string, string>): B
 
 describe("the design skill", () => {
   it("adds one line to a bot's skills index on every engine, whether or not it has skills of its own", () => {
-    skillInApp("weekly-report");
     const { skills, newBot } = withBundled();
     const bare = newBot();
     const skilled = newBot({}, ["weekly-report"]);

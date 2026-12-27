@@ -219,6 +219,10 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!(THREADS_USE as readonly unknown[]).includes(body.threadsUse)) return json(res, 400, { error: "threadsUse must be engine or bot" });
         patch.threadsUse = body.threadsUse === "engine" ? undefined : body.threadsUse as ThreadsUse;
       }
+      if (body.engineSkills !== undefined) {
+        if (typeof body.engineSkills !== "boolean") return json(res, 400, { error: "engineSkills must be true or false" });
+        patch.engineSkills = body.engineSkills ? undefined : false;
+      }
       if (body.connectorScopes !== undefined) {
         if (body.connectorScopes === null) patch.connectorScopes = undefined;
         else {

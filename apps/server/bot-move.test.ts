@@ -22,7 +22,7 @@ async function installation() {
   const workspace = await import("./workspace.ts");
   const importer = await import("./package-import.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
-  const skills = createAppSkillsHost({ device: "laptop", store });
+  const skills = createAppSkillsHost({ store, engineSkillsIn: () => false });
   const routines = new RoutineManager({
     file: join(home, "routines.json"),
     botState: (id) => (store.bot(id) && !store.bot(id)!.hidden ? "ready" : "missing"),
@@ -95,7 +95,7 @@ describe("bots from other apps, through the real package path", () => {
       expect(reviewer.soul).toContain("You are a senior code reviewer.");
       expect(app.workspace.readMemoryTopic(molty.id, "openclaw-daily-notes.md")).toBeNull();
       expect(app.skills.everySkill(molty).filter((skill) => ["groceries", "weather"].includes(skill.name)).map((skill) => [skill.name, skill.enabled]))
-        .toEqual([["groceries", false], ["weather", false]]);
+        .toEqual([["groceries", false]]);
 
       const hermes = moved[2]!;
       expect(app.workspace.readMemoryFile(hermes.id).text).toContain("- Deploys go through a script called deploy.");

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { redactSecretsInText } from "./redact.ts";
-import { appSkill, appSkillText } from "./app-skills/list.ts";
+import { ownSkill, ownSkillText } from "./app-skills/own-skills.ts";
 import type { WrittenFile } from "./app-skills/written.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
 import type { SkillsChange } from "../../packages/shared/skills-change.ts";
@@ -26,8 +26,8 @@ export function skillCardCopy(staged: {
   };
 }
 
-export function previousSkillVersion(staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
-  const skill = staged.action === "update" ? appSkill(staged.name) : undefined, text = skill && appSkillText(skill.id);
+export function previousSkillVersion(botId: string, staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
+  const skill = staged.action === "update" ? ownSkill(botId, staged.name) : undefined, text = skill && ownSkillText(botId, skill.name);
   return text ? { preview: text.skillMd, revision: skill.revision } : undefined;
 }
 
@@ -36,10 +36,10 @@ export function skillRequestReferences(staged: { files: WrittenFile[]; reference
   return { references: staged.files.filter((file) => file.path !== "SKILL.md"), referencesSha256: staged.referencesSha256 };
 }
 
-const DID: Record<SkillsChange["did"], string> = { import: "Imported", add: "Added", update: "Updated", enable: "Switched on", disable: "Switched off", remove: "Removed" };
+const DID: Record<SkillsChange["did"], string> = { add: "Added", enable: "Switched on", disable: "Switched off", remove: "Removed" };
 
 export function skillsChangeCard(change: SkillsChange): OptionCardData {
-  const { did, skills, bots } = change, whom = Array.isArray(bots) && bots.length ? ` for ${bots.join(", ")}` : "";
+  const { did, skills, bots } = change, whom = bots?.length ? ` for ${bots.join(", ")}` : "";
   const titleForOlderClients = `${DID[did]} ${skills.length > 1 ? `${skills.length} skills` : `skill ${skills[0]}`}${whom}`;
   return { title: titleForOlderClients, subtitle: skills.join(", "), options: [], answered: "allow", autoApplied: true, requestId: randomUUID(), tool: "manage_bot_skills", skillsChange: change };
 }

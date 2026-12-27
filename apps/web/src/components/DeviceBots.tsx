@@ -7,9 +7,9 @@ import { api, useStore } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import type { ComputerMay, ComputerUnavailable, ComputerUseView } from "../../../../packages/shared/computer-use";
 import type { WireDevice } from "../../../../packages/shared/device-link";
+import { BotAvatar } from "./Avatar";
 import { NoteRow, SelectRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { BotFace } from "./skills/parts";
 
 const NO_LIST: Partial<Record<ComputerUnavailable, LocaleKey>> = {
   offline: "settings.devices.noList.offline",
@@ -42,7 +42,7 @@ export function DeviceBots({ device, unreachable }: { device: WireDevice; unreac
     <SettingsGroup label={t("settings.devices.bots")} block="device-bots">
       <SettingsRows>
         {noList ? <NoteRow>{unreachable ?? t(noList, { name: device.name })}</NoteRow> : state.bots.filter((bot) => !bot.hidden && !bot.movedTo).map((bot) => (
-          <SelectRow key={bot.id} data-panel-row={`bot:${bot.name}`} leading={<BotFace bot={bot} size={24} />} title={bot.name}
+          <SelectRow key={bot.id} data-panel-row={`bot:${bot.name}`} leading={<BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />} title={bot.name}
             value={view.bots.find(({ botId }) => botId === bot.id)?.may ?? "ask"}
             options={MAY.map(([may, label]) => ({ value: may, label: t(label) }))}
             onChange={(may) => void change(view, bot.id, may)} />

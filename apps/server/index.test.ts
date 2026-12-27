@@ -6968,8 +6968,7 @@ describe("harness HTTP API", () => {
       expect(card.skillRequest.referencesSha256).toMatch(/^[a-f0-9]{64}$/);
       expect(card.subtitle).toContain("1 reference file");
       const kept = async () => {
-        const { id } = (await api("GET", `/api/bots/${bot.id}/skills`)).body.skills.find((skill: any) => skill.name === "expense-rules");
-        return (await api("GET", `/api/app-skills/${id}`)).body;
+        return (await api("GET", `/api/bots/${bot.id}/skills/expense-rules`)).body;
       };
       expect((await kept()).files).toEqual([{ path: "references/edge-cases.md", content: "# Edge cases\n\n- one more rule\n" }]);
 

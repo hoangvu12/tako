@@ -2,29 +2,26 @@ import { join } from "node:path";
 
 import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
-import { foundSkillText, type SetupMachine } from "../setup-import.ts";
-import { revisionOf } from "./files.ts";
-import { addAppSkill, appSkillsEver } from "./list.ts";
+import { textFilesBeside, type SetupMachine } from "../setup-import.ts";
+import { revisionOf, withDistinctPaths, type SkillText } from "./files.ts";
+import { addOwnSkill, ownSkillsEver } from "./own-skills.ts";
 
-export function readFolderSkill(machine: SetupMachine, path: string): { name: string; original: ReturnType<typeof foundSkillText> } | null {
-  const folder = join(DATA_DIR, path);
-  if (!machine.fs.lstat(folder)?.isDirectory()) return null;
-  const skillMd = machine.fs.read(join(folder, "SKILL.md"), SKILL_FILE_MAX_BYTES, false)?.toString("utf8");
+function readFolderSkill({ fs }: SetupMachine, folder: string): { name: string; text: SkillText } | null {
+  if (!fs.lstat(folder)?.isDirectory()) return null;
+  const skillMd = fs.read(join(folder, "SKILL.md"), SKILL_FILE_MAX_BYTES, false)?.toString("utf8");
   const parsed = skillMd === undefined ? null : parseSkillMd(skillMd);
-  return !parsed || "error" in parsed ? null : { name: parsed.name, original: foundSkillText(machine, { folder, skillMd: skillMd! }) };
+  return !parsed || "error" in parsed ? null : { name: parsed.name, text: withDistinctPaths({ skillMd: skillMd!, files: textFilesBeside(fs, folder) }) };
 }
 
-/** Skills someone put into a bot's workspace join the list, off: anything with a shell there could have written them. */
-export function takeInFolderSkills(machine: SetupMachine, device: string, bots: ReadonlyArray<{ id: string; name: string }>): void {
-  const ever = appSkillsEver();
-  for (const bot of bots) {
-    const root = join("workspaces", bot.id, "skills");
-    if (!machine.fs.lstat(join(DATA_DIR, root))?.isDirectory()) continue;
-    for (const path of (machine.fs.readdir(join(DATA_DIR, root)) ?? []).filter(isSkillName).map((name) => join(root, name))) {
-      if (ever.some((skill) => skill.origins.some((origin) => origin.app === "folder" && origin.path === path))) continue;
-      const found = readFolderSkill(machine, path);
-      if (!found || ever.some((skill) => skill.name.startsWith(found.name) && skill.revision === revisionOf(found.original.text))) continue;
-      addAppSkill({ text: found.original.text, source: "workspace folder", nameSuffix: bot.name, origins: [{ device, app: "folder", path }] });
-    }
+/** Skills someone put into the bot's workspace join its own, off: anything with a shell there could have written them. */
+export function takeInFolderSkills(machine: SetupMachine, botId: string): void {
+  const root = join("workspaces", botId, "skills");
+  if (!machine.fs.lstat(join(DATA_DIR, root))?.isDirectory()) return;
+  const ever = ownSkillsEver(botId);
+  for (const folder of (machine.fs.readdir(join(DATA_DIR, root)) ?? []).filter(isSkillName).map((name) => join(root, name))) {
+    if (ever.some((skill) => skill.folder === folder)) continue;
+    const found = readFolderSkill(machine, join(DATA_DIR, folder));
+    if (!found || ever.some((skill) => skill.name.startsWith(found.name) && skill.revision === revisionOf(found.text))) continue;
+    addOwnSkill(botId, { text: found.text, source: "workspace folder", folder, off: true });
   }
 }

@@ -78,7 +78,7 @@ await runFlow(flow, async () => {
 
   let aiSkipped = false;
   await flow.step("ai-connect", "connect your AI: all eight AIs, the rest one tap away; skipped when an AI of the person's own is signed in here", async () => {
-    await flow.waitFor(`document.querySelector("[data-welcome]")?.dataset.welcome.match(/^(ai|skills)$/) || (!document.querySelector("[data-welcome]") && Boolean(document.querySelector('textarea[aria-label^="Message"]')))`, "the AI step, the skills or the chat", 30_000);
+    await flow.waitFor(`document.querySelector("[data-welcome]")?.dataset.welcome === "ai" || (!document.querySelector("[data-welcome]") && Boolean(document.querySelector('textarea[aria-label^="Message"]')))`, "the AI step or the chat", 30_000);
     if ((await at()) !== "ai") { aiSkipped = true; return "an AI of their own is signed in here: past the AI step"; }
     screens.push(await at());
     await sleep(1500);
@@ -116,29 +116,17 @@ await runFlow(flow, async () => {
     await flow.clickSelector("[data-funnel-ai-continue]");
     await flow.waitFor(`Boolean(document.querySelector('textarea[aria-label^="Message"]')) || Boolean(document.querySelector("[data-welcome]:not([data-welcome=ai])"))`, "the chat", 60_000);
     const extra = await at();
-    if (extra && extra !== "skills") {
+    if (extra) {
       screens.push(extra);
       flow.friction("extra-click", extra, `a ${extra} screen after the AI step; the run should end in the chat`);
       throw new Error(`the run went on to ${extra} instead of the chat`);
     }
   }, { critical: true });
 
-  await flow.step("skills", "the skills of this computer's AI apps, only where some were found; Not now goes on to the chat", async () => {
-    const found = (await at()) === "skills";
-    if (found) {
-      screens.push("skills");
-      await sleep(1500);
-      await shots("skills");
-      await flow.click("not now");
-      await flow.waitFor(`Boolean(document.querySelector('textarea[aria-label^="Message"]'))`, "the chat", 60_000);
-    }
-    flow.facts.screens = screens;
-    flow.facts.funnelSeconds = Math.round((Date.now() - funnelStarted.at) / 1000);
-    return `${found ? "" : "no skills found; "}${screens.length} screens (${screens.join(", ")}) in ${flow.facts.funnelSeconds}s`;
-  }, { critical: true });
-
   await flow.step("first-message", "Tako speaks first: one message, What should we start with?, three first jobs and the chips", async () => {
     await flow.waitText(/what should we start with/i, "Tako's starter card", { timeout: 30_000 });
+    flow.facts.screens = screens;
+    flow.facts.funnelSeconds = Math.round((Date.now() - funnelStarted.at) / 1000);
     await sleep(1200);
     await shots("chat");
     const starters = await flow.evaluate(`[...document.querySelectorAll("[data-helper-start] [data-helper-ask], [data-helper-start] button")].filter((b) => b.getClientRects().length).map((b) => b.innerText.replace(/\\s+/g, " ").trim()).filter(Boolean).slice(0, 8)`);

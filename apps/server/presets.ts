@@ -310,7 +310,7 @@ export function applyPresetToBot(bot: BotRecord, resolved: ResolvedPreset, deps:
   for (const name of preset.skills ?? []) {
     const skill = resolved.skills.find((candidate) => candidate.name === name);
     if (!skill) throw new Error(`The preset's skill "${name}" is unavailable`);
-    const added = deps.skills.addForBot(bot, { text: { skillMd: skill.instructions, files: [] }, source: skill.source ?? `package:${row.packageId}`, nameSuffix: row.packageId }, false);
+    const added = deps.skills.addForBot(bot, { text: { skillMd: skill.instructions, files: [] }, source: skill.source ?? `package:${row.packageId}`, off: true });
     if ("error" in added) throw new Error(`The preset's skill "${name}" could not be added: ${added.error}`);
     skills.push(name);
   }

@@ -197,7 +197,7 @@ function Shell() {
     if (!state.appSettingsOpen) return;
     dispatch({ type: "toggleAppSettings", open: false });
     const section = state.appSettingsSection;
-    if (section === "voice" || section === "skills") openSheet({ kind: "settings", page: section });
+    if (section === "voice") openSheet({ kind: "settings", page: section });
     else {
       const dialogs = systemDialogs();
       if (dialogs) {

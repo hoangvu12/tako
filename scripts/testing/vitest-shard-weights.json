@@ -12,7 +12,6 @@
   "apps/server/app-accounts/late-key.test.ts": 11,
   "apps/server/app-actions/service.test.ts": 16,
   "apps/server/app-skill-turns.e2e.test.ts": 4,
-  "apps/server/app-skills-home.e2e.test.ts": 11,
   "apps/server/attached-documents.test.ts": 8,
   "apps/server/automatic-recovery.e2e.test.ts": 111,
   "apps/server/automation-reports.e2e.test.ts": 81,

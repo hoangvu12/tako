@@ -21,17 +21,11 @@ describe("the funnel's steps", () => {
     expect(nextStep(["welcome"], "welcome"), "the chat").toBeNull();
   });
 
-  it("asks about the person's skills last, and only where some were found", () => {
-    expect(funnelSteps({ skillsFound: true })).toEqual(["welcome", "ai", "skills"]);
-    expect(funnelSteps({ aiFound: true, skillsFound: true })).toEqual(["welcome", "skills"]);
-    expect(funnelSteps({ skillsFound: false })).toEqual(["welcome", "ai"]);
-  });
-
-  it("asks about a voice after the AI and before the skills, on a computer with no voice yet", () => {
-    const steps = funnelSteps({ voiceMissing: true, skillsFound: true });
-    expect(steps).toEqual(["welcome", "ai", "voice", "skills"]);
+  it("asks about a voice last, on a computer with no voice yet", () => {
+    const steps = funnelSteps({ voiceMissing: true });
+    expect(steps).toEqual(["welcome", "ai", "voice"]);
     expect(nextStep(steps, "ai")).toBe("voice");
-    expect(previousStep(steps, "skills")).toBe("voice");
+    expect(nextStep(steps, "voice"), "the chat").toBeNull();
     expect(funnelSteps({ aiFound: true, voiceMissing: true })).toEqual(["welcome", "voice"]);
   });
 });

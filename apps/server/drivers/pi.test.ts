@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -822,6 +822,27 @@ describe("PiDriver turns (fake CLI)", () => {
     const launches = dumpRows<{ argv?: string[] }>(dump).flatMap(({ argv }) => (argv?.includes("-e") ? [argv] : []));
     const given = (argv: string[]) => argv.slice(0, argv.indexOf("-e")).filter((arg) => !["--mode", "rpc"].includes(arg));
     expect(launches.map(given)).toEqual([["--no-skills", "--skill", "/work/on", "--skill", "/store/pdf"], []]);
+    await removeTempDir(dir);
+  });
+
+  it("leaves Pi to find the person's skills while the bot's switch is on, and names them itself only to keep one out", async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "tako-pi-engine-skills-"))), dump = join(dir, "dump.jsonl"), agent = join(dir, "agent");
+    const personal = (name: string) => { const folder = join(agent, "skills", name); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "SKILL.md"), `---\nname: ${name}\ndescription: X.\n---\n`); return folder; };
+    personal("deploy");
+    personal("team/review");
+    await create(undefined, { FAKE_PI_DUMP: dump, PI_CODING_AGENT_DIR: agent });
+    const on = { name: "on", file: "/work/on/SKILL.md", on: true }, off = { name: "off", file: "/work/off/SKILL.md", on: false };
+    const turn = async (engineSkills: boolean, projectSkills = [on], own = "/store/pdf") => {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-engine-skills", text: "hi", engineSkills, projectSkills, ownSkills: { folders: [own], linkedIn: "/linked" } });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      const argv = dumpRows<{ argv?: string[] }>(dump).flatMap((row) => (row.argv?.includes("-e") ? [row.argv] : [])).at(-1)!;
+      return argv.slice(0, argv.indexOf("-e")).filter((arg) => !["--mode", "rpc", "--skill"].includes(arg));
+    };
+    expect(await turn(true)).toEqual(["/store/pdf"]);
+    expect(await turn(true, [on, off])).toEqual(["--no-skills", "/work/on", "/store/pdf", join(agent, "skills")]);
+    expect(await turn(true, [on], "/store/deploy"), "the bot's own of that name, which comes first").toEqual(["--no-skills", "/work/on", "/store/deploy", join(agent, "skills")]);
+    expect(await turn(true, [on], "/store/review"), "one in a subfolder").toEqual(["--no-skills", "/work/on", "/store/review", join(agent, "skills")]);
+    expect(await turn(false)).toEqual(["--no-skills", "/work/on", "/store/pdf"]);
     await removeTempDir(dir);
   });
 

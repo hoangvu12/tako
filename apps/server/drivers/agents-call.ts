@@ -749,15 +749,15 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const staged = Array.isArray(r.staged) ? r.staged.filter(isRecord) : [];
     const structured = withoutUnreviewedText(skills, staged);
     if (!skills.length && !staged.length) {
-      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result.", structured };
+      return { text: "This bot has no skills of its own and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result.", structured };
     }
     const live = skills.length
-      ? structured.skills.map((row) => `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable ? "learned/editable" : "imported"})`).join("\n")
+      ? structured.skills.map((row) => `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable ? "learned/editable" : "you can't edit it"})`).join("\n")
       : "(none)";
     const pending = staged.length
       ? structured.staged.map((row) => `- ${row.action} ${row.name}`).join("\n")
       : "(none)";
-    return { text: `Imported skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}`, structured };
+    return { text: `Its skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}`, structured };
   }
   if (name === "skill_manage") {
     if (args.action !== "create" && args.action !== "update") {

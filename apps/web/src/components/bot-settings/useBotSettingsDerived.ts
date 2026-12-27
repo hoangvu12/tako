@@ -32,6 +32,7 @@ export type BotPatch = Partial<
     | "emailReview"
     | "limitMode"
     | "threadsUse"
+    | "engineSkills"
     | "speakReplies"
     | "replyStyle"
     | "memoryEnabled"

@@ -268,11 +268,19 @@ describe("ApprovalCard learned skills", () => {
   it("says what a bot changed in the app's skills in one line, with Undo", () => {
     const line = (change: Omit<SkillsChange, "undo">, undone?: true) => renderToStaticMarkup(createElement(ApprovalCard, { threadId: "thread-1", message: { id: "skills", role: "bot", kind: "options", at: 1,
       card: { title: "", subtitle: "", options: [], answered: "allow", autoApplied: true, requestId: "skills", tool: "manage_bot_skills", undone, skillsChange: { ...change, undo: [] } } } }));
-    expect(line({ did: "import", skills: ["pdf", "travel"], bots: ["Nova"] })).toContain(">Imported skills pdf and travel for Nova<");
-    expect(line({ did: "enable", skills: ["travel"], bots: "everyone" })).toContain(">Switched on skill travel for every bot<");
-    expect(line({ did: "update", skills: ["a", "b", "c", "d"] })).toContain(">Updated 4 skills<");
+    expect(line({ did: "add", skills: ["pdf", "travel"], bots: ["Nova"] })).toContain(">Added skills pdf and travel for Nova<");
+    expect(line({ did: "enable", skills: ["travel"], bots: ["Nova", "Quill"] })).toContain(">Switched on skill travel for Nova and Quill<");
+    expect(line({ did: "disable", skills: ["a", "b", "c", "d"] })).toContain(">Switched off 4 skills<");
     const removed = { did: "remove" as const, skills: ["changelog"] };
     expect(line(removed)).toContain(">Undo<");
+  });
+
+  it("shows no line for a skills change saved in a shape that can't be undone any more", () => {
+    const lines = (skillsChange: object) => appliedLines({ title: "", subtitle: "", options: [], skillsChange } as unknown as Parameters<typeof appliedLines>[0]).length;
+    const at = { name: "travel", botId: "nova", device: "home" };
+    expect(lines({ did: "add", skills: ["travel"], undo: [{ step: "added", id: "one", revision: "r" }] })).toBe(0);
+    expect(lines({ did: "import", skills: ["travel"], undo: [{ step: "switch", ...at, was: false }] })).toBe(0);
+    expect(lines({ did: "add", skills: ["travel"], undo: [{ step: "added", ...at, revision: "r" }] })).toBe(1);
   });
 
   it("maps create and update choices to approval while keeping refusals denied", () => {

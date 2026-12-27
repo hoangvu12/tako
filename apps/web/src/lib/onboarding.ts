@@ -77,11 +77,11 @@ export function hintSeenPatch(
 }
 
 
-export const BEAT_ORDER = ["welcome", "ai", "voice", "skills"] as const;
+export const BEAT_ORDER = ["welcome", "ai", "voice"] as const;
 export type BeatId = (typeof BEAT_ORDER)[number];
 
 /** Screens earlier first runs had, which a saved run may still be on: each comes after the hello, so it resumes on the AI. */
-const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions"] as const;
+const RETIRED_BEATS = ["account", "checkout", "bring", "making", "place", "phone", "permissions", "skills"] as const;
 
 /** A saved screen as this first run knows it: a retired one becomes the AI choice; anything else is no screen. */
 export function knownBeat(saved: unknown): BeatId | undefined {

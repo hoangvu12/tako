@@ -85,6 +85,7 @@ async function conversation(instance: string, model: string, cwd?: string) {
   const name = `Bot ${instance} ${model} ${cwd ? "elsewhere" : "home"}`;
   const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: instance, model } });
   await api("PATCH", `/api/bots/${bot.id}`, { computer: "off", browser: false, ...(cwd ? { cwd } : {}) });
+  for (const name of [ALPHA, BETA]) await api("POST", `/api/bots/${bot.id}/skill-template`, { name, description: `Does ${name}.`, source: "test", text: skillMd(name), enabled: false });
   let messages = 0;
   const turn = async () => {
     const from = provider.requests.length, text = `message number ${++messages}`;
@@ -122,7 +123,6 @@ beforeAll(async () => {
   provider = await startModelStandIn(engineFolder && REAL.some(({ model }) => model.startsWith("exo::")) ? exoPort : 0);
   fixture = await launchVerificationServer(engineFolder ? { ...process.env, TAKO_ALLOW_REAL_ENGINES: "1", TAKO_QUOTA_SWITCH: "0", TAKO_TEST_INSTANCES: JSON.stringify(realInstances(provider.url)) } : process.env);
   await api("PATCH", "/api/config", { openaiCompat: { key: "stand-in", url: `${provider.url}/v1`, model: "stand-in" } });
-  for (const name of [ALPHA, BETA]) await api("POST", "/api/app-skills", { text: skillMd(name) });
 }, 120_000);
 
 afterAll(async () => {

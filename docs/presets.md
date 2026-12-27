@@ -32,7 +32,7 @@ still says only what a file may.
 ## Its skills arrive switched off
 
 The preset's skills are added **switched off**, like every skill in a shared
-file. Switch them on in Settings > Skills after reading them.
+file. Switch them on on the bot's Skills page after reading them.
 
 The review says so before you create the bot. A preset's
 skills and starter notes win over your New bot defaults' own skill or note of

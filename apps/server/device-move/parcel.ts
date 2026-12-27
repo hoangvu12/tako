@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { switchIsOn, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
-import { appSkills, appSkillWire, carriedSkill, carriedSkillSchema, takeInSkill } from "../app-skills/list.ts";
+import { carriedSkills, carriedSkillSchema, takeInSkills } from "../app-skills/own-skills.ts";
 import { ACCOUNT_ID, readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
@@ -76,24 +75,16 @@ export function createParcels(deps: ParcelDeps) {
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
-        skills: appSkills().filter((skill) => switchIsOn(bot, appSkillWire(skill))).map(carriedSkill),
+        skills: carriedSkills(botId),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
-    addSkillsSwitchedOn(botId: string, skills: Parcel["skills"]): void {
-      const bot = deps.store.ownBot(botId)!;
-      const switches = skills.reduce((now: SkillSwitches, carried) => {
-        const skill = takeInSkill(carried, bot.name);
-        return "error" in skill || switchIsOn(now, skill) ? now : withSwitch(now, skill, true);
-      }, { skillsOn: bot.skillsOn, skillsOff: bot.skillsOff });
-      deps.store.patchBot(botId, switches);
-    },
     unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
-      deps.store.patchBot(botId, { ...inParcel(parcel.fields), skillsOn: [] });
-      this.addSkillsSwitchedOn(botId, parcel.skills);
+      deps.store.patchBot(botId, inParcel(parcel.fields));
+      takeInSkills(botId, parcel.skills);
       replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);

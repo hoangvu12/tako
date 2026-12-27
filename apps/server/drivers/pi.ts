@@ -3,7 +3,7 @@
 // this driver holds no key; resumeCursor is pi's `sessionFile` (switch_session).
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { PROVIDER_CREDENTIAL_ENV, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
@@ -18,6 +18,7 @@ import {
   writePromptSplitReceipt,
 } from "./prompt-split.ts";
 import type { PromptSplitReceipt } from "./prompt-split.ts";
+import { piSkillArgs } from "./pi-skills.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { commandSummary, toolDetailPreview } from "../tool-summary.ts";
 import { rebuiltSessionNotice } from "../resume-recovery.ts";
@@ -388,9 +389,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       const askUser = toolScope === undefined || allowsTool(toolScope, { kind: "native", name: ASK_USER_TOOL });
       const mcpTempDir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-"));
       const scopeReadyPath = toolScope !== undefined ? join(mcpTempDir, "scope-ready.json") : undefined;
-      const skillFolders = [...(turn.projectSkills ?? []).filter((skill) => skill.on).map((skill) => dirname(skill.file)), ...(turn.ownSkills?.folders ?? [])];
-      const onlyBotSkills = ["--no-skills", ...skillFolders.flatMap((folder) => ["--skill", folder])];
-      const childArgs = [...(threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.ownEngineSetup ? [] : onlyBotSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
+      const childArgs = [...(threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...piSkillArgs({ ...process.env, ...input.environment }, turn), "-e", SPAWNED_PROXIES.piMcpExtension];
 
       const child = (() => {
         try {

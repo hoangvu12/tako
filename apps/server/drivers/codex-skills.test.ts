@@ -32,6 +32,14 @@ it("leaves the person's own on for a thread with the engine's own setup, all but
   expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([personOnly]);
 });
 
+it("leaves the person's own on for a bot's chat while its switch is on, and names one that came in since once it is off", () => {
+  const { folder, put } = home(".codex/skills/review/SKILL.md");
+  expect(pathsOff({ HOME: folder }, { engineSkills: true })).toEqual([]);
+  const later = put(".agents/skills/later/SKILL.md");
+  expect(pathsOff({ HOME: folder }, { engineSkills: true })).toEqual([]);
+  expect(pathsOff({ HOME: folder }, { engineSkills: false })).toEqual([later, join(folder, ".codex/skills/review/SKILL.md")]);
+});
+
 it("keeps a skill off whose file cannot be read, beside the ones only the person starts", () => {
   const { folder, put } = home();
   mkdirSync(join(folder, ".codex/skills/broken/SKILL.md"), { recursive: true });

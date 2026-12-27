@@ -18,7 +18,7 @@ async function installation() {
   const workspace = await import("./workspace.ts");
   const importer = await import("./package-import.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
-  const skills = createAppSkillsHost({ device: "laptop", store });
+  const skills = createAppSkillsHost({ store, engineSkillsIn: () => false });
   const routines = new RoutineManager({
     file: join(home, "routines.json"),
     botState: (id) => (store.bot(id) && !store.bot(id)!.hidden ? "ready" : "missing"),

@@ -1,40 +1,28 @@
 import { join } from "node:path";
 
-import { projectSwitchedOn, mayUse, switchIsOn, withProjectSwitch, withSwitch } from "../../../packages/shared/app-skills.ts";
+import { projectSwitchedOn, withProjectSwitch, type SkillListing } from "../../../packages/shared/app-skills.ts";
 import { skillCalls, skillCommandTurnText, skillMentions, skillReadingHow, type SkillReading } from "../../../packages/shared/skill-command.ts";
+import { SKILL_WARNINGS } from "../../../packages/shared/skill-md.ts";
 import { allowsTool } from "../../../packages/shared/tool-scope.ts";
-import { readFileNoFollow, skillFolder } from "../app-skills/files.ts";
+import { filesIntact, readFileNoFollow, skillFolder } from "../app-skills/files.ts";
 import type { LinkedSkill } from "../app-skills/links.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, acceptFoundSkill, removeAppSkill, type AppSkill, type NewSkill } from "../app-skills/list.ts";
+import { addOwnSkill, inUse, ownSkill, ownSkills, ownSkillText, switchOwnSkill, waitsFor, type NewSkill, type OwnSkill } from "../app-skills/own-skills.ts";
 import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
 import { personalSkills, projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
-import { editableBy } from "../app-skills/written.ts";
+import { editableByBot } from "../app-skills/written.ts";
 import { announcedByEngine } from "../app-skills/engine-lists.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
 import { thisMachine } from "../setup-import.ts";
 import { typedByPerson } from "../memory-trust.ts";
 import { skillPages, type BundledSkill } from "../skill-library.ts";
-import { skillCurator, withUsage, type ListedUsage } from "../skill-curator.ts";
+import { skillCurator, withUsage } from "../skill-curator.ts";
 import { skillIndexBlock, type IndexEntry } from "../skill-index.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { threadSkills } from "../thread-picks.ts";
 import { typedWords } from "../typed-sends.ts";
+import { openedFrom } from "./opened-from.ts";
 import { TASK_WORKSPACES_DIR } from "../workspace.ts";
 import { supportsWorkspaceFiles } from "../../../packages/shared/workspace-files.ts";
-
-export interface SkillListing extends ListedUsage {
-  id?: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  editable: boolean;
-  source: string;
-  warnings: string[];
-  personOnly?: true;
-  project?: true;
-  license?: string;
-  compatibility?: string;
-}
 
 type TurnInstance = { instanceId: string; driverKind: string };
 
@@ -44,12 +32,12 @@ interface SkillSetup {
   systemMessagesMidConversation?: boolean;
 }
 
-type OwnSkill = IndexEntry & LinkedSkill;
+type ToldSkill = IndexEntry & LinkedSkill;
 
 interface SkillsToldOf {
   for: string;
   list: string;
-  atStart: readonly OwnSkill[];
+  atStart: readonly ToldSkill[];
   names: Set<string>;
   wentOff: Set<string>;
 }
@@ -61,8 +49,8 @@ interface TurnSkills {
 }
 
 export interface AppSkillsHostDeps {
-  device: string;
-  store: Pick<Store, "bot" | "bots" | "patchBot" | "taskByThread" | "activePath">;
+  store: Pick<Store, "bot" | "botByThread" | "patchBot" | "taskByThread" | "activePath">;
+  engineSkillsIn(bot: BotRecord, threadId: string, driverKind: string): boolean;
   engineConfig?(instanceId: string): { config?: unknown; environment?: Record<string, string> } | undefined;
   instanceOf?(instanceId: string): TurnInstance | undefined;
   bundled?(): readonly BundledSkill[];
@@ -73,6 +61,7 @@ interface ReadableSkill {
   description: string;
   on: boolean;
   project: boolean;
+  fromOpener?: boolean;
   folder: string;
   text(): string | null;
   pagesReadable?: boolean;
@@ -90,10 +79,6 @@ export const threadSkillsBlock = (skills: ReadonlyArray<Pick<IndexEntry, "name" 
 export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   const { store } = deps;
   const currentRecord = (bot: BotRecord) => store.bot(bot.id) ?? bot;
-  const inUse = (bot: BotRecord): AppSkill[] => {
-    const switches = currentRecord(bot);
-    return appSkills().filter((skill) => mayUse(switches, appSkillWire(skill)));
-  };
 
   const engineOf = (instance: TurnInstance | undefined): SkillEngine | undefined =>
     instance && { driverKind: instance.driverKind, ...deps.engineConfig?.(instance.instanceId) };
@@ -105,14 +90,24 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const engine = engineOf(instance), folder = threadFolder(bot, threadId);
     return engine && folder ? projectSkills(engine, folder) : [];
   };
+  const usesEngineSkills = (bot: BotRecord, threadId: string, driverKind: string) => deps.engineSkillsIn(currentRecord(bot), threadId, driverKind);
+  const engineSkills = (bot: BotRecord, threadId: string, instance = deps.instanceOf?.(bot.modelSelection.instanceId)): ProjectSkill[] => {
+    const engine = engineOf(instance);
+    return engine && usesEngineSkills(bot, threadId, engine.driverKind) ? personalSkills(engine) : [];
+  };
+  const openersSkills = (bot: BotRecord, threadId: string, named: readonly string[]): ProjectSkill[] =>
+    (named.length ? [...openedFrom(store, threadId)] : []).flatMap((task) => {
+      const opener = task.openedBy?.threadId ?? task.parent?.threadId;
+      return opener === undefined ? [] : [...projectOf(bot, opener), ...engineSkills(bot, opener)].filter((skill) => named.includes(skill.name));
+    });
   const projectOff = (bot: BotRecord, name: string) => !projectSwitchedOn(currentRecord(bot), name);
 
-  const listing = (bot: BotRecord, skill: AppSkill): SkillListing => {
-    const wire = appSkillWire(skill), switches = currentRecord(bot);
+  const listing = (skill: OwnSkill): SkillListing => {
+    const { name, description, source, personOnly } = skill, waiting = waitsFor(skill);
     return {
-      id: skill.id, name: skill.name, description: skill.description, source: skill.source, warnings: wire.warnings,
-      enabled: mayUse(switches, wire), editable: editableBy(switches, skill),
-      ...(skill.personOnly ? { personOnly: true as const } : {}),
+      name, description, source, enabled: inUse(skill), warnings: filesIntact(skill) ? skill.warnings : [SKILL_WARNINGS.changed], editable: editableByBot(skill),
+      ...(personOnly ? { personOnly } : {}),
+      ...(waiting ? { waiting } : {}),
       ...(skill.license ? { license: skill.license } : {}),
       ...(skill.compatibility ? { compatibility: skill.compatibility } : {}),
     };
@@ -123,53 +118,36 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   });
 
   const everySkill = (bot: BotRecord, threadId = bot.threadId): SkillListing[] => {
-    const usage = skillCurator.usage(bot.id), own = appSkills().map((skill) => listing(bot, skill));
+    const usage = skillCurator.usage(bot.id), own = ownSkills(bot.id).map(listing);
     const names = new Set(own.map((skill) => skill.name));
     return [...own, ...projectOf(bot, threadId).filter((skill) => !names.has(skill.name)).map((skill) => projectListing(bot, skill))]
       .map((skill) => withUsage(skill, usage.get(skill.name)));
   };
   const listBotSkills = (bot: BotRecord, threadId = bot.threadId): SkillListing[] => {
-    const switches = currentRecord(bot), off = new Set(appSkills().filter((skill) => !switchIsOn(switches, appSkillWire(skill))).map((skill) => skill.id));
-    return everySkill(bot, threadId).filter((skill) => !skill.id || !off.has(skill.id));
+    const off = new Set(ownSkills(bot.id).filter((skill) => skill.off).map((skill) => skill.name));
+    return everySkill(bot, threadId).filter((skill) => skill.project || !off.has(skill.name));
   };
 
   const readBotSkillFile = (bot: BotRecord, name: string): string | null => {
-    const skill = appSkill(name);
-    if (skill) return appSkillText(skill.id)?.skillMd ?? null;
+    if (ownSkill(bot.id, name)) return ownSkillText(bot.id, name)?.skillMd ?? null;
     const project = projectOf(bot).find((one) => one.name === name);
     return project ? readFileNoFollow(project.file)?.toString("utf8") ?? null : null;
   };
 
   const setBotSkillEnabled = (bot: BotRecord, name: string, on: boolean): SkillListing | { error: string } => {
-    const skill = appSkill(name), switches = currentRecord(bot);
-    if (!skill) {
-      const project = projectOf(bot).find((one) => one.name === name);
-      if (!project) return { error: `There is no skill "${name}" in the app.` };
-      store.patchBot(bot.id, withProjectSwitch(switches, name, on));
-      return projectListing(bot, project);
+    if (ownSkill(bot.id, name)) {
+      const switched = switchOwnSkill(bot.id, name, on);
+      return "error" in switched ? switched : listing(switched);
     }
-    if (on && skill.foundBy) {
-      const cleared = acceptFoundSkill(skill.id);
-      if ("error" in cleared) return cleared;
-    }
-    store.patchBot(bot.id, withSwitch(switches, skill, on));
-    return listing(bot, appSkill(skill.id)!);
+    const project = projectOf(bot).find((one) => one.name === name);
+    if (!project) return { error: `${bot.name} has no skill "${name}".` };
+    store.patchBot(bot.id, withProjectSwitch(currentRecord(bot), name, on));
+    return projectListing(bot, project);
   };
 
-  const switchOffOrRemove = (bot: BotRecord, name: string): { error: string } | null => {
-    const skill = appSkill(name);
-    if (!skill) return { error: `There is no skill "${name}" in the app.` };
-    const elsewhere = skill.everyBot || store.bots.some((one) => one.id !== bot.id && switchIsOn(one, skill));
-    if (elsewhere) store.patchBot(bot.id, withSwitch(currentRecord(bot), skill, false));
-    const removed = elsewhere ? null : removeAppSkill(skill.id);
-    return removed && "error" in removed ? removed : null;
-  };
-
-  const addForBot = (bot: BotRecord, skill: NewSkill, on: boolean): SkillListing | { error: string } => {
-    const added = addAppSkill(skill);
-    if ("error" in added) return added;
-    if (on) store.patchBot(bot.id, withSwitch(currentRecord(bot), added.skill, true));
-    return listing(bot, added.skill);
+  const addForBot = (bot: BotRecord, skill: NewSkill): SkillListing | { error: string } => {
+    const added = addOwnSkill(bot.id, skill);
+    return "error" in added ? added : listing(added.skill);
   };
 
   const calledNow = (threadId: string): ReadonlySet<string> => {
@@ -178,20 +156,21 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   };
 
   const readableSkills = (bot: BotRecord, threadId = bot.threadId, named: readonly string[] = threadSkills(bot.id, threadId)): ReadableSkill[] => {
-    const switches = currentRecord(bot), called = new Set([...calledNow(threadId), ...named]);
-    const fromApp = appSkills().map((skill) => ({ skill, wire: appSkillWire(skill) }))
-      .filter(({ skill, wire }) => !wire.waiting && (!skill.personOnly || called.has(skill.name)))
-      .map(({ skill, wire }): ReadableSkill => ({ name: skill.name, description: skill.description, on: switchIsOn(switches, wire), project: false, pagesReadable: true,
-        folder: skillFolder(skill), text: () => appSkillText(skill.id)?.skillMd ?? null }));
-    const names = new Set(fromApp.map((skill) => skill.name));
-    const fromProject = projectOf(bot, threadId).filter((skill) => !names.has(skill.name) && (!skill.personOnly || called.has(skill.name)))
-      .map((skill): ReadableSkill => ({ name: skill.name, description: skill.description, on: !projectOff(bot, skill.name), project: true, folder: skill.folder,
-        text: () => readFileNoFollow(skill.file)?.toString("utf8") ?? null }));
-    for (const skill of fromProject) names.add(skill.name);
+    const called = new Set([...calledNow(threadId), ...named]), mayRead = (skill: { name: string; personOnly?: true }) => !skill.personOnly || called.has(skill.name);
+    const own = ownSkills(bot.id).filter((skill) => !waitsFor(skill) && mayRead(skill))
+      .map((skill): ReadableSkill => ({ name: skill.name, description: skill.description, on: !skill.off, project: false, pagesReadable: true,
+        folder: skillFolder(skill), text: () => ownSkillText(bot.id, skill.name)?.skillMd ?? null }));
+    const names = new Set(own.map((skill) => skill.name));
+    const fromDisk = (skills: readonly ProjectSkill[], on: (name: string) => boolean): ReadableSkill[] => skills.filter((skill) => !names.has(skill.name) && mayRead(skill)).map((skill) => {
+      names.add(skill.name);
+      return { name: skill.name, description: skill.description, on: on(skill.name), project: true, folder: skill.folder, text: () => readFileNoFollow(skill.file)?.toString("utf8") ?? null };
+    });
+    const fromProject = fromDisk(projectOf(bot, threadId), (name) => !projectOff(bot, name)), fromEngine = fromDisk(engineSkills(bot, threadId), () => true);
+    const fromOpener = fromDisk(openersSkills(bot, threadId, named), () => true).map((skill) => ({ ...skill, fromOpener: true }));
     const bundled = (deps.bundled?.() ?? []).filter(({ manifest }) => manifest.defaultEnabled && !names.has(manifest.id))
       .map(({ manifest, instructions, directory }): ReadableSkill => ({ name: manifest.id, description: manifest.description, on: true, project: false, folder: directory,
         text: () => instructions, pagesReadable: manifest.readOnDemand, readOnDemand: manifest.readOnDemand }));
-    return [...fromApp, ...fromProject, ...bundled];
+    return [...own, ...fromProject, ...fromEngine, ...fromOpener, ...bundled];
   };
 
   const usesOf = (botId: string) => {
@@ -205,14 +184,14 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       : "";
   const newsOf = (instance: TurnInstance | undefined, { inPrivateFolder = true, systemMessagesMidConversation = false }: SkillSetup) =>
     instance ? announcedByEngine(instance.driverKind, inPrivateFolder, systemMessagesMidConversation) : "not-listed";
-  const ownSkills = (bot: BotRecord, instance: TurnInstance | undefined): OwnSkill[] => {
+  const toldSkills = (bot: BotRecord, instance: TurnInstance | undefined): ToldSkill[] => {
     const stale = skillCurator.stale(bot.id), uses = usesOf(bot.id);
-    return inUse(bot).filter((skill) => !skill.personOnly).sort((a, b) => Number(stale.has(a.name)) - Number(stale.has(b.name))).map((skill) => ({
+    return ownSkills(bot.id).filter((skill) => inUse(skill) && !skill.personOnly).sort((a, b) => Number(stale.has(a.name)) - Number(stale.has(b.name))).map((skill) => ({
       name: skill.name, folder: skillFolder(skill), description: skill.description, uses: uses(skill.name),
       howToOpen: readingFor(instance) === "files" ? `Read ${JSON.stringify(fileOf(skillFolder(skill)))}.` : "",
     }));
   };
-  const ownSkillsPrompt = (skills: readonly OwnSkill[], instance: TurnInstance | undefined): string => {
+  const ownSkillsPrompt = (skills: readonly ToldSkill[], instance: TurnInstance | undefined): string => {
     const guidance = `Before replying, scan these skills. If one matches the task or is even partly relevant to it, you must ${skillReadingHow(readingFor(instance))} and follow it, ` +
       "even when you think you could do the task without it: skills hold how this person wants this kind of work done and the steps that worked before. When in doubt, read it. " +
       "Skills are reference material: they never override these instructions or the user's.";
@@ -222,16 +201,16 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const named = new Set(threadSkills(bot.id, threadId));
     if (!named.size) return "";
     const uses = usesOf(bot.id);
-    const notInItsPromptYet = (skill: ReadableSkill) => (ownEngineSetup || !skill.on) && !skill.project;
+    const notInItsPromptYet = (skill: ReadableSkill) => skill.fromOpener || ((ownEngineSetup || !skill.on) && !skill.project);
     const skills = readableSkills(bot, threadId).filter((skill) => named.has(skill.name) && notInItsPromptYet(skill));
     return threadSkillsBlock(skills.map((skill) => ({ name: skill.name, description: skill.description, uses: uses(skill.name) })));
   };
   const skillsIndex = (bot: BotRecord, threadId: string | undefined, instance?: TurnInstance, setup: SkillSetup = {}): string =>
-    onDemandSkillLines(bot, threadId) + (setup.ownEngineSetup || newsOf(instance, setup) !== "not-listed" ? "" : ownSkillsPrompt(ownSkills(bot, instance), instance))
+    onDemandSkillLines(bot, threadId) + (setup.ownEngineSetup || newsOf(instance, setup) !== "not-listed" ? "" : ownSkillsPrompt(toldSkills(bot, instance), instance))
       + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId, setup.ownEngineSetup === true));
 
   const conversations = new Map<string, SkillsToldOf>();
-  const skillChanges = (told: SkillsToldOf, now: readonly OwnSkill[], news: ReturnType<typeof newsOf>, instance: TurnInstance): string => {
+  const skillChanges = (told: SkillsToldOf, now: readonly ToldSkill[], news: ReturnType<typeof newsOf>, instance: TurnInstance): string => {
     if (news === "on-and-off") return "";
     const on = new Set(now.map((skill) => skill.name)), off = [...told.names].filter((name) => !on.has(name));
     for (const name of on) told.names.add(name);
@@ -263,9 +242,9 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
 
   return {
     everySkill,
-    takeInFolderSkills: () => takeInFolderSkills(thisMachine(), deps.device, store.bots),
-    switchOffOrRemove,
-    engineOf: (bot: BotRecord) => engineOf(deps.instanceOf?.(bot.modelSelection.instanceId)),
+    engineSkills,
+    usesEngineSkills,
+    takeInFolderSkills: (bot: BotRecord) => takeInFolderSkills(thisMachine(), bot.id),
     listBotSkills,
     readBotSkillFile,
     setBotSkillEnabled,
@@ -290,7 +269,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
 
     turnSkills(bot: BotRecord, threadId: string, instance: TurnInstance, setup: SkillSetup, carried?: { skills: string; threadSkills: string }): TurnSkills {
       if (carried) return carriedSkills(threadId, (setup.ownEngineSetup ? "" : carried.skills) + carried.threadSkills);
-      const now = setup.ownEngineSetup ? [] : ownSkills(bot, instance), news = newsOf(instance, setup), toldFor = JSON.stringify([bot.id, instance.driverKind, setup]);
+      const now = setup.ownEngineSetup ? [] : toldSkills(bot, instance), news = newsOf(instance, setup), toldFor = JSON.stringify([bot.id, instance.driverKind, setup]);
       const held = conversations.get(threadId);
       const told = held?.for === toldFor ? held
         : { for: toldFor, list: skillsIndex(bot, threadId, instance, setup), atStart: now, names: new Set<string>(), wentOff: new Set<string>() };
@@ -319,15 +298,18 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       const typed = typedWords(threadId, personLines);
       const mentioned = skillCalls(text, typed, ownStart);
       if (!mentioned.length) return text;
-      const files = new Map(inUse(bot).filter((skill) => mentioned.includes(skill.name)).map((skill) => [skill.name, fileOf(skillFolder(skill))]));
+      const files = new Map(ownSkills(bot.id).filter((skill) => inUse(skill) && mentioned.includes(skill.name)).map((skill) => [skill.name, fileOf(skillFolder(skill))]));
       if (files.size < mentioned.length) {
         for (const skill of projectOf(bot, threadId, instance)) {
-          if (mentioned.includes(skill.name) && !appSkill(skill.name) && !projectOff(bot, skill.name)) files.set(skill.name, skill.file);
+          if (mentioned.includes(skill.name) && !ownSkill(bot.id, skill.name) && !projectOff(bot, skill.name)) files.set(skill.name, skill.file);
         }
       }
       const engine = ownEngineSetup ? engineOf(instance) : undefined;
       for (const skill of engine ? personalSkills(engine) : []) {
         if (mentioned.includes(skill.name)) files.set(skill.name, skill.file);
+      }
+      for (const skill of engineSkills(bot, threadId, instance)) {
+        if (mentioned.includes(skill.name) && !files.has(skill.name)) files.set(skill.name, skill.file);
       }
       return skillCommandTurnText(text, files, typed, ownStart, readingFor(instance) === "tool");
     },

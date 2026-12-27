@@ -156,8 +156,8 @@ it("a scheduled run opens the skill its instructions name", async () => {
   const { api, finished } = client(server.url);
   writeFileSync(calls, JSON.stringify([{ server: "agents", name: "read_skill", input: { name: "supplier-price-check" } }]));
   try {
-    await api("/api/app-skills", "POST", { text: "---\nname: supplier-price-check\ndescription: Checks supplier prices and flags the rises.\n---\n\n- Skip lines that say promo.\n" });
     const { bot } = await api<{ bot: WireBot }>("/api/bots", "POST", { name: "Buyer" });
+    await api(`/api/bots/${bot.id}/skill-template`, "POST", { text: "---\nname: supplier-price-check\ndescription: Checks supplier prices and flags the rises.\n---\n\n- Skip lines that say promo.\n" });
     const { routine } = await api<{ routine: { id: string } }>("/api/routines", "POST", { name: "Supplier price check", botId: bot.id,
       prompt: "Use the supplier-price-check skill for the bakery account.", schedule: { type: "once", at: Date.now() + 2_000 } });
     expect(await finished(routine.id)).toMatchObject({ status: "completed", triggerSource: "schedule" });

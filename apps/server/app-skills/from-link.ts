@@ -1,18 +1,24 @@
 import { fetchSkillFromSource, type FetchedSkill } from "../skill-fetch.ts";
-import { addAppSkill, type AppSkill, type NewSkill } from "./list.ts";
-
-const publisher = (source: string) => source.match(/github(?:usercontent)?\.com\/([^/]+)/)?.[1] ?? "link";
+import { addOwnSkill, switchOwnSkill, type NewSkill, type OwnSkill } from "./own-skills.ts";
 
 function newSkill({ source, files }: FetchedSkill): NewSkill {
   const skillMd = files.find((file) => file.path === "SKILL.md")?.content ?? "";
   const beside = files.filter((file) => file.path !== "SKILL.md" && file.content);
-  return { text: { skillMd, files: beside.map((file) => ({ ...file, executable: false })) }, source, nameSuffix: publisher(source) };
+  return { text: { skillMd, files: beside.map((file) => ({ ...file, executable: false })) }, source };
 }
 
-export async function addSkillsFromLink(link: string, extras: Pick<NewSkill, "foundBy"> = {}): Promise<{ skills: AppSkill[]; errors: string[] } | { error: string }> {
+export async function skillsFromLink(link: string): Promise<NewSkill[] | { error: string }> {
   const fetched = await fetchSkillFromSource(link);
-  if ("error" in fetched) return fetched;
-  const added = fetched.skills.map((skill) => addAppSkill({ ...newSkill(skill), ...extras }));
-  const skills = added.flatMap((one) => ("skill" in one ? [one.skill] : [])), errors = added.flatMap((one) => ("error" in one ? [one.error] : []));
+  return "error" in fetched ? fetched : fetched.skills.map(newSkill);
+}
+
+export async function addSkillsFromLink(botId: string, link: string): Promise<{ skills: OwnSkill[]; errors: string[] } | { error: string }> {
+  const found = await skillsFromLink(link);
+  if ("error" in found) return found;
+  const placed = found.map((skill) => {
+    const one = addOwnSkill(botId, skill);
+    return "error" in one || one.added ? one : switchOwnSkill(botId, one.skill.name, true);
+  });
+  const skills = placed.flatMap((one) => ("error" in one ? [] : "skill" in one ? [one.skill] : [one])), errors = placed.flatMap((one) => ("error" in one ? [one.error] : []));
   return skills.length ? { skills, errors } : { error: errors.join("; ") || "nothing importable found" };
 }

@@ -1,11 +1,11 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { DESCRIPTION_MAX, isSkillName, readSkillFrontmatter, SKILL_FILE_MAX_BYTES } from "../../../packages/shared/skill-md.ts";
 import { readFileNoFollow } from "./files.ts";
 import { linksIntoApp } from "./links.ts";
-import { personOnlyMark } from "./list.ts";
+import { personOnlyMark } from "./own-skills.ts";
 
 export interface SkillEngine {
   driverKind: string;
@@ -37,12 +37,9 @@ function inRepo(folder: string): boolean {
   return hasGit(folder) || (dirname(folder) !== folder && inRepo(dirname(folder)));
 }
 
-type ReadText = (path: string) => string;
-const readText: ReadText = (path) => readFileSync(path, "utf8");
-
-function readJsonObject(path: string, read = readText): Record<string, unknown> | null {
+function readJsonObject(path: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(read(path));
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -59,8 +56,8 @@ export function piAgentDir(env: Record<string, string | undefined>, home = homed
 
 const PI_PATTERN_ENTRY = /^[!+-]|[*?]/;
 
-export function piSettingsSkillFolders(settingsDir: string, home = homedir(), read = readText): string[] {
-  const skills = readJsonObject(join(settingsDir, "settings.json"), read)?.skills;
+function piSettingsSkillFolders(settingsDir: string, home: string): string[] {
+  const skills = readJsonObject(join(settingsDir, "settings.json"))?.skills;
   if (!Array.isArray(skills)) return [];
   return skills.flatMap((entry) =>
     typeof entry === "string" && entry.trim() && !PI_PATTERN_ENTRY.test(entry.trim()) ? [resolve(settingsDir, withHome(entry.trim(), home))] : []);
@@ -97,8 +94,8 @@ function projectSkillFolders(engine: SkillEngine, cwd: string, home: string): st
 
 /** As in Claude Code (2.1.304), the folder names the command, frontmatter is optional, and `user-invocable: false` keeps
  * a skill out of `/`. */
-function readProjectSkill(root: string, name: string): ProjectSkill | null {
-  const folder = join(root, name), file = join(folder, "SKILL.md");
+function readProjectSkill(folder: string): ProjectSkill | null {
+  const name = basename(folder), file = join(folder, "SKILL.md");
   const info = lstatSync(file, { throwIfNoEntry: false });
   if (!info?.isFile() || info.size > SKILL_FILE_MAX_BYTES) return null;
   const text = readFileNoFollow(file)?.toString("utf8");
@@ -107,26 +104,48 @@ function readProjectSkill(root: string, name: string): ProjectSkill | null {
   if (/^(?:false|no|off|0)$/i.test(frontmatter?.fields["user-invocable"] ?? "")) return null;
   const firstParagraph = (frontmatter?.body ?? text).trim().split(/\r?\n\s*\r?\n/)[0]!.replace(/\s+/g, " ");
   const description = (frontmatter?.fields.description || firstParagraph).slice(0, DESCRIPTION_MAX);
-  return { name, description, folder, file, skillsFolder: root, ...personOnlyMark(text) };
+  return { name, description, folder, file, skillsFolder: dirname(folder), ...personOnlyMark(text) };
 }
 
-export function skillsIn(folders: readonly string[]): ProjectSkill[] {
+function namesIn(folder: string): string[] {
+  try {
+    return readdirSync(folder).sort();
+  } catch {
+    return [];
+  }
+}
+
+function realFolder(path: string): string | null {
+  try {
+    const real = realpathSync(path);
+    return statSync(real).isDirectory() ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pi (1.11.0) looks for skills in every folder below, up to the first with a SKILL.md:
+ * https://github.com/earendil-works/pi/blob/v1.11.0/packages/coding-agent/src/core/skills.ts#L173-L275 */
+function piSkillsBelow(folder: string, seen = new Set<string>()): string[] {
+  const real = realFolder(folder);
+  if (!real || seen.has(real)) return [];
+  seen.add(real);
+  if (existsSync(join(folder, "SKILL.md"))) return [folder];
+  return namesIn(folder).filter((name) => !name.startsWith(".") && name !== "node_modules").flatMap((name) => piSkillsBelow(join(folder, name), seen));
+}
+
+function skillsIn(engine: SkillEngine, roots: readonly string[]): ProjectSkill[] {
+  const found = roots.flatMap((root) => (engine.driverKind === "piAgent" ? piSkillsBelow(root) : namesIn(root).map((name) => join(root, name))));
   const seen = new Set<string>();
-  return folders.flatMap((root) => {
-    let names: string[] = [];
-    try {
-      names = readdirSync(root).filter(isSkillName).sort();
-    } catch {}
-    return names.flatMap((name) => {
-      const skill = seen.has(name) ? null : readProjectSkill(root, name);
-      if (!skill) return [];
-      seen.add(name);
-      return [skill];
-    });
+  return found.filter((folder) => isSkillName(basename(folder))).flatMap((folder) => {
+    const skill = seen.has(basename(folder)) ? null : readProjectSkill(folder);
+    if (!skill) return [];
+    seen.add(skill.name);
+    return [skill];
   });
 }
 
-function personalSkillFolders(engine: SkillEngine, home: string): string[] {
+export function personalSkillFolders(engine: SkillEngine, home = homedir()): string[] {
   const env = { ...process.env, ...engine.environment }, shared = join(home, ".agents", "skills");
   if (engine.driverKind === "claudeAgent") return [join(home, ".claude", "skills")];
   if (engine.driverKind === "codex") return [join(env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex"), "skills"), shared];
@@ -134,7 +153,7 @@ function personalSkillFolders(engine: SkillEngine, home: string): string[] {
   return [];
 }
 
-export const personalSkills = (engine: SkillEngine, home = homedir()): ProjectSkill[] => skillsIn(personalSkillFolders(engine, home));
+export const personalSkills = (engine: SkillEngine, home = homedir()): ProjectSkill[] => skillsIn(engine, personalSkillFolders(engine, home));
 
 export const projectSkills = (engine: SkillEngine, cwd: string, home = homedir()): ProjectSkill[] =>
-  skillsIn(projectSkillFolders(engine, cwd, home)).filter((skill) => !linksIntoApp(skill.folder));
+  skillsIn(engine, projectSkillFolders(engine, cwd, home)).filter((skill) => !linksIntoApp(skill.folder));

@@ -192,6 +192,7 @@ export interface SendTurnInput {
   claudeMcpNames?: ReadonlyArray<readonly [string, string]>;
   claudeUserSetupDir?: string;
   ownEngineSetup?: boolean;
+  engineSkills?: boolean;
   ownSkills?: { folders: readonly string[]; linkedIn: string };
   /** The bot's own Claude Code settings: `.claude/settings.json` in its working folder, else in its own folder. A Claude
    * turn in any other folder takes their hooks, plugins, permission rules and env. */

@@ -1,10 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import type { AppSkillWire } from "../../packages/shared/app-skills.ts";
 import { runControlTako } from "../../scripts/control-tako.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
@@ -28,16 +27,10 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   expect(response.status, `${method} ${path}: ${text}`).toBeLessThan(300);
   return text ? JSON.parse(text) : null;
 }
-const list = async (server: LinkedServer): Promise<AppSkillWire[]> => (await api(server, "GET", "/api/app-skills")).skills;
-const names = async (server: LinkedServer) => (await list(server)).map((skill) => skill.name);
-const on = async (server: LinkedServer, bot: Bot) => ((await api(server, "GET", `/api/bots/${bot.id}/skills`)).skills as Array<{ name: string; enabled: boolean }>).filter((skill) => skill.enabled).map((skill) => skill.name).sort();
+type Listed = { name: string; description: string; enabled: boolean };
+const own = async (server: LinkedServer, bot: Bot): Promise<Listed[]> => (await api(server, "GET", `/api/bots/${bot.id}/skills`)).skills;
+const on = async (server: LinkedServer, bot: Bot) => (await own(server, bot)).filter((skill) => skill.enabled).map((skill) => skill.name).sort();
 const switches = async () => ({ Lead: await on(deviceA, lead), Nova: await on(deviceA, nova), Courier: await on(deviceB, courier) });
-
-function claudeCodeSkill(name: string, text = skillMd(name)) {
-  const file = join(deviceA.dataDir, ".claude", "skills", name, "SKILL.md");
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
-}
 
 async function ask(text: string, steps: Step[]): Promise<Array<{ text: string; error: boolean }>> {
   const script = steps.map(({ tool = "manage_bot_skills", ...args }) => ({ tool, arguments: args, anyOutcome: true }));
@@ -73,70 +66,48 @@ afterAll(async () => {
   await removeTempDir(site);
 }, 60_000);
 
-async function openPage(server: LinkedServer): Promise<{ names: () => Promise<string[]>; close: () => void }> {
+async function openPage(server: LinkedServer, bot: Bot): Promise<{ names: () => Promise<string[]>; close: () => void }> {
   const live = await openSse(`${server.url}/api/events`);
-  let read = 0, onScreen = await names(server);
+  let read = 0, onScreen = await on(server, bot);
   return {
     async names() {
       const told = live.frames.filter(({ kind }) => kind === "skills").length;
-      if (told > read) [read, onScreen] = [told, await names(server)];
+      if (told > read) [read, onScreen] = [told, await on(server, bot)];
       return onScreen;
     },
     close: () => live.close(),
   };
 }
 
-describe("asking a bot about the app's skills, for bots here and on another Device", () => {
-  it("does everything the Skills page does, in one message each, and Undo takes it back", async () => {
-    for (const name of ["pdf", "travel", "changelog"]) claudeCodeSkill(name);
-    const onDeviceB = await openPage(deviceB);
-
-    await ask("import my pdf skill from Claude Code", [{ action: "import", skills: ["pdf"], source: "Claude Code" }]);
-    expect(await switches()).toEqual({ Lead: ["pdf"], Nova: [], Courier: [] });
-
-    await ask("import all of them for Courier", [{ action: "import", bots: ["Courier"] }]);
-    expect(await switches()).toEqual({ Lead: ["pdf"], Nova: [], Courier: ["changelog", "travel"] });
-    const courierOnDeviceA = async () => (await api(deviceA, "GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === courier.id);
-    await expect.poll(async () => (await courierOnDeviceA()).skillsOn?.length, POLL).toBe(2);
+describe("asking a bot about its skills and those of bots here and on another Device", () => {
+  it("adds, gives, changes, switches and removes them in one message each, and Undo takes it back", async () => {
+    const onDeviceB = await openPage(deviceB, courier);
 
     await ask(`add this skill: ${LINK}`, [{ action: "add", source: LINK }]);
-    expect(await switches()).toEqual({ Lead: ["packing", "pdf"], Nova: [], Courier: ["changelog", "travel"] });
-    await expect.poll(onDeviceB.names, POLL).toEqual(["changelog", "packing", "pdf", "travel"]);
+    expect(await switches()).toEqual({ Lead: ["packing"], Nova: [], Courier: [] });
+    await ask("write a travel skill for Courier", [{ action: "add", bots: ["Courier"], skill_md: skillMd("travel") }]);
+    expect(await switches()).toEqual({ Lead: ["packing"], Nova: [], Courier: ["travel"] });
+    await expect.poll(onDeviceB.names, POLL).toEqual(["travel"]);
     onDeviceB.close();
-
-    claudeCodeSkill("pdf", skillMd("pdf", "Reads and fills in PDFs."));
-    claudeCodeSkill("changelog", skillMd("changelog", "Writes a short changelog."));
-    const [listed] = await ask("what skills do we have, and who uses the travel skill?", [{ action: "list" }]);
-    expect(listed!.text).toContain("- travel (on for Courier): Does travel.");
-    expect(listed!.text).toContain("- pdf (on for Lead; newer in Claude Code)");
-
-    await ask("update my skills", [{ action: "update" }]);
-    const afterUpdate: AppSkillWire[] = (await api(deviceA, "GET", "/api/app-skills?updates=now")).skills;
-    expect(afterUpdate.map((skill) => [skill.name, skill.description, skill.update])).toEqual([
-      ["changelog", "Writes a short changelog.", undefined], ["packing", "Packs a bag.", undefined], ["pdf", "Reads and fills in PDFs.", undefined], ["travel", "Does travel.", undefined]]);
-
-    await ask("change my travel skill so it also checks prices", [{ tool: "skill_manage", action: "update", skill_name: "travel", skill_md: skillMd("travel", "Plans trips and checks prices."), source: "conversation" }]);
-    await expect.poll(async () => (await list(deviceB)).find((skill) => skill.name === "travel")?.description, POLL).toBe("Plans trips and checks prices.");
-    await undoLast();
-    await expect.poll(async () => (await list(deviceB)).find((skill) => skill.name === "travel")?.description, POLL).toBe("Does travel.");
+    const [listed] = await ask("which skills does Courier have?", [{ action: "list", bots: ["Courier"] }]);
+    expect(listed!.text).toContain("- travel (on): Does travel.");
 
     await ask("give Nova and Courier the packing skill", [{ action: "enable", skills: ["packing"], bots: ["Nova", "Courier"] }]);
-    expect(await switches()).toEqual({ Lead: ["packing", "pdf"], Nova: ["packing"], Courier: ["changelog", "packing", "travel"] });
-    await ask("turn it off for Courier", [{ action: "disable", skills: ["packing"], bots: ["Courier"] }]);
-    expect((await switches()).Courier).toEqual(["changelog", "travel"]);
-    await ask("everyone should have the travel skill", [{ action: "enable", skills: ["travel"], bots: ["everyone"] }]);
-    expect(await switches()).toEqual({ Lead: ["packing", "pdf", "travel"], Nova: ["packing", "travel"], Courier: ["changelog", "travel"] });
+    expect(await switches()).toEqual({ Lead: ["packing"], Nova: ["packing"], Courier: ["packing", "travel"] });
 
-    const [asks] = await ask("remove the changelog skill", [{ action: "remove", skills: ["changelog"] }]);
-    expect(asks).toMatchObject({ error: true, text: expect.stringContaining("changelog is also on for Courier") });
-    expect(await names(deviceA)).toContain("changelog");
-    await ask("yes, remove it for them too", [{ action: "remove", skills: ["changelog"] }]);
-    for (const server of [deviceA, deviceB]) await expect.poll(() => names(server), POLL).toEqual(["packing", "pdf", "travel"]);
-    expect((await switches()).Courier).toEqual(["travel"]);
+    await ask("change your packing skill so it also checks the weather", [{ tool: "skill_manage", action: "update", skill_name: "packing", skill_md: skillMd("packing", "Packs for the weather."), source: "conversation" }]);
+    const packing = async () => [(await own(deviceA, lead))[0]!.description, (await own(deviceB, courier))[0]!.description];
+    expect(await packing(), "each has its own").toEqual(["Packs for the weather.", "Packs a bag."]);
     await undoLast();
-    for (const server of [deviceA, deviceB]) await expect.poll(async () => (await list(server)).filter((skill) => !skill.waiting).map((skill) => skill.name), POLL).toEqual(["changelog", "packing", "pdf", "travel"]);
-    expect((await switches()).Courier).toEqual(["changelog", "travel"]);
-    expect((await cards()).map((card) => card.skillsChange?.did ?? card.skillRequest?.action)).toEqual(["import", "import", "add", "update", "update", "enable", "disable", "enable", "remove"]);
+    expect(await packing()).toEqual(["Packs a bag.", "Packs a bag."]);
+
+    await ask("turn it off for Courier", [{ action: "disable", skills: ["packing"], bots: ["Courier"] }]);
+    expect((await switches()).Courier).toEqual(["travel"]);
+    await ask("remove Courier's travel skill", [{ action: "remove", skills: ["travel"], bots: ["Courier"] }]);
+    expect((await own(deviceB, courier)).map((skill) => skill.name)).toEqual(["packing"]);
+    await undoLast();
+    expect((await switches()).Courier).toEqual(["travel"]);
+    expect((await cards()).map((card) => card.skillsChange?.did ?? card.skillRequest?.action)).toEqual(["add", "add", "enable", "update", "disable", "remove"]);
   }, 240_000);
 
   it("with that Device off, names it and says nothing was changed", async () => {

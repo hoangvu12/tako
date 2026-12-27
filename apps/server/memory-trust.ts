@@ -52,25 +52,24 @@ const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|nc
 type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
 const TOOL_NAMES_IN_SCRIPT = /EMAIL_[A-Z_]+|(?:gmail|googlecalendar)\.[a-z_]+|[a-z]+(?:_[a-z]+)+/g;
-const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 
-function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {
+function readsOutside(tool: NonNullable<PathMessage["tool"]>): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
   if (!name || OWN_TOOL.test(name)) return false;
   if (name === TAKO_SCRIPT_TOOL) {
     const script = typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "");
-    return previewIsPartial(script) || (script.match(TOOL_NAMES_IN_SCRIPT) ?? []).some((called) => readsOutside({ name: called, input: script }, pullsAreOwn));
+    return previewIsPartial(script) || (script.match(TOOL_NAMES_IN_SCRIPT) ?? []).some((called) => readsOutside({ name: called, input: script }));
   }
   if (OUTSIDE_TOOL.test(name)) return true;
   const command = `${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`;
-  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(PULL_FROM_OWN_REMOTE, "") : command);
+  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(command);
 }
 
 /** What the current turn has read since the person's last message (`whole`: anywhere in the conversation): outside
  * content taints what it may remember. */
-export function readOutsideContent(path: readonly PathMessage[], opts: { whole?: boolean; pullsAreOwn?: boolean } = {}): boolean {
+export function readOutsideContent(path: readonly PathMessage[], opts: { whole?: boolean } = {}): boolean {
   const asked = opts.whole ? -1 : path.findLastIndex((message) => message.role === "user" && message.kind === "text");
-  return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool, opts.pullsAreOwn === true));
+  return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool));
 }
 
 export type PersonLine = PathMessage & {

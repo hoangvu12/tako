@@ -136,7 +136,8 @@ it("carries a bot with something in every field of its record, its chats and its
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
     compactIdle: false, setupRequest: { at: AT },
   };
-  const { skills: [digging] } = await ok(laptopC, "POST", "app-skills", { text: "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n" });
+  const digging = "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n";
+  await ok(laptopC, "POST", `bots/${bot.id}/skill-template`, { text: digging });
   const record: EveryBotField = {
     name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
@@ -145,7 +146,7 @@ it("carries a bot with something in every field of its record, its chats and its
     xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
-    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, skillsOn: [digging.id], skillsOff: ["garden-rules"], threadsUse: "bot",
+    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, engineSkills: false, skillsOff: ["garden-rules"], threadsUse: "bot",
     projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
   };
   const chats: TaskRecord[] = [
@@ -176,6 +177,8 @@ it("carries a bot with something in every field of its record, its chats and its
   expect(readFileSync(join(desktopF.dataDir, "attachments", basename(picture))).equals(PNG)).toBe(true);
   expect(readFileSync(join(desktopF.dataDir, "attachments", basename(file)), "utf8")).toBe("beds");
   expect(await botOn(laptopC, bot.id)).toBeUndefined();
+  expect((await ok(desktopF, "GET", `bots/${bot.id}/skills`)).skills).toMatchObject([{ name: "digging", enabled: true }]);
+  expect((await ok(desktopF, "GET", `bots/${bot.id}/skills/digging`)).text).toBe(digging);
 
   await moved(bot.id, desktopF, laptopC);
   await expect.poll(() => whole(laptopC, bot.id), { timeout: 5_000 }).toEqual(before);

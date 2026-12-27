@@ -5,7 +5,7 @@ import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { callTool, toolCallContextFromEnv } from "./drivers/agents-call.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
-it("keeps a skill a bot writes for that bot until another is given it, and one a turn was told about readable as it was after an update", async () => {
+it("keeps a skill a bot writes for that bot, and one a turn was told about readable as it was after an update", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
   const { url } = fixture.info;
   const api = async (method: string, path: string, body?: unknown) => {
@@ -41,19 +41,18 @@ it("keeps a skill a bot writes for that bot until another is given it, and one a
     expect(written.isError, written.text).not.toBe(true);
     await stop(author);
     expect(await listed(author)).toMatchObject({ enabled: true });
-    expect(await listed(mate)).toMatchObject({ enabled: false });
+    expect(await listed(mate)).toBeUndefined();
     const without = await start(mate);
     expect(linkedPath(without.dump)).toBeUndefined();
     await stop(mate);
 
-    await api("PATCH", `/api/bots/${mate.id}/skills/invoice-review`, { enabled: true });
-    const reader = await start(mate);
+    const reader = await start(author);
     const path = linkedPath(reader.dump)!;
     expect(readFileSync(path, "utf8")).toContain("Version one.");
     const updated = await callTool("skill_manage", { action: "update", skill_name: "invoice-review", source: "conversation", skill_md: skill("Version two.") }, reader.context);
     expect(updated.isError, updated.text).not.toBe(true);
     expect(readFileSync(path, "utf8")).toContain("Version one.");
-    await stop(mate);
+    await stop(author);
 
     const next = await start(author);
     expect(readFileSync(linkedPath(next.dump)!, "utf8")).toContain("Version two.");

@@ -5,18 +5,17 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
 import { skillExport } from "../skill-export.ts";
-import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
+import { botsWithSkills, giveSkill, skillMd } from "../testing/app-skills.ts";
 import { noteTypedSend } from "../typed-sends.ts";
 import { TASK_WORKSPACES_DIR } from "../workspace.ts";
 import { skillFolder } from "./files.ts";
-import { appSkill, appSkills, removeAppSkill } from "./list.ts";
+import { ownSkill } from "./own-skills.ts";
 
 const TEMP_HOME = join(DATA_DIR, "..");
 const SHARED = join(TASK_WORKSPACES_DIR, ".claude", "skills");
 const PROJECTS = join(TEMP_HOME, "projects");
 const PI_AGENT = join(TEMP_HOME, ".pi", "agent");
 afterEach(() => {
-  for (const skill of appSkills()) removeAppSkill(skill.id);
   for (const dir of [TASK_WORKSPACES_DIR, join(TEMP_HOME, ".claude"), PROJECTS, join(TEMP_HOME, ".pi"), join(TEMP_HOME, ".agents"), join(TEMP_HOME, ".codex")]) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -30,13 +29,12 @@ function hostFor(driverKind: string, { cwd, environment, on = [] }: { cwd?: stri
   const { store, skills: host, newBot } = botsWithSkills({ instanceOf: (instanceId) => ({ instanceId, driverKind }), engineConfig: () => ({ environment }) });
   return { store, host, bot: newBot(cwd ? { cwd } : {}, on) };
 }
-const fileInApp = (name: string) => join(skillFolder(appSkill(name)!), "SKILL.md");
+const fileOfOwn = (bot: { id: string }, name: string) => join(skillFolder(ownSkill(bot.id, name)!), "SKILL.md");
 
-const listed = (skills: Array<{ name: string; project?: true }>) => skills.map((skill) => `${skill.name}:${skill.project ? "project" : "app"}`);
+const listed = (skills: Array<{ name: string; project?: true }>) => skills.map((skill) => `${skill.name}:${skill.project ? "project" : "own"}`);
 
 describe("skills an engine loads from the project it works in", () => {
   it("reach a Claude bot's / menu, its Skills page and /name from the folders above its task folder", () => {
-    skillInApp("mine");
     const { host, bot } = hostFor("claudeAgent", { on: ["mine"] });
     const shared = plant(SHARED, "growth-data-expert");
     const own = plant(join(TASK_WORKSPACES_DIR, bot.id, ".claude", "skills"), "bot-notes");
@@ -49,19 +47,18 @@ describe("skills an engine loads from the project it works in", () => {
       writeFileSync(join(SHARED, name, "SKILL.md"), `---\ndescription: Only for the model.\nuser-invocable: ${value}\n---\n\nSteps.\n`);
     }
 
-    expect(listed(host.listBotSkills(bot))).toEqual(["mine:app", "bot-notes:project", "growth-data-expert:project", "no-frontmatter:project"]);
+    expect(listed(host.listBotSkills(bot))).toEqual(["mine:own", "bot-notes:project", "growth-data-expert:project", "no-frontmatter:project"]);
     expect(host.listBotSkills(bot).find((skill) => skill.name === "no-frontmatter")?.description).toBe("Just do the thing.");
     expect(host.listBotSkills(bot).find((skill) => skill.name === "bot-notes")).toMatchObject({ enabled: true, editable: false });
     expect(host.readBotSkillFile(bot, "growth-data-expert")).toBe(skillMd("growth-data-expert"));
     expect(host.expandSkillCommand(bot, "main", "/growth-data-expert find churn", undefined, [], true)).toContain(`Read ${JSON.stringify(shared)}`);
     expect(host.expandSkillCommand(bot, "main", "/bot-notes", undefined, [], true)).toContain(`Read ${JSON.stringify(own)}`);
-    expect(host.expandSkillCommand(bot, "main", "/mine go", undefined, [], true)).toContain(`Read ${JSON.stringify(fileInApp("mine"))}`);
+    expect(host.expandSkillCommand(bot, "main", "/mine go", undefined, [], true)).toContain(`Read ${JSON.stringify(fileOfOwn(bot, "mine"))}`);
   });
 
   it("run mid-message from what a person typed, alongside the bot's own, and stay off when switched off", () => {
-    skillInApp("mine");
-    skillInApp("mine-off");
     const { host, bot } = hostFor("claudeAgent", { on: ["mine"] });
+    giveSkill(bot, "mine-off", { off: true });
     const shared = plant(SHARED, "growth-data-expert");
     plant(SHARED, "mine-off");
     const typed = (text: string) => {
@@ -72,25 +69,24 @@ describe("skills an engine loads from the project it works in", () => {
     const both = typed("find churn with /growth-data-expert, then /mine");
     expect(both).toContain("ran 2 of your skills with /growth-data-expert, /mine");
     expect(both).toContain(`${JSON.stringify(shared)} for /growth-data-expert`);
-    expect(both).toContain(`${JSON.stringify(fileInApp("mine"))} for /mine`);
+    expect(both).toContain(`${JSON.stringify(fileOfOwn(bot, "mine"))} for /mine`);
     expect(both).toContain("Request: find churn with /growth-data-expert, then /mine");
     expect(typed("Skip it, /mine-off")).toBe("Skip it, /mine-off");
     expect(host.expandSkillCommand(bot, "main", "find churn with /growth-data-expert")).toBe("find churn with /growth-data-expert");
   });
 
-  it("stay out of a bot or team package, which carries only the app's skills the bot has on", () => {
-    skillInApp("mine");
+  it("stay out of a bot or team package, which carries only the bot's own skills", () => {
     const { host, bot } = hostFor("claudeAgent", { on: ["mine"] });
     plant(SHARED, "growth-data-expert");
-    expect(listed(host.listBotSkills(bot))).toEqual(["mine:app", "growth-data-expert:project"]);
+    expect(listed(host.listBotSkills(bot))).toEqual(["mine:own", "growth-data-expert:project"]);
     expect(skillExport(host).checkedExportSkillNames(["growth-data-expert"], [bot])).toMatchObject({ ok: false });
   });
 
-  it("never run under the name of a skill of the app that is off for the bot", () => {
-    skillInApp("mine");
+  it("never run under the name of a skill of the bot's own that is off", () => {
     const { host, bot } = hostFor("claudeAgent");
+    giveSkill(bot, "mine", { off: true });
     plant(SHARED, "mine");
-    expect(listed(host.everySkill(bot))).toEqual(["mine:app"]);
+    expect(listed(host.everySkill(bot))).toEqual(["mine:own"]);
     expect(host.expandSkillCommand(bot, "main", "/mine go", undefined, [], true)).toBe("/mine go");
   });
 
@@ -144,6 +140,38 @@ describe("skills an engine loads from the project it works in", () => {
         expect(listed(host.everySkill(bot)), `${engine} in ${cwd ?? "its own folder"}`).toEqual([]);
       }
     }
+  });
+
+  it("are joined by the person's own on Claude, Codex and Pi while the bot's switch is on, read afresh each time, and never on another AI", async () => {
+    const roots: Record<string, string> = { claudeAgent: join(TEMP_HOME, ".claude", "skills"), codex: join(TEMP_HOME, ".codex", "skills"), piAgent: join(PI_AGENT, "skills"), geminiAgent: join(TEMP_HOME, ".gemini", "skills") };
+    for (const [engine, root] of Object.entries(roots)) {
+      plant(root, "deploy");
+      const { store, host, bot } = hostFor(engine), names = () => host.engineSkills(store.bot(bot.id)!, bot.threadId).map((skill) => skill.name);
+      const run = () => host.expandSkillCommand(store.bot(bot.id)!, bot.threadId, "/deploy now", { instanceId: "one", driverKind: engine }, [], true);
+      if (engine === "geminiAgent") {
+        expect([names(), run()]).toEqual([[], "/deploy now"]);
+        continue;
+      }
+      expect(names(), engine).toEqual(["deploy"]);
+      expect(run(), engine).toContain(join("skills", "deploy", "SKILL.md"));
+      plant(root, "later");
+      expect(names(), engine).toEqual(["deploy", "later"]);
+      expect((await host.readSkillTool(bot, bot.threadId, { name: "later" })).text, engine).toContain("Steps for later.");
+      store.patchBot(bot.id, { engineSkills: false });
+      expect([names(), run()], engine).toEqual([[], "/deploy now"]);
+      expect((await host.readSkillTool(bot, bot.threadId, { name: "later" })).isError, engine).toBe(true);
+    }
+  });
+
+  it("reach a Pi bot from subfolders too, as Pi finds them", () => {
+    const root = join(PI_AGENT, "skills");
+    plant(join(root, "team"), "review");
+    plant(join(root, "team", "review"), "inside-a-skill");
+    plant(join(root, ".hidden"), "hidden");
+    plant(join(root, "node_modules"), "dependency");
+    symlinkSync(root, join(root, "team", "round-again"), "junction");
+    const { host, bot } = hostFor("piAgent");
+    expect(host.engineSkills(bot, bot.threadId).map((skill) => skill.name)).toEqual(["review"]);
   });
 
   it("reach a Codex bot outside a git repo only from the folder it works in", () => {

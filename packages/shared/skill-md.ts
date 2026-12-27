@@ -109,21 +109,6 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
 
 export const withSkillName = (skillMd: string, name: string): string => skillMd.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name:[ \t]*)[^\r\n]*/im, `$1${name}`);
 
-export const firstLineWithWords = (text: string): string | undefined => text.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find((line) => /[\p{L}\p{N}]/u.test(line));
-
-export function completeSkillMd(raw: string, nameWithoutOne: string): string | null {
-  if (!("error" in parseSkillMd(raw))) return raw;
-  const { fields, body } = readSkillFrontmatter(raw) ?? { fields: {} as Record<string, string>, body: raw };
-  const name = isSkillName(fields.name ?? "") ? fields.name! : nameWithoutOne, description = fields.description || firstLineWithWords(body);
-  if (!isSkillName(name) || !description) return null;
-  let replaced = false;
-  const others = (splitFrontmatter(raw)?.lines ?? []).filter((line) => {
-    if (/^\S/.test(line)) replaced = /^(?:name|description):/i.test(line);
-    return !replaced;
-  });
-  return ["---", `name: ${name}`, `description: ${yamlFrontmatterValue(description.slice(0, DESCRIPTION_MAX))}`, ...others, "---", "", body.trimStart()].join("\n");
-}
-
 function splitFrontmatter(raw: string): { lines: string[]; body: string } | null {
   const match = raw.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   return match && { lines: match[1]!.split(/\r?\n/), body: match[2] ?? "" };
@@ -161,7 +146,7 @@ export const SKILL_WARNINGS = {
   blob: "contains a long base64-looking blob: a common wrapper for hidden instructions or payloads",
   shell: "pipes a download straight into a shell (curl|sh); never enable without understanding why",
   invisible: "contains invisible Unicode characters (zero-width or bidi controls): text you cannot see",
-  changed: "Its files were changed outside the app, so no bot uses it. Import it again, or remove it.",
+  changed: "Its files were changed outside the app, so no bot uses it. Remove it and add it again.",
 } as const;
 
 /** Static red flags before a human review. Presence is a warning shown in

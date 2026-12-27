@@ -15,7 +15,7 @@ import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
 import { SelectPill } from "../ui/SelectPill";
-import { useSkillsOnLine } from "../skills/use-skills";
+import { useSkillsLine } from "../skills/use-skills";
 import { useMemoryCount } from "./use-memory-library";
 import { ALL_COMPUTERS, useComputerChoices } from "./use-computer-choices";
 
@@ -39,7 +39,7 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   more?: ReactNode;
 }) {
   const { state, dispatch } = useStore();
-  const skillsLine = useSkillsOnLine(bot, { on: "botPanel.skills.on", none: "botPanel.none" });
+  const skillsLine = useSkillsLine(bot, derived.engine?.driverKind);
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
   const computers = useComputerChoices(bot);

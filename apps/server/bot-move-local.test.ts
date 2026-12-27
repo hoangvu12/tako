@@ -82,13 +82,13 @@ describe("OpenClaw", () => {
     expect(setup).toContain("- Answered on: Telegram.");
     expect(setup).toContain("- Tools (MCP servers): linear, files.");
     expect(molty!.distill![1]!.indexOf("2026-03-02")).toBeLessThan(molty!.distill![1]!.indexOf("2026-03-01"));
-    expect(molty!.skills.map((skill) => skill.name)).toEqual(["groceries", "weather"]);
+    expect(molty!.skills.map((skill) => skill.name)).toEqual(["groceries"]);
     expect(molty!.routines.map((routine) => [routine.name, routine.cron, routine.timeZone, routine.paused])).toEqual([
       ["Heartbeat", "", "", true], ["Morning brief", "0 8 * * 1-5", "Europe/Lisbon", false], ["Wake", "*/5 * * * *", "", false],
     ]);
     expect(molty!.routines[1]!.details).toBe("sent to telegram");
     expect(scout).toMatchObject({ name: "Scout", instructions: "You are Scout. You research things and answer with sources." });
-    expect(scout!.skills.map((skill) => skill.name)).toEqual(["sources", "weather"]);
+    expect(scout!.skills.map((skill) => skill.name)).toEqual(["sources"]);
     expect(scout!.routines[0]).toMatchObject({ name: "News sweep", paused: true, schedule: { type: "interval", everyMinutes: 60, anchorAt: NOW } });
 
     for (const secret of secrets) expect(machine.opened).not.toContain(secret);

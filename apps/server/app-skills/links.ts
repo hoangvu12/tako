@@ -3,7 +3,6 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
-import { workspaceDir } from "../workspace.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
 
 const ENGINE_FOLDERS = [".claude/skills", ".agents/skills"];
@@ -65,5 +64,3 @@ export function linkTurnSkills(folder: string, skills: readonly LinkedSkill[]): 
     console.warn(`[skills] linking skills into the task folder failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
-
-export const unlinkOldSkills = (botId: string): void => linkSkills(workspaceDir(botId), []);

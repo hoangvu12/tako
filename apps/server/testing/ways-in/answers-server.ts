@@ -20,17 +20,10 @@ export const API_ANSWERS = answers(
   [person({ place: "bot-chatApps" }, "a token the person types"), [String.raw`PUT /api/bots/([\w-]{1,128})/messengers(?:/discord(?:/allowed(?:/([^/]{1,200}))?)?)?`]],
   [action("section.set-members"), ["ANY /api/sidebar-sections"]],
   [tool("manage_bot_skills"), each(String.raw`
-    DELETE /api/app-skills/([a-f0-9]{16})
-    GET /api/app-skills
-    GET /api/app-skills/([a-f0-9]{16})
-    GET /api/app-skills/import
-    PATCH /api/app-skills/([a-f0-9]{16})
-    POST /api/app-skills
-    POST /api/app-skills/([a-f0-9]{16})/update
-    POST /api/app-skills/import
     DELETE /api/bots/([\w-]+)/skills/([a-z0-9-]+)
     GET /api/bots/([\w-]+)/skills
     PATCH /api/bots/([\w-]+)/skills/([a-z0-9-]+)
+    POST /api/bots/([\w-]+)/skills
     POST /api/bots/([\w-]+)/skill-template`)],
   [tool("tell_me_about"), ["POST /api/check-in/tell-me"]],
   [tool("read_skill"), [String.raw`GET /api/bots/([\w-]+)/skills/([a-z0-9-]+)`]],

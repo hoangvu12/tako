@@ -1,210 +1,95 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { cn } from "@/lib/cn";
-import { apiOf } from "@/lib/device-api";
-import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
-import { usePhoneLayout } from "@/lib/use-media-query";
-import { useStore, type api, type Bot } from "@/state/store";
-import { projectSwitchedOn, switchIsOn, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
-import { Card, NavRow, NoteRow, OpenRow, pillCls, SwitchRow, useSubPage } from "../ListRows";
-import { OfflineText } from "../OfflineDevice";
-import { EmptyNote } from "../ui/TakoPicture";
-import { rowPrimaryCls } from "../ui/GrokDialog";
-import { SearchField } from "../ui/SearchField";
-import { SelectPill } from "../ui/SelectPill";
-import { SteadyLabel } from "../ui/SteadyLabel";
-import { AddSkillLink, ImportSkills } from "./ImportSkills";
-import { BotFace, Description, LoadFailed, matchesSearch, NoMatches, SaveFailed, SkillHint } from "./parts";
-import { ReadSkill, SkillPage } from "./SkillPage";
-import { skillAppName, switchesLocked, switchKey, switchLocked, useKeptPlaces, useSkillList, useSkillSaves, useSkillsRead, type Place, type SkillSaves } from "./use-skills";
+import { useDeviceApi } from "@/lib/other-device";
+import { friendlyError } from "@/lib/plain-error";
+import type { Bot } from "@/state/store";
+import { ENGINES_WITH_SKILL_SWITCH, usesEngineSkills } from "../../../../../packages/shared/app-skills";
+import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
+import { Card, FormDialog, FormField, NavRow, NoteRow, OpenRow, SwitchRow, useSubPage } from "../ListRows";
+import { textFieldCls } from "../ui/GrokDialog";
+import { Toggle } from "../ui/Toggle";
+import { Description, LoadFailed, SaveFailed, SkillHint } from "./parts";
+import { SkillPage } from "./SkillPage";
+import { useBotSkills, useSkillSaves, type BotSkill, type SkillSaves } from "./use-skills";
 
-const ALL = "all";
-const FACES = { computer: { most: 4, whenMore: 4 }, phone: { most: 3, whenMore: 2 } };
+export function SkillsPane({ bot, derived }: { bot: Bot; derived: ReturnType<typeof useBotSettingsDerived> }) {
+  const { at } = useSubPage();
+  const { value, failed, reload } = useBotSkills(bot);
+  const saves = useSkillSaves(bot, reload, at);
+  const [adding, setAdding] = useState(false);
+  const driverKind = derived.engine?.driverKind;
 
-interface ProjectSkill { name: string; description: string; project?: true }
-
-export interface SkillsView {
-  skills: readonly AppSkillWire[];
-  bots: readonly Bot[];
-  request: typeof api;
-  deviceId?: string;
-  saves: SkillSaves;
+  if (at) {
+    const skill = value?.skills.find((one) => !one.project && one.name === at);
+    return skill ? <SkillPage key={at} bot={bot} skill={skill} saves={saves} /> : value && <Card><NoteRow>{t("appSkills.notThere")}</NoteRow></Card>;
+  }
+  const own = value?.skills.filter((skill) => !skill.project) ?? [], project = value?.skills.filter((skill) => skill.project) ?? [];
+  return (
+    <>
+      {driverKind && ENGINES_WITH_SKILL_SWITCH.includes(driverKind) && (
+        <Card>
+          <SwitchRow data-panel-row="engine-skills" title={t("appSkills.engine.title")} hint={t("appSkills.engine.hint", { app: derived.engine!.displayName })}
+            checked={usesEngineSkills(bot, driverKind)} onChange={() => derived.patch({ engineSkills: !usesEngineSkills(bot, driverKind) })} />
+        </Card>
+      )}
+      <Card label={t("appSkills.own")}>
+        {!value && failed && <LoadFailed reload={reload} />}
+        {value && !own.length && <NoteRow>{t("appSkills.own.none")}</NoteRow>}
+        {own.map((skill) => <OwnSkillRow key={skill.name} skill={skill} saves={saves} />)}
+        {value && <NavRow drill={false} title={t("appSkills.link.row")} onClick={() => setAdding(true)} />}
+      </Card>
+      {project.length > 0 && (
+        <Card label={t("appSkills.fromProject")}>
+          {project.map((skill) => [
+            <SwitchRow key={skill.name} data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<Description of={skill} />} checked={skill.enabled} disabled={saves.busy(skill.name)}
+              onChange={() => void saves.patch(skill.name, { enabled: !skill.enabled })} />,
+            <SaveFailed key={`${skill.name} failed`} saves={saves} of={skill.name} />,
+          ])}
+        </Card>
+      )}
+      <AnimatePresence>{adding && <AddSkillLink key="link" bot={bot} onClose={() => { setAdding(false); void reload(); }} />}</AnimatePresence>
+    </>
+  );
 }
 
-export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; onPickBot: (botId: string | undefined) => void }) {
-  const { at, open } = useSubPage();
-  const { state } = useStore();
-  const [query, setQuery] = useState("");
+function OwnSkillRow({ skill, saves }: { skill: BotSkill; saves: SkillSaves }) {
+  const { open } = useSubPage();
+  return (
+    <>
+      <OpenRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<SkillHint of={skill} />} onOpen={() => open(skill.name, skill.name)}>
+        <Toggle checked={skill.enabled} disabled={saves.busy(skill.name) || skill.waiting === "read"} aria-label={t("appSkills.useNamed", { name: skill.name })} onClick={() => void saves.patch(skill.name, { enabled: !skill.enabled })} />
+      </OpenRow>
+      <SaveFailed saves={saves} of={skill.name} />
+    </>
+  );
+}
+
+function AddSkillLink({ bot, onClose }: { bot: Bot; onClose: () => void }) {
+  const api = useDeviceApi();
+  const [source, setSource] = useState("");
   const [adding, setAdding] = useState(false);
-  const everyone = state.bots.filter((bot) => !bot.hidden && !bot.movedTo);
-  const bot = everyone.find((one) => one.id === botId);
-  const here = useSkillList();
-  const deviceId = here.value && !here.value.shared ? bot?.device?.id : undefined;
-  const there = useSkillList(deviceId, Boolean(deviceId));
-  const list = deviceId ? there : here;
-  const ofBot = useSkillsRead<{ skills: ProjectSkill[] }>(bot && `/api/bots/${bot.id}/skills`);
-  const found = useSkillsRead<{ skills: ImportableSkill[] }>("/api/app-skills/import", { deviceId });
-  const request = apiOf(deviceId ?? "");
-  const saves = useSkillSaves(request, list.reload, at);
+  const [error, setError] = useState<string | null>(null);
 
-  const project = ofBot.value?.skills.filter((skill) => skill.project) ?? [];
-  const projectKnown = !bot || ofBot.value || ofBot.failed;
-  const places = useKeptPlaces(bot?.id ?? ALL, [...list.value?.skills ?? []].sort((a, b) => urgency(a) - urgency(b))
-    .map((skill) => ({ id: skill.id, on: Boolean(bot && switchIsOn(bot, skill)), needsButton: Boolean(skill.update) || skill.waiting === "read" })));
-
-  if (!here.value) return here.failed && <Card><LoadFailed reload={here.reload} /></Card>;
-  const { skills, shared } = list.value ?? { skills: [], shared: here.value.shared };
-  const view: SkillsView = { skills, bots: everyone.filter((one) => shared || one.device?.id === deviceId), request, deviceId, saves };
-  if (at === "import") return <ImportSkills found={found} request={request} />;
-  const [page, id] = at?.split(":") ?? [], skill = skills.find((one) => one.id === id);
-  if (page && !skill) return <Card><NoteRow>{t("appSkills.gone")}</NoteRow></Card>;
-  if (page === "read") return <ReadSkill skill={skill!} view={view} />;
-  if (page === "skill") return <SkillPage skill={skill!} view={view} />;
-
-  const goImport = () => open("import", t("appSkills.import.title"));
-  const apps = [...new Set(found.value?.skills.map((one) => skillAppName(one.app)))];
-  const link = <AnimatePresence>{adding && <AddSkillLink key="link" request={request} onClose={() => setAdding(false)} />}</AnimatePresence>;
-  if (!deviceId && !skills.length && !project.length) {
-    return list.value && projectKnown && (found.value || found.failed) && (
-      <Card>
-        <EmptyNote tako={{ look: "book" }} title={t("appSkills.none.title")} className="py-6" action={<>
-          {apps.length > 0 && <button type="button" className={rowPrimaryCls} onClick={goImport}>{t("appSkills.import.row")}</button>}
-          <button type="button" className={apps.length ? pillCls : rowPrimaryCls} onClick={() => setAdding(true)}>{t("appSkills.link.row")}</button>
-        </>}>{t(apps.length ? "appSkills.none.import" : "appSkills.none.link")}</EmptyNote>
-        {link}
-      </Card>
-    );
+  async function save() {
+    setAdding(true);
+    try {
+      const { errors } = await api<{ errors: string[] }>(`/api/bots/${bot.id}/skills`, { method: "POST", body: JSON.stringify({ source: source.trim() }) });
+      if (!errors.length) return onClose();
+      setError(errors.join(" "));
+    } catch (cause) {
+      setError(friendlyError(cause, t("appSkills.link.failed")));
+    }
+    setAdding(false);
   }
 
-  const matches = matchesSearch(query);
-  const rows = places.flatMap((place): Row[] => { const skill = skills.find((one) => one.id === place.id); return skill && matches(skill) ? [{ ...place, skill }] : []; });
-  const projectRows = project.filter(matches);
-  const anyRows = rows.length > 0 || projectRows.length > 0;
   return (
-    <>
-      <Card>
-        <NavRow title={t("appSkills.import.row")} value={apps.length > 0 && <span className="touch:hidden">{apps.join(", ")}</span>} onClick={goImport} />
-        <NavRow title={t("appSkills.link.row")} onClick={() => setAdding(true)} />
-        {link}
-      </Card>
-      <Card footnote={anyRows && (bot ? t("appSkills.onlyFor", { name: bot.name }) : t("appSkills.madeByBots"))}>
-        <div className="flex items-center gap-2 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
-          <SearchField value={query} onChange={setQuery} label={t("appSkills.search")} className="flex-1" />
-          <SelectPill className="h-8! max-sm:h-10!" aria-label={t("appSkills.whose")} value={bot?.id ?? ALL} onChange={(picked) => onPickBot(picked === ALL ? undefined : picked)}
-            options={[{ value: ALL, label: t("appSkills.allBots") }, ...everyone.map((one) => ({ value: one.id, label: one.name }))]} />
-        </div>
-        {!list.value ? list.failed && <LoadFailed reload={list.reload} />
-          : !anyRows ? projectKnown && (query ? <NoMatches query={query} onClear={() => setQuery("")} /> : <NoteRow>{t("appSkills.none.title")}</NoteRow>)
-          : bot ? <OneBot bot={bot} rows={rows} project={projectRows} saves={saves} />
-          : rows.map(({ id, skill, button }) => <SkillRow key={id} skill={skill} button={button} view={view} />)}
-      </Card>
-    </>
-  );
-}
-
-interface Row extends Place { skill: AppSkillWire }
-
-const urgency = (skill: AppSkillWire) => (skill.update ? 0 : skill.waiting === "read" ? 1 : 2);
-
-function SkillName({ name, button }: { name: string; button: Place["button"] }) {
-  const text = useRef<HTMLSpanElement>(null), linesBefore = useRef<number>(undefined);
-  const lines = button === "came later" ? linesBefore.current : undefined;
-  useLayoutEffect(() => { if (button !== "came later") linesBefore.current = text.current!.getClientRects().length; });
-  return <span ref={text} className={cn("[overflow-wrap:anywhere]", lines && "line-clamp-1")} style={lines ? { WebkitLineClamp: lines, minHeight: `${lines}lh` } : undefined}>{name}</span>;
-}
-
-function SkillRow({ skill, button, view }: Pick<Row, "skill" | "button"> & { view: SkillsView }) {
-  const { open } = useSubPage();
-  const buttonInstead = button === "came later" && Boolean(skill.update || skill.waiting === "read" || view.saves.done(skill));
-  return (
-    <>
-      <OpenRow data-panel-row={`skill:${skill.name}`} title={<SkillName name={skill.name} button={button} />} hint={<SkillHint of={skill} />} value={!buttonInstead && <UsedBy skill={skill} bots={view.bots} />} onOpen={() => open(`skill:${skill.id}`, skill.name)}>
-        {(button === "own place" || buttonInstead) && <SkillAction skill={skill} saves={view.saves} />}
-      </OpenRow>
-      <SaveFailed saves={view.saves} of={skill.id} />
-    </>
-  );
-}
-
-function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }): ReactNode {
-  const { most, whenMore } = FACES[usePhoneLayout() ? "phone" : "computer"];
-  if (skill.everyBot) return t("appSkills.everyBot");
-  const users = bots.filter((bot) => switchIsOn(bot, skill));
-  if (!users.length) return t("appSkills.off");
-  const names = listOf(users.map((bot) => bot.name));
-  const shown = users.length > most ? whenMore : users.length;
-  return (
-    <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1">
-      {users.slice(0, shown).map((bot) => <BotFace key={bot.id} bot={bot} size={20} />)}
-      {users.length > shown && <span className="ms-0.5 tabular-nums">+{users.length - shown}</span>}
-    </span>
-  );
-}
-
-const ACTION_WORDS = { update: "appSkills.update", updated: "appSkills.updated", review: "appSkills.review", reviewed: "appSkills.reviewed" } as const;
-const ActionWord = ({ shown }: { shown: keyof typeof ACTION_WORDS | undefined }) => <SteadyLabel words={Object.values(ACTION_WORDS).map((key) => t(key))}>{shown && t(ACTION_WORDS[shown])}</SteadyLabel>;
-
-function SkillAction({ skill, saves }: { skill: AppSkillWire; saves: SkillSaves }) {
-  const { open } = useSubPage();
-  const { name } = skill;
-  if (skill.waiting !== "read") return <UpdateButton skill={skill} saves={saves} />;
-  return <button type="button" aria-label={t("appSkills.reviewNamed", { name })} className={pillCls} onClick={() => open(`read:${skill.id}`, name)}><ActionWord shown="review" /></button>;
-}
-
-export function UpdateButton({ skill, saves }: { skill: AppSkillWire; saves: SkillSaves }) {
-  if (!skill.update) return <span role="status" className={cn(pillCls, "cursor-default bg-transparent text-ink-secondary")}><ActionWord shown={saves.done(skill)} /></span>;
-  const busy = saves.busy(skill.id);
-  return <button type="button" aria-label={t("appSkills.updateNamed", { name: skill.name })} aria-busy={busy || undefined} disabled={busy} className={pillCls} onClick={() => void saves.update(skill)}><ActionWord shown="update" /></button>;
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className="contents">
-      <p id={id} className="flex items-center px-[var(--row-x,8px)] pt-3 pb-1 text-[13px] leading-[18px] text-ink-secondary">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-function OneBot({ bot, rows, project, saves }: { bot: Bot; rows: readonly Row[]; project: readonly ProjectSkill[]; saves: SkillSaves }) {
-  const drawn = (group: readonly Row[]) => group.map(({ id, skill, button }) => <SkillSwitch key={id} bot={bot} skill={skill} button={button} saves={saves} />);
-  const on = rows.filter((row) => row.on), off = rows.filter((row) => !row.on);
-  return (
-    <>
-      {bot.deviceOffline && <div><OfflineText name={bot.name} device={bot.device?.name ?? ""} /></div>}
-      {drawn(on)}
-      {off.length > 0 && <Group label={t("appSkills.off")}>{drawn(off)}</Group>}
-      {project.length > 0 && (
-        <Group label={t("appSkills.fromProject")}>
-          {project.map((skill) => <ProjectSkillSwitch key={skill.name} bot={bot} skill={skill} saves={saves} />)}
-        </Group>
-      )}
-    </>
-  );
-}
-
-function SkillSwitch({ bot, skill, button, saves }: Pick<Row, "skill" | "button"> & { bot: Bot; saves: SkillSaves }) {
-  const on = switchIsOn(bot, skill), key = switchKey(bot, skill.id);
-  return (
-    <>
-      <SwitchRow data-panel-row={`skill:${skill.name}`} title={<SkillName name={skill.name} button={button} />} label={skill.name} hint={<SkillHint of={skill} />} checked={on} disabled={switchLocked(bot, skill) || saves.busy(key)}
-        onChange={() => void saves.setForBot(bot, skill, !on)} extra={button && <SkillAction skill={skill} saves={saves} />} />
-      <SaveFailed saves={saves} of={skill.id} />
-      <SaveFailed saves={saves} of={key} />
-    </>
-  );
-}
-
-function ProjectSkillSwitch({ bot, skill, saves }: { bot: Bot; skill: ProjectSkill; saves: SkillSaves }) {
-  const on = projectSwitchedOn(bot, skill.name), key = switchKey(bot, skill.name);
-  return (
-    <>
-      <SwitchRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<Description of={skill} />} checked={on} disabled={switchesLocked(bot) || saves.busy(key)}
-        onChange={() => void saves.setProjectSkill(bot, skill.name, !on)} />
-      <SaveFailed saves={saves} of={key} />
-    </>
+    <FormDialog data-panel-modal="skill-link" title={t("appSkills.link.title")} saveLabel={adding ? t("appSkills.link.adding") : t("common.add")} canSave={Boolean(source.trim())} busy={adding}
+      error={error} onSave={save} onClose={onClose}>
+      <FormField label={t("appSkills.link.label")}>
+        <input data-autofocus value={source} placeholder={t("appSkills.link.placeholder")} onChange={(event) => { setSource(event.target.value); setError(null); }} className={textFieldCls} />
+      </FormField>
+    </FormDialog>
   );
 }

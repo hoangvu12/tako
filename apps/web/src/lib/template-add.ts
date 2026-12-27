@@ -5,7 +5,6 @@ export interface AddedTemplate {
   bots: Bot[];
   routines?: Routine[];
   connections?: unknown[];
-  renamedSkills?: Record<string, string>;
   presets?: unknown[];
   first?: Bot;
   alreadyAdded?: boolean;
@@ -16,11 +15,11 @@ export interface TemplateOpening {
   startingSkill?: string;
 }
 
-async function openChat(botId: string, renamed: Record<string, string> = {}, opening?: TemplateOpening): Promise<void> {
+async function openChat(botId: string, opening?: TemplateOpening): Promise<void> {
   for (const skill of opening?.skills ?? []) {
-    await api(`/api/bots/${botId}/skills/${encodeURIComponent(renamed[skill] ?? skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
+    await api(`/api/bots/${botId}/skills/${encodeURIComponent(skill)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
   }
-  const starting = opening?.startingSkill, skill = starting && (renamed[starting] ?? starting);
+  const skill = opening?.startingSkill;
   await api(`/api/bots/${botId}/intro`, { method: "POST", body: JSON.stringify({ origin: "import", ...(skill ? { skill } : {}) }) }).catch(() => {});
 }
 
@@ -33,7 +32,7 @@ export async function addTemplate(manifest: unknown, dispatch: (action: Action) 
   const first = response.bots.find((bot) => !bot.hidden);
   if (first) {
     dispatch({ type: "select", id: first.id });
-    void openChat(first.id, response.renamedSkills, opening);
+    void openChat(first.id, opening);
   }
   return { ...response, ...(first ? { first } : {}) };
 }

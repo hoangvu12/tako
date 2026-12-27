@@ -1002,7 +1002,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
-      const ownSetupFolder = userSetupDir && turn.ownEngineSetup ? claudeOwnSetupFolder(userSetupDir, DATA_DIR) : undefined;
+      const ownSetupFolder = userSetupDir && (turn.ownEngineSetup || turn.engineSkills) ? claudeOwnSetupFolder(userSetupDir, DATA_DIR, turn.ownEngineSetup ? "claude-own-setup" : "claude-own-skills") : undefined;
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
         const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, extraReadOnly: ownSetupFolder ? [ownSetupFolder] : [] });

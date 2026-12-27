@@ -5,13 +5,12 @@ import { agentsServerEnv } from "../agents-turn.ts";
 import { availableTools } from "../drivers/agents-catalog.ts";
 import { catalogProfileFromEnv } from "../drivers/agents-catalog-profile.ts";
 import { loadBundledSkills } from "../skill-library.ts";
-import { botsWithSkills, skillInApp } from "../testing/app-skills.ts";
+import { botsWithSkills, giveSkill } from "../testing/app-skills.ts";
 
 const API = { instanceId: "api", driverKind: "openai-compat" };
 
 describe("skills for engines with no file tools", () => {
   it("lists skills without paths and tells the bot to load them with read_skill", () => {
-    skillInApp("weekly-report");
     const { skills, newBot } = botsWithSkills();
     const bot = newBot({}, ["weekly-report"]);
     const index = skills.skillsIndex(bot, undefined, API);
@@ -22,10 +21,10 @@ describe("skills for engines with no file tools", () => {
   });
 
   it("read_skill returns a skill and its files, one file on request, a skill that is off as off, and nothing it may not read", async () => {
-    skillInApp("sales-report", { files: { "references/format.md": "Use a table." } });
-    skillInApp("off-skill");
     const { skills: reading, newBot } = botsWithSkills();
-    const bot = newBot({}, ["sales-report"]);
+    const bot = newBot();
+    giveSkill(bot, "sales-report", { files: { "references/format.md": "Use a table." } });
+    giveSkill(bot, "off-skill", { off: true });
     const full = await reading.readSkillTool(bot, bot.threadId, { name: "sales-report" });
     expect(full.text).toContain("Steps for sales-report.");
     expect(full.text).toContain("Other files in this skill (read one with read_skill and file): references/format.md");

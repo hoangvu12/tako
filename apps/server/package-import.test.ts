@@ -17,7 +17,7 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
   const { createAppSkillsHost } = await import("./host/app-skills.ts");
-  const list = await import("./app-skills/list.ts");
+  const own = await import("./app-skills/own-skills.ts");
   const workspace = await import("./workspace.ts");
   const { saveImage } = await import("./attachments.ts");
   const { botAvatarUrlFromStoredPath } = await import("../../packages/shared/bot-avatar.ts");
@@ -31,7 +31,7 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     createTask: () => null,
     startTurn: async () => {},
   });
-  const skills = createAppSkillsHost({ device: "laptop", store });
+  const skills = createAppSkillsHost({ store, engineSkillsIn: () => false });
   const mcp = { servers: { ...options.servers } as Record<string, unknown> };
   const events: string[] = [];
   const deps = {
@@ -47,10 +47,10 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     broadcast: (event: { kind: string }) => { events.push(event.kind); },
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
-  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), skills: list.appSkills().map((skill) => skill.name),
+  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), skills: store.bots.flatMap((bot) => own.ownSkills(bot.id).map((skill) => skill.name)),
     routines: routines.listRoutines().map((routine) => routine.id), sections: store.sections, servers: mcp.servers });
   const skillsOf = (id: string) => skills.listBotSkills(store.bot(id)!);
-  return { store, routines, list, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
+  return { store, routines, own, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
 }
 
 afterEach(async () => {
@@ -92,7 +92,6 @@ describe("importing a whole team", () => {
       expect.objectContaining({ name: "pricing-policy", enabled: false, source: "package:sales-desk" }),
       expect.objectContaining({ name: "research-brief", enabled: false }),
     ]);
-    expect(result.renamedSkills).toEqual({});
     expect(result.offeredSkills).toEqual(["objection-handling"]);
     expect(result.connections).toEqual([{ key: "crm", name: "crm-2", label: "CRM" }]);
     expect(app.mcp.servers["crm-2"]).toEqual({ type: "http", url: "https://mcp.example.com/crm", headers: { Authorization: "" }, enabled: false });
@@ -238,14 +237,14 @@ describe("importing a whole team", () => {
     ]);
   });
 
-  it("keeps a skill of the app whose name the package also uses for another text, and says what the package's came in as", async () => {
+  it("gives its bots their own skills, whatever another bot's skill of the same name says", async () => {
     const app = await installation();
-    const mine = "---\nname: pricing-policy\ndescription: My own prices.\n---\n\nAsk me.\n";
-    app.list.addAppSkill({ text: { skillMd: mine, files: [] }, source: "mine", nameSuffix: "mine" });
+    const mine = "---\nname: pricing-policy\ndescription: My own prices.\n---\n\nAsk me.\n", desk = app.store.createBot({ name: "Desk" });
+    app.own.addOwnSkill(desk.id, { text: { skillMd: mine, files: [] }, source: "mine" });
     const result = app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { mode: "add" }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
-    expect(result.renamedSkills).toEqual({ "pricing-policy": "pricing-policy-sales-desk" });
-    expect(app.list.appSkillText("pricing-policy")?.skillMd).toBe(mine);
-    expect(app.list.appSkillText("pricing-policy-sales-desk")?.skillMd).toContain("name: pricing-policy-sales-desk\n");
+    const scout = result.bots.find((bot) => bot.installedPackage!.agentKey === "scout")!;
+    expect(app.own.ownSkillText(desk.id, "pricing-policy")?.skillMd).toBe(mine);
+    expect(app.own.ownSkill(scout.id, "pricing-policy")).toMatchObject({ source: "package:sales-desk" });
   });
 });

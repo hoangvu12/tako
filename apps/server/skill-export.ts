@@ -13,7 +13,7 @@ export function skillExport(host: Pick<AppSkillsHost, "listBotSkills" | "readBot
   ): { ok: true; names: string[] } | { ok: false; error: string } {
     if (value === undefined) return { ok: true, names: [] };
     if (!Array.isArray(value) || value.some((name) => typeof name !== "string" || !isSkillName(name))) {
-      return { ok: false, error: "skillIds must be a list of exact imported skill names" };
+      return { ok: false, error: "skillIds must be a list of exact skill names" };
     }
     const names = [...value] as string[];
     if (new Set(names).size !== names.length) return { ok: false, error: "skillIds must not contain duplicates" };

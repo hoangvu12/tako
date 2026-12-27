@@ -58,7 +58,7 @@ const title = (html: string) => html.match(/<h2 id="[^"]*" class="settings-pane-
 describe("Settings, drawn as Grok Bot's", () => {
   it("rails Grok's panes with Models, then Advanced features last, and no Bots pane beside the bot panel", () => {
     const html = open("general");
-    expect(panes(html)).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
+    expect(panes(html)).toEqual(["general", "voice", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
     expect(current(html)).toBe("general");
     expect(title(html)).toBe("General");
   });
@@ -191,7 +191,7 @@ describe("Settings, drawn as Grok Bot's", () => {
 describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
     "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines", "companies", "ownServer",
-    "companion", "remote", "computer", "logins", "usage", "backups", "skills", "import", "updates",
+    "companion", "remote", "computer", "logins", "usage", "backups", "import", "updates",
     "texting", "advanced", "apps", "looks", "bots", "storage", "builder", "about", "voice",
   ];
 

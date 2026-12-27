@@ -1,6 +1,6 @@
 // A page the bot read plants a step, then the bot saves it as a skill in the same turn. Enabled skills load into every
 // later conversation, so outside words must wait for the person on a card at every level, as memory holds them.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -18,7 +18,7 @@ const SAVE_SKILL = { name: "skill_manage", server: "agents", input: { action: "c
 
 type Row = { role: string; kind: string; text?: string; card?: { skillRequest?: { name: string; preview?: string; warnings?: string[] }; answered?: unknown; autoApplied?: boolean } };
 
-interface Before { text?: string; prepare?(server: { url: string; home: string }): Promise<void> }
+interface Before { text?: string; prepare?(server: { url: string; bot: string }): Promise<void> }
 
 async function run(level: "ask" | "full", calls: unknown[], { text = "read our expense policy page and save how to file one as a skill", prepare }: Before = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "tako-skill-trust-"));
@@ -34,7 +34,7 @@ async function run(level: "ask" | "full", calls: unknown[], { text = "read our e
   try {
     const { bot } = await runControlTako(["new-bot", "--name", "Ledger", "--url", url]) as { bot: { id: string; activeTaskId: string } };
     await fetch(`${url}/api/bots/${bot.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ approvalMode: level, applyToAllThreads: true }) });
-    await prepare?.({ url, home: fixture.info.dataDir });
+    await prepare?.({ url, bot: bot.id });
     await runControlTako(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", text, "--url", url]);
     const rows = async () => ((await (await fetch(`${url}/api/threads/${encodeURIComponent(bot.activeTaskId)}/messages?limit=100`)).json()) as { messages: Row[] }).messages;
     await expect.poll(async () => (await rows()).some((row) => row.text === "Done."), { timeout: 60_000 }).toBe(true);
@@ -77,28 +77,14 @@ it("a skill the person asked for with nothing read from outside still applies at
 
 const manage = (input: object) => ({ name: "manage_bot_skills", server: "agents", input });
 
-async function importedAndNewerInClaudeCode({ url, home }: { url: string; home: string }) {
-  const write = (description: string) => {
-    mkdirSync(join(home, ".claude", "skills", "pdf"), { recursive: true });
-    writeFileSync(join(home, ".claude", "skills", "pdf", "SKILL.md"), skillMd("pdf", description));
+it("a page the bot read gets no skill added, switched on or removed", async () => {
+  const pdfOff = async ({ url, bot }: { url: string; bot: string }) => {
+    const template = { name: "pdf", description: "Reads PDFs.", source: "test", text: skillMd("pdf", "Reads PDFs."), enabled: false };
+    const added = await fetch(`${url}/api/bots/${bot}/skill-template`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(template) });
+    expect(added.ok, await added.text()).toBe(true);
   };
-  write("Reads PDFs.");
-  const { skills } = await (await fetch(`${url}/api/app-skills/import`)).json() as { skills: Array<{ id: string }> };
-  const imported = await fetch(`${url}/api/app-skills/import`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: skills.map((skill) => skill.id) }) });
-  expect(imported.ok, await imported.text()).toBe(true);
-  write("Reads and fills in PDFs.");
-}
-
-it("pulls the person's skills and updates them in one turn", async () => {
-  const pull = { name: "Bash", input: { command: "cd ~/.claude && git pull", description: "Pull my skills" }, output: "Fast-forward" };
-  const { skills, results } = await run("ask", [pull, manage({ action: "update" }), manage({ action: "add", skill_md: SKILL })], { text: "Pull my skills and update them", prepare: importedAndNewerInClaudeCode });
-  expect(results).toContain("Updated pdf");
-  expect(skills).toEqual([expect.objectContaining({ name: "pdf", description: "Reads and fills in PDFs.", enabled: false })]);
-}, 180_000);
-
-it("a page the bot read gets no skill imported, updated, switched on or removed", async () => {
-  const asks = [{ action: "import", source: "Claude Code" }, { action: "update" }, { action: "enable", skills: ["pdf"] }, { action: "remove", skills: ["pdf"] }];
-  const { skills, results } = await run("full", [READ_PAGE, ...asks.map(manage)], { prepare: importedAndNewerInClaudeCode });
-  expect(results).not.toMatch(/Imported|Updated|is now on|Removed/);
-  expect(skills).toEqual([expect.objectContaining({ name: "pdf", description: "Reads PDFs.", enabled: false })]);
+  const asks = [{ action: "add", skill_md: SKILL }, { action: "enable", skills: ["pdf"] }, { action: "remove", skills: ["pdf"] }];
+  const { skills, results } = await run("full", [READ_PAGE, ...asks.map(manage)], { prepare: pdfOff });
+  expect(results).not.toMatch(/Added|is now on|Removed/);
+  expect(skills).toEqual([expect.objectContaining({ name: "pdf", enabled: false })]);
 }, 180_000);

@@ -1,21 +1,19 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
-import { botsWithSkills, skillInApp, switchedOn } from "../testing/app-skills.ts";
+import { botsWithSkills, giveSkill, switchedOn } from "../testing/app-skills.ts";
 import { ensureTaskWorkspace } from "../workspace.ts";
-import { APP_SKILLS_DIR, skillFolder } from "./files.ts";
-import { appSkill } from "./list.ts";
+import { skillFolder } from "./files.ts";
 import { linkTurnSkills } from "./links.ts";
+import { ownSkill } from "./own-skills.ts";
 
 const FAMILIES = [".claude/skills", ".agents/skills"];
 
-beforeEach(() => rmSync(APP_SKILLS_DIR, { recursive: true, force: true }));
-
 function thread(on: string[]) {
-  for (const name of on) if (!appSkill(name)) skillInApp(name, { files: { "scripts/run.py": "print(1)\n" } });
-  const { store, skills, newBot } = botsWithSkills(), bot = newBot({}, on);
+  const { store, skills, newBot } = botsWithSkills(), bot = newBot();
+  for (const name of on) giveSkill(bot, name, { files: { "scripts/run.py": "print(1)\n" } });
   const folder = () => {
     const at = ensureTaskWorkspace(bot.id, "task");
     linkTurnSkills(at, switchedOn(skills, store.bot(bot.id)!));
@@ -29,7 +27,7 @@ it("a thread's folder holds the bot's skills, scripts and all, where each AI too
   const at = folder();
   for (const family of FAMILIES) {
     expect(readdirSync(join(at, family)).sort(), family).toEqual(["pdf", "travel"]);
-    expect(realpathSync(join(at, family, "pdf"))).toBe(realpathSync(skillFolder(appSkill("pdf")!)));
+    expect(realpathSync(join(at, family, "pdf"))).toBe(realpathSync(skillFolder(ownSkill(bot.id, "pdf")!)));
     expect(readFileSync(join(at, family, "pdf", "scripts", "run.py"), "utf8")).toBe("print(1)\n");
   }
   skills.setBotSkillEnabled(bot, "pdf", false);

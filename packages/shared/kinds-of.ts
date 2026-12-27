@@ -227,7 +227,7 @@ const byAction = (kinds: KindsByCall["kinds"]): KindsByCall => ({ does: ({ actio
 export const KINDS_BY_CALL: Readonly<Record<string, KindsByCall>> = {
   assignment_control: byAction({ read: "look", restart: "message-bot", cancel: "message-bot" }),
   app_settings: { does: ({ action = "list" }) => action, kinds: { list: "look", set: "small-change" } },
-  manage_bot_skills: byAction({ list: "look", import: "own-work", add: "own-work", update: "own-work", enable: "own-work", disable: "own-work", remove: "own-work" }),
+  manage_bot_skills: byAction({ list: "look", add: "own-work", enable: "own-work", disable: "own-work", remove: "own-work" }),
   chat_app_bots: byAction({ status: "look", connect: "connection", allow: "connection", remove_access: "connection", disconnect: "connection", send: "words" }),
   memory_update: byAction({ write: "own-memory", forget: "delete-data" }),
   vault_contact: byAction({ save: "small-change", lookup: "look" }),

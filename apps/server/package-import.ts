@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { mcpServerNameError, MAX_MCP_SERVERS, parseStoredMcpServer } from "./mcp-registry.ts";
 import type { PresetRegistry } from "./presets.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
-import { appSkills, keepOnlyAppSkills } from "./app-skills/list.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
@@ -68,7 +67,6 @@ export interface PackageImportResult {
   bots: BotRecord[];
   routines: Routine[];
   offeredSkills: string[];
-  renamedSkills: Record<string, string>;
   connections: Array<{ key: string; name: string; label: string }>;
   skipped: ImportSkip[];
   brief: boolean;
@@ -135,7 +133,7 @@ function importLibraryFile(document: PackageDocument, presets: PresetRegistry): 
   const installId = randomUUID();
   const registered = presets.register(document, installId);
   return {
-    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [], renamedSkills: {},
+    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [],
     offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
     skipped: registered.skipped, brief: false, notes: 0, presets: [...registered.added, ...registered.existing],
   };
@@ -165,8 +163,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   const skipped: ImportSkip[] = [];
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const botIds = new Map<string, string>();
-  const renamedSkills: Record<string, string> = {};
-  const skillsBefore = appSkills();
   let section: string | undefined;
   let notes = 0;
   try {
@@ -258,9 +254,8 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       for (const skillName of agent?.skills ?? []) {
         const skill = skillByName.get(skillName);
         if (!skill) throw new Error(`Package skill "${skillName}" is unavailable`);
-        const added = deps.skills.addForBot(created, { text: { skillMd: skill.instructions, files: [] }, nameSuffix: pkg!.id, source: skill.source ?? `package:${pkg!.id}` }, false);
+        const added = deps.skills.addForBot(created, { text: { skillMd: skill.instructions, files: [] }, source: skill.source ?? `package:${pkg!.id}`, off: true });
         if ("error" in added) throw new Error(`Package skill "${skillName}" could not be imported: ${added.error}`);
-        if (added.name !== skillName) renamedSkills[skillName] = added.name;
       }
       for (const [path, text] of Object.entries(agent?.seed?.memory ?? {})) {
         if (path === "MEMORY.md") deps.memory.writeIndex(created.id, text);
@@ -316,7 +311,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       section,
       bots,
       routines: createdRoutines,
-      renamedSkills,
       offeredSkills: (pkg?.skills?.entries ?? []).filter((skill) => !referenced.has(skill.name)).map((skill) => skill.name),
       connections,
       skipped,
@@ -327,7 +321,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   } catch (error) {
     for (const routine of createdRoutines) deps.routines.remove(routine.id);
     for (const bot of importedBots) store.deleteBot(bot.id);
-    keepOnlyAppSkills(skillsBefore);
     deps.presets?.remove(createdPresets);
     if (createdServers.length) {
       const next: Record<string, unknown> = { ...deps.mcp.servers() };

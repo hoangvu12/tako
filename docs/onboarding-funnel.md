@@ -44,12 +44,6 @@ read as a missing step: "shouldnt it be sign in after the get started??", 2026-1
    OpenCode the person installed, and a quiet line says "Your bots use the free model until you connect one."; without
    one, **Set up later** goes on.
 
-4. **Bring your skills** (`SkillsStep.tsx`), shown only when the AI apps on this computer have skills the app's list
-   does not. They are looked up while the hello shows, and the step before waits for that look. With 13 or more: a search,
-   "You use these most" (Claude Code's own count, up to four, ticked), then the rest per app; with fewer, one plain list.
-   What is ticked comes into the app's list, on for the bot whose chat opens next. **Not now** goes on; Settings →
-   Skills and any bot can do the same later.
-
 Then the chat: Tako says one message and shows one question card, "What should we start with?", with three first jobs
 fitted to what is connected (`introAsks`: Summarize my inbox, What's on my calendar today?, Help me plan my week, Watch
 a price for me, Research something for me) and a "Something else" field. Whatever is picked is sent as the person's

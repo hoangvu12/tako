@@ -51,7 +51,7 @@ const subscribe = (watch: () => void) => { watchers.add(watch); return () => { w
 export function openBotSettings(target: BotSettingsTarget): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();
-  return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };
+  return { type: "toggleAppSettings", open: true, section: "bots" };
 }
 
 let voiceService: ServiceId | null = null;

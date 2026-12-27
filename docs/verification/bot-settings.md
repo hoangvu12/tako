@@ -23,7 +23,7 @@ Check these user paths:
 3. Open Memory, expand it, type an unsaved note, visit another section,
    and return. The draft must remain. Save, return to Overview, and expand
    Prompt preview → Memory; it must contain the new note.
-4. Open Atlas's Skills row: Settings > Skills opens with Atlas picked. Switch
+4. Open Atlas's Skills row: its Skills page opens. Switch
    fixture-check off and return to Overview. Its Does line and prompt index
    must disappear, and return once it is on again.
 5. Identity → View full must close without closing settings. The settings

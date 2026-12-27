@@ -85,7 +85,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",
   "reviewLearnings\\.age\\.now",
-  "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "automations\\.does\\.default",
+  "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "appSkills\\.engine\\.inTitle", "automations\\.does\\.default",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
   "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",

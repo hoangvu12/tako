@@ -44,6 +44,7 @@ export const BOT_SETTINGS = {
   fallback: { label: "botPanel.backups.title", shows: "model", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
   limitMode: { label: "botPanel.limitMode.title", shows: { wait: "botPanel.limitMode.wait", ask: "botPanel.limitMode.ask", free: "botPanel.limitMode.free" }, whenUnset: "wait" },
   threadsUse: { label: "appSkills.threads.title", shows: { engine: "appSkills.threads.engine", bot: "appSkills.threads.bot" }, whenUnset: "engine" },
+  engineSkills: { label: "appSkills.engine.title", inTitle: "appSkills.engine.inTitle", shows: "switch", whenUnset: true },
   color: { label: "botPanel.avatar.colour", shows: {
     green: "mascotColor.green", blue: "mascotColor.blue", red: "mascotColor.red", orange: "mascotColor.orange", purple: "mascotColor.purple", cyan: "mascotColor.cyan",
     pink: "mascotColor.pink", yellow: "mascotColor.yellow", teal: "mascotColor.teal", coral: "mascotColor.coral", brown: "mascotColor.brown", silver: "mascotColor.silver",
@@ -96,7 +97,6 @@ export const BOT_SETTINGS = {
   parkDirectMessages: NO_ROW,
   cacheKeepWarm: NO_ROW,
   helperModel: NO_ROW,
-  skillsOn: OWN_ACTIONS,
   skillsOff: OWN_ACTIONS,
   projects: OWN_ACTIONS,
   playbooks: OWN_ACTIONS,

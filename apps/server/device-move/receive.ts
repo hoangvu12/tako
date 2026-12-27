@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from "node:path";
 import { z } from "zod";
 
+import { takeInSkills } from "../app-skills/own-skills.ts";
 import { BotDocuments } from "../bot-documents.ts";
 import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
@@ -36,7 +37,7 @@ export interface ReceiveDeps {
   dataDir: string;
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
-  parcels: Pick<Parcels, "unpack" | "addSkillsSwitchedOn" | "startWaiting" | "takeOver">;
+  parcels: Pick<Parcels, "unpack" | "startWaiting" | "takeOver">;
   closeFiles(botId: string): Promise<void>;
   stopUsing(botId: string): Promise<void>;
   tell(botId: string, text: string): void;
@@ -325,7 +326,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await once("designs", () => { if (existsSync(designs)) new DesignStore(join(deps.dataDir, "designs")).takeIn(into, designs); });
     for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine(api(bot), { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
-    await once("skills", () => deps.parcels.addSkillsSwitchedOn(into, parcel.skills));
+    await once("skills", () => takeInSkills(into, parcel.skills));
     await once("waits", () => deps.parcels.takeOver(main, parcel));
     await once("on", () => switchOn(into, parcel.on));
     const onlyInFolder = joins!.notes ?? [];

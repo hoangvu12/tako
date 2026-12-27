@@ -6,10 +6,10 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
-import { agentsEnv } from "./testing/mounted-mcp.ts";
+import { agentsEnv, connectMcp } from "./testing/mounted-mcp.ts";
 
 const SKILL = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\nDo it plainly.\n`;
-const OWN = "newsletter-format", EVERY_BOT = "house-style", OFFERED = "git-flow", PROJECT = "release-notes", PERSONS = "review-like-me";
+const OWN = "newsletter-format", HOUSE = "house-style", OFFERED = "git-flow", PROJECT = "release-notes", PERSONS = "review-like-me";
 const PERSONS_RULE = "Always write tests in the imperative.";
 
 type Bot = { id: string; threadId: string; name: string; mcpServers?: string[] };
@@ -35,6 +35,8 @@ function plantInFixtureHome(path: string, text: string) {
   writeFileSync(full, text);
 }
 
+const giveOwn = (bot: Bot, name: string, description: string) => api("POST", `/api/bots/${bot.id}/skill-template`, { text: SKILL(name, description) }, 201);
+
 const skillFoldersOf = ({ argv, cwd }: { argv: string[]; cwd: string }) =>
   [cwd, ...argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []))].map((folder) => join(folder, ".claude", "skills"));
 
@@ -59,7 +61,7 @@ async function openedThreadSkills(title: string) {
   await expect.poll(ofThread, { timeout: 60_000 }).toBeDefined();
   const dump = ofThread()!, { systemPrompt } = dump, loads = skillFoldersOf(dump);
   await runControlTako(["wait", "--bot", chief.id, "--task", threadId, "--timeout", "60", "--url", fixture.info.url]);
-  const names = [EVERY_BOT, OFFERED, PERSONS];
+  const names = [HOUSE, OFFERED, PERSONS];
   return {
     told: names.filter((name) => systemPrompt.includes(`- ${name}: `)),
     loaded: names.filter((name) => loads.some((folder) => existsSync(join(folder, name, "SKILL.md")))),
@@ -67,13 +69,13 @@ async function openedThreadSkills(title: string) {
   };
 }
 
-async function whileChiefTurnHeldOpen(ask: string, act: (manage: (body: unknown) => Promise<any>, token: string) => Promise<void>) {
+async function whileChiefTurnHeldOpen(ask: string, act: (manage: (body: unknown) => Promise<any>, token: string, agents: unknown) => Promise<void>) {
   if (existsSync(gate)) unlinkSync(gate);
   if (existsSync(fixture.fixtureDumpPath)) unlinkSync(fixture.fixtureDumpPath);
   await runControlTako(["send", "--bot", chief.id, "--task", chief.threadId, "--text", ask, "--url", fixture.info.url]);
   await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
-  const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN as string;
-  await act((body) => api("POST", "/api/internal/bot-skills", body, 200, token), token);
+  const { agents } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers, token = agentsEnv(agents).TAKO_COMMS_TOKEN as string;
+  await act((body) => api("POST", "/api/internal/bot-skills", body, 200, token), token, agents);
   writeFileSync(gate, "finish");
   await runControlTako(["wait", "--bot", chief.id, "--task", chief.threadId, "--timeout", "60", "--url", fixture.info.url]);
 }
@@ -87,14 +89,14 @@ beforeAll(async () => {
   plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, SKILL(PROJECT, "Writes release notes."));
   plantInFixtureHome(`.claude/skills/${PERSONS}/SKILL.md`, SKILL(PERSONS, "Reviews the way the person does."));
   plantInFixtureHome(".claude/CLAUDE.md", PERSONS_RULE);
-  await api("POST", "/api/app-skills", { text: SKILL(OFFERED, "Branches, commits and merges with git.") }, 201);
-  const { skills: [house] } = await api("POST", "/api/app-skills", { text: SKILL(EVERY_BOT, "Writes in the house style.") }, 201);
-  await api("PATCH", `/api/app-skills/${house.id}`, { everyBot: true });
 
   const claude = (await api("GET", "/api/instances")).instances.find((item: any) => item.instanceId === "claude");
   const make = async (name: string) => (await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: claude.models.default } }, 201)).bot as Bot;
   chief = await make("Chief");
   await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
+  await giveOwn(chief, HOUSE, "Writes in the house style.");
+  await giveOwn(chief, OFFERED, "Branches, commits and merges with git.");
+  await api("PATCH", `/api/bots/${chief.id}/skills/${OFFERED}`, { enabled: false });
   untouched = await make("Untouched");
   edited = await make("Edited");
 }, 120_000);
@@ -105,7 +107,7 @@ afterAll(async () => {
   if (gates) await removeTempDir(gates);
 });
 
-it("on the person's ask the Chief makes a bot that starts with the skills every bot has and only the MCP servers it names, and switches on what its role needs", async () => {
+it("on the person's ask the Chief makes a bot with only the MCP servers it names, and gives it skills of its own", async () => {
   let writer: Bot | undefined;
   await whileChiefTurnHeldOpen("Make me a bot that writes the weekly newsletter.", async (manage, token) => {
     const created = await api("POST", "/api/internal/create-bot", {
@@ -116,55 +118,61 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
     expect(writer!.mcpServers).toEqual(["notes"]);
 
     const listed = (await manage({ action: "list" })).text as string;
-    for (const line of [`${EVERY_BOT} (on for every bot)`, `${OFFERED} (off)`, `${PROJECT} (on)`]) expect(listed).toContain(line);
+    for (const line of [`${HOUSE} (on)`, `${OFFERED} (off)`, `${PROJECT} (on; from its project's folder)`]) expect(listed).toContain(line);
 
     await manage({ action: "disable", bots: [writer!.id], skills: [PROJECT] });
     await manage({ action: "add", bots: [writer!.id], skillMd: SKILL(OWN, "Lays out the newsletter.") });
-    expect((await manage({ action: "list" })).text).toContain(`${OWN} (on for Newsletter Writer)`);
+    await manage({ action: "enable", bots: [writer!.id], skills: [HOUSE] });
   });
 
   const seen = await claudeTurnSkills(writer!);
-  expect(seen.given([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT]);
+  expect(seen.given([OWN, HOUSE, OFFERED, PERSONS])).toEqual([OWN, HOUSE, PERSONS]);
   expect(seen.off).toEqual([PROJECT]);
   const other = await claudeTurnSkills(untouched);
-  expect(other.given([OWN, EVERY_BOT, OFFERED])).toEqual([EVERY_BOT]);
+  expect(other.given([OWN, HOUSE, OFFERED, PERSONS])).toEqual([PERSONS]);
   expect(other.off).toEqual([]);
-
-  await whileChiefTurnHeldOpen("Give Newsletter Writer my git skills.", async (manage) => {
-    await manage({ action: "enable", bots: ["Newsletter Writer"], skills: [OFFERED] });
-    expect((await manage({ action: "list" })).text).toContain(`${OFFERED} (on for Newsletter Writer)`);
-  });
-  const later = await claudeTurnSkills(writer!);
-  expect(later.given([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT, OFFERED]);
-  expect(later.off).toEqual([PROJECT]);
 }, 240_000);
 
-it("the Skills list switches a skill of each kind off, and back on, for one bot only", async () => {
-  const names = ["own-notes", EVERY_BOT, OFFERED], all = [...names, PROJECT];
-  await api("POST", `/api/bots/${edited.id}/skill-template`, { name: "own-notes", description: "Takes notes.", source: "e2e", text: SKILL("own-notes", "Takes notes."), enabled: true }, 201);
-  await api("PATCH", `/api/bots/${edited.id}/skills/${OFFERED}`, { enabled: true });
-  expect((await claudeTurnSkills(edited)).given(names)).toEqual(names);
+it("the Skills page switches a skill of the bot's own and one from its folder off, and back on, for one bot only", async () => {
+  await giveOwn(edited, "own-notes", "Takes notes.");
+  for (const enabled of [true, false, true]) {
+    for (const name of ["own-notes", PROJECT]) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled });
+    const { given, off } = await claudeTurnSkills(edited);
+    expect([given(["own-notes"]), off]).toEqual(enabled ? [["own-notes"], []] : [[], [PROJECT]]);
+  }
+  expect((await claudeTurnSkills(untouched)).off).toEqual([]);
+}, 240_000);
 
-  for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: false });
-  const listed = (await api("GET", `/api/bots/${edited.id}/skills`)).skills as Array<{ name: string; enabled: boolean }>;
-  expect(listed.filter((skill) => all.includes(skill.name) && skill.enabled)).toEqual([]);
-  const off = await claudeTurnSkills(edited);
-  expect(off.given(names)).toEqual([]);
-  expect(off.off).toEqual([PROJECT]);
-  const other = await claudeTurnSkills(untouched);
-  expect(other.given(names)).toEqual([EVERY_BOT]);
-  expect(other.off).toEqual([]);
+it("the AI app's skills reach a bot's next message as they are then, until its switch goes off, by the person or by the bot when asked", async () => {
+  const later = "came-in-later", given = async () => (await claudeTurnSkills(chief)).given([HOUSE, PERSONS, later]);
+  expect(await given()).toEqual([HOUSE, PERSONS]);
+  plantInFixtureHome(`.claude/skills/${later}/SKILL.md`, SKILL(later, "Came in while the app ran."));
+  expect(await given()).toEqual([HOUSE, PERSONS, later]);
+  await api("PATCH", `/api/bots/${chief.id}`, { engineSkills: false });
+  expect(await given()).toEqual([HOUSE]);
 
-  for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: true });
-  const on = await claudeTurnSkills(edited);
-  expect(on.given(names)).toEqual(names);
-  expect(on.off).toEqual([]);
+  const cards = async () => ((await api("GET", `/api/threads/${chief.threadId}/messages?limit=100`)).messages as any[]).flatMap(({ card }) => (card ? [card] : []));
+  const byTheBot = async (ask: string, engineSkills: boolean) => whileChiefTurnHeldOpen(ask, async (_manage, _token, agents) => {
+    const connection = connectMcp(agents as Parameters<typeof connectMcp>[0]);
+    try {
+      const change = connection.request("tools/call", { name: "tako_action", arguments: { action: "bot.set-engine-skills", input: { id: chief.id, engineSkills } } });
+      await expect.poll(async () => (await cards()).at(-1)?.settingsChange?.rows, { timeout: 15_000 }).toEqual([expect.objectContaining({ to: engineSkills })]);
+      const card = (await cards()).at(-1);
+      if (!card.answered) await api("POST", `/api/threads/${chief.threadId}/respond`, { requestId: card.requestId, behavior: "allow" });
+      expect((await change).result!.isError).not.toBe(true);
+    } finally { await connection.close(); }
+  });
+  await byTheBot("Use my Claude skills again.", true);
+  expect(await given()).toEqual([HOUSE, PERSONS, later]);
+  await byTheBot("Stop using my Claude skills.", false);
+  expect(await given()).toEqual([HOUSE]);
+  await api("PATCH", `/api/bots/${chief.id}`, { engineSkills: true });
 }, 240_000);
 
 it("a thread the bot opens has the engine's own skills and those named for it, or the bot's own once that is chosen", async () => {
   expect(await openedThreadSkills("Date picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "bot" });
-  expect(await openedThreadSkills("Time picker")).toEqual({ told: [OFFERED], loaded: [EVERY_BOT], followsPerson: true });
+  expect(await openedThreadSkills("Time picker")).toEqual({ told: [OFFERED], loaded: [HOUSE], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "engine" });
   expect(await openedThreadSkills("Colour picker")).toEqual({ told: [OFFERED], loaded: [PERSONS], followsPerson: true });
   await api("PATCH", `/api/bots/${chief.id}`, { threadsUse: "everything" }, 400);

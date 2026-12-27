@@ -109,8 +109,6 @@ function revisionOnDisk(folder: string): string | null {
 
 export const filesIntact = (skill: { name: string; revision: string }): boolean => revisionOnDisk(skillFolder(skill)) === skill.revision;
 
-export const filesHere = (skill: { name: string; revision: string }): boolean => lstatSync(skillFolder(skill), { throwIfNoEntry: false }) !== undefined;
-
 export function keepSkillFiles(skill: { name: string; revision: string }, text: SkillText): void {
   if (filesIntact(skill)) return;
   const skillMd = isNamed(text.skillMd, skill.name) ? text.skillMd : withSkillName(text.skillMd, skill.name);
@@ -130,7 +128,7 @@ export function keepSkillFiles(skill: { name: string; revision: string }, text: 
   }
 }
 
-export function readSkillFolder(folder: string): SkillText | null {
+function readSkillFolder(folder: string): SkillText | null {
   let skillMd: string | null = null;
   const files: SkillFile[] = [];
   for (const { path, full, executable } of plainFiles(folder) ?? []) {
@@ -150,12 +148,6 @@ function namesIn(folder: string): string[] {
   } catch {
     return [];
   }
-}
-
-export function textKeptUnderAnyName(revision: string): SkillText | null {
-  const folder = join(FILES_DIR, revision.slice(0, 16));
-  const name = namesIn(folder).find((one) => revisionOnDisk(join(folder, one)) === revision);
-  return name === undefined ? null : readSkillFolder(join(folder, name));
 }
 
 export function dropFilesExcept(kept: ReadonlyArray<{ revision: string }>): void {

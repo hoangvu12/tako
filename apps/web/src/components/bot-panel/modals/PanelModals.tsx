@@ -21,7 +21,7 @@ export function PanelModal({ page, bot, derived, onClose }: {
     case "memory":
       return <MemoryModal bot={bot} derived={derived} />;
     case "skills":
-      return <SkillsSheet botId={bot.id} />;
+      return <SkillsSheet bot={bot} derived={derived} />;
     case "identity":
       return <IdentityModal bot={bot} derived={derived} onClose={onClose} />;
     case "tools":
