@@ -16,7 +16,7 @@ export interface QuestionRoutingDeps {
   /** Hands `text` to the turn running in `threadId`, read at its next step as a person's line sent mid-turn is; false when
    * its engine cannot take it now. */
   steer(threadId: string, text: string, unread: () => void): Promise<boolean>;
-  outsideDriven(threadId: string): boolean;
+  ownerDriven(botId: string, threadId: string): boolean;
   request(threadId: string): string | undefined;
 }
 
@@ -37,7 +37,7 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
   const decided = new Map<string, string>();
   function ownersChoice(input: { botId: string; threadId: string; question: string }): string | undefined {
     const request = deps.request(input.threadId);
-    if (!request || asksThePerson(input.question) || deps.outsideDriven(input.threadId)) return undefined;
+    if (!request || asksThePerson(input.question) || !deps.ownerDriven(input.botId, input.threadId)) return undefined;
     if (decided.get(input.threadId) === request) return undefined;
     if (decided.size > 1_000) decided.clear();
     decided.set(input.threadId, request);

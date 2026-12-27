@@ -2869,7 +2869,7 @@ const followupEndedRoots = new Map<string, string | undefined>();
 const askCards = createAskCards({ store, node: (id) => coordinator.node(id), name: (botId) => teammateWho(botId)?.name, notify, answerCard: respondToCard, answerNode: (id, text) => coordinator.answerNode(id, text),
   answeredIn: (threadId, requestId) => automationReports.answeredIn(threadId, requestId), live: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`) });
 const questionRouting = createQuestionRouting({ store, active: () => coordinator.active(), name: (botId) => teammateWho(botId)?.name, live: (threadId, requestId) => askMessageByRequest.has(`${threadId}:${requestId}`),
-  unattended: (botId, threadId) => personBehind.unattendedWork(botId, threadId), outsideDriven: outsideDrivenThread, request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id,
+  unattended: (botId, threadId) => personBehind.unattendedWork(botId, threadId), ownerDriven, request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id,
   answerLive: async (threadId, requestId, text) => await answerRequest(threadId, botForThread(store.botByThread(threadId)?.id ?? "", threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered",
   steer: async (threadId, text, unread) => canSteerThread(threadId) && (await steerThread(threadId, text, unread)) !== "refused" });
 const jobInReach = (threadId: string, job: HandoffView) => !outsideDrivenThread(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
@@ -8231,6 +8231,15 @@ function connectorThread(botId: string, threadId: string) {
   const bot = store.bot(botId);
   if (!bot) return null;
   return bot.threadId === threadId || store.taskByThread(botId, threadId) ? { bot } : null;
+}
+const OWNER_RUNS: ReadonlySet<RoutineRunTrigger> = new Set(["schedule", "manual", "startup"]);
+function ownerDriven(botId: string, threadId: string): boolean {
+  if (!connectorThread(botId, threadId) || lockedThread(threadId) || outsideDrivenThread(threadId) || proactive.fence.confines(threadId)) return false;
+  const handedOn = Boolean(store.activePath(threadId).findLast((line) => line.role === "user" && line.kind === "text")?.peerAsk)
+    || coordinator.active().some((node) => node.threadId === threadId && node.botId === botId && node.parentId !== undefined && node.status === "running");
+  if (handedOn) return false;
+  const run = activeRoutineRunForThread(threadId), request = directRequestOwners.get(threadId);
+  return run ? OWNER_RUNS.has(run.triggerSource ?? (run.manual ? "manual" : "schedule")) : request?.origin?.kind === "user" && !request.stopped;
 }
 function directChatOf(botId: string, threadId: string): boolean { return connectorThread(botId, threadId) !== null; }
 function waitTurnChecks(capability: InternalCapability, sender: BotRecord): Pick<WaitRouteContext, "sourceRefusal" | "hostRefusal" | "peer" | "followUpHere"> { const { threadId } = capability, place = () => { const turn = turnPlaces.get(threadId); return turn?.botId === sender.id ? turn.place : null; };
