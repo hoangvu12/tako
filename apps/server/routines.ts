@@ -114,6 +114,7 @@ export interface RoutineRun {
   triggerSource?: RoutineRunTrigger;
   /** "app": a connected-app event started it; "wait": a wait's follow-up did (its triggerSource stays "webhook", an outside event). */
   eventSource?: "app" | "wait" | "job" | "routine";
+  personWords?: string[];
   webhookId?: string;
   deliveryId?: string;
   sourceThreadId?: string;
@@ -690,6 +691,7 @@ export class RoutineManager {
     /** Where the run reports, instead of the event's own results chat. */
     resultsThreadId?: string;
     chainHops?: number;
+    personWords?: string[];
   }): { id: string } {
     this.assertWritable();
     const existing = this.webhookRunReceipt(input.webhookId, input.deliveryId);
@@ -702,7 +704,7 @@ export class RoutineManager {
       botId: input.botId, runOn: input.runOn, scheduledFor: input.receivedAt, status: "queued", manual: false,
       triggerSource: "webhook", webhookId: input.webhookId, deliveryId: input.deliveryId, attachments: [], createdAt: this.now(),
       resultsThreadId: input.resultsThreadId ?? this.options.eventResultsThread?.(input), ...(input.eventSource ? { eventSource: input.eventSource } : {}),
-      ...(input.chainHops ? { chainHops: input.chainHops } : {}),
+      ...(input.chainHops ? { chainHops: input.chainHops } : {}), ...(input.personWords ? { personWords: input.personWords } : {}),
     };
     this.commitEvent(run, input.deliveryId, () => { this.runs.push(run); });
     return cloneRun(run);

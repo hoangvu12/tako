@@ -1,4 +1,4 @@
-import { NOT_ALLOWED, type AskFirstAnswer, type AskFirstCardRequest } from "../ask-first.ts";
+import { CardNotAnswered, NOT_ALLOWED, type AskFirstAnswer, type AskFirstCardRequest } from "../ask-first.ts";
 import type { ScriptRun } from "../script-run.ts";
 import type { Decide, DecidingTurn, Step } from "./decide.ts";
 
@@ -10,6 +10,11 @@ export interface StepAsk {
 
 export type StepGate = (turn: DecidingTurn, asked: StepAsk, options: { signal: AbortSignal; script?: Pick<ScriptRun, "askOnce" | "whileCardIsOpen"> }) => Promise<string | null>;
 
+function whyNotAnswered(error: unknown): CardNotAnswered {
+  if (error instanceof CardNotAnswered) return error;
+  throw error;
+}
+
 export function createStepGate(deps: { decide: Decide; showCard(turn: DecidingTurn, card: AskFirstCardRequest, ended: AbortSignal): Promise<AskFirstAnswer> }): StepGate {
   return async (turn, { step, card, insteadOfCard }, { signal, script }) => {
     const deciding = deps.decide(turn, step);
@@ -18,8 +23,9 @@ export function createStepGate(deps: { decide: Decide; showCard(turn: DecidingTu
     if (insteadOfCard && decided.outcome !== "go") return insteadOfCard;
     if (decided.outcome !== "card") return null;
     const ask = () => deps.showCard(turn, { ...card, kind: step.kind, held: decided.held, send: decided.send }, signal);
-    const answer = await (script ? script.askOnce(undefined, ask, (said) => said === "deny") : ask());
+    const answer = await (script ? script.askOnce(undefined, ask, (said) => said === "deny") : ask()).catch(whyNotAnswered);
     if (answer === "deny") return NOT_ALLOWED;
+    if (answer !== "allow") return answer.message;
     decided.allowed();
     return null;
   };

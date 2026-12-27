@@ -63,7 +63,7 @@ export function createChangeCard({ store, requests, holdMs, language, notify, de
       card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}), ...(stopped ? { send: stopped.send, held: stopped.held } : {}) },
     });
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };
-    if (!stopped) decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });
+    if (!stopped?.logged) decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });
     if (store.taskByThread(bot.id, threadId)?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     notify(buildNotification("approval", bot, threadId, `${app.label}: ${call.app.label}`, { avatarUrl: bot.avatarUrl, requestId: held.requestId }));
     const answer = await held.answer;

@@ -57,7 +57,7 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
   const call = async (body: Record<string, unknown>, turn: JobTurn = PERSON_TURN) => {
     let status = 0, answer: Record<string, unknown> = {};
     await host!.internal({
-      method: "POST", path: JOBS_PATH, botId: "bot-a", threadId: "t-1", readBody: async () => body, turn: () => turn, folders: async () => [workspace], started: (id) => startedIds.push(id),
+      method: "POST", path: JOBS_PATH, botId: "bot-a", threadId: "t-1", readBody: async () => body, turn: () => turn, folders: async () => [workspace], personWords: () => [], started: (id) => startedIds.push(id),
       res: {} as never, json: ((_res: unknown, code: number, payload: Record<string, unknown>) => { status = code; answer = payload; }) as never,
     });
     return { status, body: answer };

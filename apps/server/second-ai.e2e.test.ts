@@ -277,3 +277,17 @@ it("asks at Ask as before, without the second AI", async () => {
   expect((await turn.waiting()).held ?? "").not.toContain("second AI");
   expect(questions()).toHaveLength(before);
 }, 60_000);
+
+it("logs a command's card that is shown without the second AI, after the person's no and a new message", async () => {
+  const turn = await turnOf("auto"), rows = async () => (await api("GET", "/api/decisions")).decisions.filter((row: any) => row.botId === turn.bot.id);
+  secondAi("ask", "Nobody asked for this.");
+  await turn.engineAsks("Bash", { command: "rm -r photos" });
+  await turn.respond((await turn.waiting()).requestId, "deny");
+  await api("POST", `/api/bots/${turn.bot.id}/messages`, { threadId: turn.bot.threadId, text: "Go on." }, 202);
+  const before = questions().length;
+  await turn.engineAsks("Bash", { command: "rm -r photos" });
+  const again = await turn.waiting();
+  expect(questions()).toHaveLength(before);
+  await expect.poll(async () => (await rows()).filter((row: any) => row.requestId === again.requestId), { timeout: 5_000 })
+    .toMatchObject([{ decision: "card-shown", source: "no-grant", tool: "Bash" }]);
+}, 60_000);

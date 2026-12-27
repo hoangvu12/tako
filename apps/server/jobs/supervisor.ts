@@ -23,6 +23,7 @@ export interface JobSpec {
   secrets: Record<string, string>;
   /** What the bot's run does with a notify, in the bot's own words. */
   onNotify: string;
+  personWords?: string[];
 }
 
 export interface JobRecord extends JobSpec {
@@ -111,7 +112,7 @@ export const JOB_TOKEN_PREFIX = "tako_job_";
 
 const recordSchema = z.object({
   id: z.string().min(1), botId: z.string().min(1), threadId: z.string().min(1), label: z.string().min(1), command: z.string().min(1),
-  cwd: z.string().min(1), env: z.record(z.string(), z.string()), secrets: z.record(z.string(), z.string()), onNotify: z.string(),
+  cwd: z.string().min(1), env: z.record(z.string(), z.string()), secrets: z.record(z.string(), z.string()), onNotify: z.string(), personWords: z.array(z.string()).optional(),
   createdAt: z.number(), state: z.enum(["running", "stopped", "done"]), starts: z.number().int(), crashes: z.number().int(),
   lastStartAt: z.number().optional(), lastExitAt: z.number().optional(), lastExit: z.string().optional(), stopReason: z.string().optional(),
   pid: z.number().int().optional(), pidStamp: z.string().optional(), crashReported: z.boolean().optional(),

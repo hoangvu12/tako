@@ -181,7 +181,7 @@ export function carryOn(run: RoutineRun, routines: readonly Routine[], host: Cha
     enqueue({
       webhookId: `routine:${routine.id}`, webhookName: routine.name, botId: hand.botId, runOn: "here", deliveryId: run.id, receivedAt: now, eventSource: "routine",
       prompt: handPrompt({ routine: routine.name, bot: host.botName(run.botId) ?? "another bot", finishedAt: run.finishedAt ?? now, output: run.output! }),
-      resultsThreadId: host.handThread(hand.botId), chainHops: (run.chainHops ?? 0) + 1,
+      resultsThreadId: host.handThread(hand.botId), chainHops: (run.chainHops ?? 0) + 1, personWords: [routine.prompt],
     });
   } catch (error) {
     console.warn(`routines: could not hand on the report of ${routine.id}: ${error instanceof Error ? error.message : String(error)}`);

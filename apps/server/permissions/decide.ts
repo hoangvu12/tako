@@ -35,6 +35,7 @@ export interface StepCard {
   held?: string;
   send: { key: string };
   allowed(): void;
+  logged?: true;
 }
 
 export type StepDecision = { outcome: "level decides" } | { outcome: "go" } | { outcome: "refused"; text: string } | StepCard;
@@ -108,10 +109,10 @@ export function createDecide(deps: DecideDeps) {
     }
     if (result.outcome === "ask") {
       log("card-shown", "stopped", result.why);
-      return card(serverLine(deps.language(threadId), "server.approval.stopped", { why: result.why }));
+      return { ...card(serverLine(deps.language(threadId), "server.approval.stopped", { why: result.why })), logged: true };
     }
     log("card-shown", result.cause, result.detail);
-    return card(serverLine(deps.language(threadId), "server.approval.unchecked"));
+    return { ...card(serverLine(deps.language(threadId), "server.approval.unchecked")), logged: true };
   };
 
   const declined = ({ level, threadId }: Pick<DecidingTurn, "level" | "threadId">, step: Step): SendDecline | undefined =>

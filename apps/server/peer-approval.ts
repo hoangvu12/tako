@@ -156,21 +156,29 @@ export function resolvePeerComms(
   return true;
 }
 
+function cancel(requestId: string, pending: Pending): void {
+  pendingComms.delete(requestId);
+  settleCard(pending, "deny", "system");
+  pending.resolve("cancelled");
+}
+
+export function closeUnansweredPeerApproval(requestId: string): boolean {
+  const pending = pendingComms.get(requestId);
+  if (pending) cancel(requestId, pending);
+  return pending !== undefined;
+}
+
 export function cancelPeerApprovalsFor(botId: string): void {
   for (const [requestId, pending] of Array.from(pendingComms)) {
     if (pending.fromBotId !== botId && pending.toBotId !== botId) continue;
-    pendingComms.delete(requestId);
-      settleCard(pending, "deny", "system");
-    pending.resolve("cancelled");
+    cancel(requestId, pending);
   }
 }
 
 export function cancelPeerApprovalsForThread(threadId: string): void {
   for (const [requestId, pending] of pendingComms) {
     if (pending.threadId !== threadId) continue;
-    pendingComms.delete(requestId);
-      settleCard(pending, "deny", "system");
-    pending.resolve("cancelled");
+    cancel(requestId, pending);
   }
 }
 

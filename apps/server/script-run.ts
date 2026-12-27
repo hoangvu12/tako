@@ -66,7 +66,10 @@ export class ScriptRun {
     const known = key === undefined ? undefined : this.answers.get(key) as Promise<T> | undefined;
     const asked = known ?? this.whileCardIsOpen(showCard());
     if (key !== undefined) this.answers.set(key, asked);
-    const answer = await asked;
+    const answer = await asked.catch((notAnswered: unknown) => {
+      this.declined = true;
+      throw notAnswered;
+    });
     if (isNo(answer)) this.declined = true;
     return answer;
   }

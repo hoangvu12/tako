@@ -12,6 +12,10 @@ export type AskFirstAnswer = "allow" | "deny";
 export type AskFirstOutcome = AskFirstAnswer | "allowed-by-full-access" | "always-allowed" | "allowed-by-second-ai";
 export const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 
+export class CardNotAnswered extends Error {
+  readonly status = 403;
+}
+
 export interface AskFirstBus {
   store: Store;
   notify?: (notification: Notification | null) => void;
@@ -40,6 +44,7 @@ interface Pending {
   botId: string;
   store: Store;
   resolve: (answer: AskFirstAnswer) => void;
+  reject: (notAnswered: CardNotAnswered) => void;
 }
 
 const pending = new Map<string, Pending>();
@@ -61,13 +66,13 @@ export function askFirst(
   const { store } = bus;
   const requestId = ask.requestId ?? newId();
   if (ended.aborted) return Promise.resolve("deny");
-  return new Promise<AskFirstAnswer>((resolve) => {
+  return new Promise<AskFirstAnswer>((resolve, reject) => {
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
       card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}), ...(ask.held ? { held: ask.held } : {}), ...(ask.send ? { send: ask.send } : {}) },
     });
-    const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
+    const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve, reject };
     pending.set(requestId, entry);
     ended.addEventListener("abort", () => {
       if (!pending.delete(requestId)) return;
@@ -89,6 +94,15 @@ export function resolveAskFirst(requestId: string, behavior: string | undefined)
   const answer = behavior === "allow" ? "allow" : "deny";
   settle(entry, answer, "user");
   entry.resolve(answer);
+  return true;
+}
+
+export function closeUnansweredAskFirst(requestId: string, why: string): boolean {
+  const entry = pending.get(requestId);
+  if (!entry) return false;
+  pending.delete(requestId);
+  settle(entry, "deny", "system");
+  entry.reject(new CardNotAnswered(why));
   return true;
 }
 

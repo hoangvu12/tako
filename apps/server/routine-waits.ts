@@ -100,6 +100,7 @@ export function activeMs(run: Pick<RoutineRun, "startedAt" | "waitedMs" | "asked
 
 export const RUN_APPROVAL_WAIT_MS = 30 * 60_000;
 
+export const APPROVAL_NOT_ANSWERED = "Tako did not do this: nobody answered the approval card in time. Ask the person before trying again.";
 export const APPROVAL_TYPED_OVER = "Tako did not do this: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.";
 
 export const QUESTION_WAIT_MS = 24 * 60 * 60_000;

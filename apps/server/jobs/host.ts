@@ -85,6 +85,7 @@ export interface JobRouteContext {
   readBody: () => Promise<unknown>;
   turn: () => JobTurn;
   folders: () => Promise<string[]>;
+  personWords: () => string[];
   started?: (jobId: string) => void;
 }
 
@@ -189,7 +190,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     const chat = deps.directChat(job.botId, job.threadId) ? job.threadId : undefined;
     routines.enqueueWebhook({
       webhookId, webhookName: job.label, prompt: jobRunPrompt(job, delivery), botId: job.botId, runOn: "here",
-      deliveryId: delivery.id, receivedAt: delivery.at, eventSource: "job", ...(chat ? { resultsThreadId: chat } : {}),
+      deliveryId: delivery.id, receivedAt: delivery.at, eventSource: "job", ...(chat ? { resultsThreadId: chat } : {}), personWords: job.personWords,
     });
     return undefined;
   };
@@ -283,7 +284,7 @@ export function createJobsHost(deps: JobsHostDeps) {
     const cwd = body.cwd ? resolve(body.cwd) : folders[0];
     if (!cwd || !folders.some((root) => inside(cwd, root))) return fail(`cwd must be inside a folder you work in: ${folders.join(", ")}.`);
     if (folders.includes(cwd)) mkdirSync(cwd, { recursive: true, mode: 0o700 });
-    const spec: JobSpec = { botId: ctx.botId, threadId: ctx.threadId, label: body.label, command, cwd, env, secrets, onNotify: body.on_notify || DEFAULT_ON_NOTIFY };
+    const spec: JobSpec = { botId: ctx.botId, threadId: ctx.threadId, label: body.label, command, cwd, env, secrets, onNotify: body.on_notify || DEFAULT_ON_NOTIFY, personWords: ctx.personWords() };
     const telegram = body.template === "telegram_watch" || /telegram/i.test(`${command} ${Object.keys(secrets).join(" ")} ${Object.keys(env).join(" ")}`);
     if (!startsNow) {
       const asked = askToRun(spec, body.template ? (body.chats?.length ? serverLine(undefined, "server.jobs.telegramWatcherFor", { chats: body.chats.join(", ") }) : serverLine(undefined, "server.jobs.telegramWatcher")) : command);
