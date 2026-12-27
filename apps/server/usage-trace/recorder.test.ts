@@ -6,6 +6,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { json, readBody } from "../harness/http.ts";
+import { onListChanged } from "../list-changes.ts";
 import { createTraceRecorder } from "./recorder.ts";
 import { daysBetween, flushSpans, readSpans } from "./spans.ts";
 
@@ -33,6 +34,16 @@ const completed = (thread: string, turn: string, ms: number, ok = true, extra: R
   event(thread, turn, ms, { type: "turn.completed", ok, usage: { input: 900, output: 60, cachedInput: 400 }, ...extra });
 
 describe("trace recorder", () => {
+  it("tells the open pages that the usage list changed when a turn starts and again when it ends", async () => {
+    const told: string[] = [];
+    onListChanged((list) => told.push(list));
+    const recorder = createTraceRecorder({ dataDir: dataDir() });
+    recorder.observe(started("told", "t1", 0));
+    await expect.poll(() => told).toEqual(["usage"]);
+    recorder.observe(completed("told", "t1", 200));
+    await expect.poll(() => told).toEqual(["usage", "usage"]);
+  });
+
   it("reads a failed turn's whole error and the driver's code into a usage failure", () => {
     const recorder = createTraceRecorder({ dataDir: dataDir() });
     recorder.observe(started("api", "t1", 0));

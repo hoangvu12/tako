@@ -52,6 +52,9 @@ export function totalsStats(totals: TraceTotals & { usageStatus?: TraceRootSumma
   ];
 }
 
+const NOTHING_COUNTED: TraceTotals = { durationMs: 0, costUsd: null, tokens: 0, input: 0, cachedInput: 0, output: 0, steps: 0, tools: 0, errors: 0 };
+export const totalsComing = (timeLabel: string) => totalsStats(NOTHING_COUNTED, timeLabel).map(({ label }) => ({ label, value: "-" }));
+
 function rowFailed(node: TraceNode): boolean {
   if (node.kind === "tool" || node.kind === "turn") return node.status === "error";
   return node.kind === "group" && node.errors > 0;

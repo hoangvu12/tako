@@ -12,10 +12,14 @@ import { TraceView } from "./TraceView";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const store = { state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-const run = (title: string, running: boolean): TraceDetail => ({
+const turn = (startedAt: number): TraceDetail["turns"][number] => ({
+  kind: "turn", id: "t", threadId: "th", botId: "nova", botName: "Nova", model: "m", driverKind: "codex", startedAt, timed: true, running: true, status: "ok", costUsd: null,
+  tokens: { input: 0, cachedInput: 0, output: 0 }, usageStatus: "complete", children: [],
+});
+const run = (title: string, running: boolean, turns: TraceDetail["turns"] = []): TraceDetail => ({
   root: { id: "r", title, source: "person", startedAt: 1, endedAt: 11, running, timed: true, bots: [], usageStatus: "complete",
     durationMs: 10, costUsd: null, tokens: 0, input: 0, cachedInput: 0, output: 0, steps: 0, tools: 0, errors: 0 },
-  turns: [],
+  turns,
 });
 
 let root: Root, asked: Asked[];
@@ -89,6 +93,23 @@ it("keeps the run up when a question fails, says so, and asks again", async () =
   await reply(run("Plan my month", true));
   expect(text()).toContain("Plan my month");
   expect(text()).not.toContain("Couldn't refresh");
+});
+
+it("times a turn that started since the last question", async () => {
+  await show(1);
+  await reply(run("Plan my week", true));
+  await pass(1_400);
+  await reply(run("Plan my week", true, [turn(Date.now())]));
+  expect(document.querySelector('[role="treeitem"]')!.textContent).toContain("0ms");
+});
+
+it("says so when a run under way is no longer known", async () => {
+  await show(1);
+  await reply(run("Plan my week", true));
+  await pass(1_000);
+  await reply({ error: "no such trace" }, 404);
+  expect(text()).toContain("There's no trace for this turn");
+  expect(text()).not.toContain("Live");
 });
 
 it("opened again, shows what it knew at once and asks only about a run that was still under way", async () => {

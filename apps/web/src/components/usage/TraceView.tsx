@@ -8,37 +8,35 @@ import { ApiError } from "@/state/api";
 import { useRun } from "@/state/server-data/usage-runs";
 import { LabelAction } from "../ListRows";
 import { formCloseCls } from "../ui/GrokDialog";
-import { LiveBadge, StatStrip, totalsStats, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
+import { LiveBadge, StatStrip, totalsComing, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
 
-function useSecondHand(isTicking: boolean): number {
+function useSecondHand(isTicking: boolean, setBy: unknown): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!isTicking) return;
     setNow(Date.now());
     const tick = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(tick);
-  }, [isTicking]);
+  }, [isTicking, setBy]);
   return now;
 }
 
-const NOTHING_COUNTED = { durationMs: 0, costUsd: null, tokens: 0, input: 0, cachedInput: 0, output: 0, steps: 0, tools: 0, errors: 0 };
-
-const RunComing = () => <StatStrip items={totalsStats(NOTHING_COUNTED, t("trace.stat.duration")).map(({ label }) => ({ label, value: "-" }))} />;
+const isUnknownRun = (why: Error | null) => why instanceof ApiError && why.status === 404;
 
 function RunNotLoaded({ why, onRetry }: { why: Error; onRetry: () => void }) {
-  const isUnknownRun = why instanceof ApiError && why.status === 404;
   return (
     <div className="flex items-center gap-2 px-5 py-4 text-[13px] text-ink-secondary">
-      <span role="alert" className="min-w-0 flex-1">{isUnknownRun ? t("trace.missing") : t("trace.error", { error: friendlyError(why) })}</span>
-      {!isUnknownRun && <button type="button" onClick={onRetry} className="ui-button">{t("common.tryAgain")}</button>}
+      <span role="alert" className="min-w-0 flex-1">{isUnknownRun(why) ? t("trace.missing") : t("trace.error", { error: friendlyError(why) })}</span>
+      {!isUnknownRun(why) && <button type="button" onClick={onRetry} className="ui-button">{t("common.tryAgain")}</button>}
     </div>
   );
 }
 
 export function TraceView({ id, at, actions }: { id: string; at?: number; actions?: ReactNode }) {
-  const { value: detail, whyFailed, askAgain } = useRun(id, at);
+  const { value, whyFailed, askAgain } = useRun(id, at);
+  const detail = isUnknownRun(whyFailed) ? null : value;
   const isLive = detail?.root.running === true;
-  const now = useSecondHand(isLive);
+  const now = useSecondHand(isLive, detail);
   const retry = () => void askAgain();
   return (
     <TraceFrame title={detail ? traceRootTitle(detail.root) : whyFailed ? "" : t("trace.loading")} isBusy={!detail && !whyFailed} actions={(
@@ -48,7 +46,7 @@ export function TraceView({ id, at, actions }: { id: string; at?: number; action
         {actions}
       </>
     )}>
-      {detail ? <TraceWaterfall key={id} detail={detail} now={now} /> : whyFailed ? <RunNotLoaded why={whyFailed} onRetry={retry} /> : <RunComing />}
+      {detail ? <TraceWaterfall key={id} detail={detail} now={now} /> : whyFailed ? <RunNotLoaded why={whyFailed} onRetry={retry} /> : <StatStrip items={totalsComing(t("trace.stat.duration"))} />}
     </TraceFrame>
   );
 }

@@ -5,6 +5,7 @@ import { TOOL_NAMESPACE } from "../../../packages/shared/tool-surface.ts";
 import { failureOf, type UsageFailure } from "../../../packages/shared/usage-signals.ts";
 import { type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../../packages/shared/usage-trace.ts";
 import { onJsonBody, parsedBodyOf } from "../harness/http.ts";
+import { listChanged } from "../list-changes.ts";
 import { errorLine, pageTitle, toolDetail, toolErrorLine } from "./detail.ts";
 import { appendSpans, type SpanRecord, type StepSpan, type ToolSpan } from "./spans.ts";
 
@@ -171,6 +172,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     if (parent && !(parent.threadId === turn.threadId && parent.turnId === turnId)) turn.parent = parent;
     openStep(turn, startedAt);
     live.set(event.threadId, turn);
+    listChanged("usage");
     return turn;
   }
 
@@ -284,6 +286,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     flush(turn);
     remember(finished, `${turn.threadId}:${turn.turnId}`, true);
     if (live.get(turn.threadId) === turn) live.delete(turn.threadId);
+    listChanged("usage");
     return endedAt;
   }
 
