@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
-import { answer, bodyOf, fileIn, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
+import { ENDING } from "../job-tools.ts";
+import { answer, bodyOf, fileIn, SOUND_SENT_BEFORE_CUT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 export interface StandInAccount {
   agents: Map<string, Message>;
@@ -10,6 +11,8 @@ export interface StandInAccount {
   agentsAvailable: boolean;
   credits: { character_count: number; character_limit: number } | "key-may-not-read-them";
 }
+
+const SCORE_EVERY_MS = 100;
 
 /** Speaks the messages of ElevenLabs' agent socket (https://elevenlabs.io/docs/eleven-agents/api-reference, read 2026-12-25). */
 export class ElevenLabsStandInCall extends StandInCall {
@@ -20,6 +23,7 @@ export class ElevenLabsStandInCall extends StandInCall {
   private readonly files: StandInAccount["files"];
   private readonly listedButRefused: ReadonlySet<string>;
   private events = 0;
+  private nextScore: ReturnType<typeof setTimeout> | undefined;
   private spoken = "";
 
   constructor(ws: WebSocket, agentId: string, agent: Message, files: StandInAccount["files"], script: readonly ScriptedTurn[], listedButRefused: ReadonlySet<string>) {
@@ -36,17 +40,25 @@ export class ElevenLabsStandInCall extends StandInCall {
   }
 
   protected personBegan(cut: boolean): void {
-    this.tell({ type: "vad_score", vad_score_event: { vad_score: 0.95 } });
+    this.soundsLoud();
     if (!cut) return;
     this.tell({ type: "interruption", interruption_event: { event_id: this.events } });
     this.tell({ type: "audio", audio_event: { audio_base_64: SOUND_SENT_BEFORE_CUT.toString("base64"), event_id: this.events } });
+  }
+
+  private soundsLoud(): void {
+    if (!this.personTalking || this.closed) return;
+    this.tell({ type: "vad_score", vad_score_event: { vad_score: 0.95 } });
+    clearTimeout(this.nextScore);
+    this.nextScore = setTimeout(() => this.soundsLoud(), SCORE_EVERY_MS);
   }
 
   protected personSaid(words: string): void {
     this.tell({ type: "user_transcript", user_transcription_event: { user_transcript: words, event_id: ++this.events } });
   }
 
-  protected asks(id: string, name: string, args: object): void {
+  protected asks(id: string, name: string, args: object, announced?: string): void {
+    if (announced) this.say(announced);
     this.tell({ type: "client_tool_call", client_tool_call: { tool_name: name, tool_call_id: id, parameters: args, expects_response: true } });
   }
 
@@ -78,9 +90,10 @@ export class ElevenLabsStandInCall extends StandInCall {
       case "contextual_update":
         this.toldQuietly.push(message.text);
         return;
-      case "client_tool_result":
-        this.jobsTaken.push(message.tool_call_id);
-        if (/under way/i.test(message.result)) this.say(ON_IT);
+      case "client_tool_result": {
+        const reply = this.takeToolAnswer(message.tool_call_id, message.result);
+        if (message.result !== ENDING && this.repliesTo(message.result)) this.say(reply);
+      }
     }
   }
 

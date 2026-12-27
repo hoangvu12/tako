@@ -10,6 +10,7 @@ export interface CallLine {
   who: "person" | "bot";
   text: string;
   settledChars?: number;
+  notHeard?: true;
 }
 
 export function CallLines({ lines, bubbleStyle, personSpeaks = false, live = false }: {
@@ -33,9 +34,10 @@ export function CallLines({ lines, bubbleStyle, personSpeaks = false, live = fal
     <div ref={list} data-call-turns="" tabIndex={0} aria-live={live ? "polite" : undefined}
       onScroll={({ currentTarget: el }) => { atNewest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 2; }}
       className={cn("call-turns flex flex-col overflow-y-auto text-[14px] leading-5 focus-visible:outline-none", live ? "max-h-[min(332px,calc(100vh-180px))] gap-2 p-3" : "max-h-[222px] gap-2.5 px-3.5 pb-4 pt-3")}>
-      {lines.map(({ id, who, text, settledChars = text.length }) => (
+      {lines.map(({ id, who, text, settledChars = text.length, notHeard }) => (
         <div key={id} dir="auto" data-chat-bubble={who === "person" && !live ? "simple" : undefined} style={who === "person" ? colored : undefined} className={who === "person" ? person : bot}>
           {text.slice(0, settledChars)}{settledChars < text.length && <span className="text-ink-tertiary">{text.slice(settledChars)}</span>}
+          {notHeard && <span className="mt-1 block text-[12px] leading-4 text-ink-secondary">{t("call.record.notHeard")}</span>}
         </div>
       ))}
       {personSpeaks && (

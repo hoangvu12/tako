@@ -2722,7 +2722,7 @@ interface SseClient {
 const sseClients = new Set<SseClient>();
 
 const upgrades = createUpgrades();
-const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.voice ?? {}) });
+const callServices = createCallServices({ elevenLabsAgent: () => agentInUse(cfg.voice ?? {}), elevenLabsToolsMade: async (agentId, toolIds) => { if (cfg.voice?.elevenLabsTako?.agentId === agentId) await saveVoice({ elevenLabsTako: { agentId, toolIds: [...toolIds] } }); } });
 const localModels = new ModelStore(), localVoice = createVoiceProcess({ modelDir: localModels.dir, log: (line) => console.warn(line) });
 const dictationServices = createDictationServices({ ownServer: () => ({ url: cfg.voice?.ownServerUrl ?? "", model: cfg.voice?.ownServerModel ?? "" }), hearing: { engine: localVoice } });
 const callWords = createCallWords({ dataDir: DATA_DIR, scrub: redactSecretsInText });
@@ -8876,6 +8876,7 @@ const calls = new CallController({
     const language = callLanguageOf(botId);
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
+  chat: (threadId) => store.activePath(threadId),
   opening: (botId, threadId) => {
     const bot = calledBot(botId), chat = store.activePath(threadId);
     return {

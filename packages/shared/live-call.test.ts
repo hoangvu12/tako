@@ -3,14 +3,18 @@ import { describe, expect, it } from "vite-plus/test";
 import { clampAppend, commentaryChunks, formatCallDuration, FULL_ANSWER_IN_CHAT, liveCallRowText } from "./live-call.ts";
 
 describe("commentaryChunks", () => {
+  it("never says that the rest is in the chat when it is not", () => {
+    expect(commentaryChunks(["The Falcon is lighter. ".repeat(200)], "is-nowhere-else").join(" ")).not.toContain("chat");
+  });
+
   it("keeps a short answer as one append", () => {
-    expect(commentaryChunks(["The tests pass.", "Two files changed."])).toEqual(["The tests pass. Two files changed."]);
+    expect(commentaryChunks(["The tests pass.", "Two files changed."], "is-in-chat")).toEqual(["The tests pass. Two files changed."]);
   });
 
   it("stays within the per-append limit and points to the chat when it cuts", () => {
     const sentence = "This sentence is about seventy characters long, give or take a word. ";
     const utterances = Array.from({ length: 200 }, () => sentence.trim());
-    const chunks = commentaryChunks(utterances);
+    const chunks = commentaryChunks(utterances, "is-in-chat");
     expect(chunks.length).toBe(3);
     for (const chunk of chunks) expect(new TextEncoder().encode(chunk).length).toBeLessThanOrEqual(500);
     expect(chunks.at(-1)?.endsWith(FULL_ANSWER_IN_CHAT)).toBe(true);
@@ -19,17 +23,17 @@ describe("commentaryChunks", () => {
 
   it("splits a single overlong utterance instead of dropping it", () => {
     const long = "word ".repeat(600).trim();
-    const chunks = commentaryChunks([long]);
+    const chunks = commentaryChunks([long], "is-in-chat");
     expect(chunks.length).toBeGreaterThan(1);
     for (const chunk of chunks) expect(chunk.length).toBeLessThanOrEqual(500);
   });
 
   it("returns nothing for an empty answer", () => {
-    expect(commentaryChunks(["", "  "])).toEqual([]);
+    expect(commentaryChunks(["", "  "], "is-in-chat")).toEqual([]);
   });
 
   it("keeps multilingual chunks inside a conservative 500-byte token bound", () => {
-    const chunks = commentaryChunks(["😀漢字".repeat(400)]);
+    const chunks = commentaryChunks(["😀漢字".repeat(400)], "is-in-chat");
     expect(chunks.length).toBe(3);
     for (const chunk of chunks) expect(new TextEncoder().encode(chunk).length).toBeLessThanOrEqual(500);
     expect(chunks.at(-1)?.endsWith(FULL_ANSWER_IN_CHAT)).toBe(true);

@@ -70,7 +70,8 @@ export class OpenAiStandInCall extends StandInCall {
     this.tell({ type: "session.output_transcript.delta", delta: `${this.wordsToSay.shift()} `, start_ms: this.saidToMs, end_ms: this.saidToMs += MS_PER_WORD });
   }
 
-  protected take({ type, content }: Message): void {
+  protected take({ type, content, delegation_id: jobId }: Message): void {
+    if (jobId && type === "session.thinking.append") this.takeToolAnswer(jobId, content);
     if (typeof content === "string" && Buffer.byteLength(content) > LONGEST_APPEND_BYTES) return this.tell({ type: "error", error: { code: "string_above_max_length" } });
     const wantsAReply = type === "session.commentary.append" || content?.startsWith("Reply aloud now");
     if (!wantsAReply && type === "session.thinking.append") this.toldQuietly.push(content);

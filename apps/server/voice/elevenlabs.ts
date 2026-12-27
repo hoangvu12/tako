@@ -1,17 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 import type { RawData, WebSocket } from "ws";
 
 import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/elevenlabs.ts";
 import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
-import { addFile, AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { addFile, AgentTrouble, factsOf, prepareTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering, seesPictures } from "./elevenlabs-models.ts";
-import { briefOf, END_CALL, ENDING, RECEIPT, TOO_LONG, requestIn, isOurOwnMessageEchoed } from "./job-tools.ts";
+import { briefOf, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
-import { RelayLine, type LineEars, type TellVoice } from "./relay-line.ts";
+import { RelayLine, type LineEars, type TellVoice, type ToolAnswer } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
@@ -32,10 +31,13 @@ const CREDITS_ANSWER_MS = 5_000;
 const PICTURES_ANSWER_MS = 10_000;
 const PICTURES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const QUIET_MS = 1_500;
+/** An agent replies after every function that answers, unless it calls this built-in one (elevenlabs.io/docs/eleven-agents/customization/tools/system-tools/skip-turn, read 2026-12-27). */
+const HOW_TO_STAY_SILENT = "Do not speak. If you have the function skip_turn, call it now.";
 
 export interface ElevenLabsOptions {
   apiUrl: string;
   agent(): AgentInUse | null;
+  toolsMade(agentId: string, toolIds: readonly string[]): Promise<unknown>;
   /** One line per message with its kind; never words, sound or the key. */
   trace?(line: string): void;
 }
@@ -62,7 +64,7 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
 /** An agent refuses a call that sets what its owner did not open to calls. */
-const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages }: AgentFacts, whose: AgentInUse["whose"]) => {
+const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages, tools }: AgentFacts, whose: AgentInUse["whose"]) => {
   const spoken = codeForCall(callLanguages, input.language) ?? (whose === "tako" ? publishedCodes(callLanguages, input.likely)[0] : undefined);
   const tts = {
     ...(input.voice ? { voice_id: input.voice } : {}),
@@ -71,7 +73,7 @@ const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages 
   return {
     type: "conversation_initiation_client_data",
     conversation_config_override: {
-      agent: { prompt: { prompt: briefOf(input) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
+      agent: { prompt: { prompt: briefOf(input, { checks: whose === "tako" || tools.has("check_on_work") }) }, ...(setsLanguage && spoken ? { language: spoken } : {}) },
       ...(Object.keys(tts).length ? { tts } : {}),
     },
   };
@@ -84,7 +86,6 @@ class ElevenLabsLine extends RelayLine {
   private readonly hearAt: ReturnType<typeof createResampler>;
   private readonly speakAt: ReturnType<typeof createResampler>;
   private readonly stillHere: ReturnType<typeof setInterval>;
-  private readonly tools = new Set<string>();
   private readonly replies = new Map<string, string>();
   private cutBefore = -1;
   private turnEnd: ReturnType<typeof setTimeout> | null = null;
@@ -109,16 +110,8 @@ class ElevenLabsLine extends RelayLine {
     });
   }
 
-  sound(pcm: Uint8Array): void {
+  protected sendMicrophone(pcm: Uint8Array): void {
     this.sendSound(JSON.stringify({ user_audio_chunk: this.hearAt(pcm).toString("base64") }));
-  }
-
-  took(jobId: string): void {
-    this.answerJob(jobId, RECEIPT);
-  }
-
-  refuseTooLong(jobId: string): void {
-    this.answerJob(jobId, TOO_LONG);
   }
 
   note(text: string): void {
@@ -131,6 +124,15 @@ class ElevenLabsLine extends RelayLine {
 
   protected tellVoice(text: string): void {
     this.send("user_message", { type: "user_message", text });
+  }
+
+  protected learn(text: string): void {
+    this.note(text);
+  }
+
+  protected sendToolAnswer({ id, text, wantsReply, endsCall }: ToolAnswer): void {
+    const result = wantsReply || endsCall ? text : `${text} ${HOW_TO_STAY_SILENT}`;
+    this.send("client_tool_result", { type: "client_tool_result", tool_call_id: id, result, is_error: false });
   }
 
   protected override async showPictures(pictures: readonly TurnImageInput[]): Promise<TellVoice | null> {
@@ -179,10 +181,15 @@ class ElevenLabsLine extends RelayLine {
         if (isOurOwnMessageEchoed(text)) return;
         const turn = this.quiet ? this.personInterrupts() : this.personTurn?.answered === false ? this.personTurn : this.newPersonTurn();
         this.personSays(text, { turn, final: true });
+        this.replyIsDue();
         return this.personStops();
       }
       case "vad_score": return this.receiveLoudness(message.vad_score_event?.vad_score ?? 0);
-      case "client_tool_call": return this.receiveCall(message.client_tool_call ?? {});
+      case "client_tool_call": {
+        const { tool_name: name, tool_call_id: id, parameters } = message.client_tool_call ?? {};
+        if (name && id) this.toolCalled(id, name, parameters);
+        return;
+      }
       case "client_error": {
         this.log("in client_error");
         const { error_name: name = "", message: text = "" } = message.error_event ?? {};
@@ -226,26 +233,9 @@ class ElevenLabsLine extends RelayLine {
     const now = Date.now();
     if (score >= TALKING) {
       this.loudAt = now;
+      this.personIsLoud();
       if (this.quiet) this.personInterrupts();
     } else if (now - this.loudAt > QUIET_MS) this.personStops();
-  }
-
-  private receiveCall({ tool_name: name, tool_call_id: id, parameters }: NonNullable<ServerMessage["client_tool_call"]>): void {
-    if (!name || !id) return;
-    this.log("in client_tool_call");
-    this.settlePerson();
-    this.tools.add(id);
-    if (name === END_CALL.name) {
-      this.answerJob(id, ENDING);
-      this.on({ type: "hang-up-asked" });
-      return;
-    }
-    const request = requestIn(parameters);
-    this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
-  }
-
-  private answerJob(id: string, result: string): void {
-    if (this.tools.delete(id)) this.send("client_tool_result", { type: "client_tool_result", tool_call_id: id, result, is_error: false });
   }
 }
 
@@ -285,7 +275,7 @@ async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promi
   }
 }
 
-export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): CallService {
+export function createElevenLabs({ apiUrl, agent, toolsMade, trace }: ElevenLabsOptions): CallService {
   const answering = elevenLabsAnswering(apiUrl);
   return {
     id: "elevenlabs",
@@ -317,8 +307,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       const first = JSON.stringify(firstMessage(input, facts, used.whose));
       if (models) {
         const setup = { answering: models.answering.id, voice: models.voice.id, pause: input.pause, words: input.words };
-        if (!isDeepStrictEqual(setup, facts.setup)) await fromAgent(setUpTakoAgent(apiUrl, input.key, used.id, facts, setup, signal));
-        if (facts.oldJobTool) await fromAgent(renewJobTool(apiUrl, input.key, facts.oldJobTool, signal));
+        await fromAgent(prepareTakoAgent({ apiUrl, key: input.key, agent: used, facts, setup, signal, toolsMade: (ids) => toolsMade(used.id, ids) }));
       }
       let notAvailable = false;
       return openSocket({

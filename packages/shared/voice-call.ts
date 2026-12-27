@@ -74,5 +74,7 @@ export interface CallTurn {
   text: string;
   /** epoch ms */
   at: number;
+  /** A result the bot gave on the call that the person did not hear to its end. */
+  notHeard?: true;
 }
 

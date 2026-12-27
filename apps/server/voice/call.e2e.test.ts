@@ -177,7 +177,8 @@ posixOnly("a call through a voice service", () => {
     writeFileSync(release, "");
     await line.asksToSay(SHORT_ANSWER);
     expect((await lines(bot.threadId)).map(({ text }) => text)).toContain(LONG_ANSWER);
-    expect(JSON.stringify(line.received)).not.toContain(LONG_ANSWER);
+    expect(line.askedToSay.join(" ")).not.toContain(LONG_ANSWER);
+    expect(line.toldQuietly).toContainEqual(expect.stringContaining(LONG_ANSWER));
     expect(await hangUp()).toMatchObject({ status: 200, body: { call: { status: "ended", endReason: "hung-up" } } });
   }, 60_000);
 

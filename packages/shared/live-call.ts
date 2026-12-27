@@ -12,10 +12,12 @@ function bytePrefix(text: string, budget: number): string {
 const MAX_SPOKEN_CHUNKS = 3;
 export const FULL_ANSWER_IN_CHAT = "The full answer is in the chat.";
 
+type Unsaid = "is-in-chat" | "is-nowhere-else";
+
 /** Group speakable utterances (from /api/tts/prepare) into appends. Long
- * answers are cut at a sentence boundary with a pointer to the chat, because
+ * answers are cut at a sentence boundary, with a pointer to the chat when the rest is there, because
  * a voice reading four minutes of a report is not a conversation. */
-export function commentaryChunks(utterances: string[]): string[] {
+export function commentaryChunks(utterances: string[], theRest: Unsaid): string[] {
   const chunks: string[] = [];
   let current = "";
   let truncated = false;
@@ -38,7 +40,7 @@ export function commentaryChunks(utterances: string[]): string[] {
   }
   if (current && chunks.length < MAX_SPOKEN_CHUNKS) chunks.push(current);
   else if (current) truncated = true;
-  if (truncated && chunks.length) {
+  if (truncated && chunks.length && theRest === "is-in-chat") {
     const last = chunks[chunks.length - 1];
     chunks[chunks.length - 1] = bytes(last) + 1 + bytes(FULL_ANSWER_IN_CHAT) <= APPEND_BYTE_LIMIT
       ? `${last} ${FULL_ANSWER_IN_CHAT}`

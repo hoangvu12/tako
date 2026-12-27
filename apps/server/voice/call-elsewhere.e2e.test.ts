@@ -123,6 +123,8 @@ posixOnly("a call to a bot on another computer", () => {
     await expect.poll(() => page.of("person").at(-1)?.speaking, { timeout: 5_000 }).toBe(true);
     line.finishTalking("thanks", { say: "You are welcome." });
     await page.hearsToTheEnd("You are welcome.");
+    line.person("did the answer come yet");
+    expect(await line.looksUp()).toMatch(/No work is going on\..*\nYou: Six times seven is 42\.$/s);
 
     expect((await api(here, "POST", `bots/${bot.id}/messages`, { text: "https://example.com/spring", sendId: `typed-${bot.id}` })).body).toMatchObject({ ok: true });
     await line.asksToSay("https://example.com/spring");

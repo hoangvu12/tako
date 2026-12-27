@@ -1,7 +1,7 @@
 // POSIX-gated: the fake engine is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,19 +23,24 @@ import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "./stand-in/gemini.ts";
 import { startOpenAiStandIn } from "./stand-in/openai.ts";
 import { startXaiStandIn } from "./stand-in/xai.ts";
+import { joinSound } from "./stand-in/page.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts"), FAKE_ACP = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const { good: key } = STAND_IN_KEYS;
 const TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
+const COMPARISON = "The Falcon weighs less than the Heron and costs a little more.";
+const WRITTEN = "The Falcon weighs 980 g and costs 1,400 in silver. The Heron weighs 1,120 g, costs 1,300 and is not sold in silver.";
+const KEY_FACTS = "Only the Falcon comes in silver, and it is the lighter one. The rest is in the chat.";
+const SPOKEN_ONLY = "The Falcon is the lighter one.";
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const SPEEDS: Record<VoiceServiceId, string> = { deepgram: "range", gemini: "words", elevenlabs: "words", openai: "words", xai: "range" };
 
 describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
   let child: ChildProcess, elevenLabs: Awaited<ReturnType<typeof startElevenLabsStandIn>>, dictation: DictationStandIn;
   let standIns: Record<VoiceServiceId, StandIn>, openAi: Awaited<ReturnType<typeof startOpenAiStandIn>>;
-  let home = "", base = "", output = "", trace = "";
+  let home = "", base = "", output = "", trace = "", workIsDone = "", steers = "";
 
   const request = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const response = await fetch(`${base}${path}`, {
@@ -44,7 +49,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     });
     return { status: response.status, body: await response.json().catch(() => null) as any };
   };
-  const chatOf = async (threadId: string) => (await request("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ text?: string; via?: string; call?: { endReason?: string }; card?: { requestId?: string; answered?: string } }>;
+  const chatOf = async (threadId: string) => (await request("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ role?: string; text?: string; via?: string; call?: { endReason?: string }; card?: { requestId?: string; answered?: string } }>;
   const openSocket = async (path: string, origin: string) => {
     const socket = new WebSocket(`${base.replace("http", "ws")}${path}`, { origin });
     await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
@@ -59,12 +64,23 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     standIns = { deepgram: await startDeepgramStandIn(), gemini: await startGeminiStandIn(), elevenlabs: elevenLabs, openai: openAi, xai: await startXaiStandIn() };
     home = mkdtempSync(join(tmpdir(), "tako-voices-"));
     trace = join(home, "trace.log");
+    workIsDone = join(home, "work.done");
+    steers = join(home, "steers.jsonl");
     mkdirSync(join(home, ".tako"));
     const routes = join(home, "text-routes.json");
-    writeFileSync(routes, JSON.stringify({ "User: what is six times seven": "Say what six times seven is." }));
+    writeFileSync(routes, JSON.stringify({ "User: what is six times seven": "Say what six times seven is.", "User: only the ones that come in silver": "Only laptops that come in silver." }));
     writeFileSync(join(home, ".tako", "config.json"), JSON.stringify({
       tts: { key }, permissions: savedMode("full"), features: { llmThreadTitles: false },
       instances: { claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: routes } },
+        works: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: {
+          FAKE_CLAUDE_REPLIES: JSON.stringify([COMPARISON]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: workIsDone, FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
+        } },
+        speaks: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: {
+          FAKE_CLAUDE_REPLIES: JSON.stringify([[`aloud: ${SPOKEN_ONLY}`]]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: workIsDone, FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
+        } },
+        writes: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" }, environment: {
+          FAKE_CLAUDE_REPLIES: JSON.stringify([[WRITTEN, `aloud: ${KEY_FACTS}`]]), FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_RELEASE: workIsDone, FAKE_CLAUDE_STEERS: steers, FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", input: { command: "compare" }, hold: true }]),
+        } },
         asks: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_ACP, fullAuto: false } } },
     }));
     const port = await freePortBlock([0, 1]);
@@ -195,12 +211,157 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const remote = await opening;
     expect(remote.openingInstructions).toContain(`You are ${bot.name}`);
     remote.person("what is six times seven", { delegate: "Six times seven" });
-    await remote.asksToSay("42");
+    await remote.learns("42");
     expect(await chatOf(bot.threadId)).toEqual(expect.arrayContaining([expect.objectContaining({ text: direct ? "Say what six times seven is." : "Six times seven", via: "call" }), expect.objectContaining({ text: "Six times seven is 42." })]));
     expect((await request("POST", "/api/voice/call/end", { callId })).status).toBe(200);
     page.close();
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));
   }, 60_000);
+
+  describe.each(["deepgram", "gemini", "elevenlabs", "an own agent at ElevenLabs", "openai", "xai"] as const)("stays in step with the bot on a call through %s", (through) => {
+    const id: VoiceServiceId = through === "an own agent at ElevenLabs" ? "elevenlabs" : through;
+    const canLookUp = id !== "openai" && through !== "an own agent at ElevenLabs";
+    let hangUp = async () => {}, own: string | undefined;
+    beforeAll(() => { if (through === "an own agent at ElevenLabs") own = addOwnAgent(elevenLabs.account, "Night desk"); });
+    afterAll(async () => {
+      if (!own) return;
+      await request("DELETE", "/api/voice/elevenlabs/agent");
+      elevenLabs.account.agents.delete(own);
+    });
+    afterEach(async () => {
+      writeFileSync(workIsDone, "");
+      await hangUp();
+    });
+
+    const working = async (engine: "works" | "writes" | "speaks" = "works") => {
+      rmSync(workIsDone, { force: true });
+      await saveKeys();
+      await settle({ callService: id });
+      if (id === "elevenlabs") await request("PUT", "/api/voice/elevenlabs/agent", own ? { whose: "own", id: own } : { whose: "tako" });
+      const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string; threadId: string } };
+      await request("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: engine, model: "claude-fake" } });
+      const opening = standIns[id].nextCall();
+      const { call: { callId } } = (await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...(id === "openai" ? { offer: OFFER } : {}) })).body;
+      const page = await joinSound(base, callId), remote = await opening;
+      hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); page.socket.close(); };
+      const isBusy = async () => (await request("GET", "/api/bots")).body.bots.find((one: { id: string }) => one.id === bot.id).busy === true;
+      const jobs = async () => (await chatOf(bot.threadId)).filter(({ role }) => role === "user").length;
+      remote.person("compare the laptops", { delegate: "Compare the Falcon and the Heron." });
+      await expect.poll(isBusy, { timeout: 20_000 }).toBe(true);
+      expect(await jobs()).toBe(1);
+      const isQuiet = async () => {
+        await expect.poll(() => remote.talking, { timeout: 10_000 }).toBe(false);
+        await pause(1_500);
+      };
+      const finishes = async () => {
+        writeFileSync(workIsDone, "");
+        await expect.poll(async () => (await chatOf(bot.threadId)).some(({ text }) => text === COMPARISON), { timeout: 20_000 }).toBe(true);
+      };
+      const goesOn = async () => {
+        const next = standIns[id].nextCall();
+        await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", callId, ...(id === "openai" ? { offer: OFFER } : {}) });
+        const again = await joinSound(base, callId);
+        hangUp = async () => { await request("POST", "/api/voice/call/end", { callId }); again.socket.close(); };
+        return next;
+      };
+      const transcript = async () => (await request("GET", `/api/voice/call/${callId}/words?threadId=${bot.threadId}`, undefined, { origin: base, "sec-fetch-site": "same-origin" })).body.turns as Array<{ who: string; text: string; notHeard?: true }>;
+      return { remote, page, jobs, isQuiet, finishes, goesOn, transcript, chat: () => chatOf(bot.threadId), hangUp: () => hangUp() };
+    };
+
+    it("knows a result that lands while the person talks, and still has it after it was talked over", async () => {
+      const { remote, jobs, isQuiet, finishes } = await working();
+      await isQuiet();
+      remote.startTalking();
+      await finishes();
+      await remote.learns("The Falcon weighs less");
+      expect(remote.personTalking).toBe(true);
+      remote.finishTalking("so which one is it", { say: "The Falcon weighs less, and it costs", seconds: 8 });
+      await expect.poll(() => remote.talking, { timeout: 5_000 }).toBe(true);
+      await pause(500);
+      remote.person("the bot has answered already, don't you see it");
+      if (canLookUp) expect(await remote.looksUp()).toMatch(/No work is going on\..*\nYou: The Falcon weighs less than the Heron and costs a little more\.$/s);
+      await pause(5_000);
+      for (const told of [remote.toldQuietly, remote.askedToSay]) expect(told.filter((text) => text.includes("The Falcon weighs less")).length).toBeLessThanOrEqual(1);
+      expect(remote.askedToSay.length).toBeLessThanOrEqual(1);
+      expect(await jobs()).toBe(1);
+    }, 60_000);
+
+    it.runIf(canLookUp)("says where a running job stands when it is asked about, and gives the bot nothing new", async () => {
+      const { remote, jobs, isQuiet } = await working();
+      await isQuiet();
+      remote.person("is it done yet");
+      expect(await remote.looksUp()).toMatch(/still working on it .*No result has come back/);
+      await pause(1_500);
+      expect(await jobs()).toBe(1);
+      expect(remote.askedToSay).toEqual([]);
+    }, 40_000);
+
+    it("gives a result that waited when the line dropped to the next line, once", async () => {
+      const { remote, isQuiet, goesOn, transcript } = await working("speaks");
+      await isQuiet();
+      remote.startTalking();
+      writeFileSync(workIsDone, "");
+      await remote.learns(SPOKEN_ONLY);
+      remote.drop();
+      await pause(500);
+      const next = await goesOn();
+      await next.learns(SPOKEN_ONLY);
+      await expect.poll(() => next.askedToSay.length, { timeout: 10_000 }).toBe(1);
+      await pause(3_000);
+      expect(next.askedToSay).toHaveLength(1);
+      expect((await transcript()).filter(({ notHeard }) => notHeard)).toEqual([]);
+    }, 60_000);
+
+    it("keeps a result that nobody heard readable in the words of the call", async () => {
+      const { remote, isQuiet, transcript, hangUp: end } = await working("speaks");
+      await isQuiet();
+      remote.startTalking();
+      writeFileSync(workIsDone, "");
+      await remote.learns(SPOKEN_ONLY);
+      await end();
+      await expect.poll(async () => (await transcript()).filter(({ notHeard }) => notHeard).map(({ text }) => text), { timeout: 5_000 }).toEqual([SPOKEN_ONLY]);
+    }, 60_000);
+
+    it("takes a correction into the running job, writes the full result in the chat and says its key facts", async () => {
+      const { remote, jobs, isQuiet, chat } = await working("writes");
+      await isQuiet();
+      remote.person("only the ones that come in silver", { delegate: "Only laptops that come in silver." });
+      await expect.poll(() => existsSync(steers) ? readFileSync(steers, "utf8") : "", { timeout: 20_000 }).toMatch(/silver/);
+      if (id === "openai") await remote.learns("nothing new started");
+      else expect([...remote.toolAnswers.values()].at(-1)).toMatch(/work you are already doing.*never say that something new started/);
+      expect(await jobs()).toBe(2);
+      writeFileSync(workIsDone, "");
+      await remote.asksToSay(id === "deepgram" || id === "openai" ? KEY_FACTS : "[Report from your own work]");
+      await remote.learns(KEY_FACTS);
+      expect(remote.knows.join(" ")).not.toContain(WRITTEN);
+      expect((await chat()).filter(({ role, text }) => role === "bot" && [WRITTEN, KEY_FACTS].includes(text ?? "")).map(({ text, via }) => [text, via])).toEqual([[WRITTEN, undefined], [KEY_FACTS, "call"]]);
+      if (canLookUp) expect(await remote.looksUp()).toContain(`You: ${WRITTEN}`);
+      rmSync(steers, { force: true });
+    }, 60_000);
+
+    it("gives the bot one job at most, says no more than its result and asks nobody to repeat when the voice hands over eight times while the microphone is muted", async () => {
+      const { remote, page, jobs, isQuiet, finishes } = await working();
+      await isQuiet();
+      await finishes();
+      await remote.learns("The Falcon weighs less");
+      await isQuiet();
+      const said = remote.saidAloud.length, answers: string[] = [], muted = setInterval(() => page.socket.send(Buffer.alloc(3_200)), 100);
+      try {
+        expect(await remote.handsOverNothing()).toContain("Nothing was started");
+        for (const wording of ["Compare the laptops.", "Look if the laptops are compared.", "Is the comparison back?", "Check the comparison.", "Ask for the comparison again.", "See which laptop won.", "Find the comparison.", "Read the comparison."]) {
+          answers.push(await (id === "openai" ? remote.handsOverNothing() : remote.handsOver(wording)));
+          await pause(700);
+        }
+        await pause(6_000);
+      } finally {
+        clearInterval(muted);
+      }
+      expect(answers.filter((answer) => answer.startsWith("Nothing was started")).length).toBeGreaterThanOrEqual(7);
+      if (id !== "openai") expect(remote.saidAloud.length - said).toBeLessThanOrEqual(2);
+      expect(remote.askedToSay.join(" ")).not.toMatch(/did not (hear|catch|understand)|again/i);
+      expect(await jobs()).toBeLessThanOrEqual(2);
+    }, 60_000);
+  });
 
   describe("a typed message", () => {
     const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

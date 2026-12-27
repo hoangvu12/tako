@@ -61,7 +61,8 @@ apps/web/src/lib/call/                 apps/server/voice/
   saved key makes none. Either Tako makes a private one, keeps its ids and can remove
   exactly that one again, or the person picks one of their own, which is only ever
   read: it must be private, let a call set its voice and instructions, and have a
-  client tool named `delegate` that waits for an answer. The routes are in
+  client tool named `delegate` that waits for an answer. With a second one named
+  `check_on_work`, without parameters, its voice can look things up too. The routes are in
   `apps/server/routes/elevenlabs-agent.ts`.
 - **The chosen language** goes to each service as that service writes it.
   `apps/server/voice/languages.ts` holds every service's published list; a language
@@ -98,12 +99,47 @@ apps/web/src/lib/call/                 apps/server/voice/
   0.7 seconds after the voice handed it over (`jobs-on-the-way.ts`), so that the last words
   of the sentence still count for a hang-up, a yes or no, or an answer. One that waits when
   the call ends goes at once, unless an approval is still open.
+- **Steering by voice.** A correction said while the bot works is handed over like a job and
+  goes to the work that runs. The voice is told so, and not to say that something new started.
+- **Hand-overs with nothing new.** A hand-over always goes through when the person said or
+  typed something since the last one, in whatever words the voice writes it
+  (`hand-overs.ts`). When nothing new was heard, those made before the words were used up go
+  through, so one sentence can be several jobs, and then one more. After that nothing starts
+  until the person says or types something. A hand-over without a text needs heard words. It
+  is all decided after the 0.7 seconds, so words that arrive late count. A refused one is
+  answered with where the work stands and the request to stay silent: Gemini gets the
+  answer as `SILENT`, Grok gets no `response.create`, and Tako's ElevenLabs agent has the
+  built-in `skip_turn` for it. Deepgram and an own agent without `skip_turn` have only the words.
+- **Looking up.** With `check_on_work` the voice sees where the work stands and the last
+  eight written messages of the chat, without cards, attachments or what was said on the call
+  (`look-up.ts`). The bot is not woken for it. With reading typed replies off, what was
+  typed during the call and the answers to it are left out; the answers to jobs from the call stay. GPT-Live calls no functions: it gets the results
+  and short notes on the work as they come.
 - **What the bot answers.** It says the result on the call with `send_message` and
-  `to: "call"`, and posts in the chat only what was asked for there or what helps to see.
+  `to: "call"`, in one or two plain sentences. It posts in the chat as well when the person
+  asks for that, or by itself when links, cards, pictures, tables, maps or structured details
+  really help, and not when the person said not to. The chat message goes first, and the
+  sentences for the call say that something is in the chat only when it is.
   Both the job and what was said on the call are kept with `via: "call"`, which no chat,
   preview, search or export shows. When the call is over or paused, the same send lands
   in the chat. What the bot sends to the call is said whole. An answer that comes only in the chat
   is told on the call as well, at a pause, shortened to at most two sentences for a service that reads lines word for word.
+  A result goes into the voice's session once and at once, also while someone talks, and
+  the voice is asked to speak about it at the next pause. When the person talks over it,
+  the sound stops, the voice is told how much was heard, and the app does not send
+  the result again: the voice still knows it.
+  A result the voice had not begun to tell when the line dropped, one it was in the middle
+  of, and one that came while the call was held are given to the next line once
+  (`call-results.ts`). How a result gets there:
+
+  | Service | A result while someone talks | Asked to speak |
+  |---|---|---|
+  | Deepgram | `UpdatePrompt` with the whole text | `InjectAgentMessage` with the short one, after the answer the voice still owes the person. When the voice spoke in between, `InjectUserMessage` asks it for what it has not told yet |
+  | Gemini | Content without a turn end, as soon as the voice is not generating, because content cuts it off | Content with a turn end |
+  | ElevenLabs | `contextual_update` | `user_message` |
+  | OpenAI | `commentary` on the job, at once | The model picks the moment |
+  | Grok | A system item | An item and `response.create` |
+
   An answer to an earlier request also arrives when it comes from a thread the bot
   works on in the background. An engine without `send_message` answers in the chat.
 - **Typed during a call.** It goes to the bot like any message and to the voice
@@ -115,13 +151,16 @@ apps/web/src/lib/call/                 apps/server/voice/
 - **After the call** the bot is woken once with a line no chat shows (`after-call.ts`):
   the call is over, and the last things the person said since the last job, at most six.
   A job that was still on its way goes first.
-  It writes one short message when something is owed and otherwise ends in silence. It is
+  It writes one short message when work still goes on, a follow-up is owed or it gave a
+  result on the call, and otherwise ends in silence. The line names the results the
+  person did not hear to the end. It is
   not woken after a call on which the person said nothing.
 - **Questions and approvals** are read out and answered by voice. A spoken yes or no
   for an approval must be clearly one, and is understood in English only. Words
   heard while the voice still sounds may be its echo and never count as consent.
 - **What was said** is kept on the home computer beside the chat, shown to people
-  only (`GET /api/voice/call/:id/words`), and deleted with the chat. The bot reads none
+  only (`GET /api/voice/call/:id/words`), and deleted with the chat. A result that went
+  to the call alone and was not heard to the end is kept there whole, marked as not heard. The bot reads none
   of it, only the jobs and the last lines it is woken with.
 - **Talking over the voice** silences the page at once. The page reports how many
   milliseconds came out of the speaker, and the voice's words are cut to match. For

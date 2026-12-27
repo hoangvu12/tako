@@ -5,6 +5,7 @@ import { VOICE_SERVICE_IDS, type VoiceServiceId } from "../../../packages/shared
 import type { VoiceConfig } from "./config.ts";
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
 import { agentInUse, createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
+import { landedOf, NEWS, nothingStarted, TOO_LONG } from "./job-tools.ts";
 import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
 import { createCallServices } from "./registry.ts";
 import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
@@ -18,6 +19,7 @@ import type { TypedInChat } from "./typed-in-chat.ts";
 
 const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:0\r\na=setup:actpass\r\n";
 const typed = (text: string): TypedInChat => ({ text, pictures: [] });
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const SPOKEN = new Set<ServiceEvent["type"]>(["person-words", "voice-words"]);
 
 const stops: Array<() => Promise<unknown> | void> = [];
@@ -28,17 +30,18 @@ const using = async <One extends StandIn>(starting: Promise<One>): Promise<One> 
   stops.push(() => standIn.stop());
   return standIn;
 };
-const serviceAt = (id: VoiceServiceId, standIn: StandIn, agent: AgentInUse | null = null, trace?: string): CallService =>
-  createCallServices({ elevenLabsAgent: () => agent, env: { ...standIn.env, ...(trace ? { TAKO_VOICE_TRACE: trace } : {}) } }).find((one) => one.id === id)!;
+const serviceAt = (id: VoiceServiceId, standIn: StandIn, agent: AgentInUse | null = null, trace?: string, toolsMade: (agentId: string, toolIds: readonly string[]) => Promise<unknown> = async () => {}): CallService =>
+  createCallServices({ elevenLabsAgent: () => agent, elevenLabsToolsMade: toolsMade, env: { ...standIn.env, ...(trace ? { TAKO_VOICE_TRACE: trace } : {}) } }).find((one) => one.id === id)!;
 
 async function elevenLabsWithItsAgent() {
   const standIn = await using(startElevenLabsStandIn());
   let made: VoiceConfig = {};
-  await createElevenLabsAgents({
-    apiUrl: standIn.env.TAKO_ELEVENLABS_CALLS_API!, key: () => STAND_IN_KEYS.good, saved: () => ({}),
+  const agents = createElevenLabsAgents({
+    apiUrl: standIn.env.TAKO_ELEVENLABS_CALLS_API!, key: () => STAND_IN_KEYS.good, saved: () => made,
     save: async (patch) => { made = patch; },
-  }).use({ whose: "tako" });
-  return { standIn, service: serviceAt("elevenlabs", standIn, agentInUse(made)) };
+  });
+  await agents.use({ whose: "tako" });
+  return { standIn, service: serviceAt("elevenlabs", standIn, agentInUse(made), undefined, async (agentId, toolIds) => { made = { ...made, elevenLabsTako: { agentId, toolIds: [...toolIds] } }; }), agents };
 }
 
 const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: CallService }>> = {
@@ -150,7 +153,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     const { line, remote, events, of, sees, talk } = await call({ standIn, service });
     remote.person("compare the three laptops", { delegate: "Compare three laptops" });
     await sees(() => of("job")).toEqual([{ type: "job", jobId: "fc_1", ...(service.sound === "direct" ? {} : { writtenTask: "Compare three laptops" }) }]);
-    line.took("fc_1");
+    line.took("fc_1", "new-work");
     await sees(talk).toEqual(["person: compare the three laptops", "voice: I'm on it."]);
     if (service.sound === "relay") {
       expect(remote.jobsTaken).toEqual(["fc_1"]);
@@ -166,7 +169,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     const { line, remote, of, sees } = await call({ standIn, service });
     remote.person("compare the three laptops", { delegate: "Compare three laptops" });
     await sees(() => of("job")).toHaveLength(1);
-    line.refuseTooLong("fc_1");
+    line.answerCalled("fc_1", TOO_LONG, "speak");
     await sees(() => remote.jobsTaken).toEqual(["fc_1"]);
     const answers = JSON.stringify(remote.received);
     expect(answers).toContain("Nothing was started");
@@ -178,18 +181,138 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     const { line, remote, of, sees, talk } = await call({ standIn, service });
     remote.person("compare the three laptops", { delegate: "Compare three laptops" });
     await sees(() => of("job").length).toBe(1);
-    line.took("fc_1");
+    line.took("fc_1", "new-work");
     await sees(talk).toContain("voice: I'm on it.");
     remote.person("tell me a story", { say: "Once there was a sea. It was deep.", seconds: 2 });
-    await sees(() => remote.talking).toBe(true);
+    await sees(() => of("voice-words").at(-1)?.text).toContain("sea");
     line.say({ jobId: "fc_1", kind: "result", full: "The Falcon is the lightest of the three.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
     // GPT-Live does not say where one of its turns ends and the next begins.
     await sees(() => talk().join(" / ").replaceAll("deep. / voice: ", "deep. ")).toBe(
       `person: compare the three laptops / voice: I'm on it. / person: tell me a story / voice: Once there was a sea. It was deep. ${service.saysResults === "exact" ? "The Falcon is the lightest." : "Here is what came back."}`,
     );
     expect(of("cut-off")).toEqual([]);
-    expect(remote.askedToSay).toEqual([expect.stringContaining(service.saysResults === "exact" ? "The Falcon is the lightest." : "The Falcon is the lightest of the three.")]);
+    expect(remote.askedToSay).toHaveLength(1);
+    expect(remote.knows.filter((text) => text.includes("The Falcon is the lightest"))).toHaveLength(1);
   }, 20_000);
+
+  it.runIf(id === "openai")("knows a result that lands while the person talks before they have finished", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote } = await call({ standIn, service });
+    remote.startTalking();
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await remote.until(() => remote.knows.some((text) => text.includes("The Falcon is the lightest.")), 2_000);
+  });
+
+  it.runIf(id !== "deepgram" && id !== "openai")("knows a result that lands while the person talks before they have finished, and is asked to tell it once", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.startTalking();
+    await sees(() => of("person-started").length).toBe(1);
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await remote.until(() => remote.knows.some((text) => text.includes("The Falcon is the lightest.")), 2_000);
+    expect(remote.personTalking).toBe(true);
+    remote.finishTalking("and the price", { say: "The Falcon is it, at nine hundred." });
+    await sees(() => of("voice-stopped").length).toBeGreaterThanOrEqual(1);
+    await pause(4_000);
+    expect(remote.knows.filter((text) => text.includes("The Falcon is the lightest."))).toHaveLength(1);
+    expect(remote.askedToSay).toHaveLength(1);
+    expect(of("cut-off")).toEqual([]);
+  }, 20_000);
+
+  it.runIf(id === "elevenlabs" || id === "gemini")("tells a result although the service never said that the person stopped", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, sees } = await call({ standIn, service });
+    remote.startTalking();
+    remote.personTalking = false;
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await expect.poll(() => remote.askedToSay.length, { timeout: 16_000 }).toBe(1);
+    await sees(() => remote.talking).toBe(true);
+  }, 25_000);
+
+  it.runIf(id !== "openai" && id !== "xai")("knows how much was heard of what the person talked over", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.say("The Falcon is the lightest and the Wren the cheapest.", 20);
+    await sees(() => of("voice-words").length).toBeGreaterThan(0);
+    remote.startTalking();
+    await sees(() => of("cut-off").length).toBe(1);
+    line.heard(of("cut-off")[0]!.turnId, 400, "The Falcon");
+    await remote.learns('heard only: "The Falcon"');
+    expect(remote.askedToSay).toEqual([]);
+  });
+
+  it.runIf(id !== "openai")("stays silent after a hand-over that started nothing", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.person("compare the laptops");
+    for (const [nth, request] of ["Compare the laptops.", "Look whether the laptops are compared.", "Ask for the comparison."].entries()) {
+      void remote.handsOver(request);
+      await sees(() => of("job").length).toBe(nth + 1);
+      line.answerCalled(`fc_${nth + 1}`, nothingStarted("No work is going on."), "stay-silent");
+      await sees(() => remote.jobsTaken.length).toBe(nth + 1);
+    }
+    await pause(1_500);
+    expect(remote.saidAloud).toEqual([]);
+  });
+
+  it("names the turn in which the voice told a result", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
+    await sees(() => of("told")).toEqual([{ type: "told", turnId: expect.any(String), resultIds: ["r1"] }]);
+    await sees(() => of("voice-words").map(({ turnId }) => turnId)).toContain(of("told")[0]!.turnId);
+    expect(remote.askedToSay).toHaveLength(1);
+  });
+
+  it.runIf(id === "gemini" || id === "xai")("waits with a result while the person's sound still comes, also when none of it became words yet", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees } = await call({ standIn, service });
+    remote.startTalking();
+    await sees(() => of("person-started").length).toBe(1);
+    const loud = new Uint8Array(new Int16Array(1_600).fill(6_000).buffer), microphone = setInterval(() => line.sound(loud), 100);
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await pause(15_000);
+    clearInterval(microphone);
+    expect(remote.askedToSay).toEqual([]);
+  }, 30_000);
+
+  it.runIf(id !== "openai")("looks up where the work stands without giving a job, and talks from the answer", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    expect(JSON.stringify([remote.received, "account" in standIn ? [...(standIn as unknown as { account: { tools: Map<string, Message> } }).account.tools.values()] : []])).toContain('"name":"check_on_work"');
+    remote.person("is it done yet");
+    const answer = remote.looksUp();
+    await sees(() => of("look-up")).toEqual([{ type: "look-up", lookUpId: "fc_1" }]);
+    line.answerCalled("fc_1", "No work is going on.", "speak");
+    expect(await answer).toBe("No work is going on.");
+    await sees(talk).toEqual(["person: is it done yet", "voice: This is where it stands."]);
+    expect(of("job")).toEqual([]);
+  });
+
+  it.runIf(id === "gemini" || id === "xai")("asks for no second reply when the voice said what it is on before it handed the job over", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    remote.person("compare the laptops", { delegate: "Compare the laptops", announced: "Comparing them now." });
+    await sees(() => of("job")).toHaveLength(1);
+    line.took("fc_1", "new-work");
+    await sees(() => remote.jobsTaken).toEqual(["fc_1"]);
+    await pause(1_000);
+    expect(talk()).toEqual(["person: compare the laptops", "voice: Comparing them now."]);
+  });
+
+  it.runIf(id !== "openai")("lets the voice finish its reply to a job it gave when a note comes right behind", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    remote.person("compare the three laptops", { delegate: "Compare three laptops" });
+    await sees(() => of("job").length).toBe(1);
+    line.took("fc_1", "new-work");
+    line.note("Progress: reading a page");
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
+    await sees(talk).toContain("voice: I'm on it.");
+    await remote.learns("The Falcon is the lightest.");
+    expect(remote.knows[0]).toContain("Progress: reading a page");
+    expect(of("cut-off")).toEqual([]);
+  });
 
   it("answers what the person typed once the voice has finished, and never takes it for words they said", async () => {
     const { standIn, service } = await kit();
@@ -232,7 +355,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     line.say({ kind: "line", full: "Hello.", gist: "Hello.", when: "at-a-pause" });
     line.typedInChat(typed("Anyone?"));
     line.note("Nothing.");
-    line.took("fc_1");
+    line.took("fc_1", "new-work");
     line.close();
     expect(events.at(-1)!.type).toBe("closed");
   });
@@ -302,23 +425,55 @@ describe("the language of a call", () => {
     const { standIn, service } = await elevenLabsWithItsAgent();
     const own = addOwnAgent(standIn.account, "Reception");
     const tools = () => [...standIn.account.tools].filter(([, tool]) => tool.tool_config.name === "delegate").map(([id, tool]) => [id, tool.tool_config.description]);
-    const ownTool = "own_tool_3", { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
+    const ownTool = "own_tool_4", { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
     for (const [id] of tools()) standIn.account.tools.get(id)!.tool_config.description = "as it was";
     await call({ standIn, service });
-    await call({ standIn, service: serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true }) });
+    await call({ standIn, service: serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true, madeTools: [] }) });
     expect(Object.fromEntries(tools())).toEqual({ ...asMade, [ownTool]: "as it was" });
+  });
+
+  it("gives a Tako agent made before the voice could look things up that tool, and takes it away with the agent", async () => {
+    const { standIn, service, agents } = await elevenLabsWithItsAgent(), [agent] = [...standIn.account.agents.values()] as [Message];
+    const lookUp = [...standIn.account.tools].find(([, tool]) => tool.tool_config.name === "check_on_work")![0];
+    standIn.account.tools.delete(lookUp);
+    agent.conversation_config.agent.prompt.tool_ids = agent.conversation_config.agent.prompt.tool_ids.filter((id: string) => id !== lookUp);
+    await call({ standIn, service });
+    const now = [...standIn.account.agents.values()][0]!.conversation_config.agent.prompt.tool_ids.map((id: string) => standIn.account.tools.get(id)?.tool_config.name);
+    expect(now.sort()).toEqual(["check_on_work", "delegate", "end_call"]);
+    await agents.removeTako();
+    expect([standIn.account.agents.size, standIn.account.tools.size]).toEqual([0, 0]);
+  });
+
+  it("leaves a tool its owner put on Tako's ElevenLabs agent as it is, also when the agent goes", async () => {
+    const { standIn, service, agents } = await elevenLabsWithItsAgent(), [agent] = [...standIn.account.agents.values()] as [Message];
+    const theirs = { tool_config: { type: "client", name: "check_on_work", description: "mine", expects_response: true } }, { prompt } = agent.conversation_config.agent;
+    const ours = prompt.tool_ids.find((id: string) => standIn.account.tools.get(id)!.tool_config.name === "check_on_work");
+    standIn.account.tools.set("theirs", theirs);
+    prompt.tool_ids = [...prompt.tool_ids.filter((id: string) => id !== ours), "theirs"];
+    await call({ standIn, service });
+    await agents.removeTako();
+    expect([...standIn.account.tools]).toEqual([["theirs", theirs]]);
+  });
+
+  it("tells an own ElevenLabs agent of looking things up only when its owner gave it the tool", async () => {
+    const standIn = await using(startElevenLabsStandIn()), id = addOwnAgent(standIn.account, "Reception");
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: true, madeTools: [] });
+    expect((await call({ standIn, service })).remote.openingInstructions).not.toContain("check_on_work");
+    standIn.account.tools.set("own_look", { tool_config: { type: "client", name: "check_on_work", expects_response: true } });
+    standIn.account.agents.get(id)!.conversation_config.agent.prompt.tool_ids.push("own_look");
+    expect((await call({ standIn, service })).remote.openingInstructions).toContain("check_on_work");
   });
 
   it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {
     const standIn = await using(startElevenLabsStandIn());
-    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true });
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true, madeTools: [] });
     const { remote } = await call({ standIn, service }, { language });
     expect(remote.opening!.conversation_config_override.agent.language).toBe(form);
   });
 
   it.each([["the agent lacks it", "ca", undefined], ["calls may not switch to it", "de", "language"]] as const)("is named as the reason when an own ElevenLabs agent can't take the call: %s", async (_why, language, closed) => {
     const standIn = await using(startElevenLabsStandIn());
-    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", closed), setsSpeed: true });
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", closed), setsSpeed: true, madeTools: [] });
     await expect(service.open(asked(service, { language }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", language });
     expect(standIn.calls).toEqual([]);
   });
@@ -370,7 +525,7 @@ describe("a call on Automatic", () => {
   it("starts Tako's ElevenLabs agent in the likeliest language it speaks, and an own agent as its owner set it up", async () => {
     const { standIn, service } = await elevenLabsWithItsAgent(), likely = ["is", "vi", "en"];
     expect(LANGUAGE_SENT.elevenlabs.in((await call({ standIn, service }, { likely })).remote.received[0]!)).toBe("vi");
-    const own = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true });
+    const own = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true, madeTools: [] });
     expect(LANGUAGE_SENT.elevenlabs.in((await call({ standIn, service: own }, { likely: ["de"] })).remote.received[0]!)).toBeUndefined();
   });
 });
@@ -451,7 +606,7 @@ describe("the settings of a call", () => {
     made.conversation_config.tts.model_id = "eleven_v3_conversational";
     expect([...standIn.account.agents.values()]).toEqual([made]);
 
-    const own = addOwnAgent(standIn.account, "Reception"), before = structuredClone(standIn.account), theirs = serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true });
+    const own = addOwnAgent(standIn.account, "Reception"), before = structuredClone(standIn.account), theirs = serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true, madeTools: [] });
     await call({ standIn, service: theirs }, { picks: { answering: "gpt-5.5" }, pause: "eager", words: WORDS });
     expect(standIn.account).toEqual(before);
     expect(theirs.acts({})).toEqual({ pause: false, words: false });
@@ -473,6 +628,40 @@ describe("the settings of a call", () => {
 });
 
 describe("what one service does on its own", () => {
+  it("Deepgram gets a typed message again that it refused in the middle of its own sentence", async () => {
+    const standIn = await using(startDeepgramStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("deepgram", standIn) });
+    remote.refusesLate = true;
+    remote.say("Once there was a sea. It was deep.", 6);
+    await sees(() => of("voice-words").length).toBeGreaterThan(0);
+    line.typedInChat(typed("and a ship"));
+    await remote.asksToSay("and a ship");
+  });
+
+  it("Deepgram tells a result once that lands while it still owes the person an answer", async () => {
+    const standIn = await using(startDeepgramStandIn());
+    const { line, remote, of, sees } = await call({ standIn, service: serviceAt("deepgram", standIn) });
+    remote.person("which one is it");
+    await sees(() => of("person-words").length).toBe(1);
+    line.note(landedOf("The Falcon is the lightest."), "result");
+    line.say({ resultId: "r1", kind: "result", full: "The Falcon is the lightest.", gist: "The Falcon is the lightest.", when: "at-a-pause" });
+    await pause(800);
+    remote.say("The Falcon is the lightest.");
+    await sees(() => of("voice-stopped").length).toBeGreaterThanOrEqual(1);
+    await pause(3_000);
+    expect(remote.saidAloud.filter((text) => text === "The Falcon is the lightest.")).toHaveLength(1);
+    expect(remote.askedToSay).toEqual([NEWS]);
+  }, 15_000);
+
+  it("Deepgram knows twenty results of one long call", async () => {
+    const standIn = await using(startDeepgramStandIn());
+    const { line, remote } = await call({ standIn, service: serviceAt("deepgram", standIn) });
+    for (let nth = 0; nth < 400; nth += 1) line.note("The user heard only the first few words of what you were saying to them just then.");
+    for (let nth = 1; nth <= 20; nth += 1) line.note(landedOf(`Result ${nth}: the lightest of the three laptops is the Falcon, at 980 grams, and it costs 1,400 in silver. The table is in the chat.`), "result");
+    await remote.learns("Result 20:");
+    expect(remote.toldQuietly.filter((text) => text.includes("Result ")).length).toBe(20);
+  });
+
   it("Gemini's end of a turn that was cut is not taken for the person's", async () => {
     const standIn = await using(startGeminiStandIn());
     const { remote, events, of, sees } = await call({ standIn, service: serviceAt("gemini", standIn) });
@@ -483,6 +672,20 @@ describe("what one service does on its own", () => {
     expect(events.filter(({ type }) => type !== "sound" && type !== "voice-words").map(({ type }) => type)).toEqual(["open", "person-started", "cut-off", "person-words", "person-stopped"]);
   });
 
+  it("ElevenLabs answers the person before it is asked to tell a result, also when they spoke into the end of the voice's sound", async () => {
+    const { line, remote, sees, talk } = await call(await elevenLabsWithItsAgent());
+    remote.say("Once there was a sea.", 3);
+    await sees(() => remote.talking).toBe(false);
+    remote.startTalking();
+    line.say({ kind: "result", full: "The Falcon is the lightest.", gist: "", when: "at-a-pause" });
+    await remote.learns("The Falcon is the lightest.");
+    remote.finishTalking("and what does it cost");
+    await pause(2_800);
+    remote.say("It costs nine hundred.");
+    await sees(talk).toContain("voice: Here is what came back.");
+    expect(talk().slice(-2)).toEqual(["voice: It costs nine hundred.", "voice: Here is what came back."]);
+  }, 20_000);
+
   it("Grok forgets what the person did not hear, and takes a new voice and speed in the call", async () => {
     const standIn = await using(startXaiStandIn());
     const { line, remote, of, sees } = await call({ standIn, service: serviceAt("xai", standIn) }, { voice: "leo", speed: 1.2 });
@@ -491,7 +694,7 @@ describe("what one service does on its own", () => {
     await sees(() => of("sound").length).toBeGreaterThan(2);
     remote.startTalking();
     await sees(() => of("cut-off").length).toBe(1);
-    line.heard(of("cut-off")[0]!.turnId, 200.4);
+    line.heard(of("cut-off")[0]!.turnId, 200.4, "Once");
     expect(await remote.until(() => remote.said("conversation.item.truncate")[0])).toMatchObject({ item_id: "voice_1", audio_end_ms: 200 });
     expect(line.change({ voice: "eve", speed: 0.8 })).toBe("now");
     await remote.until(() => remote.session.voice === "eve" && remote.session.audio.output.speed === 0.8);
@@ -523,7 +726,7 @@ describe("what one service does on its own", () => {
     const standIn = await using(startElevenLabsStandIn());
     const id = addOwnAgent(standIn.account, "Reception", closed);
     standIn.account.agents.get(id)!.conversation_config.agent.language = "de";
-    const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: closed !== "speed" });
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id, setsSpeed: closed !== "speed", madeTools: [] });
     const { remote, sees, talk } = await call({ standIn, service }, { voice: "rachel", speed: 1.1, language: "de" });
     const { agent, tts } = remote.opening!.conversation_config_override;
     expect([agent.language, tts]).toEqual(closed === "speed" ? ["de", { voice_id: "rachel" }] : [undefined, { voice_id: "rachel", speed: 1.1 }]);
@@ -551,7 +754,7 @@ describe("what one service does on its own", () => {
 
   it("ElevenLabs starts no call through an own agent that lost the tool for jobs", async () => {
     const standIn = await using(startElevenLabsStandIn());
-    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", "job-tool"), setsSpeed: true });
+    const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", "job-tool"), setsSpeed: true, madeTools: [] });
     await expect(service.open(asked(service), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ why: "service" });
     expect(standIn.calls).toEqual([]);
   });

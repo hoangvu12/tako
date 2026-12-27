@@ -58,21 +58,24 @@ export interface CallLine {
   /** The microphone: 16-bit mono at 16 kHz; "relay" only. */
   sound(pcm: Uint8Array): void;
   /** The job is with the bot: the voice goes on talking. */
-  took(jobId: string): void;
-  refuseTooLong(jobId: string): void;
-  /** To be heard. */
+  took(jobId: string, to: "new-work" | "running-work"): void;
+  /** Any other answer to what the voice called: a `job` or a `look-up`. */
+  answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void;
+  /** To be heard. A `result` reaches an "own-words" voice as soon as its service can take it, also while the person speaks. */
   say(update: SayUpdate): void;
   readonly takesPictures: readonly string[];
   typedInChat(typed: TypedInChat): void;
-  /** For the voice to know, not to say. */
-  note(text: string): void;
-  /** The page's count of what was played before a cut. */
-  heard(turnId: string, ms: number): void;
+  /** For the voice to know, not to say. A result has room kept for it where a service limits what a voice can hold. */
+  note(text: string, about?: "result"): void;
+  /** The person cut this turn off: the page's count of what was played, and the words in it. */
+  heard(turnId: string, ms: number, words: string): void;
   change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call";
   close(): void;
 }
 
 export interface SayUpdate {
+  /** Only with a `result`: what `told` names it by. */
+  resultId?: string;
   jobId?: string;
   kind: "result" | "question" | "approval" | "line";
   /** The whole message, clamped; for "own-words". */
@@ -94,8 +97,11 @@ export type ServiceEvent =
   | { type: "person-words"; turnId: string; text: string; final: boolean; overVoice?: boolean }
   | { type: "voice-words"; turnId: string; text: string; final: boolean }
   | { type: "voice-stopped"; turnId: string }
+  /** The voice began this turn after it was asked to say these results. */
+  | { type: "told"; turnId: string; resultIds: readonly string[] }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
   | { type: "job"; jobId: string; writtenTask?: string }
+  | { type: "look-up"; lookUpId: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */
   | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; refusedModel?: RefusedModel };

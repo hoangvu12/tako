@@ -21,6 +21,7 @@ export function typedForVoice(message: string, takesPictures: readonly string[])
   return { text: linesOf([words, ...Array<string>(images.length - pictures.length).fill(UNSEEN_PICTURE)]), pictures };
 }
 
+export const withoutAttachments = (text: string): string => text.replace(ATTACHMENT, "").trim();
 export const inWords = ({ text, pictures }: TypedInChat, seesPictures = false): string =>
   linesOf([text, ...pictures.map(() => seesPictures ? SEEN_PICTURE : UNSEEN_PICTURE)]);
 export const keptOf = (typed: TypedInChat): string => inWords(typed).slice(0, MAX_KEPT_CHARS);

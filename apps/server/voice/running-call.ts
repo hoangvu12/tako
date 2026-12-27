@@ -1,0 +1,155 @@
+import { randomUUID } from "node:crypto";
+
+import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts";
+import type { RequestAuth } from "../request-auth.ts";
+import type { Message } from "../store.ts";
+import { CallResults } from "./call-results.ts";
+import type { CallActivity, CallDeps, VoiceChoice } from "./call-deps.ts";
+import type { CallLine, CallService, OpenCall } from "./contract.ts";
+import { HandOvers } from "./hand-overs.ts";
+import { Heard } from "./heard.ts";
+import { JobsOnTheWay } from "./jobs-on-the-way.ts";
+import type { SoundPage } from "./sound-socket.ts";
+import { spokenIn } from "./spoken.ts";
+import type { VoiceTurn } from "./voice-turn.ts";
+
+export type Timer = ReturnType<typeof setTimeout>;
+
+interface OpenCard {
+  requestId: string;
+  asks: string;
+  submitted: boolean;
+}
+
+export interface Call {
+  state: LiveCallState;
+  auth: RequestAuth;
+  phoneId: string | null;
+  personKey: string | undefined;
+  botName: string;
+  service: CallService;
+  line: CallLine | null;
+  opening: AbortController;
+  say: ReturnType<typeof spokenIn>;
+  choice: VoiceChoice;
+  page: SoundPage | null;
+  pageCame: boolean;
+  holdTimer: Timer | null;
+  pausedAt: number | null;
+  pausedMs: number;
+  said: Array<OpenCall["history"][number]>;
+  wentLive: boolean;
+  heard: Heard;
+  personSpokeOverVoice: boolean;
+  personTurns: Map<string, number>;
+  voiceTurns: VoiceTurn[];
+  audibleUntil: number;
+  cut: { turns: VoiceTurn[]; at: number; timer: Timer } | null;
+  lastDecision: { at: number; copy: string } | null;
+  jobs: JobsOnTheWay;
+  activeJob: string | undefined;
+  onTheWay: Set<string>;
+  handOvers: HandOvers;
+  results: CallResults;
+  lastProgressAt: number;
+  lastActivityAt: number;
+  lastActivity: CallActivity;
+  workStartedAt: number | null;
+  workSteps: number;
+  lastStep: string | null;
+  lastStepAt: number;
+  lastStatusAt: number;
+  approval: OpenCard | null;
+  question: OpenCard | null;
+  waitingCards: Message[];
+  announced: Set<string>;
+  pendingCall: Set<string>;
+  followedRequests: Set<string>;
+  claimNextTerminal: boolean;
+  queuedIds: Set<string>;
+  typedTexts: Map<string, string>;
+  saidSinceTask: string[];
+  toldByBot: boolean;
+  batches: Map<string, string[]>;
+  drainBatch: string[] | null;
+  settledAnswers: Set<string>;
+  goodbye: boolean;
+  timers: Set<Timer>;
+  consentTimer: Timer | null;
+  idleTimer: ReturnType<typeof setInterval> | null;
+  unsubscribe: (() => void) | null;
+  stats: { jobs: number; sentToBot: number; answers: number; approvals: number; nothingNew: number; lookUps: number; replies: number; errors: string[] };
+}
+
+export interface NewCall {
+  auth: RequestAuth;
+  device?: string;
+  botId: string;
+  botName: string;
+  threadId: string;
+  client: LiveClient;
+  calledFrom?: LiveCallState["calledFrom"];
+}
+
+export function newCall(input: NewCall, service: CallService, deps: CallDeps, now: number): Call {
+  const choice = deps.voice(input.botId, service);
+  return {
+    state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, startedAt: now, status: "connecting", ...(input.calledFrom ? { calledFrom: input.calledFrom } : {}) },
+    auth: input.auth,
+    phoneId: input.device ?? null,
+    personKey: deps.personKey(input.auth),
+    botName: input.botName,
+    service,
+    line: null,
+    opening: new AbortController(),
+    say: spokenIn(deps.language(input.threadId, choice.language)),
+    choice,
+    page: null,
+    pageCame: false,
+    holdTimer: null,
+    pausedAt: null,
+    pausedMs: 0,
+    said: [],
+    wentLive: false,
+    heard: new Heard(),
+    personSpokeOverVoice: false,
+    personTurns: new Map(),
+    voiceTurns: [],
+    audibleUntil: 0,
+    cut: null,
+    lastDecision: null,
+    jobs: new JobsOnTheWay(),
+    activeJob: undefined,
+    onTheWay: new Set(),
+    handOvers: new HandOvers(),
+    results: new CallResults(),
+    lastProgressAt: 0,
+    lastActivityAt: now,
+    lastActivity: "idle",
+    workStartedAt: null,
+    workSteps: 0,
+    lastStep: null,
+    lastStepAt: 0,
+    lastStatusAt: 0,
+    approval: null,
+    question: null,
+    waitingCards: [],
+    announced: new Set(),
+    pendingCall: new Set(),
+    followedRequests: new Set(),
+    claimNextTerminal: false,
+    queuedIds: new Set(),
+    typedTexts: new Map(),
+    saidSinceTask: [],
+    toldByBot: false,
+    batches: new Map(),
+    drainBatch: null,
+    settledAnswers: new Set(),
+    goodbye: false,
+    timers: new Set(),
+    consentTimer: null,
+    idleTimer: null,
+    unsubscribe: null,
+    stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, nothingNew: 0, lookUps: 0, replies: 0, errors: [] },
+  };
+}

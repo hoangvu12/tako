@@ -5,9 +5,14 @@ import { callEndedNote, createAfterCall } from "./after-call.ts";
 
 describe("what the bot reads when a call ended", () => {
   it("quotes the last six things the person said, newest first, and nothing when a job took them all", () => {
-    const note = callEndedNote(["one", "two", "three", "four", "five", "six", "seven"]);
+    const note = callEndedNote({ saidSinceTask: ["one", "two", "three", "four", "five", "six", "seven"], unheardResults: [] });
     expect(note.match(/"(one|two|three|four|five|six|seven)"/g)).toEqual(['"seven"', '"six"', '"five"', '"four"', '"three"', '"two"']);
-    expect(callEndedNote([])).not.toContain("also said");
+    expect(callEndedNote({ saidSinceTask: [], unheardResults: [] })).not.toContain("also said");
+  });
+
+  it("names the results that the person did not hear to the end", () => {
+    expect(callEndedNote({ saidSinceTask: [], unheardResults: ["The Falcon is lighter."] })).toMatch(/did not hear.*"The Falcon is lighter\."/);
+    expect(callEndedNote({ saidSinceTask: [], unheardResults: [] })).not.toContain("did not hear");
   });
 });
 
@@ -23,7 +28,7 @@ describe("waking the bot after a call", () => {
       busy: () => busy, log: () => {},
       start: async (botId, threadId) => { woken.push(`${botId} ${threadId}`); },
     });
-    afterCall.ended({ botId: "bot1", threadId: "t1", saidSinceTask: [] });
+    afterCall.ended({ botId: "bot1", threadId: "t1", saidSinceTask: [], unheardResults: [] });
     await vi.advanceTimersByTimeAsync(5_000);
     expect(woken).toEqual([]);
     busy = false;

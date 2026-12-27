@@ -31,15 +31,20 @@ class ScriptedLine implements CallLine {
   readonly takesPictures = [];
   readonly typedIn: string[] = [];
   readonly taken: string[] = [];
-  readonly tooLong: string[] = [];
+  readonly answered: Array<[string, string]> = [];
+  readonly silent: string[] = [];
   readonly changes: object[] = [];
   readonly heardMs: Array<[string, number]> = [];
   microphone = 0;
   closed = false;
   constructor(given: OpenCall, tell: (event: ServiceEvent) => void) { this.given = given; this.tell = tell; }
   sound(pcm: Uint8Array) { this.microphone += pcm.length; }
-  took(jobId: string) { this.taken.push(jobId); }
-  refuseTooLong(jobId: string) { this.tooLong.push(jobId); }
+  readonly goesTo: string[] = [];
+  took(jobId: string, to: "new-work" | "running-work") { this.taken.push(jobId); this.goesTo.push(to); }
+  answerCalled(id: string, text: string, then: "speak" | "stay-silent") {
+    this.answered.push([id, text]);
+    if (then === "stay-silent") this.silent.push(id);
+  }
   say(update: SayUpdate) { this.said.push(update); }
   typedInChat({ text }: TypedInChat) { this.typedIn.push(text); }
   note(text: string) { this.notes.push(text); }
@@ -55,8 +60,9 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const logs: string[] = [];
   const queue = new Set<string>();
   const settings = { readTypedReplies: true, idleMinutes: 5 };
-  const kept: Array<{ who: string; text: string }> = [];
+  const kept: Array<{ who: string; text: string; notHeard?: true }> = [];
   const choice: VoiceChoice = { voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [] };
+  const chat: Message[] = [];
   let activity: CallActivity = "idle";
   let messages = 0;
   const service: CallService = {
@@ -83,11 +89,12 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     voice: () => ({ ...choice }),
     opening: () => ({ instructions: "Be Ada.", history: [{ who: "person", text: "hello" }], likely: ["vi"] }),
     language: () => "en",
+    chat: () => chat,
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
     writeTask: async () => null,
     callEnded,
-    words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text }); } },
+    words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text, ...(turn.notHeard ? { notHeard: true } : {}) }); } },
     recordCall,
     log: (line) => { logs.push(line); },
     ...overrides,
@@ -98,7 +105,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   let turns = 0;
   const line = () => lines.at(-1)!;
   return {
-    controller, send, respond, recordCall, callEnded, lines, states, logs, queue, settings, choice, kept, emit, settle, line,
+    controller, send, respond, recordCall, callEnded, lines, states, logs, queue, settings, choice, chat, kept, emit, settle, line,
     message: (m: Partial<Message> & { id: string }) => emit({ type: "message", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     patch: (m: Partial<Message> & { id: string }) => emit({ type: "message.patch", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     setActivity: async (next: CallActivity) => { activity = next; emit({ type: "bot", botId: "bot1" }); await settle(); },
@@ -642,7 +649,7 @@ describe("work handed to the bot", () => {
     t.hear("compare these laptops");
     await t.ask("j1", "x".repeat(8_001));
     expect(t.send).not.toHaveBeenCalled();
-    expect([t.line().taken, t.line().tooLong]).toEqual([[], ["j1"]]);
+    expect([t.line().taken, t.line().answered]).toEqual([[], [["j1", expect.stringContaining("8000 characters")]]]);
     await t.ask("j2", "x".repeat(8_000));
     expect(t.sent()).toEqual(["x".repeat(8_000)]);
   });
@@ -669,11 +676,13 @@ describe("work handed to the bot", () => {
     expect(t.sent()).toEqual(["Compare the weight of the Falcon and the Heron.", "and the cheapest"]);
   });
 
-  it("asks the person to repeat what was not heard", async () => {
+  it("starts nothing for a hand-over without a task while nothing was heard, and has nobody asked to repeat", async () => {
     const t = await onCall();
     await t.ask("j1");
     expect(t.send).not.toHaveBeenCalled();
-    expect(t.line().said).toEqual([expect.objectContaining({ jobId: "j1", full: LIVE_COPY.notHeard })]);
+    expect(t.said()).toEqual([]);
+    expect(t.line().taken).toEqual([]);
+    expect(t.line().answered).toEqual([["j1", expect.stringMatching(/^Nothing was started.*No work is going on\..*Say nothing now/)]]);
   });
 
   it("says only the bot's final answer, once, for the job it answers", async () => {
@@ -685,7 +694,7 @@ describe("work handed to the bot", () => {
     t.patch(answer);
     t.patch({ ...answer, turnSucceeded: true });
     await t.settle();
-    expect(t.line().said).toEqual([{ kind: "result", jobId: "j1", full: "You have two new emails. One is from Sam.", gist: "You have two new emails. One is from Sam.", when: "at-a-pause" }]);
+    expect(t.line().said).toEqual([{ kind: "result", resultId: "b2", jobId: "j1", full: "You have two new emails. One is from Sam.", gist: "You have two new emails. One is from Sam.", when: "at-a-pause" }]);
   });
 
   it("has a voice that reads word for word say the short version", async () => {
@@ -804,6 +813,124 @@ describe("work handed to the bot", () => {
   });
 });
 
+describe("asked again", () => {
+  const RESULT = { id: "b1", text: "The Falcon is lighter.", requestMessageId: "m1", turnTerminal: true, at: 5 };
+
+  it("gives the bot one more job at most while nothing new is heard, however the voice words it, and refuses the rest in silence", async () => {
+    const t = await onCall();
+    t.hear("check whether my results came");
+    const wordings = ["Check whether the results came.", "Look if there are results.", "See if results are back.", "Check for the results again.", "Find out about the results.", "Any results yet?", "Look up the results.", "Check the results once more.", "Read the results."];
+    for (const [nth, wording] of wordings.entries()) await t.ask(`j${nth}`, wording);
+    expect(t.sent()).toEqual(wordings.slice(0, 2));
+    expect(t.line().taken).toEqual(["j0", "j1"]);
+    expect(t.line().silent).toEqual(["j2", "j3", "j4", "j5", "j6", "j7", "j8"]);
+    expect(t.line().answered.at(-1)![1]).toMatch(/^Nothing was started/);
+    expect(t.said()).toEqual([]);
+    t.type("the blood test I mean");
+    await t.ask("j9", "Check the results of the blood test.");
+    expect(t.sent().at(-1)).toBe("Check the results of the blood test.");
+  });
+
+  it.each([
+    ["a changed number", [["a table for four", "Book a table for four."], ["for five", "Book a table for five."], ["no, four after all", "Book a table for four."]]],
+    ["a job taken up again after a stop", [["check the mail", "Check the mail."], ["stop", "stop"], ["do check the mail after all", "Check the mail."]]],
+    ["a changed sign", [["set the freezer to minus five", "Set the freezer to -5."], ["plus five", "Set the freezer to +5."]]],
+    ["signs behind a letter", [["search for C", "Search for C"], ["C plus plus", "Search for C++"]]],
+    ["the same words asked for again", [["is it done yet", "Compare the laptops."], ["is it done now", "Compare the laptops."]]],
+  ] as const)("gives the bot every job after new words from the person: %s", async (_what, turns) => {
+    const t = await onCall();
+    for (const [nth, [words, request]] of turns.entries()) {
+      t.hear(words);
+      await t.ask(`j${nth}`, request);
+      await t.setActivity("working");
+    }
+    expect(t.sent()).toEqual(turns.map(([, request]) => request));
+    expect(t.line().answered).toEqual([]);
+  });
+
+  it("does a finished job again when the words that ask for it arrive just after the hand-over", async () => {
+    const t = await onCall();
+    t.hear("which laptop is lighter");
+    await t.ask("j1", "Find the lighter laptop.");
+    t.patch(RESULT);
+    await t.ask("j2", "Find the lighter laptop.");
+    t.line().tell({ type: "job", jobId: "j3", writtenTask: "Find the lighter laptop." });
+    await vi.advanceTimersByTimeAsync(200);
+    t.hear("check it again");
+    await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
+    expect(t.sent()).toHaveLength(3);
+    expect(t.line().taken).toEqual(["j1", "j2", "j3"]);
+  });
+
+  it("tells the voice whether a job is new work or goes to the work that runs", async () => {
+    const t = await onCall();
+    t.hear("which laptop is lighter");
+    await t.ask("j1", "Find the lighter laptop.");
+    t.hear("only silver ones");
+    await t.ask("j2", "Only silver laptops.");
+    t.patch(RESULT);
+    t.patch({ ...RESULT, id: "b2", requestMessageId: "m2" });
+    await t.setActivity("idle");
+    t.hear("and the weather");
+    await t.ask("j3", "Look up the weather.");
+    expect(t.sent()).toEqual(["Find the lighter laptop.", "Only silver laptops.", "Look up the weather."]);
+    expect(t.line().goesTo).toEqual(["new-work", "running-work", "new-work"]);
+  });
+
+  it("shows a voice that looks the last eight written messages, oldest first, and wakes nobody", async () => {
+    const t = await onCall();
+    const written = (id: number, role: "user" | "bot", text: string, more: Partial<Message> = {}) => t.chat.push({ id: `c${id}`, role, kind: "text", text, at: id, ...more } as Message);
+    for (let at = 0; at < 9; at += 1) written(at, at % 2 ? "bot" : "user", `line ${at}`);
+    written(9, "user", 'See this\n<attached-image path="/tmp/a.png" />');
+    written(10, "bot", "said aloud", { via: "call" });
+    written(11, "user", "Bo asks: ready?", { peerAsk: { botId: "bo", name: "Bo" } });
+    written(12, "bot", "Approve?", { kind: "options" });
+    t.line().tell({ type: "look-up", lookUpId: "l1" });
+    const [[id, answer]] = t.line().answered as [[string, string]];
+    expect(id).toBe("l1");
+    expect(answer.split("\n").slice(-8)).toEqual(["User: line 2", "You: line 3", "User: line 4", "You: line 5", "User: line 6", "You: line 7", "User: line 8", "User: See this"]);
+    expect(answer).not.toMatch(/tmp|aloud|Bo asks|Approve/);
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.said()).toEqual([]);
+  });
+
+  it("shows what the bot waits for", async () => {
+    const t = await onCall();
+    t.message({ id: "q1", kind: "options", card: { title: "Your bot has a question", subtitle: "Which account?", options: ["Main", "Savings"], requestId: "r7" } });
+    await t.settle();
+    t.line().tell({ type: "look-up", lookUpId: "l1" });
+    expect(t.line().answered[0]![1]).toMatch(/waiting for the user.*Which account\?.*Savings/);
+  });
+
+  it("shows neither what was typed during the call nor its answer when typed messages are not for the voice", async () => {
+    const t = await onCall();
+    t.settings.readTypedReplies = false;
+    t.hear("which laptop is lighter");
+    await t.ask("j1", "Find the lighter laptop.");
+    t.patch(RESULT);
+    t.chat.push({ role: "bot", kind: "text", ...RESULT, at: Date.now() } as Message);
+    t.type("book a table");
+    const answer = { id: "b9", role: "bot", kind: "text", text: "The table is booked.", requestMessageId: "typed-2", turnTerminal: true, at: Date.now() } as Message;
+    t.patch(answer);
+    t.chat.push(answer);
+    await t.settle();
+    t.chat.push({ id: "c1", role: "user", kind: "text", text: "from before", at: 1 } as Message, { id: "c2", role: "user", kind: "text", text: "book a table", at: Date.now() + 1 } as Message);
+    t.line().tell({ type: "look-up", lookUpId: "l1" });
+    expect(t.line().answered[0]![1]).toContain("from before");
+    expect(t.line().answered[0]![1]).toContain("You: The Falcon is lighter.");
+    expect(t.line().answered[0]![1]).not.toMatch(/book a table|table is booked/);
+  });
+
+  it("lets a voice that reads word for word know the whole result at once, before its short version is written", async () => {
+    const t = await onCall({ gist: () => new Promise(() => {}) }, { saysResults: "exact" });
+    t.hear("which laptop is lighter");
+    await t.ask("j1");
+    t.patch(RESULT);
+    await t.settle();
+    expect(t.line().notes.at(-1)).toContain("The Falcon is lighter.");
+  });
+});
+
 describe("a message typed during the call", () => {
   const LINK = "https://example.com/a_b/?q=caf%C3%A9&x=1#top";
 
@@ -863,6 +990,7 @@ describe("what the bot says on the call", () => {
     await t.ask("j1", "Find the lighter laptop.");
     t.message(aloud("a1", "The Falcon is lighter."));
     t.patch(aloud("a1", "The Falcon is lighter.", { turnTerminal: true }));
+    t.hear("and the cheaper one");
     await t.ask("j2", "Find the cheaper one.");
     t.message({ id: "a2", text: "The Wren is cheaper.", requestMessageId: "m2", turnId: "x2", turnTerminal: true });
     await t.settle();
@@ -881,6 +1009,86 @@ describe("what the bot says on the call", () => {
   });
 });
 
+describe("a result the person has not heard yet", () => {
+  const aloud = (id: string, text: string) => ({ id, text, via: "call" as const, requestMessageId: "m1", turnId: "x1" });
+  const withAJob = async (kind: Partial<CallService> = {}) => {
+    const t = await onCall({}, kind);
+    t.hear("which laptop is lighter");
+    await t.ask("j1", "Find the lighter laptop.");
+    await t.setActivity("working");
+    return t;
+  };
+  const goOn = async (t: Awaited<ReturnType<typeof withAJob>>) => {
+    await t.start();
+    expect(t.said("result")).toEqual([]);
+    t.join();
+    await t.settle();
+  };
+
+  it.each(["own-words", "exact"] as const)("is given to the next line once when the line dropped first, or while the call was held (%s)", async (saysResults) => {
+    const t = await withAJob({ saysResults });
+    t.message(aloud("a1", "The Falcon is lighter."));
+    await t.settle();
+    expect(t.said("result")).toEqual(["The Falcon is lighter."]);
+    t.line().tell({ type: "closed", why: "network" });
+    t.message(aloud("a2", "It costs 1,400."));
+    await t.settle();
+    await goOn(t);
+    expect(t.lines).toHaveLength(2);
+    expect(t.said("result")).toEqual(["The Falcon is lighter.", "It costs 1,400."]);
+    for (const [turnId, resultIds] of [["v1", ["a1"]], ["v2", ["a2"]]] as const) {
+      t.line().tell({ type: "told", turnId, resultIds });
+      t.speak(turnId, "It is told.", 1);
+      t.line().tell({ type: "voice-stopped", turnId });
+      await vi.advanceTimersByTimeAsync(3_000);
+    }
+    t.line().tell({ type: "closed", why: "network" });
+    await goOn(t);
+    expect(t.said("result")).toEqual([]);
+    t.controller.end(t.controller.current()!.callId);
+    expect(t.kept.filter(({ notHeard }) => notHeard)).toEqual([]);
+    expect(t.callEnded.mock.calls[0]![0].unheardResults).toEqual([]);
+  });
+
+  it("is told again when the line dropped in the middle of telling it", async () => {
+    const t = await withAJob();
+    t.message(aloud("a1", "The Falcon is lighter."));
+    await t.settle();
+    t.line().tell({ type: "told", turnId: "v1", resultIds: ["a1"] });
+    t.speak("v1", "The Falcon is the lighter one of the two.", 4);
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.line().tell({ type: "closed", why: "network" });
+    await goOn(t);
+    expect(t.said("result")).toEqual(["The Falcon is lighter."]);
+  });
+
+  it.each([["talked over", true], ["never spoken", false]])("stays readable in the call's words and reaches the bot at the end: %s", async (_how, began) => {
+    const t = await withAJob();
+    t.message(aloud("a1", "The Falcon is lighter."));
+    t.message({ id: "b1", text: "The Wren is in the chat.", requestMessageId: "m1", turnId: "x1" });
+    await t.settle();
+    if (began) {
+      t.line().tell({ type: "told", turnId: "v1", resultIds: ["a1"] });
+      t.speak("v1", "The Falcon is the lighter one of the two.", 4);
+      await vi.advanceTimersByTimeAsync(1_000);
+      t.line().tell({ type: "person-started" });
+      await vi.advanceTimersByTimeAsync(2_000);
+    }
+    t.controller.end(t.controller.current()!.callId);
+    expect(t.kept.filter(({ notHeard }) => notHeard)).toEqual([{ who: "bot", text: "The Falcon is lighter.", notHeard: true }]);
+    await t.settle();
+    expect(t.callEnded.mock.calls[0]![0].unheardResults).toEqual(["The Falcon is lighter."]);
+  });
+
+  it("is never said to be in the chat when it is not", async () => {
+    const t = await withAJob(), long = Array.from({ length: 300 }, (_, nth) => `Number ${nth} is a laptop.`).join(" ");
+    t.message(aloud("a1", long));
+    await t.settle();
+    expect(t.said("result")[0]!.length).toBeLessThan(long.length);
+    expect(t.said("result")[0]).not.toContain("in the chat");
+  });
+});
+
 describe("telling the bot that the call ended", () => {
   it("brings what the person said since the last job", async () => {
     const t = await onCall();
@@ -889,7 +1097,7 @@ describe("telling the bot that the call ended", () => {
     t.hear("thanks");
     t.hear("remind me about the dentist");
     t.controller.end(t.controller.current()!.callId);
-    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: ["thanks", "remind me about the dentist"] }]]);
+    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: ["thanks", "remind me about the dentist"], unheardResults: [] }]]);
   });
 
   it("keeps what was said for a job that never reached the bot", async () => {
@@ -914,7 +1122,7 @@ describe("telling the bot that the call ended", () => {
     expect(t.callEnded).not.toHaveBeenCalled();
     arrives();
     await t.settle();
-    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [] }]]);
+    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [], unheardResults: [] }]]);
     await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS);
     expect(t.sent()).toEqual(["Check the mail."]);
   });
@@ -978,7 +1186,7 @@ describe("hanging up by voice", () => {
     expect(t.sent()).toEqual(["Check the mail."]);
     expect(t.said()).toEqual([LIVE_COPY.goodbye]);
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
-    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [] }]]);
+    expect(t.callEnded.mock.calls).toEqual([[{ botId: "bot1", threadId: "t1", saidSinceTask: [], unheardResults: [] }]]);
   });
 
   it("does the same when the service itself noticed the request", async () => {
@@ -1049,7 +1257,7 @@ describe("the bot's questions", () => {
     expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "allow" })]]);
     t.patch(approval({ answered: "allow" }));
     await t.ask("j1");
-    expect(t.said()).not.toContain(LIVE_COPY.notHeard);
+    expect(t.said()).toHaveLength(2);
     expect(t.line().notes.at(-1)).toBe(LIVE_COPY.granted);
   });
 

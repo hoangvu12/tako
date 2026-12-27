@@ -2,13 +2,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 
-export type Reaction = { say: string; seconds?: number } | { delegate: string } | "hang-up";
+export type Reaction = { say: string; seconds?: number } | { delegate: string; announced?: string } | "hang-up";
 export interface ScriptedTurn { words: string; reaction: Reaction }
 export type Message = Record<string, any>;
 
 export const STAND_IN_KEYS = { good: "stand-in-good-key", empty: "stand-in-empty-key" } as const;
 export const SOUND_SENT_BEFORE_CUT = Buffer.alloc(480, 1);
 export const ON_IT = "I'm on it.";
+export const LOOKED = "This is where it stands.";
+const ASKS_FOR_SILENCE = /Say nothing now/;
+const REPLY_TO_TOOL = /^It (is under way|goes to the work)/;
 
 export const MIC_RATE = 16_000;
 export const VOICE_RATE = 24_000;
@@ -30,7 +33,8 @@ export abstract class StandInCall {
   readonly received: Message[] = [];
   readonly askedToSay: string[] = [];
   readonly toldQuietly: string[] = [];
-  readonly jobsTaken: string[] = [];
+  readonly saidAloud: string[] = [];
+  readonly toolAnswers = new Map<string, string>();
   readonly pictures: Array<{ mimeType: string; data: string }> = [];
   openingInstructions = "";
   microphoneBytes = 0;
@@ -52,7 +56,7 @@ export abstract class StandInCall {
 
   protected abstract personBegan(cut: boolean): void;
   protected abstract personSaid(words: string): void;
-  protected abstract asks(id: string, name: string, args: object): void;
+  protected abstract asks(id: string, name: string, args: object, announced?: string): void;
   protected abstract voiceBegan(): void;
   protected abstract voiceSounds(pcm: Buffer): void;
   protected abstract voiceSaid(sentence: string): void;
@@ -92,6 +96,18 @@ export abstract class StandInCall {
     });
   }
 
+  get jobsTaken(): string[] {
+    return [...this.toolAnswers.keys()];
+  }
+
+  get knows(): string[] {
+    return [...this.toldQuietly, ...this.askedToSay];
+  }
+
+  learns(part: string): Promise<string> {
+    return this.until(() => this.knows.find((text) => text.includes(part)));
+  }
+
   asksToSay(part: string): Promise<string> {
     return this.until(() => this.askedToSay.find((text) => text.includes(part)));
   }
@@ -103,20 +119,39 @@ export abstract class StandInCall {
     this.personBegan(cut);
   }
 
+  wordsArriveLate(words: string): void {
+    this.personSaid(words);
+  }
+
   person(words: string, then?: Reaction): void {
     this.startTalking();
     this.finishTalking(words, then);
   }
 
-  handsOver(request: string): void {
-    this.asks(this.nextId(), "delegate", { request });
+  handsOver(request: string, announced?: string): Promise<string> {
+    return this.calls("delegate", { request }, announced);
+  }
+
+  handsOverNothing(): Promise<string> {
+    return this.calls("delegate", {});
+  }
+
+  looksUp(): Promise<string> {
+    return this.calls("check_on_work", {});
+  }
+
+  private calls(name: string, args: object, announced?: string): Promise<string> {
+    const id = this.nextId(), answered = this.until(() => this.toolAnswers.get(id));
+    answered.catch(() => {});
+    this.asks(id, name, args, announced);
+    return answered;
   }
 
   finishTalking(words: string, then?: Reaction): void {
     this.personTalking = false;
     this.personSaid(words);
     if (then === "hang-up") this.asks(this.nextId(), "end_call", {});
-    else if (then && "delegate" in then) this.handsOver(then.delegate);
+    else if (then && "delegate" in then) void this.handsOver(then.delegate, then.announced);
     this.turnEnded();
     if (then && typeof then === "object" && "say" in then) this.say(then.say, then.seconds);
   }
@@ -129,6 +164,7 @@ export abstract class StandInCall {
     const sentences = text.split(/(?<=[.!?])\s+/), chunks = Math.round(seconds * 1000 / CHUNK_MS);
     const chunk = VOICE_RATE * CHUNK_MS / 1000;
     let sent = 0, told = 0, at = 0;
+    this.saidAloud.push(text);
     this.voiceBegan();
     this.speaking = setInterval(() => {
       if (sent < chunks) {
@@ -182,6 +218,15 @@ export abstract class StandInCall {
     clearInterval(this.chatter);
     this.hush();
     this.changed();
+  }
+
+  protected takeToolAnswer(id: string, answer: string): string {
+    this.toolAnswers.set(id, answer);
+    return REPLY_TO_TOOL.test(answer) ? ON_IT : LOOKED;
+  }
+
+  protected repliesTo(answer: string): boolean {
+    return !ASKS_FOR_SILENCE.test(answer);
   }
 
   protected tell(message: Message): void {

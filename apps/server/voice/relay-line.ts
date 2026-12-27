@@ -3,13 +3,16 @@ import { WebSocket, type RawData } from "ws";
 
 import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
 import type { TurnImageInput } from "../contracts.ts";
-import { reportOf } from "./job-tools.ts";
+import { calledFor, cutOffAt, ENDING, landedOf, NEWS, receiptFor, reportOf } from "./job-tools.ts";
+import { isLoud } from "./loudness.ts";
 import { closeSocket, withoutSecrets } from "./service-socket.ts";
 import { typedOf, type TypedInChat } from "./typed-in-chat.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
+const PERSON_GONE_MS = 10_000;
 
 export type TellVoice = (text: string) => void;
+export interface ToolAnswer { id: string; name: string; text: string; wantsReply: boolean; endsCall: boolean }
 interface VoiceTurn { readonly id: string; text: string }
 export interface PersonTurn { readonly id: string; text: string; answered: boolean }
 
@@ -26,8 +29,12 @@ export abstract class RelayLine implements CallLine {
   protected voiceTurn: VoiceTurn | null = null;
   private readonly bytesPerMs: number;
   protected personTurn: PersonTurn | null = null;
-  private personTalking = false;
+  protected personTalking = false;
+  private personSeenAt = 0;
   private replyDue = 0;
+  private readonly called = new Map<string, { name: string; announced: boolean }>();
+  private news: string[] = [];
+  private toTell: string[] = [];
   private playsUntil = 0;
   private readonly waiting: Array<() => void> = [];
   private pause: ReturnType<typeof setTimeout> | null = null;
@@ -46,27 +53,69 @@ export abstract class RelayLine implements CallLine {
     ws.on("close", (code, reason) => this.ended(code, String(reason)));
   }
 
-  abstract sound(pcm: Uint8Array): void;
-  abstract took(jobId: string): void;
-  abstract refuseTooLong(jobId: string): void;
+  protected abstract sendMicrophone(pcm: Uint8Array): void;
   abstract note(text: string): void;
   abstract change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call";
   protected abstract tellVoice(text: string): void;
+  protected abstract learn(text: string): void;
+  protected abstract sendToolAnswer(answer: ToolAnswer): void;
   protected abstract receive(data: RawData, binary: boolean): void;
   protected abstract closedBy(code: number, reason: string): CloseReason | ModelRefused;
 
-  heard(_turnId: string, _ms: number): void {}
+  sound(pcm: Uint8Array): void {
+    if (this.personTalking && isLoud(pcm)) this.personIsLoud();
+    this.sendMicrophone(pcm);
+  }
+
+  took(jobId: string, to: "new-work" | "running-work"): void {
+    this.answerTool(jobId, receiptFor(to), { isReceipt: true });
+  }
+
+  answerCalled(id: string, text: string, then: "speak" | "stay-silent"): void {
+    this.answerTool(id, text, { isSilent: then === "stay-silent" });
+  }
+
+  heard(_turnId: string, _ms: number, words: string): void {
+    this.learn(cutOffAt(words));
+  }
 
   say(update: SayUpdate): void {
-    const speak = () => this.askToSpeak(reportOf(update));
-    if (update.when === "now") speak();
-    else void this.typing.then(() => this.atAPause(speak));
+    const results = update.resultId ? [update.resultId] : [];
+    const speak = () => this.askToSpeak(reportOf(update), { results });
+    if (update.when === "now") return speak();
+    if (update.kind !== "result" || this.isFree) return void this.typing.then(() => this.atAPause(speak));
+    this.learn(landedOf(update.full));
+    this.news.push(...results);
+    if (this.news.length > results.length) return;
+    this.atAPause(() => this.askToSpeak(NEWS, { results: this.news.splice(0) }));
+  }
+
+  protected toolCalled(id: string, name: string, args: unknown): void {
+    const event = calledFor(id, name, args);
+    this.log(`in tool ${event.type}`);
+    this.settlePerson();
+    this.called.set(id, { name, announced: this.voiceTurn !== null });
+    if (event.type === "hang-up-asked") this.answerTool(id, ENDING, { endsCall: true });
+    this.on(event);
+  }
+
+  protected get hasUnansweredTools(): boolean {
+    return this.called.size > 0;
+  }
+
+  private answerTool(id: string, text: string, { isReceipt = false, isSilent = false, endsCall = false } = {}): void {
+    const tool = this.called.get(id);
+    if (!tool) return;
+    this.called.delete(id);
+    const wantsReply = !endsCall && !isSilent && !(isReceipt && tool.announced);
+    if (wantsReply) this.replyIsDue();
+    this.sendToolAnswer({ id, name: tool.name, text, wantsReply, endsCall });
   }
 
   typedInChat(typed: TypedInChat): void {
     this.typing = this.typing.then(async () => {
       const tell = typed.pictures.length ? await this.showPictures(typed.pictures).catch(() => null) : null;
-      this.atAPause(() => this.askToSpeak(typedOf(typed, tell !== null), tell ?? undefined));
+      this.atAPause(() => this.askToSpeak(typedOf(typed, tell !== null), tell ? { tell } : {}));
     });
   }
 
@@ -80,8 +129,9 @@ export abstract class RelayLine implements CallLine {
     closeSocket(this.ws);
   }
 
-  private askToSpeak(text: string, tell: TellVoice = (words) => this.tellVoice(words)): void {
-    this.replyDue = Date.now() + REPLY_START_GRACE_MS;
+  private askToSpeak(text: string, { tell = (words) => this.tellVoice(words), results = [] }: { tell?: TellVoice; results?: readonly string[] } = {}): void {
+    this.toTell.push(...results);
+    this.replyIsDue();
     tell(text);
   }
 
@@ -127,7 +177,12 @@ export abstract class RelayLine implements CallLine {
     this.nextInPause();
   }
 
+  protected replyIsDue(): void {
+    if (!this.voiceTurn) this.replyDue = Date.now() + REPLY_START_GRACE_MS;
+  }
+
   protected personInterrupts(): PersonTurn {
+    this.personSeenAt = Date.now();
     if (this.personTalking && this.personTurn) return this.personTurn;
     const cut = this.voiceTurn;
     this.voiceTurn = null;
@@ -137,18 +192,20 @@ export abstract class RelayLine implements CallLine {
     const turn = this.newPersonTurn();
     this.on({ type: "person-started" });
     if (cut) this.on({ type: "cut-off", turnId: cut.id });
+    this.nextInPause();
     return turn;
   }
 
   protected personStops(): void {
     if (!this.personTalking) return;
     this.personTalking = false;
-    this.replyDue = Date.now() + REPLY_START_GRACE_MS;
+    this.replyIsDue();
     this.on({ type: "person-stopped" });
     this.nextInPause();
   }
 
   protected personSays(wholeTurn: string, { turn = this.personTurn ?? this.newPersonTurn(), final = false }: { turn?: PersonTurn; final?: boolean } = {}): void {
+    this.personSeenAt = Date.now();
     turn.text = wholeTurn;
     turn.answered ||= final;
     const words = wholeTurn.trim();
@@ -167,6 +224,20 @@ export abstract class RelayLine implements CallLine {
     return Math.max(0, this.playsUntil - Date.now());
   }
 
+  protected personIsLoud(): void {
+    this.personSeenAt = Date.now();
+  }
+
+  protected get isReplying(): boolean {
+    return this.voiceTurn !== null || (!this.personTalking && Date.now() < this.replyDue);
+  }
+
+  protected betweenReplies(): void {}
+
+  private get isFree(): boolean {
+    return !this.isReplying && !this.personTalking && !this.playsForMs && !this.waiting.length;
+  }
+
   protected get quiet(): boolean {
     return !this.voiceTurn && !this.playsForMs;
   }
@@ -182,6 +253,7 @@ export abstract class RelayLine implements CallLine {
       this.settlePerson();
       this.replyDue = 0;
       this.voiceTurn = { id: `voice-${randomUUID()}`, text: "" };
+      if (this.toTell.length) this.on({ type: "told", turnId: this.voiceTurn.id, resultIds: this.toTell.splice(0) });
     }
     return this.voiceTurn;
   }
@@ -189,9 +261,12 @@ export abstract class RelayLine implements CallLine {
   private nextInPause(): void {
     if (this.pause) clearTimeout(this.pause);
     this.pause = null;
-    if (this.over || !this.waiting.length || this.voiceTurn || this.personTalking) return;
-    const wait = Math.max(this.playsUntil, this.replyDue) - Date.now();
+    if (this.over) return;
+    this.betweenReplies();
+    if (!this.waiting.length || this.voiceTurn) return;
+    const wait = (this.personTalking ? this.personSeenAt + PERSON_GONE_MS : Math.max(this.playsUntil, this.replyDue)) - Date.now();
     if (wait <= 0) {
+      if (this.personTalking) return this.personStops();
       this.waiting.shift()!();
       return this.nextInPause();
     }

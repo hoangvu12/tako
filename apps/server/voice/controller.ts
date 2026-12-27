@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { spokenConsent } from "../../../packages/shared/call-consent.ts";
 import { LIVE_COPY, liveCardKind, liveStepLabel } from "../../../packages/shared/live-approval.ts";
 import { commentaryChunks } from "../../../packages/shared/live-call.ts";
@@ -10,14 +8,15 @@ import type { LiveCallState, LiveClient, LiveEndReason } from "../../../packages
 import { sameCaller, type RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message, StoreChange } from "../store.ts";
-import type { CallActivity, CallDeps, CallRespondResult, VoiceChoice } from "./call-deps.ts";
-import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import type { CallDeps, CallRespondResult } from "./call-deps.ts";
+import type { CallResult } from "./call-results.ts";
+import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
 import { END_OF, endedFrame, soundOfEnded } from "./ended-call.ts";
-import { Heard } from "./heard.ts";
 import { withLastWords } from "./call-task.ts";
-import { MAX_TASK_CHARS } from "./job-tools.ts";
-import { JobsOnTheWay } from "./jobs-on-the-way.ts";
+import { landedOf, MAX_TASK_CHARS, nothingStarted, TOO_LONG } from "./job-tools.ts";
+import { chatOf, standingOf } from "./look-up.ts";
+import { newCall, type Call, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
@@ -39,69 +38,7 @@ const MAX_ERRORS = 5;
 const MAX_REVOKED_DEVICES = 200;
 const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
 
-type Timer = ReturnType<typeof setTimeout>;
-
-interface OpenCard {
-  requestId: string;
-  submitted: boolean;
-}
-
-interface Call {
-  state: LiveCallState;
-  auth: RequestAuth;
-  phoneId: string | null;
-  personKey: string | undefined;
-  botName: string;
-  service: CallService;
-  line: CallLine | null;
-  opening: AbortController;
-  say: ReturnType<typeof spokenIn>;
-  choice: VoiceChoice;
-  page: SoundPage | null;
-  pageCame: boolean;
-  holdTimer: Timer | null;
-  pausedAt: number | null;
-  pausedMs: number;
-  said: Array<OpenCall["history"][number]>;
-  wentLive: boolean;
-  heard: Heard;
-  personSpokeOverVoice: boolean;
-  personTurns: Map<string, number>;
-  voiceTurns: VoiceTurn[];
-  audibleUntil: number;
-  cut: { turns: VoiceTurn[]; at: number; timer: Timer } | null;
-  lastDecision: { at: number; copy: string } | null;
-  jobs: JobsOnTheWay;
-  activeJob: string | undefined;
-  lastProgressAt: number;
-  lastActivityAt: number;
-  lastActivity: CallActivity;
-  workStartedAt: number | null;
-  workSteps: number;
-  lastStep: string | null;
-  lastStepAt: number;
-  lastStatusAt: number;
-  approval: OpenCard | null;
-  question: OpenCard | null;
-  waitingCards: Message[];
-  announced: Set<string>;
-  pendingCall: Set<string>;
-  followedRequests: Set<string>;
-  claimNextTerminal: boolean;
-  queuedIds: Set<string>;
-  typedTexts: Map<string, string>;
-  saidSinceTask: string[];
-  toldByBot: boolean;
-  batches: Map<string, string[]>;
-  drainBatch: string[] | null;
-  spokenAnswers: Set<string>;
-  goodbye: boolean;
-  timers: Set<Timer>;
-  consentTimer: Timer | null;
-  idleTimer: ReturnType<typeof setInterval> | null;
-  unsubscribe: (() => void) | null;
-  stats: { jobs: number; sentToBot: number; answers: number; approvals: number; notHeard: number; replies: number; errors: string[] };
-}
+interface CalledJob { id: string; request: string | undefined; calledAt: number; isTaken: boolean }
 
 export class CallController {
   private readonly deps: CallDeps;
@@ -135,8 +72,9 @@ export class CallController {
       if (!resumed.state.paused) throw new CallBusyError({ ...resumed.state });
       this.leavePause(resumed);
       this.takeSettings(resumed);
+      resumed.results.pageIsStillToCome = true;
     }
-    const call = resumed ?? this.newCall(input, service);
+    const call = resumed ?? newCall(input, service, this.deps, this.now());
     this.call = call;
     this.emit(call);
     const opening = call.opening;
@@ -194,6 +132,7 @@ export class CallController {
       if (call.holdTimer) this.clear(call, call.holdTimer);
       call.holdTimer = null;
       page.tell({ type: "open" });
+      this.tellWaitingResults(call);
       return {
         sound: (pcm) => { if (call.page === page) call.line?.sound(pcm); },
         heard: (turn, ms) => this.countingErrors(call, () => this.onHeard(call, turn, ms)),
@@ -251,67 +190,6 @@ export class CallController {
     return { ...call.state };
   }
 
-  private newCall(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; calledFrom?: LiveCallState["calledFrom"] }, service: CallService): Call {
-    const now = this.now();
-    const choice = this.deps.voice(input.botId, service);
-    return {
-      state: { callId: randomUUID(), botId: input.botId, threadId: input.threadId, client: input.client, service: service.id, startedAt: now, status: "connecting", ...(input.calledFrom ? { calledFrom: input.calledFrom } : {}) },
-      auth: input.auth,
-      phoneId: input.device ?? null,
-      personKey: this.deps.personKey(input.auth),
-      botName: input.botName,
-      service,
-      line: null,
-      opening: new AbortController(),
-      say: spokenIn(this.deps.language(input.threadId, choice.language)),
-      choice,
-      page: null,
-      pageCame: false,
-      holdTimer: null,
-      pausedAt: null,
-      pausedMs: 0,
-      said: [],
-      wentLive: false,
-      heard: new Heard(),
-      personSpokeOverVoice: false,
-      personTurns: new Map(),
-      voiceTurns: [],
-      audibleUntil: 0,
-      cut: null,
-      lastDecision: null,
-      jobs: new JobsOnTheWay(),
-      activeJob: undefined,
-      lastProgressAt: 0,
-      lastActivityAt: now,
-      lastActivity: "idle",
-      workStartedAt: null,
-      workSteps: 0,
-      lastStep: null,
-      lastStepAt: 0,
-      lastStatusAt: 0,
-      approval: null,
-      question: null,
-      waitingCards: [],
-      announced: new Set(),
-      pendingCall: new Set(),
-      followedRequests: new Set(),
-      claimNextTerminal: false,
-      queuedIds: new Set(),
-      typedTexts: new Map(),
-      saidSinceTask: [],
-      toldByBot: false,
-      batches: new Map(),
-      drainBatch: null,
-      spokenAnswers: new Set(),
-      goodbye: false,
-      timers: new Set(),
-      consentTimer: null,
-      idleTimer: null,
-      unsubscribe: null,
-      stats: { jobs: 0, sentToBot: 0, answers: 0, approvals: 0, notHeard: 0, replies: 0, errors: [] },
-    };
-  }
-
   private hold(call: Call): void {
     if (call.holdTimer) this.clear(call, call.holdTimer);
     call.holdTimer = this.later(call, () => {
@@ -323,7 +201,9 @@ export class CallController {
   private pause(call: Call): void {
     if (call.state.status !== "live" || call.state.paused || call.goodbye) return;
     this.settleCut(call);
+    const cut = call.voiceTurns;
     this.keepVoiceTurns(call);
+    call.results.cutByPause(cut);
     call.opening.abort();
     call.opening = new AbortController();
     call.line?.close();
@@ -359,6 +239,7 @@ export class CallController {
     if (reason !== "deleted") {
       this.settleCut(call);
       this.keepVoiceTurns(call);
+      for (const { id, text, at } of call.results.readableNowhere) this.keepWords(call, { id: `result-${id}`, who: "bot", text, at, notHeard: true });
     }
     this.leavePause(call);
     call.state.status = "ended";
@@ -379,7 +260,10 @@ export class CallController {
     if (this.call === call) this.call = null;
     this.emit(call);
     this.writeRecord(call, reason);
-    if (!UNTOLD_ENDS.has(reason) && (call.saidSinceTask.length || call.stats.sentToBot)) call.jobs.whenAllAreWithTheBot(() => this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask }));
+    const unheardResults = call.results.readableNowhere.map(({ text }) => text);
+    if (!UNTOLD_ENDS.has(reason) && (call.saidSinceTask.length || call.stats.sentToBot || unheardResults.length)) {
+      call.jobs.whenAllAreWithTheBot(() => this.deps.callEnded({ botId: call.state.botId, threadId: call.state.threadId, saidSinceTask: call.saidSinceTask, unheardResults }));
+    }
     const { errors, ...counts } = call.stats;
     this.deps.log(`[call] ended bot=${call.state.botId} service=${call.state.service} client=${call.state.client} seconds=${this.secondsOf(call)} ${Object.entries(counts).map(([name, count]) => `${name}=${count}`).join(" ")} end=${reason} errors=${errors.join(",") || "none"}`);
   }
@@ -471,15 +355,21 @@ export class CallController {
         call.page?.tell({ type: "voice-end", turn: event.turnId });
         return;
       }
+      case "told":
+        call.results.told(event.resultIds, event.turnId);
+        return;
       case "cut-off":
         if (call.voiceTurns.at(-1)?.id === event.turnId) this.cutVoice(call, event.heardText);
         return;
       case "job":
         call.stats.jobs += 1;
         this.touch(call);
-        if ((event.writtenTask?.length ?? 0) > MAX_TASK_CHARS) return call.line?.refuseTooLong(event.jobId);
-        call.line?.took(event.jobId);
-        call.jobs.add((callIsEnding) => (callIsEnding || call.goodbye ? this.handOverLast(call, event.jobId, event.writtenTask) : this.delegate(call, event.jobId, event.writtenTask)).catch(() => this.recordError(call, "internal")));
+        this.takeJob(call, event.jobId, event.writtenTask);
+        return;
+      case "look-up":
+        call.stats.lookUps += 1;
+        this.touch(call);
+        call.line?.answerCalled(event.lookUpId, this.lookUp(call), "speak");
         return;
       case "hang-up-asked":
         this.sayGoodbye(call);
@@ -533,10 +423,11 @@ export class CallController {
       if (ended) ended.played = true;
       return;
     }
-    call.line?.heard(turnId, ms);
+    const words = textHeard(turn, ms);
+    if (words !== turn.text) call.line?.heard(turnId, ms, words);
     cut.turns = cut.turns.filter((other) => other !== turn);
     if (!cut.turns.length) this.settleCut(call);
-    this.keepCut(call, turn, textHeard(turn, ms));
+    this.keepCut(call, turn, words);
   }
 
   private settleCut(call: Call): void {
@@ -558,21 +449,79 @@ export class CallController {
   }
 
   private keepVoice(call: Call, turn: VoiceTurn, text: string): void {
+    call.results.heard(turn, text);
     this.keep(call, { id: turn.id, who: "bot", text, at: turn.at });
   }
 
   private keep(call: Call, turn: CallTurn): void {
     if (!turn.text) return;
     call.said.push({ who: turn.who, text: turn.text });
+    this.keepWords(call, turn);
+  }
+
+  private keepWords(call: Call, turn: CallTurn): void {
     try { this.deps.words.put({ threadId: call.state.threadId, callId: call.state.callId }, turn); }
     catch { this.recordError(call, "words"); }
   }
 
-  private async delegate(call: Call, jobId: string, request: string | undefined): Promise<void> {
+  private takeJob(call: Call, jobId: string, request: string | undefined): void {
+    if ((request?.length ?? 0) > MAX_TASK_CHARS) return call.line?.answerCalled(jobId, TOO_LONG, "speak");
+    const job: CalledJob = { id: jobId, request, calledAt: this.now(), isTaken: false };
+    if (request && call.handOvers.hasNews(call.heard.hasPending)) this.take(call, job);
+    call.onTheWay.add(jobId);
+    call.jobs.add((callIsEnding) => (callIsEnding || call.goodbye ? this.handOverLast(call, job) : this.delegate(call, job))
+      .catch(() => this.recordError(call, "internal"))
+      .finally(() => call.onTheWay.delete(jobId)));
+  }
+
+  private take(call: Call, job: CalledJob): void {
+    if (!job.isTaken) call.line?.took(job.id, call.pendingCall.size ? "running-work" : "new-work");
+    job.isTaken = true;
+  }
+
+  private mayStart(call: Call, { request, calledAt }: CalledJob, said: string): boolean {
+    return Boolean(request || said) && call.handOvers.mayStart({ calledAt, now: this.now(), heard: Boolean(said) });
+  }
+
+  private forgetHeard(call: Call): void {
+    if (call.heard.hasPending) call.handOvers.usedUp(this.now());
+    call.heard.consumeAll();
+  }
+
+  private startNothing(call: Call, jobId: string): void {
+    call.onTheWay.delete(jobId);
+    call.stats.nothingNew += 1;
+    call.line?.answerCalled(jobId, nothingStarted(this.standing(call)), "stay-silent");
+  }
+
+  private standing(call: Call): string {
+    const now = this.now(), { last } = call.results;
+    return standingOf({
+      asks: [call.approval, call.question].find((open) => open && !open.submitted)?.asks,
+      work: call.workStartedAt !== null && this.mayNarrate(call) ? { workedMs: now - call.workStartedAt, steps: call.workSteps, lastStep: call.lastStep, lastStepAgoMs: now - call.lastStepAt } : null,
+      aboutToStart: call.pendingCall.size > 0 || call.queuedIds.size > 0 || call.onTheWay.size > 0,
+      lastResult: last ? { text: last.text, agoMs: now - last.at } : null,
+    });
+  }
+
+  private lookUp(call: Call): string {
+    const chat = this.deps.chat(call.state.threadId);
+    const readable = this.deps.settings().readTypedReplies ? chat : chat.filter(({ role, at, requestMessageId }) => at < call.state.startedAt || (role === "bot" && requestMessageId !== undefined && call.followedRequests.has(requestMessageId)));
+    return `${this.standing(call)}\n\n${chatOf(readable)}`;
+  }
+
+  private async delegate(call: Call, job: CalledJob): Promise<void> {
     if (call.state.status !== "live" || call.goodbye) return;
-    const { text: said, withoutEcho } = call.heard.take();
+    const { id: jobId, request } = job, { text: said, withoutEcho } = call.heard.take();
+    const onlyYesOrNo = !request || spokenConsent(request, "live") !== null, decision = call.lastDecision;
+    if (!said && onlyYesOrNo && decision && this.now() - decision.at <= DECISION_ECHO_MS) {
+      this.take(call, job);
+      call.line?.note(decision.copy);
+      return;
+    }
+    if (!this.mayStart(call, job, said)) return this.startNothing(call, jobId);
+    this.take(call, job);
     if (spokenHangUp(withoutEcho) && spokenHangUp(said)) return this.sayGoodbye(call);
-    const onlyYesOrNo = !request || spokenConsent(request, "live") !== null;
     if (call.approval && !call.approval.submitted && (said || onlyYesOrNo)) return this.decide(call, withoutEcho, jobId, said);
     const question = call.question;
     if (question && !question.submitted && said) {
@@ -588,29 +537,20 @@ export class CallController {
       }
       return;
     }
-    const decision = call.lastDecision;
-    if (!said && onlyYesOrNo && decision && this.now() - decision.at <= DECISION_ECHO_MS) {
-      call.line?.note(decision.copy);
-      return;
-    }
-    if (!said && !request) {
-      call.stats.notHeard += 1;
-      this.say(call, "line", call.say.notHeard(), jobId);
-      return;
-    }
     call.activeJob = jobId;
-    call.line?.note(LIVE_COPY.working);
-    await this.handOver(call, request, said, jobId);
+    call.line?.note(call.pendingCall.size ? LIVE_COPY.workingOnBoth : LIVE_COPY.working);
+    await this.handOver(call, job, said);
   }
 
-  private async handOverLast(call: Call, jobId: string, request: string | undefined): Promise<void> {
+  private async handOverLast(call: Call, job: CalledJob): Promise<void> {
+    const { request } = job;
     if ((call.goodbye && !request) || (call.approval && !call.approval.submitted)) return;
     const { text: said } = call.heard.take();
-    if (spokenHangUp(request ?? said) || (!request && !said)) return;
-    await this.handOver(call, request, said, jobId);
+    if (spokenHangUp(request ?? said) || !this.mayStart(call, job, said)) return;
+    await this.handOver(call, job, said);
   }
 
-  private async handOver(call: Call, request: string | undefined, said: string, jobId: string): Promise<void> {
+  private async handOver(call: Call, { id: jobId, request }: CalledJob, said: string): Promise<void> {
     const { botId, threadId, callId } = call.state;
     const heardBefore = call.saidSinceTask.length;
     call.stats.sentToBot += 1;
@@ -637,7 +577,7 @@ export class CallController {
       if (heard.trim()) this.say(call, "line", call.say.notClear(), jobId);
       return;
     }
-    call.heard.consumeAll();
+    this.forgetHeard(call);
     open.submitted = true;
     call.stats.approvals += 1;
     const copy = decision === "allow" ? call.say.granted() : call.say.denied();
@@ -730,6 +670,7 @@ export class CallController {
         call.followedRequests.add(message.id);
       } else if (!call.goodbye && this.typedByCaller(call, message)) {
         call.typedTexts.set(message.id, message.text ?? "");
+        call.handOvers.typedInChat();
         if (!this.deps.settings().readTypedReplies) return;
         const typed = typedForVoice(message.text ?? "", call.line?.takesPictures ?? []);
         call.said.push({ who: "person", text: keptOf(typed) });
@@ -759,7 +700,7 @@ export class CallController {
       call.toldByBot = this.sayAnswer(call, message, { jobId: call.activeJob }) || call.toldByBot;
       return;
     }
-    if (call.spokenAnswers.has(message.id) && !(call.toldByBot && message.turnTerminal)) return;
+    if (call.settledAnswers.has(message.id) && !(call.toldByBot && message.turnTerminal)) return;
     if (message.turnTerminal) this.onAnswer(call, message);
     else if (type === "message" && fromBackgroundWork(message)) this.sayAnswer(call, message);
   }
@@ -801,14 +742,14 @@ export class CallController {
     if (!forCall && typed === undefined) return;
     if (call.toldByBot) {
       call.toldByBot = false;
-      call.spokenAnswers.add(message.id);
+      call.settledAnswers.add(message.id);
       settle();
       if (awaited) this.stopAwaiting(call, request);
       return;
     }
     if (!forCall && !this.deps.settings().readTypedReplies) {
       settle();
-      call.spokenAnswers.add(message.id);
+      call.settledAnswers.add(message.id);
       return;
     }
     if (!this.sayAnswer(call, message, { ...(typed === undefined ? {} : { lead: LIVE_COPY.typedAnswerLead(typed) }), ...(awaited ? { jobId: call.activeJob } : {}) })) return;
@@ -824,18 +765,36 @@ export class CallController {
   private sayAnswer(call: Call, message: Message, { lead, jobId }: { lead?: string; jobId?: string } = {}): boolean {
     const utterances = this.deps.speakable(message.text ?? "");
     if (!utterances.length) return false;
-    call.spokenAnswers.add(message.id);
+    call.settledAnswers.add(message.id);
     call.stats.replies += 1;
-    const full = commentaryChunks([...(lead ? [lead] : []), ...utterances]).join(" ");
-    if (call.service.saysResults === "own-words" || message.via === "call") {
-      this.say(call, "result", { full, gist: full }, jobId);
-      return true;
-    }
-    this.countingErrors(call, async () => {
-      const gist = await this.deps.gist(call.state.botId, utterances.join(" "));
-      if (!call.goodbye) this.say(call, "result", { full, gist }, jobId);
+    const isInChat = message.via !== "call", text = utterances.join(" ");
+    const full = commentaryChunks([...(lead ? [lead] : []), ...utterances], isInChat ? "is-in-chat" : "is-nowhere-else").join(" ");
+    const isSaidWhole = call.service.saysResults === "own-words" || !isInChat;
+    const result = call.results.add({ id: message.id, text, full, gist: isSaidWhole ? full : null, at: this.now(), isInChat });
+    if (!call.results.pageIsStillToCome) this.noteResult(call, result);
+    if (isSaidWhole) this.tellResult(call, result, jobId);
+    else this.countingErrors(call, async () => {
+      result.gist = await this.deps.gist(call.state.botId, text);
+      if (!call.goodbye) this.tellResult(call, result, jobId);
     });
     return true;
+  }
+
+  private noteResult(call: Call, { full }: CallResult): void {
+    if (call.service.saysResults === "exact") call.line?.note(landedOf(full), "result");
+  }
+
+  private tellResult(call: Call, { id, full, gist }: CallResult, jobId?: string): void {
+    if (!call.results.pageIsStillToCome) call.line?.say({ kind: "result", resultId: id, full, gist: gist ?? full, when: "at-a-pause", ...(jobId ? { jobId } : {}) });
+  }
+
+  private tellWaitingResults(call: Call): void {
+    if (!call.results.pageIsStillToCome) return;
+    call.results.pageIsStillToCome = false;
+    for (const result of call.results.untold) {
+      this.noteResult(call, result);
+      this.tellResult(call, result);
+    }
   }
 
   private onCard(call: Call, message: Message): void {
@@ -850,9 +809,10 @@ export class CallController {
     }
     call.announced.add(card.requestId);
     if (kind === "review") return this.say(call, "line", call.say.review(card));
-    call[kind] = { requestId: card.requestId, submitted: false };
-    call.heard.consumeAll();
-    this.say(call, kind, call.say[kind](card));
+    const asks = call.say[kind](card);
+    call[kind] = { requestId: card.requestId, asks: asks.full, submitted: false };
+    this.forgetHeard(call);
+    this.say(call, kind, asks);
   }
 
   /** A credential must never be spoken into the call. */

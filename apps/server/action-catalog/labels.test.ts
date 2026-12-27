@@ -56,7 +56,7 @@ describe("an Action's labels", () => {
   });
 
   it("name the row of every setting the voice settings Action takes, and of every model it can pick", () => {
-    const services = createCallServices({ elevenLabsAgent: () => null, env: {} });
+    const services = createCallServices({ elevenLabsAgent: () => null, elevenLabsToolsMade: async () => {}, env: {} });
     const dictation = createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: {} as LocalHearing, env: {} });
     const settings = Object.keys(findAction("live.settings")!.input.shape).filter((name) => name !== "models");
     const models = services.flatMap(({ id, models: shelves }) => MODEL_USES.filter((use) => use === "hearing" ? dictation.find((one) => one.id === id)?.models : shelves[use]).map((use) => `models.${id}.${use}`));

@@ -6,10 +6,10 @@ import type { TurnImageInput } from "../contracts.ts";
 import { listVoices } from "../tts/gemini.ts";
 import { ModelRefused, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep } from "./contract.ts";
 import { geminiAnswering, takesWords } from "./gemini-models.ts";
-import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, TOO_LONG, requestIn } from "./job-tools.ts";
+import { briefOf, CALL_TOOLS, noteOf } from "./job-tools.ts";
 import { codeForCall, GEMINI_LANGUAGES } from "./languages.ts";
 import { modelToUse } from "./models.ts";
-import { RelayLine, type LineEars, type TellVoice } from "./relay-line.ts";
+import { RelayLine, type LineEars, type TellVoice, type ToolAnswer } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
 
 const LIVE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
@@ -58,7 +58,7 @@ function setupFor(input: OpenCall, model: string) {
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: input.voice || FIRST_VOICE } }, ...(spoken ? { languageCode: spoken } : {}) },
     },
     systemInstruction: { parts: [{ text: briefOf(input) }] },
-    tools: [{ functionDeclarations: [{ ...DELEGATE, behavior: "NON_BLOCKING" }, { ...END_CALL, behavior: "NON_BLOCKING" }] }],
+    tools: [{ functionDeclarations: CALL_TOOLS.map((tool) => ({ ...tool, behavior: "NON_BLOCKING" })) }],
     ...(pause ? { realtimeInputConfig: { automaticActivityDetection: pause } } : {}),
     inputAudioTranscription: takesWords(model) && input.words.length ? { customVocabulary: input.words } : {},
     outputAudioTranscription: {},
@@ -78,7 +78,7 @@ function closedBy(code: number, reason: string, model: ListedModel): Exclude<Clo
 
 class GeminiLine extends RelayLine {
   override readonly takesPictures = PICTURES;
-  private readonly jobs = new Map<string, string>();
+  private readonly toLearn: string[] = [];
   private leaving = false;
   /** The turn the person cut still ends with a "turnComplete". */
   private cutEnds = false;
@@ -95,21 +95,12 @@ class GeminiLine extends RelayLine {
     ws.on("close", () => clearInterval(this.keepOpen));
   }
 
-  sound(pcm: Uint8Array): void {
+  protected sendMicrophone(pcm: Uint8Array): void {
     this.hear(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64"));
   }
 
-  took(jobId: string): void {
-    this.answerJob(jobId, RECEIPT, "WHEN_IDLE");
-  }
-
-  refuseTooLong(jobId: string): void {
-    this.answerJob(jobId, TOO_LONG, "WHEN_IDLE");
-  }
-
   note(text: string): void {
-    // Any client content interrupts the voice, so a quiet note waits for it too.
-    this.atAPause(() => this.tell(noteOf(text), false));
+    this.learn(text);
   }
 
   change(): "next-call" {
@@ -118,6 +109,21 @@ class GeminiLine extends RelayLine {
 
   protected tellVoice(text: string): void {
     this.tell(text, true);
+  }
+
+  protected learn(text: string): void {
+    this.toLearn.push(text);
+    this.betweenReplies();
+  }
+
+  protected override betweenReplies(): void {
+    // Any client content interrupts the voice, also what it is only to know.
+    if (this.isReplying) return;
+    for (const text of this.toLearn.splice(0)) this.tell(noteOf(text), false);
+  }
+
+  protected sendToolAnswer({ id, name, text: output, wantsReply }: ToolAnswer): void {
+    this.send("toolResponse", { toolResponse: { functionResponses: [{ id, name, response: { output }, scheduling: wantsReply ? "WHEN_IDLE" : "SILENT" }] } });
   }
 
   protected override async showPictures(pictures: readonly TurnImageInput[]): Promise<TellVoice> {
@@ -138,19 +144,7 @@ class GeminiLine extends RelayLine {
     if (voiceActivity?.type === "ACTIVITY_START") this.personInterrupts();
     if (voiceActivity?.type === "ACTIVITY_END") this.personStops();
     if (content) this.receiveContent(content);
-    for (const { id, name, args } of toolCall?.functionCalls ?? []) {
-      if (!id || !name) continue;
-      this.log(`in toolCall ${name === END_CALL.name ? name : DELEGATE.name}`);
-      this.settlePerson();
-      this.jobs.set(id, name);
-      if (name === END_CALL.name) {
-        this.answerJob(id, ENDING, "SILENT");
-        this.on({ type: "hang-up-asked" });
-        continue;
-      }
-      const request = requestIn(args);
-      this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
-    }
+    for (const { id, name, args } of toolCall?.functionCalls ?? []) if (id && name) this.toolCalled(id, name, args);
   }
 
   protected closedBy(code: number, reason: string): CloseReason | ModelRefused {
@@ -187,13 +181,6 @@ class GeminiLine extends RelayLine {
 
   private tell(text: string, turnComplete: boolean): void {
     this.send("clientContent", { clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete } });
-  }
-
-  private answerJob(id: string, output: string, scheduling: "WHEN_IDLE" | "SILENT"): void {
-    const name = this.jobs.get(id);
-    if (!name) return;
-    this.jobs.delete(id);
-    this.send("toolResponse", { toolResponse: { functionResponses: [{ id, name, response: { output }, scheduling }] } });
   }
 }
 

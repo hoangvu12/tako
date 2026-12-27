@@ -25,6 +25,10 @@ export class Heard {
     return heard;
   }
 
+  get hasPending(): boolean {
+    return this.turns.some((turn) => turn.text.slice(turn.taken).trim());
+  }
+
   pendingWithoutEcho(): string {
     return join(this.turns.map((turn) => turn.text.slice(Math.max(turn.taken, turn.maybeEchoChars))));
   }

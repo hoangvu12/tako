@@ -63,6 +63,13 @@ describe("a finished call in the chat", () => {
     expect(text()).toBe("Slow tests found and rerun· 1:42");
   });
 
+  it("marks a result that the person did not hear to the end", async () => {
+    words = () => json({ turns: [...SAID, { id: "result-r1", who: "bot", text: "Two tests waited for the network.", at: at + 2, notHeard: true }] });
+    draw(row());
+    press("Open the call: Call with Pepper");
+    await vi.waitFor(() => expect(text()).toContain("Two tests waited for the network.Not heard to the end on the call"));
+  });
+
   it("opens in place into what both sides said, read from the home computer, and closes back to the line", async () => {
     draw(row());
     press("Open the call: Call with Pepper");

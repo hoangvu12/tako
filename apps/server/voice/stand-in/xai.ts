@@ -1,6 +1,6 @@
 import type { WebSocket } from "ws";
 
-import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bearerIn, SOUND_SENT_BEFORE_CUT, MIC_RATE, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type StandIn } from "./call.ts";
 
 /** Speaks the messages of Grok's voice API (https://docs.x.ai/docs/guides/voice, read 2026-12-25). */
 export class XaiStandInCall extends StandInCall {
@@ -11,7 +11,7 @@ export class XaiStandInCall extends StandInCall {
   private reply: { response_id: string; item_id: string } | null = null;
   private people = 0;
   private asked: string | null = null;
-  private readonly unanswered = new Map<string, string>();
+  private readonly unanswered = new Set<string>();
 
   constructor(ws: WebSocket, asksFor: string) {
     super(wireOf(ws));
@@ -38,14 +38,19 @@ export class XaiStandInCall extends StandInCall {
     this.tell({ type: "conversation.item.input_audio_transcription.completed", item_id, transcript: words });
   }
 
-  protected asks(call_id: string, name: string, args: object): void {
+  protected asks(call_id: string, name: string, args: object, announced?: string): void {
     this.replyBegins();
-    this.unanswered.set(call_id, name);
+    if (announced) {
+      this.voiceSounds(Buffer.alloc(4_800, 1));
+      this.voiceSaid(announced);
+    }
+    this.unanswered.add(call_id);
     this.tell({ type: "response.function_call_arguments.done", ...this.reply, call_id, name, arguments: JSON.stringify(args) });
     this.replyDone("completed");
   }
 
   protected voiceBegan(): void {
+    this.asked = null;
     this.replyBegins();
   }
 
@@ -74,8 +79,7 @@ export class XaiStandInCall extends StandInCall {
         const { type, role, content, call_id, output } = message.item;
         if (type === "function_call_output") {
           if (!output) return this.refuse("invalid_value");
-          this.jobsTaken.push(call_id);
-          this.asked = this.unanswered.get(call_id) === "delegate" ? ON_IT : "";
+          this.asked = this.takeToolAnswer(call_id, output);
           this.unanswered.delete(call_id);
         } else if (role === "system") this.toldQuietly.push(content[0].text);
         else {
@@ -87,7 +91,6 @@ export class XaiStandInCall extends StandInCall {
       case "response.create":
         if (this.reply || this.unanswered.size) return this.refuse("conversation_already_has_active_response");
         if (this.asked) this.say(this.asked);
-        this.asked = null;
     }
   }
 

@@ -143,6 +143,7 @@ class OpenAiLine implements CallLine {
   private personSpokeAtMs = 0;
   private personOverVoice = false;
   private readonly jobs = new Set<string>();
+  private readonly asked: string[] = [];
   private closing = false;
   private ending: { why: CloseReason; seconds?: number } | null = null;
 
@@ -162,11 +163,15 @@ class OpenAiLine implements CallLine {
   sound(): void {}
   /** GPT-Live says by itself that it is on a job. */
   took(): void {}
-  refuseTooLong(): void {}
+  answerCalled(id: string, text: string): void {
+    this.append("thinking", clampAppend(text), id);
+  }
+
   heard(): void {}
 
-  say({ full, jobId }: SayUpdate): void {
-    for (const content of commentaryChunks([full])) this.append("commentary", content, jobId);
+  say({ full, jobId, resultId }: SayUpdate): void {
+    if (resultId) this.asked.push(resultId);
+    for (const content of commentaryChunks([full], "is-nowhere-else")) this.append("commentary", content, jobId);
   }
 
   typedInChat(typed: TypedInChat): void {
@@ -229,7 +234,10 @@ class OpenAiLine implements CallLine {
       this.finish(side);
       Object.assign(side, { id: `${side.who}-${randomUUID()}`, text: "", startMs: start, open: true });
       if (side.who === "person") this.on({ type: "person-started" });
-      else this.voiceSpans.push({ fromMs: start, toMs: end });
+      else {
+        this.voiceSpans.push({ fromMs: start, toMs: end });
+        if (this.asked.length) this.on({ type: "told", turnId: side.id, resultIds: this.asked.splice(0) });
+      }
     }
     side.text += delta;
     side.endMs = end;

@@ -63,7 +63,7 @@ export function toolPhrase(tool?: string): string {
 
 const DETAIL_LIMIT = 400;
 
-function duration(ms: number): string {
+export function duration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1_000));
   if (seconds < 60) return `${seconds} second${seconds === 1 ? "" : "s"}`;
   const minutes = Math.round(seconds / 60);
@@ -82,6 +82,11 @@ export function liveStepLabel(tool: { name: string; spoken?: string }): string {
     return brief(`${server}: ${action}`, 80);
   }
   return toolPhrase(tool.name);
+}
+
+export function workSoFar(workedMs: number, steps: number, lastStep: string | null, lastStepAgoMs: number): string {
+  return `you are still working on it (${duration(workedMs)} so far, ${steps} step${steps === 1 ? "" : "s"}${
+    lastStep ? `; last step: ${lastStep}, ${duration(lastStepAgoMs)} ago` : ""}).`;
 }
 
 function brief(text: string, limit = DETAIL_LIMIT): string {
@@ -127,11 +132,11 @@ export function spokenQuestionPrompt(card: OptionCardData): string {
 }
 
 export const LIVE_COPY = {
-  notHeard: "The request was not heard clearly. Ask the user to say it again.",
   notClear: "That was not a clear yes or no. Ask the user again for a clear yes or no.",
   deniedMessage: "Denied by the user, on a live call.",
   answeredInChat: "The user answered that request in the chat. Do not ask about it again.",
   working: "You are working on the request now. Nothing is done until the result comes back; do not guess it.",
+  workingOnBoth: "The user's words go to the work you are already doing. When they change that work, it is still the same job: nothing new started. Nothing is done until the result comes back; do not guess it.",
   answerPassed: "You are using the user's answer now. Wait for the result.",
   granted: "Thanks, I'll go ahead.",
   denied: "Okay, I won't do it.",
@@ -139,9 +144,7 @@ export const LIVE_COPY = {
   noAnswer: "I'm done. The result, or what went wrong, is in the chat.",
   typedAnswerLead: (typed: string) => `About what you typed in the chat ("${brief(typed, 200)}"):`,
   progress: (spoken: string) => `Progress: ${brief(spoken, 200)}`,
-  status: (workedMs: number, steps: number, lastStep: string | null, lastStepAgoMs: number) =>
-    `Status note, do not announce it: you are still working on it (${duration(workedMs)} so far, ${steps} step${steps === 1 ? "" : "s"}${
-      lastStep ? `; last step: ${lastStep}, ${duration(lastStepAgoMs)} ago` : ""}).`,
+  status: (...work: Parameters<typeof workSoFar>) => `Status note, do not announce it: ${workSoFar(...work)}`,
   signedOut: "The call has ended because the sign-in that started it has ended. Sign in again to start a new call.",
   unpaired: "The call has ended because the phone that started it was unpaired from this computer.",
   goodbye: "The user asked to end the call. Say a short goodbye in one sentence and nothing else; the call ends right after.",

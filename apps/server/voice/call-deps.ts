@@ -1,8 +1,9 @@
 import type { CallTrouble } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallRecord, LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import type { StoreChange } from "../store.ts";
+import type { Message, StoreChange } from "../store.ts";
 import type { CallWords } from "./call-words.ts";
+import type { EndedCall } from "./after-call.ts";
 import type { CallService, OpenCall } from "./contract.ts";
 
 export type CallActivity = "idle" | "working" | "waiting";
@@ -22,12 +23,13 @@ export interface CallDeps {
   service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
+  chat(threadId: string): readonly Message[];
   opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history" | "likely">;
   language(threadId: string, choice: string): string | undefined;
   speakable(text: string): string[];
   gist(botId: string, answer: string): Promise<string>;
   writeTask(botId: string, said: OpenCall["history"]): Promise<string | null>;
-  callEnded(input: { botId: string; threadId: string; saidSinceTask: readonly string[] }): void;
+  callEnded(input: EndedCall): void;
   words: Pick<CallWords, "put">;
   recordCall(input: { threadId: string; botName: string; record: LiveCallRecord }): void;
   log(line: string): void;

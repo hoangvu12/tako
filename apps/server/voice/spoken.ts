@@ -16,7 +16,6 @@ const clipped = (text: string | undefined, limit = 300): string => {
 export function spokenIn(language: string | undefined) {
   const line = (key: Parameters<typeof serverLine>[1], params?: Record<string, string>) => serverLine(language, key, params);
   return {
-    notHeard: (): Spoken => ({ full: LIVE_COPY.notHeard, gist: line("server.call.notHeard") }),
     notClear: (): Spoken => ({ full: LIVE_COPY.notClear, gist: line("server.call.notClear") }),
     goodbye: (): Spoken => ({ full: LIVE_COPY.goodbye, gist: line("server.call.goodbye") }),
     granted: (): Spoken => ({ full: LIVE_COPY.granted, gist: line("server.call.granted") }),

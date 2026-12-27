@@ -1,7 +1,7 @@
 import type { WebSocket } from "ws";
 
 import { GEMINI_LANGUAGES } from "../languages.ts";
-import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
+import { answer, serveCalls, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const CALL = ["generateContent", "bidiGenerateContent"];
 const INVENTED_NEWER_MODEL = ["gemini-9-live-new", "Gemini 9 Live New", CALL] as const;
@@ -42,8 +42,13 @@ export class GeminiStandInCall extends StandInCall {
     this.tell({ voiceActivity: { type: "ACTIVITY_END" } });
   }
 
-  protected asks(id: string, name: string, args: object): void {
+  protected asks(id: string, name: string, args: object, announced?: string): void {
+    if (announced) {
+      this.voiceSounds(Buffer.alloc(4_800, 1));
+      this.voiceSaid(announced);
+    }
     this.tell({ toolCall: { functionCalls: [{ id, name, args }] } });
+    if (announced) this.voiceEnded();
   }
 
   protected voiceBegan(): void {}
@@ -89,9 +94,9 @@ export class GeminiStandInCall extends StandInCall {
         this.say("Here is what came back.");
       }
     }
-    for (const { id, name } of toolResponse?.functionResponses ?? []) {
-      this.jobsTaken.push(id);
-      if (name === "delegate") this.say(ON_IT);
+    for (const { id, response, scheduling } of toolResponse?.functionResponses ?? []) {
+      const reply = this.takeToolAnswer(id, response.output);
+      if (scheduling !== "SILENT") this.say(reply);
     }
   }
 

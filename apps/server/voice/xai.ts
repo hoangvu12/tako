@@ -1,10 +1,10 @@
 import type { RawData, WebSocket } from "ws";
 
 import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
-import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, TOO_LONG, requestIn } from "./job-tools.ts";
+import { briefOf, CALL_TOOLS, noteOf, type CallTool } from "./job-tools.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
 import { datedShelf, modelToUse } from "./models.ts";
-import { RelayLine, type LineEars, type PersonTurn } from "./relay-line.ts";
+import { RelayLine, type LineEars, type PersonTurn, type ToolAnswer } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, refusedBy, traceSince } from "./service-socket.ts";
 import { wordsWithin } from "./words.ts";
 
@@ -39,14 +39,14 @@ type ServerMessage = {
   error?: { code?: string; message?: string };
 };
 
-const functionOf = (tool: typeof DELEGATE | typeof END_CALL) => ({ type: "function", ...tool });
+const functionOf = (tool: CallTool) => ({ type: "function", ...tool });
 const paceOf = (speed: Speed): number => typeof speed === "number" ? speed : 1;
 
 const sessionFor = (input: OpenCall, spoken = publishedCode(XAI_LANGUAGES, input.language), words = wordsWithin(input.words, KEYTERM_LIMIT)) => ({
   voice: input.voice || FIRST_VOICE,
   instructions: briefOf(input),
   turn_detection: { type: "server_vad" },
-  tools: [functionOf(DELEGATE), functionOf(END_CALL)],
+  tools: CALL_TOOLS.map(functionOf),
   audio: {
     input: {
       format: { type: "audio/pcm", rate: INPUT_RATE },
@@ -68,26 +68,17 @@ class XaiLine extends RelayLine {
   private asked = false;
   private readonly voiceItems = new Map<string, string>();
   private readonly personItems = new Map<string, PersonTurn>();
-  private readonly unanswered = new Set<string>();
 
   constructor(ws: WebSocket, ears: LineEars) {
     super(ws, ears, OUTPUT_RATE);
   }
 
-  sound(pcm: Uint8Array): void {
+  protected sendMicrophone(pcm: Uint8Array): void {
     this.sendSound(pcm);
   }
 
-  took(jobId: string): void {
-    this.answerJob(jobId, RECEIPT);
-  }
-
-  refuseTooLong(jobId: string): void {
-    this.answerJob(jobId, TOO_LONG);
-  }
-
   note(text: string): void {
-    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("system", noteOf(text)) });
+    this.add("system", noteOf(text));
   }
 
   override heard(turnId: string, ms: number): void {
@@ -105,8 +96,21 @@ class XaiLine extends RelayLine {
   }
 
   protected tellVoice(text: string): void {
-    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("user", text) });
+    this.add("user", text);
     this.askForReply();
+  }
+
+  protected learn(text: string): void {
+    this.note(text);
+  }
+
+  protected sendToolAnswer({ id, text: output, wantsReply }: ToolAnswer): void {
+    this.send("function_call_output", { type: "conversation.item.create", item: { type: "function_call_output", call_id: id, output } });
+    if (wantsReply && !this.personTalking) this.askForReply();
+  }
+
+  private add(role: "user" | "system", text: string): void {
+    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem(role, text) });
   }
 
   protected receive(data: RawData): void {
@@ -116,6 +120,7 @@ class XaiLine extends RelayLine {
       case "input_audio_buffer.speech_started":
         this.log("in speech_started");
         this.cut = this.reply;
+        this.asked = false;
         this.personItems.set(message.item_id ?? "", this.personInterrupts());
         return;
       case "input_audio_buffer.speech_stopped":
@@ -139,13 +144,13 @@ class XaiLine extends RelayLine {
         if (!this.isCut(message) && message.delta) this.voiceSays((this.voiceTurn?.text ?? "") + message.delta);
         return;
       case "response.function_call_arguments.done":
-        if (message.call_id && !this.isCut(message)) this.receiveCall(message.call_id, message);
+        if (message.call_id && message.name && !this.isCut(message)) this.toolCalled(message.call_id, message.name, message.arguments);
         return;
       case "response.done":
         this.log(`in response.done ${/^\w+$/.exec(message.response?.status ?? "")?.[0] ?? ""}`);
         if (message.response?.id === this.reply) this.reply = null;
         if (!this.isCut({ response_id: message.response?.id })) this.voiceDone();
-        if (this.asked && !this.unanswered.size && !this.reply) this.requestReply();
+        if (this.asked && !this.hasUnansweredTools && !this.reply) this.requestReply();
         return;
       case "error": {
         this.log("in error");
@@ -163,34 +168,10 @@ class XaiLine extends RelayLine {
     return response_id !== undefined && response_id === this.cut;
   }
 
-  private receiveCall(id: string, { name, arguments: args }: ServerMessage): void {
-    this.log(`in function_call ${name === END_CALL.name ? name : DELEGATE.name}`);
-    this.settlePerson();
-    this.unanswered.add(id);
-    if (name === END_CALL.name) {
-      this.unanswered.delete(id);
-      this.output(id, ENDING);
-      this.on({ type: "hang-up-asked" });
-      return;
-    }
-    const request = requestIn(args);
-    this.on({ type: "job", jobId: id, ...(request ? { writtenTask: request } : {}) });
-  }
-
-  private answerJob(id: string, output: string): void {
-    if (!this.unanswered.delete(id)) return;
-    this.output(id, output);
-    this.askForReply();
-  }
-
-  private output(id: string, output: string): void {
-    this.send("function_call_output", { type: "conversation.item.create", item: { type: "function_call_output", call_id: id, output } });
-  }
-
   /** Grok wants every function answered and no reply under way before it is asked for the next. */
   private askForReply(): void {
     this.asked = true;
-    if (!this.reply && !this.unanswered.size) this.requestReply();
+    if (!this.reply && !this.hasUnansweredTools) this.requestReply();
   }
 
   private requestReply(): void {

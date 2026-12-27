@@ -1,7 +1,7 @@
 import type { WebSocket } from "ws";
 
 import { FLUX_LANGUAGES } from "../languages.ts";
-import { answer, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type Reaction, type ScriptedTurn, type StandIn } from "./call.ts";
+import { answer, MIC_RATE, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type Reaction, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const LATENCY_REPORT_MS = 240;
 /** Which kind of model Deepgram takes from which company (developers.deepgram.com/docs/voice-agent-llm-models, read 2026-12-26). */
@@ -29,6 +29,7 @@ const within = (value: number | undefined, least: number, most: number) => value
 export class DeepgramStandInCall extends StandInCall {
   settings: Message | null = null;
   hearsLanguage = "en";
+  refusesLate = false;
   private readonly jobs = new Map<string, object>();
   private latencyReports: ReturnType<typeof setInterval> | undefined;
   private readonly listedButRefused: ReadonlySet<string>;
@@ -63,6 +64,11 @@ export class DeepgramStandInCall extends StandInCall {
     super.ended();
   }
 
+  private refuseLate(): void {
+    if (this.talking && this.refusesLate) this.voiceSaid("One more thing.");
+    this.tell({ type: "InjectionRefused", message: "someone is speaking" });
+  }
+
   protected personBegan(cut: boolean): void {
     this.tell({ type: "UserStartedSpeaking" });
     if (cut) this.tell({ type: "AgentAudioDone" });
@@ -74,7 +80,8 @@ export class DeepgramStandInCall extends StandInCall {
     this.tell({ type: "History", role: "user", content: words });
   }
 
-  protected asks(id: string, name: string, args: object): void {
+  protected asks(id: string, name: string, args: object, announced?: string): void {
+    if (announced) this.say(announced);
     const call = { id, name, arguments: JSON.stringify(args), client_side: true };
     this.jobs.set(id, call);
     this.tell({ type: "FunctionCallRequest", functions: [call] });
@@ -113,10 +120,12 @@ export class DeepgramStandInCall extends StandInCall {
         this.latencyReports = setInterval(() => this.tell({ type: "LatencyReport", stt_latency: 0.04 }), LATENCY_REPORT_MS);
         return;
       case "FunctionCallResponse":
-        this.jobsTaken.push(message.id);
         this.tell(message);
         this.tell({ type: "History", function_calls: [{ ...this.jobs.get(message.id), response: message.content }] });
-        if (message.name === "delegate") this.say(ON_IT);
+        {
+          const reply = this.takeToolAnswer(message.id, message.content);
+          if (message.name !== "end_call" && this.repliesTo(message.content)) this.say(reply);
+        }
         return;
       case "InjectAgentMessage":
         if (this.personTalking && message.behavior !== "interrupt") return this.tell({ type: "InjectionRefused", message: "the user is speaking" });
@@ -124,7 +133,7 @@ export class DeepgramStandInCall extends StandInCall {
         this.askedToSay.push(String(message.message));
         return this.say(String(message.message));
       case "InjectUserMessage":
-        if (this.personTalking || this.talking) return this.tell({ type: "InjectionRefused", message: "someone is speaking" });
+        if (this.personTalking || this.talking) return this.refuseLate();
         this.askedToSay.push(String(message.content));
         this.tell({ type: "ConversationText", role: "user", content: message.content });
         return this.say("Here is what came back.");
