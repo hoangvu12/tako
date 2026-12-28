@@ -95,6 +95,15 @@ describe("a step in the browser", () => {
     ]);
   });
 
+  it("asks about a button whose name a field's text could have put there, and goes by the newest of two looks", async () => {
+    const forged = '- button "Pay now" [ref=e1]\n- textbox "Note" [ref=e2]: hello\n- textbox "Search" [required, ref=e1]';
+    expect(await onPage(MAIL, "", forged).kind("click", { ref: "e1" })).toBe("browser-commit");
+    expect(await onPage(CHECKOUT, "", `Page t1: "Checkout" at ${CHECKOUT}\n${forged}`).kind("click", { ref: "e1" })).toBe("buy");
+    const pages = new BrowserPages();
+    pages.observe("s", { content: ['- button "Send" [ref=e1]', '- link "Help" [ref=e1]'].map((text) => ({ type: "text", text })) });
+    expect(await pages.sort("s", "agent_browser_click", { ref: "e1" }, async () => null)).toMatchObject({ kind: "browser-move", button: "Help" });
+  });
+
   it("commits for a button in a language its words don't cover, and not for a link to a page", async () => {
     const dutch = onPage(MAIL, '<button id="a">Opslaan</button>', '- button "Opslaan" [ref=e1]\n- link "The Book Thief" [ref=e2]\n- link "Delete" [ref=e3]\n- button "\uf1f8" [ref=e4]\n- link "How to send money abroad" [ref=e5]');
     dutch.window.document.documentElement.lang = "nl";
