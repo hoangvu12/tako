@@ -34,6 +34,7 @@ const enabled = process.env.TAKO_UI_E2E === "1";
       await evaluate("document.querySelector('#bot-panel button[data-tour=\"model\"]').click(); true");
       await expect.poll(() => evaluate("document.querySelector('[data-model-picker-content]') !== null")).toBe(true);
       await expect.poll(() => evaluate("[...document.querySelectorAll('[data-model-picker-content] [role=tab]')].map((tab) => tab.getAttribute('aria-label')).join(' | ')"), { timeout: 15_000, message: `Cline in the ${advanced ? "Advanced" : "Simple"} picker` }).toContain(clineName);
+      await evaluate(`document.querySelector('[data-model-picker-content] [role=tab][aria-label="${clineName}"]').click(); true`);
       const model = "[...document.querySelectorAll('[data-model-picker-content] button')].find(button => button.textContent.includes('Cline default (configured)') && !button.hasAttribute('data-picker-own-row'))";
       await expect.poll(() => evaluate(`${model}?.textContent ?? ''`), { timeout: 15_000 }).toContain("Cline default (configured)");
       expect(await evaluate("document.querySelector('[data-model-picker-content]').textContent")).not.toContain("Run this agent with a model already on your machine.");

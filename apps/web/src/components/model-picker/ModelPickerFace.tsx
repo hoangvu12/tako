@@ -348,7 +348,7 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
           onChange={(event) => props.onQuery(event.target.value)}
           placeholder={placeholder}
           aria-label={t("model.search")}
-          className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-tertiary"
+          className="min-w-0 flex-1 self-stretch bg-transparent text-ink outline-none placeholder:text-ink-tertiary"
         />
         {query && (
           <button type="button" aria-label={t("model.simple.clearSearch")} onClick={() => props.onQuery("")}
