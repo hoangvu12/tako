@@ -304,7 +304,10 @@ export function serializeThreadRefs(text: string, threads: ThreadRefCandidate[],
     .join("");
 }
 
+export const mayHoldThreadRef = (text: string): boolean => /[#`]|\]\(/.test(text);
+
 export function splitThreadRefsForDisplay(text: string, threads: ThreadRefCandidate[], currentBotId?: string): ThreadRefSpan[] {
+  if (!mayHoldThreadRef(text)) return [{ text }];
   const spans: ThreadRefSpan[] = [];
   for (const span of splitThreadLinkMarkdown(text)) {
     if (span.link) {

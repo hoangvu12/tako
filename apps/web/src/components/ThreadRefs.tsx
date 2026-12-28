@@ -6,7 +6,7 @@ import { botOpensTo, openBot, openThread, type Action, type AppState, type Bot, 
 import { useStorePart } from "@/state/store-part";
 import { useStoreRef } from "@/state/store-ref";
 import { activeLocale, t } from "@/lib/i18n";
-import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
+import { mayHoldThreadRef, parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
 import { splitVaultRefs } from "../../../../packages/shared/vault-ref";
 
 export interface ThreadRefsValue {
@@ -136,7 +136,8 @@ export function ThreadRefText({ text, peers }: {
   const spans = useMemo(() => splitVaultRefs(text), [text]);
   return <>{spans.map((span, index) => span.name
     ? <VaultRefChip key={index} name={span.name} />
-    : <ThreadRefRuns key={index} text={span.text} peers={peers} />)}</>;
+    : mayHoldThreadRef(span.text) ? <ThreadRefRuns key={index} text={span.text} peers={peers} />
+      : <MentionText key={index} text={span.text} peers={peers ?? []} links="open" />)}</>;
 }
 
 function ThreadRefRuns({ text, peers }: { text: string; peers?: readonly MentionPeer[] }) {
