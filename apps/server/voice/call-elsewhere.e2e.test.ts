@@ -233,6 +233,17 @@ posixOnly("a call to a bot on another computer", () => {
     expect(await start(quill)).toMatchObject({ status: 409, body: { trouble: "busy", activeCall: { callId: third.call.callId } } });
   }, 60_000);
 
+  it("starts a new call at once when the page of the last one went away before it joined, on either computer", async () => {
+    for (const [left, next] of [[quill, quill], [quill, nova], [nova, nova], [nova, quill]] as const) {
+      const unheard = await start(left);
+      expect(unheard.status).toBe(201);
+      const { call } = await talk(next);
+      expect(call.callId).not.toBe(unheard.body.call.callId);
+      expect(await start(left), "the page of this one is there").toMatchObject({ status: 409, body: { trouble: "busy" } });
+      await end(call.callId);
+    }
+  }, 60_000);
+
   it("ends a paired phone's call as signed out when the phone is unpaired", async () => {
     const phone = { "x-tako-companion": "1", "x-tako-companion-device": "phone-e2e" };
     const { call, line } = await talk(quill, { client: "ios" }, phone);

@@ -11,9 +11,9 @@ import { fromBackgroundWork, setupIsOwed } from "./chat-on-a-call.ts";
 import type { CallResult } from "./call-results.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, endedWhileOpening } from "./call-errors.ts";
-import { END_OF, endedFrame, soundOfEnded, takesCallAway } from "./ended-call.ts";
+import { END_OF, endedFrame, soundOfEnded, takesCallAway, UNTOLD_ENDS } from "./ended-call.ts";
 import { withLastWords } from "./call-task.ts";
-import { landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
+import { type CalledJob, landedOf, MAX_TASK_CHARS, NOT_LOOKED_UP, nothingStarted, ONLY_SMALL_TALK, SAY_NOTHING, SAY_YOU_ARE_ON_IT, TOO_LONG } from "./job-tools.ts";
 import { kindOfTalk, newCall, type Call, type Timer } from "./running-call.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
@@ -36,9 +36,6 @@ const HEARD_ANSWER_MS = 1_000;
 const MAX_ERRORS = 5;
 const LOOK_UPS_IN_A_ROW = 8;
 const MAX_REVOKED_DEVICES = 200;
-const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
-
-interface CalledJob { id: string; request: string | undefined; calledAt: number; isTaken: boolean }
 
 export class CallController {
   private readonly deps: CallDeps;
@@ -126,6 +123,11 @@ export class CallController {
         ? { kind: "relay", outputRate: service.outputRate }
         : { kind: "direct", answer: line.answer ?? "" },
     };
+  }
+
+  leftUnheard(auth: RequestAuth): string | null {
+    const call = this.call;
+    return call?.state.status === "live" && !call.pageCame && sameCaller(call.auth, auth) ? call.state.callId : null;
   }
 
   soundOf(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null {

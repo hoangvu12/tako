@@ -4,6 +4,8 @@ import type { CallTool } from "./look-ups/contract.ts";
 import { HOW_TO_TAKE_TYPED, isTypedInChat } from "./typed-in-chat.ts";
 import { howToKeepWishes, KEEP_WISHES, wishesIn } from "./wishes.ts";
 
+export interface CalledJob { id: string; request: string | undefined; calledAt: number; isTaken: boolean }
+
 export const DELEGATE = {
   name: "delegate",
   description: "Do a job yourself, in the background, with your computer, files, web, apps and memory. Only the call starts it. Also for a change to a running job, a stop, and the user's answer to a question that came up in it. Never for a greeting, thanks or other talk you can hold yourself. Returns at once; the result reaches you later.",

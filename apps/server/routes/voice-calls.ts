@@ -31,8 +31,8 @@ const NO_TARGET = {
 } as const;
 
 export interface VoiceCallRouteDeps extends Shelves {
-  calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked" | "isRevoked">;
-  elsewhere: Pick<CallsElsewhere, "start" | "end" | "current" | "phoneRevoked">;
+  calls: Pick<CallController, "start" | "end" | "leftUnheard" | "current" | "deviceRevoked" | "isRevoked">;
+  elsewhere: Pick<CallsElsewhere, "start" | "end" | "leftUnheard" | "current" | "phoneRevoked">;
   resolveTarget(botId: string, threadId: string | undefined): Promise<{ botId: string; botName: string; threadId: string } | { on: { id: string; name: string } } | NoTarget>;
   services: readonly KeyedCallService[];
   dictation: readonly DictationService[];
@@ -104,6 +104,10 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       const device = companionDevice(req);
       const target = await deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
       if ("trouble" in target) return refuse({ error: NO_TARGET[target.trouble], ...target });
+      for (const calls of asksThisDeviceOnly(req) ? [deps.calls] : [deps.calls, deps.elsewhere]) {
+        const unheard = calls.leftUnheard(auth);
+        if (unheard && unheard !== callId) calls.end(unheard);
+      }
       const running = asksThisDeviceOnly(req) ? null : "on" in target ? deps.calls.current() : deps.elsewhere.current();
       if (running) return refuse({ error: "A call is already running.", trouble: "busy", activeCall: running });
       if ("on" in target) {

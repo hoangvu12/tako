@@ -13,6 +13,8 @@ export const END_OF: Record<CloseReason, { reason: LiveEndReason; trouble?: Call
   service: { reason: "error", trouble: "service" },
 };
 
+export const UNTOLD_ENDS: ReadonlySet<LiveEndReason> = new Set(["deleted", "shutdown", "signed-out"]);
+
 export const takesCallAway = (change: StoreChange, { botId, threadId }: LiveCallState): boolean =>
   change.type === "thread.deleted" ? change.threadId === threadId : (change.type === "bot.deleted" || change.type === "bot.left") && change.botId === botId;
 

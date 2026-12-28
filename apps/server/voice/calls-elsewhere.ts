@@ -107,7 +107,7 @@ export class CallsElsewhere {
   private readonly carrying = new Map<Writable, string>();
   private readonly ringing = new Set<Ringing>();
   private readonly hungUp = new Map<string, HangUp>();
-  private mine: (Caller & { callId: string }) | null = null;
+  private mine: (Caller & { callId: string; pageCame: boolean }) | null = null;
 
   constructor(deps: CallsElsewhereDeps) {
     this.deps = deps;
@@ -138,7 +138,7 @@ export class CallsElsewhere {
       if ("need" in body && body.need?.kind === "engine") return { status, body: { ...body, device: device.name } };
       if (!("sound" in body)) return { status, body };
       const call = this.asSeenHere(device.id, body.call);
-      this.mine = { callId: call.callId, deviceId: device.id, auth, phone };
+      this.mine = { callId: call.callId, deviceId: device.id, auth, phone, pageCame: false };
       this.running.set(device.id, call);
       return { status, body: { ...body, call } };
     } catch (error) {
@@ -148,6 +148,11 @@ export class CallsElsewhere {
     } finally {
       this.ringing.delete(ringing);
     }
+  }
+
+  leftUnheard(auth: RequestAuth): string | null {
+    const { mine } = this;
+    return mine && !mine.pageCame && this.running.get(mine.deviceId)?.callId === mine.callId && sameCaller(mine.auth, auth) ? mine.callId : null;
   }
 
   end(callId: string, why: Leaving = "hung-up"): LiveCallState | null {
@@ -241,7 +246,10 @@ export class CallsElsewhere {
   soundOf: SoundOf = (callId, auth) => {
     const { mine } = this;
     if (mine?.callId !== callId || !sameCaller(mine.auth, auth)) return null;
-    return (page) => this.passOnSound(mine.deviceId, callId, page);
+    return (page) => {
+      mine.pageCame = true;
+      return this.passOnSound(mine.deviceId, callId, page);
+    };
   };
 
   private passOnSound(deviceId: string, callId: string, page: SoundPage): SoundCall {
