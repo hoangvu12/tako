@@ -1,46 +1,63 @@
-import { createElement, type EffectCallback } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
 import type { ServerUpdateCheck } from "@/lib/server-update";
-
-const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], check: null as unknown }));
-vi.mock("react", async (original) => ({
-  ...await original<typeof import("react")>(),
-  useState: (initial: unknown) => { const index = f.index++; if (!(index in f.values)) f.values[index] = initial; return [f.values[index], (next: unknown) => { f.values[index] = next; }]; },
-  useEffect: (effect: EffectCallback) => { f.effects.push(effect); },
-}));
-vi.mock("@/state/store", () => ({ api: vi.fn(async () => f.check), useStore: () => ({ state: { config: {} }, dispatch: vi.fn() }) }));
-import { api } from "@/state/store";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
 
+const MINUTES = 60_000;
 const npmServer: ServerUpdateCheck = {
   current: "0.1.116", install: "npm", latest: "0.1.127", available: true, command: "tako update", restart: true,
 };
+let answer: ServerUpdateCheck | "unreachable", asked: number, root: Root;
 let entry: ReturnType<typeof useServerUpdateItem>;
-function render() {
-  f.index = 0; f.effects = [];
-  renderToStaticMarkup(createElement(() => { entry = useServerUpdateItem(); return null; }));
+
+function UpdateRow() {
+  entry = useServerUpdateItem();
+  return null;
 }
-const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+async function open(page: object = {}) {
+  root = createRoot(document.createElement("div"));
+  Object.assign(window, { takoDesktop: undefined, ...page });
+  await act(async () => root.render(createElement(UpdateRow)));
+  await later(0);
+}
+const close = () => act(async () => root.unmount());
+const press = () => act(async () => { entry.item.onSelect?.(); await vi.advanceTimersByTimeAsync(0); });
+const row = () => ({ label: entry.item.label, subtitle: entry.item.subtitle, attention: entry.item.attention });
 async function checkedRow(page: object) {
-  f.values = [];
-  vi.stubGlobal("window", page);
-  render();
-  for (const effect of f.effects) effect();
-  await flush();
-  render();
-  entry.item.onSelect?.();
-  await flush();
-  render();
-  return { label: entry.item.label, subtitle: entry.item.subtitle, attention: entry.item.attention };
+  await open(page);
+  await press();
+  const shown = row();
+  await close();
+  return shown;
 }
 
-beforeEach(() => { f.check = npmServer; });
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  setLocale("en");
+  forgetAnswers();
+  [answer, asked] = [npmServer, 0];
+  vi.stubGlobal("fetch", async (path: string) => {
+    if (path !== "/api/updates/check") return Response.json({});
+    asked += 1;
+    return answer === "unreachable" ? Response.json({ error: "Could not check for updates" }, { status: 502 }) : Response.json(answer);
+  });
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("https://bots.example.test/");
+});
+afterEach(() => {
+  Object.assign(window, { takoDesktop: undefined });
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("in the app on another server, says the update is that server's, for whoever runs it", async () => {
   const workspaces = { state: vi.fn(async () => ({ local: false, name: "Office Mac", origin: "https://bots.example.test" })) };
-  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).toEqual({
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces } })).toEqual({
     label: "Office Mac can update to 0.1.127",
     subtitle: "Whoever runs that server updates it with: tako update, then restarts it",
     attention: true,
@@ -49,7 +66,7 @@ it("in the app on another server, says the update is that server's, for whoever 
 
 it("names the server by its address until the app says its saved name", async () => {
   const workspaces = { state: vi.fn(() => new Promise(() => {})) };
-  expect((await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces }, location: { host: "bots.example.test" } })).label)
+  expect((await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces } })).label)
     .toBe("bots.example.test can update to 0.1.127");
 });
 
@@ -59,35 +76,74 @@ it("keeps today's row in a browser on that server and in the app on this compute
     subtitle: "Update with: tako update, then restart the app",
     attention: true,
   };
-  expect(await checkedRow({ location: { host: "bots.example.test" } })).toEqual(today);
-  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } })).toEqual(today);
+  expect(await checkedRow({})).toEqual(today);
+  expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } } })).toEqual(today);
 });
 
 // a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on tako.example, its own updater holds it back
 const heldDesktop: ServerUpdateCheck = { current: "0.2.32", install: "desktop", latest: "0.2.33", available: true, releaseUrl: "https://tako.example/download" };
 
 it("in a mac app that installs its own updates, checks through that updater and never points at the download page", async () => {
-  f.check = heldDesktop;
-  vi.mocked(api).mockClear();
+  answer = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: null, available: null, manual: null, mode: "self" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
   expect(appUpdate.download).toHaveBeenCalledOnce();
-  expect(api).not.toHaveBeenCalledWith("/api/updates/check", expect.anything());
+  expect(asked).toBe(0);
   expect(row.label).toBe("You're up to date");
   expect(row.subtitle ?? "").not.toMatch(/tako\.example/);
 });
 
 it("leaves a found update to the app's own updater rather than a download link", async () => {
-  f.check = heldDesktop;
+  answer = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: "0.2.33", available: "0.2.33", manual: null, mode: "self" })), download: vi.fn(async () => "0.2.33"), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
   expect(row).toEqual({ label: "Check for updates", subtitle: undefined, attention: false });
 });
 
 it("keeps the server's download link where the app can't install its own update (a .deb)", async () => {
-  f.check = heldDesktop;
+  answer = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: null, mode: "notice" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
-  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate }, location: { host: "127.0.0.1:8799" } });
+  const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
   expect(appUpdate.download).not.toHaveBeenCalled();
   expect(row.subtitle).toBe("Download it from tako.example/download");
+});
+
+it("says it is up to date for three seconds, then offers to check again", async () => {
+  answer = { current: "0.1.127", install: "npm", latest: "0.1.127", available: false };
+  await open();
+  await press();
+  expect(row().label).toBe("You're up to date");
+  await later(3_000);
+  expect(row().label).toBe("Check for updates");
+  await press();
+  expect(row().label).toBe("You're up to date");
+  await close();
+});
+
+it("answers a check at once within the hour the server looks once in, and asks again after it", async () => {
+  await checkedRow({});
+  await later(59 * MINUTES);
+  expect((await checkedRow({})).label).toBe("Version 0.1.127 available (release notes)");
+  expect(asked).toBe(1);
+  await later(2 * MINUTES);
+  await checkedRow({});
+  expect(asked).toBe(2);
+});
+
+it("says a check failed, and finds the update on the next try", async () => {
+  answer = "unreachable";
+  await open();
+  await press();
+  expect(row()).toMatchObject({ label: "Couldn't check for updates. Try again.", attention: true });
+  answer = npmServer;
+  await press();
+  expect(row().label).toBe("Version 0.1.127 available (release notes)");
+  await close();
+});
+
+it("asks nothing before the person checks", async () => {
+  await open();
+  await later(5 * MINUTES);
+  expect(asked).toBe(0);
+  await close();
 });

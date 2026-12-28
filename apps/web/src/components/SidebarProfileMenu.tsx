@@ -30,7 +30,8 @@ import { useAutomationNeedingYou, type AutomationNeedingYou } from "./SidebarFoo
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { ShortcutHint } from "./ShortcutHint";
 import { useSidebarPhoneConnected } from "./SidebarPhoneButton";
-import { api, useStore } from "@/state/store";
+import { useUpdateCheck } from "@/state/server-data/updates";
+import { useStore } from "@/state/store";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
@@ -121,23 +122,35 @@ async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
   return state?.mode === "self" ? bridge : null;
 }
 
-export function useServerUpdateItem(): UpdateEntry {
-  const [phase, setPhase] = useState<ServerUpdatePhase>("idle");
-  const [check, setCheck] = useState<ServerUpdateCheck | null>(null);
-  const otherServer = useOtherServerName();
+const UP_TO_DATE_SHOWN_MS = 3_000;
 
-  const [error, setError] = useState("");
+export function useServerUpdateItem(): UpdateEntry {
+  const [ownApp, setOwnApp] = useState<{ phase: ServerUpdatePhase; error?: unknown }>({ phase: "idle" });
+  const [asksServer, setAsksServer] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const [wasRead, setWasRead] = useState(false);
+  const otherServer = useOtherServerName();
+  const { value: check, failed, whyFailed, askAgain } = useUpdateCheck(asksServer);
+
+  const serverPhase = failed ? "error" : check ? serverCheckPhase(check) : "checking";
+  const found = isAsking ? "checking" : asksServer ? serverPhase : ownApp.phase;
+  const phase = found === "up-to-date" && wasRead ? "idle" : found;
   useEffect(() => {
     if (phase !== "up-to-date") return;
-    const timer = setTimeout(() => setPhase("idle"), 3000);
+    const timer = setTimeout(() => setWasRead(true), UP_TO_DATE_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [phase]);
 
-  const fail = (cause: unknown) => {
-    setError(friendlyError(cause));
-    setPhase("error");
+  const lookForUpdate = async () => {
+    const own = await ownAppUpdater();
+    if (!own) return asksServer ? askAgain() : setAsksServer(true);
+    setAsksServer(false);
+    await own.download?.();
+    const state = await own.state();
+    setOwnApp({ phase: state.ready || state.available || state.manual ? "idle" : "up-to-date" });
   };
   const row = serverUpdateRow(phase, check, appVersion(), otherServer);
+  const error = phase === "error" ? friendlyError(asksServer ? whyFailed : ownApp.error) : "";
   return {
     phase, check, label: row.label,
     item: {
@@ -151,20 +164,11 @@ export function useServerUpdateItem(): UpdateEntry {
       onSelect: () => {
         if (phase === "available" && check?.releaseUrl) return void openExternalLink(check.releaseUrl);
         if (phase === "reload") return window.location.reload();
-        setPhase("checking");
-        setError("");
-        void ownAppUpdater().then(async (own) => {
-          if (own) {
-            await own.download?.();
-            const state = await own.state();
-            setCheck(null);
-            setPhase(state.ready || state.available || state.manual ? "idle" : "up-to-date");
-            return;
-          }
-          const next = await api<ServerUpdateCheck>("/api/updates/check", { timeoutMs: 20_000 });
-          setCheck(next);
-          setPhase(serverCheckPhase(next));
-        }).catch(fail);
+        setIsAsking(true);
+        setWasRead(false);
+        void lookForUpdate()
+          .catch((cause: unknown) => setOwnApp({ phase: "error", error: cause }))
+          .finally(() => setIsAsking(false));
       },
     },
   };
