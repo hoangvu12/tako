@@ -309,7 +309,7 @@ it("asks the person in the helper's own chat before it deletes a Design on anoth
   letGo(home, "dee-tidy");
   const [, denied, again] = contentOf(await turnOf(home, bot, "tidy"));
   expect(denied![0]!.text).toContain("The person did not allow this, so nothing changed.");
-  expect(again![0]!.text).toContain("the person already said no to this exact step in this chat");
+  expect(again![0]!.text).toContain("the person already said no to this exact step.");
   expect(await openCards(home, tidy!, TAKO_ACTION_CARD)).toEqual([]);
   expect(await listed(laptop, bot)).toHaveLength(1);
 
