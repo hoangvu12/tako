@@ -8,11 +8,11 @@ const DECK: ToDoItem = { id: "d1", name: "Send Asha the deck", line: "", nextSte
 function turn(overrides: Partial<ProactiveTurn> = {}) {
   const rules: Array<[string, string]> = [], saved: unknown[] = [];
   const base: ProactiveTurn = {
-    trust: { from: "person" }, personBegan: true, theirMessage: undefined, hasLooksAfterChats: true, lookIntoAfterChat: (itemId, lookInto) => `Looks into ${itemId}: ${lookInto}`,
+    trust: { from: "person" }, personBegan: true, theirMessage: "Go on.", ruleInTheirWords: (rule, words) => `${rule} (${words})`, hasLooksAfterChats: true, lookIntoAfterChat: (itemId, lookInto) => `Looks into ${itemId}: ${lookInto}`,
     rule: (rule, text) => { rules.push([rule, text]); return "saved"; },
     toDo: {
       findToDo: async (words) => (words === DECK.id ? DECK : undefined),
-      allowToDo: async () => {},
+      allowToDo: async () => "saved",
       addToDo: async (input) => { saved.push(input); return { result: "added", item: { ...DECK, id: "n1", name: input.name } }; },
       changeToDo: async (id, change) => { saved.push({ id, ...change }); return { result: "changed", item: DECK }; },
     },
@@ -41,12 +41,21 @@ it("may ask for one look from a turn of the person's that read something outside
   const { turn: own, saved } = turn({ trust: read });
   expect(await proactiveUpdate(own, { ...ask, name: "Shed permit", line: "The town's page says it depends" })).toEqual({ text: expect.stringContaining("Looks into n1: Whether it needs a permit") });
   expect(await proactiveUpdate(own, { ...ask, item: "d1" })).toEqual({ text: "Looks into d1: Whether it needs a permit" });
-  for (const more of [{ name: "No line" }, { item: "d1", state: "done" }, { name: "Alone", line: "A page", mayDoAlone: true }]) expect(await proactiveUpdate(own, { ...ask, ...more })).toHaveProperty("error");
+  for (const more of [{ name: "No line" }, { item: "d1", state: "done" }, { name: "Alone", line: "A page", mayDoAlone: "Anything" }]) expect(await proactiveUpdate(own, { ...ask, ...more })).toHaveProperty("error");
   for (const other of [turn({ trust: read, personBegan: false }), turn({ trust: { from: "outside", source: "other-bot" } }), turn({ trust: read, hasLooksAfterChats: false })]) {
     expect(await proactiveUpdate(other.turn, { ...ask, name: "Shed permit", line: "A page" })).toHaveProperty("error");
     expect(other.saved).toEqual([]);
   }
   expect(saved).toEqual([{ name: "Shed permit", line: "The town's page says it depends" }]);
+});
+
+it("lets the bot do something alone only as a rule that holds the person's own message, and never without one", async () => {
+  const wishes: unknown[] = [], base = turn().turn;
+  const withWishes = (more: Partial<ProactiveTurn> = {}): ProactiveTurn => ({ ...base, ...more, toDo: { ...base.toDo, allowToDo: async (_id, wish) => { wishes.push(wish); return "saved"; } } });
+  const ask = { tool: "keep_track", item: "d1", mayDoAlone: "Answer the airline" };
+  expect(await proactiveUpdate(withWishes({ theirMessage: "Answer them yourself." }), ask)).toHaveProperty("text");
+  for (const theirMessage of [undefined, "x".repeat(601)]) expect(await proactiveUpdate(withWishes({ theirMessage }), ask)).toHaveProperty("error");
+  expect(wishes).toEqual([{ rule: "Answer the airline (Answer them yourself.)", isFromNowOn: false }]);
 });
 
 it("says what is missing instead of guessing which item is meant", async () => {

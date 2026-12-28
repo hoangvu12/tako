@@ -68,7 +68,6 @@ export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" |
 
 export interface AllowedBeforehand {
   mode: TurnMode;
-  wishes: readonly string[];
   refused(step: Step): void;
 }
 const STAYS_WITH_THE_PERSON = "Giving a password or a code, signing, or declaring something in my name";
@@ -144,9 +143,9 @@ export function createDecide(deps: DecideDeps) {
 
   const rulesMadeSince = ({ neverAskThen }: PersonWord): string[] => neverAskThen ? deps.rules().neverAsk.filter((rule) => !ruleIn(neverAskThen, rule)) : [];
 
-  const rulesBeforehand = ({ wishes }: AllowedBeforehand): PermissionRules => {
+  const rulesBeforehand = (): PermissionRules => {
     const { askFirst, neverAsk } = deps.rules();
-    return { askFirst: [...askFirst, STAYS_WITH_THE_PERSON], neverAsk: [...neverAsk, ...wishes] };
+    return { askFirst: [...askFirst, STAYS_WITH_THE_PERSON], neverAsk };
   };
 
   async function decideFor({ mode, live = () => true, cardWaitMs = UNATTENDED_CARD_WAIT_MS, ...turn }: DecidingTurn, step: Step, allowedBeforehand?: AllowedBeforehand): Promise<StepDecision> {
@@ -164,7 +163,7 @@ export function createDecide(deps: DecideDeps) {
     const { input, target, account, reaches, click } = step, key = stepKey(step);
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, inputOf(step), placeOf(step)])).digest("hex");
     const allowedBySecondAi = (underRule = "") => JSON.stringify(["second-ai", underRule, sameStep]);
-    const rules = allowedBeforehand ? rulesBeforehand(allowedBeforehand) : deps.rules(), allowed = allowedBeforehand ? new Set<string>() : yesesFor(turn, step.kind, rules.askFirst);
+    const rules = allowedBeforehand ? rulesBeforehand() : deps.rules(), allowed = allowedBeforehand ? new Set<string>() : yesesFor(turn, step.kind, rules.askFirst);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
     const around = allowedBeforehand ? NOBODY_ASKED : deps.around({ mode, ...turn }), scheduled = around.startedBy === "routine";
@@ -238,7 +237,7 @@ export function createDecide(deps: DecideDeps) {
     if (!before) return decideFor(turn, step);
     if (ACTION_KINDS[step.kind].asks === "never") return { outcome: "go" };
     const decided = mayAct(before) ? await decideFor({ ...turn, mode: "auto" }, step, before) : undefined, after = deps.allowedBeforehand(turn);
-    if (decided?.outcome === "go" && decided.underRule && after && mayAct(after) && ruleIn(rulesBeforehand(after).neverAsk, decided.underRule)) return decided;
+    if (decided?.outcome === "go" && decided.underRule && after && mayAct(after) && ruleIn(deps.rules().neverAsk, decided.underRule)) return decided;
     before.refused(step);
     return { outcome: "refused", text: NOT_ALLOWED_BEFOREHAND };
   };

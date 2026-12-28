@@ -162,6 +162,7 @@
   "server.away.backWhy": "Willkommen zurück. Ich habe deine Routinen pausiert, während du weg warst. Soll ich sie wieder einschalten?",
   "server.away.resume": "Wieder einschalten",
   "server.away.leave": "Pausiert lassen",
+  "server.permissions.wish": "{rule}. Nur soweit ich es gesagt habe: „{words}“",
   "server.checkIn.title": "Check-in",
   "server.checkIn.looksPerDay": "Wie oft der Check-in nachsieht",
   "server.checkIn.looksPerDay.twelve": "Alle 2 Stunden",

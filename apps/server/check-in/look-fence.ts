@@ -1,6 +1,6 @@
 // Security invariant: a look is unattended and reads mail and chats from outside beside the person's private data, so
 // it may only read. Everything is allow-only, with one way out: in the main bot's turn a change in a connected app or
-// Email goes on to permissions/decide.ts, which lets it through only under the person's own Never ask rule or standing wish.
+// Email goes on to permissions/decide.ts, which lets it through only under the person's own Never ask rule.
 // - the engine runs at Ask, and the server refuses every request in the look itself but reading the web, never with a card;
 // - of Tako's own routes it reaches only the reads below, the relays to the connected apps and Email, which let only
 //   reading calls through, and the routes that end its turn: the helper's hand-in, or the main bot's own list, memory

@@ -164,6 +164,7 @@
   "server.away.backWhy": "Welcome back. I paused your routines while you were away. Turn them back on?",
   "server.away.resume": "Turn them back on",
   "server.away.leave": "Leave them paused",
+  "server.permissions.wish": "{rule}. Only as far as I said it: \"{words}\"",
   "server.checkIn.title": "Check-in",
   "server.checkIn.looksPerDay": "How often the check-in looks",
   "server.checkIn.looksPerDay.twelve": "Every 2 hours",

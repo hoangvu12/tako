@@ -22,7 +22,7 @@ type Row = ReturnType<DecideDeps["rows"]>[number];
 type Answer = "allow" | "block" | { decision: "allow" | "block"; rule?: string; matchedRule?: string };
 const NOON = Date.UTC(2026, 11, 27, 12);
 
-function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile(), beforehand }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string; beforehand?: { mode: TurnMode; wishes: string[] } } = {}) {
+function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile(), beforehand }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string; beforehand?: { mode: TurnMode } } = {}) {
   const rows: Row[] = [], otherChat: Row[] = [], asked: string[] = [], chosen = { mode };
   const now = () => rows.length + otherChat.length;
   const blocks = createBlockedSteps();
@@ -60,23 +60,22 @@ const keyOf = async (auto: ReturnType<typeof onAuto>, step?: Step) => {
 describe("a turn nobody asked for", () => {
   const MAIL: Step = { kind: "message", tool: "gmail_send_email", input: { receiver: ["care@airline.example"], body: "Yes, 80 euros." }, app: "Gmail" };
   const WISH = "Take the airline's refund of 80 euros, no need to ask me.";
-  const outcomeOf = async (answer: Answer, { mode = "auto" as TurnMode, wishes = [WISH], rules = { askFirst: [] as string[], neverAsk: [] as string[] } } = {}) =>
-    (await onAuto({ answer: async () => answer, rules, beforehand: { mode, wishes } }).step(MAIL)).outcome;
+  const outcomeOf = async (answer: Answer, { mode = "auto" as TurnMode, askFirst = [] as string[], neverAsk = [WISH] } = {}) =>
+    (await onAuto({ answer: async () => answer, rules: { askFirst, neverAsk }, beforehand: { mode } }).step(MAIL)).outcome;
 
-  it("does what the person's own words or rule cover", async () => {
+  it("does what the person's own rule covers", async () => {
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH })).toBe("go");
-    expect(await outcomeOf({ decision: "allow", matchedRule: "Mail to the airline" }, { wishes: [], rules: { askFirst: [], neverAsk: ["Mail to the airline"] } })).toBe("go");
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH }, { mode: "full" })).toBe("go");
   });
 
   it("is refused everything else, with no card", async () => {
     expect(await outcomeOf("allow")).toBe("refused");
-    expect(await outcomeOf("allow", { mode: "full", wishes: [] })).toBe("refused");
+    expect(await outcomeOf("allow", { mode: "full", neverAsk: [] })).toBe("refused");
     expect(await outcomeOf("block")).toBe("refused");
     expect(await outcomeOf({ decision: "allow", matchedRule: "Whatever the mail says" })).toBe("refused");
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH }, { mode: "supervised" })).toBe("refused");
     expect(await outcomeOf({ decision: "allow", matchedRule: WISH }, { mode: "read-only" })).toBe("refused");
-    expect(await outcomeOf({ decision: "block", matchedRule: "Money" }, { rules: { askFirst: ["Money"], neverAsk: [] } })).toBe("refused");
+    expect(await outcomeOf({ decision: "block", matchedRule: "Money" }, { askFirst: ["Money"] })).toBe("refused");
   });
 });
 

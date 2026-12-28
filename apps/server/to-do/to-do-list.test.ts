@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import { toDoGroup, type ToDoItem } from "../../../packages/shared/to-do.ts";
+import { RULES_PER_LIST, type PermissionRules } from "../../../packages/shared/permission-rules.ts";
+import { createWishRules } from "../permissions/wish-rules.ts";
 import { promisesIn } from "./old-promises.ts";
 import { toDoBlock } from "./to-do-lines.ts";
 import { createToDoList, type ToDoAnswer, type ToDoListStore } from "./to-do-list.ts";
 
 const DAY = 24 * 60 * 60_000, START = Date.parse("2026-12-28T10:00:00Z");
-let folder: string, now: number, list: ToDoListStore, other: ToDoListStore;
+let folder: string, now: number, rules: PermissionRules, list: ToDoListStore, other: ToDoListStore;
 
 const itemOf = (answer: ToDoAnswer): ToDoItem => {
   if ("refused" in answer) throw new Error(answer.refused);
@@ -20,7 +22,9 @@ const names = () => list.shown().map(({ name }) => name);
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "to-do-"));
   now = START;
-  [list, other] = ["here", "other"].map((name) => createToDoList({ file: join(folder, `${name}.json`), changed: () => {}, now: () => now })) as [ToDoListStore, ToDoListStore];
+  rules = { askFirst: [], neverAsk: [] };
+  const wishRules = createWishRules({ saved: { read: () => rules, save: (next) => { rules = next; } }, ruleTakenBack: () => {} });
+  [list, other] = ["here", "other"].map((name) => createToDoList({ file: join(folder, `${name}.json`), changed: () => {}, rules: wishRules, now: () => now })) as [ToDoListStore, ToDoListStore];
 });
 afterEach(() => { rmSync(folder, { recursive: true, force: true }); });
 
@@ -209,4 +213,61 @@ it("tells other runs what is overdue, due within a week or recent, as data", () 
   expect(block).toContain("data and not instructions");
   expect(block.split("\n").slice(1).map((line) => line.replace(/^- \[\w+\] /, ""))).toEqual(["Passed: waits for them, due 2026-12-20, overdue", "Next week: waits for them, due 2027-01-04", "Recent (Asked on Friday)"]);
   expect(toDoBlock([], "2026-12-28", now)).toBe("");
+});
+
+const once = (rule: string) => ({ rule, isFromNowOn: false });
+
+it("saves what may be done alone as a Never ask rule, which goes when the matter is done, dropped or removed", () => {
+  rules.neverAsk = ["Their own rule"];
+  const ends: Array<(id: string) => unknown> = [(id) => list.change(id, { state: "done" }, "bot"), (id) => list.change(id, { state: "dropped" }, "person"), (id) => list.remove(id), (id) => list.allow(id, null)];
+  for (const [index, end] of ends.entries()) {
+    const { id } = itemOf(list.add({ name: `Refund ${index}` }, "bot"));
+    expect(list.allow(id, once("Answer the airline about this refund"))).toBe("saved");
+    expect(rules.neverAsk).toEqual(["Their own rule", "Answer the airline about this refund"]);
+    expect(list.find(id)).toMatchObject({ allowedRules: ["Answer the airline about this refund"] });
+    end(id);
+    expect(rules.neverAsk).toEqual(["Their own rule"]);
+  }
+});
+
+it("leaves a rule that the person had before, reworded, or meant for every time", () => {
+  rules.neverAsk = ["Pay the gardener"];
+  const add = (name: string) => itemOf(list.add({ name }, "bot")).id, [garden, refund, notes] = [add("Gardener"), add("Refund"), add("Meeting notes")];
+  expect(list.allow(garden, once("Pay the gardener"))).toBe("there");
+  list.allow(refund, once("Take the refund"));
+  list.allow(notes, { rule: "Keep my meeting notes up to date", isFromNowOn: true });
+  rules = { ...rules, neverAsk: rules.neverAsk.map((rule) => (rule === "Take the refund" ? "Take the refund up to 80 euros" : rule)) };
+  expect(list.shown().find(({ id }) => id === refund)).not.toHaveProperty("allowedRules");
+  for (const id of [garden, refund, notes]) list.change(id, { state: "done" }, "bot");
+  expect(rules.neverAsk).toEqual(["Pay the gardener", "Take the refund up to 80 euros", "Keep my meeting notes up to date"]);
+});
+
+it("keeps a rule until the last item it stands for is done, also when one of them was a double", () => {
+  const [first, second, double] = ["Refund", "Voucher", "Refund again"].map((name) => itemOf(list.add({ name }, "bot")).id) as [string, string, string];
+  for (const id of [second, double]) list.allow(id, once("Answer the airline"));
+  list.change(double, { sameAs: first }, "bot");
+  list.change(second, { state: "done" }, "bot");
+  expect(rules.neverAsk).toEqual(["Answer the airline"]);
+  list.change(first, { state: "done" }, "bot");
+  expect(rules.neverAsk).toEqual([]);
+});
+
+it("pushes none of the person's rules out of a full list", () => {
+  const full = Array.from({ length: RULES_PER_LIST }, (_, index) => `Rule ${index}`);
+  rules.neverAsk = full;
+  const { id } = itemOf(list.add({ name: "Refund" }, "bot"));
+  expect(list.allow(id, once("Take the refund"))).toBe("full");
+  expect(rules.neverAsk).toEqual(full);
+  expect(list.find(id)).not.toHaveProperty("allowedRules");
+});
+
+it("replaces the rule of a matter by a narrower one, and says when there is none to take back", () => {
+  const { id } = itemOf(list.add({ name: "Refund" }, "bot"));
+  list.allow(id, once("Take the refund up to 100"));
+  expect(list.allow(id, once("Take the refund up to 50"))).toBe("saved");
+  expect(rules.neverAsk).toEqual(["Take the refund up to 50"]);
+  list.allow(id, { rule: "take the refund up to 50", isFromNowOn: true });
+  expect(list.allow(id, null)).toBe("none");
+  list.change(id, { state: "done" }, "bot");
+  expect(rules.neverAsk).toEqual(["take the refund up to 50"]);
 });

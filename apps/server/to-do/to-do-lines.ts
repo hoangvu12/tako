@@ -23,7 +23,7 @@ export function toDoInFull(item: ArchivedToDo, today: string, notesShown = Infin
   const notes = item.notes.length > notesShown ? `${item.notes.slice(0, notesShown)}... (cut here)` : item.notes;
   const more = [
     ["state", item.state === "to-do" ? "" : item.state], ["next step", item.nextStep], ["from", item.source ?? ""],
-    ["they allowed you to do this yourself, in their words", item.theirWish?.text ?? ""],
+    ["you may do this without asking (their Never ask rule)", item.allowedRules?.join(" ") ?? ""],
     ["added", `${day(item.addedAt)}, last changed ${day(item.changedAt)}`],
     ["removed by them", item.removedAt === undefined ? "" : day(item.removedAt)], ["same as", item.sameAs ?? ""],
     ["notes", notes.replace(/\n/g, "\n    ")],

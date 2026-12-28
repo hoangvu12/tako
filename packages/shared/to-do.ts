@@ -9,14 +9,6 @@ export const TO_DO_CHARS = { name: 120, line: 240, nextStep: 240, notes: 8_000, 
 /** A done or dropped item leaves the list this long after its last change. */
 export const TO_DO_CLOSED_SHOWN_MS = 7 * 24 * 60 * 60_000;
 
-/** Their own message, word for word. `about` is the item's name at that time. */
-export interface ToDoWish {
-  about: string;
-  text: string;
-  threadId: string;
-  messageId: string;
-}
-
 export interface ToDoItem {
   id: string;
   name: string;
@@ -39,9 +31,9 @@ export interface ToDoItem {
   checkAgain?: string;
   /** Where it was found, in a few words. Missing when the person said it. */
   source?: string;
-  /** What the person said when they allowed the bot to do this by itself. A check-in acts only on this or on a Never ask
-   * rule. Gone once the item is done or dropped. */
-  theirWish?: ToDoWish;
+  /** The person's Never ask rules that stand only for this matter. They leave Settings > Permissions when the item is
+   * done, dropped or removed. */
+  allowedRules?: string[];
   addedAt: number;
   changedAt: number;
 }

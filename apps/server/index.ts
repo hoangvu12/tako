@@ -40,7 +40,7 @@ import { createAroundTheStep } from "./permissions/around-the-step.ts";
 import { createBlockedSteps } from "./permissions/blocked-steps.ts"; import { createBlockedStepRoute } from "./permissions/blocked-steps-route.ts"; import { botAskedFor, createDecide, type DecidingTurn, type SavedScript, type Step, type StepCard, wordOn } from "./permissions/decide.ts";
 import { createScriptYeses } from "./permissions/script-yeses.ts";
 import { ASKED_WHEN_OTHERS_WORDS_LEAD, browserStep, computerStep, engineStep, ownersNamedIn, ownToolStep, withNames } from "./permissions/steps.ts"; import { ACTION_KINDS, type ActionKind } from "../../packages/shared/action-kinds.ts"; import { JOB_TOOL } from "./drivers/agents-job-tools.ts";
-import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
+import { createCardRules, createPermissionRulesRoute, type SavedRules } from "./permissions/rules.ts"; import { createWishRules } from "./permissions/wish-rules.ts"; import { rulesOf } from "../../packages/shared/permission-rules.ts";
 import { isOwnTool } from "./permissions/own-tool.ts"; import { createOwnToolStepRoute } from "./permissions/own-tool-route.ts";
 import { createStepGate } from "./permissions/step-gate.ts";
 import { providerMcpTool } from "./provider-tool-allow.ts";
@@ -3227,7 +3227,7 @@ const blockedSteps = createBlockedSteps(); const permissions = createDecide({
   scriptYeses, blocks: blockedSteps, folder: ({ bot, threadId }) => store.taskByThread(bot.id, threadId)?.cwd ?? store.bot(bot.id)?.cwd ?? workspaceDir(bot.id),
   reviewer: sideJobs.permissionReviewer, rules: savedRules.read, around: aroundTheStep, modeNow: ({ bot, threadId }) => turnMode(bot, threadId),
   allowedBeforehand: ({ bot, threadId }) => proactive.fence.actsUnderRules(threadId) ? {
-    mode: ownMode(bot.id, threadId), wishes: proactive.toDo.wishes(),
+    mode: ownMode(bot.id, threadId),
     refused: ({ app = "Email", target, tool }) => proactive.looks.wasRefused(threadId, { app, action: target ?? tool }),
   } : undefined,
   rows: (threadId) => store.activePath(threadId), wordsInOtherChats: (botId, threadId, key) => cardsAbout(key).flatMap((row) => row.threadId !== threadId && store.botByThread(row.threadId)?.id === botId ? wordOn(row, row.threadId, key) : []), language: threadLanguage, log: (row) => appendDecision(DATA_DIR, { ...row, unattended: isUnattended(row.botId, row.threadId) || undefined }),
@@ -3261,14 +3261,14 @@ const libraryMemoryWriters = {
   writeTopic: (botId: string, name: string, text: string) => importMemoryText(botId, `memory/${name}`, text, memoryDate()),
 };
 
-function messageBehind(turn: InternalCapability): { threadId: string; messageId: string; text: string } | undefined {
-  const { threadId } = turn, messageId = personsOwnAsk(turn), text = store.activePath(threadId).find(({ id }) => id === messageId)?.text;
-  return messageId && text ? { threadId, messageId, text } : undefined;
+function messageBehind(turn: InternalCapability): string | undefined {
+  const messageId = personsOwnAsk(turn);
+  return messageId && store.activePath(turn.threadId).find(({ id }) => id === messageId)?.text;
 }
 
 function proactiveCall(turn: InternalCapability, bot: BotRecord, body: Record<string, unknown>): ReturnType<typeof proactiveUpdate> {
   return proactiveUpdate({ trust: memoryWriteTrust(bot.id, turn.threadId), personBegan: turnOrigin(turn).kind === "user",
-    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo, theirMessage: messageBehind(turn), hasLooksAfterChats: checkIn.looksAfterChatsOf(bot.id), lookIntoAfterChat: (itemId, lookInto) => checkIn.lookIntoAfterChat({ itemId, lookInto, threadId: turn.threadId }) }, body);
+    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo, theirMessage: messageBehind(turn), ruleInTheirWords: (rule, words) => serverLine(threadLanguage(turn.threadId), "server.permissions.wish", { rule, words }), hasLooksAfterChats: checkIn.looksAfterChatsOf(bot.id), lookIntoAfterChat: (itemId, lookInto) => checkIn.lookIntoAfterChat({ itemId, lookInto, threadId: turn.threadId }) }, body);
 }
 
 function contactCall(bot: BotRecord, threadId: string, body: Record<string, unknown>): { text: string } | { error: string } {
@@ -3637,7 +3637,7 @@ const automationReports = createAutomationReports({
   apartMayReport: (threadId) => !proactive.looks.isLookThread(threadId),
   store, routines: () => routines, busy: threadBusy, wrote: markTaskContextExternallyUpdated, mainThread: botMainThread, ask: (botId, threadId, turnId) => askCards.ownQuestion(botId, threadId, turnId), threadLanguage,
   notify: (kind, bot, threadId, detail) => notify(buildNotification(kind, bot, threadId, detail, { avatarUrl: bot.avatarUrl }), { routine: true }) });
-const proactive = createProactive({ store, registry,
+const proactive = createProactive({ store, registry, wishRules: createWishRules({ saved: savedRules, ruleTakenBack: permissions.ruleTakenBack }),
   appName: (app) => appsHost.appName(app),
   reads: createConnectedReads({ accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), mayRead: (...asked) => appsHost.mayRead(...asked), read: (asked) => appsHost.runRead(asked) }),
   dataDir: DATA_DIR, routines: () => routines, timeZone: personZone.zone, decide: (row) => appendDecision(DATA_DIR, row), stale: shouldIgnoreProviderEvent, release: (threadId) => watchdog.setWaitingOnHuman(threadId, false) }); quietNow = (kind) => routineNewsHeld(kind, proactive.prefs.get().quiet, localMinute(Date.now(), personZone.zone()));
@@ -3648,7 +3648,7 @@ const checkIn = createCheckIn({
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId), quietChatMs: Number(process.env.TAKO_QUIET_CHAT_MS) || undefined,
   quietSince: (botId, threadId) => (threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId) ? Infinity : store.messagesFor(threadId).at(-1)?.at ?? 0),
   timeZone: personZone.zone, quiet: () => proactive.prefs.get().quiet, language: threadLanguage,
-  wishes: proactive.prefs.block, toDo: proactive.toDo, helperNotes,
+  wishes: proactive.prefs.block, neverAskRules: (bot) => (["auto", "full"].includes(ownMode(bot.id, bot.threadId)) ? savedRules.read().neverAsk : []), toDo: proactive.toDo, helperNotes,
   news: createNews({
     chats: () => lastWrittenOneOnOne(store.bots.filter((bot) => !bot.hidden), lockedThread),
     toDo: proactive.toDo.shown, localTime: (at) => localTime(at, personZone.zone()), reads: proactive.reads,

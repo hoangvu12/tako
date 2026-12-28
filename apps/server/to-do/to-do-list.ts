@@ -4,18 +4,19 @@ import { z } from "zod";
 
 import {
   isOpenToDo, TO_DO_CLOSED_SHOWN_MS, TO_DO_STATES, TO_DO_WAITS_FOR,
-  TO_DO_CHARS, type ArchivedToDo, type ToDoChange, type ToDoInput, type ToDoItem, type ToDoWish,
+  TO_DO_CHARS, type ArchivedToDo, type ToDoChange, type ToDoInput, type ToDoItem,
 } from "../../../packages/shared/to-do.ts";
-import { cleanRule } from "../../../packages/shared/permission-rules.ts";
+import { cleanRule, ruleIn } from "../../../packages/shared/permission-rules.ts";
 import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { foldForMatch } from "../memory-entries.ts";
+import type { WishRules } from "../permissions/wish-rules.ts";
 
 export const keptToDoSchema = z.object({
   id: z.string(), name: z.string(), line: z.string(), nextStep: z.string(), notes: z.string(),
   waitsFor: z.enum(TO_DO_WAITS_FOR).nullable(), state: z.enum(TO_DO_STATES),
   canActNow: z.boolean(), heldUpBy: z.array(z.string()),
   due: z.string().optional(), checkAgain: z.string().optional(), source: z.string().optional(),
-  theirWish: z.object({ about: z.string(), text: z.string(), threadId: z.string(), messageId: z.string() }).optional(),
+  allowedRules: z.array(z.string()).optional(),
   addedAt: z.number(), changedAt: z.number(),
   sameAs: z.string().optional(), removedAt: z.number().optional(), byHandAt: z.number().optional(),
 });
@@ -29,6 +30,10 @@ export const TO_DO_REFUSALS: Readonly<Record<ToDoRefusal, string>> = {
   "holds-itself-up": "An item can't wait for itself, also not by way of another one.",
   "unknown-item": "The other item named here is not open on the list.",
 };
+export interface Wish {
+  rule: string;
+  isFromNowOn: boolean;
+}
 export type ToDoHand = "person" | "bot-they-asked" | "bot";
 export type ToDoAnswer = { item: ToDoItem; result: "added" | "changed" | "known" } | { refused: ToDoRefusal; item?: ToDoItem };
 
@@ -49,7 +54,7 @@ function withChange(item: ToDoItem, { sameAs: _sameAs, ...change }: ToDoChange, 
   if (!isOpenToDo(next)) {
     Object.assign(next, { waitsFor: null, canActNow: false, heldUpBy: [] });
     delete next.checkAgain;
-    delete next.theirWish;
+    delete next.allowedRules;
   }
   const changed = (Object.keys({ ...item, ...next }) as Array<keyof ToDoItem>).some((field) => !isSame(item[field], next[field]));
   return changed ? { ...next, changedAt: at } : item;
@@ -76,8 +81,8 @@ function withoutInFront(items: readonly KeptToDo[], gone: string, at: number, in
 function withDouble(kept: ToDoItem, double: ToDoItem, at: number): ToDoItem {
   const [due] = [kept.due, double.due].filter((day) => day !== undefined).sort();
   const both = kept.notes.includes(double.notes) ? kept.notes : [kept.notes, double.notes].filter(Boolean).join("\n\n");
-  const theirWish = kept.theirWish ?? double.theirWish;
-  return withChange({ ...kept, ...(theirWish ? { theirWish } : {}) }, {
+  const allowedRules = [...new Set([...kept.allowedRules ?? [], ...double.allowedRules ?? []])];
+  return withChange({ ...kept, ...(allowedRules.length ? { allowedRules } : {}) }, {
     line: kept.line || double.line, nextStep: kept.nextStep || double.nextStep, notes: both.length <= TO_DO_CHARS.notes ? both : kept.notes || double.notes,
     waitsFor: kept.waitsFor ?? double.waitsFor, due, state: double.state === "in-progress" ? double.state : kept.state, checkAgain: kept.checkAgain ?? double.checkAgain, source: kept.source ?? double.source,
     heldUpBy: [...new Set([...kept.heldUpBy, ...double.heldUpBy])].filter((id) => id !== kept.id && id !== double.id),
@@ -89,10 +94,8 @@ export function toDosInOrder(items: readonly ToDoItem[]): ToDoItem[] {
   return [...open, ...items.filter((item) => !isOpenToDo(item)).sort((one, other) => other.changedAt - one.changedAt)];
 }
 
-const wishAsRule = ({ about, text }: ToDoWish): string =>
-  cleanRule(`Only what this message of mine itself says may be done without asking me: "${text}" (My bot keeps it with its task "${about}". The task's name is the bot's and allows nothing.)`);
-
 const isOpenHere = (item: KeptToDo): boolean => item.removedAt === undefined && item.sameAs === undefined && isOpenToDo(item);
+const rulesHeldBy = (items: readonly KeptToDo[]): string[] => items.filter(isOpenHere).flatMap(({ allowedRules = [] }) => allowedRules);
 const touchedAt = ({ changedAt, removedAt = 0 }: KeptToDo): number => Math.max(changedAt, removedAt);
 const replace = (items: readonly KeptToDo[], next: KeptToDo): KeptToDo[] => items.map((one) => (one.id === next.id ? next : one));
 
@@ -130,14 +133,24 @@ function joined(there: readonly KeptToDo[], arriving: readonly KeptToDo[], at: n
 export interface ToDoListDeps {
   file: string;
   changed(): void;
+  rules: WishRules;
   now?(): number;
 }
 
-export function createToDoList({ file, changed: tellChanged, now = Date.now }: ToDoListDeps) {
+export function createToDoList({ file, changed: tellChanged, rules, now = Date.now }: ToDoListDeps) {
   const everything = (): KeptToDo[] => readSavedStateOrEmpty(file, z.array(keptToDoSchema), []);
-  function write(items: readonly KeptToDo[]): void {
+  function save(items: readonly KeptToDo[]): void {
     writeFileAtomic(file, JSON.stringify(items), { mode: 0o600 });
     tellChanged();
+  }
+  function write(items: readonly KeptToDo[]): void {
+    const held = rulesHeldBy(items), gone = rulesHeldBy(everything()).filter((rule) => !held.includes(rule));
+    save(items);
+    if (gone.length) rules.takeBack(gone);
+  }
+  function withStandingRules(item: ToDoItem): ToDoItem {
+    const { allowedRules, ...rest } = item, standing = allowedRules?.filter(rules.stands);
+    return standing?.length ? { ...rest, allowedRules: standing } : rest;
   }
   const isOnPage = (item: KeptToDo): boolean => item.removedAt === undefined && item.sameAs === undefined && (isOpenToDo(item) || now() - item.changedAt <= TO_DO_CLOSED_SHOWN_MS);
   const byId = (items: readonly KeptToDo[], id: string): KeptToDo | undefined => {
@@ -178,7 +191,7 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
   }
 
   return {
-    shown: (): ToDoItem[] => toDosInOrder(everything().filter(isOnPage).map(asItem)),
+    shown: (): ToDoItem[] => toDosInOrder(everything().filter(isOnPage).map((item) => withStandingRules(asItem(item)))),
     archive: (): ArchivedToDo[] => everything().filter((item) => !isOnPage(item)).sort((one, other) => other.changedAt - one.changedAt),
 
     find(words: string): ToDoItem | undefined {
@@ -208,20 +221,25 @@ export function createToDoList({ file, changed: tellChanged, now = Date.now }: T
 
     change,
 
-    allow(id: string, words: Omit<ToDoWish, "about"> | null): void {
-      const items = everything(), item = byId(items, id);
-      if (!item || !isOpenHere(item)) return;
-      const { theirWish: _before, ...rest } = item;
-      write(replace(items, { ...rest, ...(words ? { theirWish: { about: item.name, ...words } } : {}), changedAt: now() }));
+    allow(id: string, wish: Wish | null): "saved" | "there" | "full" | "none" | "gone" {
+      const item = byId(everything(), id);
+      if (!item || !isOpenHere(item)) return "gone";
+      const { allowedRules, ...rest } = item, changedAt = now();
+      if (allowedRules?.length) write(replace(everything(), { ...rest, changedAt }));
+      if (!wish) return allowedRules?.length ? "saved" : "none";
+      const rule = cleanRule(wish.rule), items = everything(), held = ruleIn(rulesHeldBy(items), rule), answer = rules.save(rule);
+      if (answer === "full") return answer;
+      if (wish.isFromNowOn) {
+        if (held) save(items.map((one) => (one.allowedRules ? { ...one, allowedRules: one.allowedRules.filter((other) => other !== held) } : one)));
+      } else if (answer === "saved" || held) write(replace(items, { ...rest, allowedRules: [held ?? rule], changedAt }));
+      return answer;
     },
 
     remove(id: string): boolean {
       const items = everything(), item = byId(items, id);
-      if (item && item.removedAt === undefined) write(withoutInFront(replace(items, { ...item, removedAt: now() }), item.id, now()));
+      if (item && item.removedAt === undefined) write(withoutInFront(replace(items, { ...item, allowedRules: undefined, removedAt: now() }), item.id, now()));
       return item !== undefined;
     },
-
-    wishes: (): string[] => everything().filter(isOpenHere).flatMap(({ theirWish }) => (theirWish ? [wishAsRule(theirWish)] : [])),
 
     everything,
     touchedByHand: (since: number): KeptToDo[] => everything().filter(({ byHandAt = 0, removedAt = 0 }) => Math.max(byHandAt, removedAt) > since),

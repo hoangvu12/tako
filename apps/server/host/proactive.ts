@@ -14,6 +14,7 @@ import { createRoutineChecks } from "./routine-checks.ts";
 import { listChanged } from "../list-changes.ts";
 import { recordMemoryChange } from "../memory-journal.ts";
 import { readMemoryTopic, writeMemoryTopic } from "../workspace.ts";
+import type { WishRules } from "../permissions/wish-rules.ts";
 import { createProactivePrefs, PROACTIVE_TOPIC } from "./proactive-prefs.ts";
 import { toDoBlock } from "../to-do/to-do-lines.ts";
 import { createToDoList } from "../to-do/to-do-list.ts";
@@ -29,6 +30,7 @@ export interface ProactiveDeps {
   reads: ConnectedReads;
   registry: { get(instanceId: string): { driverKind: string; adapter: ProviderAdapter } | null | undefined };
   dataDir: string;
+  wishRules: WishRules;
   routines(): RoutineManager | null;
   timeZone(): string;
   decide(row: Omit<DecisionRow, "at">): void;
@@ -55,7 +57,7 @@ export function createProactive(deps: ProactiveDeps) {
       listChanged("check-in");
     },
   });
-  const toDo = createToDoList({ file: join(deps.dataDir, "to-do.json"), changed: () => listChanged("to-do") });
+  const toDo = createToDoList({ file: join(deps.dataDir, "to-do.json"), rules: deps.wishRules, changed: () => listChanged("to-do") });
   const promptBlock = (): string => {
     const now = Date.now();
     return [prefs.block(), toDoBlock(toDo.shown(), localDate(now, deps.timeZone()), now)].filter(Boolean).join("\n\n");

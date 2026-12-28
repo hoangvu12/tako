@@ -48,6 +48,7 @@ export interface CheckInDeps {
   timeZone(): string;
   quiet(): QuietHours | null;
   wishes(): string;
+  neverAskRules(bot: BotRecord): string[];
   toDo: Pick<ToDoListStore, "shown" | "touchedByHand">;
   helperNotes: HelperNotes;
   news: News;
@@ -242,7 +243,7 @@ export function createCheckIn(deps: CheckInDeps) {
     save({ running: { ...state.running!, threadId } });
     store.deleteTask(bot.id, helperThreadId);
     return hiddenTurn(bot, threadId, reportPrompt({
-      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), hasMemory: bot.memoryEnabled !== false,
+      at, timeZone: deps.timeZone(), report, messagesLeft: messagesLeft(at), ...(goesOutAt(at) === at ? {} : { quietUntil: goesOutAt(at) }), stillWaiting: state.waiting?.message.text, looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(), neverAskRules: deps.neverAskRules(bot), hasMemory: bot.memoryEnabled !== false,
     }));
   }
 

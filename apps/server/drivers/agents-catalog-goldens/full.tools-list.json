@@ -2036,8 +2036,12 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "mayDoAlone": {
+            "type": "string",
+            "description": "Only if their message now allows it unasked: the Never ask rule to save, in their words and no wider (what, to whom, how much). Empty takes it back."
+          },
+          "fromNowOn": {
             "type": "boolean",
-            "description": "Only if their message now allows it unasked; false undoes it."
+            "description": "They meant every time, not only this."
           },
           "lookInto": {
             "type": "string",

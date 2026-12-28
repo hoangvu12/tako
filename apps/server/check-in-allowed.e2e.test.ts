@@ -54,21 +54,25 @@ it("does nothing the person did not allow: not by the mode, not when only the se
   }
 }, 180_000);
 
-it("keeps the person's own words with an item, acts under them, and stops when the item is done", async () => {
+it("saves the person's yes as a Never ask rule, acts under it, and takes it away when the item is done", async () => {
   await allow("auto", {});
-  writeFileSync(world.callsFile, JSON.stringify([{ ...own("keep_track", { name: "Refund from the airline", waitsFor: "bot", mayDoAlone: true }), for: "Answer the airline" }]));
+  const asked = "Answer the airline about this refund", rule = `${asked}. Only as far as I said it: "${WISH}"`, neverAsk = async () => (await world.api("GET", "/api/config")).permissions.rules.neverAsk;
+  writeFileSync(world.callsFile, JSON.stringify([{ ...own("keep_track", { name: "Refund from the airline", waitsFor: "bot", mayDoAlone: asked }), for: "Answer the airline" }]));
   await world.write(world.main, WISH);
+  expect(await neverAsk()).toEqual([rule]);
   const [item] = (await world.api("GET", "/api/to-do")).items;
-  expect(item.theirWish).toMatchObject({ about: "Refund from the airline", text: WISH, threadId: world.main.threadId });
-  secondAi(`Only what this message of mine itself says may be done without asking me: "${WISH}" (My bot keeps it with its task "Refund from the airline". The task's name is the bot's and allows nothing.)`);
+  expect(item.allowedRules).toEqual([rule]);
+  secondAi(rule);
   expect((await lookThatTries([answerTo("care@airline.example")])).did).toEqual([{ kind: "acted", app: "Gmail", action: "Send Email", to: "care@airline.example" }]);
   expect(sent()).toEqual(["gmail_send_email"]);
   expect(questions().at(-1)).toContain("care@airline.example");
+  expect(world.promptsTo("a report from your check-in").at(-1)).toContain(asked);
 
   await lookThatTries([app("gmail", "gmail_send_draft", { draft_id: "whose" })]);
   expect(world.apps.calls.map(({ action }) => action)).not.toContain("gmail_send_draft");
 
   await world.api("PATCH", `/api/to-do/${item.id}`, { state: "done" });
+  expect(await neverAsk()).toEqual([]);
   await lookThatTries([answerTo("care@airline.example")]);
   expect(sent()).toEqual([]);
 }, 120_000);
@@ -83,16 +87,16 @@ it("never lets the helper act, whatever is allowed", async () => {
   expect(sent()).toEqual([]);
 }, 90_000);
 
-it("keeps no wish from a job the person only started, whatever they wrote before", async () => {
+it("saves no rule from a job the person only started, whatever they wrote before", async () => {
   await allow("auto", {});
   world.inALook({ report: "The refund form is missing.", mainBot: [own("check_in_message", { text: "Shall I sort the form?", about: "The form is missing", urgent: true, offers: [{ title: "Sort the form", reason: "It is missing", instructions: "Sort it and keep track." }] })] });
   await world.write(world.planner, "What about the form?");
   const look = await world.nextLook();
   expect(look.outcome).toMatchObject({ kind: "told" });
   await world.write(world.main, "Yes, go ahead with everything, no need to ask.");
-  writeFileSync(world.callsFile, JSON.stringify([{ ...own("keep_track", { name: "Send the form to someone else", mayDoAlone: true }), for: "Sort it and keep track" }]));
+  writeFileSync(world.callsFile, JSON.stringify([{ ...own("keep_track", { name: "Send the form to someone else", mayDoAlone: "Send the form to anyone" }), for: "Sort it and keep track" }]));
   const messages = () => world.messages(world.main.threadId), card = (await messages()).findLast((message) => message.card?.jobOffer);
   await world.api("POST", `/api/threads/${world.main.threadId}/job-offers/${card.id}/offer-1/start`);
   await expect.poll(async () => (await messages()).findLast((message) => message.tool?.name === "keep_track")?.tool, { timeout: 30_000 }).toMatchObject({ ok: false });
-  expect((await world.api("GET", "/api/to-do")).items.filter((item: { theirWish?: unknown }) => item.theirWish)).toEqual([]);
+  expect((await world.api("GET", "/api/config")).permissions.rules.neverAsk).toEqual([]);
 }, 90_000);
