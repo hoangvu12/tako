@@ -549,7 +549,7 @@ export class BrowserRuntime {
       const aliveBefore = method === "tools/call" && ctx && toolName !== undefined ? await this.steps?.alive?.({ session, spec }) : undefined;
       try {
         if (method === "tools/call" && ctx && toolName !== undefined) {
-          await this.threadTabs.front(session, ctx, toolName, (name, args) => entry.client.rpc("tools/call", { name, arguments: args }, Math.max(1, Math.min(followUpMs(), 10_000))));
+          await this.threadTabs.front(session, ctx, toolName, (name, args) => entry.client.rpc("tools/call", { name, arguments: args }, Math.max(1, followUpMs())));
           beforeDispatch?.();
           if (this.gate(session).owner !== null) throw this.taken(session);
         }
