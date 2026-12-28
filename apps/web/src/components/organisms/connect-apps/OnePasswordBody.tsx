@@ -62,7 +62,7 @@ export function OnePasswordBody({ status, failed, onRetry, onManage }: {
       }}>
         <Fields>
           <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")}>
-            {(control) => <PasswordField {...control} name="onePasswordToken" autoComplete="off" showLabel={t("automations.address.revealSecret")} maxLength={8192} value={token} disabled={busy !== null} onValueChange={setToken} />}
+            {(control) => <PasswordField {...control} wrong={error !== null} name="onePasswordToken" autoComplete="off" showLabel={t("automations.address.revealSecret")} maxLength={8192} value={token} disabled={busy !== null} onValueChange={setToken} />}
           </FormField>
         </Fields>
         <SubmitRow problem={error} busy={busy !== null} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />

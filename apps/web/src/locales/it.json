@@ -2630,7 +2630,6 @@
   "computer.botWaking": "{name} si sta svegliando",
   "seal.untrusted": "Questo server non ha potuto dimostrare di essere quello collegato da questa app, quindi non è stato inviato nulla. Se l'hai reinstallato, collegalo di nuovo.",
   "about.copyVersion": "Copia info versione",
-  "about.copied": "Copiato",
   "linkDirect.title": "Connessione diretta veloce",
   "settings.mobile.title": "App mobile",
   "settings.mobile.expired": "Questo codice è scaduto.",

@@ -609,7 +609,6 @@
   "about.version": "Sürüm {version}",
   "about.connectedTo": "Bağlı: {name} · sürüm {version}",
   "about.copyVersion": "Sürüm bilgisini kopyala",
-  "about.copied": "Kopyalandı",
   "sidebar.menu.shortcuts": "Klavye kısayolları",
   "shortcuts.group.navigation": "Gezinme",
   "shortcuts.group.chat": "Sohbet ve mesaj kutusu",

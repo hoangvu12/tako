@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { WindowPresence } from "@/components/molecules/Window";
 
 import {
@@ -12,9 +11,8 @@ import {
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
-import { copyText } from "@/lib/copy-text";
 import { Dialog } from "@/components/molecules/Dialog";
-import { Button } from "@/components/atoms/Button";
+import { CopyButton } from "@/components/molecules/CopyButton";
 import { ItemRow, NavRow } from "@/components/molecules/Row";
 import "@/styles/settings.css";
 import { Card, SettingsLook } from "@/components/molecules/RowGroup";
@@ -36,17 +34,15 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
 
 function AboutSheet({ onClose }: { onClose: () => void }) {
   const server = useOtherServerName(true);
-  const [copied, setCopied] = useState(false);
   const lines = aboutVersionLines({ app: window.takoDesktop?.app, bundle: appVersion(), platform: platformLabel(window.takoDesktop?.platform), server });
   const [version, connected] = lines;
-  const copy = () => void copyText([productName(), ...lines].join("\n")).then((result) => setCopied(result === "copied"));
 
   return (
     <Dialog data-about="" title={productName()} onClose={onClose}>
       <SettingsLook>
         <Card footnote={t("about.license")}>
           <ItemRow title={version ?? ""} leading={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
-            <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
+            <CopyButton size="row" data-autofocus text={[productName(), ...lines].join("\n")}>{t("about.copyVersion")}</CopyButton>
           </ItemRow>
           {connected && <ItemRow title={connected}>{null}</ItemRow>}
         </Card>

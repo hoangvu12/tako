@@ -156,6 +156,7 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
         <IconButton look="filled" size="row" label="Close" busy={allBusy}><X size={14} /></IconButton>
         <IconButton look="filled" size="window" label="Close" busy={allBusy}><X size={16} /></IconButton>
         <IconButton look="filled" size="card" label="Close" busy={allBusy}><X size={16} /></IconButton>
+        <IconButton look="filled" size="page" label="Close" busy={allBusy}><X size={18} /></IconButton>
         <IconButton look="filled" size="large" label="Close" busy={allBusy}><X size={18} /></IconButton>
       </Line>
       <Line name="On a link">
@@ -184,7 +185,7 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
         </div>
       </Line>
       <Line name="Above each other" nameAtTop><RichTable {...TIMES} name="Trains" card /></Line>
-      <RichTable {...LINKED_FILES} name="Files" card />
+      <div className="md:pl-[120px]"><RichTable {...LINKED_FILES} name="Files" card /></div>
     </Group>
   );
 }
@@ -378,7 +379,7 @@ function CardFields() {
         <FieldCell caption="Time"><TimePicker label="Time in a card" value={time} onValueChange={setTime} onClear={() => setTime("")} /></FieldCell>
         <FieldCell caption="Time, empty"><TimePicker label="Time, empty" value="" onValueChange={nothing} /></FieldCell>
         <FieldCell caption="Time, off"><TimePicker label="Time, off" disabled value="19:30" onValueChange={nothing} /></FieldCell>
-        <FieldCell caption="Number"><div className="flex gap-3"><NumberField label="Guests" value={guests} onValueChange={setGuests} min={1} max={8} /><NumberField label="Guests, off" disabled value={2} onValueChange={nothing} /></div></FieldCell>
+        <FieldCell caption="Number"><div className="flex flex-wrap gap-3"><NumberField label="Guests" value={guests} onValueChange={setGuests} min={1} max={8} /><NumberField label="Guests, off" disabled value={2} onValueChange={nothing} /></div></FieldCell>
         <FieldCell caption="Days"><WeekdayPicker aria-label="Repeat on" days={WEEK} picked={days} onPick={setDays} /></FieldCell>
         <FieldCell caption="One of a few">
           <RadioGroup label="Length" value={length} onValueChange={setLength} className="flex flex-wrap gap-x-[18px] gap-y-2">

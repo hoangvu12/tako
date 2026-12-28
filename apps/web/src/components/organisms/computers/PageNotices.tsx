@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Problem } from "@/components/molecules/Problem";
 import { X } from "@/icons";
 import { copyText } from "@/lib/copy-text";
@@ -28,6 +29,19 @@ export function usePageNotices() {
   return { notices, notify, dismiss };
 }
 
+function CopyPageText({ text, onCopied }: { text: string; onCopied: () => void }) {
+  const [isFailed, setFailed] = useState(false);
+  const copy = async () => {
+    if (await copyText(text) === "failed") setFailed(true);
+    else onCopied();
+  };
+  return (
+    <Button size="row" onClick={() => void copy()}>
+      <SteadyLabel words={[t("engineSetup.copy"), t("common.notCopied")]}>{t(isFailed ? "common.notCopied" : "engineSetup.copy")}</SteadyLabel>
+    </Button>
+  );
+}
+
 export function PageNotices({ notices, dismiss }: Pick<ReturnType<typeof usePageNotices>, "notices" | "dismiss">) {
   if (!notices.length) return null;
   return (
@@ -37,7 +51,7 @@ export function PageNotices({ notices, dismiss }: Pick<ReturnType<typeof usePage
           {notice.kind === "clipboard" ? (
             <>
               <span className="min-w-0 truncate">{t("browser.stream.copiedText")}</span>
-              <Button size="row" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("engineSetup.copy")}</Button>
+              <CopyPageText text={notice.text} onCopied={() => dismiss(notice.id)} />
             </>
           ) : <Problem at="sentence" className="min-w-0">{notice.message}</Problem>}
           <IconButton square size="tight" label={t("chat.error.dismiss")} onClick={() => dismiss(notice.id)}><X size={12} /></IconButton>

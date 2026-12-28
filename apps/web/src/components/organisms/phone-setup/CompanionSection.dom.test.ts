@@ -57,14 +57,16 @@ async function show(signedIn: typeof phones, paired: ReturnType<typeof pairedHer
 const named = (label: string) => [...container.querySelectorAll<HTMLButtonElement>("button")].filter((button) => button.getAttribute("aria-label") === label);
 const on = (label: string) => named(label).map((button) => button.getAttribute("aria-checked"));
 const press = (label: string) => act(async () => { named(label)[0]!.click(); });
+const waitFor = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
 
 it("shows a phone that is linked and paired once, with its two switches, and removes both sign-ins with one press", async () => {
   await show([linked("m1", "Pixel"), linked("m2", "Tablet")], [pairedHere("c1", "Pixel")]);
+  await waitFor(() => expect(named("Remove Tablet")).toHaveLength(1));
   expect(named("Remove Pixel")).toHaveLength(1);
   expect(on("Computer view access for Pixel")).toEqual(["true"]);
   expect(named("Computer view access for Tablet")).toEqual([]);
   await press("Remove Pixel");
-  expect(named("Remove Pixel")).toEqual([]);
+  await waitFor(() => expect(named("Remove Pixel")).toEqual([]));
   expect(named("Remove Tablet")).toHaveLength(1);
   expect(phones.map((phone) => phone.id)).toEqual(["m2"]);
   expect(computer.devices).toEqual([]);
@@ -72,8 +74,9 @@ it("shows a phone that is linked and paired once, with its two switches, and rem
 
 it("keeps two phones of the same name apart, so removing one leaves the other", async () => {
   await show([linked("m1", "iPhone"), linked("m2", "iPhone")], [pairedHere("c1", "iPhone")]);
-  expect(named("Remove iPhone")).toHaveLength(3);
+  await waitFor(() => expect(named("Remove iPhone")).toHaveLength(3));
   await press("Remove iPhone");
+  await waitFor(() => expect(named("Remove iPhone")).toHaveLength(1));
   expect(phones.map((phone) => phone.id)).toEqual(["m2"]);
   expect(computer.devices.map((phone) => phone.id)).toEqual(["c1"]);
 });
@@ -100,7 +103,6 @@ describe("pairing from the connection's own page", () => {
     root = createRoot(container);
     await act(async () => { root.render(createElement(SubPageContext, { value: { at: PHONE_ADVANCED_PAGE, open: () => {}, back: () => {} } as never }, createElement(CompanionSection))); });
   }
-  const waitFor = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
 
   it("Pair over Wi-Fi brings the steps into view and moves the focus there", async () => {
     const seen = vi.spyOn(HTMLElement.prototype, "scrollIntoView");

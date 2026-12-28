@@ -4,7 +4,6 @@ import { t } from "@/lib/i18n";
 import { gmailBoxes, type Mailboxes } from "@/state/server-data/mailboxes";
 import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
-import { copyText } from "@/lib/copy-text";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAccountView, type TokenAppId, type TokenField } from "../../../../../../packages/shared/app-tokens";
 import { EmailCard } from "./EmailCard";
@@ -13,6 +12,7 @@ import { AccountRow, AddRow } from "./AccountRow";
 import { Button } from "@/components/atoms/Button";
 import { PasswordField } from "@/components/atoms/PasswordField";
 import { TextField } from "@/components/atoms/TextField";
+import { CopyButton } from "@/components/molecules/CopyButton";
 import { NoteRow, rowCls } from "@/components/molecules/Row";
 import { Card } from "@/components/molecules/RowGroup";
 import { StepGuide, type GuideStep } from "./StepGuide";
@@ -106,7 +106,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
           <>
             <span className="rounded-field bg-fill px-3 py-1.5 font-mono text-title tracking-[0.08em] select-all" data-device-code="">{flow.start.userCode}</span>
             <Button look="primary" size="row" onClick={() => void openExternalLink(flow.start.verificationUrl)}>{t("tokenApps.device.open", { name: spec.label })}</Button>
-            <Button size="row" onClick={() => void copyText(flow.start.userCode!)}>{t("tokenApps.device.copy")}</Button>
+            <CopyButton size="row" text={flow.start.userCode}>{t("tokenApps.device.copy")}</CopyButton>
           </>
         ) }
       : { key: "finish", text: t("tokenApps.line.finish", { name: spec.label }), done: false,

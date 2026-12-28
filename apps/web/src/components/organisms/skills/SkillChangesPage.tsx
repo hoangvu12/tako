@@ -62,7 +62,7 @@ function ChangedByFace({ by, owner }: { by: ChangedBy; owner: Bot }) {
   const { state } = useStore();
   if (by === "person") return <span className="flex size-6 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary"><User size={14} /></span>;
   const bot = by.botId === owner.id ? owner : state.bots.find((one) => one.id === by.botId);
-  return bot ? <BotAvatar bot={bot} size={24} /> : <BotGlyph size={16} />;
+  return bot ? <BotAvatar bot={bot} size={24} animated={false} /> : <BotGlyph size={16} />;
 }
 
 function titleOf({ by, did, line, files }: SkillChange, skill: string): string {

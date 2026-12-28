@@ -2570,7 +2570,6 @@
   "about.version": "Версия {version}",
   "about.connectedTo": "Подключено к {name} · версия {version}",
   "about.copyVersion": "Скопировать сведения о версии",
-  "about.copied": "Скопировано",
   "sidebar.update.availableOther": "{name} можно обновить до {version}",
   "sidebar.update.upToDateOther": "{name}: установлена последняя версия",
   "sidebar.update.howOther": "Тот, кто управляет этим сервером, обновляет его командой: {command}",

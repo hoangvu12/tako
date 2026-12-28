@@ -378,7 +378,6 @@
   "about.version": "Version {version}",
   "about.connectedTo": "Connecté à {name} · version {version}",
   "about.copyVersion": "Copier les infos de version",
-  "about.copied": "Copié",
   "sidebar.update.checking": "Recherche de mises à jour…",
   "sidebar.update.upToDate": "Vous êtes à jour",
   "sidebar.update.check": "Rechercher des mises à jour",

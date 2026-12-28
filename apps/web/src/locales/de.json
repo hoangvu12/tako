@@ -1208,7 +1208,6 @@
   "about.version": "Version {version}",
   "about.connectedTo": "Verbunden mit {name} · Version {version}",
   "about.copyVersion": "Versionsinfo kopieren",
-  "about.copied": "Kopiert",
   "about.notices": "Hinweise zu Drittanbietern",
   "about.licenseLink": "Lizenz",
   "about.releases": "Versionen",

@@ -716,7 +716,6 @@
   "about.version": "버전 {version}",
   "about.connectedTo": "{name}에 연결됨 · 버전 {version}",
   "about.copyVersion": "버전 정보 복사",
-  "about.copied": "복사됨",
   "sidebar.menu.shortcuts": "키보드 단축키",
   "shortcuts.group.navigation": "탐색",
   "shortcuts.group.chat": "채팅 및 메시지 입력란",

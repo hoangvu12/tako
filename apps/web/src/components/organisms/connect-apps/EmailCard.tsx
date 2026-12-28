@@ -44,12 +44,14 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
   const [server, setServer] = useState<EmailServerFields>({});
   const [needsServer, setNeedsServer] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<"address" | "password" | null>(null);
   const passwordLabel = t(gmailOnly ? "connectApps.way.appPassword" : "email.password");
 
   const connect = async () => {
     if (busy) return;
-    const missing = !address.trim() ? t("email.address") : !password ? passwordLabel : null;
-    if (missing) { setError(t("connectApps.field.required", { field: missing })); return; }
+    const empty = !address.trim() ? "address" : !password ? "password" : null;
+    setMissing(empty);
+    if (empty) { setError(t("connectApps.field.required", { field: empty === "address" ? t("email.address") : passwordLabel })); return; }
     setBusy(true);
     setError(null);
     say(null);
@@ -97,15 +99,15 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
           <RowForm data-email-form="" onSubmit={() => void connect()}>
             <Fields>
               <FormField label={t("email.address")}>
-                {(control) => <TextField {...control} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={address} onValueChange={setAddress} />}
+                {(control) => <TextField {...control} wrong={missing === "address"} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={address} onValueChange={setAddress} />}
               </FormField>
               <FormField label={passwordLabel}>
-                {(control) => <PasswordField {...control} autoComplete="new-password" showLabel={t("automations.address.revealSecret")} value={password} onValueChange={setPassword} />}
+                {(control) => <PasswordField {...control} wrong={missing === "password"} autoComplete="new-password" showLabel={t("automations.address.revealSecret")} value={password} onValueChange={setPassword} />}
               </FormField>
               {needsServer && <EmailServerInputs value={server} onChange={setServer} />}
               {!needsServer && !gmailOnly && <div className="px-1"><TextButton look="accent" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</TextButton></div>}
             </Fields>
-            <SubmitRow hint={t("email.help")} problem={error} busy={busy} busyHint={t("email.checking")} label={t("connectors.action.connect")} onCancel={adding ? () => { setAdding(false); setError(null); } : undefined} />
+            <SubmitRow hint={t("email.help")} problem={error} busy={busy} busyHint={t("email.checking")} label={t("connectors.action.connect")} onCancel={adding ? () => { setAdding(false); setError(null); setMissing(null); } : undefined} />
           </RowForm>
         </Card>
       )}

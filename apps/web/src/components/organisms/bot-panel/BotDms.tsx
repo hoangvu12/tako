@@ -26,7 +26,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
             menu?.onOpened();
           }} className="flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-square py-1 ps-2 pe-1 text-start text-label text-ink touch:min-h-11">
           <span className="flex size-4 shrink-0 items-center justify-center text-ink-tertiary">
-            {peer ? <BotAvatar bot={peer} size={FACE} label="" apartFromBot /> : <BotGlyph size={14} aria-hidden="true" />}
+            {peer ? <BotAvatar bot={peer} size={FACE} label="" animated={false} apartFromBot /> : <BotGlyph size={14} aria-hidden="true" />}
           </span>
           <span dir="auto" className="min-w-0 flex-1 truncate">{dm.withBot.name}</span>
           {!dm.working && <time className="shrink-0 text-small text-ink-tertiary">{threadUpdatedLabel(dm.at, stampClock(dm.at, now) ?? now)}</time>}

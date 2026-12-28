@@ -677,7 +677,6 @@
   "about.version": "バージョン {version}",
   "about.connectedTo": "{name} に接続中 · バージョン {version}",
   "about.copyVersion": "バージョン情報をコピー",
-  "about.copied": "コピーしました",
   "sidebar.menu.shortcuts": "キーボードショートカット",
   "shortcuts.group.navigation": "ナビゲーション",
   "shortcuts.group.chat": "チャットと入力欄",

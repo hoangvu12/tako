@@ -469,7 +469,6 @@
   "about.version": "Версія {version}",
   "about.connectedTo": "Підключено до {name} · версія {version}",
   "about.copyVersion": "Скопіювати відомості про версію",
-  "about.copied": "Скопійовано",
   "sidebar.update.checking": "Перевіряємо оновлення…",
   "sidebar.update.upToDate": "У вас актуальна версія",
   "sidebar.update.check": "Перевірити оновлення",

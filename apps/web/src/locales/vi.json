@@ -609,7 +609,6 @@
   "about.version": "Phiên bản {version}",
   "about.connectedTo": "Đã kết nối với {name} · phiên bản {version}",
   "about.copyVersion": "Sao chép thông tin phiên bản",
-  "about.copied": "Đã sao chép",
   "sidebar.menu.shortcuts": "Phím tắt",
   "shortcuts.group.navigation": "Điều hướng",
   "shortcuts.group.chat": "Trò chuyện và ô nhập tin nhắn",

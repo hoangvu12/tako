@@ -379,7 +379,6 @@
   "about.version": "संस्करण {version}",
   "about.connectedTo": "{name} से कनेक्टेड · संस्करण {version}",
   "about.copyVersion": "संस्करण जानकारी कॉपी करें",
-  "about.copied": "कॉपी हो गया",
   "sidebar.update.checking": "अपडेट जाँच रहे हैं…",
   "sidebar.update.upToDate": "आप अपडेटेड हैं",
   "sidebar.update.check": "अपडेट जाँचें",

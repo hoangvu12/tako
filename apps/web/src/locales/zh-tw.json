@@ -701,7 +701,6 @@
   "about.version": "版本 {version}",
   "about.connectedTo": "已連線到 {name} · 版本 {version}",
   "about.copyVersion": "複製版本資訊",
-  "about.copied": "已複製",
   "sidebar.update.checking": "正在檢查更新…",
   "sidebar.update.upToDate": "你已是最新版本",
   "sidebar.update.check": "檢查更新",

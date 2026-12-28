@@ -119,6 +119,7 @@ export function HelpersOfAPage() {
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
         <FieldCell caption="Search in a list"><SearchField label="Search trips" value={query} onChange={setQuery} /></FieldCell>
         <FieldCell caption="Search, empty"><SearchField label="Search places" value="" onChange={nothing} /></FieldCell>
+        <FieldCell caption="Search in a narrow window"><SearchField size="page" label="Search bots" value="" onChange={nothing} /></FieldCell>
         <FieldCell caption="Tabs with only an icon"><div data-presentation={FINGER ? "sheet" : undefined}><ServiceTabs /></div></FieldCell>
         <FieldCell caption="A picker"><SeatPicker /></FieldCell>
         <FieldCell caption="A shortcut in a menu"><span className="flex items-center justify-between text-label">Find in this chat<ShortcutHint id="find-conversation" /></span></FieldCell>

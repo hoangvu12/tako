@@ -654,7 +654,6 @@
   "about.version": "Wersja {version}",
   "about.connectedTo": "Połączono z: {name} · wersja {version}",
   "about.copyVersion": "Kopiuj informacje o wersji",
-  "about.copied": "Skopiowano",
   "sidebar.menu.shortcuts": "Skróty klawiszowe",
   "shortcuts.group.navigation": "Nawigacja",
   "shortcuts.group.chat": "Czat i pole wiadomości",

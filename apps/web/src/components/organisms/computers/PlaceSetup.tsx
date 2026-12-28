@@ -10,6 +10,7 @@ import { Card } from "@/components/molecules/RowGroup";
 import { CopyRow, fieldRowCls, NoteRow } from "@/components/molecules/Row";
 import { FIELD_LABEL } from "@/components/atoms/field-look";
 import { Dialog } from "@/components/molecules/Dialog";
+import { PageIntro } from "@/components/molecules/PageHead";
 import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { Problem } from "@/components/molecules/Problem";
 import { message } from "./vps-link-parts";
@@ -83,7 +84,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
   </>;
   const connect = <div className={cn("flex justify-start", DRAWER_STUCK_ACTIONS)}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>
-    <p className="m-0 px-3.5 max-sm:px-4 text-small text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
+    <PageIntro>{t("placeSetup.own.sub")}</PageIntro>
     <Card>
       {steps.map((step, index) => <CopyRow key={index} title={`${index + 1}. ${step.text}`} text={step.line} multiline copyLabel={t("vpsLink.copyAria")} />)}
       <NoteRow>{`4. ${t("placeSetup.own.paste")}`}</NoteRow>

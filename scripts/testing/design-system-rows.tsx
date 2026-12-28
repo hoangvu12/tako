@@ -65,6 +65,7 @@ function AllRows() {
         <SwitchRow title="Reminders" hint="A day before each trip" checked={notify} onChange={() => setNotify(!notify)} />
         <SelectRow title="Week starts on" value={starts} options={DAYS} onChange={setStarts} />
         <ItemRow title="Saved places" hint="12 in four cities"><Button size="row" onClick={nothing}>Clear</Button></ItemRow>
+        <ItemRow wholeLine title="Sign in to the ferry company" hint="Its page opens in your browser."><Button look="primary" size="row" onClick={nothing}>Connect</Button></ItemRow>
         <OpenRow title="Lisbon" hint="Three days in May" leading={<Icon name="globe" />} onOpen={nothing}><BotSwitch color="blue" aria-label="Watch the prices" checked={watched} onClick={() => setWatched(!watched)} /></OpenRow>
         <ColRow><span className="text-label">How early to be there</span><Button size="row" onClick={nothing}>Half an hour before</Button></ColRow>
         <CopyRow title="Booking code" text="7QK-2M4" />

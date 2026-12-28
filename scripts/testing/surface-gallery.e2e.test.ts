@@ -60,6 +60,7 @@ const SKINS = (process.env.TAKO_SURFACES_SKINS ?? "grok").split(",");
 const ONLY = process.env.TAKO_SURFACES_ONLY?.split(",");
 const DIALOG_SCOPE = `[role=dialog], [role=alertdialog], [aria-modal=true]`;
 
+const TABS_DRAWN = `[...document.querySelectorAll("[role=tabpanel]")].every((panel) => !panel.getClientRects().length || panel.innerText.trim() !== "" || panel.querySelector("img, svg, input, button") !== null)`;
 const COVER_CHECK = `(() => {
   const modal = [...document.querySelectorAll('[aria-modal="true"], [role="alertdialog"], dialog[open]')].filter((one) => one.getClientRects().length).at(-1);
   if (!modal) return [];
@@ -207,6 +208,7 @@ const SURFACES: Surface[] = [
           await evaluate(`new Promise((done) => setTimeout(done, 300))`);
         }
       }
+      await expect.poll(() => evaluate(TABS_DRAWN), { timeout: 30_000, message: `${shot} kept an empty tab` }).toBe(true);
       await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 700)))`);
       if (surface.id.startsWith("chat:")) await expect.poll(() => evaluate(`Boolean(document.querySelector("[data-ask-card]"))`), { timeout: 10_000 }).toBe(true).catch(() => undefined);
       if (surface.id.startsWith("chat:")) await evaluate(`(() => { const s = document.querySelector(".glass-scroller"); if (s) s.scrollTop = s.scrollHeight; return new Promise((done) => setTimeout(done, 300)); })()`);

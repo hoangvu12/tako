@@ -84,7 +84,7 @@ export function XCard() {
             <Fields>
               <FormField label={t("keys.treg.label")} help={t("apps.x.addKeyHelp")}>
                 {(control) => (
-                  <PasswordField {...control} autoComplete="off" showLabel={t("keys.row.show")} placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"}
+                  <PasswordField {...control} wrong={error !== null} autoComplete="off" showLabel={t("keys.row.show")} placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"}
                     onValueChange={(next) => { setError(null); setKey(next); }} onPaste={() => { saveAfterPaste.current = true; }} />
                 )}
               </FormField>

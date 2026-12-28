@@ -43,7 +43,7 @@ export function BotsStack() {
   return (
     <Stack names={bots.map(({ name }) => name)} overlap="[&>*+*]:-ms-[7px]">
       {bots.slice(0, SHOWN).map((bot) => (
-        <span key={bot.id} className="relative flex [filter:drop-shadow(-1.5px_0_0_var(--stack-ring))_drop-shadow(0_-1px_0_var(--stack-ring))]"><BotAvatar bot={bot} size={22} label="" /></span>
+        <span key={bot.id} className="relative flex [filter:drop-shadow(-1.5px_0_0_var(--stack-ring))_drop-shadow(0_-1px_0_var(--stack-ring))]"><BotAvatar bot={bot} size={22} label="" animated={false} /></span>
       ))}
     </Stack>
   );
