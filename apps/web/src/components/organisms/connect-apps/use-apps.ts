@@ -255,7 +255,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     const connect = () => startConnect(entry);
     const lead = waysOf(entry)[0];
     if (lead === "none") return { hint: description, value: t("connectors.action.included") };
-    if (phase?.kind === "failed") return { hint: phase.problem, tone: "danger", action: connectPill(entry, t("connectApps.retry"), connect) };
+    if (phase?.kind === "failed") return { hint: phase.problem, tone: phase.tone, action: connectPill(entry, t("connectApps.retry"), connect) };
     if (vendor && remote.stalled[vendor.id]) return { hint: description, action: connectPill(entry, t("connectApps.retry"), connect) };
     const off = vendorAccounts(entry).length > 0;
     return { hint: description, ...(off ? { value: t("connectApps.off") } : {}), action: connectPill(entry, t("connectors.action.connect"), connect) };

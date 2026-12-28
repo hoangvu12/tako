@@ -3,12 +3,13 @@ import { setTimeout as wait } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
 import type { AppField, AppSignIn, AppWayIn, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
-import type { AppAccess, AppActions } from "../app-actions/contract.ts";
+import type { AppAccess, AppActions, AppSignInSpec } from "../app-actions/contract.ts";
+import { allowsSomeOf } from "../app-actions/scopes.ts";
 import { APP_SIGN_IN_LASTS_MS, type AppSignIns } from "../app-sign-ins.ts";
 import { SignInRefused, type SignInService } from "./activepieces.ts";
 import type { AccountState } from "./changes.ts";
 import { AppConnectError } from "./connect-error.ts";
-import type { NewAppAccount } from "./contract.ts";
+import type { NewAppAccount, NewSignIn } from "./contract.ts";
 import { AppAccountError } from "./errors.ts";
 import { signInAddress } from "./sign-in-address.ts";
 import { accountView, type AppAccountStore, type AppSignInAccess, type StoredAccount } from "./store.ts";
@@ -24,7 +25,8 @@ interface PendingSignIn {
   state: string;
   verifier: string;
   pkce: boolean;
-  account: NewAppAccount;
+  wanted: NewSignIn;
+  specs: ReadonlyMap<string, AppSignInSpec>;
   app: Omit<AppSignInAccess, "tokens" | "expiresAt">;
   expiresAt: number;
   codeUsed: boolean;
@@ -55,7 +57,7 @@ function withTokens(app: Omit<AppSignInAccess, "tokens" | "expiresAt">, reply: R
 
 export function createAccountsOnHome(deps: { store: AppAccountStore; actions: AppActions; service: SignInService; signIns: () => AppSignIns; now: () => number }) {
   const { store, actions, service, now } = deps;
-  const renewing = new Map<string, Promise<StoredAccount>>();
+  const renewing = new Map<string, Promise<void>>();
   const renewedOnRefusal = new Map<string, number>();
   let pending: PendingSignIn | null = null;
 
@@ -78,22 +80,25 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     if (old && old.app !== app) throw new AppConnectError("That account is another app's.", 404);
   }
 
-  function keep(wanted: NewAppAccount, made: Pick<StoredAccount, "way" | "values" | "signIn">, identity: string | undefined): StoredAccount {
+  function accountFrom(wanted: NewAppAccount, made: Pick<StoredAccount, "way" | "values" | "signIn" | "together">, identity: string | undefined): StoredAccount {
     const { app, label } = wanted;
     const old = wanted.replaces === undefined ? undefined : store.get(wanted.replaces);
     const samePerson = Boolean(identity && old?.identity && old.identity.toLowerCase() === identity.toLowerCase());
     const reconnected = old && (samePerson || !identity || !old.identity) ? old : undefined;
     const at = now();
-    const account: StoredAccount = {
+    return {
       ...made, app, id: reconnected?.id ?? randomBytes(8).toString("hex"),
       label: label ?? reconnected?.label ?? identity ?? listing(app)?.label ?? app,
       ...(identity ? { identity } : {}),
       connectedAt: reconnected && samePerson ? reconnected.connectedAt : at,
       signedInAt: Math.max(at, (reconnected?.signedInAt ?? 0) + 1), updatedAt: at,
     };
-    renewedOnRefusal.delete(account.id);
-    store.put(account);
-    return account;
+  }
+
+  function keep(...accounts: StoredAccount[]): ConnectedAccount[] {
+    for (const { id } of accounts) renewedOnRefusal.delete(id);
+    store.put(...accounts);
+    return accounts.map(accountView);
   }
 
   function checked(app: string, access: AppAccess) {
@@ -112,34 +117,62 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     const answer = await checked(app, accessOf({ app, values }));
     if (answer === "no-answer") throw new AppConnectError("The app didn't answer, so this couldn't be checked. Try again in a moment.", 502);
     if (!answer.ok) throw new AppConnectError(answer.message);
-    return accountView(keep(wanted, made, answer.identity));
+    return keep(accountFrom(wanted, made, answer.identity))[0]!;
   }
 
-  async function startSignIn(account: NewAppAccount): Promise<{ handle: string; url: string }> {
-    const { app, values = {} } = account;
-    const spec = actions.signInSpec(app);
-    if (!spec) throw new AppConnectError("This app has no sign-in.", 404);
-    refuseAnotherAppsAccount(account);
+  function specsOf({ app, also = [] }: NewSignIn): ReadonlyMap<string, AppSignInSpec> {
+    const company = listing(app)?.signInCompany?.name;
+    return new Map([app, ...also].map((id) => {
+      const spec = actions.signInSpec(id);
+      if (!spec) throw new AppConnectError("This app has no sign-in.", 404);
+      if (id !== app && (!company || listing(id)?.signInCompany?.name !== company)) throw new AppConnectError("These apps don't share a sign-in. Connect them one by one.");
+      return [id, spec];
+    }));
+  }
+
+  async function startSignIn(wanted: NewSignIn): Promise<{ handle: string; url: string }> {
+    const { app, values = {} } = wanted;
+    const specs = specsOf(wanted);
+    refuseAnotherAppsAccount(wanted);
+    const all = [...specs.values()];
+    const spec: AppSignInSpec = { ...all[0]!, scopes: [...new Set(all.flatMap(({ scopes }) => scopes.join(" ").split(" ")))], pkce: all.some(({ pkce }) => pkce) };
     const [handle, state, verifier] = [randomBytes(16).toString("hex"), randomBytes(16).toString("hex"), randomBytes(48).toString("base64url")];
-    const clientId = await service.clientId(spec.package);
+    const clientId = await service.clientId(all.map((one) => one.package));
     const { url, tokenUrl } = signInAddress({ spec, clientId, values, fields: fieldsOf(app, "sign-in"), state, verifier });
     pending = {
-      handle, state, verifier, pkce: spec.pkce, account: { ...account, values }, expiresAt: now() + APP_SIGN_IN_LASTS_MS, codeUsed: false,
+      handle, state, verifier, pkce: spec.pkce, wanted: { ...wanted, values }, specs, expiresAt: now() + APP_SIGN_IN_LASTS_MS, codeUsed: false,
       app: { package: spec.package, clientId, tokenUrl, ...(spec.authorizationMethod ? { authorizationMethod: spec.authorizationMethod } : {}) },
     };
     deps.signIns().started(app);
     return { handle, url };
   }
 
+  function accountToRenew(app: string, identity: string | undefined, replaced: string | undefined): string | undefined {
+    const own = store.list().filter((account) => account.app === app);
+    const sharedBefore = replaced === undefined ? undefined : store.get(replaced)?.signIn?.shared;
+    return (own.find((account) => identity && account.identity?.toLowerCase() === identity.toLowerCase())
+      ?? own.find((account) => sharedBefore && account.signIn?.shared === sharedBefore))?.id;
+  }
+
   async function claimAndKeep(signIn: PendingSignIn, code: string): Promise<AppSignIn> {
-    const { app, values = {} } = signIn.account;
+    const { app, values = {}, label, replaces } = signIn.wanted;
+    const company = listing(app)?.signInCompany?.name;
     try {
       const reply = await service.claim(signIn.app, code, signIn.pkce ? signIn.verifier : undefined);
-      const made = { way: "sign-in" as const, values, signIn: withTokens(signIn.app, reply, now()) };
-      const answer = await checked(app, accessOf({ app, ...made }));
-      if (answer === "no-answer") return { status: "connected", account: accountView(keep(signIn.account, made, undefined)) };
-      if (!answer.ok) return { status: "failed", message: answer.message };
-      return { status: "connected", account: accountView(keep(signIn.account, made, answer.identity)) };
+      const asked = [...signIn.specs.keys()];
+      const allowed = company ? asked.filter((id) => allowsSomeOf(signIn.specs.get(id)!.scopes, reply.scope)) : asked;
+      const notAllowed = asked.filter((id) => !allowed.includes(id));
+      const [first] = allowed;
+      if (!first) return { status: "failed", message: `Not allowed on ${company}'s page` };
+      const shared = allowed.length > 1 ? { shared: randomBytes(8).toString("hex") } : {};
+      const made = { way: "sign-in" as const, values, signIn: { ...withTokens(signIn.app, reply, now()), ...shared } };
+      const answer = await checked(first, accessOf({ app: first, ...made }));
+      if (answer !== "no-answer" && !answer.ok) return { status: "failed", message: answer.message };
+      const identity = answer === "no-answer" ? undefined : answer.identity;
+      const accounts = keep(...allowed.map((id) => id === app
+        ? accountFrom({ app, label, replaces }, { ...made, ...(asked.length > 1 ? { together: { apps: allowed.filter((other) => other !== app), notAllowed } } : {}) }, identity)
+        : accountFrom({ app: id, replaces: accountToRenew(id, identity, replaces) }, made, identity)));
+      return { status: "connected", accounts, notAllowed };
     } catch (error) {
       if (error instanceof SignInRefused) console.warn(`Connected apps: ${app} refused a sign-in (${error.code})`);
       return { status: "failed", message: error instanceof AppConnectError ? error.message : "The app didn't accept the sign-in. Start again." };
@@ -167,29 +200,41 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     return new AppAccountError("needs-reconnect");
   }
 
-  async function renewNow(account: StoredAccount, token: string): Promise<StoredAccount> {
+  const usingTheSameKey = (account: StoredAccount) => {
+    const shared = account.signIn?.shared;
+    return store.list().filter((one) => (shared ? one.signIn?.shared === shared : one.id === account.id && one.signedInAt === account.signedInAt));
+  };
+
+  async function renewNow(account: StoredAccount, token: string): Promise<void> {
     const signIn = account.signIn!;
     const reply = await service.renew(signIn, token).catch((error: unknown) => {
       if (error instanceof SignInRefused) return error;
       throw error;
     });
-    const latest = store.get(account.id);
-    if (!latest) throw new AppAccountError("gone");
-    if (latest.signedInAt !== account.signedInAt) return latest;
+    const holders = usingTheSameKey(account);
+    if (!holders.length) return;
     if (reply instanceof SignInRefused) {
       console.warn(`Connected apps: ${account.app} refused to renew a sign-in (${reply.code})`);
-      throw needsReconnect(latest);
+      store.put(...holders.map((one) => ({ ...one, needsReconnect: true as const })));
+      return;
     }
     const at = now();
     const { tokens, expiresAt: _before, ...app } = signIn;
-    store.put({ ...latest, signIn: withTokens(app, { ...tokens, expires_in: undefined, ...reply }, at, token), updatedAt: at });
-    return store.get(account.id)!;
+    const renewed = withTokens(app, { ...tokens, expires_in: undefined, ...reply }, at, token);
+    store.put(...holders.map((one) => ({ ...one, signIn: renewed, updatedAt: at })));
   }
 
-  function renew(account: StoredAccount, token: string): Promise<StoredAccount> {
-    const running = renewing.get(account.id) ?? renewNow(account, token).finally(() => renewing.delete(account.id));
-    renewing.set(account.id, running);
-    return running;
+  const keyOf = (account: StoredAccount) => account.signIn?.shared ?? account.id;
+
+  async function renew(account: StoredAccount, token: string): Promise<StoredAccount> {
+    const key = keyOf(account);
+    const running = renewing.get(key) ?? renewNow(account, token).finally(() => renewing.delete(key));
+    renewing.set(key, running);
+    await running;
+    const latest = store.get(account.id);
+    if (!latest) throw new AppAccountError("gone");
+    if (latest.needsReconnect) throw new AppAccountError("needs-reconnect");
+    return latest;
   }
 
   const isDue = ({ signIn }: StoredAccount) => signIn?.expiresAt !== undefined && signIn.expiresAt - now() <= RENEW_AHEAD_MS;
@@ -198,7 +243,7 @@ export function createAccountsOnHome(deps: { store: AppAccountStore; actions: Ap
     const token = refreshToken(account);
     if (refused && isDeepStrictEqual(refused, accessOf(account))) {
       const justRenewed = now() - (renewedOnRefusal.get(account.id) ?? -Infinity) < TURNED_DOWN_AGAIN_WITHIN_MS;
-      if (!token || (justRenewed && !renewing.has(account.id))) throw needsReconnect(account);
+      if (!token || (justRenewed && !renewing.has(keyOf(account)))) throw needsReconnect(account);
       const renewed = await renew(account, token);
       renewedOnRefusal.set(account.id, now());
       return renewed;

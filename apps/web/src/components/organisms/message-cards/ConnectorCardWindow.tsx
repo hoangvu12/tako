@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react";
+
 import { appPlace, pathInWords } from "../../../../../../packages/shared/app-places";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
@@ -5,6 +7,10 @@ import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { ServiceTile, type TileArt } from "@/components/atoms/icons/ServiceIcon";
 import { GrokDialog, mdPrimaryCls } from "@/components/molecules/GrokDialog";
 import { TakoPicture } from "@/components/molecules/TakoPicture";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { TileStack } from "@/components/molecules/TileStack";
+import { listingIcon } from "@/components/organisms/connect-apps/native-entries";
+import type { SignInTogether } from "@/components/organisms/connect-apps/sign-in-together";
 import { cn } from "@/lib/cn";
 
 const ART_SIZE = 52;
@@ -15,8 +21,15 @@ const PROMISES: Array<[IconName, "connectors.window.password" | "connectors.wind
   ["shield", "connectors.window.remove"],
 ];
 
-export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt; onContinue: () => void; onClose: () => void }) {
-  const name = app.label;
+function ConnectWindow({ title, about, mark, action, onContinue, onClose, children }: {
+  title: string;
+  about: string;
+  mark: ReactNode;
+  action: string;
+  onContinue: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const apps = appPlace("connect-apps");
   const whereToManage = phoneApp() && apps.phonePath
     ? t("connectors.window.managePhone", { place: pathInWords(apps, apps.phonePath, t, "") })
@@ -26,16 +39,27 @@ export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt
       width={400}
       onClose={onClose}
       data-panel-modal="connect-app"
-      title={<span className={cn("block text-center", CENTRED_BESIDE_CLOSE)}>{t("connectors.window.title", { name })}</span>}
+      title={<span className={cn("block text-center", CENTRED_BESIDE_CLOSE)}>{title}</span>}
       art={(
         <div aria-hidden="true" className={cn("flex w-full items-center justify-center gap-4 pt-3", CENTRED_BESIDE_CLOSE)}>
           <TakoPicture look="plain" size={ART_SIZE} />
           <span className="flex gap-1">{[0, 1, 2].map((dot) => <span key={dot} className="size-[3px] rounded-full bg-ink/40" />)}</span>
-          <ServiceTile size={ART_SIZE} card={app} />
+          {mark}
         </div>
       )}
     >
-      <p className="m-0 px-2.5 text-center text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68] text-pretty">{t("connectors.window.about")}</p>
+      <p className="m-0 px-2.5 text-center text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68] text-pretty">{about}</p>
+      {children}
+      <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
+      <button type="button" data-autofocus onClick={onContinue} className={cn(mdPrimaryCls, "mb-2 mt-4 w-full text-[14px] font-medium leading-5")}>{action}</button>
+    </GrokDialog>
+  );
+}
+
+export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt; onContinue: () => void; onClose: () => void }) {
+  const name = app.label;
+  return (
+    <ConnectWindow title={t("connectors.window.title", { name })} about={t("connectors.window.about")} mark={<ServiceTile size={ART_SIZE} card={app} />} action={t("connectors.action.continue")} onContinue={onContinue} onClose={onClose}>
       <ul className="m-0 mt-5 flex list-none flex-col gap-3 rounded-[14px] p-3.5 ring-[0.5px] ring-ink/15">
         {PROMISES.map(([icon, key]) => (
           <li key={key} className="flex items-center gap-3 text-[14px] leading-5 tracking-[0.01em] text-ink">
@@ -44,8 +68,35 @@ export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt
           </li>
         ))}
       </ul>
-      <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
-      <button type="button" data-autofocus onClick={onContinue} className={cn(mdPrimaryCls, "mb-2 mt-4 w-full text-[14px] font-medium leading-5")}>{t("connectors.action.continue")}</button>
-    </GrokDialog>
+    </ConnectWindow>
+  );
+}
+
+const TICK_ROW = "flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-start text-[13px] font-medium leading-[18px] text-ink has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-quiet";
+
+export function SignInTogetherWindow({ together, onContinue, onClose }: { together: SignInTogether; onContinue: (also: string[]) => void; onClose: () => void }) {
+  const { company, app, others } = together;
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(together.ticked));
+  const also = others.filter(({ id }) => ticked.has(id));
+  const chosen = [app, ...also];
+  const flip = (id: string) => setTicked((before) => new Set(before.has(id) ? [...before].filter((one) => one !== id) : [...before, id]));
+  return (
+    <ConnectWindow title={t("connectors.window.together.title", { company })} about={t("connectors.window.together.about")}
+      mark={<TileStack size={ART_SIZE} under="var(--color-app)" tiles={chosen.map((one) => ({ label: one.label, ...listingIcon(one) }))} />}
+      action={chosen.length > 1 ? t("connectors.window.together.connect", { count: chosen.length }) : t("connectApps.connectApp", { name: app.label })}
+      onContinue={() => onContinue(also.map(({ id }) => id))} onClose={onClose}>
+      <div role="group" aria-label={t("connectors.window.together.title", { company })} className="mt-5 shrink-0 overflow-hidden rounded-[14px] py-1 inset-ring-[0.5px] inset-ring-ink/15">
+        {[app, ...others].map((one) => {
+          const fixed = one === app;
+          return (
+            <label key={one.id} className={TICK_ROW}>
+              <ServiceTile size={28} card={{ label: one.label, ...listingIcon(one) }} />
+              <span className="min-w-0 flex-1 truncate">{one.label}</span>
+              <Checkbox checked={fixed || ticked.has(one.id)} disabled={fixed} onCheckedChange={() => flip(one.id)} />
+            </label>
+          );
+        })}
+      </div>
+    </ConnectWindow>
   );
 }

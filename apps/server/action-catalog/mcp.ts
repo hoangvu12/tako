@@ -23,7 +23,7 @@ export const MCP: readonly Action[] = [
   action("connector.directory", "GET /api/connectors/directory", "Browse the remote MCP directory", {}, { kind: "look" }),
   action("connector.apps", "GET /api/connectors/apps", "See the apps that can be connected", {}, { kind: "look" }),
   action("connector.app-actions", "GET /api/connectors/apps/:app/actions", "See what an app's actions do", {}, { kind: "look" }),
-  action("connector.sign-in", "POST /api/connectors/apps/:app/sign-in", "Start connecting an app by signing in to it", { values: z.record(z.string(), z.unknown()).optional(), label: z.string().optional(), replaces: z.string().optional() }, { kind: "connection", answerNeeded: true }),
+  action("connector.sign-in", "POST /api/connectors/apps/:app/sign-in", "Start connecting an app by signing in to it, with also: other apps of its signInCompany the same sign-in connects", { values: z.record(z.string(), z.unknown()).optional(), label: z.string().optional(), replaces: z.string().optional(), also: z.array(z.string()).optional() }, { kind: "connection", answerNeeded: true }),
   action("connector.sign-in-status", "GET /api/connectors/sign-ins/:handle", "Check an app's sign-in", {}, { kind: "look" }),
   action("connector.sign-in-finish", "POST /api/connectors/sign-ins/:handle", "Finish an app's sign-in with the address it ended on", { address: z.string() }, { kind: "connection", answerNeeded: true }),
   action("connector.connect-key", "POST /api/connectors/apps/:app/key", "Connect an app with a key", { values: z.record(z.string(), z.unknown()), label: z.string().optional(), replaces: z.string().optional() }, { kind: "connect-app", personOnly: { place: "connect-apps", press: "the app" } }),

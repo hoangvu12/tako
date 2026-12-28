@@ -50,6 +50,8 @@ const APPS: AppListing[] = [
   listing("imap", "IMAP", "communication", { ways: [{ kind: "key", fields: [{ name: "host", label: "Host", kind: "text", required: true }] }] }),
   listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
+const GOOGLE_APPS = [["gmail", "Gmail"], ["googlecalendar", "Google Calendar"], ["googledrive", "Google Drive"]].map(([id, label]) =>
+  listing(id!, label!, "productivity", { signInCompany: { name: "Google", ticked: true } }));
 const ACTIONS: Record<string, AppActionListing[]> = {
   slack: [
     { name: "send_message", label: "Send a message", about: "", effect: "write" },
@@ -66,6 +68,7 @@ const RETURN_PAGE = "https://secrets.activepieces.com";
 const home = {
   answer: { status: "waiting" } as AppSignIn,
   offline: false,
+  moreApps: [] as AppListing[],
   choices: { defaults: {} as Record<string, string>, bots: {} as Record<string, Record<string, string>> },
   sent: [] as Array<{ path: string; body: Record<string, unknown> }>,
   connect(app: string, patch: Partial<ConnectedAccount> = {}) {
@@ -81,7 +84,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   if (signIn) return { handle: "h1", url: `https://login.example/${signIn}`, page: "/api/connectors/sign-in-page/s1" };
   if (path === "/api/connectors/sign-ins/h1") {
     if (typeof body.address === "string" && !body.address.includes("code=")) throw new ApiError("That address has no sign-in in it.", 400, { error: "That address has no sign-in in it." });
-    if (body.code || body.address) home.answer = { status: "connected", account: home.connect("asana") };
+    if (body.code || body.address) home.answer = { status: "connected", accounts: [home.connect("asana")], notAllowed: [] };
     return home.answer;
   }
   const key = /^\/api\/connectors\/apps\/(\w+)\/key$/.exec(path)?.[1];
@@ -96,7 +99,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
     return { logins: [], onePassword: fixture.onePassword };
   }
   if (path === "/api/home") return { home: null, reachable: true, devices: [] };
-  if (path === "/api/connectors/apps") return APPS;
+  if (path === "/api/connectors/apps") return [...APPS, ...home.moreApps];
   if (path === "/api/connectors/accounts") {
     if (home.offline) throw new ApiError("Home is offline", 503, { error: "Home is offline", code: "home_offline" });
     return { accounts: fixture.accounts };
@@ -193,7 +196,7 @@ beforeEach(async () => {
   fixture.bots = [];
   fixture.onePassword = { connected: false };
   fixture.loginsDown = false;
-  Object.assign(home, { answer: { status: "waiting" }, offline: false, choices: { defaults: {}, bots: {} }, sent: [] });
+  Object.assign(home, { answer: { status: "waiting" }, offline: false, moreApps: [], choices: { defaults: {}, bots: {} }, sent: [] });
   Object.assign(popup, { closed: false, at: [] });
   vi.stubGlobal("open", () => popup);
   onClose = vi.fn<() => void>();
@@ -210,6 +213,48 @@ afterEach(() => {
 });
 
 describe("the Connect Apps window", () => {
+  it("connects several apps of one company with one sign-in, and a row says when its app was not allowed", async () => {
+    home.moreApps = GOOGLE_APPS;
+    await open({ kind: "home" });
+    await type(searchField(), "g");
+    await flush();
+    await press("Connect", appRow("gmail"));
+    const choice = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) => one.querySelector('[role="checkbox"]'))!;
+    await press("Connect 3 apps", choice);
+    expect(home.sent.find(({ path }) => path === "POST /api/connectors/apps/gmail/sign-in")?.body).toEqual({ also: ["googlecalendar", "googledrive"] });
+    home.answer = { status: "connected", accounts: [home.connect("gmail")], notAllowed: ["googlecalendar", "googledrive"] };
+    await comeBack();
+    await press("Back");
+    await vi.waitFor(async () => { await flush(); expect(appRow("googledrive").textContent).toContain("Not allowed on Google"); });
+    home.sent = [];
+    await press("Try again", appRow("googledrive"));
+    expect(home.sent[0]).toEqual({ path: "POST /api/connectors/apps/googledrive/sign-in", body: {} });
+    await press("Cancel");
+    await press("Back");
+    expect(appRow("googlecalendar").textContent).toContain("Not allowed on Google");
+    expect(appRow("googledrive").textContent).toContain("Not allowed on Google");
+  });
+
+  it("names the app that was not allowed beside the one it added, and takes another account after that", async () => {
+    const signInCompany = { name: "Zoho", ticked: true as const };
+    home.moreApps = [
+      { ...APPS.find(({ id }) => id === "zendesk")!, id: "zohocrm", label: "Zoho CRM", signInCompany },
+      { ...APPS.find(({ id }) => id === "zendesk")!, id: "zohobooks", label: "Zoho Books", signInCompany },
+    ];
+    await open({ kind: "detail", id: "zohocrm" });
+    await type(labelled("Subdomain"), "eu");
+    await press("Connect");
+    const choice = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find((one) => one.querySelector('[role="checkbox"]'))!;
+    await press("Connect 2 apps", choice);
+    home.answer = { status: "connected", accounts: [home.connect("zohocrm")], notAllowed: ["zohobooks"] };
+    await comeBack();
+    expect(document.querySelector("[data-toast]")?.textContent).toContain("Added Zoho CRM. Zoho did not allow Zoho Books.");
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-add-account]")!.click(); });
+    await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
+    await press("Continue");
+    expect(labelled("Subdomain").value).toBe("");
+  });
+
   it("back from Templates' arrow takes the dim over in place and slides its page in from the left; an open from anywhere else does neither", async () => {
     const scrim = () => document.querySelector<HTMLElement>(".ca-scrim:not([data-exit-ghost])")!;
     expect(scrim().hasAttribute("data-handoff")).toBe(false);
@@ -543,7 +588,7 @@ describe("signing in to an app", () => {
       expect(alerts()).toEqual(["Asana said no."]);
       home.answer = { status: "waiting" };
       await press("Try again");
-      home.answer = { status: "connected", account: home.connect("asana") };
+      home.answer = { status: "connected", accounts: [home.connect("asana")], notAllowed: [] };
       await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
       expect(dialog().querySelector("[data-account='acc_asana']")).not.toBeNull();
     } finally {
@@ -600,7 +645,7 @@ describe("signing in to an app", () => {
     it("closes the form once connected, and opens an empty one for the next account", async () => {
       await open({ kind: "detail", id: "zendesk" });
       await connectAs("acme");
-      home.answer = { status: "connected", account: home.connect("zendesk") };
+      home.answer = { status: "connected", accounts: [home.connect("zendesk")], notAllowed: [] };
       await comeBack();
       expect(dialog().querySelector("[data-account='acc_zendesk']")).not.toBeNull();
       home.answer = { status: "waiting" };
@@ -610,7 +655,7 @@ describe("signing in to an app", () => {
       expect(labelled("Subdomain").value).toBe("");
       await connectAs("side");
       expect(home.sent.at(-1)?.body).toEqual({ label: "Side job", values: { subdomain: "side" } });
-      home.answer = { status: "connected", account: home.connect("zendesk", { id: "acc_side", label: "Side job" }) };
+      home.answer = { status: "connected", accounts: [home.connect("zendesk", { id: "acc_side", label: "Side job" })], notAllowed: [] };
       await comeBack();
       expect([...dialog().querySelectorAll<HTMLElement>("[data-account]")].map((row) => row.dataset.account)).toEqual(["acc_zendesk", "acc_side"]);
       expect(dialog().querySelector("form")).toBeNull();
@@ -724,7 +769,7 @@ describe("an app's accounts", () => {
     await press("Disconnect Acme from Slack");
     await press("Disconnect Acme from Slack");
     await press("Connect Slack");
-    home.answer = { status: "connected", account: home.connect("slack") };
+    home.answer = { status: "connected", accounts: [home.connect("slack")], notAllowed: [] };
     await comeBack();
     expect(dialog().querySelector("[data-account='acc_slack']")).not.toBeNull();
     expect(dialog().textContent).not.toContain("Also remove Activepieces at Slack.");

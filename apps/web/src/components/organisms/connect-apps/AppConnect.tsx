@@ -8,10 +8,10 @@ import type { AppListing, ConnectedAccount } from "../../../../../../packages/sh
 import { AppFieldsForm, HelpText } from "./app-fields";
 import { Pill } from "./AppRow";
 import { ActionRow, FormField, Note, SubmitRow } from "./detail-kit";
-import { connectsInOneClick, keyWay, signInWay, type AppConnections } from "./use-app-connections";
+import { connectsInOneClick, keyWay, refusalOf, signInWay, type AppConnections } from "./use-app-connections";
 
 export interface ConnectTarget { label?: string; replaces?: Pick<ConnectedAccount, "id"> & Partial<Pick<ConnectedAccount, "way">> }
-type SignInConnections = Pick<AppConnections, "state" | "flow" | "signIn" | "cancel">;
+type SignInConnections = Pick<AppConnections, "state" | "flow" | "notAllowed" | "signIn" | "cancel">;
 
 const requestOf = (listing: AppListing, target: ConnectTarget): AppSignInRequest =>
   ({ app: listing.id, ...(target.label ? { label: target.label } : {}), ...(target.replaces ? { replaces: target.replaces.id } : {}) });
@@ -48,6 +48,7 @@ function SignInRow({ listing, target = {}, connections, mark, onStop }: {
   const [connect, openAgain, retry] = [t("connectors.action.connect"), t("connectors.card.openAgain"), t("connectApps.retry")];
   const oneWidth = { "data-wide": "", widthReservedFor: [connect, openAgain, retry] };
   const flow = connections.flow?.request.app === listing.id && connections.flow.step !== "connected" ? connections.flow : null;
+  const problem = flow?.step === "failed" ? flow.problem : refusalOf(listing, connections.notAllowed);
   if (flow && flow.step !== "failed") {
     const hint = flow.popupBlocked ? <span role="alert">{t("connectApps.signIn.blocked")}</span>
       : <span role="status">{t(flow.step === "opening" ? "connectApps.signIn.opening" : flow.step === "finishing" ? "connectApps.address.finishing" : "connectApps.signIn.finishHere")}</span>;
@@ -62,11 +63,11 @@ function SignInRow({ listing, target = {}, connections, mark, onStop }: {
     );
   }
   return (
-    <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : undefined} data-sign-in-row="" data-app-sign-in={flow ? "failed" : "ready"}
-      hint={flow ? <span role="alert">{flow.problem}</span> : t("connectApps.signIn.about", { name })}>
+    <ActionRow mark={mark} name={t("connectors.card.signInTo", { label: name })} tone={flow ? "danger" : problem ? "warn" : undefined} data-sign-in-row="" data-app-sign-in={problem ? "failed" : "ready"}
+      hint={problem ? <span role="alert">{problem}</span> : t("connectApps.signIn.about", { name })}>
       {flow && onStop && <Pill label={t("common.cancel")} tone="quiet" onClick={onStop} />}
-      <Pill label={flow ? retry : connect} tone="primary" {...oneWidth} disabled={connections.state === "unread"}
-        aria-label={flow ? undefined : t("connectApps.connectAria", { name })} onClick={() => connections.signIn(requestOf(listing, target))} />
+      <Pill label={problem ? retry : connect} tone="primary" {...oneWidth} disabled={connections.state === "unread"}
+        aria-label={problem ? undefined : t("connectApps.connectAria", { name })} onClick={() => connections.signIn(requestOf(listing, target))} />
     </ActionRow>
   );
 }
@@ -132,14 +133,15 @@ export function ConnectWay({ listing, way, target = {}, connections, mark, onDon
   onDone?: () => void;
 }) {
   const flow = connections.flow?.request.app === listing.id ? connections.flow : null;
-  const connected = way === "sign-in" && flow?.step === "connected";
+  const refusal = refusalOf(listing, connections.notAllowed);
+  const connected = way === "sign-in" && flow?.step === "connected" && !refusal;
   useEffect(() => { if (connected) onDone?.(); }, [connected]);
   if (way === "none") return <Note>{t("connectApps.needsNothing", { name: listing.label })}</Note>;
   if (way === "key") return <KeyForm listing={listing} target={target} onDone={onDone} />;
   if (connectsInOneClick(listing) || flow?.step === "waiting" || flow?.step === "finishing") return <SignInRow listing={listing} target={target} connections={connections} mark={mark} onStop={onDone && (() => { connections.cancel(); onDone(); })} />;
   const opening = flow?.step === "opening";
   return (
-    <AppFieldsForm fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : null}
+    <AppFieldsForm fields={signInWay(listing)?.fields ?? []} start={flow?.request.values} busyLabel={t("connectApps.signIn.opening")} busy={opening} problem={flow?.step === "failed" ? flow.problem : opening ? null : refusal}
       onSubmit={(values) => connections.signIn({ ...requestOf(listing, target), values })} onCancel={opening ? connections.cancel : onDone} />
   );
 }

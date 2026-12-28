@@ -13,7 +13,7 @@ export interface CatalogApp extends AppListing {
   main: string;
   files: CatalogFile[];
   keyAuthType?: "SECRET_TEXT" | "CUSTOM_AUTH" | "BASIC_AUTH";
-  signIn?: Omit<AppSignInSpec, "package">;
+  signIn?: Omit<AppSignInSpec, "package"> & { clientId: string };
   keyDefaults?: Record<string, unknown>;
   signInDefaults?: Record<string, unknown>;
 }

@@ -10,6 +10,7 @@ import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
+import { TileStack } from "@/components/molecules/TileStack";
 import { useOpenHelper } from "@/components/organisms/right-side/use-open-helper";
 
 const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-[12px] leading-4 tracking-[0.01em]";
@@ -22,6 +23,7 @@ function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
     const logo = appLogo(icon.art.label);
     return logo ? <img src={logo.src} alt="" draggable={false} width={14} height={14} className="max-w-none shrink-0 object-contain" /> : <ServiceTile size={16} card={icon.art} />;
   }
+  if (icon.kind === "apps") return <TileStack size={16} under="var(--color-app)" tiles={icon.art} />;
   if (icon.kind === "glyph") return icon.name === "subagent" ? <Split size={13} aria-hidden="true" /> : <Icon name={icon.name} size={13} />;
   const bot = bots.find((one) => one.id === icon.botId) ?? bots.find((one) => one.name === icon.name);
   return <BotAvatar bot={bot ?? { name: icon.name, color: "blue" }} state="happy" size={16} motion="none" motionKey={0} animated={false} />;
@@ -73,7 +75,7 @@ function Row({ line, behind, beside, data, onPress, leads = onPress }: RowProps 
   const press = leads ?? (folded ? () => setUnfolded((open) => !open) : undefined);
   const body = (
     <>
-      {line.icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center"><LineFace icon={line.icon} bots={bots} /></span>}
+      {line.icon && <span aria-hidden="true" className="flex h-4 min-w-4 shrink-0 items-center justify-center"><LineFace icon={line.icon} bots={bots} /></span>}
       <span dir="auto" className="min-w-0 truncate">{line.words}</span>
       {line.ring && <Loader2 size={12} aria-hidden="true" className="shrink-0 animate-spin text-success" />}
       {line.arrow && press && <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 rtl:-scale-x-100", !leads && unfolded && "rotate-90 rtl:rotate-90")} />}

@@ -28,7 +28,7 @@ export class SignInRefused extends Error {
 }
 
 export interface SignInService {
-  clientId(packageName: string): Promise<string>;
+  clientId(packageNames: readonly string[]): Promise<string>;
   claim(app: SignInApp, code: string, codeVerifier: string | undefined): Promise<Reply>;
   renew(app: SignInApp, refreshToken: string): Promise<Reply>;
 }
@@ -64,12 +64,14 @@ export function activepiecesSignIns(fetchImpl: typeof fetch): SignInService {
   const about = (app: SignInApp) => ({ pieceName: app.package, clientId: app.clientId, tokenUrl: app.tokenUrl, authorizationMethod: app.authorizationMethod, edition: EDITION });
 
   return {
-    async clientId(packageName) {
+    async clientId(packageNames) {
       const { ok, reply } = await ask(`/apps?edition=${EDITION}`);
       if (!ok || !reply) throw serviceIsAway();
-      const listed = z.object({ clientId: z.string().min(1) }).safeParse(reply[packageName]);
-      if (!listed.success) throw new AppConnectError("Signing in to this app isn't available right now.", 502);
-      return listed.data.clientId;
+      const listed = packageNames.map((name) => z.object({ clientId: z.string().min(1) }).safeParse(reply[name]).data?.clientId);
+      const [first] = listed;
+      if (!first) throw new AppConnectError("Signing in to this app isn't available right now.", 502);
+      if (listed.some((clientId) => clientId !== first)) throw new AppConnectError("These apps can't share a sign-in right now. Connect them one by one.", 502);
+      return first;
     },
     claim: (app, code, codeVerifier) => tokens("/claim", { ...about(app), code, codeVerifier }),
     renew: (app, refreshToken) => tokens("/refresh", { ...about(app), refreshToken }),

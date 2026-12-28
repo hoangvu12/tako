@@ -49,7 +49,7 @@ describe("signing in to an app", () => {
     expect((await request(`${device.url}/api/connectors/sign-ins/${started.handle}`)).body).toEqual({ status: "waiting" });
 
     const code = activepieces.rawCodeAt(started.url, "ada@example.test");
-    expect((await post(`sign-ins/${started.handle}`, { code: posted(code) })).body).toMatchObject({ status: "connected", account: { identity: "ada@example.test" } });
+    expect((await post(`sign-ins/${started.handle}`, { code: posted(code) })).body).toMatchObject({ status: "connected", accounts: [{ identity: "ada@example.test" }], notAllowed: [] });
     expect(activepieces.state.claims).toMatchObject([{ code, edition: "ce", pieceName: "@activepieces/piece-google-calendar", tokenUrl: "https://oauth2.googleapis.com/token" }]);
     expect((await request(`${device.url}/api/connectors/sign-ins/${started.handle}`)).body.status).toBe("connected");
   });
@@ -114,7 +114,7 @@ describe("signing in to an app", () => {
 describe("when the app can't be asked whether the access works", () => {
   it("connects a sign-in under the app's name, and asks to try a key again", async () => {
     activepieces.state.appsDown = true;
-    expect(await connect("ada@example.test")).toMatchObject({ status: "connected", account: { label: "Google Calendar" } });
+    expect(await connect("ada@example.test")).toMatchObject({ status: "connected", accounts: [{ label: "Google Calendar" }] });
     expect(await post("apps/notes/key", { values: { site: "acme.example", key: "good-ada-7f3a9c" } })).toMatchObject({ status: 502, body: { error: expect.stringContaining("Try again") } });
     expect(await accounts()).toHaveLength(1);
   });
@@ -122,29 +122,29 @@ describe("when the app can't be asked whether the access works", () => {
 
 describe("reconnecting", () => {
   it("keeps the account for the same person, and makes a new one for somebody else", async () => {
-    const { account } = await connect("ada@example.test", { label: "Work" });
+    const { accounts: [account] } = await connect("ada@example.test", { label: "Work" });
     ahead += 1_000;
     const again = await connect("Ada@example.test", { replaces: account.id });
-    expect(again.account).toEqual({ ...account, identity: "Ada@example.test" });
+    expect(again.accounts[0]).toEqual({ ...account, identity: "Ada@example.test" });
     const other = await connect("bob@example.test", { replaces: account.id });
-    expect(other.account).toMatchObject({ label: "bob@example.test", identity: "bob@example.test" });
-    expect((await accounts()).map((one: { id: string }) => one.id).sort()).toEqual([account.id, other.account.id].sort());
+    expect(other.accounts[0]).toMatchObject({ label: "bob@example.test", identity: "bob@example.test" });
+    expect((await accounts()).map((one: { id: string }) => one.id).sort()).toEqual([account.id, other.accounts[0].id].sort());
     expect((await post("apps/helpdesk/sign-in", { replaces: account.id, values: { subdomain: "acme" } })).status).toBe(404);
   });
 
   it("connects a new account when the one to reconnect is gone, by sign-in and by key", async () => {
-    const { account } = await connect("ada@example.test");
+    const { accounts: [account] } = await connect("ada@example.test");
     expect((await request(`${device.url}/api/connectors/accounts/${account.id}`, "DELETE")).status).toBe(200);
     expect(await signIn({ replaces: account.id })).toHaveProperty("url");
     const again = await connect("ada@example.test", { replaces: account.id });
-    expect(again).toMatchObject({ status: "connected", account: { identity: "ada@example.test" } });
+    expect(again).toMatchObject({ status: "connected", accounts: [{ identity: "ada@example.test" }] });
     const keyed = await post("apps/notes/key", { replaces: account.id, values: { site: "acme.example", key: "good-ada-7f3a9c" } });
     expect(keyed).toMatchObject({ status: 201, body: { account: { app: "notes" } } });
-    expect((await accounts()).map((one: { id: string }) => one.id)).toEqual([again.account.id, keyed.body.account.id]);
+    expect((await accounts()).map((one: { id: string }) => one.id)).toEqual([again.accounts[0].id, keyed.body.account.id]);
   });
 
   it("is needed once the app refuses to renew, and works again after it, but not when the service is only away", async () => {
-    const { account } = await connect("ada@example.test");
+    const { accounts: [account] } = await connect("ada@example.test");
     ahead += 2 * 60 * 60_000;
     activepieces.state.down = true;
     await expect(device.accounts.access("googlecalendar", account.id)).rejects.toThrow("Try again");
@@ -157,7 +157,7 @@ describe("reconnecting", () => {
     expect((await accounts())[0]).not.toHaveProperty("needsReconnect");
     activepieces.state.refusals = "in-data";
     await expect(device.accounts.access("googlecalendar", account.id)).rejects.toMatchObject({ reason: "needs-reconnect" });
-    expect((await connect("ada@example.test", { replaces: account.id })).account).not.toHaveProperty("needsReconnect");
+    expect((await connect("ada@example.test", { replaces: account.id })).accounts[0]).not.toHaveProperty("needsReconnect");
     expect((await device.accounts.access("googlecalendar", account.id)).connectedAt).toBe(account.connectedAt);
   });
 });

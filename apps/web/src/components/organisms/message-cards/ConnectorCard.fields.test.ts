@@ -19,22 +19,26 @@ const listings = [
   { id: "imap", label: "IMAP", about: "", categories: [], ways: [{ kind: "key", fields: [] }], actions: 1 },
   { id: "gmail", label: "Gmail", about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
 ];
+const google = (id: string, label: string, ticked?: true) =>
+  ({ id, label, about: "", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1, signInCompany: { name: "Google", ...(ticked ? { ticked } : {}) } });
+const GOOGLE_APPS = [google("gmail", "Gmail", true), google("googlecalendar", "Google Calendar", true), google("googledrive", "Google Drive", true), google("googledocs", "Google Docs")];
+let shownListings: unknown[] = listings;
 let sent: Array<{ path: string; body: unknown }>, refuse: string | null, connected: ConnectedAccount[] | null, host: HTMLElement, root: Root;
 
 beforeEach(() => {
   forgetAnswers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   setLocale("en");
-  sent = []; refuse = null; connected = [];
+  sent = []; refuse = null; connected = []; shownListings = listings;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
-    if (path.endsWith("/api/connectors/apps")) return Response.json(listings);
+    if (path.endsWith("/api/connectors/apps")) return Response.json(shownListings);
     if (path.endsWith("/api/connectors/directory")) return Response.json({ apps: [] });
     if (path.endsWith("/api/connectors/account-choices")) return Response.json({ defaults: {}, bots: {} });
     if (path.endsWith("/api/connectors/accounts")) return connected ? Response.json({ accounts: connected }) : Response.json({ error: "no" }, { status: 500 });
     if (!/\/(key|sign-in)$/.test(path)) return Response.json({ connected: false });
     sent.push({ path, body: JSON.parse(String(init?.body)) });
-    if (path.endsWith("/sign-in")) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
+    if (path.endsWith("/sign-in") && !refuse) return Response.json({ handle: "h1", url: "https://login.example/gmail", page: "/api/connectors/sign-in-page/s1" });
     if (refuse) return Response.json({ error: refuse }, { status: 400 });
     const account: ConnectedAccount = { id: "a1", app: "desk", label: "shop", way: "key", connectedAt: 1 };
     connected = [account];
@@ -125,19 +129,23 @@ it("counts the connected accounts while the task waits, and is one line that nam
   expect(host.textContent).toBe("Connected Gmail");
 });
 
-it("opens the app's own page, with its connected account, when the line is pressed", async () => {
-  connected = [{ id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
+it.each([
+  ["the app's own page, with its connected account,", undefined, "Connected Gmail", "Gmail", "ada@example.test"],
+  ["the list of apps, with all it connected,", { apps: ["googlecalendar"], notAllowed: [] }, "Connected 2 Google apps", "Your apps", "Google Calendar"],
+])("opens %s when the line is pressed", async (_, together, line, title, shows) => {
+  shownListings = GOOGLE_APPS;
+  connected = ["gmail", "googlecalendar"].map((app) => ({ id: app, app, label: "ada@example.test", way: "sign-in", connectedAt: 1 }));
   const message: Message = { id: "gmail", role: "bot", kind: "connector", at: 1,
-    connector: { slug: "gmail", label: "Gmail", description: "Read mail", status: "connected", resumeKey: "r1", resumed: true } };
+    connector: { slug: "gmail", label: "Gmail", description: "Read mail", status: "connected", resumeKey: "r1", resumed: true, ...(together ? { together } : {}) } };
   const value = { state: { ...initialState, connected: true }, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   await act(async () => root.render(createElement(BotEditorStore, { value, children: [
     createElement(ConnectorCard, { key: "card", botId: "atlas", threadId: "thread", message }), createElement(ConnectAppsHost, { key: "apps" })] })));
   try {
-    await press("Connected Gmail");
+    await press(line);
     await vi.waitFor(async () => {
       await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-      expect([...(openWindow()?.querySelectorAll("h2") ?? [])].map((title) => title.textContent)).toContain("Gmail");
-      expect(openWindow()?.textContent).toContain("ada@example.test");
+      expect([...(openWindow()?.querySelectorAll("h2") ?? [])].map((heading) => heading.textContent)).toContain(title);
+      expect(openWindow()?.textContent).toContain(shows);
     }, 10_000);
   } finally {
     act(() => closeConnectApps());
@@ -162,4 +170,72 @@ it("names the account once connected, unless it only repeats the app", async () 
   expect(host.textContent).toContain("Connected as ada@example.test");
   await show("imap", "IMAP", { status: "connected", connectedAs: "IMAP" });
   expect(host.textContent).not.toContain("Connected as");
+});
+
+const ticks = () => [...document.body.querySelectorAll<HTMLButtonElement>("[role=dialog] [role=checkbox]")];
+const labelOf = (one: HTMLButtonElement) => [...one.labels].map((label) => label.textContent).join();
+const tick = (label: string) => ticks().find((one) => labelOf(one) === label)!;
+const shownTicks = () => ticks().map((one) => [labelOf(one), one.getAttribute("aria-checked"), one.disabled]);
+
+it("lists the company's other apps with ticks, and signs in for the ones left ticked", async () => {
+  vi.stubGlobal("open", () => null);
+  shownListings = GOOGLE_APPS;
+  await show("gmail", "Gmail");
+  await press("Connect");
+  expect(shownTicks()).toEqual([["Gmail", "true", true], ["Google Calendar", "true", false], ["Google Drive", "true", false], ["Google Docs", "false", false]]);
+  await act(async () => { tick("Google Docs").click(); });
+  await press("Connect 4 apps");
+  expect(sent.at(-1)?.body).toEqual({ also: ["googlecalendar", "googledrive", "googledocs"] });
+});
+
+it("connects only the pressed app when every other tick is taken away", async () => {
+  vi.stubGlobal("open", () => null);
+  shownListings = GOOGLE_APPS;
+  await show("gmail", "Gmail");
+  await press("Connect");
+  await act(async () => { tick("Google Calendar").click(); });
+  await act(async () => { tick("Google Drive").click(); });
+  await press("Connect Gmail");
+  expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/gmail/sign-in", body: { also: [] } });
+});
+
+it("leaves apps that are already connected out of the list", async () => {
+  shownListings = GOOGLE_APPS;
+  connected = [{ id: "a1", app: "googledrive", label: "ada@example.test", way: "sign-in", connectedAt: 1 }];
+  await show("gmail", "Gmail");
+  await press("Connect");
+  expect(shownTicks().map(([label]) => label)).toEqual(["Gmail", "Google Calendar", "Google Docs"]);
+});
+
+it("names what one sign-in connected, and tries the app that was not allowed again by itself", async () => {
+  vi.stubGlobal("open", () => null);
+  shownListings = GOOGLE_APPS;
+  connected = [
+    { id: "a1", app: "gmail", label: "ada@example.test", way: "sign-in", connectedAt: 1 },
+    { id: "d1", app: "googledrive", label: "ada@example.test", way: "sign-in", connectedAt: 1, needsReconnect: true },
+  ];
+  const card = { status: "connected" as const, connectedAs: "ada@example.test", together: { apps: ["googlecalendar"], notAllowed: ["googledrive"] } };
+  await show("gmail", "Gmail", card);
+  expect(host.textContent).toContain("2 Google apps connected");
+  expect(host.textContent).toContain("Continue task");
+  expect(host.querySelector("[data-left-out]")?.textContent).toContain("Google DriveNot allowed on Google");
+  await show("gmail", "Gmail", { ...card, resumed: true });
+  expect(host.textContent).not.toContain("Continue task");
+  await press("Try again");
+  expect(sent).toEqual([{ path: "/api/connectors/apps/googledrive/sign-in", body: { replaces: "d1" } }]);
+  await show("gmail", "Gmail", { ...card, resumed: true, together: { apps: ["googlecalendar", "googledrive"], notAllowed: [] } });
+  expect(host.textContent).toBe("Connected 3 Google apps");
+});
+
+it("opens the ticks again, as they were, after a sign-in that failed", async () => {
+  shownListings = GOOGLE_APPS;
+  vi.stubGlobal("open", () => null);
+  refuse = "These apps can't share a sign-in right now. Connect them one by one.";
+  await show("gmail", "Gmail");
+  await press("Connect");
+  await act(async () => { tick("Google Drive").click(); });
+  await press("Connect 2 apps");
+  await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(refuse); });
+  await press("Try again");
+  expect(shownTicks()).toEqual([["Gmail", "true", true], ["Google Calendar", "true", false], ["Google Drive", "false", false], ["Google Docs", "false", false]]);
 });

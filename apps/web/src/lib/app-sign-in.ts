@@ -24,6 +24,7 @@ export interface AppSignInRequest {
   values?: Record<string, unknown>;
   label?: string;
   replaces?: string;
+  also?: string[];
 }
 
 export interface AppSignInFlow {
@@ -40,6 +41,8 @@ interface SignInStart { handle: string; url: string; page: string }
 interface Attempt extends SignInStart { since: number; device: string }
 
 let flow: AppSignInFlow | null = null;
+const NONE: readonly string[] = [];
+const notAllowedOn = new Map<string, readonly string[]>();
 let attempt: Attempt | null = null;
 let popup: Window | null = null;
 let stopWaiting: (() => void) | null = null;
@@ -53,7 +56,7 @@ const update = (part: Partial<AppSignInFlow>) => { if (flow) show({ ...flow, ...
 
 function keep(): void {
   try {
-    if (flow && attempt) savedInWindow().setItem(KEPT, JSON.stringify({ attempt, app: flow.request.app, label: flow.request.label, replaces: flow.request.replaces }));
+    if (flow && attempt) savedInWindow().setItem(KEPT, JSON.stringify({ attempt, app: flow.request.app, label: flow.request.label, replaces: flow.request.replaces, also: flow.request.also }));
     else savedInWindow().removeItem(KEPT);
   } catch { /* site data is blocked: a reload starts over */ }
 }
@@ -94,7 +97,12 @@ function settle(step: "connected" | "failed", part: Partial<AppSignInFlow>): voi
 
 function take(answer: AppSignIn): void {
   if (answer.status === "connected") {
-    settle("connected", { account: answer.account });
+    if (flow) {
+      const { device, request } = flow;
+      const asked = [request.app, ...request.also ?? []];
+      notAllowedOn.set(device, [...(notAllowedOn.get(device) ?? NONE).filter((app) => !asked.includes(app)), ...answer.notAllowed]);
+    }
+    settle("connected", { account: answer.accounts[0] });
   } else if (answer.status === "failed") settle("failed", { problem: friendlyError(new Error(answer.message)) });
 }
 
@@ -206,10 +214,10 @@ export function cancelAppSignIn(): void {
 
 function resumeAfterReload(): void {
   try {
-    const kept = JSON.parse(savedInWindow().getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string } | null;
+    const kept = JSON.parse(savedInWindow().getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string; also?: string[] } | null;
     if (!kept || Date.now() - kept.attempt.since >= SIGN_IN_MS) return;
     attempt = kept.attempt;
-    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, device: kept.attempt.device, step: "waiting", askAddress: true, popupBlocked: false };
+    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}), ...(kept.also ? { also: kept.also } : {}) }, device: kept.attempt.device, step: "waiting", askAddress: true, popupBlocked: false };
     wait(kept.attempt);
   } catch {}
 }
@@ -236,6 +244,12 @@ export function useAppSignIn(): AppSignInFlow | null {
   const canStillArrive = state === "ready" || state === "unread";
   const isListed = !canStillArrive || accounts.some((account) => account.id === arriving && !account.needsReconnect);
   return mine && arriving && !isListed ? { ...mine, step: "finishing" } : mine;
+}
+
+export function useNotAllowedApps(): readonly string[] {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const now = () => notAllowedOn.get(device) ?? NONE;
+  return useSyncExternalStore(subscribe, now, now);
 }
 
 export function clearSettledSignIn(): void {

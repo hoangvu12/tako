@@ -1,3 +1,5 @@
+import type { SignedInTogether } from "./connected-apps.ts";
+
 export interface ConnectorCardData {
   /** "mcp": a sign-in to an MCP server; otherwise an app of the list. */
   source?: "mcp";
@@ -16,6 +18,8 @@ export interface ConnectorCardData {
   account?: string;
   /** The name of the account it was connected with, once `status` is "connected". */
   connectedAs?: string;
+  /** What the same sign-in did for other apps of the company, by app id. */
+  together?: SignedInTogether;
   error?: string;
   dismissed?: boolean;
   /** A newer card for the same request replaced this one: it is hidden as `dismissed` is, and nothing waits on it. */

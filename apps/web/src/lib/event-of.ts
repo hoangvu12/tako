@@ -13,6 +13,7 @@ import { peerLine, peerRequest, threadMail, type MailPlace } from "./peer-messag
 export type LineIcon =
   | { kind: "bot"; botId?: string; name: string }
   | { kind: "app"; art: TileArt }
+  | { kind: "apps"; art: TileArt[] }
   | { kind: "glyph"; name: IconName | "subagent" };
 
 export type DmPlace = { jobId: string } | { time: number } | { threadId: string; messageId: string };

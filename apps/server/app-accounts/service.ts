@@ -120,8 +120,9 @@ export function createAppAccounts(deps: AppAccountsDeps): AppAccountsService {
     async startSignIn(account) {
       const { handle, url } = await valueOf(onHome.appSignInStart(account));
       const secret = randomBytes(32).toString("base64url");
-      const { app } = account;
-      page = { secret, handle, url, app, label: actions.apps().find((one) => one.id === app)?.label ?? app, expiresAt: now() + APP_SIGN_IN_LASTS_MS };
+      const { app, also } = account;
+      const listing = actions.apps().find((one) => one.id === app);
+      page = { secret, handle, url, app, label: (also?.length ? listing?.signInCompany?.name : listing?.label) ?? app, expiresAt: now() + APP_SIGN_IN_LASTS_MS };
       deps.signIns().started(app);
       return { handle, url, page: PAGE_PATH + secret };
     },

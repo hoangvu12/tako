@@ -19,6 +19,7 @@ const newAccount = z.object({
   label: z.string().trim().min(1).max(60).optional(),
   replaces: z.string().regex(ACCOUNT_ID).optional(),
 });
+const newSignIn = newAccount.extend({ also: z.array(z.string()).optional() });
 
 export function failureOf(error: unknown): { status: number; body: { error: string; code?: string } } | null {
   if (error instanceof HomeOffline) return { status: error.status, body: { error: "Home is offline, so connected apps can't be used until it's back.", code: "home_offline" } };
@@ -39,16 +40,16 @@ export function createAppAccountRoutes({ accounts, finish }: {
     }
   };
   const answered: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
-    const wanted = async (app: string) => {
-      const body = newAccount.safeParse(await readBody(req, 100_000));
-      if (!body.success) throw new AppConnectError("Send {values?, label?, replaces?}.");
+    const wanted = async <Body>(app: string, schema: z.ZodType<Body>) => {
+      const body = schema.safeParse(await readBody(req, 100_000));
+      if (!body.success) throw new AppConnectError("Send {values?, label?, replaces?}, and also? to a sign-in.");
       return { ...body.data, app: appIn(app) };
     };
     if (path === "/api/connectors/accounts" && method === "GET") return json(res, 200, { accounts: await accounts.list() });
     const signInTo = method === "POST" ? SIGN_IN_START.exec(path)?.[1] : undefined;
-    if (signInTo) return json(res, 200, await accounts.startSignIn(await wanted(signInTo)));
+    if (signInTo) return json(res, 200, await accounts.startSignIn(await wanted(signInTo, newSignIn)));
     const keyFor = method === "POST" ? KEY.exec(path)?.[1] : undefined;
-    if (keyFor) return json(res, 201, { account: await accounts.connectWithKey(await wanted(keyFor)) });
+    if (keyFor) return json(res, 201, { account: await accounts.connectWithKey(await wanted(keyFor, newAccount)) });
     const watched = method === "GET" ? SIGN_IN.exec(path)?.[1] : undefined;
     if (watched) return json(res, 200, await accounts.signIn(watched));
     const returnedTo = method === "POST" ? SIGN_IN.exec(path)?.[1] : undefined;

@@ -35,6 +35,13 @@ const isWaiting = (message: Message): message is Message & { connector: Connecto
   return Boolean(card && card.source !== "mcp" && card.status !== "connected" && !card.dismissed && !card.superseded);
 };
 
+function withNowAllowed(card: ConnectorCardData, app: string, accounts: readonly ConnectedAccount[]): ConnectorCardData | undefined {
+  if (!card.together?.notAllowed.includes(app)) return undefined;
+  const person = accounts.find((account) => account.app === card.slug && account.label === card.connectedAs)?.identity;
+  if (!accounts.some((account) => account.app === app && !account.needsReconnect && (!person || !account.identity || account.identity === person))) return undefined;
+  return { ...card, together: { apps: [...card.together.apps, app], notAllowed: card.together.notAllowed.filter((other) => other !== app) } };
+}
+
 export function createConnectCards({ store, accounts, language, waitingThreads, resumeIfAllConnected }: ConnectCardDeps) {
   return {
     show(threadId: string, requests: readonly ConnectRequest[]): string[] {
@@ -62,10 +69,12 @@ export function createConnectCards({ store, accounts, language, waitingThreads, 
       for (const threadId of waitingThreads()) {
         const keys = new Set<string>();
         for (const message of store.messagesFor(threadId)) {
+          const allowedAfterAll = message.connector && withNowAllowed(message.connector, app, now);
+          if (allowedAfterAll) store.patchMessage(threadId, message.id, { connector: allowedAfterAll });
           if (!isWaiting(message) || message.connector.slug !== app) continue;
           const account = accountFor(message.connector, message.at, now);
           if (!account) continue;
-          store.patchMessage(threadId, message.id, { connector: { ...message.connector, status: "connected", connectedAs: account.label, error: undefined } });
+          store.patchMessage(threadId, message.id, { connector: { ...message.connector, status: "connected", connectedAs: account.label, ...(account.together ? { together: account.together } : {}), error: undefined } });
           keys.add(message.connector.resumeKey);
         }
         for (const key of keys) resumeIfAllConnected(threadId, key);

@@ -16,6 +16,7 @@ const signInSchema = z.object({
   authorizationMethod: z.enum(["HEADER", "BODY"]).optional(),
   tokens: fields,
   expiresAt: z.number().optional(),
+  shared: z.string().optional(),
 });
 const accountSchema = z.object({
   id: z.string().regex(ACCOUNT_ID),
@@ -29,6 +30,7 @@ const accountSchema = z.object({
   signedInAt: z.number(),
   updatedAt: z.number(),
   needsReconnect: z.literal(true).optional(),
+  together: z.object({ apps: z.array(z.string()), notAllowed: z.array(z.string()) }).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema) });
 
@@ -39,6 +41,7 @@ export const accountView = (account: StoredAccount): ConnectedAccount => ({
   id: account.id, app: account.app, label: account.label, way: account.way, connectedAt: account.connectedAt,
   ...(account.identity ? { identity: account.identity } : {}),
   ...(account.needsReconnect ? { needsReconnect: true } : {}),
+  ...(account.together ? { together: account.together } : {}),
 });
 
 export class AppAccountStore {
@@ -73,9 +76,14 @@ export class AppAccountStore {
     return this.list().find((account) => account.id === id);
   }
 
-  put(account: StoredAccount): void {
-    const updatedAt = Math.max(account.updatedAt, (this.get(account.id)?.updatedAt ?? 0) + 1);
-    this.write([...this.list().filter((other) => other.id !== account.id), { ...account, updatedAt }]);
+  put(...accounts: StoredAccount[]): void {
+    const before = new Map(this.list().map((account) => [account.id, account]));
+    for (const account of accounts) {
+      const updatedAt = Math.max(account.updatedAt, (before.get(account.id)?.updatedAt ?? 0) + 1);
+      before.delete(account.id);
+      before.set(account.id, { ...account, updatedAt });
+    }
+    this.write([...before.values()]);
   }
 
   remove(id: string): void {

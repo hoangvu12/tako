@@ -94,7 +94,7 @@ export async function startStandInApp(): Promise<StandInApp> {
       id: "stand-in", label: "Stand-in", about: "An app for tests.", categories: ["productivity"], actions: actions["stand-in"]!.length,
       ways: [{ kind: "sign-in", fields: [addressField] }, { kind: "key", fields: [addressField, { name: "token", label: "Token", kind: "secret", required: true }] }],
       package: "stand-in", version: VERSION, main: "index.cjs", logo: "", keyAuthType: "CUSTOM_AUTH",
-      signIn: { authorizeUrl: "{address}/authorize", tokenUrl: "{address}/token", scopes: ["notes"], pkce: true, parameters: { access_type: "offline", prompt: "consent" } },
+      signIn: { clientId: "stand-in-client", authorizeUrl: "{address}/authorize", tokenUrl: "{address}/token", scopes: ["notes"], pkce: true, parameters: { access_type: "offline", prompt: "consent" } },
       files: [{ unpackInto: "", url: `${address}/package.tgz`, integrity: `sha512-${createHash("sha512").update(archive).digest("base64")}` }],
     }],
     actions, events,

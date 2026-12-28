@@ -66,7 +66,7 @@ function fieldsOf(auth) {
   return { fields, defaults };
 }
 
-function signInOf(auth) {
+function signInOf(auth, clientId) {
   const { fields, defaults } = fieldsOf(auth);
   const filled = (text) => text.replace(/\{(\w+)\}/gu, (whole, name) => defaults[name] ?? whole);
   const parameters = { access_type: "offline", prompt: "consent", ...auth.extra, ...(auth.prompt ? { prompt: auth.prompt } : {}) };
@@ -75,18 +75,18 @@ function signInOf(auth) {
   return {
     way: { kind: "sign-in", fields: fieldsToAsk },
     signIn: {
-      authorizeUrl: filled(auth.authorizeUrl), tokenUrl: filled(auth.tokenUrl), scopes: auth.scopes.map(filled), pkce: auth.pkce, parameters,
+      clientId, authorizeUrl: filled(auth.authorizeUrl), tokenUrl: filled(auth.tokenUrl), scopes: auth.scopes.map(filled), pkce: auth.pkce, parameters,
       ...(auth.authorizationMethod ? { authorizationMethod: auth.authorizationMethod } : {}),
     },
     signInDefaults: defaults,
   };
 }
 
-function waysOf(described, shared) {
+function waysOf(described, registration) {
   const found = { ways: [] };
   const oauth = described.auth.find((auth) => auth.type === "OAUTH2");
-  if (oauth && shared) {
-    const { way, signIn, signInDefaults } = signInOf(oauth);
+  if (oauth && registration) {
+    const { way, signIn, signInDefaults } = signInOf(oauth, registration.clientId);
     found.ways.push(way);
     found.signIn = signIn;
     if (Object.keys(signInDefaults).length) found.signInDefaults = signInDefaults;
@@ -139,7 +139,7 @@ await each(pieces, 24, async (piece) => {
   const folder = await store.folder({ package: piece.name, version: piece.version, files });
   const described = await askPackage(main, folder, { do: "describe" });
   if (described.do !== "describe") return leave("doesn't load on its own", short, `: ${described.message ?? described.how}`);
-  const { ways, ...access } = waysOf(described, piece.name in shared);
+  const { ways, ...access } = waysOf(described, shared[piece.name]);
   if (!ways.length) return leave(described.auth.some((auth) => auth.type === "OAUTH2") ? "needs an OAuth app of our own" : "no way in we have", short);
   const kept = actionsOf(id, described, dropped);
   if (!kept.length) return leave("has no action", short);

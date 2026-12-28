@@ -7,27 +7,31 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
-import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
+import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn, useNotAllowedApps, type AppSignInFlow, type AppSignInRequest } from "@/lib/app-sign-in";
 import { useAppListings } from "@/state/server-data/app-catalog";
 import { useConnectedApps } from "@/state/server-data/connected-apps";
 import { useConnectorCardSends } from "@/state/server-data/connector-card";
 import { ConnectWay } from "@/components/organisms/connect-apps/AppConnect";
 import { listingIcon } from "@/components/organisms/connect-apps/native-entries";
-import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "@/components/organisms/connect-apps/use-app-connections";
+import { signInTogether } from "@/components/organisms/connect-apps/sign-in-together";
+import { connectsInOneClick, connectsOnlyOnComputer, refusalOf, signInWay } from "@/components/organisms/connect-apps/use-app-connections";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { cn } from "@/lib/cn";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { EventRow } from "@/components/organisms/chat/EventRow";
-import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
-import { MCP_SERVERS_ID, openConnectApps } from "@/components/organisms/connect-apps/open";
+import { ServiceTile, type TileArt } from "@/components/atoms/icons/ServiceIcon";
+import { Button } from "@/components/atoms/Button";
+import { TileStack } from "@/components/molecules/TileStack";
+import { HOME, MCP_SERVERS_ID, openConnectApps } from "@/components/organisms/connect-apps/open";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { LoaderCircle } from "@/icons";
-import { ConnectorCardWindow } from "./ConnectorCardWindow";
+import { ConnectorCardWindow, SignInTogetherWindow } from "./ConnectorCardWindow";
 import { friendlyError } from "@/lib/plain-error";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 
+const SHOWN_IN_LINE = 4;
 const STATUS_CHECK_MS = 4_000;
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
@@ -41,7 +45,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const [localError, setLocalError] = useState<string | { key: LocaleKey } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Omit<AppSignInRequest, "app"> | null>(null);
   const [authorization, setAuthorization] = useState<(PendingAuthorization & { target: string }) | null>(null);
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
@@ -59,7 +63,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     setRefusal(null);
     setAuthorization(null);
     setFilling(false);
-    setAsking(false);
+    setAsking(null);
     return () => {
       opening.current?.cancel();
       opening.current = null;
@@ -102,6 +106,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const device = elsewhere?.id ?? THIS_DEVICE;
   const signIn = useAppSignIn();
   const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
+  const everyNotAllowed = useNotAllowedApps();
+  const notAllowed = flow?.step === "connected" ? everyNotAllowed : [];
   const { accounts, state } = useConnectedApps();
   const replaces = connector.account;
   const working = isMcp ? [] : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect);
@@ -118,20 +124,23 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 
-  const signInInBrowser = async (request: { label?: string; replaces?: string }) => {
-    setAsking(false);
+  const signInInBrowser = async (request: Omit<AppSignInRequest, "app">) => {
+    setAsking(null);
     setLocalError(null);
     if (!await startAppSignIn({ app: connector.slug, ...request }, device)) notSent(() => {});
   };
-  const signInForCard = () => signInInBrowser({ ...(connector.alias ? { label: connector.alias } : {}), ...(replaces ? { replaces } : {}) });
+  const forCard = { ...(connector.alias ? { label: connector.alias } : {}), ...(replaces ? { replaces } : {}) };
+  const together = listing && listings && signInTogether(listing, listings, accounts, replaces !== undefined, flow?.request.also);
+  const notAllowedHere = listing ? refusalOf(listing, notAllowed) : null;
 
   const connectApp = () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
     if (!listing) openApp();
     else if (!connectsInOneClick(listing)) setFilling(true);
-    else if (connector.status === "failed" || flow?.step === "failed") void signInForCard();
-    else setAsking(true);
+    else if (notAllowedHere) void signInInBrowser(forCard);
+    else if (!together && (connector.status === "failed" || flow?.step === "failed")) void signInInBrowser(forCard);
+    else setAsking(forCard);
   };
 
   const connect = async () => {
@@ -191,8 +200,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
 
   const connected = connector.status === "connected";
   const authorizing = connector.status === "authorizing" || flow?.step === "waiting" || flow?.step === "finishing";
-  const failed = connector.status === "failed" || flow?.step === "failed";
-  const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error
+  const failed = connector.status === "failed" || flow?.step === "failed" || notAllowedHere !== null;
+  const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : notAllowedHere) ?? connector.error
     ?? (failed ? t("connectors.card.didNotFinish", { name: connector.label }) : undefined);
   const stopped = connector.stopped === true;
 
@@ -212,10 +221,27 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     );
   }
 
-  if (connected && (connector.resumed || stopped)) {
+  const company = listing?.signInCompany?.name;
+  const alongside = company && connector.together?.apps.length ? connector.together.apps : null;
+  const leftOut = connector.together?.notAllowed ?? [];
+  const artOf = (id: string): TileArt => {
+    const { label, logo } = listings?.find((one) => one.id === id) ?? { label: id };
+    return { label, ...listingIcon({ id, label, logo }) };
+  };
+  const openConnected = () => alongside ? openConnectApps(HOME, elsewhere ?? undefined) : openApp();
+  const goesOn = connector.resumed || stopped;
+  const tryLeftOutAgain = (id: string) => {
+    const app = listings?.find((one) => one.id === id);
+    if (!app || !connectsInOneClick(app)) return openConnectApps({ kind: "detail", id }, elsewhere ?? undefined);
+    const ranOut = accounts.find((account) => account.app === id && account.needsReconnect);
+    void startAppSignIn({ app: id, ...(ranOut ? { replaces: ranOut.id } : {}) }, device);
+  };
+
+  if (connected && goesOn && !leftOut.length) {
+    const name = alongside && company ? t("connectors.card.companyApps", { count: alongside.length + 1, company }) : connector.label;
     return (
-      <EventRow botId="" data-connected-app={connector.slug} onPress={openApp}
-        line={{ icon: { kind: "app", art: { label: connector.label, ...icon } }, words: t("chat.line.appConnected", { name: connector.label }), ring: false, arrow: true, tone: "quiet" }} />
+      <EventRow botId="" data-connected-app={connector.slug} onPress={openConnected}
+        line={{ icon: alongside ? { kind: "apps", art: [connector.slug, ...alongside].slice(0, SHOWN_IN_LINE).map(artOf) } : { kind: "app", art: { label: connector.label, ...icon } }, words: t("chat.line.appConnected", { name }), ring: false, arrow: true, tone: "quiet" }} />
     );
   }
 
@@ -228,15 +254,17 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       <ConnectorFrame
         state="settled"
         label={connector.label}
-        tile={tile}
+        name={alongside && company ? t("connectors.card.companyAppsConnected", { count: alongside.length + 1, company }) : undefined}
+        tile={alongside ? <TileStack size={36} under="var(--chat-card)" tiles={[connector.slug, ...alongside].map(artOf)} /> : tile}
         title={count === 1 && connector.connectedAs && connector.connectedAs !== connector.label ? t("connectors.card.connectedAs", { account: connector.connectedAs }) : t("connectors.card.paused")}
-        description={connectedLine}
+        description={alongside && connector.connectedAs && connector.connectedAs !== connector.label ? connector.connectedAs : connectedLine}
         note={isMcp ? undefined : t("connectors.card.disconnectAnytime")}
         actions={<>
-          <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>
-          <button type="button" onClick={openApp} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
+          {!goesOn && <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>}
+          <button type="button" onClick={openConnected} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
         </>}
       >
+        {company && leftOut.map((id) => <LeftOutApp key={id} art={artOf(id)} company={company} flow={signIn?.request.app === id ? signIn : null} onTryAgain={() => tryLeftOutAgain(id)} />)}
         {waitingLine}
         {errorLine}
       </ConnectorFrame>
@@ -271,13 +299,15 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         </button>}
       </>}
     >
-      <AnimatePresence>{asking && <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInForCard()} onClose={() => setAsking(false)} />}</AnimatePresence>
+      <AnimatePresence>{asking && (together
+        ? <SignInTogetherWindow key="connect" together={together} onContinue={(also) => void signInInBrowser({ ...asking, also })} onClose={() => setAsking(null)} />
+        : <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInInBrowser(asking)} onClose={() => setAsking(null)} />)}</AnimatePresence>
       {!form && waitingLine}
       {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
       {form && (
         <div className="ca-embed">
           <ConnectWay listing={form} way={signInWay(form) ? "sign-in" : "key"} target={{ label: connector.alias, replaces: replaces ? { id: replaces } : undefined }}
-            connections={{ state, flow, signIn: (request) => void startAppSignIn(request, device), cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
+            connections={{ state, flow, notAllowed, signIn: (request) => { if (together) setAsking(request); else void startAppSignIn(request, device); }, cancel: cancelAppSignIn }} onDone={() => setFilling(false)} />
         </div>
       )}
       {onComputer && <p className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{t("connectApps.key.onComputer", { name: connector.label })}</p>}
@@ -305,6 +335,21 @@ const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-
 const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
 const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
+function LeftOutApp({ art, company, flow, onTryAgain }: { art: TileArt; company: string; flow: AppSignInFlow | null; onTryAgain: () => void }) {
+  const waiting = flow?.step === "waiting" || flow?.step === "opening" || flow?.step === "finishing";
+  const said = waiting ? t("connectors.card.waitingFor", { name: art.label }) : flow?.step === "failed" && flow.problem ? flow.problem : t("connectors.card.notAllowed", { company });
+  return (
+    <div data-left-out="" className="mx-4 flex items-center gap-2.5 border-t border-edge pb-3.5 pt-3">
+      <ServiceTile size={32} card={art} />
+      <div className="min-w-0 flex-1">
+        <p className="m-0 truncate text-[13px] font-medium leading-[18px] text-ink">{art.label}</p>
+        <p role="status" className={cn("m-0 text-[12px] leading-4 [overflow-wrap:anywhere]", waiting ? "text-ink/[0.68]" : "text-warning")}>{said}</p>
+      </div>
+      <Button size="row" disabled={flow?.step === "opening" || flow?.step === "finishing"} onClick={waiting ? reopenAppSignIn : onTryAgain}>{t(waiting ? "connectors.card.reopen" : "connectors.card.tryAgain")}</Button>
+    </div>
+  );
+}
+
 const breakingAfterAt = (text: string) => text.split("@").map((part, at) => at ? <Fragment key={at}>@<wbr />{part}</Fragment> : part);
 
 function ConnectorFrame({ state, label, tile, name, title, description, actions, note, children }: {
@@ -324,7 +369,7 @@ function ConnectorFrame({ state, label, tile, name, title, description, actions,
         <div className="flex flex-wrap items-center gap-2.5 p-4">
           {tile}
           <div className="min-w-0 grow basis-28 py-0.5" title={title}>
-            <p className="m-0 truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink"><bdi dir="auto">{name ?? label}</bdi></p>
+            <p className={cn("m-0 text-[14px] font-medium leading-5 tracking-[0.01em] text-ink", state === "settled" ? "line-clamp-2" : "truncate")}><bdi dir="auto">{name ?? label}</bdi></p>
             <div className="text-[14px] [overflow-wrap:anywhere] leading-5 tracking-[0.01em] text-ink/[0.68]">{breakingAfterAt(description)}</div>
           </div>
           {actions && <div className="ms-auto flex shrink-0 items-center gap-2">{actions}</div>}

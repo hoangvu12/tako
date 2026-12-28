@@ -31,7 +31,7 @@ async function connect(device: Device, person: string): Promise<ConnectedAccount
   const started = await device.accounts.startSignIn({ app: APP });
   const finished = await device.accounts.finishSignIn(started.handle, activepieces.rawCodeAt(started.url, person));
   if (finished.status !== "connected") throw new Error(JSON.stringify(finished));
-  return finished.account;
+  return finished.accounts[0]!;
 }
 
 beforeAll(async () => {
@@ -187,7 +187,7 @@ describe("connected accounts on several devices", { timeout: 60_000 }, () => {
     activepieces.revokeEverything();
     ahead += minutes(70);
     if (finished.status !== "connected") throw new Error(JSON.stringify(finished));
-    expect(await refusal(server.accounts.access(APP, finished.account.id))).toMatchObject({ reason: "needs-reconnect" });
+    expect(await refusal(server.accounts.access(APP, finished.accounts[0]!.id))).toMatchObject({ reason: "needs-reconnect" });
 
     const written = [...printed, ...refusals].join("\n");
     expect(activepieces.secrets.size).toBeGreaterThan(10);

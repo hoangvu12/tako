@@ -23,6 +23,8 @@ export interface AppListing {
   website?: string;
   ways: AppWayIn[];
   actions: number;
+  /** Set when one sign-in can connect this app together with every other app of the same `name`. `ticked`: it is chosen beforehand. */
+  signInCompany?: { name: string; ticked?: true };
 }
 
 export interface AppActionListing {
@@ -54,7 +56,11 @@ export interface ConnectedAccount {
   way: AppWayIn["kind"];
   connectedAt: number;
   needsReconnect?: true;
+  /** On the app the sign-in was started for: the other apps it connected, and the ones the person did not allow. */
+  together?: SignedInTogether;
 }
+
+export interface SignedInTogether { apps: string[]; notAllowed: string[] }
 
 export const REPLACED_BY_EMAIL: ReadonlySet<string> = new Set(["imap", "smtp"]);
 
@@ -69,7 +75,7 @@ export const accountForBotWithoutPick = <T extends { id: string }>(working: read
 
 export type AppSignIn =
   | { status: "waiting" }
-  | { status: "connected"; account: ConnectedAccount }
+  | { status: "connected"; accounts: ConnectedAccount[]; notAllowed: string[] }
   | { status: "failed"; message: string };
 
 export interface AppCallTarget {

@@ -294,3 +294,32 @@ describe("connecting apps", () => {
     expect(cards()).toHaveLength(1);
   });
 });
+
+describe("a card whose sign-in was for several apps", () => {
+  it("says which ones it connected and which the person did not allow, until those are allowed too", async () => {
+    const { call, cards, home } = world();
+    await call("connect_apps", { apps: [{ app: "gmail" }, { app: "googlesheets" }] });
+    const gmail = account("g1", "gmail", { connectedAt: 2, identity: "ada@example.test", together: { apps: ["googlecalendar", "googlesheets"], notAllowed: ["googledrive"] } });
+    const signedIn = [gmail, account("c1", "googlecalendar", { connectedAt: 2 }), account("s1", "googlesheets", { connectedAt: 2 })];
+    for (const one of signedIn) home.set(signedIn, { kind: "connected", app: one.app, account: one.id });
+    await expect.poll(() => cards().map((card) => card.status)).toEqual(["connected", "connected"]);
+    expect(cards().map((card) => card.together)).toEqual([gmail.together, undefined]);
+
+    const someoneElses = account("d1", "googledrive", { connectedAt: 3, identity: "bob@example.test" });
+    home.set([...signedIn, someoneElses], { kind: "connected", app: "googledrive", account: "d1" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(cards()[0]!.together).toEqual(gmail.together);
+    home.set([...signedIn, someoneElses, account("d2", "googledrive", { connectedAt: 4, identity: "ada@example.test" })], { kind: "connected", app: "googledrive", account: "d2" });
+    await expect.poll(() => cards()[0]!.together).toEqual({ apps: ["googlecalendar", "googlesheets", "googledrive"], notAllowed: [] });
+  });
+
+  it("counts an app that was allowed later when the first app is disconnected by then", async () => {
+    const { call, cards, home } = world();
+    await call("connect_apps", { apps: [{ app: "gmail" }] });
+    const together = { apps: ["googlecalendar"], notAllowed: ["googledrive"] };
+    home.set([account("g1", "gmail", { connectedAt: 2, together })], { kind: "connected", app: "gmail", account: "g1" });
+    await expect.poll(() => cards()[0]!.together).toEqual(together);
+    home.set([account("d1", "googledrive", { connectedAt: 3, identity: "ada@example.test" })], { kind: "connected", app: "googledrive", account: "d1" });
+    await expect.poll(() => cards()[0]!.together).toEqual({ apps: ["googlecalendar", "googledrive"], notAllowed: [] });
+  });
+});

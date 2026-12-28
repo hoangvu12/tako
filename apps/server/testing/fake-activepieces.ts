@@ -11,6 +11,8 @@ const CALENDAR: AppSignInSpec = {
   pkce: true,
   parameters: { access_type: "offline", prompt: "consent" },
 };
+const DRIVE: AppSignInSpec = { ...CALENDAR, package: "@activepieces/piece-google-drive", scopes: ["https://www.googleapis.com/auth/drive", "email"], pkce: false };
+const SHEETS: AppSignInSpec = { ...DRIVE, package: "@activepieces/piece-google-sheets", scopes: ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive", "email"] };
 const HELPDESK: AppSignInSpec = {
   package: "@activepieces/piece-helpdesk",
   authorizeUrl: "https://{subdomain}.helpdesk.example/oauth/authorize",
@@ -20,7 +22,9 @@ const HELPDESK: AppSignInSpec = {
   parameters: { audience: "" },
 };
 const APPS: AppListing[] = [
-  { id: "googlecalendar", label: "Google Calendar", about: "", categories: [], logo: "", ways: [{ kind: "sign-in", fields: [] }], actions: 1 },
+  { id: "googlecalendar", label: "Google Calendar", about: "", categories: [], logo: "", ways: [{ kind: "sign-in", fields: [] }], actions: 1, signInCompany: { name: "Google", ticked: true } },
+  { id: "googledrive", label: "Google Drive", about: "", categories: [], logo: "", ways: [{ kind: "sign-in", fields: [] }], actions: 1, signInCompany: { name: "Google", ticked: true } },
+  { id: "googlesheets", label: "Google Sheets", about: "", categories: [], logo: "", ways: [{ kind: "sign-in", fields: [] }], actions: 1, signInCompany: { name: "Google", ticked: true } },
   { id: "helpdesk", label: "Helpdesk", about: "", categories: [], logo: "", actions: 1, ways: [{ kind: "sign-in", fields: [
     { name: "subdomain", label: "Subdomain", kind: "text", required: true }, { name: "extra_scope", label: "Extra scope", kind: "text", required: false },
   ] }] },
@@ -30,7 +34,7 @@ const APPS: AppListing[] = [
 ];
 
 export function fakeActivepieces() {
-  const codes = new Map<string, { person: string; challenge: string | null }>();
+  const codes = new Map<string, { person: string; challenge: string | null; granted: string }>();
   const people = new Map<string, string>();
   const refreshTokens = new Map<string, string>();
   const secrets = new Set<string>();
@@ -39,7 +43,7 @@ export function fakeActivepieces() {
     secrets.add(made);
     return made;
   };
-  const state = { renewals: 0, down: false, refusals: "status" as "status" | "in-data" | "unexplained", appsDown: false, lifetimeSeconds: 3_600, claims: [] as Record<string, unknown>[] };
+  const state = { renewals: 0, down: false, refusals: "status" as "status" | "in-data" | "unexplained", appsDown: false, eachRenewalKeyOnce: false, lifetimeSeconds: 3_600, googleSplit: false, claims: [] as Record<string, unknown>[] };
 
   const access = (person: string) => {
     const token = secret("access");
@@ -57,7 +61,7 @@ export function fakeActivepieces() {
     const url = new URL(String(input));
     if (url.origin !== "https://secrets.activepieces.com") throw new Error(`unexpected request to ${url.origin}`);
     if (state.down) throw new TypeError("fetch failed");
-    if (url.pathname === "/apps") return answer(200, { [CALENDAR.package]: { clientId: "calendar-client" }, [HELPDESK.package]: { clientId: "helpdesk-client" } });
+    if (url.pathname === "/apps") return answer(200, { ...Object.fromEntries([CALENDAR, DRIVE, SHEETS].map((spec) => [spec.package, { clientId: state.googleSplit && spec === SHEETS ? "sheets-client" : "calendar-client" }])), [HELPDESK.package]: { clientId: "helpdesk-client" } });
     const body = JSON.parse(String(init?.body)) as Record<string, string | undefined>;
     if (url.pathname === "/claim") {
       state.claims.push(body);
@@ -67,18 +71,22 @@ export function fakeActivepieces() {
       if (!known || !verified) return refused("Malformed auth code.");
       const refresh = secret("refresh");
       refreshTokens.set(refresh, known.person);
-      return answer(200, { access_token: access(known.person), refresh_token: refresh, expires_in: state.lifetimeSeconds, token_type: "Bearer" });
+      return answer(200, { access_token: access(known.person), refresh_token: refresh, expires_in: state.lifetimeSeconds, token_type: "Bearer", scope: known.granted });
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
     state.renewals++;
     const person = refreshTokens.get(body.refreshToken ?? "");
     if (!person) return refused("Token has been expired or revoked.");
-    return answer(200, { access_token: access(person), expires_in: state.lifetimeSeconds, token_type: "Bearer" });
+    if (!state.eachRenewalKeyOnce) return answer(200, { access_token: access(person), expires_in: state.lifetimeSeconds, token_type: "Bearer" });
+    refreshTokens.delete(body.refreshToken!);
+    const next = secret("refresh");
+    refreshTokens.set(next, person);
+    return answer(200, { access_token: access(person), refresh_token: next, expires_in: state.lifetimeSeconds, token_type: "Bearer" });
   }) as typeof fetch;
 
   const actions = {
     apps: () => APPS,
-    signInSpec: (app: string) => ({ googlecalendar: CALENDAR, helpdesk: HELPDESK } as Record<string, AppSignInSpec>)[app],
+    signInSpec: (app: string) => ({ googlecalendar: CALENDAR, googledrive: DRIVE, googlesheets: SHEETS, helpdesk: HELPDESK } as Record<string, AppSignInSpec>)[app],
     accessFor: (_app, credentials) => (credentials.way === "key" ? { type: "CUSTOM_AUTH", props: credentials.values } : { type: "CLOUD_OAUTH2", ...credentials.tokens, props: credentials.values }),
     check: async (_app, given) => {
       if (state.appsDown) throw new Error("fetch failed");
@@ -91,9 +99,11 @@ export function fakeActivepieces() {
 
   return {
     fetch: fetchImpl, actions, state, secrets,
-    rawCodeAt(url: string, person: string): string {
+    rawCodeAt(url: string, person: string, refused: readonly string[] = []): string {
       const code = `4/${secret("code")}+%`;
-      codes.set(code, { person, challenge: new URL(url).searchParams.get("code_challenge") });
+      const asked = new URL(url).searchParams;
+      const granted = asked.get("scope")!.split(" ").filter((scope) => !refused.includes(scope)).map((scope) => (scope === "email" ? "openid https://www.googleapis.com/auth/userinfo.email" : scope));
+      codes.set(code, { person, challenge: asked.get("code_challenge"), granted: granted.join(" ") });
       return code;
     },
     revokeEverything(): void {

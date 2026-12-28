@@ -9,6 +9,7 @@ import { findActions, findEvents } from "./find.ts";
 import { askPackage, type ProcessEnd } from "./package-process.ts";
 import { createPackageStore } from "./packages.ts";
 import type { RunnerRequest } from "./runner-protocol.ts";
+import { signInCompanies } from "./sign-in-companies.ts";
 import { offLimitsFor } from "./tako-itself.ts";
 
 const ENDED = {
@@ -25,11 +26,15 @@ const messageOf = (error: unknown) => error instanceof Error ? error.message : S
 export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number; offLimits?: typeof offLimitsFor }): AppActions & { routes: RouteHandler } {
   const catalog = deps.catalog ?? builtInCatalog();
   const byId = new Map(catalog.apps.map((app) => [app.id, app]));
+  const companies = signInCompanies(catalog.apps);
   const packages = createPackageStore(join(deps.dataDir, "providers", "app-packages"));
   type Schemas = Record<"actions" | "events", Map<string, Record<string, unknown>>>;
   const schemas = new Map<string, Promise<Schemas>>();
 
-  const listing = ({ id, label, about, categories, logo, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, logo, ...(website ? { website } : {}), ways, actions });
+  const listing = ({ id, label, about, categories, logo, website, ways, actions }: CatalogApp): AppListing => {
+    const signInCompany = companies.get(id);
+    return { id, label, about, categories, logo, ...(website ? { website } : {}), ways, actions, ...(signInCompany ? { signInCompany } : {}) };
+  };
   const appOf = (id: string): CatalogApp => {
     const app = byId.get(id);
     if (!app) throw new Error(`There is no app "${id}".`);
@@ -71,7 +76,9 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     version: (app) => byId.get(app)?.version,
     signInSpec(id) {
       const app = byId.get(id);
-      return app?.signIn && { package: app.package, ...app.signIn };
+      if (!app?.signIn) return undefined;
+      const { clientId: _whenListed, ...signIn } = app.signIn;
+      return { package: app.package, ...signIn };
     },
     accessFor: (app, credentials) => accessFor(appOf(app), credentials),
     find: (words, apps) => findActions(catalog, words, apps),

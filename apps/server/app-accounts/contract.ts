@@ -17,6 +17,11 @@ export interface NewAppAccount {
   replaces?: string;
 }
 
+export interface NewSignIn extends NewAppAccount {
+  /** Other apps of the same `signInCompany`, connected by the same sign-in. */
+  also?: string[];
+}
+
 export interface AppSignInStart {
   handle: string;
   /** The app's own page, for a window opened by the page that takes the code. */
@@ -33,7 +38,7 @@ export interface AppAccounts {
    * The same one, turned down within a minute of such a renewal or impossible to renew, means the account needs a reconnect. */
   access(app: string, account: string, options?: { refused?: AppAccess }): Promise<{ access: AppAccess; connectedAt: number }>;
   connectWithKey(account: NewAppAccount): Promise<ConnectedAccount>;
-  startSignIn(account: NewAppAccount): Promise<AppSignInStart>;
+  startSignIn(account: NewSignIn): Promise<AppSignInStart>;
   finishSignIn(handle: string, code: string): Promise<AppSignIn>;
   signIn(handle: string): Promise<AppSignIn>;
   disconnect(account: string): Promise<void>;

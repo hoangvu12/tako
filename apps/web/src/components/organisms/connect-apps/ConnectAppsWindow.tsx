@@ -11,6 +11,9 @@ import { useHome } from "@/state/server-data/home";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL } from "../../../../../../packages/shared/connected-apps";
+import { AnimatePresence } from "motion/react";
+
+import { SignInTogetherWindow } from "@/components/organisms/message-cards/ConnectorCardWindow";
 import { useDialogExit } from "@/components/molecules/dialog-exit";
 import { EmailCard } from "./EmailCard";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -109,20 +112,32 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   }, []);
 
   const known = useRef(new Map<string, Connection>());
+  const justAdded = useRef<{ text: string; company: string } | null>(null);
   useEffect(() => {
-    let added: AppEntry | undefined;
+    const added: AppEntry[] = [];
     for (const entry of entries) {
       if (entry.kind === "app" && connections.state !== "ready") continue;
       const now = apps.connection(entry);
-      if (now === "connected" && known.current.get(entry.id) === "disconnected") added ??= entry;
+      if (now === "connected" && known.current.get(entry.id) === "disconnected") added.push(entry);
       if (now !== "unknown") known.current.set(entry.id, now);
     }
-    if (!added) return;
+    const [first] = added;
+    if (!first) return;
+    const company = apps.listingOf(first)?.signInCompany?.name;
     closeExternalPage();
-    say(t("connectApps.added", { name: added.label }), { kind: TOAST });
+    const text = t("connectApps.added", { name: company && added.length > 1 ? t("connectors.card.companyApps", { count: added.length, company }) : first.label });
+    justAdded.current = company ? { text, company } : null;
+    say(text, { kind: TOAST });
   }, [entries, apps, connections.state]);
   const settled = connections.flow?.step === "connected";
-  useEffect(() => { if (settled) clearSettledSignIn(); }, [settled]);
+  useEffect(() => {
+    if (!settled) return;
+    const added = justAdded.current;
+    const refused = (connections.listings ?? []).filter((one) => one.signInCompany?.name === added?.company && connections.notAllowed.includes(one.id) && !connections.isConnected(one.id));
+    if (added && refused.length) say(`${added.text}. ${t("connectApps.notAllowed", { company: added.company, names: listedNames(refused.map(({ label }) => label)) })}`, { kind: TOAST });
+    justAdded.current = null;
+    clearSettledSignIn();
+  }, [settled]);
   useEffect(() => {
     if (!remote.error) return;
     say(remote.error, { kind: TOAST, tone: "error" });
@@ -305,6 +320,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       <div ref={dialog} data-tour="apps-panel" role="dialog" aria-modal="true" aria-label={t("connectApps.title")} tabIndex={-1} className="ca-dialog"
         data-compact={compact ? "" : undefined} data-wipe-in={slidesOnArrival ? "pop" : undefined} onKeyDown={onDialogKey}
         onAnimationEnd={(event) => { if ((event.target as Element).parentElement?.parentElement === event.currentTarget) setSlidesOnArrival(false); }}>
+        <AnimatePresence>{connections.choosing && <SignInTogetherWindow key="choose" {...connections.choosing} />}</AnimatePresence>
         <div className="ca-layout">
           {nativeBar && (
             <div aria-hidden className={cn("mobile-edge mobile-sheet-edge pointer-events-none absolute inset-x-0 top-0 z-50 h-[calc(var(--m-safe-top)+10px)] transition-opacity duration-150", scrolled ? "opacity-100" : "opacity-0")} />
