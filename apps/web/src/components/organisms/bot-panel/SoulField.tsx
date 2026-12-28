@@ -1,22 +1,24 @@
 import { useEffect, useState } from "react";
 
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
-import { cn } from "@/lib/cn";
-import { firstSentence, soulPatchFor, utf8Bytes } from "@/lib/soul";
+import { soulPatchFor, utf8Bytes } from "@/lib/soul";
 import { useSoulFile } from "@/state/server-data/soul-file";
 import { useStore, type Bot } from "@/state/store";
-import { inputCls } from "@/components/molecules/field";
+import { TextArea } from "@/components/atoms/TextArea";
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 
 export function SoulField({
   bot,
   onPatch,
-  simple,
+  label,
+  placeholder,
 }: {
   bot: Bot;
-  onPatch: (patch: { soul?: string; description?: string }) => void;
-  simple?: { label: string; placeholder: string };
+  onPatch: (patch: { soul: string }) => void;
+  label: string;
+  placeholder: string;
 }) {
   const { dispatch, flushBotPatches } = useStore();
   const { file, failed, use } = useSoulFile(bot.id, bot.soulDrift === true);
@@ -47,25 +49,10 @@ export function SoulField({
     }
   };
   const differs = file ? file.drift : bot.soulDrift === true && !failed;
-  const canMigrate = bot.description.length > 400 && !(bot.soul ?? "").trim();
 
   return (
     <div className="block">
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <label htmlFor={`bot-soul-${bot.id}`} className={simple ? "text-[12px] text-ink-secondary" : "text-[13px] text-ink-secondary"}>
-          {simple ? simple.label : t("botIdentity.soul.label")}
-        </label>
-        {!simple && canMigrate && (
-          <button
-            type="button"
-            disabled={resolving}
-            onClick={() => onPatch({ soul: bot.description, description: firstSentence(bot.description) })}
-            className="rounded-md px-1.5 py-1 text-[12px] font-medium text-accent-text hover:bg-accent/10"
-          >
-            {t("botIdentity.soul.moveToFile")}
-          </button>
-        )}
-      </div>
+      <label htmlFor={`bot-soul-${bot.id}`} className="mb-1.5 block text-small text-ink-secondary">{label}</label>
       {differs && (
         <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-ink">
           <div className="font-medium">{t("botIdentity.soul.externalEdit")}</div>
@@ -74,36 +61,29 @@ export function SoulField({
           </div>
           <pre className="mt-2 h-40 overflow-auto whitespace-pre-wrap rounded bg-control p-2 text-[12px]">{file?.fileText}</pre>
           <div className="mt-2 flex gap-2">
-            <button type="button" disabled={resolving || !file} onClick={() => void resolve("file")} className="rounded-lg bg-ink px-3 py-1.5 text-[12px] font-medium text-app hover:bg-ink/85 disabled:opacity-50">
+            <Button size="row" look="primary" disabled={resolving || !file} onClick={() => void resolve("file")}>
               {t("botIdentity.soul.useFile")}
-            </button>
-            <button type="button" disabled={resolving || !file} onClick={() => void resolve("saved")} className="rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover disabled:opacity-50">
+            </Button>
+            <Button size="row" disabled={resolving || !file} onClick={() => void resolve("saved")}>
               {t("botIdentity.soul.keepSaved")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
-      <textarea
+      <TextArea
         id={`bot-soul-${bot.id}`}
-        className={cn(
-          inputCls,
-          simple ? "min-h-[140px] resize-y rounded-xl text-[14px] leading-relaxed" : "min-h-[220px] resize-y font-mono leading-relaxed",
-          over && "ring-2 ring-red-500/60",
-        )}
-        placeholder={simple ? simple.placeholder : t("bot.soul.placeholder")}
-        aria-invalid={over || undefined}
+        size="card"
+        grows
+        rows={6}
+        placeholder={placeholder}
+        wrong={over}
         disabled={resolving}
         value={draft}
-        onChange={(e) => change(e.target.value)}
+        onValueChange={change}
       />
-      {(!simple || over) && <div className="mt-1.5 flex items-start justify-between gap-3 text-[11px] text-ink-secondary">
-        <span>
-          {!simple && <>{t("botIdentity.soul.contextHelp")}{file?.file ? <> {t("botIdentity.soul.mirroredTo")} <span className="break-all">{file.file}</span>.</> : null}</>}
-        </span>
-        <span className={cn("shrink-0 tabular-nums", over && "font-medium text-red-500")}>
-          {bytes.toLocaleString()} / {limit.toLocaleString()} bytes{over ? " (not saved)" : ""}
-        </span>
-      </div>}
+      {over && <p className="m-0 mt-1.5 text-end text-note font-medium tabular-nums text-danger">
+        {bytes.toLocaleString()} / {limit.toLocaleString()} bytes (not saved)
+      </p>}
     </div>
   );
 }

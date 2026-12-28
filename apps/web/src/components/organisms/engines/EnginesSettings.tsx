@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, KeyRound, Loader2, RefreshCw } from "@/icons";
+import { Check, KeyRound, RefreshCw } from "@/icons";
 
 import { useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
-import { cn } from "@/lib/cn";
 import { inAiOrder, useAiOrder } from "@/lib/ai-order";
 import { activeLocale, t } from "@/lib/i18n";
 import { ApiKeyEngineManage, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
@@ -15,11 +14,12 @@ import { forgetAppCopySwitches } from "@/state/engine-install";
 import { AccountsCard, AddAccount, accountGroupOf, type AccountGroup } from "./EngineAccounts";
 import { DEVICE_SIGN_IN_COPY, deviceSignInProvider } from "./DeviceSignIn";
 import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
+import { TextField } from "@/components/atoms/TextField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { friendlyError } from "@/lib/plain-error";
@@ -111,15 +111,13 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
         />
       </FormField>
       <FormField label={t("settings.s2.engine.binaryPath")}>
-        <input
-          type="text"
+        <TextField
           value={manual}
-          onChange={(e) => setManual(e.target.value)}
+          onValueChange={setManual}
           placeholder={candidates?.length ? t("engines.manualPath") : "/absolute/path/to/cli"}
           aria-label={t("engines.customAria", { name: instance.displayName })}
           spellCheck={false}
           disabled={busy}
-          className={cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans")}
         />
       </FormField>
       {probe?.ok && probe.version && <p role="status" className="m-0 text-[12px] leading-4 text-success">{t("engines.testPassed", { version: probe.version })}</p>}
@@ -173,14 +171,14 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
     <Card label={t("engines.library.advanced")}>
       <ItemRow title={t("settings.s2.engine.program")} hint={[path, instance.snapshot.version].filter(Boolean).join(" · ") || t("settings.s2.engine.programDefault")}>
         {instance.driverKind === "claudeAgent" && (
-          <button type="button" className="ui-button" onClick={updateClaude} disabled={switching || updating}>
-            <SteadyLabel words={[t("engines.updating"), t("engines.updateClaude")]}>{updating ? t("engines.updating") : t("engines.updateClaude")}</SteadyLabel>
-          </button>
+          <Button size="row" busy={updating} busyLabel={t("engines.updating")} onClick={updateClaude} disabled={switching || updating}>
+            {t("engines.updateClaude")}
+          </Button>
         )}
         {instance.cli && (
-          <button type="button" className="ui-button" onClick={reset} disabled={switching || updating}>
-            <SteadyLabel words={[t("engines.resetting"), t("engines.reset")]}>{switching ? t("engines.resetting") : t("engines.reset")}</SteadyLabel>
-          </button>
+          <Button size="row" busy={switching} busyLabel={t("engines.resetting")} onClick={reset} disabled={switching || updating}>
+            {t("engines.reset")}
+          </Button>
         )}
       </ItemRow>
       <NavRow data-settings-open="engine-cli" title={t("engines.setCli")} hint={t("settings.s2.engine.setCliHint")} disabled={updating} onClick={() => setOpen(true)} />
@@ -223,9 +221,9 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
   return <>
     <ItemRow title={instance.displayName}
       hint={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : undefined}>
-      <button type="button" className={remove ? "ui-button ui-button-danger" : "ui-button"} disabled={running || usedBy > 0} onClick={() => setConfirming(true)}>
-        <SteadyLabel words={[label]}>{running ? <Loader2 size={13} className="animate-spin" /> : label}</SteadyLabel>
-      </button>
+      <Button size="row" busy={running} disabled={usedBy > 0} onClick={() => setConfirming(true)}>
+        {label}
+      </Button>
     </ItemRow>
     {error && <NoteRow tone="danger">{error}</NoteRow>}
     <ConfirmDialog open={confirming} art={<KeyRound size={24} className="text-ink-secondary" />} title={t(remove ? "accounts.removeTitle" : "accounts.signOutTitle", { name: instance.displayName })}
@@ -251,9 +249,9 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   return (
     <Card>
       <ItemRow title={t("engines.found.title")} hint={t("engines.found.hint", { name: instance.displayName })}>
-        <button type="button" className="ui-button ui-button-primary" data-use-found={instance.instanceId} disabled={busy} onClick={use}>
-          <SteadyLabel words={[t("engines.found.using"), t("engines.found.use")]}>{busy ? t("engines.found.using") : t("engines.found.use")}</SteadyLabel>
-        </button>
+        <Button size="row" look="primary" busy={busy} busyLabel={t("engines.found.using")} data-use-found={instance.instanceId} onClick={use}>
+          {t("engines.found.use")}
+        </Button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
     </Card>
@@ -285,10 +283,9 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   return (
     <Card>
       <ItemRow title={t("engines.disconnect")} hint={t("engines.disconnectHint")}>
-        <button type="button" className="ui-button" data-disconnect-engine={instance.instanceId} aria-label={t("engines.disconnectName", { name: instance.displayName })}
-          disabled={busy} onClick={() => setConfirming(true)}>
+        <Button size="row" busy={busy} data-disconnect-engine={instance.instanceId} aria-label={t("engines.disconnectName", { name: instance.displayName })} onClick={() => setConfirming(true)}>
           {t("engines.disconnect")}
-        </button>
+        </Button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
       <ConfirmDialog open={confirming} title={t("engines.disconnectTitle", { name: instance.displayName })}
@@ -385,12 +382,9 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
         </span>
       )}
       {refresh?.state === "failed" && <span role="alert" className="truncate text-[12px] leading-4 text-danger" title={refresh.reason}>{refresh.reason}</span>}
-      <LabelAction data-panel-action="refresh-models" disabled={running || !engines.length} onClick={() => void run()}>
-        <span className="flex items-center gap-1.5">
-          <RefreshCw size={13} aria-hidden="true" className={cn(running && "animate-spin")} />
-          <SteadyLabel words={[t("models.refresh.running"), t("models.refresh")]}>{running ? t("models.refresh.running") : t("models.refresh")}</SteadyLabel>
-        </span>
-      </LabelAction>
+      <TextButton data-panel-action="refresh-models" busy={running} busyLabel={t("models.refresh.running")} disabled={!engines.length} onClick={() => void run()} className="-my-1 -me-1.5 max-w-none">
+        <span className="flex items-center gap-1.5"><RefreshCw size={13} aria-hidden="true" />{t("models.refresh")}</span>
+      </TextButton>
     </div>
   );
 }
@@ -475,7 +469,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
   const { value, failed, askAgain } = useHiddenAis();
   const { remove, failed: notRemoved } = useHiddenAiRemovals();
   const { bringBack } = useAiAppActions();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; doing: "reconnecting" | "removing" } | null>(null);
   const [removing, setRemoving] = useState<HiddenAi | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState<ReadonlySet<string>>(NONE);
@@ -484,7 +478,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
   useEffect(() => () => onReconnected?.(NONE), [onReconnected]);
   if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => void askAgain()} /></Card> : null;
   const unhide = (instanceId: string) => {
-    setBusy(instanceId);
+    setBusy({ id: instanceId, doing: "reconnecting" });
     setError(null);
     bringBack(instanceId)
       .then(() => {
@@ -496,7 +490,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
   };
   const removeAsked = async ({ instanceId }: HiddenAi) => {
     setRemoving(null);
-    setBusy(instanceId);
+    setBusy({ id: instanceId, doing: "removing" });
     setError(null);
     if (await remove(instanceId)) await refreshInstances();
     setBusy(null);
@@ -509,13 +503,13 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
         <ItemRow key={entry.instanceId} title={entry.displayName}>
           <div className="flex items-center gap-2">
             {entry.removable && (
-              <button type="button" className="ui-button ui-button-danger" data-remove-engine={entry.instanceId} disabled={busy !== null} onClick={() => setRemoving(entry)}>
+              <Button size="row" busy={busy?.id === entry.instanceId && busy.doing === "removing"} data-remove-engine={entry.instanceId} disabled={busy !== null} onClick={() => setRemoving(entry)}>
                 {t("accounts.remove")}
-              </button>
+              </Button>
             )}
-            <button type="button" className="ui-button" data-unhide-engine={entry.instanceId} disabled={busy !== null} onClick={() => unhide(entry.instanceId)}>
-              <SteadyLabel words={[t("engines.reconnecting"), t("engines.reconnect")]}>{busy === entry.instanceId ? t("engines.reconnecting") : t("engines.reconnect")}</SteadyLabel>
-            </button>
+            <Button size="row" busy={busy?.id === entry.instanceId && busy.doing === "reconnecting"} busyLabel={t("engines.reconnecting")} data-unhide-engine={entry.instanceId} disabled={busy !== null} onClick={() => unhide(entry.instanceId)}>
+              {t("engines.reconnect")}
+            </Button>
           </div>
         </ItemRow>
       ))}

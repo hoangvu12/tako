@@ -4,6 +4,9 @@ import { cn } from "@/lib/cn";
 import type RFB from "@novnc/novnc";
 import { connectDesktop, DesktopUnreachable, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { TextArea } from "@/components/atoms/TextArea";
 import { useHeldMenuMotion, useMenuMotion } from "@/components/molecules/MenuMotion";
 
 function subscribeLocation(listener: () => void) {
@@ -100,14 +103,12 @@ export function DesktopViewer() {
     setPanel(null);
     if (panel) document.getElementById(panel)?.focus();
   };
-  // After the commit that clears `inert`, so focus is not dropped to <body>.
   const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const togglePanel = (next: "keyboard" | "clipboard") => setPanel(value => value === next ? null : next);
   const slide = "transition-[width,translate,opacity] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
-  const action = "ui-button min-h-11 rounded-xl focus-visible:outline-2 focus-visible:outline-focus";
 
   return (
-    <div className="relative flex h-dvh overflow-hidden bg-app text-sm text-ink" style={{ paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
+    <div data-desktop-viewer="" className="relative flex h-dvh overflow-hidden bg-app text-sm text-ink" style={{ paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}>
       <aside aria-label={t("desktopViewer.controls")} aria-hidden={!expanded} inert={!expanded} className={cn("z-10 flex shrink-0 items-center justify-center py-3", slide, expanded ? "w-[72px]" : "w-0")}>
         <div className={cn("flex max-h-full w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto rounded-2xl border border-transparent bg-panel p-1 shadow-xl", slide, expanded ? "translate-x-0 opacity-100" : "-translate-x-12 opacity-0")}>
           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center text-ink-secondary" title={status}>
@@ -142,9 +143,7 @@ export function DesktopViewer() {
       }} className={cn("absolute left-[72px] top-1/2 z-20 max-h-[calc(100dvh-24px)] w-[min(320px,calc(100%-84px))] -translate-y-1/2 overflow-y-auto rounded-2xl border border-transparent bg-panel p-4 shadow-2xl", panelMotion.className)} style={{ marginLeft: "env(safe-area-inset-left)" }}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h1 className="font-medium">{t(keyboardPanel ? "desktopViewer.keyboard" : "desktopViewer.clipboard")}</h1>
-          <button type="button" title={t("desktopViewer.closePanel")} aria-label={t("desktopViewer.closePanel")} onClick={closePanel} className="ui-icon-button shrink-0">
-            <X size={18} aria-hidden="true" />
-          </button>
+          <IconButton label={t("desktopViewer.closePanel")} onClick={closePanel}><X size={16} /></IconButton>
         </div>
         <form onSubmit={event => {
           event.preventDefault();
@@ -153,22 +152,19 @@ export function DesktopViewer() {
           setText("");
         }}>
           <label className="mb-2 block text-xs leading-relaxed text-ink-secondary" htmlFor={keyboardPanel ? "text" : "clipboard-text"}>{t(keyboardPanel ? "desktopViewer.text" : "desktopViewer.clipboardHint")}</label>
-          <textarea id={keyboardPanel ? "text" : "clipboard-text"} className="w-full resize-y rounded-xl border border-transparent bg-inset p-3 text-base text-ink outline-none focus:border-focus" rows={4} maxLength={keyboardPanel ? 4096 : 65536} autoComplete="off" autoCapitalize="off" spellCheck={false} value={keyboardPanel ? text : clipboard} disabled={!keyboardPanel && !connected} onChange={event => {
-            const value = event.target.value;
+          <TextArea id={keyboardPanel ? "text" : "clipboard-text"} size="card" rows={4} maxLength={keyboardPanel ? 4096 : 65536} autoComplete="off" autoCapitalize="off" spellCheck={false} value={keyboardPanel ? text : clipboard} disabled={!keyboardPanel && !connected} onValueChange={value => {
             if (keyboardPanel) setText(value);
             else {
               setClipboard(value);
               if (connected) rfb.current?.clipboardPasteFrom(value);
             }
           }} />
-          {keyboardPanel && <button id="send" type="submit" className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-3 font-medium text-accent-ink transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-40" disabled={!connected || !text}>
-            <Send size={16} aria-hidden="true" />{t("desktopViewer.send")}
-          </button>}
+          {keyboardPanel && <Button id="send" type="submit" look="primary" size="card" icon={<Send />} disabled={!connected || !text} className="mt-3 w-full">{t("desktopViewer.send")}</Button>}
         </form>
         {keyboardPanel && <div className="mt-4 grid grid-cols-2 gap-2 border-t border-transparent pt-4">
-          <button className={action} disabled={!connected} onClick={() => rfb.current?.sendKey(0xff09, "Tab")}>{t("desktopViewer.keyTab")}</button>
-          <button className={action} disabled={!connected} onClick={() => rfb.current?.sendKey(0xff1b, "Escape")}>{t("desktopViewer.keyEscape")}</button>
-          <button id="ctrl-alt-del" className={cn(action, "col-span-2")} disabled={!connected} onClick={() => rfb.current?.sendCtrlAltDel()}>{t("desktopViewer.keyCtrlAltDel")}</button>
+          <Button size="card" disabled={!connected} onClick={() => rfb.current?.sendKey(0xff09, "Tab")}>{t("desktopViewer.keyTab")}</Button>
+          <Button size="card" disabled={!connected} onClick={() => rfb.current?.sendKey(0xff1b, "Escape")}>{t("desktopViewer.keyEscape")}</Button>
+          <span className="col-span-2 grid"><Button id="ctrl-alt-del" size="card" disabled={!connected} onClick={() => rfb.current?.sendCtrlAltDel()}>{t("desktopViewer.keyCtrlAltDel")}</Button></span>
         </div>}
       </section>}
     </div>
@@ -178,8 +174,5 @@ export function DesktopViewer() {
 function ViewerTool({ id, label, icon: Icon, disabled, active, expanded, onClick }: {
   id?: string; label: string; icon: GlyphIcon; disabled?: boolean; active?: boolean; expanded?: boolean; onClick: () => void;
 }) {
-  return <button id={id} type="button" title={label} aria-label={label} aria-pressed={active} aria-expanded={expanded} disabled={disabled} onClick={onClick} className={cn(
-    "ui-icon-button size-11 min-h-11 shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-focus",
-    active ? "bg-accent/15 text-accent-text hover:bg-accent/25" : "text-ink-secondary hover:bg-raised-hover hover:text-ink",
-  )}><Icon size={19} strokeWidth={1.75} aria-hidden="true" /></button>;
+  return <IconButton id={id} size="large" label={label} pressed={active} aria-expanded={expanded} disabled={disabled} onClick={onClick}><Icon size={19} strokeWidth={1.75} /></IconButton>;
 }

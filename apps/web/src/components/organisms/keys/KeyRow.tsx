@@ -1,12 +1,16 @@
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, CircleAlert, ExternalLink, Eye, EyeOff, Loader2, TriangleAlert } from "@/icons";
-import { useStore } from "@/state/store";
+import { Check, CircleAlert, ExternalLink, TriangleAlert } from "@/icons";
+import { useStore, type InstanceInfo } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { installsHere } from "@/state/engine-install";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { Button } from "@/components/atoms/Button";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedState, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
@@ -14,12 +18,11 @@ import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { FormDialog, rowCls } from "@/components/molecules/ListRows";
-import { fieldLabelCls, rowButtonCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { friendlyError } from "@/lib/plain-error";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 
-export const KEY_FIELD = cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans");
 export const KEY_TEXT = "min-w-0 flex-1 truncate px-2.5 font-mono text-[12px] leading-8";
 const KEY_ROW = "group flex scroll-mt-24 flex-col gap-1.5 rounded-lg px-2 py-1.5 transition-[background-color] duration-500 data-[key-highlight]:bg-ink/[0.06] motion-reduce:transition-none";
 const MASK = "••••••••";
@@ -33,30 +36,12 @@ export function KeyMarkIcon({ entry }: { entry: KeyEntry }) {
   return <InstanceProviderMark instance={{ driverKind: mark.driverKind, ...(mark.preset ? { icon: { kind: "preset", preset: mark.preset } } : {}) }} size={16} subtle />;
 }
 
-export function KeyInput(input: ComponentProps<"input">) {
-  const [shown, setShown] = useState(false);
-  return (
-    <div className="relative min-w-[min(100%,10rem)] flex-1">
-      <input data-key-input type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} {...input} className={cn(KEY_FIELD, "pr-9")} />
-      <button
-        type="button"
-        onClick={() => setShown((current) => !current)}
-        aria-label={shown ? t("keys.row.hide") : t("keys.row.show")}
-        aria-pressed={shown}
-        className="absolute right-0.5 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-tertiary transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
-      >
-        {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-      </button>
-    </div>
-  );
-}
-
 export type KeyStatus = { tone: "busy" | "ok" | "bad"; text: string } | null;
 
 export function KeyStatusChip({ status, className }: { status: KeyStatus; className?: string }) {
   return (
     <span aria-live="polite" className={cn("flex min-h-5 shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary", className)}>
-      {status?.tone === "busy" && <Loader2 size={12} aria-hidden="true" className="animate-spin" />}
+      {status?.tone === "busy" && <Spinner size="note" />}
       {status?.tone === "ok" && <Check size={13} aria-hidden="true" className="text-success" />}
       {status?.tone === "bad" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
       {status && <span className={cn(status.tone === "bad" && "text-danger")}>{status.text}</span>}
@@ -70,22 +55,6 @@ export function MaskedKey({ saved, label }: { saved: SavedState; label: string }
       <span aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
       <span className="sr-only">{saved.last4 ? t("keys.row.endsIn", { label, last4: saved.last4 }) : t("keys.row.savedKey", { label })}</span>
     </span>
-  );
-}
-
-export function SavedKeyLine({ id }: { id: KeyId }) {
-  const { state } = useStore();
-  const entry = keyEntry(id);
-  const saved = savedState(entry, state.config);
-  if (!saved.configured) return null;
-  const label = t(entry.labelKey);
-  return (
-    <div data-key-summary={id} className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
-      <Check size={13} aria-hidden="true" className="shrink-0 text-success" />
-      <span className="shrink-0">{entry.target?.test || entry.target?.verifiedOnSave ? t("keys.connected") : t("common.saved")}</span>
-      <span aria-hidden="true" className="truncate font-mono">{MASK}{saved.last4 ?? ""}</span>
-      <span className="sr-only">{saved.last4 ? t("keys.row.endsIn", { label, last4: saved.last4 }) : t("keys.row.savedKey", { label })}</span>
-    </div>
   );
 }
 
@@ -107,7 +76,6 @@ export function KeyActionLabel({ children }: { children: ReactNode }) {
   return <SteadyLabel words={[t("keys.row.add"), t("keys.row.setUp"), t("keys.row.change"), t("keys.row.open")]}>{children}</SteadyLabel>;
 }
 
-/** Settings' plain key row: a mark, the name over one quiet line, an optional value and small pills; anything more opens a dialog. */
 export function KeyPlainRow({ mark, title, hint, value, actions, titleId, className, children, ...rest }: {
   mark: ReactNode;
   title: ReactNode;
@@ -137,17 +105,15 @@ export function KeyPlainRow({ mark, title, hint, value, actions, titleId, classN
   );
 }
 
-/** The built-in OpenAI-compatible server by its host; with no address saved it is OpenRouter. */
+const signsInWithAccountOnly = (instance: InstanceInfo) => instance.driverKind === "grokAgent";
+const SERVER_WITHOUT_ADDRESS = "https://openrouter.ai/api/v1";
+
 function serverName(url: string | undefined): string {
   try {
-    return new URL(url || "https://openrouter.ai/api/v1").hostname;
+    return new URL(url || SERVER_WITHOUT_ADDRESS).hostname;
   } catch {
     return "OpenRouter";
   }
-}
-
-function errorText(cause: unknown): string {
-  return friendlyError(cause);
 }
 
 export function KeyRow({
@@ -168,9 +134,7 @@ export function KeyRow({
   onSaved?: (configured: boolean) => void;
   bare?: boolean;
   quiet?: boolean;
-  /** Settings' plain row: the name, whether it's connected and small pills; the field opens in a compact dialog */
   compact?: boolean;
-  /** the row also holds settings of its own (shown in its dialog), so it offers Set up rather than Add key */
   setUp?: boolean;
   title?: string;
   rejected?: boolean;
@@ -219,10 +183,8 @@ export function KeyRow({
   const check = checkAnswer ? keyCheckView(checkAnswer, checkName) : null;
   const engineRejected = (state.instances ?? []).some((instance) => instance.access === "api" && keyForInstance(instance.instanceId) === entry.id
     && instance.snapshot.state === "available" && instance.snapshot.authenticated === false);
-  // A key engine with its own CLI (DeepSeek Harness) can't use a saved key until that CLI runs here.
-  // The Grok CLI signs in with a grok.com account and drops XAI_API_KEY, so installing it never puts the xAI key to use.
   const keyEngines = saved.configured
-    ? (state.instances ?? []).filter((instance) => instance.driverKind !== "grokAgent" && keyForInstance(instance.instanceId) === entry.id)
+    ? (state.instances ?? []).filter((instance) => !signsInWithAccountOnly(instance) && keyForInstance(instance.instanceId) === entry.id)
     : [];
   const missingEngine = keyEngines.some((instance) => instance.snapshot.state === "available")
     ? undefined
@@ -274,7 +236,7 @@ export function KeyRow({
         }
       }
     } catch (cause) {
-      if (mine === generation.current) setProblem(errorText(cause));
+      if (mine === generation.current) setProblem(friendlyError(cause));
     }
   };
 
@@ -321,7 +283,7 @@ export function KeyRow({
       if (checked && now.configured) showCheck(checked);
       else if (!checked && !confirmed && now.configured && target.test) await runCheck(mine);
     } catch (cause) {
-      if (mine === generation.current) setProblem(errorText(cause));
+      if (mine === generation.current) setProblem(friendlyError(cause));
     } finally {
       finish(mine);
     }
@@ -374,7 +336,7 @@ export function KeyRow({
       setDraft("");
       onSaved?.(target.saved(status).configured);
     } catch (cause) {
-      setProblem(errorText(cause));
+      setProblem(friendlyError(cause));
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -413,10 +375,11 @@ export function KeyRow({
 
   const field = (
     <div className="flex flex-wrap items-center gap-2">
-      <KeyInput
+      <PasswordField
+        data-key-input
         ref={inputRef}
         value={draft}
-        onChange={(event) => changeDraft(event.target.value)}
+        onValueChange={changeDraft}
         onPaste={(event) => {
           const pasted = cleanKey(event.clipboardData.getData("text"));
           if (!pasted) return;
@@ -424,16 +387,16 @@ export function KeyRow({
           changeDraft(pasted);
           if (looksLikeKey(pasted) && !looksLikeOtherKey(row, pasted)) void save(pasted);
         }}
+        onEnter={() => void save(draft)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            void save(draft);
-          } else if (event.key === "Escape" && replacing && !compact) {
-            event.preventDefault();
-            event.stopPropagation();
-            cancelReplace();
-          }
+          if (event.key !== "Escape" || !replacing || compact) return;
+          event.preventDefault();
+          event.stopPropagation();
+          cancelReplace();
         }}
+        showLabel={t("keys.row.show")}
+        autoComplete="off"
+        className="min-w-[min(100%,10rem)] flex-1"
         disabled={busy === "saving"}
         placeholder={replacing ? t("keys.row.newKey") : target.placeholderKey ? t(target.placeholderKey) : target.placeholder}
         aria-label={label}
@@ -441,10 +404,10 @@ export function KeyRow({
         id={compact ? `${titleId}-field` : undefined}
       />
       {!compact && <span className="ms-auto flex shrink-0 items-center gap-2">
-        <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
+        <Button look="primary" data-key-save busy={isSaving} disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
           {t("common.save")}
-        </button>
-        {replacing && <button type="button" className="ui-button" onClick={cancelReplace}>{t("common.cancel")}</button>}
+        </Button>
+        {replacing && <Button onClick={cancelReplace}>{t("common.cancel")}</Button>}
       </span>}
     </div>
   );
@@ -453,8 +416,8 @@ export function KeyRow({
     <div className="flex flex-wrap items-center gap-2">
       <MaskedKey saved={saved} label={label} />
       <span className="ms-auto flex shrink-0 items-center gap-2">
-        <button ref={replaceRef} type="button" data-key-replace className="ui-button" disabled={busy !== null} onClick={startReplace}>{t("keys.row.replace")}</button>
-        {!pointer && <button type="button" data-key-remove className="ui-button" disabled={busy !== null} onClick={() => void remove()}>{t("keys.row.remove")}</button>}
+        <Button ref={replaceRef} data-key-replace disabled={busy !== null} onClick={startReplace}>{t("keys.row.replace")}</Button>
+        {!pointer && <Button busy={busy === "removing"} data-key-remove disabled={busy !== null} onClick={() => void remove()}>{t("keys.row.remove")}</Button>}
       </span>
     </div>
   );
@@ -503,10 +466,10 @@ export function KeyRow({
                 <TriangleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
                 <span>{t("keys.row.engineMissing", { engine: missingEngine.displayName })}</span>
               </p>
-              <button type="button" data-key-engine-check className="cursor-pointer self-start text-ink-secondary hover:text-ink hover:underline disabled:opacity-50" disabled={enginesChecking}
-                onClick={() => void installEngine()}>
-                {enginesChecking ? t("engineSetup.serverInstalling") : engineCheckError ? t("common.tryAgain") : t("engineSetup.serverInstall", { name: missingEngine.displayName })}
-              </button>
+              <Button size="row" busy={enginesChecking} busyLabel={t("engineSetup.serverInstalling")} data-key-engine-check
+                onClick={() => void installEngine()} className="self-start">
+                {engineCheckError ? t("common.tryAgain") : t("engineSetup.serverInstall", { name: missingEngine.displayName })}
+              </Button>
               {engineCheckError && <p role="alert" className="text-danger">{engineCheckError}</p>}
             </div>
           )}
@@ -516,9 +479,9 @@ export function KeyRow({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {fieldShown && !linkInHeading && getKey}
               {!fieldShown && saved.configured && target.test && (
-                <button type="button" data-key-check className="cursor-pointer text-ink-secondary hover:text-ink hover:underline disabled:opacity-50" disabled={busy !== null} onClick={() => void recheck()}>
+                <TextButton size="small" busy={isChecking} data-key-check disabled={busy !== null} onClick={() => void recheck()} className="-ms-1.5">
                   {t("common.checkAgain")}
-                </button>
+                </TextButton>
               )}
             </div>
           ) : null}
@@ -559,7 +522,7 @@ export function KeyRow({
       <span aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
       <span className="sr-only">{saved.last4 ? t("keys.row.endsIn", { label, last4: saved.last4 }) : t("keys.row.savedKey", { label })}</span>
     </span></>;
-    const stateLine = busy && !dialog ? <span className="inline-flex items-center gap-1"><Loader2 size={11} aria-hidden="true" className="animate-spin" />{status?.text}</span>
+    const stateLine = busy && !dialog ? <span className="inline-flex items-center gap-1"><Spinner size="note" />{status?.text}</span>
       : bad ? <><span className="inline-flex items-center gap-1 align-[-2px] text-danger"><CircleAlert size={12} aria-hidden="true" />{t("keys.row.didntWork")}</span>{masked}</>
         : saved.configured ? <>{status?.text ?? t("keys.connected")}{masked}{onlyHere && ` · ${t("keys.onlyHere")}`}</>
           : t(keyedInAllModels(row.id, state.instances ?? []) ? "keys.row.inAllModels" : "keys.row.notConnected");
@@ -570,10 +533,10 @@ export function KeyRow({
         hint={<span aria-live="polite">{purposeLine ?? stateLine}</span>} value={purposeLine ? stateLine : undefined}
         actions={<>
           {saved.configured && !pointer && (
-            <button type="button" data-key-remove className={rowButtonCls} disabled={busy !== null} onClick={() => void remove()} aria-label={`${t("keys.row.remove")}: ${name}`}>{t("keys.row.remove")}</button>
+            <Button size="row" busy={busy === "removing"} data-key-remove disabled={busy !== null} onClick={() => void remove()} aria-label={`${t("keys.row.remove")}: ${name}`}>{t("keys.row.remove")}</Button>
           )}
-          <button ref={replaceRef} type="button" {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })} className={rowButtonCls}
-            disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}><KeyActionLabel>{action}</KeyActionLabel></button>
+          <Button size="row" ref={replaceRef} {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })}
+            disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}><KeyActionLabel>{action}</KeyActionLabel></Button>
         </>}
       >
         {!pointer && <KeptVersions of="key" entry={entry.id} insideRow />}
@@ -595,9 +558,9 @@ export function KeyRow({
                   <span className="shrink-0">{t("keys.row.current")}</span>
                   <span className="min-w-0 truncate font-mono text-[12px]" aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
                   {target.test && (
-                    <button type="button" data-key-check className="ms-auto shrink-0 cursor-pointer text-ink-secondary transition-colors hover:text-ink disabled:opacity-50" disabled={busy !== null} onClick={() => void recheck()}>
-                      {isChecking ? t("common.checking") : t("common.checkAgain")}
-                    </button>
+                    <TextButton size="small" busy={isChecking} data-key-check disabled={busy !== null} onClick={() => void recheck()} className="-my-1 -me-1.5 ms-auto">
+                      {t("common.checkAgain")}
+                    </TextButton>
                   )}
                 </div>
               )}

@@ -64,7 +64,7 @@ it("keeps the message box's button fades under reduced motion", async () => {
   });
 }, 60_000);
 
-it.each(["table-action", "turn-now-toggle"])("leaves a focused %s the outline that high contrast mode draws", async (name) => {
-  const style = await computedInChrome("button", [name], "{ focused: String(element.matches(':focus-visible')), outline: style.outlineStyle }");
-  expect(style[name]).toEqual({ focused: "true", outline: "auto" });
+it("leaves a focused turn-now-toggle the outline that high contrast mode draws", async () => {
+  const style = await computedInChrome("button", ["turn-now-toggle"], "{ focused: String(element.matches(':focus-visible')), outline: style.outlineStyle }");
+  expect(style["turn-now-toggle"]).toEqual({ focused: "true", outline: "auto" });
 }, 60_000);

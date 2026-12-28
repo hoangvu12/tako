@@ -6,10 +6,11 @@ import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../../../packages/shared/bot-profile";
+import { TextField } from "@/components/atoms/TextField";
+import { TextArea } from "@/components/atoms/TextArea";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { showDefaultBot } from "@/components/organisms/sidebar/DefaultBotControls";
 import { Card, FormDialog, FormField, NavRow, SheetPane, SwitchRow } from "@/components/molecules/ListRows";
-import { textAreaCls, textFieldCls } from "@/components/molecules/GrokDialog";
 import { PermissionsSheet } from "@/components/organisms/permissions/PermissionsSheet";
 import { ToolsSheet } from "./ToolsSheet";
 
@@ -124,29 +125,27 @@ function ProfileDialog({ bot, focus, onSave, onClose }: {
       }}
     >
       <FormField label={t("botPanel.ui.botSettingsIdentityName")}>
-        <input data-autofocus={focus === "name" || undefined} aria-label={t("botPanel.ui.botSettingsIdentityName")} maxLength={BOT_PROFILE_LIMITS.name} value={name} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
+        <TextField data-autofocus={focus === "name" || undefined} aria-label={t("botPanel.ui.botSettingsIdentityName")} maxLength={BOT_PROFILE_LIMITS.name} value={name} onValueChange={setName} />
       </FormField>
       <FormField label={t("botPanel.ui.botSettingsIdentityTitle")}>
-        <input
+        <TextField
           data-autofocus={focus === "title" || undefined}
           aria-label={t("botPanel.ui.botSettingsIdentityTitle")}
           maxLength={BOT_PROFILE_LIMITS.title}
           placeholder={t("botPanel.ui.botSettingsIdentityTitlePlaceholder")}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          className={textFieldCls}
+          onValueChange={setTitle}
         />
       </FormField>
       <FormField label={t("botPanel.sheet.blurb")}>
-        <textarea
+        <TextArea
           data-autofocus={focus === "description" || undefined}
           aria-label={t("botPanel.ui.botSettingsIdentityBlurb")}
           rows={3}
           maxLength={BOT_PROFILE_LIMITS.description}
           placeholder={t("botPanel.sheet.blurbHint")}
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          className={textAreaCls}
+          onValueChange={setDescription}
         />
       </FormField>
     </FormDialog>

@@ -1,22 +1,17 @@
-// The first run's AI step, a connections screen: the grid of AIs (AiCards), where every AI already signed in on this
-// computer is connected the moment the step opens (marked as the person's own, on this computer's server only; nothing
-// new is sent anywhere), any other connects in place with one tap, and Continue goes on with what is connected, or on the
-// free model when nothing is. More providers or an API key opens every other provider.
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "@/icons";
+import { Button } from "@/components/atoms/Button";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { AiCards, useBringBackAi } from "./AiCards";
 import { ConnectAiDialog } from "./ConnectAi";
 import { aiTiles, autoConnects, freeModel } from "./funnel";
-import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
+import { FunnelLater, FunnelNext, StepFrame } from "./FunnelSteps";
 import { TourTako } from "./TourTakos";
 import type { WelcomeAiNow } from "./welcome-ai";
 
 
-/** Marks each AI found here as the person's own, once per step, then reads the list again: from then on it counts as
- * connected everywhere (the new-bot default, Tako's first chat), exactly as if its card had been tapped. */
 function useAutoConnect(instances: readonly InstanceInfo[], failed: readonly string[]) {
   const { refreshInstances } = useStore();
   const asked = useRef(new Set<string>());
@@ -45,10 +40,10 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
   return (
     <StepFrame art={<TourTako look="laptop" />} title={t("funnel.ai.connectTitle")} sub={sub} wide
       footer={<>
-        <button type="button" data-primary="" data-funnel-ai-continue="" autoFocus={goes} disabled={!goes}
-          onClick={onNext} className={PRIMARY}>{t("funnel.next")}</button>
+        <FunnelNext data-funnel-ai-continue="" autoFocus={goes} disabled={!goes}
+          onClick={onNext}>{t("funnel.next")}</FunnelNext>
         {!connected.length && free && <p data-funnel-free-line="" className="text-center text-[13px] leading-[18px] text-ink-tertiary">{t("funnel.ai.freeUntil")}</p>}
-        {!goes && <button type="button" data-funnel-later="" onClick={onNext} className={QUIET}>{t("funnel.ai.later")}</button>}
+        {!goes && <FunnelLater data-funnel-later="" onClick={onNext}>{t("funnel.ai.later")}</FunnelLater>}
       </>}>
       <AiCards tested={tested} onMore={() => setMore(true)} foundFirst
         onMissing={bringBackAi} />
@@ -56,7 +51,7 @@ export function AiStep({ tested, onNext }: { tested: WelcomeAiNow | null; onNext
       {tested?.state === "failed" && (
         <div role="alert" data-ai-silent="" className="mt-5 flex flex-col items-center gap-2 text-[13px] leading-5 text-ink">
           <p>{tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName })}</p>
-          <button type="button" onClick={tested.retry} className="ui-button ui-button-pill ui-button-sm"><RefreshCw size={12} aria-hidden="true" />{t("common.checkAgain")}</button>
+          <Button size="row" icon={<RefreshCw />} onClick={tested.retry}>{t("common.checkAgain")}</Button>
         </div>
       )}
       {more && <ConnectAiDialog tested={tested} directory onClose={() => setMore(false)} />}

@@ -28,7 +28,7 @@ export function Tabs<V extends string>({ value, onValueChange, children, classNa
 }
 
 export function TabList({ tabs, label, className }: {
-  tabs: readonly { value: string; label: ReactNode; disabled?: boolean }[];
+  tabs: readonly { value: string; label: ReactNode; count?: ReactNode; disabled?: boolean }[];
   label: string;
   className?: string;
 }) {
@@ -36,7 +36,7 @@ export function TabList({ tabs, label, className }: {
   const chosen = use(ChosenTab);
   if (!chosen) throw new Error("TabList belongs inside Tabs");
   const at = Math.max(0, tabs.findIndex((tab) => tab.value === chosen.value));
-  const phoneCanDraw = tabs.every((tab) => typeof tab.label === "string" && !tab.disabled);
+  const phoneCanDraw = tabs.every((tab) => typeof tab.label === "string" && tab.count === undefined && !tab.disabled);
   const drawnByPhone = useSystemSegments(room, { options: tabs, value: chosen.value, plain: phoneCanDraw, selected: at, label }, chosen.choose);
 
   if (drawnByPhone) {
@@ -61,9 +61,10 @@ export function TabList({ tabs, label, className }: {
           key={tab.value}
           value={tab.value}
           disabled={tab.disabled}
-          className="tako-press relative h-[26px] min-w-0 rounded-full px-2 text-label text-ink-secondary not-forced-colors:outline-none ready:hover:text-ink keyboard:text-ink aria-selected:text-ink off:text-ink-off touch:h-9 touch:px-3 touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']"
+          data-tab={tab.value}
+          className="tako-press relative h-[26px] min-w-0 rounded-full px-2 text-label text-ink-secondary not-forced-colors:outline-none ready:hover:text-ink keyboard:text-ink aria-selected:text-ink off:text-ink-off touch:h-9 touch:px-3 max-sm:text-lead touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']"
         >
-          <span className="block truncate">{tab.label}</span>
+          <span className="block truncate">{tab.label}{tab.count !== undefined && <span className="ms-1.5 tabular-nums text-ink-secondary">{tab.count}</span>}</span>
         </TabsTab>
       ))}
     </TabsList>

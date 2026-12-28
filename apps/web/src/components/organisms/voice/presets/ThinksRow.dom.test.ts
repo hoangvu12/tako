@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Thinks, ThinksOffer, ThinksPick } from "../../../../../../../packages/shared/voice-presets";
+import { letGoOfSlider, stepSliderTo } from "@/testing/slider";
 import { setLocale } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
@@ -91,11 +92,8 @@ const showAi = (name: string) => press(pickerOpen().querySelector(`[role="tab"][
 async function slideThinkingTo(level: string): Promise<void> {
   const slider = pickerOpen()!.querySelector<HTMLInputElement>('input[type="range"]')!;
   const names = ["Default", "Low", "Medium", "High"];
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, String(names.indexOf(level)));
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await act(async () => { slider.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { stepSliderTo(slider, names.indexOf(level)); });
+  await act(async () => { letGoOfSlider(slider); });
   await settle();
 }
 

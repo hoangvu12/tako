@@ -1,5 +1,6 @@
 import { plainPreviewText } from "@/lib/plain-preview";
 import { useMemo, useState } from "react";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -73,7 +74,7 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <button type="button" disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-[15px] font-semibold text-ink">{t("mobile.notifications.readAll")}</span></button> : undefined}>
+    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <Pressable disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-[15px] font-semibold text-ink">{t("mobile.notifications.readAll")}</span></Pressable> : undefined}>
       {error && <p role="alert" className="px-6 py-3 text-[15px] text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />
@@ -88,7 +89,7 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
                   const more = stack.entries.length - 1;
                   return (
                     <li key={stack.key}>
-                      <button type="button" onClick={() => openEntry(stack)} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left">
+                      <Pressable onClick={() => openEntry(stack)} aria-label={stack.unread ? t("mobile.notifications.unread", { title: entry.title }) : undefined} className="mobile-row flex min-h-[76px] w-full items-start gap-3 rounded-2xl px-4 py-3 text-left">
                         <span className="shrink-0 pt-0.5">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
@@ -99,7 +100,7 @@ export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps
                           <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{plainPreviewText(entry.body)}</span>
                           {more > 0 && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-ink/[0.06] px-2.5 text-[13px] font-semibold text-ink-secondary">{t("mobile.notifications.more", { count: more })}</span>}
                         </span>
-                      </button>
+                      </Pressable>
                     </li>
                   );
                 })}

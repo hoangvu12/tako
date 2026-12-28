@@ -9,7 +9,7 @@ import { plainDialogText } from "@/lib/system-dialog";
 import { sheetsUp, useChrome } from "@/mobile/chrome";
 import { closesOnBack, Sheet } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
-import { Icon, type IconName } from "@/components/atoms/icons/Icon";
+import { Icon } from "@/components/atoms/icons/Icon";
 import { useOff } from "@/components/atoms/off";
 import { OffReason, StaysOff } from "@/components/organisms/app-frame/OfflineDevice";
 import { useIsPresent, usePresence } from "motion/react";
@@ -24,21 +24,17 @@ const primaryTone = "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--c
 const secondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
 const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[color-mix(in_srgb,var(--color-danger)_88%,black)] in-data-[skin=grok]:bg-[#e72e3b] in-data-[skin=grok]:enabled:hover:bg-[#c82532] disabled:opacity-50";
-const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);
 export const mdDangerCls = cn(buttonBase, sizeMd, dangerTone);
-export const confirmCancelCls = cn(buttonBase, sizeMd, kitSecondaryTone);
-export const rowButtonCls = cn(buttonBase, sizeRow, secondaryTone);
-export const rowPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
+export const pillCls = cn(buttonBase, sizeRow, secondaryTone);
+export const pillPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
 
 export const rowTitleCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 export const rowHintCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
-export const footnoteCls = "m-0 pl-2 text-[12px] leading-4 tracking-[0.01em] text-ink/56";
 export const listCardCls = "flex flex-col rounded-[14px] bg-ink/[0.0275] p-1";
 export const textFieldCls = "block h-8 w-full min-w-0 rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
-export const textAreaCls = "block w-full resize-none rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] py-[7px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none [scrollbar-width:thin] placeholder:text-ink/40 disabled:opacity-50";
 export const fieldLabelCls = "px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
 export const formSheetCls = "relative flex max-h-[calc(100dvh-2*var(--dialog-edge,16px))] w-full flex-col overflow-hidden rounded-[14px] border border-transparent bg-app text-[13px] font-[425] leading-[18px] text-ink outline-none focus-visible:outline-none!";
@@ -273,30 +269,3 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
   );
 }
 
-export function RowIconButton({ icon, label, onClick, disabled, reveal = false, endsRow = false, ...rest }: {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  reveal?: boolean;
-  endsRow?: boolean;
-  "data-modal-action"?: string;
-}) {
-  return (
-    <button
-      type="button"
-      {...rest}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-ink/66 transition-[background-color,color,opacity] duration-[120ms] ease-[ease] enabled:hover:bg-ink/6 enabled:hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-default disabled:text-ink/24",
-        reveal && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100",
-        endsRow && "-me-[7px]",
-      )}
-    >
-      <Icon name={icon} size={14} />
-    </button>
-  );
-}

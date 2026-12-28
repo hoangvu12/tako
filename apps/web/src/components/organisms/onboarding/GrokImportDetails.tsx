@@ -5,6 +5,7 @@ import { scheduleLabel } from "@/lib/schedule-label";
 import { routineTime, type PendingTeamImport } from "@/lib/team-import";
 import type { GrokReview } from "../../../../../../packages/shared/grok-marketplace";
 import type { PackageDocument } from "../../../../../../packages/shared/package-format";
+import { TextButton } from "@/components/atoms/TextButton";
 
 const SECTION = "mt-4 rounded-xl border border-transparent px-4 py-3 text-[13px] text-ink-secondary";
 
@@ -20,9 +21,9 @@ export function GrokImportDetails({ pending, grok, retimed, onTime, onOpen }: {
     <>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px] text-ink-secondary">
         <span>{t("grokImport.madeBy", { name: grok.creator })}</span>
-        <button type="button" onClick={() => onOpen(grok.pageUrl)} className="flex items-center gap-1 text-accent hover:underline">
-          {t("grokImport.marketplacePage")}<ExternalLink size={12} />
-        </button>
+        <TextButton look="accent" onClick={() => onOpen(grok.pageUrl)}>
+          <span className="flex items-center gap-1">{t("grokImport.marketplacePage")}<ExternalLink size={12} /></span>
+        </TextButton>
       </div>
       <div className={SECTION}>
         <div className="flex items-center gap-1.5 font-medium text-ink"><NotebookPen size={13} />{t("grokImport.memories", { profile: grok.memories.profile, log: grok.memories.log })}</div>

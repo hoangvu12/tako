@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CircleCheck } from "../../icons";
+import { Button } from "@/components/atoms/Button";
 import { say, takeToastBack } from "@/components/molecules/Toasts";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -126,9 +127,9 @@ function PushCard({ mark, title, body, label, onPress }: { mark: Record<`data-${
       <div className="min-w-0 flex-1">
         <p className="text-[16px] font-medium leading-[22px] text-ink">{t(title)}</p>
         <p aria-live="polite" className="text-[14px] leading-5 text-ink-secondary">{t(body)}</p>
-        <button type="button" disabled={busy} onClick={() => { void press(); }} className="mobile-press mt-2.5 rounded-full bg-ink px-3.5 py-1.5 text-[15px] font-semibold text-app disabled:opacity-60">
+        <Button size="row" look="primary" busy={busy} onClick={() => { void press(); }} className="mt-2.5">
           {t(label)}
-        </button>
+        </Button>
       </div>
     </div>
   );

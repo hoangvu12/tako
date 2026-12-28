@@ -1,4 +1,3 @@
-// No playback during a Live call: the call's microphone would pick the note up.
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { attachmentAudioUrl } from "@/lib/composer-attachments";
@@ -6,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { useCall } from "@/lib/call/link";
 import { speaker } from "@/lib/tts";
 import { cn } from "@/lib/cn";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
 
 export interface VoiceNoteAttachment {
@@ -75,9 +75,8 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
   const toggle = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    // The element's paused state, not the flag: play events are queued, so a second click before onPlay must still
-    // pause.
-    if (!audio.paused) {
+    const soundsAlreadyBeforeItsPlayEvent = !audio.paused;
+    if (soundsAlreadyBeforeItsPlayEvent) {
       audio.pause();
       return;
     }
@@ -85,9 +84,8 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
     releaseRef.current?.();
     const release = speaker.claimExternalVoice(() => audio.pause());
     releaseRef.current = release;
-    // A refused play() never fires pause, so the claim comes back here, if this attempt's claim is still the active
-    // one.
-    void audio.play().catch(() => giveBackVoice(release));
+    const refusedWithoutAPauseEvent = () => giveBackVoice(release);
+    void audio.play().catch(refusedWithoutAPauseEvent);
   };
 
   const seek = (next: number) => {
@@ -122,8 +120,8 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
           onPause={(event) => {
-            // A queued pause can land after playback already resumed.
-            if (!event.currentTarget.paused) return;
+            const hasResumedSince = !event.currentTarget.paused;
+            if (hasResumedSince) return;
             setPlaying(false);
             giveBackVoice();
           }}
@@ -133,20 +131,19 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
           }}
         />
         <div className="flex h-8 shrink-0 items-center rounded-full bg-ink/[0.08] shadow-none">
-          <button
-            type="button"
+          <Pressable
             onClick={toggle}
             disabled={onLiveCall && !playing}
             aria-label={playLabel}
             className="ms-1.5 me-1 flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:text-ink disabled:opacity-40"
           >
             <Icon name={playing ? "pause" : "play"} variant="filled" size={14} />
-          </button>
+          </Pressable>
           <span aria-hidden="true" className="h-8 w-[0.5px] bg-ink/[0.06]" />
-          <button type="button" onClick={cycleSpeed} aria-label={t("chat.voiceNote.speed", { speed: String(speed) })}
+          <Pressable onClick={cycleSpeed} aria-label={t("chat.voiceNote.speed", { speed: String(speed) })}
             className="h-8 w-[34px] pe-0.5 text-[14px] font-medium leading-5 text-ink-secondary transition-colors hover:text-ink">
             {speed}×
-          </button>
+          </Pressable>
         </div>
         <div className="relative flex h-8 min-w-0 flex-1 items-center">
           <Waveform bars={bars} progress={progress} />
@@ -166,8 +163,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
           {clock(playing || time > 0 ? time : duration ?? 0)}
         </span>
         {transcript ? (
-          <button
-            type="button"
+          <Pressable
             onClick={() => setTranscriptOpen((open) => !open)}
             data-test-voice-note-transcript=""
             aria-expanded={transcriptOpen}
@@ -175,7 +171,7 @@ export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachmen
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink/[0.66] transition-colors hover:bg-ink/[0.06] hover:text-ink"
           >
             <Icon name="chevrons-up-down" size={14} />
-          </button>
+          </Pressable>
         ) : <span aria-hidden="true" className="w-1" />}
       </div>
       {transcript && transcriptOpen && (

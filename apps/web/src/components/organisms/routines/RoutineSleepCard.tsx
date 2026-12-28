@@ -1,6 +1,7 @@
 import { AlarmClock } from "@/icons";
 import { t } from "@/lib/i18n";
 import { sleepDevice, type RoutineSleep } from "@/lib/routine-sleep";
+import { Button } from "@/components/atoms/Button";
 import { NoticeCard } from "@/components/molecules/NoticeCard";
 
 export const sleepDeviceWord = () => t(`vpsLink.device.${sleepDevice(typeof window === "undefined" ? undefined : window.takoDesktop?.platform)}`);
@@ -13,7 +14,7 @@ export function RoutineSleepCard({ sleep, onKeepAwake, onDismiss }: { sleep: Rou
       {sleep.reason === "missed" ? t("routines.sleep.bodyMissed", { count: sleep.count }) : t("routines.sleep.bodySlept")}
     </p>
     <div className="mt-3 flex flex-col items-stretch gap-2">
-      <button type="button" data-routine-sleep-awake="" className="ui-button min-h-9 px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={onKeepAwake}>{t("routines.sleep.awake", { device })}</button>
+      <Button data-routine-sleep-awake="" onClick={onKeepAwake}>{t("routines.sleep.awake", { device })}</Button>
     </div>
   </NoticeCard>;
 }

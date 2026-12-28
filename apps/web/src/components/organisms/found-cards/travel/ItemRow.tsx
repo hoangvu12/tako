@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Box } from "@/components/organisms/found-cards/frame/Shell";
 import { ITEM_ROW } from "./rows";
 
 export function ItemRow({ onOpen, photo, title, price, line, status }: { onOpen: () => void; photo: ReactNode; title: string; price?: ReactNode; line?: string; status?: string }) {
   return (
     <Box>
-      <button type="button" onClick={onOpen} style={{ height: ITEM_ROW.height }}
-        className="flex w-full min-w-0 cursor-pointer items-center gap-4 pe-4 text-start outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] focus-visible:bg-ink/[0.08]">
+      <Pressable onClick={onOpen} style={{ height: ITEM_ROW.height }}
+        className="flex w-full min-w-0 items-center gap-4 pe-4 text-start transition-colors duration-[120ms] hover:bg-fill">
         {photo}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span dir="auto" title={title} className="truncate text-[14px] font-medium leading-5">{title}</span>
@@ -16,7 +17,7 @@ export function ItemRow({ onOpen, photo, title, price, line, status }: { onOpen:
           {status && <span dir="auto" className="truncate text-[13px] leading-[18px] text-ink-tertiary">{status}</span>}
         </span>
         <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-      </button>
+      </Pressable>
     </Box>
   );
 }

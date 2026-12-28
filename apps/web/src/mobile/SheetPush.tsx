@@ -48,7 +48,7 @@ function slidePushLayers(
     if (over) return;
     over = true;
     for (const run of runs) {
-      try { run.commitStyles(); } catch { /* element already unmounted */ }
+      try { run.commitStyles(); } catch {}
       run.cancel();
     }
     x.set(at);
@@ -92,11 +92,9 @@ export interface SheetPushProps {
   pageId?: string;
   bodyClassName?: string;
   flush?: boolean;
-  /** Children draw their own bar and scroller (e.g. StackPage or ConnectAppsWindow). */
   bare?: boolean;
   actions?: SheetAction[];
   webBarActions?: ReactNode;
-  /** Prominent trailing text button in the native iOS bar (e.g. Save / Done). */
   primaryAction?: { label: string; role?: "done" | "confirm"; disabled?: boolean; onPress: () => void };
   swipeBack?: boolean;
   onBack?: () => void;
@@ -559,7 +557,7 @@ function WebSheetPush({
               )}
               {!systemBar && (
                 <div className="flex min-h-[52px] shrink-0 items-center gap-3 px-4 pb-2 pt-[max(var(--m-safe-top),16px)]">
-                  <RoundButton label={t("mobile.sheet.back")} onClick={handleBack} size={44}><BackGlyph /></RoundButton>
+                  <RoundButton label={t("mobile.sheet.back")} onClick={handleBack}><BackGlyph /></RoundButton>
                   {title && <div className="min-w-0 flex-1 truncate text-[17px] font-semibold text-ink">{title}</div>}
                   {webBarActions}
                 </div>

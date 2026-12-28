@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
+import { Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
 import { IntroChips, withVoiceChipShown } from "../../apps/web/src/components/organisms/onboarding/HelperSetup";
 import { SettingsModal } from "../../apps/web/src/components/organisms/settings/SettingsModal";
@@ -87,5 +88,5 @@ function PieceAlone() {
 }
 
 createRoot(document.getElementById("root")!).render(inTheWholeApp
-  ? <App><OpenThePlace /></App>
+  ? <App><OpenThePlace /><Toasts /></App>
   : <StoreProvider><DesktopCapabilitiesProvider><PieceAlone /></DesktopCapabilitiesProvider></StoreProvider>);

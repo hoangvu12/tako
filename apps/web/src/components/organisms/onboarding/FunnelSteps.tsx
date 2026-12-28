@@ -3,26 +3,34 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { ChevronLeft } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { Button, type ButtonProps } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { MAC_TRAFFIC_LIGHT_CLEAR_X, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { TourTeam } from "./TourTakos";
 
 export const PRIMARY = "ui-button ui-button-pill ui-button-lg ui-button-primary w-[288px] max-w-full font-normal tracking-[0.14px]";
-export const SECONDARY = "ui-button ui-button-pill ui-button-lg w-[288px] max-w-full font-normal tracking-[0.14px]";
 export const QUIET = "min-h-11 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-export const TILE = "rounded-2xl bg-ink/[0.035] transition-[background-color,transform] duration-150 ease-[ease] hover:bg-ink/[0.06] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:active:scale-100";
+
+type FooterButton = Pick<ButtonProps, "autoFocus" | "disabled" | "onClick"> & { children: string; [data: `data-${string}`]: string };
+
+export function FunnelNext(button: FooterButton) {
+  return <Button {...button} look="primary" size="card" data-primary="" className="w-[288px]" />;
+}
+
+export function FunnelLater(button: FooterButton) {
+  return <Button {...button} look="quiet" />;
+}
 
 export function FunnelBar({ at, count, onBack }: { at: number; count: number; onBack: (() => void) | null }) {
-  // on macOS Back starts clear of the traffic lights, which sit over the window's top left corner (the rail beside the
-  // page, when there is one, already holds them)
   const lights = useDesktopCapabilities().capabilities.windowChrome === "mac-inset";
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center justify-center px-4">
       {onBack && (
-        <button type="button" data-funnel-back={lights ? "clear-of-traffic-lights" : ""} onClick={onBack}
-          style={lights ? { left: `max(16px, calc(${MAC_TRAFFIC_LIGHT_CLEAR_X}px - var(--rail-beside, 0px)))` } : undefined}
-          className="pointer-events-auto absolute start-4 inline-flex min-h-11 items-center gap-0.5 rounded-full py-1 pe-3 ps-1.5 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+        <div style={lights ? { left: `max(16px, calc(${MAC_TRAFFIC_LIGHT_CLEAR_X}px - var(--rail-beside, 0px)))` } : undefined} className="pointer-events-auto absolute start-4">
+          <Pressable data-funnel-back={lights ? "clear-of-traffic-lights" : ""} onClick={onBack} className="inline-flex min-h-11 items-center gap-0.5 rounded-full py-1 pe-3 ps-1.5 text-label text-ink-secondary hover:bg-fill hover:text-ink">
           <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" className="rtl:-scale-x-100" />{t("funnel.back")}
-        </button>
+          </Pressable>
+        </div>
       )}
       <div role="progressbar" aria-label={t("funnel.progress")} aria-valuemin={1} aria-valuemax={count} aria-valuenow={at + 1}
         aria-valuetext={t("funnel.progressAt", { at: String(at + 1), count: String(count) })} data-funnel-progress={`${at + 1}/${count}`}
@@ -97,7 +105,7 @@ export function WelcomeStep({ onStart }: { onStart: () => void }) {
         art={<TourTeam />}
         title={t("funnel.welcome.title")}
         sub={t("funnel.welcome.sub")}
-        footer={<button type="button" data-primary="" autoFocus onClick={onStart} className={PRIMARY}>{t("funnel.welcome.start")}</button>}
+        footer={<FunnelNext autoFocus onClick={onStart}>{t("funnel.welcome.start")}</FunnelNext>}
       />
     </div>
   );

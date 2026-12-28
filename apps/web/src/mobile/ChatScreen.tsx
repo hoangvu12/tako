@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Monitor } from "../icons";
 import { useStore, type Bot } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { ChatView } from "@/components/organisms/chat/ChatView";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
@@ -71,8 +72,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
         <div ref={pillAnchor} className="relative flex min-w-0 justify-center">
           {crumb ? (
             <div data-glass="title" data-phone-crumb-pill="" className="m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center rounded-full text-ink">
-              <button
-                type="button"
+              <Pressable
                 onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onProfile(); } }}
                 onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onProfile(); }}
                 aria-label={t("mobile.chat.openProfile", { name })}
@@ -80,7 +80,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
               >
                 <span data-glass-avatar="" className="flex shrink-0"><BotAvatar bot={bot} size={24} state="idle" animated={false} /></span>
                 <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
-              </button>
+              </Pressable>
               <ChevronRight size={10} aria-hidden="true" className="ml-1 shrink-0 text-ink/[0.56]" />
               <button
                 ref={crumbButton}
@@ -96,8 +96,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
               </button>
             </div>
           ) : (
-          <button
-            type="button"
+          <Pressable
             onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onProfile(); } }}
             onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onProfile(); }}
             data-glass="title"
@@ -108,7 +107,7 @@ export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, spl
               <BotAvatar bot={bot} size={24} state="idle" animated={false} />
             </span>
             <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{name}</span>
-          </button>
+          </Pressable>
           )}
           {crumb && <ConversationSwitcher bot={bot} open={switching} onClose={closeSwitcher} anchor={pillAnchor} />}
           <ConnectionPill notice={linkNotice} trying={link.trying} onRetry={link.retry} testId="mobile-chat-cloud-status" className="absolute top-[calc(100%+8px)] h-8 px-3" />

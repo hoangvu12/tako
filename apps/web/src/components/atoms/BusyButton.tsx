@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { announce } from "@ui-sdk/core";
 import { Button as ButtonPart, type ButtonProps as ButtonPartProps } from "@ui-sdk/react/button";
 import { t } from "@/lib/i18n";
@@ -14,6 +14,7 @@ export interface BusyButtonProps extends Omit<ButtonPartProps, NotForCallers> {
 }
 
 export function BusyButton({ busy = false, busyLabel = t("loading.status"), disabled, children, ...button }: BusyButtonProps & {
+  style?: CSSProperties;
   children: (busy: boolean) => ReactNode;
 }) {
   useEffect(() => {

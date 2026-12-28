@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { BotPanel } from "./PanelShell";
+import { IconButton } from "@/components/atoms/IconButton";
 import { BOT_PANEL_ID, SIDE_PANEL_CLS } from "@/components/organisms/right-side/side-panel";
 import { COMPOSER_FIELD, emptyComposerField, escapeIsUnclaimed, underPanel } from "@/lib/composer-focus";
 import { phoneApp } from "@/lib/store-app";
@@ -11,7 +12,6 @@ import { t } from "@/lib/i18n";
 import { OwnerRecordNotice } from "@/components/organisms/computers/FromOwner";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { roundButtonCls } from "@/components/molecules/rows";
 
 let focusHandoff: HTMLElement | null = null;
 
@@ -83,9 +83,9 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
         onClose={close}
       /> : <div className="flex min-h-0 flex-1 flex-col">
         {phoneApp() && <div className="flex h-[60px] shrink-0 items-center justify-end p-3">
-          <button type="button" onClick={close} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
+          <IconButton look="floating" size="card" onClick={close} label={t("botPanel.closePanel")}>
             <Icon name="close" size={16} />
-          </button>
+          </IconButton>
         </div>}
         <OwnerRecordNotice record={record} of={bot} />
       </div>}

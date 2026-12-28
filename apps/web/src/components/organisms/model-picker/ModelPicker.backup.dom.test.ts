@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-// The model picker after a provider's failure moved one reply to the backup: the person's chosen model stays current.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { letGoOfSlider, stepSliderTo } from "@/testing/slider";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { currentTaskBot } from "@/state/store";
 
@@ -43,7 +43,6 @@ const sol: InstanceInfo = {
 const own = { instanceId: "dagon", model: "deepseek-v4.1-flash-abliterated" };
 const backupModel = { instanceId: "gateway", model: "gpt-6.2-sol" };
 
-/** smm's own model is DeepSeek; its provider refused the last reply (HTTP 451), so GPT-6.2 Sol answered that one. */
 const smm = (): Bot => ({
   id: "smm", threadId: "thread-smm", name: "smm", title: "", description: "", notifications: true,
   color: "green", unread: false, messages: [], modelSelection: own,
@@ -113,11 +112,8 @@ it("saves a level moved while the backup answers for that chat only, and leaves 
   fixture.bots = [{ ...smm(), tasks: [{ ...smm().tasks![0]!, followsBotModel: true, backup: { from: own, until: Date.now() + 40 * 60_000 } }] }];
   await open(currentTaskBot(fixture.bots[0]!));
   const slider = menu().querySelector<HTMLInputElement>('[data-picker-thinking] input[type="range"]')!;
-  flushSync(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(slider, "3");
-    slider.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  flushSync(() => slider.dispatchEvent(new Event("change", { bubbles: true })));
+  stepSliderTo(slider, 3);
+  letGoOfSlider(slider);
   const saved = fixture.dispatch.mock.calls.at(-1)?.[0];
   expect(saved).toMatchObject({ type: "setModel", botId: "smm", threadId: "thread-smm", selection: { ...backupModel, effort: "high" } });
   expect(saved.updateBotDefault).toBeUndefined();

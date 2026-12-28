@@ -10,6 +10,9 @@ import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortc
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import { restoreBot } from "@/state/server-data/archived-bots";
 import { useMessageSearch } from "@/state/server-data/message-search";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { BareField } from "@/components/atoms/BareField";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { t } from "@/lib/i18n";
 import { openCreateBot } from "@/components/organisms/sidebar/CreateBotDialog";
@@ -217,23 +220,16 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   };
 
   const row = (key: string, index: number, entry: PaletteEntry, leading: ReactNode, name: ReactNode, detail: ReactNode, kind: string, trailing?: ReactNode) => (
-    <button
+    <Pressable
       key={key}
       id={optionId(index)}
-      type="button"
       role="option"
       tabIndex={-1}
       aria-selected={index === selected}
       ref={index === selected ? selectedRef : undefined}
       onClick={() => void activate(entry)}
-      // mousemove, not mouseenter: rows shifting under a resting pointer must not steal the keyboard selection.
       onMouseMove={() => setCursor(index)}
-      className={cn(
-        "m-0 flex h-[49px] w-full shrink-0 cursor-pointer appearance-none items-center gap-2.5 rounded-[10px] border-0 py-1.5 pl-2 pr-2.5 text-left text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none",
-        index === selected ? "bg-ink/8" : "bg-transparent",
-      )}
-      data-palette-row={key}
-    >
+      data-palette-row={key} className={cn("m-0 flex h-[49px] w-full shrink-0 items-center gap-2.5 rounded-square py-1.5 pl-2 pr-2.5 text-left text-label text-ink", index === selected && "bg-ink/8")}>
       <span className="flex size-6 shrink-0 items-center justify-center">{leading}</span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-px tracking-[-0.08px]">
         <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{name}</span></span>
@@ -241,7 +237,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       </span>
       {trailing}
       <span className="sr-only">{kind}</span>
-    </button>
+    </Pressable>
   );
   const tile = (icon: IconName) => (
     <span className="flex size-6 items-center justify-center overflow-hidden rounded-[8px] bg-ink/6 text-ink-secondary"><Icon name={icon} size={12} /></span>
@@ -249,7 +245,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const unavailable = whyFailed ? <>
     <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{t("search.unavailable")}</span>
-    <button type="button" className="ui-button" onClick={() => void askAgain()}>{t("common.tryAgain")}</button>
+    <Button size="row" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button>
   </> : null;
 
   return (
@@ -258,7 +254,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
       <div
         data-raw-dialog=""
-        // its list scrolls inside it; the masked list's paint reach is not cut-off content
         data-gallery-allow-clip=""
         role="dialog"
         aria-modal="true"
@@ -268,7 +263,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       >
         <div className="flex shrink-0 items-center gap-2.5 border-b-[0.5px] border-transparent py-3.5 pl-4 pr-2.5">
           <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink/52"><Icon name="search" size={16} /></span>
-          <input
+          <BareField
             ref={inputRef}
             autoFocus
             role="combobox"
@@ -277,10 +272,10 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             aria-controls={listId}
             aria-activedescendant={entries.length ? optionId(selected) : undefined}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={setQuery}
             aria-label={t("sidebar.search")}
             placeholder={t("sidebar.search")}
-            className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[14px] leading-[22px] tracking-[-0.15px] text-ink outline-none placeholder:text-ink/56"
+            className="flex-1 text-body"
           />
         </div>
         {entries.length > 0 && unavailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 px-4 pt-2">{unavailable}</div>}

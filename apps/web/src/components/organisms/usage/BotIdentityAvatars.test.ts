@@ -17,7 +17,6 @@ vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
   return { ...actual, useStore: () => ({ state: { ...actual.initialState, bots: avatarBots }, dispatch: vi.fn() }) };
 });
-// Replaced whole rather than spread over: its context default reads window.takoDesktop at import time, and there is no DOM.
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false } } }),
   useCaptionChrome: () => ({}),
@@ -26,7 +25,6 @@ vi.mock("react-dom", async (original) => ({ ...await original<object>(), createP
 import { RunRow } from "./UsageSection";
 const render = (component: Parameters<typeof renderToStaticMarkup>[0]) => {
   vi.stubGlobal("window", { takoDesktop: undefined });
-  vi.stubGlobal("document", { body: {} });
   return renderToStaticMarkup(component);
 };
 afterEach(() => vi.unstubAllGlobals());

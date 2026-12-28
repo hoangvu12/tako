@@ -27,3 +27,13 @@ it("pressing Connect with no code says what is missing and sends nothing", async
   expect(host.textContent).toContain(PAIRING_CODE_NEEDED);
   expect(pair).not.toHaveBeenCalled();
 });
+
+it("a browser keeps the code a link carried in the form, and pairs only once the person presses Connect", async () => {
+  pair.mockResolvedValue({ ok: false, error: "That pairing code has expired." });
+  await act(async () => { root.render(createElement(PairPage, { initialCode: "ABCD-EFGH-JK23" })); });
+  expect(host.querySelector<HTMLInputElement>("#pair-code")!.value).toBe("ABCD-EFGH-JK23");
+  expect(pair).not.toHaveBeenCalled();
+  await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === "Connect")!.click(); });
+  expect(pair).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "ABCD-EFGH-JK23" }));
+  expect(host.querySelector('[role="alert"]')!.textContent).toBe("That pairing code has expired.");
+});

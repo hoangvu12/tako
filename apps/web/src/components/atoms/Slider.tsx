@@ -22,7 +22,11 @@ export function Slider({ value, onValueChange, onRelease, min = 0, max = 100, st
   return (
     <SliderPart
       value={value}
-      onValueChange={(next) => onValueChange(next)}
+      onValueChange={(next, { reason }) => {
+        onValueChange(next);
+        const isAScreenReadersStep = reason === "accessibility-adjust";
+        if (isAScreenReadersStep) onRelease?.(next);
+      }}
       onValueCommit={(next) => onRelease?.(next)}
       min={min}
       max={max}

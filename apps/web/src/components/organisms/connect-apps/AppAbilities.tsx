@@ -4,9 +4,11 @@ import { useAppActions } from "@/state/server-data/app-catalog";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { AppEffect } from "../../../../../../packages/shared/connected-apps";
-import { Pill } from "./AppRow";
+import { SearchField } from "@/components/molecules/SearchField";
 import { ActionRow } from "./detail-kit";
 import { Fold, formatCount, Group } from "./window-parts";
+import { Button } from "@/components/atoms/Button";
+import { TextButton } from "@/components/atoms/TextButton";
 
 export const EFFECT_ORDER: readonly AppEffect[] = ["read", "write", "delete"];
 export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
@@ -23,7 +25,7 @@ export function AppAbilities({ app, name, count }: { app: string; name: string; 
   if (!actions && failed) {
     return (
       <Group tight>
-        <ActionRow name={<span role="alert">{t("connectApps.canDo.failed", { name })}</span>}><Pill label={t("connectApps.retry")} onClick={() => void askAgain()} /></ActionRow>
+        <ActionRow name={<span role="alert">{t("connectApps.canDo.failed", { name })}</span>}><Button size="row" onClick={() => void askAgain()}>{t("connectApps.retry")}</Button></ActionRow>
       </Group>
     );
   }
@@ -39,11 +41,10 @@ export function AppAbilities({ app, name, count }: { app: string; name: string; 
     return { effect, shown };
   }).filter((group) => group.shown.length > 0);
   const hidden = matches.length - groups.reduce((sum, group) => sum + group.shown.length, 0);
-  const searchLabel = t("connectApps.botsCanDo.search", { name });
   return (
     <Fold label={label} value={formatCount(actions.length)} data-app-abilities="">
       <div className="ca-abilities">
-        {actions.length > SHOWN && <input type="search" className="ca-input" value={query} placeholder={searchLabel} aria-label={searchLabel} onChange={(event) => setQuery(event.target.value)} />}
+        {actions.length > SHOWN && <SearchField label={t("connectApps.botsCanDo.search", { name })} value={query} onChange={setQuery} />}
         {groups.map(({ effect, shown }) => (
           <div key={effect} role="group" aria-label={t(EFFECT_LABEL[effect])} data-ability-group={effect}>
             <p aria-hidden="true">{t(EFFECT_LABEL[effect])}</p>
@@ -51,7 +52,7 @@ export function AppAbilities({ app, name, count }: { app: string; name: string; 
           </div>
         ))}
         <p role="status">{needle && !matches.length ? t("connectApps.noResults", { query: query.trim() }) : null}</p>
-        {hidden > 0 && <button type="button" className="ca-link" onClick={() => setWhole(true)}>{t("connectApps.canDo.showMore", { count: hidden })}</button>}
+        {hidden > 0 && <div><TextButton onClick={() => setWhole(true)} className="-ms-1.5">{t("connectApps.canDo.showMore", { count: hidden })}</TextButton></div>}
       </div>
     </Fold>
   );

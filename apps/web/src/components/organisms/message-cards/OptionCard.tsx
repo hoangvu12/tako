@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { X } from "@/icons";
 import { useStore, visibleMessages, type Message } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { isPersistentQuestionCard, parseChoices } from "../../../../../../packages/shared/ask-question";
-import { ASK_QUIET_BUTTON, AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
+import { AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ExpandableText } from "@/components/molecules/ExpandableText";
 
 const MAX_CHOICES = 6;
@@ -65,9 +65,9 @@ export function OptionCard({
         ariaLabel={card.title}
         tone={picked === undefined ? "closed" : "done"}
         action={dismiss && (
-          <button type="button" onClick={dismiss} aria-label={t("onboarding.card.dismiss")} title={t("onboarding.card.dismiss")} className={cn(ASK_QUIET_BUTTON, "w-7 px-0")}>
+          <IconButton size="tight" onClick={dismiss} label={t("onboarding.card.dismiss")} className="-my-1">
             <X size={14} />
-          </button>
+          </IconButton>
         )}
       >
         {closed ? t("question.status.closed") : picked ? settledAnswer(picked, options) : <span>{card.title} · {t("question.status.answered")}</span>}

@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { shortModelLabel } from "@/lib/model-friendly";
 import { modelName, providerName } from "@/lib/simple-model-menu";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ModelChooser, type ModelChooserProps } from "@/components/organisms/model-picker/ModelChooser";
 import { effortLabel, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
@@ -68,7 +69,6 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
   );
 }
 
-const MOVE_BUTTON = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/[0.56] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-0";
 
 export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Backup[]) => void }) {
   const { state } = useStore();
@@ -124,14 +124,12 @@ export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Ba
                   </BackupChooser>
                   {chain.length > 1 && (
                     <span className="flex shrink-0 items-center">
-                      <button type="button" data-panel-action="backup-up" disabled={index === 0} aria-label={t("botPanel.backups.moveUp", { model: name })}
-                        title={t("botPanel.backups.moveUp", { model: name })} onClick={() => move(index, -1)} className={MOVE_BUTTON}>
+                      <IconButton size="tight" data-panel-action="backup-up" disabled={index === 0} label={t("botPanel.backups.moveUp", { model: name })} onClick={() => move(index, -1)}>
                         <ChevronUp size={14} aria-hidden="true" />
-                      </button>
-                      <button type="button" data-panel-action="backup-down" disabled={index === chain.length - 1} aria-label={t("botPanel.backups.moveDown", { model: name })}
-                        title={t("botPanel.backups.moveDown", { model: name })} onClick={() => move(index, 1)} className={MOVE_BUTTON}>
+                      </IconButton>
+                      <IconButton size="tight" data-panel-action="backup-down" disabled={index === chain.length - 1} label={t("botPanel.backups.moveDown", { model: name })} onClick={() => move(index, 1)}>
                         <ChevronDown size={14} aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     </span>
                   )}
                   <TrashButton

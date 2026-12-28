@@ -6,13 +6,20 @@ import { isGrokAddress, type GrokMarketplaceErrorCode } from "../../../../../../
 import type { LocaleKey } from "@/locales";
 import { addProjectTeam, loadGithubTemplate, loadGrokTemplate, useMatchingCommunityBots, useScoutedFolder } from "@/state/server-data/team-library";
 import { ApiError, useStore } from "@/state/store";
-import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Loader2, Search, UploadCloud, X } from "@/icons";
+import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Search, UploadCloud, X } from "@/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "@/styles/settings.css";
 
 import { TEAM_GLYPHS, TeamImportDetails } from "./TeamImportDetails";
 import { GrokImportDetails } from "./GrokImportDetails";
+import { TabList, Tabs } from "@/components/atoms/Tabs";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { BareField } from "@/components/atoms/BareField";
+import { TextField } from "@/components/atoms/TextField";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { ReadyBotGallery } from "@/components/organisms/sidebar/ReadyBotGallery";
 import { MAX_TEAM_FILE_BYTES } from "../../../../../../packages/shared/package-format";
 import { takeImportName } from "../../../../../../packages/shared/import-name";
@@ -225,6 +232,12 @@ export function TeamLibraryPanel({
     runScout(chosen);
   };
 
+  const togglePicked = (slug: string) => setPickedDirectory((before) => {
+    const next = new Set(before);
+    if (!next.delete(slug)) next.add(slug);
+    return next;
+  });
+
   const createProject = async () => {
     if (!scouted || scoutedFolder === null || creating) return;
     setCreating(true);
@@ -265,11 +278,8 @@ export function TeamLibraryPanel({
 
 
   return createPortal(
-    // Dim only: a full-window backdrop blur is redrawn every frame without a GPU and keeps the page laggy while it is open.
     <div
       className="ui-dialog-scrim templates-scrim fixed inset-0 z-50 flex items-center justify-center"
-      // the top clears the macOS traffic lights and the Windows caption buttons, as every pop-up's does; opened from
-      // Connect apps it is that window's next page, so it keeps that window's place
       style={{ paddingTop: handoff ? 0 : glassPopupTopInset() }}
       data-leaving={leaving ? "" : undefined}
       data-handoff={handoff ? "" : undefined}
@@ -290,32 +300,27 @@ export function TeamLibraryPanel({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {handoff && !pending && (
-                <button
-                  type="button"
+                <IconButton label={t("connectApps.title")}
                   onClick={() => {
                     markConnectAppsReturn();
                     onClose();
                     openConnectApps();
                   }}
                   disabled={importing}
-                  className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50"
-                  aria-label={t("connectApps.title")}
                 >
                   <ArrowLeft size={18} />
-                </button>
+                </IconButton>
               )}
               {pending && (
-                <button
+                <IconButton label={t("templates.back")}
                   onClick={() => {
                     setPending(null);
                     setError("");
                   }}
                   disabled={importing}
-                  className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-50"
-                  aria-label={t("templates.back")}
                 >
                   <ArrowLeft size={18} />
-                </button>
+                </IconButton>
               )}
               <h2 id="team-library-title" className="settings-pane-title truncate">
                 {pending ? pending.name : t("templates.title")}
@@ -364,50 +369,23 @@ export function TeamLibraryPanel({
                   ? ""
                   : t("teamImport.newSection", { name: pending.teamName ?? pending.name })}
               </div>
-              <button
+              <Button look="primary" busy={importing} busyLabel={t("templates.importing")}
                 onClick={() => void importTeam()}
-                disabled={importing}
-                className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 disabled:opacity-60"
               >
-                {importing && <Loader2 size={15} className="animate-spin" />}
-                {importing
-                  ? t("templates.importing")
-                  : pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
-              </button>
+                {pending.library ? t("teamImport.addPresets") : t("templates.addTeam")}
+              </Button>
             </footer>
           </>
         ) : (
           <>
             <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex w-fit gap-0.5" role="tablist" aria-label={t("templates.source") }>
-                {TABS.map(([id, label]) => (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => {
-                      setTab(id);
-                      setError("");
-                    }}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === id ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                    )}
-                  >
-                    {t(label)}
-                  </button>
-                ))}
-              </div>
+              <Tabs value={tab} onValueChange={(next) => { setTab(next); setError(""); }}>
+                <TabList label={t("templates.source")} tabs={TABS.map(([value, label]) => ({ value, label: t(label) }))} />
+              </Tabs>
               {tab === "explore" && (
-                <label className="flex h-8 w-full items-center gap-1.5 rounded-full border border-transparent bg-transparent px-[11px]  sm:w-[280px]">
+                <label className="flex h-8 w-full items-center gap-1.5 px-[11px] sm:w-[280px]">
                   <Search size={14} aria-hidden="true" className="shrink-0 text-ink/56" />
-                  <input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder={t("templates.search")}
-                    aria-label={t("templates.search")}
-                    className="min-w-0 flex-1 bg-transparent text-[13px] leading-[18px] text-ink placeholder:text-ink/56 focus:outline-none"
-                  />
+                  <BareField value={search} onValueChange={setSearch} placeholder={t("templates.search")} aria-label={t("templates.search")} className="min-w-0 flex-1 text-label" />
                 </label>
               )}
             </div>
@@ -435,7 +413,7 @@ export function TeamLibraryPanel({
                   />
                   <div className="mb-3 text-[12px] font-medium text-ink-secondary">{t("templates.bringYourOwn")}</div>
                   <div className="grid gap-5 md:grid-cols-2">
-                    <button
+                    <Pressable
                       onClick={() => fileInputRef.current?.click()}
                       onDragEnter={(event) => {
                         event.preventDefault();
@@ -457,29 +435,21 @@ export function TeamLibraryPanel({
                       <UploadCloud size={27} className="text-accent" />
                       <span className="mt-3 text-[14px] font-medium text-ink">{t("templates.chooseFile")}</span>
                       <span className="mt-1 text-[13px] text-ink-secondary">{t("templates.dropFile")}</span>
-                    </button>
+                    </Pressable>
 
                     <div className="flex min-h-56 flex-col justify-center px-6">
                       <Link size={25} className="text-ink-secondary" />
                       <h3 className="mt-3 text-[14px] font-medium text-ink">{t("templates.loadLink")}</h3>
                       <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t("templates.linkHint")}</p>
                       <div className="mt-4 flex gap-2">
-                        <input
-                          value={linkUrl}
-                          onChange={(event) => setLinkUrl(event.target.value)}
-                          onKeyDown={(event) => event.key === "Enter" && void loadLink(linkUrl)}
-                          placeholder={t("templates.linkPlaceholder")}
-                          aria-label={t("templates.linkUrl")}
-                          className="min-w-0 flex-1 rounded-xl bg-raised/80 px-3 py-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-                        />
-                        <button
+                        <TextField value={linkUrl} onValueChange={setLinkUrl} onEnter={() => void loadLink(linkUrl)}
+                          placeholder={t("templates.linkPlaceholder")} aria-label={t("templates.linkUrl")} className="min-w-0 flex-1" />
+                        <Button look="primary" busy={linkLoading}
                           onClick={() => void loadLink(linkUrl)}
-                          disabled={!linkUrl.trim() || linkLoading}
-                          className="flex items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-app hover:bg-ink/85 disabled:opacity-40"
+                          disabled={!linkUrl.trim()}
                         >
-                          {linkLoading && <Loader2 size={13} className="animate-spin" />}
                           {t("templates.load")}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -494,32 +464,22 @@ export function TeamLibraryPanel({
                     {t("templates.scoutHint")}
                   </p>
                   <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                    <input
-                      value={scoutFolder}
-                      onChange={(event) => setScoutFolder(event.target.value)}
-                      onKeyDown={(event) => event.key === "Enter" && scoutTarget && runScout(scoutTarget)}
-                      placeholder="/path/to/your/project"
-                      aria-label={t("templates.projectFolder")}
-                      className="min-w-0 flex-1 rounded-xl bg-raised/80 px-3 py-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-                    />
+                    <TextField value={scoutFolder} onValueChange={setScoutFolder} onEnter={() => { if (scoutTarget) runScout(scoutTarget); }}
+                      placeholder="/path/to/your/project" aria-label={t("templates.projectFolder")} className="min-w-0 flex-1" />
                     {Boolean(window.takoDesktop?.pickFolder) && (
-                      <button
+                      <Button icon={<FolderOpen />}
                         onClick={() => void pickScoutFolder()}
                         disabled={scouting}
-                        className="flex items-center justify-center gap-1.5 rounded-full bg-raised px-4 py-2.5 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-40"
                       >
-                        <FolderOpen size={14} />
                         {t("templates.browse")}
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button look="primary" icon={<Compass />} busy={scouting} busyLabel={t("templates.scouting")}
                       onClick={() => runScout(scoutTarget)}
-                      disabled={!scoutTarget || scouting}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[13px] font-medium text-app hover:bg-ink/85 disabled:opacity-40"
+                      disabled={!scoutTarget}
                     >
-                      {scouting ? <Loader2 size={14} className="animate-spin" /> : <Compass size={14} />}
-                      {scouting ? t("templates.scouting") : t("templates.scout")}
-                    </button>
+                      {t("templates.scout")}
+                    </Button>
                   </div>
 
                   {scouted && (
@@ -564,21 +524,9 @@ export function TeamLibraryPanel({
                           <div className="mt-5 text-[12px] font-medium text-ink-secondary">{t("templates.communityDirectory")}</div>
                           <div className="mt-1 flex flex-col">
                             {directory.map((candidate) => (
-                              <div key={candidate.slug} className="flex items-center gap-3 border-b border-transparent px-1 py-3">
-                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                                  <input
-                                    type="checkbox"
-                                    checked={pickedDirectory.has(candidate.slug)}
-                                    onChange={() =>
-                                      setPickedDirectory((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(candidate.slug)) next.delete(candidate.slug);
-                                        else next.add(candidate.slug);
-                                        return next;
-                                      })
-                                    }
-                                    className="size-4 accent-accent"
-                                  />
+                              <div key={candidate.slug} className="flex items-center gap-3 border-b border-transparent px-1">
+                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
+                                  <Checkbox checked={pickedDirectory.has(candidate.slug)} onCheckedChange={() => togglePicked(candidate.slug)} />
                                   <div className="min-w-0 flex-1">
                                     <div className="truncate text-[14px] font-medium text-ink">
                                       {candidate.name}
@@ -589,14 +537,13 @@ export function TeamLibraryPanel({
                                     </div>
                                   </div>
                                 </label>
-                                <button
+                                <IconButton square size="row"
                                   onClick={() => void openExternal(candidate.detailUrl)}
-                                  aria-label={t("templates.openDirectory", { name: candidate.name })}
+                                  label={t("templates.openDirectory", { name: candidate.name })}
                                   title={t("templates.readBeforeAdding")}
-                                  className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised hover:text-ink"
                                 >
                                   <ExternalLink size={14} />
-                                </button>
+                                </IconButton>
                               </div>
                             ))}
                           </div>
@@ -604,14 +551,10 @@ export function TeamLibraryPanel({
                       )}
 
                       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <button
-                          onClick={() => void createProject()}
-                          disabled={creating}
-                          className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 disabled:opacity-60"
-                        >
-                          {creating && <Loader2 size={15} className="animate-spin" />}
-                          {creating ? t("templates.creating") : t("templates.addTeam")}
-                        </button>
+                        <Button look="primary" busy={creating} busyLabel={t("templates.creating")}
+                          onClick={() => void createProject()} className="self-start">
+                          {t("templates.addTeam")}
+                        </Button>
                       </div>
                       <p className="mt-2 text-[12px] text-ink-secondary">
                         {t("templates.addScoutedHint")}

@@ -234,7 +234,7 @@ describe("drawing a widget", () => {
     expect(all<HTMLLabelElement>("label").find((label) => label.textContent === "At")!.htmlFor).toBe(at.id);
     expect(field<HTMLInputElement>("starts").type).toBe("date");
     expect(field<HTMLInputElement>("starts").min).toBe("2026-10-13");
-    expect(field<HTMLInputElement>("stopOnRed").checked).toBe(true);
+    expect(field("stopOnRed").getAttribute("aria-checked")).toBe("true");
     expect(Array.from(report.options).map((option) => option.value).slice(0, 3)).toEqual(["", "discord:releases", "chat"]);
     expect(Array.from(report.options).map((option) => option.textContent).slice(3)).toEqual([t("question.other")]);
     expect(report.options[0]!.disabled).toBe(true);
@@ -279,12 +279,12 @@ describe("a settled widget", () => {
     expect(field<HTMLInputElement>("starts").value).toBe("2026-11-02");
     expect(field<HTMLButtonElement>("at").value).toBe("07:15");
     expect(field<HTMLSelectElement>("report").value).toBe("chat");
-    expect(field<HTMLInputElement>("stopOnRed").checked).toBe(false);
+    expect(field("stopOnRed").getAttribute("aria-checked")).toBe("false");
     expect(all<HTMLInputElement>("[data-widget-field]").every((control) => control.disabled)).toBe(true);
 
     mount(row(sample("routineForm"), { settled: { ref: "confirm", label: "Create routine", tone: "confirm", at: 2 } }));
     expect(daysOn()).toEqual(["mon", "tue", "wed", "thu", "fri"]);
-    expect(field<HTMLInputElement>("stopOnRed").checked).toBe(true);
+    expect(field("stopOnRed").getAttribute("aria-checked")).toBe("true");
   });
 
   it("draws a cross, not a tick, for a cancel", () => {
@@ -336,7 +336,7 @@ describe("pressing", () => {
     act(() => button(t("question.details"))!.click());
     expect(daysOn()).toEqual(["mon", "tue", "wed", "thu", "fri", "sat"]);
     expect(field<HTMLButtonElement>("at").value).toBe("08:30");
-    expect(field<HTMLInputElement>("stopOnRed").checked).toBe(false);
+    expect(field("stopOnRed").getAttribute("aria-checked")).toBe("false");
     expect(all<HTMLInputElement>("[data-widget-field]").every((control) => control.disabled)).toBe(true);
     expect(find('[data-widget-ref="confirm"]')).toBeNull();
 
@@ -417,7 +417,6 @@ describe("pressing", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(posted().body.widgetAction.ref).toBe(inner!.ref);
 
-    // Stopped here so the test opens nothing; following the link is the browser's job.
     host.addEventListener("click", (event) => { if ((event.target as Element).closest("a")) event.preventDefault(); });
     await press(outerRow.querySelector<HTMLAnchorElement>("a")!);
     expect(fetchMock).toHaveBeenCalledTimes(1);

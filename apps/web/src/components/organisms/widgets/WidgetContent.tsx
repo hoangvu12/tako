@@ -6,6 +6,8 @@ import { widgetNumber, widgetString, type WidgetNode } from "../../../../../../p
 import { useWidgetForm } from "./WidgetControls";
 import type { WidgetWhere } from "./WidgetNodes";
 import { BADGE_DOT, BADGE_INK, BADGE_SIZE, BADGE_SOLID, boxStyle } from "./widget-style";
+import { Progress } from "@/components/atoms/Progress";
+import { Pressable } from "@/components/atoms/Pressable";
 
 /**
  * Security: a remote image waits for a click; a widget is bot-authored, and mounting it requests whatever address the
@@ -28,21 +30,20 @@ export function WidgetImage({ node, where }: { node: WidgetNode; where: WidgetWh
   const frame = node.frame === true && "bg-inset ring-1 ring-transparent";
   if (!form.imagesAllowed) {
     return (
-      <button
-        type="button"
+      <Pressable
         title={t("attach.externalHidden")}
         aria-label={alt ? `${t("attach.loadImage")}: ${alt}` : t("attach.loadImage")}
         onClick={(event) => {
           event.stopPropagation();
           form.allowImages();
         }}
-        className={cn("flex max-w-full flex-col items-center justify-center gap-1 bg-inset px-3 text-center text-[12px] leading-4 text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", !thumb && "min-h-[88px] py-3", frame)}
+        className={cn("flex max-w-full flex-col items-center justify-center gap-1 bg-inset px-3 text-center text-small text-ink-secondary hover:text-ink", !thumb && "min-h-[88px] py-3", frame)}
         style={style}
       >
         <ImageOff aria-hidden="true" size={thumb ? 16 : 18} className="shrink-0" />
         {!thumb && <span>{t("attach.externalHidden")}</span>}
         {!thumb && <span className="font-medium text-ink underline decoration-ink/30 underline-offset-2">{t("attach.loadImage")}</span>}
-      </button>
+      </Pressable>
     );
   }
   return (
@@ -92,18 +93,8 @@ export function WidgetProgress({ node }: { node: WidgetNode }) {
   const label = widgetString(node, "label");
   return (
     <div className="min-w-0">
-      <div
-        role="progressbar"
-        aria-label={t("widget.progress")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={label ? `${percent}%, ${label}` : undefined}
-        className="h-1.5 overflow-hidden rounded-full bg-ink/[0.1]"
-      >
-        <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${percent}%` }} />
-      </div>
-      <div className="mt-2 flex items-baseline justify-between gap-3 text-[13px] leading-[18px]">
+      <Progress value={percent} label={t("widget.progress")} valueText={label && `${percent}%, ${label}`} size="list" />
+      <div className="mt-2 flex items-baseline justify-between gap-3 text-label">
         <span className="tabular-nums text-ink-secondary">{percent}%</span>
         {label && <span dir="auto" className="min-w-0 truncate text-ink-tertiary">{label}</span>}
       </div>

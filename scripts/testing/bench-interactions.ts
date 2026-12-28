@@ -84,8 +84,8 @@ export async function interactions(page: Page, seed: { bigBotId: string; otherBo
   await measure("open", () => click(pill));
   await expect(`document.querySelector('[data-panel-resize]')`);
   await drag("panel",-96);
-  await measure("tab", () => click("[data-panel-tab=advanced]"));
-  await expect(`document.querySelector('[data-panel-tab=advanced][aria-selected=true]')`);
+  await measure("tab", () => click("[data-panel-tabs] [data-tab=advanced]"));
+  await expect(`document.querySelector('[data-panel-tabs] [data-tab=advanced][aria-selected=true]')`);
   await measure("hide", () => click(pill));
   await expect(`!document.querySelector('[data-panel-resize]')`);
   await drag("sidebar",96);

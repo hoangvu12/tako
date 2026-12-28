@@ -3,7 +3,8 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN } from "../../../../../packages/shared/bot-avatar";
 import { Minus, Plus } from "@/icons";
-import { PhotoZoomSlider } from "@/components/atoms/PhotoZoomSlider";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Slider } from "@/components/atoms/Slider";
 import { usePictureDrag } from "./picture-drag";
 import { framingOnPicture, keptSquare, type PhotoFraming, type ProfilePhoto } from "./profile-photo";
 
@@ -33,7 +34,6 @@ export function PhotoStep({ picture, framing, onFrame, problem }: ProfilePhoto &
     }),
     onZoomBy: zoomBy,
   });
-  const zoomButtonCls = "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary enabled:hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 before:absolute before:-inset-2.5";
   return (
     <div className="mx-auto flex w-full max-w-[300px] flex-col gap-3.5">
       <div {...drag} data-photo-stage="" className="relative aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-[12px] bg-ink/25 active:cursor-grabbing">
@@ -42,9 +42,10 @@ export function PhotoStep({ picture, framing, onFrame, problem }: ProfilePhoto &
           className="pointer-events-none absolute rounded-full shadow-[0_0_0_1.5px_rgb(255_255_255/0.85),0_0_0_300px_color-mix(in_srgb,var(--color-app)_72%,transparent)]" />
       </div>
       <div className="flex items-center gap-1.5">
-        <button type="button" aria-label={t("mermaid.zoomOut")} disabled={framing.zoom <= AVATAR_ZOOM_MIN} onClick={() => zoomBy(-ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Minus size={16} aria-hidden="true" /></button>
-        <PhotoZoomSlider zoom={framing.zoom} label={t("settings.profile.avatar.zoom")} onZoom={(zoom) => frame({ ...framing, zoom })} />
-        <button type="button" aria-label={t("mermaid.zoomIn")} disabled={framing.zoom >= AVATAR_ZOOM_MAX} onClick={() => zoomBy(ZOOM_BUTTON_STEP)} className={zoomButtonCls}><Plus size={16} aria-hidden="true" /></button>
+        <IconButton size="tight" label={t("mermaid.zoomOut")} disabled={framing.zoom <= AVATAR_ZOOM_MIN} onClick={() => zoomBy(-ZOOM_BUTTON_STEP)}><Minus size={16} /></IconButton>
+        <Slider value={framing.zoom} onValueChange={(zoom) => frame({ ...framing, zoom })} min={AVATAR_ZOOM_MIN} max={AVATAR_ZOOM_MAX} step={0.01}
+          label={t("settings.profile.avatar.zoom")} valueText={(zoom) => `${Math.round(zoom * 100)}%`} className="flex-1" />
+        <IconButton size="tight" label={t("mermaid.zoomIn")} disabled={framing.zoom >= AVATAR_ZOOM_MAX} onClick={() => zoomBy(ZOOM_BUTTON_STEP)}><Plus size={16} /></IconButton>
       </div>
       <p role={problem ? "alert" : undefined} className={cn("m-0 text-center text-[12px] leading-4", problem ? "text-danger" : "text-ink-secondary")}>{t(problem ?? "settings.profile.avatar.dragHint")}</p>
     </div>

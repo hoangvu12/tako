@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { ChevronRight } from "@/icons";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
+import { Pressable } from "@/components/atoms/Pressable";
 import { KeptChoices } from "@/components/organisms/settings/KeptRows";
 import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
 import { useSpot } from "@/components/organisms/settings/settings-spot";
@@ -52,14 +53,14 @@ export function SettingsFold({ title, hint, open, onToggle, children }: { title:
   const spot = useSpot(title);
   return (
     <section className="flex flex-col">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
-        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-start outline-none max-sm:px-4 hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+      <Pressable look="row" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
+        className="group flex items-center gap-3 rounded-xl px-3.5 py-2 max-sm:px-4">
         <span className="min-w-0 flex-1">
           <span {...spot} data-row-title="" className="block text-ink">{title}</span>
           <span data-row-hint="" className="block text-ink-secondary">{hint}</span>
         </span>
         <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
-      </button>
+      </Pressable>
       <div className="settings-fold" data-open={open ? "" : undefined} inert={!open}>
         <div id={id} className="flex flex-col gap-6 pt-1.5">{children}</div>
       </div>

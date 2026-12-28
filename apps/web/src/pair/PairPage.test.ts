@@ -43,13 +43,6 @@ it("a code that no longer works falls back to the form, with the reason", async 
   expect(replaced).toEqual([]);
 });
 
-it("a browser keeps the code in the form for the person to confirm", () => {
-  vi.stubGlobal("window", {});
-  const html = render(code);
-  expect(html).toContain(`value="${code}"`); expect(html).toContain(">Connect</button>");
-  f.effects[0]?.(); expect(f.pair).not.toHaveBeenCalled();
-});
-
 it("is titled with the server's own name once it answered", () => {
   const environment = { environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: {} };
   expect(pairTitle(environment)).toBe("Connect to Acme Labs");

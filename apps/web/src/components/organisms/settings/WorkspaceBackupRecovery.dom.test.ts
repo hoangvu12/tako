@@ -72,10 +72,10 @@ it("restarts the desktop app once and keeps the drafts until then", async () => 
   const before = kept();
   await start(WAITS);
   expect(button("Retry")).toBeUndefined();
-  const restart = button("Restart and restore")!;
+  const restart = [...document.querySelectorAll("button")].find((one) => one.textContent!.includes("Restart and restore"))!;
   await act(async () => { restart.click(); restart.click(); });
   expect(relaunch).toHaveBeenCalledOnce();
-  expect(restart.disabled).toBe(true);
+  expect(restart.getAttribute("aria-busy")).toBe("true");
   expect(kept()).toEqual(before);
   expect(reload).not.toHaveBeenCalled();
 });

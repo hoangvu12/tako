@@ -901,7 +901,7 @@ describe("ChatMarkdown attachments", () => {
       text: "[![Launch art](https://assets.example/hero.png)](https://assets.example/original.png)",
     }));
     expect(standalone).not.toMatch(/<p[^>]*>\s*<div/);
-    expect(linked).not.toMatch(/<a[^>]*>[\s\S]*role="button"/);
+    expect(linked).not.toMatch(/<a[^>]*>[\s\S]*<button/);
     expect(linked).toContain("href=\"https://assets.example/original.png\"");
   });
 

@@ -3,6 +3,8 @@ import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
 import type { Product } from "../../../../../../../packages/shared/cards/shopping";
+import { Button } from "@/components/atoms/Button";
+import { ActionRow } from "@/components/organisms/found-cards/frame/ActionRow";
 import { List, ListRow, MoreRow } from "@/components/organisms/found-cards/frame/List";
 import { OpenPage, Page, PageTitle, RESULTS_GRID } from "@/components/organisms/found-cards/frame/Page";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
@@ -60,12 +62,11 @@ function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { p
   );
 }
 
-function BuyButton({ product, sendAsPerson, className }: { product: Product; sendAsPerson?(text: string): void; className?: string }) {
+function BuyButton({ product, sendAsPerson }: { product: Product; sendAsPerson?(text: string): void }) {
   return (
-    <button type="button" disabled={!sendAsPerson} onClick={() => sendAsPerson?.(askMessage(product))}
-      className={cn("ui-button ui-button-primary ui-button-pill relative font-medium touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5", className)}>
+    <Button look="primary" size="card" disabled={!sendAsPerson} onClick={() => sendAsPerson?.(askMessage(product))}>
       {t(product.soldOut ? "cards.shopping.notify" : "cards.shopping.buy")}
-    </button>
+    </Button>
   );
 }
 
@@ -96,7 +97,7 @@ export function Card({ card: { verdict, products }, openItem, sendAsPerson, layo
       {verdict && form !== "single" && <p dir="auto" title={verdict} className="mb-2 truncate text-[13px] leading-[18px] text-ink-tertiary">{verdict}</p>}
       {form === "single" && (
         <ProductTile product={products[0]!} photoHeight={photo} priceLines={priceLines} onOpen={() => openItem(itemOf(products[0]!))}>
-          <span className="flex justify-end px-4 pb-4 pt-2.5"><BuyButton product={products[0]!} sendAsPerson={sendAsPerson} /></span>
+          <ActionRow><BuyButton product={products[0]!} sendAsPerson={sendAsPerson} /></ActionRow>
         </ProductTile>
       )}
       {form === "pair" && <ul role="list" aria-label={t("cards.shopping.label")} style={{ gap: GAP }} className="flex">{tiles()}</ul>}
@@ -129,7 +130,7 @@ function ProductPage({ product, sendAsPerson, onBack }: { product: Product; send
         {product.price && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(product)}<span className="text-[17px] leading-6"><OldPrice product={product} /></span></p>}
       </div>
       <div className="flex flex-col gap-2">
-        {sendAsPerson && <BuyButton product={product} sendAsPerson={sendAsPerson} className="ui-button-lg" />}
+        {sendAsPerson && <BuyButton product={product} sendAsPerson={sendAsPerson} />}
         <OpenPage url={url} />
       </div>
       {source && <SourceLine source={source} />}

@@ -1,27 +1,29 @@
 import { useState } from "react";
 import { LM_STUDIO_PLACEHOLDER_KEY } from "../../../../../../packages/shared/model-providers";
-import { Loader2, Plus } from "@/icons";
+import { Plus } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useModelServerActions } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
 import { addedServers } from "@/lib/openai-compat-endpoints";
 import { cn } from "@/lib/cn";
-import { KEY_FIELD } from "@/components/organisms/keys/KeyRow";
+import { TextField } from "@/components/atoms/TextField";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { Button } from "@/components/atoms/Button";
 import { KeyCheckNote } from "@/components/organisms/keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key-check-view";
 import { useServerKeyCheck } from "@/components/organisms/keys/key-save";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { fieldRowCls, ItemRow, rowCls } from "@/components/molecules/ListRows";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { fieldLabelCls, RowIconButton } from "@/components/molecules/GrokDialog";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 export function modelIds(text: string): string[] {
   return [...new Set(text.split(/[,，、\s]+/).map((id) => id.trim()).filter(Boolean))];
 }
 
-const INPUT = cn(KEY_FIELD, "font-sans");
 export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
 
@@ -87,7 +89,7 @@ export function OtherOpenAiCompatServers() {
   const [models, setModels] = useState("");
   const [check, setCheck] = useState<KeyCheckView | null>(null);
   const ready = Boolean(name.trim() && url.trim() && key.trim());
-  const edit = (setter: (value: string) => void) => (event: { target: { value: string } }) => { setter(event.target.value); setCheck(null); };
+  const edit = (setter: (value: string) => void) => (value: string) => { setter(value); setCheck(null); };
 
   const remove = async (server: InstanceInfo) => {
     if (!(await askConfirm({ title: t("accounts.removeTitle", { name: server.displayName }), body: t("apiInstances.removeBody"), confirmLabel: t("accounts.remove") }))) return;
@@ -138,43 +140,36 @@ export function OtherOpenAiCompatServers() {
             disabled={busy !== null}
             onPick={(minutes) => run("other", () => actions.setReplyWait(server.instanceId, minutes))}
           />
-          <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
-            onClick={() => run("other", () => actions.refreshModels(server.instanceId))} />
-          <RowIconButton endsRow icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
+          <IconButton square size="row" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
+            onClick={() => run("other", () => actions.refreshModels(server.instanceId))}><Icon name="refresh" size={14} /></IconButton>
+          <IconButton square size="row" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} className="-me-[7px]"><Icon name="trash" size={14} /></IconButton>
         </ItemRow>
       ))}
       <div className={fieldRowCls}>
-        <button
-          type="button"
+        <Button
           onClick={() => { setName(GEMINI_PRESET.name); setUrl(GEMINI_PRESET.url); }}
-          disabled={busy !== null}
-          className="ui-button self-start"
-        >
+          disabled={busy !== null} className="self-start">
           {t("apiInstances.geminiPreset")}
-        </button>
+        </Button>
         {url.trim() === GEMINI_PRESET.url && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.geminiKeyHint")}</p>}
-        <input value={name} onChange={edit(setName)} placeholder={t("apiInstances.name")} aria-label={t("apiInstances.name")}
-          spellCheck={false} disabled={busy !== null} className={INPUT} />
-        <input type="url" value={url} onChange={edit(setUrl)} placeholder="https://api.example.com/v1" aria-label={t("apiInstances.url")}
-          spellCheck={false} disabled={busy !== null} className={cn(INPUT, "font-mono")} />
-        <input type="password" value={key} onChange={edit(setKey)} placeholder={t("apiInstances.key")} aria-label={t("apiInstances.key")}
-          autoComplete="off" disabled={busy !== null} className={cn(INPUT, "font-mono")} />
-        <input value={models} onChange={edit(setModels)} placeholder={t("apiInstances.models")} aria-label={t("apiInstances.models")}
-          spellCheck={false} disabled={busy !== null} className={cn(INPUT, "font-mono")} />
+        <TextField value={name} onValueChange={edit(setName)} placeholder={t("apiInstances.name")} aria-label={t("apiInstances.name")}
+          spellCheck={false} disabled={busy !== null} />
+        <TextField type="url" value={url} onValueChange={edit(setUrl)} placeholder="https://api.example.com/v1" aria-label={t("apiInstances.url")}
+          spellCheck={false} disabled={busy !== null} />
+        <PasswordField value={key} onValueChange={edit(setKey)} showLabel={t("keys.row.show")} placeholder={t("apiInstances.key")} aria-label={t("apiInstances.key")}
+          autoComplete="off" disabled={busy !== null} />
+        <TextField value={models} onValueChange={edit(setModels)} placeholder={t("apiInstances.models")} aria-label={t("apiInstances.models")}
+          spellCheck={false} disabled={busy !== null} />
         <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.modelsHint")}</p>
         {check && (
           <KeyCheckNote view={check} busy={busy !== null} saveAnywayLabel={t("apiInstances.addAnyway")}
             onSaveAnyway={() => void add(true)} onUseModel={(model) => { setModels(model); setCheck(null); }} />
         )}
-        <button
-          type="button"
+        <Button icon={<Plus aria-hidden="true" />} busy={busy === "add"} busyLabel={t("apiInstances.adding")}
           onClick={() => void add()}
-          disabled={busy !== null || !ready}
-          className="ui-button self-start"
-        >
-          {busy === "add" ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}
-          <SteadyLabel words={[t("apiInstances.adding"), t("apiInstances.add")]}>{busy === "add" ? t("apiInstances.adding") : t("apiInstances.add")}</SteadyLabel>
-        </button>
+          disabled={busy !== null || !ready} className="self-start">
+          {t("apiInstances.add")}
+        </Button>
         {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
       </div>
     </div>
@@ -209,37 +204,31 @@ export function LmStudioServer() {
       <div className="mt-2 flex flex-col gap-1.5">
         <label className="flex flex-col gap-1">
           <span className={fieldLabelCls}>{t("lmStudio.port")}</span>
-          <input
+          <TextField
             inputMode="numeric"
             value={port}
-            onChange={(event) => setPort(event.target.value)}
+            onValueChange={setPort}
             aria-label={t("lmStudio.port")}
             spellCheck={false}
             disabled={busy !== null}
-            className={cn(INPUT, "font-mono")}
           />
         </label>
-        <input
-          type="password"
+        <PasswordField
+          showLabel={t("keys.row.show")}
           value={token}
-          onChange={(event) => setToken(event.target.value)}
+          onValueChange={setToken}
           placeholder={t("lmStudio.token")}
           aria-label={t("lmStudio.token")}
           autoComplete="off"
           disabled={busy !== null}
-          className={cn(INPUT, "font-mono")}
         />
         <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.tokenHint")}</p>
         {url && <p className="m-0 truncate px-2.5 font-mono text-[12px] leading-4 text-ink-secondary">{url}</p>}
-        <button
-          type="button"
+        <Button icon={<Plus aria-hidden="true" />} busy={busy === "add"} busyLabel={t("lmStudio.adding")}
           onClick={add}
-          disabled={busy !== null || !url || present}
-          className="ui-button self-start"
-        >
-          {busy ? <Loader2 size={12} aria-hidden="true" className="animate-spin" /> : <Plus size={12} aria-hidden="true" />}
-          <SteadyLabel words={[t("lmStudio.adding"), t("lmStudio.add")]}>{busy ? t("lmStudio.adding") : t("lmStudio.add")}</SteadyLabel>
-        </button>
+          disabled={busy !== null || !url || present} className="self-start">
+          {t("lmStudio.add")}
+        </Button>
         {present && <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("lmStudio.added")}</p>}
       </div>
       {error && <div role="alert" className="mt-1 px-2.5 text-[12px] leading-4 text-danger">{error}</div>}

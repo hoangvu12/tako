@@ -6,6 +6,10 @@ import { stopsOf, type FlightOffer, type FlightsCard } from "../../../../../../.
 import type { Money } from "../../../../../../../packages/shared/cards/card";
 import { moneyText } from "../../../../../../../packages/shared/cards/read";
 import { daysBetween } from "../../../../../../../packages/shared/cards/travel";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
+import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import { SourceLine } from "@/components/organisms/found-cards/frame/SourceLine";
 import { BookButton } from "@/components/organisms/found-cards/travel/BookButton";
@@ -23,8 +27,6 @@ const ONE_LINE = cn(SOURCE_FITS, "[&>button]:self-center [&>button]:truncate");
 const TWO_LINES = cn(SOURCE_FITS, "[&>button]:line-clamp-2");
 const FACT_ROW = "flex min-w-0 items-start gap-5 px-4 pt-4";
 const FACT_LABEL = "w-[72px] shrink-0 text-[13px] leading-[18px] text-ink-secondary";
-const QUIET_BUTTON = "relative flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3 text-[14px] font-medium leading-5 outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] active:bg-ink/[0.12] touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5";
-const FILLED_BUTTON = cn(QUIET_BUTTON, "bg-ink/[0.08] hover:bg-ink/[0.12]");
 
 const titleOf = ({ from, to }: FlightsCard): string => t("cards.flights.title", { from, to });
 
@@ -75,8 +77,8 @@ function Header({ from, to, lines, height }: { from: string; to: string; lines: 
   );
 }
 
-function OfferRow({ offer, heading, narrow, marked, chosen, open, addsTo, onChoose, onToggle }: {
-  offer: FlightOffer; heading: string; narrow: boolean; marked: boolean; chosen: boolean; open: boolean; addsTo?: Money; onChoose(): void; onToggle(): void;
+function OfferRow({ offer, heading, narrow, marked, chosen, open, addsTo, onToggle }: {
+  offer: FlightOffer; heading: string; narrow: boolean; marked: boolean; chosen: boolean; open: boolean; addsTo?: Money; onToggle(): void;
 }) {
   const price = <span className={cn("shrink-0 text-[14px] font-medium leading-5 tabular-nums", chosen && "text-accent-text")}>{addsTo ? differenceText(offer.total, addsTo) : totalText(offer)}</span>;
   const way = (
@@ -86,8 +88,8 @@ function OfferRow({ offer, heading, narrow, marked, chosen, open, addsTo, onChoo
   );
   return (
     <li>
-      <div style={{ height: narrow ? ROW.narrowHeight : ROW.height }} className={cn("flex min-w-0 items-center rounded-[16px] transition-colors duration-[120ms]", chosen ? "bg-accent/[0.14]" : "hover:bg-ink/[0.06]")}>
-        <button type="button" role="radio" aria-checked={chosen} onClick={onChoose} className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-center rounded-[16px] text-start outline-none", narrow ? "gap-3 ps-3" : "gap-4 ps-4")}>
+      <div style={{ height: narrow ? ROW.narrowHeight : ROW.height }} className={cn("flex min-w-0 items-center rounded-menu transition-colors duration-[120ms]", chosen ? "bg-accent/[0.14]" : "hover:bg-ink/[0.06]")}>
+        <RadioRow value={offer.id} className={cn("flex h-full min-w-0 flex-1 items-center rounded-menu", narrow ? "gap-3 ps-3" : "gap-4 ps-4")}>
           {marked && <AirlineMark offer={offer} size={40} />}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 items-baseline gap-1.5 text-[14px] leading-5">
@@ -99,11 +101,10 @@ function OfferRow({ offer, heading, narrow, marked, chosen, open, addsTo, onChoo
             {narrow && way}
           </span>
           {!narrow && <span className="flex min-w-0 shrink-0 flex-col items-end gap-1.5">{price}{way}</span>}
-        </button>
-        <button type="button" aria-expanded={open} aria-label={t("cards.flights.details", { airline: offer.airline, time: clockTime(firstOf(offer).depart) })} onClick={onToggle}
-          className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-tertiary outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] active:bg-ink/[0.12] touch:after:absolute touch:after:-inset-1.5", narrow ? "mx-1.5" : "mx-2.5")} >
-          <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform duration-[120ms] motion-reduce:transition-none", open && "rotate-180")} />
-        </button>
+        </RadioRow>
+        <IconButton label={t("cards.flights.details", { airline: offer.airline, time: clockTime(firstOf(offer).depart) })} aria-expanded={open} onClick={onToggle} className={narrow ? "mx-1.5" : "mx-2.5"}>
+          <ChevronDown size={16} className={cn("transition-transform duration-[120ms] motion-reduce:transition-none", open && "rotate-180")} />
+        </IconButton>
       </div>
       {open && <div className="border-b-[0.5px] border-ink/[0.12] p-4"><Journey offer={offer} heading={heading} /></div>}
     </li>
@@ -129,49 +130,53 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
       <span className={cn("size-2 rounded-full", returning ? "bg-ink/[0.24]" : "bg-ink")} /><span className={cn("size-2 rounded-full", returning ? "bg-ink" : "bg-ink/[0.24]")} />
     </span>
   );
+  const flights = (
+    <>
+      <RadioGroup label={heading} value={chosen.id} onValueChange={returning ? setBack : setOut}>
+        <ul role="list" style={{ gap: ROW.gap }} className="mx-4 flex flex-col">
+          {listed.slice(0, shown).map((offer) => (
+            <OfferRow key={offer.id} offer={offer} heading={heading} narrow={layout.narrow} marked={layout.marked} chosen={offer.id === chosen.id} open={opened.includes(offer.id)} addsTo={returning ? outbound.total : undefined}
+              onToggle={change(() => setOpened(opened.includes(offer.id) ? opened.filter((id) => id !== offer.id) : [...opened, offer.id]))} />
+          ))}
+        </ul>
+      </RadioGroup>
+      {listed.length > shown && (
+        <div style={{ height: MORE, marginTop: ROW.gap }} className="flex items-center justify-center">
+          <Button look="quiet" size="card" onClick={change(() => setShown(shown + MORE_ADDS))}>{t("cards.flights.more")}</Button>
+        </div>
+      )}
+    </>
+  );
   return (
     <>
       <Box>
         <Header from={returning ? card.to : card.from} to={returning ? card.from : card.to} lines={tripLines(card, returning ? card.returnDate : card.date, layout.totalsApart)} height={headerHeight(layout.totalsApart)} />
         {card.tabs ? (
-          <div role="tablist" aria-label={titleOf(card)} style={{ height: TABS }} className="flex min-w-0 items-start gap-2 overflow-x-auto px-4 pt-3.5 [scrollbar-width:none]">
-            {card.tabs.map(({ label }, index) => (
-              <button key={label} type="button" role="tab" aria-selected={index === tab} disabled={returning} onClick={list(() => setTab(index))}
-                className={cn("relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[14px] leading-5 outline-none transition-colors duration-[120ms] disabled:cursor-default disabled:opacity-50 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
-                  index === tab ? "bg-ink/[0.10] font-medium" : "text-ink-secondary enabled:hover:bg-ink/[0.06]")}>
-                <span dir="auto">{label}</span>
-                <span className="font-normal tabular-nums text-ink-secondary">{totalText(lowestOf(offersOf(card, index)))}</span>
-              </button>
-            ))}
-          </div>
-        ) : <div style={{ height: NO_TABS }} />}
-        <ul role="radiogroup" aria-label={heading} style={{ gap: ROW.gap }} className="mx-4 flex flex-col">
-          {listed.slice(0, shown).map((offer) => (
-            <OfferRow key={offer.id} offer={offer} heading={heading} narrow={layout.narrow} marked={layout.marked} chosen={offer.id === chosen.id} open={opened.includes(offer.id)} addsTo={returning ? outbound.total : undefined}
-              onChoose={() => (returning ? setBack : setOut)(offer.id)} onToggle={change(() => setOpened(opened.includes(offer.id) ? opened.filter((id) => id !== offer.id) : [...opened, offer.id]))} />
-          ))}
-        </ul>
-        {listed.length > shown && (
-          <button type="button" onClick={change(() => setShown(shown + MORE_ADDS))} style={{ height: MORE, marginTop: ROW.gap }}
-            className="mx-4 flex w-[calc(100%-32px)] cursor-pointer items-center justify-center rounded-[16px] text-[14px] font-medium leading-5 text-ink-secondary outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.10]">
-            {t("cards.flights.more")}
-          </button>
-        )}
-        <div style={{ height: layout.narrow ? FOOTER.narrowHeight : FOOTER.height }} className={cn("mt-4 flex min-w-0 pt-2.5", layout.narrow ? "flex-col-reverse justify-end gap-2 px-4" : "items-start justify-between gap-3 px-8")}>
-          <span className={cn(TWO_LINES, "items-center gap-3", !layout.narrow && "min-h-8")}>
+          <Tabs value={String(tab)} onValueChange={(next) => list(() => setTab(Number(next)))()}>
+            <div style={{ height: TABS }} className="overflow-x-auto px-4 pt-3.5 [scrollbar-width:none]">
+              <TabList label={titleOf(card)} className="w-max" tabs={card.tabs.map(({ label }, index) => ({
+                value: String(index), disabled: returning,
+                label: <span dir="auto">{label}</span>, count: totalText(lowestOf(offersOf(card, index))),
+              }))} />
+            </div>
+            <TabPanel value={String(tab)}>{flights}</TabPanel>
+          </Tabs>
+        ) : <><div style={{ height: NO_TABS }} />{flights}</>}
+        <div style={{ height: layout.narrow ? FOOTER.narrowHeight : FOOTER.height }} className={cn("mt-4 flex min-w-0", layout.narrow ? "flex-col-reverse justify-end gap-2 px-4 pt-2.5 touch:gap-1 touch:pt-0" : "items-start justify-between gap-3 px-8 pt-1.5")}>
+          <span className={cn(TWO_LINES, "items-center gap-3", !layout.narrow && "min-h-9")}>
             {!layout.narrow && steps}
             <SourceLine source={chosen.total.source} />
           </span>
           <span className="flex shrink-0 items-center justify-end gap-2">
             {layout.narrow && <span className="me-auto">{steps}</span>}
-            {returning && <button type="button" onClick={list(() => setReturning(false))} className={FILLED_BUTTON}>{t("cards.flights.back")}</button>}
+            {returning && <Button size="card" onClick={list(() => setReturning(false))}>{t("cards.flights.back")}</Button>}
             {card.returns && !returning
-              ? <button type="button" onClick={list(() => setReturning(true))} className="ui-button ui-button-primary ui-button-pill font-medium">{t("cards.flights.chooseReturn")}</button>
+              ? <Button look="primary" size="card" onClick={list(() => setReturning(true))}>{t("cards.flights.chooseReturn")}</Button>
               : <BookButton label={t(returning ? "cards.flights.bookBoth" : "cards.flights.bookFlight")} url={chosen.url} />}
           </span>
         </div>
       </Box>
-      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-3" />}
+      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
     </>
   );
 }
@@ -212,12 +217,12 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
           </div>
         )}
         {unfolded && <div className="border-t-[0.5px] border-ink/[0.12] p-4"><Journey offer={offer} heading={t("cards.flights.departing")} /></div>}
-        <div style={{ height: SINGLE.footer }} className="flex min-w-0 items-start justify-end gap-2 px-4 pt-3">
-          {!unfolded && <button type="button" onClick={() => { if (!openItem({ id: offer.id, name: titleOf(card) })) unfold(); }} className={FILLED_BUTTON}>{t("cards.flights.fullDetails")}</button>}
+        <div style={{ height: SINGLE.footer }} className="flex min-w-0 items-start justify-end gap-2 px-4 pt-2 touch:pt-0">
+          {!unfolded && <Button size="card" onClick={() => { if (!openItem({ id: offer.id, name: titleOf(card) })) unfold(); }}>{t("cards.flights.fullDetails")}</Button>}
           <BookButton label={t("cards.flights.book")} url={offer.url} />
         </div>
       </Box>
-      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-3" />}
+      {layout.pricesOld && <RefreshPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
     </>
   );
 }
@@ -248,7 +253,7 @@ export function Detail({ card, itemId, sendAsPerson }: DetailProps<"flights">) {
           <PriceChanged card={card} />
         </div>
         <div className="flex flex-col gap-2">
-          <BookButton label={t("cards.flights.bookFlight")} url={offer.url} className="ui-button-lg" />
+          <BookButton label={t("cards.flights.bookFlight")} url={offer.url} />
           {sendAsPerson && arePricesOld([offer.total]) && <OldPrices message={t("cards.flights.refreshMessage")} sendAsPerson={sendAsPerson} />}
         </div>
         <Box className="p-4"><Journey offer={offer} heading={returning ? t("cards.flights.returning") : t("cards.flights.departing")} /></Box>

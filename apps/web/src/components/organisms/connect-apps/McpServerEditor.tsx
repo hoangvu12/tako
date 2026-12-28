@@ -1,8 +1,14 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight, Loader2 } from "@/icons";
+import { useId, useState } from "react";
+import { ChevronDown, ChevronRight } from "@/icons";
 
 import { cn } from "@/lib/cn";
-import { fieldLabelCls, mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { TextArea } from "@/components/atoms/TextArea";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextField } from "@/components/atoms/TextField";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { t } from "@/lib/i18n";
 import { readMcpPaste, type McpPasteError } from "@/lib/mcp-paste";
 
@@ -16,46 +22,27 @@ export interface McpServerSubmission {
   body: Record<string, unknown>;
 }
 
-const FIELD = cn(textFieldCls, "mt-1");
-const AREA = cn(textAreaCls, "mt-1 resize-y font-mono text-[12px]");
 const LABEL = cn(fieldLabelCls, "block");
-
-const TRANSPORTS = ["remote", "stdio"] as const;
-
-function TransportSegmented({ value, onChange }: { value: "remote" | "stdio"; onChange: (transport: "remote" | "stdio") => void }) {
-  const items = TRANSPORTS.map((transport) => t(transport === "stdio" ? "mcp.transport.stdio" : "mcp.transport.remote"));
-  return (
-    <div
-      className="inline-flex rounded-lg bg-raised p-0.5"
-      role="radiogroup"
-      aria-label={t("mcp.field.type")}
-      data-segmented=""
-    >
-      {TRANSPORTS.map((transport, index) => (
-        <button key={transport} type="button" role="radio" aria-checked={value === transport} aria-pressed={value === transport} onClick={() => onChange(transport)}
-          className={cn("rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors", value === transport ? "bg-card text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
-          {items[index]}
-        </button>
-      ))}
-    </div>
-  );
-}
+const NOTE = "mt-1 block px-2.5 text-small text-ink-secondary";
+const MISSING = "mt-1 block px-2.5 text-small text-warning";
 
 function where(draft: McpDraft): string {
   if (draft.transport === "stdio") return draft.command;
   try { return new URL(draft.url).host; } catch { return draft.url; }
 }
 
-export function McpServerEditor({ server, fixKeys = false, taken, botChoices, busy, onCancel, onSubmit }: {
+export function McpServerEditor({ server, fixKeys = false, taken, botChoices, saving, locked, onCancel, onSubmit }: {
   server?: McpServerListing;
   fixKeys?: boolean;
   taken: readonly string[];
   botChoices: ReadonlyArray<{ id: string; name: string }>;
-  busy: boolean;
+  saving: boolean;
+  locked: boolean;
   onCancel: () => void;
   onSubmit: (items: McpServerSubmission[]) => void;
 }) {
   const adding = !server;
+  const secretId = useId();
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState<McpDraft[]>(() => server ? [draftFor(server)] : []);
   const [pasteError, setPasteError] = useState<McpPasteError | null>(null);
@@ -93,10 +80,10 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
 
   return (
     <div data-mcp-editor className="mt-4 rounded-[14px] bg-card px-1 py-3 max-sm:rounded-2xl max-sm:px-1.5">
-      <div className="px-2.5 text-[13px] leading-[18px] font-medium text-ink">{adding ? t("mcp.editorNew") : t(keysOnly ? "mcp.fixKeys.title" : "mcp.editorEdit", { name: server.name })}</div>
+      <div className="px-2.5 text-label font-medium text-ink">{adding ? t("mcp.editorNew") : t(keysOnly ? "mcp.fixKeys.title" : "mcp.editorEdit", { name: server.name })}</div>
       {keysOnly && draft && !details && (
         <div className="mt-3 space-y-3">
-          <p className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary">{t("mcp.fixKeys.hint")}</p>
+          <p className="m-0 px-2.5 text-small text-ink-secondary">{t("mcp.fixKeys.hint")}</p>
           {draft.headers.some((row) => row.name.trim())
             ? <McpSecretRows kind="header" valuesOf="named" placeholder={t("mcp.fixKeys.placeholder")} rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />
             : <McpSecretRows kind="header" rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />}
@@ -105,27 +92,25 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
       {adding && (
         <label className="mt-3 block">
           <span className={LABEL}>{t("mcp.paste.prompt")}</span>
-          <textarea autoFocus aria-label={t("mcp.paste.label")} value={text} onChange={(event) => paste(event.target.value)} spellCheck={false} rows={3}
-            placeholder="https://mcp.example.com/mcp"
-            className={AREA} />
+          <TextArea autoFocus aria-label={t("mcp.paste.label")} value={text} onValueChange={paste} spellCheck={false} rows={3} placeholder="https://mcp.example.com/mcp" className="mt-1" />
         </label>
       )}
-      {pasteError && <p role="alert" className="m-0 mt-2 px-2.5 text-[12px] leading-4 text-danger">{t(pasteError)}</p>}
+      {pasteError && <p role="alert" className="m-0 mt-2 px-2.5 text-small text-danger">{t(pasteError)}</p>}
       {adding && text.trim() && drafts.length > 0 && !pasteError && (
-        <p role="status" className="m-0 mt-2 px-2.5 text-[12px] leading-4 text-ink-secondary">
+        <p role="status" className="m-0 mt-2 px-2.5 text-small text-ink-secondary">
           {draft ? t("mcp.paste.foundOne", { name: draft.name, where: where(draft) }) : t("mcp.paste.foundMany", { count: drafts.length, names: drafts.map((each) => each.name).join(", ") })}
         </p>
       )}
       {missing && (
         <div className="mt-3 space-y-3">
           {drafts.map((each, index) => (
-            <div key={index} className="space-y-3">
-              {drafts.length > 1 && (each.urlGap || each.headers.some((row) => row.gap) || each.env.some((row) => row.gap)) && <div className="px-2.5 text-[12px] font-medium text-ink">{each.name}</div>}
+            <div key={each.name} className="space-y-3">
+              {drafts.length > 1 && (each.urlGap || each.headers.some((row) => row.gap) || each.env.some((row) => row.gap)) && <div className="px-2.5 text-small font-medium text-ink">{each.name}</div>}
               {each.urlGap && (
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.url")}</span>
-                  <input value={each.url} spellCheck={false} onChange={(event) => setDrafts((current) => current.map((other, at) => at === index ? { ...other, url: event.target.value } : other))} className={FIELD} />
-                  <span className="mt-1 block px-2.5 text-[12px] leading-4 text-warning">{t("mcp.paste.urlMissing")}</span>
+                  <TextField value={each.url} spellCheck={false} onValueChange={(url) => setDrafts((current) => current.map((other, at) => at === index ? { ...other, url } : other))} className="mt-1" />
+                  <span className={MISSING}>{t("mcp.paste.urlMissing")}</span>
                 </label>
               )}
               <McpSecretRows kind="header" valuesOf="gaps" rows={each.headers} onChange={(headers) => setDrafts((current) => current.map((other, at) => at === index ? { ...other, headers } : other))} />
@@ -135,29 +120,31 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
         </div>
       )}
       {(adding || keysOnly) && drafts.length <= 1 && (
-        <button type="button" aria-expanded={details} onClick={() => { setDetails(!details); if (!drafts.length) setDrafts([emptyDraft()]); }}
-          className="mt-3 inline-flex items-center gap-1 px-2.5 text-[12px] font-medium text-ink-secondary hover:text-ink">
-          {details ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t("mcp.details")}
-        </button>
+        <div className="mt-3 px-1">
+          <TextButton size="small" aria-expanded={details} onClick={() => { setDetails(!details); if (!drafts.length) setDrafts([emptyDraft()]); }}>
+            <span className="inline-flex items-center gap-1">{details ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t("mcp.details")}</span>
+          </TextButton>
+        </div>
       )}
       {details && draft && (
         <div className="mt-3">
           {adding && (
-            <TransportSegmented value={draft.transport} onChange={(transport) => setDraft((current) => ({ ...current, transport }))} />
+            <SegmentedControl value={draft.transport} onValueChange={(transport) => setDraft((current) => ({ ...current, transport }))} label={t("mcp.field.type")}
+              options={[{ value: "remote", label: t("mcp.transport.remote") }, { value: "stdio", label: t("mcp.transport.stdio") }]} />
           )}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className={LABEL}>{t("mcp.field.name")}</span>
-              <input disabled={!adding} value={draft.name} maxLength={32} placeholder="github" className={cn(FIELD, "disabled:opacity-60")}
-                onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value.toLowerCase() }))} />
+              <TextField disabled={!adding} value={draft.name} maxLength={32} placeholder="github" className="mt-1"
+                onValueChange={(name) => setDraft((current) => ({ ...current, name: name.toLowerCase() }))} />
             </label>
             {draft.transport === "remote" ? (
               <>
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.url")}</span>
-                  <input autoFocus={!adding} value={draft.url} spellCheck={false} placeholder="https://mcp.example.com/mcp" className={FIELD}
-                    onChange={(event) => setDraft((current) => ({ ...current, url: event.target.value }))} />
-                  {draft.urlGap && <span className="mt-1 block px-2.5 text-[12px] leading-4 text-warning">{t("mcp.paste.urlMissing")}</span>}
+                  <TextField autoFocus={!adding} value={draft.url} spellCheck={false} placeholder="https://mcp.example.com/mcp" className="mt-1"
+                    onValueChange={(url) => setDraft((current) => ({ ...current, url }))} />
+                  {draft.urlGap && <span className={MISSING}>{t("mcp.paste.urlMissing")}</span>}
                 </label>
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.type")}</span>
@@ -167,34 +154,32 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
                 <div className="sm:col-span-2">
                   <div className={cn(LABEL, "mb-1")}>{t("mcp.field.headerRows")}</div>
                   <McpSecretRows kind="header" rows={draft.headers} onChange={(headers) => setDraft((current) => ({ ...current, headers }))} />
-                  <span className="mt-1 block px-2.5 text-[12px] leading-4 text-ink-secondary">{t("mcp.headersHint")}</span>
+                  <span className={NOTE}>{t("mcp.headersHint")}</span>
                 </div>
                 <div className="sm:col-span-2">
-                  <div className="px-2.5 text-[12px] font-medium text-ink">{t("mcp.oauth.title")}</div>
-                  <p className="m-0 mt-1 px-2.5 text-[12px] leading-4 text-ink-secondary">{savedOAuth ? t("mcp.oauth.hintRedirect", { uri: savedOAuth.redirectUri }) : t("mcp.oauth.hint")}</p>
+                  <div className="px-2.5 text-small font-medium text-ink">{t("mcp.oauth.title")}</div>
+                  <p className="m-0 mt-1 px-2.5 text-small text-ink-secondary">{savedOAuth ? t("mcp.oauth.hintRedirect", { uri: savedOAuth.redirectUri }) : t("mcp.oauth.hint")}</p>
                   <div className="mt-2 grid gap-4 sm:grid-cols-2">
                     <label className="block">
                       <span className={LABEL}>{t("mcp.oauth.clientId")}</span>
-                      <input value={draft.oauthClientId} spellCheck={false} autoComplete="off" className={cn(FIELD, "font-mono text-[12px]")}
-                        onChange={(event) => setDraft((current) => ({ ...current, oauthClientId: event.target.value }))} />
+                      <TextField value={draft.oauthClientId} spellCheck={false} autoComplete="off" className="mt-1"
+                        onValueChange={(oauthClientId) => setDraft((current) => ({ ...current, oauthClientId }))} />
                     </label>
-                    <label className="block">
-                      <span className={cn(LABEL, "flex items-center justify-between gap-2")}>
-                        {t("mcp.oauth.clientSecret")}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={secretId} className={LABEL}>{t("mcp.oauth.clientSecret")}</label>
                         {secretKept && (
-                          <button type="button" onClick={() => setDraft((current) => ({ ...current, oauthClientSecret: "", oauthForgetSecret: true }))} className="font-normal text-ink-secondary underline-offset-2 hover:text-ink hover:underline">
-                            {t("mcp.oauth.removeSecret")}
-                          </button>
+                          <TextButton size="small" onClick={() => setDraft((current) => ({ ...current, oauthClientSecret: "", oauthForgetSecret: true }))}>{t("mcp.oauth.removeSecret")}</TextButton>
                         )}
-                      </span>
-                      <input type="password" value={draft.oauthClientSecret} autoComplete="new-password" className={cn(FIELD, "font-mono text-[12px]")}
+                      </div>
+                      <PasswordField id={secretId} value={draft.oauthClientSecret} autoComplete="new-password" showLabel={t("automations.address.revealSecret")} className="mt-1"
                         placeholder={secretKept ? t("mcp.oauth.secretSaved") : t("mcp.oauth.secretOptional")}
-                        onChange={(event) => setDraft((current) => ({ ...current, oauthClientSecret: event.target.value }))} />
-                    </label>
+                        onValueChange={(oauthClientSecret) => setDraft((current) => ({ ...current, oauthClientSecret }))} />
+                    </div>
                     <label className="block sm:col-span-2">
                       <span className={LABEL}>{t("mcp.oauth.scopes")}</span>
-                      <input value={draft.oauthScopes} placeholder="offline_access api://my-app/mcp.read" spellCheck={false} className={cn(FIELD, "font-mono text-[12px]")}
-                        onChange={(event) => setDraft((current) => ({ ...current, oauthScopes: event.target.value }))} />
+                      <TextField value={draft.oauthScopes} placeholder="offline_access api://my-app/mcp.read" spellCheck={false} className="mt-1"
+                        onValueChange={(oauthScopes) => setDraft((current) => ({ ...current, oauthScopes }))} />
                     </label>
                   </div>
                 </div>
@@ -203,13 +188,13 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
               <>
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.command")}</span>
-                  <input autoFocus={!adding} value={draft.command} placeholder="npx" className={FIELD}
-                    onChange={(event) => setDraft((current) => ({ ...current, command: event.target.value }))} />
+                  <TextField autoFocus={!adding} value={draft.command} placeholder="npx" className="mt-1"
+                    onValueChange={(command) => setDraft((current) => ({ ...current, command }))} />
                 </label>
                 <label className="block sm:col-span-2">
                   <span className={LABEL}>{t("mcp.field.args")}</span>
-                  <textarea value={draft.args} placeholder={"-y\n@modelcontextprotocol/server-github"} rows={4} className={AREA}
-                    onChange={(event) => setDraft((current) => ({ ...current, args: event.target.value }))} />
+                  <TextArea value={draft.args} placeholder={"-y\n@modelcontextprotocol/server-github"} rows={4} className="mt-1"
+                    onValueChange={(args) => setDraft((current) => ({ ...current, args }))} />
                 </label>
                 <div className="sm:col-span-2">
                   <div className={cn(LABEL, "mb-1")}>{t("mcp.field.envRows")}</div>
@@ -228,13 +213,10 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
             options={[{ value: "", label: t("mcp.bots.every") }, ...choices.map((bot) => ({ value: bot.id, label: t("mcp.bots.only", { bot: bot.name }) }))]} />
         </label>
       )}
-      {error && <p role="alert" className="m-0 mt-3 px-2.5 text-[12px] leading-4 text-danger">{t(error.key, error.params)}</p>}
+      {error && <p role="alert" className="m-0 mt-3 px-2.5 text-small text-danger">{t(error.key, error.params)}</p>}
       <div className="mt-4 flex justify-end gap-2 px-2.5">
-        <button type="button" onClick={onCancel} className={mdSecondaryCls}>{t("mcp.cancel")}</button>
-        <button type="button" disabled={busy || !drafts.length} onClick={submit}
-          className={mdPrimaryCls}>
-          {busy && <Loader2 size={13} className="animate-spin" />} {t(adding ? "mcp.add" : "mcp.save")}
-        </button>
+        <Button onClick={onCancel}>{t("mcp.cancel")}</Button>
+        <Button look="primary" busy={saving} disabled={locked || !drafts.length} onClick={submit}>{t(adding ? "mcp.add" : "mcp.save")}</Button>
       </div>
     </div>
   );

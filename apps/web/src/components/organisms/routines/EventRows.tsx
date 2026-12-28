@@ -7,10 +7,11 @@ import type { LocaleKey } from "@/locales";
 import { turnOnInstantEvents } from "@/state/server-data/instant-events";
 import { useEventChoices } from "@/state/server-data/routines";
 import type { RoutineAppEvent, RoutineStarts } from "../../../../../../packages/shared/routines";
+import { Button } from "@/components/atoms/Button";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import { pillCls, Row } from "@/components/molecules/RoutineRows";
+import { Row } from "@/components/molecules/RoutineRows";
 import type { RowSaves } from "./routine-saves";
 
 const STARTS: Record<RoutineStarts, LocaleKey> = {
@@ -48,8 +49,8 @@ function Starts({ starts, saves }: { starts: RoutineStarts; saves: RowSaves }) {
   return (
     <Row name="starts" label={t("routines.event.starts")} error={saves.errors.starts} hint={allowAt && starts !== "now" ? t("settings.instant.allow") : undefined}>
       {t(STARTS[starts])}
-      {starts !== "now" && allowAt ? <button type="button" className={pillCls} onClick={() => void openExternalLink(allowAt)}>{t("settings.instant.openTailscale")}</button>
-        : (starts === "minute-or-now" || starts === "waits") && <button type="button" className={pillCls} disabled={busy} onClick={() => void makeInstant()}>{t("routines.event.makeInstant")}</button>}
+      {starts !== "now" && allowAt ? <Button size="row" onClick={() => void openExternalLink(allowAt)}>{t("settings.instant.openTailscale")}</Button>
+        : (starts === "minute-or-now" || starts === "waits") && <Button size="row" busy={busy} onClick={() => void makeInstant()}>{t("routines.event.makeInstant")}</Button>}
     </Row>
   );
 }

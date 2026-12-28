@@ -3,7 +3,9 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { AlertTriangle, ChevronRight } from "@/icons";
-import { buttonCls, LabelAction, rowCls } from "@/components/molecules/rows";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { LabelAction, rowCls } from "@/components/molecules/rows";
 import { Surface } from "@/components/molecules/RoutineRows";
 import type { CheckInLook, CheckInView } from "../../../../../../packages/shared/check-in";
 import { lookCost, lookDetail, lookWhen, outcomeLine } from "./look-lines";
@@ -11,7 +13,6 @@ import { Heading } from "@/components/molecules/Heading";
 
 const RECENT_LOOKS = 3;
 const quietRowCls = cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary");
-const pressRowCls = "w-full cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const TONE: Record<CheckInLook["outcome"]["kind"], string> = { told: "text-ink", quiet: "text-ink-secondary", failed: "text-ink-secondary", paused: "text-ink-secondary", skipped: "text-ink-tertiary" };
 
 export function RecentLooks({ view, failed, askAgain }: { view: CheckInView | null; failed: boolean; askAgain: () => Promise<void> }) {
@@ -26,7 +27,7 @@ export function RecentLooks({ view, failed, askAgain }: { view: CheckInView | nu
         {failed && !view && (
           <div role="alert" className={quietRowCls}>
             <span className="min-w-0 flex-1 text-warning">{t("checkIn.recent.unread")}</span>
-            <button type="button" className={buttonCls} disabled={trying} onClick={() => { setTrying(true); void askAgain().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</button>
+            <Button size="row" busy={trying} onClick={() => { setTrying(true); void askAgain().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</Button>
           </div>
         )}
         {!failed && !view && <div aria-busy="true" className={quietRowCls} />}
@@ -38,7 +39,7 @@ export function RecentLooks({ view, failed, askAgain }: { view: CheckInView | nu
             ))}
           </ul>
         )}
-        {!all && looks.length > RECENT_LOOKS && <button type="button" data-check-in-action="all-looks" onClick={() => setAll(true)} className={cn(quietRowCls, pressRowCls)}>{t("routines.runs.all", { count: looks.length })}</button>}
+        {!all && looks.length > RECENT_LOOKS && <Pressable look="row" data-check-in-action="all-looks" onClick={() => setAll(true)} className={quietRowCls}>{t("routines.runs.all", { count: looks.length })}</Pressable>}
       </Surface>
     </section>
   );
@@ -49,8 +50,8 @@ function Look({ look, open, onToggle }: { look: CheckInLook; open: boolean; onTo
   const detailId = `check-in-look-${look.id}`;
   return (
     <li data-check-in-look={look.outcome.kind} className={cn("list-none", open && "bg-ink/[0.035]")}>
-      <button type="button" aria-expanded={open} aria-controls={open ? detailId : undefined} onClick={onToggle}
-        className={cn(rowCls, pressRowCls, "grid grid-cols-[100px_minmax(0,1fr)_auto_14px] gap-x-2.5 text-[13px] leading-[18px] tabular-nums @max-[420px]:grid-cols-[minmax(0,1fr)_auto_14px] @max-[420px]:gap-y-0", TONE[look.outcome.kind])}>
+      <Pressable look="row" aria-expanded={open} aria-controls={open ? detailId : undefined} onClick={onToggle}
+        className={cn(rowCls, "grid grid-cols-[100px_minmax(0,1fr)_auto_14px] gap-x-2.5 text-[13px] leading-[18px] tabular-nums @max-[420px]:grid-cols-[minmax(0,1fr)_auto_14px] @max-[420px]:gap-y-0", TONE[look.outcome.kind])}>
         <time dateTime={new Date(look.at).toISOString()} title={new Date(look.at).toLocaleString(activeLocale(), { dateStyle: "long", timeStyle: "short" })}
           className="whitespace-nowrap text-ink-tertiary @max-[420px]:col-start-1 @max-[420px]:row-start-2 @max-[420px]:text-[12px] @max-[420px]:leading-4">{lookWhen(look.at)}</time>
         <span className="flex min-w-0 items-center gap-1.5" title={text}>
@@ -59,7 +60,7 @@ function Look({ look, open, onToggle }: { look: CheckInLook; open: boolean; onTo
         </span>
         <span className="text-end text-ink-tertiary">{lookCost(look.costUsd)}</span>
         <ChevronRight size={14} aria-hidden="true" className={cn("shrink-0 -translate-y-px text-ink-tertiary", open ? "rotate-90" : "rtl:-scale-x-100")} />
-      </button>
+      </Pressable>
       {open && (
         <dl id={detailId} className="m-0 grid grid-cols-[100px_minmax(56px,auto)_minmax(0,1fr)] gap-x-2.5 gap-y-1 px-3.5 pb-3 text-[13px] leading-[18px] text-ink-secondary @max-[420px]:grid-cols-[minmax(56px,auto)_minmax(0,1fr)]">
           {lookDetail(look).map(({ name, lines }) => (

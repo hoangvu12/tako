@@ -395,20 +395,6 @@
 .chat-file-glyph {
   box-shadow: 0 2px 6px color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
-.chat-file-card .table-action {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  color: color-mix(in srgb, var(--color-ink) 66%, transparent);
-  transition: background-color 0.12s, color 0.12s;
-}
-.chat-file-card .table-action:hover {
-  background-color: color-mix(in srgb, var(--color-ink) 6%, transparent);
-  color: var(--color-ink);
-}
 
 /* grok's + does not shrink on press */
 .composer-press[data-composer-plus]:active:not(:disabled) {

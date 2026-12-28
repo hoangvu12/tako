@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { Loader2 } from "@/icons";
 import { PROVIDER_SECTIONS, type ProviderSection } from "../../../../../../packages/shared/model-providers";
 import { searchTokens, type SearchHit } from "../../../../../../packages/shared/model-search";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useModelCompanies, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/state/server-data/model-companies";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Spinner } from "@/components/atoms/Spinner";
 import { Card, ItemRow, LabelAction, NavRow } from "@/components/molecules/ListRows";
 import { placeLine } from "./place-line";
 import { SearchField } from "@/components/molecules/SearchField";
@@ -37,7 +38,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
       <Card data-settings-block="model-directory">
         {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => void askAgain()} /> : (
           <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
-            <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.loading")}
+            <Spinner />{t("models.directory.loading")}
           </div>
         )}
       </Card>
@@ -125,7 +126,7 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
   if (hits === null) {
     return (
       <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-[13px] text-ink-tertiary">
-        <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.searching")}
+        <Spinner />{t("models.directory.searching")}
       </div>
     );
   }
@@ -140,10 +141,9 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
             {hit.group.connected
               ? <span className={cn(STATUS, "text-ink-tertiary")}>{t("models.status.connected")}</span>
               : (
-                <button type="button" data-connect-provider={hit.group.providerId} onClick={() => onConnect(hit.group.providerId)}
-                  className={cn(STATUS, "rounded-[6px] px-1.5 text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}>
+                <TextButton size="small" data-connect-provider={hit.group.providerId} onClick={() => onConnect(hit.group.providerId)} className="-me-1.5">
                   {t("models.status.connect")}
-                </button>
+                </TextButton>
               )}
           </div>
           {hit.models.map((model) => (

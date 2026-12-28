@@ -2,14 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Badge } from "../../apps/web/src/components/atoms/Badge";
-import { Button, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
-import { Checkbox } from "../../apps/web/src/components/atoms/Checkbox";
-import { IconButton, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
+import { BareField, BareTextArea } from "../../apps/web/src/components/atoms/BareField";
+import { Button, ButtonLink, type ButtonLook } from "../../apps/web/src/components/atoms/Button";
+import { Checkbox, CheckboxMark, CheckboxRow } from "../../apps/web/src/components/atoms/Checkbox";
+import { ChoiceLabel } from "../../apps/web/src/components/atoms/ChoiceLabel";
+import { IconButton, IconLink, type IconButtonLook } from "../../apps/web/src/components/atoms/IconButton";
 import { Kbd } from "../../apps/web/src/components/atoms/Kbd";
 import { Meter } from "../../apps/web/src/components/atoms/Meter";
 import { PasswordField } from "../../apps/web/src/components/atoms/PasswordField";
+import { Pressable } from "../../apps/web/src/components/atoms/Pressable";
 import { Progress } from "../../apps/web/src/components/atoms/Progress";
-import { Radio, RadioGroup } from "../../apps/web/src/components/atoms/Radio";
+import { Radio, RadioGroup, RadioMark, RadioRow } from "../../apps/web/src/components/atoms/Radio";
 import { SegmentedControl } from "../../apps/web/src/components/atoms/SegmentedControl";
 import { Separator } from "../../apps/web/src/components/atoms/Separator";
 import { Slider } from "../../apps/web/src/components/atoms/Slider";
@@ -20,12 +23,13 @@ import { TabList, TabPanel, Tabs } from "../../apps/web/src/components/atoms/Tab
 import { TextArea } from "../../apps/web/src/components/atoms/TextArea";
 import { TextButton } from "../../apps/web/src/components/atoms/TextButton";
 import { TextField } from "../../apps/web/src/components/atoms/TextField";
+import { RichTable } from "../../apps/web/src/components/molecules/RichTable";
 import { Dropdown, type DropdownOption } from "../../apps/web/src/components/molecules/Dropdown";
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
 import { say, sayWithUndo, Toasts } from "../../apps/web/src/components/molecules/Toasts";
-import { ArrowDown, ArrowUp, Copy, Plus, Search, Settings, Trash2, X } from "../../apps/web/src/icons";
+import { ArrowDown, ArrowUp, Copy, Download, Plus, Search, Settings, Trash2, X } from "../../apps/web/src/icons";
 import { cn } from "../../apps/web/src/lib/cn";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
@@ -90,10 +94,6 @@ function StateLine({ name, columns, children }: { name: string; columns: Column[
   );
 }
 
-function Labelled({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="flex min-w-0 items-center gap-2 text-label">{children}{label}</label>;
-}
-
 function FieldCell({ caption, children }: { caption: string; children: ReactNode }) {
   return <div className="flex min-w-0 flex-col gap-1.5"><span className="text-small text-ink-tertiary">{caption}</span>{children}</div>;
 }
@@ -130,9 +130,15 @@ function Buttons({ allBusy }: { allBusy: boolean }) {
         <Button size="row" busy={allBusy}>In a row</Button>
         <Button size="window" busy={allBusy}>In a window</Button>
         <Button size="card" busy={allBusy}>In a chat card</Button>
+        <Button size="page" look="primary" icon={<Plus />} busy={allBusy}>The next step of a phone page</Button>
       </Line>
+      <Line name="With a menu's arrow">
+        <Button size="card" look="primary" joinsMenu busy={allBusy}>Allow once</Button>
+      </Line>
+      <Line name="On a link"><ButtonLink href="https://example.com" icon={<Search />}>Open the page</ButtonLink></Line>
       <Line name="With icon">
         <Button size="row" icon={<Plus />} busy={allBusy}>New bot</Button>
+        <Button size="row" opensOutside busy={allBusy}>Book flight</Button>
         <Button look="primary" icon={<Plus />} busy={allBusy}>New bot</Button>
         <Button size="card" look="danger" icon={<Trash2 />} busy={allBusy} busyLabel="Deleting…">Delete Pepper</Button>
       </Line>
@@ -155,6 +161,10 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
         <IconButton look="filled" size="card" label="Close" busy={allBusy}><X size={16} /></IconButton>
         <IconButton look="filled" size="large" label="Close" busy={allBusy}><X size={18} /></IconButton>
       </Line>
+      <Line name="On a link">
+        <IconLink href="https://example.com" label="Save the picture"><Download size={16} /></IconLink>
+        <IconLink href="https://example.com" look="floating" size="card" label="Save the picture"><Download size={16} /></IconLink>
+      </Line>
       <Line name="In a strip">
         <IconButton square size="tight" label="Copy"><Copy size={14} /></IconButton>
         <IconButton square size="row" label="Settings"><Settings size={16} /></IconButton>
@@ -176,9 +186,12 @@ function IconButtons({ allBusy }: { allBusy: boolean }) {
           <Switch aria-label="Tool server" checked onCheckedChange={nothing} />
         </div>
       </Line>
+      <Line name="Above each other" nameAtTop><RichTable {...TIMES} name="Trains" card /></Line>
     </Group>
   );
 }
+
+const TIMES = { columns: [{ text: "Train" }, { text: "Leaves" }], rows: [["Lisbon", "9:10"], ["Porto", "11:40"], ["Faro", "14:05"]].map((row) => row.map((text) => ({ text }))) };
 
 function TextButtons({ allBusy }: { allBusy: boolean }) {
   return (
@@ -191,6 +204,20 @@ function TextButtons({ allBusy }: { allBusy: boolean }) {
       </StateLine>
       <StateLine name="Danger" columns={PRESS_COLUMNS}>
         {(column) => <TextButton look="danger" className="-ms-1.5" disabled={column.off} busy={column.busy || allBusy}>Remove</TextButton>}
+      </StateLine>
+    </Group>
+  );
+}
+
+function Rows() {
+  return (
+    <Group title="Rows" columns={PRESS_COLUMNS}>
+      <StateLine name="Row" columns={PRESS_COLUMNS}>
+        {(column) => (
+          <Pressable look="row" disabled={column.off} className="-ms-2 flex min-h-8 items-center rounded-square px-2 text-label touch:min-h-11">
+            <span className="min-w-0 flex-1 truncate">Backups</span>
+          </Pressable>
+        )}
       </StateLine>
     </Group>
   );
@@ -209,6 +236,8 @@ function CheckboxCell({ column }: { column: Column }) {
 function Choices() {
   const [pepper, setPepper] = useState(true);
   const [who, setWho] = useState("all");
+  const [flight, setFlight] = useState("Morning");
+  const [extras, setExtras] = useState(["Bag"]);
   return (
     <Group title="Choices" columns={CHOICE_COLUMNS}>
       <StateLine name="Switch" columns={CHOICE_COLUMNS}>{(column) => <SwitchCell column={column} />}</StateLine>
@@ -221,15 +250,42 @@ function Choices() {
         )}
       </StateLine>
       <Line name="With words" className="gap-x-6">
-        <Labelled label="Pepper"><Checkbox checked={pepper} onCheckedChange={setPepper} /></Labelled>
-        <Labelled label="Some of them"><Checkbox checked="some" onCheckedChange={nothing} /></Labelled>
-        <Labelled label="Still to choose"><Checkbox checked={false} wrong onCheckedChange={nothing} /></Labelled>
+        <ChoiceLabel box={<Checkbox checked={pepper} onCheckedChange={setPepper} />}>Pepper</ChoiceLabel>
+        <ChoiceLabel box={<Checkbox checked="some" onCheckedChange={nothing} />}>Some of them</ChoiceLabel>
+        <ChoiceLabel box={<Checkbox checked={false} wrong onCheckedChange={nothing} />}>Still to choose</ChoiceLabel>
       </Line>
       <Line name="One of two">
         <RadioGroup label="Who can use it" value={who} onValueChange={setWho} className="flex flex-wrap gap-x-6 gap-y-3">
-          <Labelled label="Every bot"><Radio value="all" /></Labelled>
-          <Labelled label="Only some"><Radio value="some" /></Labelled>
+          <ChoiceLabel box={<Radio value="all" />}>Every bot</ChoiceLabel>
+          <ChoiceLabel box={<Radio value="some" />}>Only some</ChoiceLabel>
         </RadioGroup>
+      </Line>
+      <Line name="A list of boxes" nameAtTop>
+        <div className="flex w-60 flex-col gap-1.5 touch:gap-0">
+          <RadioGroup label="Who may use it" value={who} onValueChange={setWho} className="flex flex-col gap-1.5 touch:gap-0">
+            <ChoiceLabel box={<Radio value="all" />}>All bots</ChoiceLabel>
+            <ChoiceLabel box={<Radio value="some" />}>Only these</ChoiceLabel>
+          </RadioGroup>
+          {["Bag", "Seat", "Meal"].map((extra) => (
+            <ChoiceLabel key={extra} box={<Checkbox checked={extras.includes(extra)} onCheckedChange={(on) => setExtras(on ? [...extras, extra] : extras.filter((one) => one !== extra))} />}>{extra} for the trip</ChoiceLabel>
+          ))}
+        </div>
+      </Line>
+      <Line name="Whole rows">
+        <RadioGroup label="Which flight" value={flight} onValueChange={setFlight} className="flex w-60 flex-col">
+          {["Morning", "Evening"].map((time) => (
+            <RadioRow key={time} value={time} className="flex min-h-8 items-center rounded-square px-2 text-label ready:hover:bg-fill data-checked:bg-fill touch:min-h-11">{time}</RadioRow>
+          ))}
+        </RadioGroup>
+      </Line>
+      <Line name="Rows to tick">
+        <div role="group" aria-label="Extras" className="flex gap-1.5">
+          {["Bag", "Seat", "Meal"].map((extra) => (
+            <CheckboxRow key={extra} checked={extras.includes(extra)} onCheckedChange={(on) => setExtras(on ? [...extras, extra] : extras.filter((one) => one !== extra))}
+              className="h-8 rounded-full bg-fill px-3 text-label data-checked:bg-primary data-checked:text-primary-ink touch:h-11">{extra}</CheckboxRow>
+          ))}
+        </div>
+        <span className="flex items-center gap-2"><RadioMark chosen /><RadioMark chosen={false} /><RadioMark chosen={false} wrong /><CheckboxMark checked /><CheckboxMark checked={false} /></span>
       </Line>
     </Group>
   );
@@ -284,6 +340,8 @@ function Fields() {
         <FieldCell caption="Secret"><PasswordField aria-label="Key" showLabel="Show key" autoComplete="off" value={key} onValueChange={setKey} /></FieldCell>
         <FieldCell caption="In a row"><TextField size="row" aria-label="Bot’s name" value={name} onValueChange={setName} /></FieldCell>
         <FieldCell caption="In a chat card"><TextField size="card" aria-label="Bot’s name" value={name} onValueChange={setName} /></FieldCell>
+        <FieldCell caption="Without a box"><BareField aria-label="Bot’s name" value={name} onValueChange={setName} className="h-8 text-title font-medium touch:h-11" /></FieldCell>
+        <FieldCell caption="Several lines, without a box"><BareTextArea rows={1} aria-label="What it does" value={about} onValueChange={setAbout} className="text-body" /></FieldCell>
         <FieldCell caption="Several lines"><TextArea grows rows={2} aria-label="What it does" value={about} onValueChange={setAbout} /></FieldCell>
       </div>
     </Group>
@@ -437,7 +495,7 @@ function Page() {
       <div data-sheet="" className="mx-auto flex max-w-[1400px] flex-col gap-10 px-5 py-10 md:px-10">
         <h1 className="text-heading font-medium">Tako’s controls</h1>
         <div className="grid grid-cols-1 gap-x-12 gap-y-12 xl:grid-cols-[55fr_45fr]">
-          <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><Marks /></div>
+          <div className="flex min-w-0 flex-col gap-12"><Buttons allBusy={allBusy} /><IconButtons allBusy={allBusy} /><TextButtons allBusy={allBusy} /><Rows /><Marks /></div>
           <div className="flex min-w-0 flex-col gap-12"><Choices /><Strips /><Fields /><Amounts /></div>
         </div>
         <Popups />

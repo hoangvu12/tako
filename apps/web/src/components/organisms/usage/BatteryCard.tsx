@@ -10,6 +10,7 @@ import { formatCost } from "@/lib/usage-trace";
 import { MASCOT_INK } from "@/lib/mascot";
 import { useBattery } from "@/state/server-data/usage";
 import { useStore } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Card as RowsCard, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
@@ -47,13 +48,13 @@ export function BatteryCard() {
     const bot = row.kind === "bot" ? state.bots.find((one) => one.id === row.id) : undefined;
     return (
       <li key={key}>
-        <button type="button" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)} data-battery-row={key}
-          className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-start text-[13px] leading-[18px] transition-colors duration-100 ease-out hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+        <Pressable look="row" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)} data-battery-row={key}
+          className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-label")}>
           <span className={cn("flex min-w-0 items-center text-ink", nested ? "gap-2 ps-[calc(24px+var(--row-gap,8px))]" : "gap-[var(--row-gap,8px)]")}>
             {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
               <span className="flex items-baseline gap-1.5"><span className="truncate">{bot?.name ?? row.name}</span></span>
-              {row.capUsd !== undefined && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
+              {row.capUsd !== undefined && <span className="block truncate text-small text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
             </span>
           </span>
           <span className={cn("overflow-hidden rounded-full bg-ink/[0.06]", nested ? "h-1" : "h-1.5")} aria-hidden="true">
@@ -64,7 +65,7 @@ export function BatteryCard() {
             <span className="ms-1.5 inline-block min-w-[2.5rem] text-[12px] text-ink-tertiary">{sharePercent(row.share)}</span>
           </span>
           <Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" />
-        </button>
+        </Pressable>
         {open === key && (
           <div className="px-[var(--row-x,8px)] pb-2 ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]">
             <OffWhen off={state.bots.find((one) => one.id === (row.kind === "bot" ? row.id : row.botId))?.deviceOffline}>

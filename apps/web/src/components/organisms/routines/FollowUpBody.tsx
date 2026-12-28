@@ -7,8 +7,9 @@ import { friendlyError } from "@/lib/plain-error";
 import { useStore, type Bot } from "@/state/store";
 import { botOpensTo, openBotThread } from "@/state/thread-navigation";
 import type { WaitsFor } from "../../../../../../packages/shared/waits";
+import { Button } from "@/components/atoms/Button";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
-import { pillCls, Row, Surface } from "@/components/molecules/RoutineRows";
+import { Row, Surface } from "@/components/molecules/RoutineRows";
 
 function waitsForText(waitsFor: WaitsFor): string | null {
   switch (waitsFor.kind) {
@@ -47,13 +48,13 @@ export function FollowUpBody({ bot, item, onOpenChat }: { bot: Bot; item: WaitFo
         <Row name="when" label={t("routines.inline.when")} error={error} stacks>
           <span className="min-w-0">{followUpWhen(item)}</span>
           <OffWhileOffline>
-            <button type="button" data-follow-up-action="cancel" aria-label={t("botPanel.followUp.cancel", { name: item.name })} disabled={cancelling} onClick={cancel} className={pillCls}>{t("common.cancel")}</button>
+            <Button size="row" data-follow-up-action="cancel" aria-label={t("botPanel.followUp.cancel", { name: item.name })} busy={cancelling} onClick={cancel}>{t("common.cancel")}</Button>
           </OffWhileOffline>
         </Row>
         {waits && <Row name="waits-for" label={t("followUp.waitsFor")} stacks><span className="min-w-0 wrap-anywhere">{waits}</span></Row>}
         <Row name="chat" label={t("followUp.setIn")}>
           <span dir="auto" className="min-w-0 truncate">{conversationLabel({ main: botOpensTo(bot) === threadId, title: task?.title ?? "" })}</span>
-          <button type="button" data-follow-up-action="open-chat" onClick={openChat} className={pillCls}>{t("followUp.openChat")}</button>
+          <Button size="row" data-follow-up-action="open-chat" onClick={openChat}>{t("followUp.openChat")}</Button>
         </Row>
       </Surface>
       {followUp && (

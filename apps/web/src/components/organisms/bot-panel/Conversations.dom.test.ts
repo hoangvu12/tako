@@ -318,7 +318,7 @@ describe("a bot's conversations in its panel", () => {
   it("starts a new conversation from +, keeping the panel open on a wide window", () => {
     render(research());
     const add = host.querySelector("[data-conversations-new]")!;
-    expect(add.getAttribute("aria-label")).toBe("New conversation");
+    expect(add.textContent).toBe("New conversation");
     click(add);
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "newTask", botId: "research" }]]);
   });

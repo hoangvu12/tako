@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Button } from "../components/atoms/Button";
+import { TextField } from "../components/atoms/TextField";
 import { DesktopWorkspaceSwitcher } from "../components/organisms/sidebar/DesktopWorkspaceSwitcher";
 import { productName } from "../lib/brand";
 
@@ -14,9 +16,7 @@ import {
 } from "../lib/session";
 import { pairedDestination } from "../lib/phone-pairing";
 
-const input = "mt-1 w-full rounded-md border border-transparent bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
-const button = "mt-5 w-full rounded-md bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink disabled:opacity-50";
-const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
+const fieldLabel = "mb-1 mt-4 block text-label text-ink-secondary";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
 export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.takoDesktop?.workspaces)): boolean {
@@ -118,27 +118,25 @@ export function PairPage({ initialCode, reason }: { initialCode: string | null; 
             <label className={fieldLabel} htmlFor="pair-code">
               Pairing code
             </label>
-            <input
+            <TextField
               id="pair-code"
+              size="card"
               value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
+              onValueChange={(next) => {
+                setCode(next);
                 setAttemptId(newAttemptId());
               }}
               placeholder="XXXX-XXXX-XXXX"
               autoComplete="one-time-code"
               autoCapitalize="characters"
               spellCheck={false}
-              className={`${input} font-mono text-[15px] tracking-[0.12em]`}
             />
             <label className={fieldLabel} htmlFor="pair-label">
               This device
             </label>
-            <input id="pair-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} className={input} />
-            {error ? <p className="mt-3 text-[13px] text-danger">{error}</p> : null}
-            <button type="submit" disabled={busy} className={button}>
-              {busy ? "Connecting…" : "Connect"}
-            </button>
+            <TextField id="pair-label" size="card" value={label} onValueChange={setLabel} maxLength={80} />
+            {error ? <p className="mt-3 text-[13px] text-danger" role="alert">{error}</p> : null}
+            <Button type="submit" look="primary" size="card" busy={busy} busyLabel="Connecting…" className="mt-5 w-full">Connect</Button>
           </form>
         )}
       </div>

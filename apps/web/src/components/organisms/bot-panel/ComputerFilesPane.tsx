@@ -1,6 +1,7 @@
 import { FileText, FolderOpen } from "@/icons";
 import { useMemo } from "react";
 import { useStore, visibleMessages, type Bot } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { collectMessageFiles, fileIdentity, splitMessageAttachments, type GalleryFile } from "@/components/organisms/attachments/AttachmentGallery";
 import { AttachedFileChip, type MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
@@ -113,15 +114,13 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
           <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink" title={cwd ?? undefined}>
             {cwd ? shortPath(cwd, home) : cwd === null ? t("computer.files.homeFolder") : t("computer.files.privateFolder", { name: bot.name })}
           </span>
-          <button
-            type="button"
+          <Button size="row"
             onClick={() => {
               openBotSettings(dispatch, "access", { page: "folder" });
             }}
-            className="shrink-0 rounded-lg bg-control px-2.5 py-1 text-[12px] text-ink hover:bg-raised-hover"
           >
             {t(pinned === undefined ? "computer.files.changeFolder" : "computer.files.changeDefaultFolder")}
-          </button>
+          </Button>
         </div>
         {pinned !== undefined && <p className="mt-2 text-[12px] leading-5 text-ink-secondary">{t("computer.files.pinnedFolderHint")}</p>}
       </div>

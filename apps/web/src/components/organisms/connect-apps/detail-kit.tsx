@@ -1,12 +1,15 @@
-import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { ConfirmPage } from "@/mobile/sheets/ConfirmPage";
 import { NamePage } from "@/mobile/sheets/NamePage";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
+import { TextField, type TextFieldProps } from "@/components/atoms/TextField";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { Pill, RowWords, type HintTone } from "./AppRow";
+import { RowWords, type HintTone } from "./AppRow";
 import "./connect-apps.css";
 
 type Marks = Record<`data-${string}`, string | undefined>;
@@ -55,15 +58,15 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
   const row = (
     <ActionRow mark={<AccountMark />} name={name} hint={problem && step === "rest" ? <span role="alert">{problem}</span> : said ? <span role="status">{said}</span> : hint}
       tone={problem && step === "rest" ? "danger" : said ? undefined : tone} data-one={undefined} data-account-row="" {...rest}>
-      {asking ? <Pill label={t("common.cancel")} tone="quiet" disabled={step === "leaving"} onClick={() => { stay(); out.current?.focus(); }} /> : children}
-      <button ref={out} type="button" className="ca-pill" data-tone={asking ? "danger" : "quiet"} disabled={busy || step === "leaving"} aria-busy={step === "leaving" || undefined} aria-label={disconnectLabel}
+      {asking ? <Button look="quiet" size="row" disabled={step === "leaving"} onClick={() => { stay(); out.current?.focus(); }}>{t("common.cancel")}</Button> : children}
+      <Button ref={out} look={asking ? "danger" : "quiet"} size="row" disabled={busy} busy={step === "leaving"} aria-label={disconnectLabel}
         onClick={(event) => {
           setProblem(null);
           if (!asking) setStep("asking");
           else if (event.detail < 2) void disconnect();
         }}>
-        <span>{t("connectors.disconnect")}</span>
-      </button>
+        {t("connectors.disconnect")}
+      </Button>
     </ActionRow>
   );
   if (!phone) return row;
@@ -86,10 +89,10 @@ export function AddRow({ name, hint, inputLabel, maxLength = 60, busy = false, o
   if (!naming || phone) {
     return (
       <>
-        <button type="button" className="ca-row ca-row-link" disabled={busy} data-add-account="" data-one={hint ? undefined : ""} onClick={start}>
+        <Pressable className="ca-row ca-row-link" disabled={busy} data-add-account="" data-one={hint ? undefined : ""} onClick={start}>
           <AccountMark add />
           <RowWords name={name} hint={hint} />
-        </button>
+        </Pressable>
         {phone && inputLabel && <NamePage open={naming} title={name} label={inputLabel} placeholder={placeholder} maxLength={maxLength} action={t("connectors.action.continue")} onSave={async (given) => { setNaming(false); onAdd(given); return "saved"; }} onCancel={() => setNaming(false)} />}
       </>
     );
@@ -104,27 +107,30 @@ export function AddRow({ name, hint, inputLabel, maxLength = 60, busy = false, o
       stop();
     }}>
       <AccountMark add />
-      <input ref={input} autoFocus className="ca-input" value={label} maxLength={maxLength} autoComplete="off" spellCheck={false} placeholder={placeholder} aria-label={inputLabel} onChange={(event) => setLabel(event.target.value)} />
-      <Pill label={t("common.cancel")} tone="quiet" onClick={stop} />
-      <Pill type="submit" label={t("connectors.action.continue")} tone="primary" />
+      <TextField ref={input} autoFocus className="flex-1" value={label} maxLength={maxLength} autoComplete="off" spellCheck={false} placeholder={placeholder} aria-label={inputLabel} onValueChange={setLabel} />
+      <Button look="quiet" size="row" onClick={stop}>{t("common.cancel")}</Button>
+      <Button type="submit" look="primary" size="row">{t("connectors.action.continue")}</Button>
     </form>
   );
 }
 
-export function FormField({ label, help, problem, narrow = false, id: given, children, ...input }: {
+export interface FormFieldControl { id: string; "aria-describedby"?: string; wrong: boolean }
+
+export function FormField({ label, help, problem, narrow = false, id: given, children = (control) => <TextField {...input} {...control} value={value} autoComplete="off" autoCapitalize="none" spellCheck={false} onValueChange={(value) => onChange?.({ target: { value } })} />, value = "", onChange, ...input }: {
   label: string;
   help?: ReactNode;
   problem?: string;
   narrow?: boolean;
-  children?: (field: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, "children">) {
+  id?: string;
+  children?: (control: FormFieldControl) => ReactNode;
+  onChange?: (event: { target: { value: string } }) => void;
+} & Partial<Pick<TextFieldProps, "type" | "inputMode" | "dir" | "value">>) {
   const own = useId();
   const id = given ?? own;
-  const field = { id, "aria-describedby": [help ? `${id}-help` : "", problem ? `${id}-problem` : ""].filter(Boolean).join(" ") || undefined, "aria-invalid": problem ? true as const : undefined };
   return (
     <div className="ca-form-field" data-narrow={narrow ? "" : undefined}>
       <label htmlFor={id}>{label}</label>
-      {children ? children(field) : <input autoComplete="off" autoCapitalize="none" spellCheck={false} {...input} {...field} className="ca-input" />}
+      {children({ id, "aria-describedby": [help ? `${id}-help` : "", problem ? `${id}-problem` : ""].filter(Boolean).join(" ") || undefined, wrong: Boolean(problem) })}
       {help && <small id={`${id}-help`}>{help}</small>}
       {problem && <small id={`${id}-problem`} data-tone="danger">{problem}</small>}
     </div>
@@ -137,8 +143,8 @@ export function SubmitRow({ hint, problem, busy, busyHint, label, onCancel }: { 
       <span className="ca-row-main">
         <span className="ca-row-hint" data-tone={problem && !busy ? "danger" : undefined} role={problem && !busy ? "alert" : "status"}>{busy ? busyHint : problem ?? hint}</span>
       </span>
-      {onCancel && <Pill label={t("common.cancel")} tone="quiet" data-cancel="" onClick={onCancel} />}
-      <Pill type="submit" label={label} tone="primary" data-wide="" disabled={busy} aria-busy={busy || undefined} />
+      {onCancel && <Button look="quiet" size="row" data-cancel="" onClick={onCancel}>{t("common.cancel")}</Button>}
+      <Button type="submit" look="primary" size="row" busy={busy} className="min-w-[124px]">{label}</Button>
     </div>
   );
 }

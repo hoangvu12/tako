@@ -5,10 +5,11 @@ import { exportDesign, type ShownExport } from "@/state/server-data/design-expor
 import { inWrittenOrder } from "../../../../../../packages/shared/design/canvas-order";
 import type { Design } from "../../../../../../packages/shared/design/design";
 import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, isPictureFormat, type DesignExportFormat, type DesignExportScale } from "../../../../../../packages/shared/design/export";
-import { pillCls, pillPrimaryCls, rowCls, RowText, SelectRow } from "@/components/molecules/ListRows";
+import { Button } from "@/components/atoms/Button";
+import { rowCls, RowText, SelectRow } from "@/components/molecules/ListRows";
 import { Popover } from "@/components/molecules/Popover";
 import { Reveal } from "@/components/molecules/ConnectMotion";
-import { Segmented } from "@/components/atoms/Segmented";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 
 export const ALL_SCREENS = "";
 export interface ExportChoice { screen: string; format: DesignExportFormat; scale: DesignExportScale }
@@ -49,23 +50,24 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, butto
         <SelectRow title={t("design.export.format")} value={choice.format} options={FORMATS} onChange={(format) => onChoice({ ...choice, format })} />
         <div inert={!hasSize} className={cn(rowCls, FADES, !hasSize && "opacity-40")}>
           <RowText title={t("design.export.size")} />
-          <Segmented aria-label={t("design.export.size")} value={String(choice.scale)} options={SCALES} onChange={(scale) => onChoice({ ...choice, scale: Number(scale) as DesignExportScale })} />
+          <SegmentedControl label={t("design.export.size")} value={String(choice.scale)} options={SCALES} onValueChange={(scale) => onChoice({ ...choice, scale: Number(scale) as DesignExportScale })} />
         </div>
       </div>
-      <Reveal>{shown?.state === "saved" && shown.picturesNote && <p className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-ink-secondary">{shown.picturesNote}</p>}</Reveal>
-      <Reveal>{hasFailed && <p role="alert" className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-danger">{shown.error}</p>}</Reveal>
+      <Reveal>{shown?.state === "saved" && shown.picturesNote && <p className="m-0 break-words px-2 pt-1.5 text-label text-ink-secondary">{shown.picturesNote}</p>}</Reveal>
+      <Reveal>{hasFailed && <p role="alert" className="m-0 break-words px-2 pt-1.5 text-label text-danger">{shown.error}</p>}</Reveal>
       <div className="mt-1.5 flex items-center gap-2 px-2 pb-1">
-        <span role="status" className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tabular-nums text-ink-secondary">
+        <span role="status" className="min-w-0 flex-1 truncate text-label tabular-nums text-ink-secondary">
           <span key={shown?.state} className="animate-fade-in">{isWorking ? exportingWords(shown) : shown?.state === "saved" ? t("design.export.saved") : ""}</span>
         </span>
-        <button
-          type="button"
+        <Button
+          size="row"
+          look={isWorking ? "secondary" : "primary"}
           data-canvas-export-action
           onClick={(event) => { if (!isWorking) start(); else if (event.detail < 2) shown.cancel(); }}
-          className={cn(isWorking ? pillCls : pillPrimaryCls, "min-w-[72px] justify-center")}
+          className="min-w-20"
         >
           {isWorking ? t("common.cancel") : hasFailed ? t("common.tryAgain") : t("design.export.start")}
-        </button>
+        </Button>
       </div>
     </Popover>
   );

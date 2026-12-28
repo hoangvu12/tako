@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
 import { FolderOpen } from "@/icons";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import type { Bot } from "@/state/store";
+import { TextField } from "@/components/atoms/TextField";
+import { Button } from "@/components/atoms/Button";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { useWorkingFolder } from "./AccessSection";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
@@ -14,7 +15,7 @@ import { FilesPage } from "@/components/organisms/documents/FilesSection";
 import { useOpenDocument } from "@/components/organisms/documents/document-data";
 import { DocumentPage } from "@/components/organisms/documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
-import { buttonCls, Card, fieldCls, NoteRow, CheckRow, rowCls } from "@/components/molecules/rows";
+import { Card, NoteRow, CheckRow, rowCls } from "@/components/molecules/rows";
 import { MemoryList } from "./MemoryLibrary";
 import { useMemoryLibrary } from "./use-memory-library";
 
@@ -82,10 +83,9 @@ export function FolderPage({ bot }: PageContext) {
               <div data-selectable="" className="min-w-0 flex-1 truncate px-0.5 font-mono text-[13px] leading-[18px] text-ink" title={bot.cwd}>
                 {bot.cwd ? shortPath(bot.cwd, home) : <span className="text-ink-secondary">{t("botPanel.ui.botAccessFolderPrivate")}</span>}
               </div>
-              <button type="button" data-panel-action="pick-folder" disabled={saving} onClick={() => void pick()} className={buttonCls}>
-                <FolderOpen size={14} aria-hidden="true" />
+              <Button size="row" busy={saving} icon={<FolderOpen />} data-panel-action="pick-folder" onClick={() => void pick()}>
                 {t("botPanel.ui.botAccessFolderChoose")}
-              </button>
+              </Button>
             </div>
           ) : (
             <form
@@ -97,14 +97,15 @@ export function FolderPage({ bot }: PageContext) {
                 if (path) void save(path);
               }}
             >
-              <input
+              <TextField
+                size="row"
                 value={draft ?? bot.cwd ?? ""}
                 placeholder={t("botPanel.ui.botAccessFolderPlaceholder")}
                 aria-label={t("botPanel.ui.botAccessFolderTitle")}
-                onChange={(event) => setDraft(event.target.value)}
-                className={cn(fieldCls, "font-mono")}
+                onValueChange={setDraft}
+                className="flex-1"
               />
-              <button type="submit" disabled={saving || draft === null} className={buttonCls}>{t("botPanel.ui.botAccessFolderSave")}</button>
+              <Button size="row" type="submit" busy={saving} disabled={draft === null}>{t("botPanel.ui.botAccessFolderSave")}</Button>
             </form>
           )}
           {error && <NoteRow tone="warn">{error}</NoteRow>}

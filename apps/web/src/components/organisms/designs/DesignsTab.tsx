@@ -10,8 +10,10 @@ import { useDesigns } from "@/state/server-data/designs";
 import { useStore, type Bot } from "@/state/store";
 import type { DesignSummary } from "../../../../../../packages/shared/design/design";
 import { Ellipsis, Pencil, Trash2 } from "@/icons";
-import { buttonCls, Card, NoteRow, PanelEmpty } from "@/components/molecules/rows";
-import { ELEVATED_FLOAT, ELEVATED_HOVER } from "@/components/atoms/elevated";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Card, NoteRow, PanelEmpty } from "@/components/molecules/rows";
 import { kindOf } from "@/components/organisms/right-side/tab-kinds";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -49,7 +51,7 @@ export function DesignsTab({ bot }: { bot: Bot }) {
             <Card>
               <NoteRow tone="danger">{t("design.list.failed")}</NoteRow>
               {why && <NoteRow data-selectable="">{why}</NoteRow>}
-              <button type="button" onClick={() => void askAgain()} className={cn(buttonCls, "mx-2 mb-1 self-start")}>{t("common.tryAgain")}</button>
+              <Button size="row" className="mx-2 mb-1 self-start" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button>
             </Card>
           )}
           {shows === "empty" && <PanelEmpty data-panel-empty="designs" tako={{ look: "glasses" }} title={t("design.list.empty")}>{t("design.list.emptyHint", { name: bot.name })}</PanelEmpty>}
@@ -101,19 +103,18 @@ const Designs = memo(function Designs({ designs, ...rest }: { botId: string; des
 const Tile = memo(function Tile({ botId, design, when, onOpen, onRename, onDelete }: { botId: string; design: DesignSummary; when: string } & Actions) {
   return (
     <>
-      <button
-        type="button"
+      <Pressable
         onPointerEnter={() => void kindOf({ kind: "design", botId, designId: design.id, name: design.name }).Draw.preload().catch(() => undefined)}
         onMouseDown={leaveCaretInComposer}
         onClick={(event) => onOpen(design, event)}
-        className="group/open flex w-full cursor-pointer flex-col text-start focus-visible:outline-none"
+        className="flex w-full flex-col rounded-menu text-start"
       >
-        <span className={cn(TILE, "bg-canvas transition-colors duration-[120ms] group-hover:bg-[color-mix(in_srgb,var(--color-canvas),var(--color-ink)_10%)] group-focus-visible/open:ring-2 group-focus-visible/open:ring-focus")}>
+        <span className={cn(TILE, "bg-canvas transition-colors duration-[120ms] group-hover:bg-[color-mix(in_srgb,var(--color-canvas),var(--color-ink)_10%)]")}>
           {design.picture && <CardPicture botId={botId} picture={design.picture} loading="lazy" className="p-2" />}
         </span>
         <span dir="auto" data-tip-clipped={design.name} className="mt-2 max-w-full truncate px-0.5 text-[14px] font-medium leading-5 text-ink">{design.name}</span>
         <span className="max-w-full truncate px-0.5 text-[13px] leading-[18px] text-ink-secondary">{when}</span>
-      </button>
+      </Pressable>
       <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
         <Menu
           label={t("design.list.menu", { name: design.name })}
@@ -122,12 +123,7 @@ const Tile = memo(function Tile({ botId, design, when, onOpen, onRename, onDelet
             { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, startsGroup: true, danger: true, onSelect: () => onDelete(design) },
           ]}
         >
-          <MenuTrigger
-            aria-label={t("design.list.menu", { name: design.name })}
-            className={cn("flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-9", ELEVATED_FLOAT, ELEVATED_HOVER)}
-          >
-            <Ellipsis size={14} aria-hidden="true" />
-          </MenuTrigger>
+          <MenuTrigger render={<IconButton look="floating" size="row" label={t("design.list.menu", { name: design.name })}><Ellipsis size={14} /></IconButton>} />
         </Menu>
       </div>
     </>

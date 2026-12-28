@@ -51,7 +51,7 @@ describe("the phone's full-screen table", () => {
     expect([...el.querySelectorAll<HTMLElement>("tbody tr:first-child td")].map((td) => td.style.textAlign)).toEqual(["left", "right"]);
   });
 
-  it("can search a long table, and says in the search field how many rows match", async () => {
+  it("can search a long table, and says beside the search field how many rows match, and clears it at a press", async () => {
     expect((await open(8)).querySelector("input[type=search]")).toBeNull();
     act(() => root!.unmount());
     host!.remove();
@@ -62,6 +62,9 @@ describe("the phone's full-screen table", () => {
       search.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(firstColumn(el)).toEqual(["Pro", "Nonprofit"]);
-    expect(search.closest("label")!.querySelector("[role=status]")!.textContent).toBe("2 rows");
+    expect([...el.querySelectorAll("[role=status]")].map((one) => one.textContent)).toContain("2 rows");
+    await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Clear search"]')!.click());
+    expect(search.value).toBe("");
+    expect(firstColumn(el)).toHaveLength(10);
   });
 });

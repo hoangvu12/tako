@@ -17,8 +17,6 @@ const AppsKeptReady = lazyScreen("AppsKeptReady", async () => (await import("./A
 const hosts: Array<(owns: boolean) => void> = [];
 const settle = () => hosts.forEach((own, index) => own(index === 0));
 
-/** Draws the Connect Apps window and the Bot templates it leads to. Mount it once, anywhere under the store; a second
- * host stays empty, so a button that carries one cannot open the window twice. */
 export function ConnectAppsHost() {
   const now = useConnectApps();
   const { open } = now;
@@ -46,7 +44,6 @@ export function ConnectAppsHost() {
       settle();
     };
   }, []);
-  // read the catalog, the snapshot and what is connected once the app is idle after boot, so the first open is complete
   useEffect(() => {
     if (!first) return;
     const prepare = () => { preloadConnectApps(); setIdle(true); };

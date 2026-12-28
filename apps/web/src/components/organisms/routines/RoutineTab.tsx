@@ -7,15 +7,16 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { MoreHorizontal } from "@/icons";
 import { useAutomationActions } from "./actions";
+import { BareField } from "@/components/atoms/BareField";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { BotSwitch } from "@/components/molecules/rows";
 import { OfflineLine, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { mayRunNow, RoutineBody, routineMenu, whenNext } from "./RoutineBody";
-import { pillCls } from "@/components/molecules/RoutineRows";
 import { useRoutineDraft } from "./routine-drafts";
 import { useShownRoutine, type ShownRoutine } from "./routine-saves";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Gone } from "@/components/molecules/Gone";
 import { tabId, type TabOf } from "@/components/organisms/right-side/tab-kinds";
 
@@ -54,13 +55,13 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
       <header className="flex items-center gap-2 px-3.5 @max-[420px]:flex-wrap">
         <div className="min-w-0 flex-1 @max-[420px]:basis-full">
           <h2 className="m-0">
-            <input
+            <BareField
               aria-label={t("routines.inline.name")}
               value={draft.name}
               placeholder={title}
               maxLength={80}
-              onChange={(event) => draft.change({ name: event.target.value })}
-              className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-md border-0 bg-transparent px-1.5 py-0 text-[17px] font-semibold leading-6 text-ink outline-none hover:bg-ink/[0.04] focus:bg-ink/[0.06]"
+              onValueChange={(name) => draft.change({ name })}
+              className="-mx-1.5 block w-[calc(100%+12px)] truncate rounded-square px-1.5 text-title font-semibold hover:bg-ink/[0.04] focus:bg-ink/[0.06]"
             />
           </h2>
           <p role={error ? "alert" : undefined} className={cn("m-0 truncate text-[13px] leading-[18px]", error ? "text-danger" : "text-ink-secondary")} title={error || undefined}>
@@ -69,24 +70,19 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
         </div>
         {deleting ? (
           <>
-            <button type="button" autoFocus onClick={() => setDeleting(false)} className={pillCls}>{t("common.cancel")}</button>
-            <button type="button" data-routine-action="confirm-delete" disabled={Boolean(actions.busy)} onClick={() => void remove()} className={cn(pillCls, "bg-danger text-danger-ink enabled:hover:bg-danger enabled:hover:brightness-110")}>{t("common.delete")}</button>
+            <Button size="row" autoFocus onClick={() => setDeleting(false)}>{t("common.cancel")}</Button>
+            <Button size="row" look="danger" data-routine-action="confirm-delete" busy={Boolean(actions.busy)} onClick={() => void remove()}>{t("common.delete")}</Button>
           </>
         ) : (
           <>
             <div className="@max-[420px]:order-2">
               <Menu label={t("mobile.routines.actions")} rows={routineMenu(shown, actions, (routineId) => dispatch({ type: "openRoutine", routineId, botId: bot.id }), () => setDeleting(true))}>
-                <MenuTrigger
-                  aria-label={t("mobile.routines.actions")}
-                  className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  <MoreHorizontal size={16} aria-hidden="true" />
-                </MenuTrigger>
+                <MenuTrigger render={<IconButton size="row" label={t("mobile.routines.actions")}><MoreHorizontal size={16} /></IconButton>} />
               </Menu>
             </div>
-            <button type="button" data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className={cn(pillCls, "@max-[420px]:order-1")}>
-              <SteadyLabel words={[t("automations.runNow"), t("automations.starting")]}>{t(actions.busy?.startsWith("run:") ? "automations.starting" : "automations.runNow")}</SteadyLabel>
-            </button>
+            <Button size="row" busy={actions.busy?.startsWith("run:")} busyLabel={t("automations.starting")} data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="@max-[420px]:order-1">
+              {t("automations.runNow")}
+            </Button>
             <BotSwitch
               color={bot.color}
               checked={automation.enabled}

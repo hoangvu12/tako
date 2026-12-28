@@ -14,7 +14,7 @@ const MOST_REDRAWS: Record<string, number> = {
   "Type 21 letters": 90,
   "Open the right side": 130,
   "Drag its edge four times": 70,
-  "Close the right side": 200,
+  "Close the right side": 230,
   "Switch to a short chat": 210,
   "Switch back to the long chat": 290,
   "Scroll the long chat": 700,

@@ -9,6 +9,9 @@ import { knownImageSize, rememberImageSize, reservedAspect, type MediaSize } fro
 import { t } from "@/lib/i18n";
 import { closeUnclosedFileLinks } from "../../../../../../packages/shared/markdown-unclosed-destinations";
 import { windowsPathDestinations } from "../../../../../../packages/shared/markdown-windows-paths";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton, IconLink } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { localFilePath } from "@/components/organisms/chat/ChatMarkdown";
 import { ALBUM_TILE, ImageAlbum } from "./ImageAlbum";
 import { MessageImageViewer, useViewerImage } from "./MessageImages";
@@ -262,25 +265,24 @@ function VideoAttachment({ file, message }: { file: GalleryFile; message: Messag
             onError={() => setError(t("attach.videoUnavailable"))}
           />
         ) : (
-          <button
+          <Pressable
             ref={playButton}
-            type="button"
-            disabled={loading}
+            busy={loading}
             onClick={() => void load()}
             aria-label={t("attach.previewVideo", { name: file.name })}
-            className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-ink-secondary transition-colors hover:bg-raised/60 hover:text-ink focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60 disabled:cursor-wait disabled:hover:bg-transparent"
+            className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-ink-secondary transition-colors ready:hover:bg-raised/60 ready:hover:text-ink"
           >
             {loading ? <LoaderCircle size={24} className="animate-spin" /> : <Play size={24} />}
             <span className="text-[12px]">{loading ? t("attach.videoLoading") : error ? t("chat.retry") : t("attach.loadVideo")}</span>
             {!error && !loading && <span className="text-[11px]">{t("attach.videoHint")}</span>}
-          </button>
+          </Pressable>
         )}
         {(preview || loading || error) && (
-          <button type="button" aria-label={t("attach.closeVideo")} onClick={close} className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-panel/90 text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <IconButton look="floating" size="row" label={t("attach.closeVideo")} onClick={close} className="absolute end-2 top-2">
             <X size={14} />
-          </button>
+          </IconButton>
         )}
-        {!preview && !loading && <Film size={13} className="pointer-events-none absolute left-2 top-2 text-ink-secondary/50" />}
+        {!preview && !loading && <Film size={13} className="pointer-events-none absolute start-2 top-2 text-ink-secondary/50" />}
       </div>
       {error && <p role="alert" className="px-3 py-2 text-[11px] text-danger">{error}</p>}
       <AttachedFileChip file={file} linked={file.linked} message={message} className="max-w-none rounded-none border-0 border-t border-transparent bg-transparent" />
@@ -336,14 +338,12 @@ function AudioAttachment({ file, message }: { file: GalleryFile; message: Messag
       <div className="flex items-center gap-2">
         {src ? <Music size={14} className="shrink-0 text-accent" aria-hidden="true" />
           : (
-            <button ref={playRef} type="button" disabled={loading} onClick={() => void load()} aria-label={t("attach.previewAudio", { name: file.name })}
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent transition-colors hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait">
-              {loading ? <LoaderCircle size={14} className="animate-spin" /> : <Play size={13} fill="currentColor" />}
-            </button>
+            <IconButton ref={playRef} look="filled" size="row" busy={loading} onClick={() => void load()} label={t("attach.previewAudio", { name: file.name })}>
+              <Play size={13} fill="currentColor" />
+            </IconButton>
           )}
         <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink" title={file.name}>{file.name}</span>
-        {src && <a href={src} download={file.name} aria-label={t("attach.saveAria", { name: file.name })} title={t("attach.saveAria", { name: file.name })}
-          className="shrink-0 rounded-lg p-1 text-ink-secondary hover:bg-raised hover:text-ink"><Download size={14} /></a>}
+        {src && <IconLink href={src} download={file.name} size="row" label={t("attach.saveAria", { name: file.name })}><Download size={14} /></IconLink>}
       </div>
       {src && !error && <audio ref={playerRef} src={src} controls autoPlay preload="metadata" aria-label={t("attach.previewAudio", { name: file.name })} onError={() => { setSrc(null); setError(t("attach.audioUnavailable")); }} className="h-9 w-full" />}
       {error && <p role="alert" className="text-[11px] text-danger">{error}</p>}
@@ -414,9 +414,9 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
           ? <AudioAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} />
           : item.kind === "file" && <AttachedFileChip key={item.key} file={item.file} linked={item.file.linked} message={message} card />)}
         {listed.length > limit && (
-          <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className="inline-flex h-7 items-center rounded-full px-2.5 text-[13px] leading-none text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <Button look="quiet" size="row" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
             {expanded ? t("attach.showLess") : t("attach.showMore", { count: listed.length - limit })}
-          </button>
+          </Button>
         )}
       </section>
     </MessageImageViewer>

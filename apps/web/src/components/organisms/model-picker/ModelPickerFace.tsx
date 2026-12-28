@@ -9,7 +9,11 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
-import { SlidingPills } from "@/components/atoms/SlidingPills";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { TextButton } from "@/components/atoms/TextButton";
 import { PickerThinkingPart, type PickerFast, type PickerThinking } from "./PickerThinking";
 
 export type PickerScope = "bot" | "all";
@@ -99,8 +103,7 @@ function ModelRow({ instance, row, logo, account, waiting, onPick, onToggleStar 
   const starrable = !row.blocked && !row.auto && onToggleStar;
   return (
     <div data-model-row className="group/star relative">
-      <button
-        type="button"
+      <Pressable
         data-menu-row
         data-org-blocked={row.blocked || undefined}
         disabled={row.blocked}
@@ -109,9 +112,7 @@ function ModelRow({ instance, row, logo, account, waiting, onPick, onToggleStar 
         aria-label={[option.label, option.provider, account ?? logo, reason].filter(Boolean).join(" · ")}
         title={[option.label, option.provider, account ?? logo, reason ?? modelBlurb(option)].filter(Boolean).join(" · ")}
         tabIndex={-1}
-        onClick={() => onPick(instance, row.model ?? option.id, row.variant)}
-        className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8", starrable ? "pe-8" : "pe-2")}
-      >
+        onClick={() => onPick(instance, row.model ?? option.id, row.variant)} className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8", starrable ? "pe-8" : "pe-2")}>
         <Gutter>{logo && <InstanceProviderMark instance={instance} size={14} subtle />}</Gutter>
         <RowLines label={row.label}>
           {row.route && <span data-picker-route className={SIMPLE_MENU_META}>{row.route}</span>}
@@ -120,20 +121,16 @@ function ModelRow({ instance, row, logo, account, waiting, onPick, onToggleStar 
         </RowLines>
         {waiting ? <Loader2 size={14} className="shrink-0 animate-spin text-ink-tertiary" aria-hidden="true" />
           : row.current && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
-      </button>
+      </Pressable>
       {starrable && (
-        <button
-          type="button"
+        <Pressable
           data-star-toggle
           tabIndex={-1}
           aria-pressed={row.starred}
           aria-label={t(row.starred ? "model.picker.unstar" : "model.picker.star", { name: row.label })}
-          onClick={() => onToggleStar(row.star)}
-          className={cn("absolute end-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none touch:size-8",
-            row.starred ? "text-accent-text hover:text-accent-text" : !row.current && "opacity-0 group-hover/star:opacity-100 group-focus-within/star:opacity-100 touch:opacity-100")}
-        >
+          onClick={() => onToggleStar(row.star)} className={cn("absolute end-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-square text-ink-tertiary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:opacity-100", row.starred ? "text-accent-text hover:text-accent-text" : !row.current && "opacity-0 group-hover/star:opacity-100 group-focus-within/star:opacity-100 touch:opacity-100")}>
           <Star size={14} fill={row.starred ? "currentColor" : "none"} aria-hidden="true" />
-        </button>
+        </Pressable>
       )}
     </div>
   );
@@ -164,14 +161,14 @@ function AiList({ group, props }: { group: MenuGroup; props: ModelPickerFaceProp
           : body.problem
             ? <p data-picker-models-problem={body.problem.kind} className={cn(MENU_NOTE, "ps-8")}>{body.problem.line}</p>
             : <p className={cn(MENU_NOTE, "ps-8")}>{t("model.simple.noModels")}</p>}
-        <button type="button" data-menu-row data-picker-refresh tabIndex={-1} disabled={props.tabs.busy} onClick={() => props.onCheckAgain(instance)} className={MENU_ROW}>
+        <Pressable data-menu-row data-picker-refresh tabIndex={-1} disabled={props.tabs.busy} onClick={() => props.onCheckAgain(instance)} className={MENU_ROW}>
           <Gutter>
             {props.tabs.busy
               ? <Loader2 size={14} className="animate-spin text-ink-secondary" aria-hidden="true" />
               : <RefreshCw size={16} strokeWidth={MENU_STROKE} className={MENU_ICON} aria-hidden="true" />}
           </Gutter>
           <span className="min-w-0 flex-1 truncate">{t("common.checkAgain")}</span>
-        </button>
+        </Pressable>
       </>
     );
   }
@@ -191,26 +188,25 @@ function AiList({ group, props }: { group: MenuGroup; props: ModelPickerFaceProp
         </div>
       )}
       {body.signInForOwn && props.onSetUp && (
-        <button type="button" data-menu-row data-picker-own-sign-in tabIndex={-1} onClick={() => props.onSetUp!(instance)} className={MENU_ROW}>
+        <Pressable data-menu-row data-picker-own-sign-in tabIndex={-1} onClick={() => props.onSetUp!(instance)} className={MENU_ROW}>
           <Gutter><LogIn size={16} strokeWidth={MENU_STROKE} className={MENU_ICON} aria-hidden="true" /></Gutter>
           <span className="min-w-0 flex-1 truncate">{t("model.simple.signInForOwn", { name: group.provider })}</span>
           <Forward />
-        </button>
+        </Pressable>
       )}
     </>
   );
 }
 
-function Scope({ scope, labelId }: { scope: NonNullable<ModelPickerFaceProps["scope"]>; labelId: string }) {
+function Scope({ scope }: { scope: NonNullable<ModelPickerFaceProps["scope"]> }) {
   const choices: Array<{ value: PickerScope; label: string; hint: string }> = [
     { value: "bot", label: t("model.picker.thisBot"), hint: t("model.picker.thisBotHint") },
     { value: "all", label: t("model.picker.allBots"), hint: t("model.picker.allBotsHint") },
   ];
   return (
-    <div className="flex h-[30px] items-center gap-2 pe-1 ps-2 touch:h-10">
-      <span id={labelId} className="min-w-0 flex-1 truncate">{t("model.picker.useFor")}</span>
-      <SlidingPills aria-labelledby={labelId} data-picker-scope value={scope.value} onPick={scope.onChange} className="m-0 me-0.5 shrink-0 bg-ink/[0.04] p-0.5" pillClassName="h-5 px-2.5 touch:h-[26px]"
-        options={choices.map((choice) => ({ value: choice.value, label: choice.label, title: choice.hint, attrs: { "data-scope-pill": choice.value } }))} />
+    <div data-picker-scope="" className="flex h-[30px] items-center gap-2 pe-1 ps-2 touch:h-10">
+      <span aria-hidden="true" className="min-w-0 flex-1 truncate">{t("model.picker.useFor")}</span>
+      <SegmentedControl label={t("model.picker.useFor")} value={scope.value} onValueChange={scope.onChange} options={choices} />
     </div>
   );
 }
@@ -332,10 +328,10 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
     },
   };
   const tabButton = (id: string, label: string, mark: ReactNode) => (
-    <button key={id} type="button" role="tab" id={`${idPrefix}-tab-${id}`} data-picker-tab={id} aria-selected={id === tab && !searching} aria-controls={`${idPrefix}-list`}
+    <Pressable key={id} role="tab" id={`${idPrefix}-tab-${id}`} data-picker-tab={id} aria-selected={id === tab && !searching} aria-controls={`${idPrefix}-list`}
       aria-label={label} title={label} tabIndex={id === tab ? 0 : -1} onClick={() => showTab(id)} {...drag(id)} className={cn(TAB, DROP_LINES)}>
       {mark}
-    </button>
+    </Pressable>
   );
   const sharedTabNames = new Set(tabs.tabs.map((one) => accountOf(one).provider).filter((provider, index, all) => all.indexOf(provider) !== index));
   const sharedNames = new Set(tabs.groups.map((one) => one.provider).filter((provider, index, all) => all.indexOf(provider) !== index));
@@ -357,34 +353,32 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
           })}
         </div>
         {props.onMore && (
-          <button type="button" data-picker-more="" aria-label={t("model.picker.connectTab")} title={t("model.picker.connectTab")} onClick={props.onMore} className={TAB}>
+          <IconButton square size="row" data-picker-more="" label={t("model.picker.connectTab")} onClick={props.onMore}>
             <Plus size={16} aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
         {canReorder && <span id={`${idPrefix}-ai-order`} role="status" className="sr-only" />}
       </div>
 
       <div data-picker-search className="group/search flex h-9 shrink-0 items-center gap-2 pe-2 ps-3.5 touch:h-10">
         <Search size={16} strokeWidth={MENU_STROKE} className="shrink-0 text-ink-tertiary group-focus-within/search:text-ink-secondary" aria-hidden="true" />
-        <input
+        <BareField
           data-menu-search
           value={query}
-          onChange={(event) => props.onQuery(event.target.value)}
+          onValueChange={props.onQuery}
           placeholder={placeholder}
           aria-label={t("model.search")}
-          className="min-w-0 flex-1 self-stretch bg-transparent text-ink outline-none placeholder:text-ink-tertiary"
+          className="flex-1 self-stretch"
         />
         {query && (
-          <button type="button" aria-label={t("model.simple.clearSearch")} onClick={() => props.onQuery("")}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
+          <IconButton size="tight" label={t("model.simple.clearSearch")} onClick={() => props.onQuery("")}>
             <X size={14} strokeWidth={MENU_STROKE} aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
         {!query && group?.readsSignedOut && props.onSetUp && (
-          <button type="button" data-picker-sign-in={group.instance.instanceId} title={t("model.picker.signInHint", { name: group.provider })} onClick={() => props.onSetUp!(group.instance)}
-            className="flex h-6 shrink-0 items-center rounded-full px-2 text-[12px] leading-4 text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
+          <TextButton size="small" data-picker-sign-in={group.instance.instanceId} title={t("model.picker.signInHint", { name: group.provider })} onClick={() => props.onSetUp!(group.instance)}>
             {t("model.picker.signIn")}
-          </button>
+          </TextButton>
         )}
         {tabs.hits && <span role="status" className="sr-only">{t("model.results", { count: hitCount })}</span>}
       </div>
@@ -392,14 +386,13 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
       {!tabs.hits && !accountsOpen && props.ownRows && props.ownRows.length > 0 && (
         <div data-picker-own-rows className="flex shrink-0 flex-col gap-0.5 px-1.5 pb-0.5">
           {props.ownRows.map((own) => (
-            <button key={own.id} type="button" data-menu-row data-picker-own-row={own.id} aria-pressed={own.picked} tabIndex={-1} title={own.title} onClick={own.onPick}
-              className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8")}>
+            <Pressable key={own.id} data-menu-row data-picker-own-row={own.id} aria-pressed={own.picked} tabIndex={-1} title={own.title} onClick={own.onPick} className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8")}>
               <Gutter>{own.avatar && props.bot && <BotAvatar bot={props.bot} size={16} state="happy" animated={false} label="" />}</Gutter>
               <RowLines label={own.label}>
                 {own.meta && <span className={cn(SIMPLE_MENU_META, "whitespace-normal")}>{own.meta}</span>}
               </RowLines>
               {own.picked && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
-            </button>
+            </Pressable>
           ))}
         </div>
       )}
@@ -413,23 +406,22 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
           <>
             <div className={MENU_LABEL}>{t("model.account")}</div>
             {ai.accounts.map((account) => (
-              <button key={account.instance.instanceId} type="button" data-menu-row data-picker-account={account.instance.instanceId} tabIndex={-1} aria-pressed={account === group}
+              <Pressable key={account.instance.instanceId} data-menu-row data-picker-account={account.instance.instanceId} tabIndex={-1} aria-pressed={account === group}
                 onClick={() => {
                   setShownAccount((shown) => ({ ...shown, [ai.id]: account.instance.instanceId }));
                   setAccountsOpen(false);
-                }}
-                className={cn(MENU_ROW, PICKED_ROW)}>
+                }} className={cn(MENU_ROW, PICKED_ROW)}>
                 <Gutter><InstanceProviderMark instance={account.instance} size={14} subtle /></Gutter>
                 <span className="min-w-0 flex-1 truncate">{account.account ?? account.instance.displayName}</span>
                 {account === group && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
-              </button>
+              </Pressable>
             ))}
             {props.onDisconnect && (
-              <button type="button" data-menu-row data-picker-disconnect={group.instance.instanceId} tabIndex={-1}
+              <Pressable data-menu-row data-picker-disconnect={group.instance.instanceId} tabIndex={-1}
                 onClick={() => props.onDisconnect!(group.instance, group.provider)} className={cn(MENU_ROW, "mt-1")}>
                 <Gutter><Link2Off size={16} strokeWidth={MENU_STROKE} className={MENU_ICON} aria-hidden="true" /></Gutter>
                 <span className="min-w-0 flex-1 truncate">{t("model.picker.disconnect", { name: group.account ?? group.provider })}</span>
-              </button>
+              </Pressable>
             )}
           </>
         ) : showsFirstTab ? firstTab.list : (
@@ -467,14 +459,13 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
           <div role="separator" className="mx-2 mb-1 h-[0.5px] shrink-0 bg-ink/[0.12]" />
           <div data-picker-foot className="flex shrink-0 flex-col gap-0.5 px-1.5 pb-2">
             {ai && group && ai.accounts.length > 1 && (
-              <button ref={accountRow} type="button" data-picker-account-row aria-expanded={accountsOpen} onClick={() => setAccountsOpen((open) => !open)}
-                className="flex h-[30px] items-center gap-2 rounded-[10px] pe-1 ps-2 text-start hover:bg-ink/[0.06] touch:h-10">
+              <Pressable ref={accountRow} data-picker-account-row aria-expanded={accountsOpen} onClick={() => setAccountsOpen((open) => !open)} className="flex h-[30px] items-center gap-2 rounded-square pe-1 ps-2 text-start hover:bg-ink/[0.06] touch:h-10">
                 <span className="min-w-0 flex-1 truncate">{t("model.account")}</span>
                 <span className="max-w-[150px] truncate text-ink-tertiary">{group.account ?? group.instance.displayName}</span>
                 <span className="flex w-6 justify-center"><Forward /></span>
-              </button>
+              </Pressable>
             )}
-            {props.scope && <Scope scope={props.scope} labelId={`${idPrefix}-scope`} />}
+            {props.scope && <Scope scope={props.scope} />}
             {props.thinking && <PickerThinkingPart thinking={props.thinking} fast={props.fast} />}
           </div>
         </>

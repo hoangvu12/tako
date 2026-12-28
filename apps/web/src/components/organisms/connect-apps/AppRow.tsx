@@ -1,6 +1,9 @@
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
+import { Button, type ButtonLook, type ButtonProps } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { ServiceTile, tileRadius } from "@/components/atoms/icons/ServiceIcon";
 import type { AppEntry } from "./catalog";
@@ -18,24 +21,41 @@ function GlyphTile({ name, paint, size }: { name: IconName; paint: string; size:
   );
 }
 
-export interface PillAction extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+export interface RowAction {
   label: string;
   widthReservedFor?: readonly string[];
-  tone?: "primary" | "danger" | "quiet";
-  [mark: `data-${string}`]: string | undefined;
+  "aria-label"?: string;
+  "data-again"?: "";
+  disabled?: boolean;
+  onClick: () => void;
 }
 
-export function Pill({ label, widthReservedFor = [], tone, ...button }: PillAction) {
+interface PillAction extends Pick<ButtonProps, "type" | "disabled" | "onClick" | "aria-label"> {
+  label: string;
+  widthReservedFor?: readonly string[];
+  tone?: ButtonLook;
+  "data-wide"?: string;
+}
+
+export function Pill({ label, widthReservedFor, tone = "secondary", "data-wide": wide, ...button }: PillAction) {
   return (
-    <button type="button" className="ca-pill" data-tone={tone} {...button}>
-      {[...new Set([label, ...widthReservedFor])].map((word) => <span key={word} aria-hidden={word === label ? undefined : true}>{word}</span>)}
-    </button>
+    <Button size="row" look={tone} className={wide === undefined ? undefined : "min-w-[124px]"} {...button}>
+      {widthReservedFor ? <SteadyLabel words={widthReservedFor}>{label}</SteadyLabel> : label}
+    </Button>
+  );
+}
+
+function RowActionButton({ label, widthReservedFor, ...button }: RowAction) {
+  return (
+    <Button size="row" className="min-w-[82px]" {...button}>
+      {widthReservedFor ? <SteadyLabel words={widthReservedFor}>{label}</SteadyLabel> : label}
+    </Button>
   );
 }
 
 export type HintTone = "warn" | "danger";
 
-export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: PillAction }
+export interface RowState { hint?: string; tone?: HintTone; value?: string; action?: RowAction }
 
 export function RowWords({ name, hint, tone, hintId }: { name: ReactNode; hint?: ReactNode; tone?: HintTone; hintId?: string }) {
   return (
@@ -52,12 +72,12 @@ export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: 
   const id = useId();
   return (
     <div className="ca-row" data-app-row={entry.id} data-dimmed={dimmed ? "" : undefined}>
-      <button type="button" className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} aria-describedby={`${id}-hint ${id}-value`} onClick={onOpen}>
+      <Pressable className="ca-row-open" aria-label={t("connectApps.open", { name: entry.label })} aria-describedby={`${id}-hint ${id}-value`} onClick={onOpen}>
         <AppTile entry={entry} size={tile} />
         <RowWords name={entry.label} hint={state.hint} tone={state.tone} hintId={`${id}-hint`} />
-      </button>
+      </Pressable>
       {state.value && <span id={`${id}-value`} className="ca-row-value">{state.value}</span>}
-      {state.action && <Pill {...state.action} />}
+      {state.action && <RowActionButton {...state.action} />}
       <RowArrow />
     </div>
   );
@@ -65,10 +85,10 @@ export function AppRow({ entry, state, tile, dimmed = false, onOpen }: { entry: 
 
 export function LinkRow({ label, value, onOpen, ...rest }: { label: string; value?: string; onOpen: () => void } & Record<`data-${string}`, string | undefined>) {
   return (
-    <button type="button" className="ca-row ca-row-link" data-one="" onClick={onOpen} {...rest}>
+    <Pressable className="ca-row ca-row-link" data-one="" onClick={onOpen} {...rest}>
       <RowWords name={label} />
       {value && <span className="ca-row-value">{value}</span>}
       <RowArrow />
-    </button>
+    </Pressable>
   );
 }

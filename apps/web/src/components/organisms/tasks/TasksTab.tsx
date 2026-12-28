@@ -5,7 +5,9 @@ import { closedJobs, jobsIn, jobsOf, OPEN_GROUPS, type Job } from "@/lib/tracked
 import { useTrackedTasks } from "@/state/server-data/tracked-tasks";
 import { useStore } from "@/state/store";
 import { ChevronRight } from "@/icons";
-import { buttonCls, NoteRow } from "@/components/molecules/rows";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { NoteRow } from "@/components/molecules/rows";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { Gone } from "@/components/molecules/Gone";
 import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -42,11 +44,10 @@ function ClosedGroup({ jobs, now }: { jobs: readonly Job[]; now: number }) {
   return (
     <section data-tasks-group="closed">
       <h2 className={HEADING}>
-        <button type="button" id={heading} aria-expanded={open} onClick={() => setOpen(!open)}
-          className="-mx-1.5 flex h-7 cursor-pointer items-center rounded-md px-1.5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-11">
+        <Pressable id={heading} aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-1.5 flex h-7 items-center rounded-square px-1.5 hover:text-ink touch:h-11">
           {t("tasks.closed")}<Count>{jobs.length}</Count>
           <ChevronRight size={12} aria-hidden="true" className={cn("ms-2", open ? "rotate-90" : "rtl:rotate-180")} />
-        </button>
+        </Pressable>
       </h2>
       {open && <Rows jobs={jobs} now={now} labelledBy={heading} />}
     </section>
@@ -60,7 +61,7 @@ export function TasksTab(): ReactNode {
   if (!value) return failed && (
     <div className="m-auto flex flex-col items-center gap-2 px-6">
       <NoteRow tone="danger">{t("tasks.loadFailed")}</NoteRow>
-      <button type="button" onClick={() => void askAgain()} className={buttonCls}>{t("chat.retry")}</button>
+      <Button onClick={() => void askAgain()}>{t("chat.retry")}</Button>
     </div>
   );
   const { tasks, missing } = value;

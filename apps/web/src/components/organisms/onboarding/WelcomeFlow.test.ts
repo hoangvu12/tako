@@ -11,7 +11,6 @@ import { stopWaiting } from "@/lib/assistant-notes";
 const f = vi.hoisted(() => ({ state: {} as Record<string, unknown>, dispatch: vi.fn(), api: vi.fn(), onDone: vi.fn()}));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch, refreshInstances: vi.fn(async () => {}), refreshModels: vi.fn() }), api: f.api }));
 vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: f.api }));
-// the directory has its own tests; here only that More providers opens it
 vi.mock("@/components/organisms/engines/ModelDirectory", () => ({ ModelDirectory: () => null }));
 vi.mock("@/lib/email-gate", () => ({ setEmailGateDone: vi.fn() }));
 vi.mock("@/components/atoms/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
@@ -58,7 +57,6 @@ const show = async (extra: Record<string, unknown> = {}) => {
   await act(async () => { root.render(createElement(WelcomeFlow, { onDone: f.onDone, ...extra })); });
   await settle();
 };
-/** Nothing of the person's own here: the AI step's Continue goes on with the free model. */
 const goesOn = async () => {
   expect(step()).toBe("ai");
   await press("Continue");
@@ -86,7 +84,6 @@ beforeEach(() => {
     if (path === "/api/setup-import/grok") return { files: [], bots: [] };
     return path === "/api/instances" ? { instances: f.state.instances } : JSON.parse(init?.body ?? "{}");
   });
-  // a fresh computer: nothing of the person's own signed in, the free model ready
   f.state = { hydrated: true, instances: [freeOpenCode, ...nothingSignedIn()], config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" } }, bots: [milo] };
   stageIntro(null);
   host = document.createElement("div");
@@ -185,7 +182,6 @@ describe("connecting an AI", () => {
     const connected = [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai][data-connected]")].map((tile) => tile.dataset.funnelAi);
     expect(connected).toEqual(["chatgpt", "cursor"]);
     expect(document.body.querySelector("[data-funnel-ai=cursor]")?.tagName, "a connected AI is not a button").toBe("DIV");
-    expect(button("Continue")?.className).toContain("ui-button-primary");
     expect(button("Continue")?.disabled).toBe(false);
     expect(document.body.querySelector("button[data-funnel-ai=claude]"), "another can still be added").not.toBeNull();
     await press("Continue");

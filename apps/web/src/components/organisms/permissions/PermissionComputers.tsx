@@ -1,10 +1,11 @@
-import { cn } from "@/lib/cn";
 import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { t } from "@/lib/i18n";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
-import { LabelAction, pillCls } from "@/components/molecules/ListRows";
+import { StatusDot } from "@/components/atoms/StatusDot";
+import { Button } from "@/components/atoms/Button";
+import { LabelAction } from "@/components/molecules/ListRows";
 import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { Dropdown } from "@/components/molecules/Dropdown";
@@ -27,7 +28,7 @@ function ComputerRow({ device }: { device: WireDevice }) {
     : failed ? (view ? <LabelAction onClick={again}>{t("common.notRefreshed")}</LabelAction> : t("common.loadFailed"))
       : (
         <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", device.online ? "bg-success" : "bg-ink-tertiary")} />
+          <StatusDot tone={device.online ? "success" : "off"} />
           {stateOfComputer(device, view)}
         </span>
       );
@@ -43,7 +44,7 @@ function ComputerRow({ device }: { device: WireDevice }) {
           onValueChange={(may) => void change(may)}
         />
       )}
-      {!view && failed && <button type="button" className={pillCls} onClick={again}>{t("common.tryAgain")}</button>}
+      {!view && failed && <Button size="row" onClick={again}>{t("common.tryAgain")}</Button>}
     </SettingRow>
   );
 }

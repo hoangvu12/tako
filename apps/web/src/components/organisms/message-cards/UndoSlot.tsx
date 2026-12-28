@@ -3,12 +3,13 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api, ApiError } from "@/state/store";
+import { TextButton } from "@/components/atoms/TextButton";
 
 export function useUndo(threadId: string | undefined, requestId: string | undefined) {
   const [undoing, setUndoing] = useState(false);
   const [error, setError] = useState<string>();
   const undo = () => {
-    if (!threadId || !requestId || undoing) return;
+    if (!threadId || !requestId) return;
     setUndoing(true);
     setError(undefined);
     api(`/api/threads/${threadId}/undo`, { method: "POST", body: JSON.stringify({ requestId }) })
@@ -23,7 +24,7 @@ const WORDS = {
   rule: { undo: "permCard.undoRule", undone: "permCard.ruleRemoved" },
 } as const;
 
-const PLACE = "col-start-1 row-start-1 inline-flex min-h-6 items-center justify-center rounded-full px-2 whitespace-nowrap";
+const PLACE = "col-start-1 row-start-1 inline-flex min-h-6 items-center justify-center px-1.5 whitespace-nowrap";
 
 export function UndoSlot({ undone, undoing, onUndo, at = "start", takesBack = "change", className }: { undone: boolean; undoing: boolean; onUndo?: () => void; at?: "start" | "end"; takesBack?: keyof typeof WORDS; className?: string }) {
   if (!undone && !onUndo) return null;
@@ -35,10 +36,7 @@ export function UndoSlot({ undone, undoing, onUndo, at = "start", takesBack = "c
       <span aria-hidden="true" className={cn(PLACE, "invisible")}>{t(words.undone)}</span>
       {undone
         ? <span className={cn(PLACE, side, "text-ink-tertiary")}>{t(words.undone)}</span>
-        : <button type="button" onClick={onUndo} disabled={undoing}
-            className={cn(PLACE, side, "cursor-pointer transition-[background-color,color] duration-[120ms] ease-out hover:bg-menu-hover hover:text-ink active:bg-menu-active focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus disabled:opacity-60 motion-reduce:transition-none")}>
-            {t(undoing ? "automations.card.undoing" : words.undo)}
-          </button>}
+        : <TextButton size="inline" busy={undoing} onClick={onUndo} className={cn("col-start-1 row-start-1 self-center", side)}>{t(words.undo)}</TextButton>}
     </span>
   );
 }

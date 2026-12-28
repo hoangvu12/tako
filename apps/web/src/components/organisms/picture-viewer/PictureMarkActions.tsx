@@ -1,12 +1,13 @@
 import { useRef } from "react";
-import { ChevronDown, LoaderCircle, Pencil, Trash2 } from "@/icons";
-import { cn } from "@/lib/cn";
+import { ChevronDown, Pencil, Trash2 } from "@/icons";
 import { t } from "@/lib/i18n";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { Popover } from "@/components/molecules/Popover";
+import { JOINED_ARROW } from "@/components/organisms/message-cards/AllowAllMenu";
 import type { PictureMarks } from "./PictureMarking";
-
-export const VIEWER_ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full bg-composer text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] transition-colors duration-[120ms] ease-out hover:bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_8%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:text-ink/35";
-const SEND_PART = "flex items-center bg-accent transition-[filter] duration-[120ms] ease-out not-aria-disabled:hover:brightness-110 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-current";
 
 function EditList({ marks }: { marks: PictureMarks }) {
   const { edits } = marks;
@@ -14,7 +15,7 @@ function EditList({ marks }: { marks: PictureMarks }) {
     <>
       <div className="flex min-h-6 shrink-0 items-center justify-between ps-2 pt-0.5 pb-1 text-[12px] leading-4 text-ink-secondary">
         <span>{t(edits.length === 1 ? "attach.markUp.count.one" : "attach.markUp.count.many", { count: edits.length })}</span>
-        <button type="button" onClick={marks.clear} className="rounded-full px-2 py-1 hover:bg-menu-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("attach.markUp.clear")}</button>
+        <TextButton size="small" onClick={marks.clear}>{t("attach.markUp.clear")}</TextButton>
       </div>
       {edits.map((edit) => (
         <div key={edit.ids[0]} className="flex min-h-8 shrink-0 items-center rounded-[10px] pe-[5px] hover:bg-menu-hover focus-within:bg-menu-hover">
@@ -24,15 +25,12 @@ function EditList({ marks }: { marks: PictureMarks }) {
               <span className="truncate">{t("attach.markUp.drawing")}</span>
             </span>
           ) : (
-            <button type="button" onClick={() => marks.openNote(edit.mark)} className="flex min-h-8 min-w-0 flex-1 items-center gap-[9px] rounded-[10px] px-1.5 text-start focus-visible:outline-none">
+            <Pressable onClick={() => marks.openNote(edit.mark)} className="flex min-h-8 min-w-0 flex-1 items-center gap-[9px] rounded-[10px] px-1.5 text-start">
               <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold text-white" style={{ backgroundColor: edit.mark.colour }}>{edit.number}</span>
               <span dir="auto" className="truncate">{edit.mark.note}</span>
-            </button>
+            </Pressable>
           )}
-          <button type="button" onClick={() => marks.remove(edit.ids)} aria-label={t("attach.markUp.remove")} title={t("attach.markUp.remove")}
-            className="flex size-5 shrink-0 items-center justify-center rounded-full text-danger hover:bg-danger/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            <Trash2 size={12} />
-          </button>
+          <IconButton size="tight" onClick={() => marks.remove(edit.ids)} label={t("attach.markUp.remove")}><Trash2 size={12} className="text-danger" /></IconButton>
         </div>
       ))}
     </>
@@ -44,25 +42,23 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
   const group = useRef<HTMLDivElement>(null);
   const editsButton = useRef<HTMLButtonElement>(null);
   if (edits.length === 0) {
-    const label = t(marks.drawing ? "attach.markUp.done" : "attach.markUp");
     return (
-      <button type="button" onClick={marks.toggleDrawing} disabled={!ready} aria-pressed={marks.drawing} aria-label={label} title={label}
-        className={cn(VIEWER_ROUND, marks.drawing && "bg-accent/[0.14] text-accent-text inset-ring-transparent hover:bg-accent/[0.2]")}>
-        <Pencil size={16} />
-      </button>
+      <IconButton look="floating" size="card" onClick={marks.toggleDrawing} disabled={!ready} pressed={marks.drawing} label={t(marks.drawing ? "attach.markUp.done" : "attach.markUp")}>
+        <Pencil size={16} className={marks.drawing ? "text-accent-text" : undefined} />
+      </IconButton>
     );
   }
   return (
     <div ref={group}>
-      <div className="flex h-9 overflow-hidden rounded-full text-[14px] font-medium leading-5">
-        <button type="button" onClick={marks.send} aria-disabled={sending || !ready} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
-          {sending
-            ? <LoaderCircle size={20} className="animate-spin" />
-            : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-current/[0.24] px-1.5 text-[12px] font-semibold tabular-nums">{edits.length}</span>}
-          {t("chat.send")}
-        </button>
+      <div className="flex touch:h-11">
+        <Button size="card" look="primary" joinsMenu onClick={marks.send} busy={sending} disabled={!ready}>
+          <span className="flex items-center gap-1.5">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-current/[0.24] px-1.5 text-small font-semibold tabular-nums">{edits.length}</span>
+            {t("chat.send")}
+          </span>
+        </Button>
         <button ref={editsButton} type="button" onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-haspopup="dialog" aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
-          className={cn(SEND_PART, "w-[26px] justify-center rounded-e-full border-s-[0.5px] border-black/15 pe-0.5")}>
+          className={JOINED_ARROW}>
           <ChevronDown size={12} />
         </button>
       </div>

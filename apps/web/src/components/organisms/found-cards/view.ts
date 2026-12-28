@@ -11,14 +11,11 @@ export interface CardItem {
 
 export interface ChatCardProps<Kind extends CardKind> {
   card: CardOf<Kind>;
-  /** False when nothing could open. */
   openItem(item: CardItem): boolean;
-  /** Absent where the person cannot write. */
   sendAsPerson?(text: string): void;
   botColor?: TakoColor;
 }
 
-/** In pixels. A kind may add what else it decided while measuring. */
 export interface CardLayout {
   width: number;
   height: number;
@@ -26,7 +23,6 @@ export interface CardLayout {
 
 export interface CardProps<Kind extends CardKind, Layout extends CardLayout = CardLayout> extends ChatCardProps<Kind> {
   layout: Layout;
-  /** Unfolded, the card is as tall as what it draws. */
   unfolded: boolean;
   unfold(): void;
 }
@@ -42,5 +38,4 @@ export interface CardView<Kind extends CardKind, Layout extends CardLayout = Car
   Detail(props: DetailProps<Kind>): ReactNode;
 }
 
-/** `room` is the width the chat has for the card, in pixels. Asked once per card and room. */
 export type CardSize<Kind extends CardKind, Layout extends CardLayout = CardLayout> = (card: CardOf<Kind>, room: number) => Layout;

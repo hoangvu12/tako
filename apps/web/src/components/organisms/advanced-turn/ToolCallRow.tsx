@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { formatDuration, type CallKind, type CallView } from "@/lib/tool-call-view";
 import { placeLabelKey, type Place } from "@/lib/place";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { MessageAttachmentContext } from "@/components/organisms/attachments/AttachmentPreview";
 import { PlaceIcon } from "@/components/organisms/chat/PlaceIcon";
 import { Collapse } from "@/components/molecules/Collapse";
@@ -57,13 +59,12 @@ export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onC
   const id = useId();
   return (
     <div className="adv-call" data-state={view.state} data-kind={view.kind} data-call-id={source?.messageId} data-testid="tool-activity">
-      <button
-        type="button"
-        className="adv-row"
+      <Pressable
         aria-expanded={open}
         aria-controls={id}
         aria-label={t("toolDetail.label", { name: [view.verb, view.target].filter(Boolean).join(" "), status: t(statusKey(view)) })}
         onClick={() => setPicked(!open)}
+        className="adv-row"
       >
         {(view.kind === "fetch" || view.kind === "browser") && view.sources?.length === 1 ? <SiteIcon url={view.sources[0]!.url} /> : <KindIcon kind={view.kind} />}
         <span className="adv-main">
@@ -75,11 +76,11 @@ export function ToolCallRow({ view, source, clipped, saved, place, liveTail, onC
         {view.kind === "web" && view.sources?.length ? <span className="adv-stats"><SiteStack sources={view.sources} /></span> : <LineStats added={view.added} removed={view.removed} />}
         <span className="adv-duration">{formatDuration(view.ms) ?? ""}</span>
         <ChevronRight size={13} aria-hidden="true" className="adv-chevron rtl:-scale-x-100" />
-      </button>
+      </Pressable>
       {onCancel && view.state === "running" && (
-        <button type="button" className="adv-cancel" aria-label={t("toolDetail.stopTool")} title={t("toolDetail.stopTool")} data-testid="tool-cancel" onClick={onCancel}>
+        <IconButton square size="tight" label={t("toolDetail.stopTool")} data-testid="tool-cancel" onClick={onCancel} className="absolute end-5 top-0.5 touch:top-2.5">
           <Square size={10} fill="currentColor" aria-hidden="true" />
-        </button>
+        </IconButton>
       )}
       <Collapse open={open} id={id}>
         <ToolCallBody view={view} full={full} saved={saved} liveTail={shownTail} frozen={picked === null && !liveTail?.length && Boolean(lastTail.current)} />

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Pressable } from "@/components/atoms/Pressable";
 import { ViewerStrip } from "@/components/organisms/picture-viewer/ViewerStrip";
 import { placeInMessage } from "@/lib/place-in-message";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
@@ -41,10 +42,10 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
         <div role="alert" className="flex flex-col items-center gap-3 px-8 text-center text-[rgb(245_245_245/0.72)]">
           <ImageOff size={30} aria-hidden="true" />
           <span className="text-[15px]">{t("mobile.image.failed")}</span>
-          <button type="button" data-viewer-retry="" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}
+          <Pressable data-viewer-retry="" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}
             className="flex min-h-11 items-center gap-2 rounded-full bg-[rgb(245_245_245/0.14)] px-5 text-[15px] font-medium text-[rgb(245_245_245)]">
             <RotateCcw size={16} aria-hidden="true" />{t("chat.retry")}
-          </button>
+          </Pressable>
         </div>
       ) : (
         <motion.img key={`${image.src}:${attempt}`} src={image.src} alt={image.name} draggable={false}
@@ -312,13 +313,13 @@ export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: {
         </motion.div>
       </div>
       <div data-viewer-controls="" className={cn("viewer-chrome pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 ps-[calc(var(--m-safe-left)+16px)] pe-[calc(var(--m-safe-right)+16px)] pt-[calc(var(--m-safe-top)+8px)]", chrome ? "opacity-100" : "opacity-0")}>
-        <button type="button" onClick={() => close()} aria-label={t("attach.close")} className="viewer-key pointer-events-auto"><X size={20} /></button>
+        <Pressable onClick={() => close()} aria-label={t("attach.close")} className="viewer-key pointer-events-auto"><X size={20} /></Pressable>
         <span className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-[rgb(245_245_245)] tabular-nums">
           {countText ?? ""}
         </span>
-        {canShare ? <button type="button" onClick={() => void share()} disabled={sharing} aria-label={t("mobile.image.share", { name: current.name })} className="viewer-key pointer-events-auto">
+        {canShare ? <Pressable onClick={() => void share()} busy={sharing} aria-label={t("mobile.image.share", { name: current.name })} className="viewer-key pointer-events-auto">
           {sharing ? <LoaderCircle size={18} className="animate-spin" /> : <Share size={18} />}
-        </button> : <span className="size-11" />}
+        </Pressable> : <span className="size-11" />}
       </div>
       <div className={cn("viewer-chrome pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 ps-[calc(var(--m-safe-left)+24px)] pe-[calc(var(--m-safe-right)+24px)] pb-[calc(var(--m-safe-bottom)+16px)]", chrome ? "opacity-100" : "opacity-0")}>
         {images.length > 1 && <div inert={!chrome} className="pointer-events-auto max-w-full text-[rgb(245_245_245)]"><ViewerStrip images={images} index={index} onPick={pick} /></div>}

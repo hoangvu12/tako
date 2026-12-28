@@ -3,6 +3,7 @@ import { cn } from "@/lib/cn";
 import type { TakoColor } from "../../../../../../../packages/shared/wire";
 import { CardMap, type MapPin } from "./CardMap";
 import type { Insets, Size } from "./geo";
+import { Pressable } from "@/components/atoms/Pressable";
 
 export interface MapTile {
   id: string;
@@ -44,9 +45,9 @@ export function TileMap({ inChatSize, pins, tiles, tile, countLabel, label, botC
       <ul ref={row} role="list" aria-label={label} className="absolute inset-x-0 bottom-0 flex gap-3 overflow-x-auto scroll-smooth p-3 [scrollbar-width:none] motion-reduce:scroll-auto">
         {tiles.map(({ id, name, photo, lines, onOpen }) => (
           <li key={id} style={{ width: tile.width }} className="shrink-0">
-            <button type="button" data-map-tile={id} onClick={onOpen} style={{ height: tile.height }}
+            <Pressable data-map-tile={id} onClick={onOpen} style={{ height: tile.height }}
               onPointerEnter={() => setActive(id)} onPointerLeave={() => setActive(undefined)} onFocus={() => setActive(id)} onBlur={() => setActive(undefined)}
-              className={cn("relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[20px] bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] outline-none transition-colors duration-[120ms]",
+              className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-[20px] bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] transition-colors duration-[120ms]",
                 "hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] focus-visible:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]",
                 "after:pointer-events-none after:absolute after:inset-0 after:rounded-[20px]", picked === id ? "after:shadow-[inset_0_0_0_2px_var(--color-ink)]" : "focus-visible:after:shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
               <span style={{ width: tile.height }} className="relative h-full shrink-0">{photo}</span>
@@ -54,7 +55,7 @@ export function TileMap({ inChatSize, pins, tiles, tile, countLabel, label, botC
                 <span dir="auto" title={name} className="truncate text-[14px] font-medium leading-5">{name}</span>
                 {lines}
               </span>
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>

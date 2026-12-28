@@ -6,6 +6,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, useStore, type Bot, type Message } from "@/state/store";
 import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_CHOICE, ChoiceLetter, choiceLetter, moveChoiceFocus, returnFocusToComposer } from "./AskCard";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -22,7 +24,6 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
   const [error, setError] = useState<string | null>(null);
   const [waitedOut, setWaitedOut] = useState(false);
   const [rewriteWaitedOut, setRewriteWaitedOut] = useState<number | null>(null);
-  // A double click lands before the disabled buttons are drawn.
   const sending = useRef(false);
   const shown = useRef<{ id: string; choices: string[] } | null>(null);
   const showedWait = useRef(false);
@@ -67,7 +68,6 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
     setError(null);
     void api<{ message?: Message }>(`/api/bots/${botId}/setup-request`, { method: "POST", body: JSON.stringify({ threadId, ...(text ? { text } : {}) }) })
       .then((reply) => {
-        // The live update brings the same line; this one stands in if that update is lost.
         if (reply?.message) dispatch({ type: "messageAdded", threadId, message: reply.message });
         returnFocusToComposer();
       })
@@ -98,10 +98,9 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
       className={cn("w-full max-w-[min(560px,var(--chat-bubble-pct))] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
       <div className="flex min-w-0 items-start gap-2">
         <h3 dir="auto" className={cn("min-w-0 flex-1 break-words text-[15px] font-semibold leading-[22px]", settled ? "text-ink/[0.56]" : "text-ink")}>{title}</h3>
-        {!settled && <button type="button" onClick={close} aria-label={t("chat.setupCard.close")} title={t("chat.setupCard.close")}
-          className="-me-1.5 -mb-1 -mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9">
-          <X size={15} aria-hidden="true" />
-        </button>}
+        {!settled && <IconButton size="row" onClick={close} label={t("chat.setupCard.close")} className="-mb-1 -me-1.5 -mt-0.5">
+          <X size={16} />
+        </IconButton>}
       </div>
       {pending ? <div data-setup-waiting="" className="-mx-2 mt-3 flex flex-col gap-px">
         {PLACEHOLDER_WIDTHS.map((width) => (
@@ -113,11 +112,10 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
       </div> : <div key={choices.join("\n")} data-setup-updating={updating ? "" : undefined}
         className={cn("-mx-2 mt-3 flex flex-col gap-px", updating ? "motion-safe:animate-pulse" : waitedOnce.current && "motion-safe:animate-msg-in")}>
         {options.map((option, index) => (
-          <button key={option.label} type="button" data-ask-choice="" disabled={quiet || busy} onClick={option.pick}
-            className={cn(ASK_CHOICE, quiet ? "text-ink-secondary disabled:opacity-100" : "enabled:hover:bg-ink/[0.06]")}>
+          <Pressable key={option.label} data-ask-choice="" disabled={quiet || busy} onClick={option.pick} className={cn(ASK_CHOICE, quiet && "text-ink-secondary off:opacity-100")}>
             <ChoiceLetter letter={choiceLetter(index)} quiet={quiet} />
             <span dir="auto" className="min-w-0 flex-1 break-words [unicode-bidi:plaintext]">{option.label}</span>
-          </button>
+          </Pressable>
         ))}
       </div>}
       {settled && answer && (
@@ -133,12 +131,10 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
 
 const waiting = (bot: Bot, threadId: string): boolean => Boolean(bot.tasks?.find((task) => task.threadId === threadId)?.setupRequest);
 
-/** The message box's hint while the bot waits to hear what to set itself up for. */
 export function setupRequestPlaceholder(bot: Bot | undefined, threadId: string): string | undefined {
   return bot && waiting(bot, threadId) ? t("composer.setupRequest.placeholder", { name: bot.name }) : undefined;
 }
 
-/** "Ava is ready to be set up ×" above the message box, while this conversation waits. */
 export function SetupRequestChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   return waiting(bot, threadId) ? <WaitingChip bot={bot} threadId={threadId} /> : null;
 }
@@ -146,7 +142,6 @@ export function SetupRequestChip({ bot, threadId }: { bot: Bot; threadId: string
 function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   const [stopping, setStopping] = useState(false);
   const stop = () => {
-    if (stopping) return;
     setStopping(true);
     void api(`/api/bots/${bot.id}/setup-request`, { method: "DELETE", body: JSON.stringify({ threadId }) })
       .catch(() => undefined)
@@ -154,14 +149,13 @@ function WaitingChip({ bot, threadId }: { bot: Bot; threadId: string }) {
   };
   return (
     <div data-setup-request className="mb-2 flex">
-      <span className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2.5 pe-1 text-[13px] text-ink-secondary", ELEVATED_FLOAT)}>
+      <span className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2.5 pe-0.5 text-label text-ink-secondary", ELEVATED_FLOAT)}>
         <Sparkles size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
         <bdi dir="auto" className="min-w-0 truncate">{t("composer.setupRequest.waiting", { name: bot.name })}</bdi>
-        <button type="button" data-setup-request-cancel="" onClick={stop} disabled={stopping}
-          aria-label={t("composer.setupRequest.cancel", { name: bot.name })} title={t("composer.setupRequest.cancel", { name: bot.name })}
-          className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        <IconButton size="tight" data-setup-request-cancel="" onClick={stop} busy={stopping}
+          label={t("composer.setupRequest.cancel", { name: bot.name })}>
           <X size={12} />
-        </button>
+        </IconButton>
       </span>
     </div>
   );

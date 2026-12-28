@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "@/icons";
-import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { savedHereIfAllowed } from "@/lib/saved";
 import { isoDateIn, type Sky, type WeatherCard, type WeatherDay, type WeatherStep } from "../../../../../../../packages/shared/cards/weather";
+import { TextButton } from "@/components/atoms/TextButton";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { Pressable } from "@/components/atoms/Pressable";
+import { CreditLink } from "@/components/organisms/found-cards/frame/CreditLink";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import { Strip } from "@/components/organisms/found-cards/frame/Strip";
 import type { CardProps } from "@/components/organisms/found-cards/view";
@@ -48,17 +51,11 @@ function updatedText(at: number): string {
 }
 
 function UnitSwitch({ unit, pick }: { unit: Unit; pick(unit: Unit): void }) {
-  const unitButton = (one: Unit, mark: string, name: string) => (
-    <button type="button" role="radio" aria-checked={unit === one} aria-label={name} onClick={() => pick(one)}
-      className={cn("h-[22px] min-w-8 cursor-pointer rounded-full px-2 text-[12px] leading-4 outline-none transition-colors duration-[120ms] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5",
-        unit === one ? "bg-card shadow-[0_1px_3px_rgb(0_0_0/0.12)] [@container_style(--code-color-scheme:dark)]:bg-ink/[0.16]" : "text-ink-secondary")}>
-      {mark}
-    </button>
-  );
   return (
-    <div role="radiogroup" aria-label={t("cards.weather.unit")} className="flex shrink-0 rounded-full bg-ink/[0.08] p-0.5">
-      {unitButton("f", "°F", t("cards.weather.fahrenheit"))}{unitButton("c", "°C", t("cards.weather.celsius"))}
-    </div>
+    <SegmentedControl label={t("cards.weather.unit")} value={unit} onValueChange={pick} options={[
+      { value: "f", label: <span aria-label={t("cards.weather.fahrenheit")}>°F</span> },
+      { value: "c", label: <span aria-label={t("cards.weather.celsius")}>°C</span> },
+    ]} />
   );
 }
 
@@ -141,8 +138,8 @@ function warmthAcross(low: number, high: number): string {
 function DayRow({ day, first, picked, rainShown, span, unit, onPick }: { day: WeatherDay; first: boolean; picked: boolean; rainShown: boolean; span: { low: number; high: number }; unit: Unit; onPick(): void }) {
   const across = Math.max(span.high - span.low, 1);
   return (
-    <button type="button" aria-pressed={picked} onClick={onPick}
-      className={cn("col-span-5 grid h-10 cursor-pointer grid-cols-subgrid items-center rounded-[8px] text-start text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-px", picked && "bg-ink/[0.08] hover:bg-ink/[0.08]")}>
+    <Pressable aria-pressed={picked} onClick={onPick}
+      className={cn("col-span-5 grid h-10 grid-cols-subgrid items-center rounded-square text-start text-label transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-px", picked && "bg-ink/[0.08] hover:bg-ink/[0.08]")}>
       <span className="truncate ps-2 font-medium">{first ? t("cards.weather.today") : weekdayOf(day.date, "short")}</span>
       <span className="flex flex-col items-center">
         <SkyPicture sky={day.sky} size={20} />
@@ -153,7 +150,7 @@ function DayRow({ day, first, picked, rainShown, span, unit, onPick }: { day: We
         <span className="absolute inset-y-0 rounded-full" style={{ insetInlineStart: `${(day.low - span.low) / across * 100}%`, width: `${Math.max((day.high - day.low) / across * 100, 4)}%`, background: warmthAcross(day.low, day.high) }} />
       </span>
       <span className="pe-2 text-end tabular-nums">{degrees(day.high, unit)}</span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -220,14 +217,13 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
             ))}
           </div>
           {days.length > daysShown && (
-            <button type="button" aria-expanded={every} onClick={() => showAll(!every)}
-              className="-ms-2 flex h-7 cursor-pointer items-center gap-1 self-start rounded-full px-2 text-[12px] font-medium leading-4 text-ink-secondary outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-top-[5px] touch:after:-bottom-[11px]">
-              {t(every ? "cards.fold" : "cards.unfold")}<ChevronDown size={14} aria-hidden="true" className={cn(every && "rotate-180")} />
-            </button>
+            <TextButton size="small" aria-expanded={every} onClick={() => showAll(!every)} className="-ms-1.5 my-[5px] self-start">
+              {t(every ? "cards.fold" : "cards.unfold")}<ChevronDown size={14} aria-hidden="true" className={cn("ms-1 inline align-[-3px]", every && "rotate-180")} />
+            </TextButton>
           )}
         </Block>
         <div style={{ paddingInline: sidePadding }} className={cn("flex h-10 items-center justify-between gap-3 text-[12px] leading-4", HAIRLINE)}>
-          <button type="button" onClick={() => void openExternalLink(CREDIT_PAGE)} className="cursor-pointer truncate rounded-[4px] text-ink-secondary underline-offset-2 outline-none hover:underline touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-2">{t("cards.weather.credit")}</button>
+          <CreditLink url={CREDIT_PAGE} className="truncate">{t("cards.weather.credit")}</CreditLink>
           <span className="shrink-0 text-ink-tertiary">{t("cards.weather.updated", { time: updatedText(sentAt) })}</span>
         </div>
       </Box>

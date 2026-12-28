@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "../../icons";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/organisms/sidebar/sidebar-preview";
 import { plainPreviewText } from "@/lib/plain-preview";
@@ -108,10 +112,10 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
         <div className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-menu pl-3">
           <Search aria-hidden size={19} className="shrink-0 text-ink-secondary" />
           <label className="sr-only" htmlFor="mobile-search-input">{t("mobile.search.title")}</label>
-          <input ref={input} id="mobile-search-input" autoFocus type="search" enterKeyHint="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.search.placeholder")} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:appearance-none" />
-          {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} aria-label={t("mobile.search.clear")} className="mobile-press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><X aria-hidden size={18} /></button>}
+          <BareField ref={input} id="mobile-search-input" autoFocus type="search" enterKeyHint="search" autoComplete="off" value={query} onValueChange={setQuery} placeholder={t("mobile.search.placeholder")} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:appearance-none" />
+          {query && <IconButton className="me-1.5" label={t("mobile.search.clear")} onClick={() => { setQuery(""); input.current?.focus(); }}><X aria-hidden size={18} /></IconButton>}
         </div>
-        <button type="button" onClick={onClose} className="mobile-press min-h-11 rounded-full px-2 text-[15px] font-semibold text-ink">{t("mobile.search.cancel")}</button>
+        <Button look="quiet" onClick={onClose}>{t("mobile.search.cancel")}</Button>
       </div>
       {openError && <p role="alert" className="px-6 py-3 text-[14px] text-danger">{t("mobile.search.openError")}</p>}
       {!q ? (
@@ -120,13 +124,13 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
             <ul>
               {recent.map((bot) => {
                 const at = activity(bot);
-                return <li key={bot.id}><button type="button" onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left">
+                return <li key={bot.id}><Pressable onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left">
                   <BotAvatar bot={bot} size={40} animated={false} label="" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{bot.name}</span>{at > 0 && <time dateTime={new Date(at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(at)}</time>}</span>
                     <span className="mt-0.5 block truncate text-[14px] text-ink-secondary">{botPreview(bot, sidebarPreviewMessages(bot), state.instances) || " "}</span>
                   </span>
-                </button></li>;
+                </Pressable></li>;
               })}
             </ul>
           </SettingsSection>
@@ -134,25 +138,25 @@ export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"searc
       ) : <div className="px-2">
         {bots.length > 0 && <SettingsSection title={t("mobile.search.owners")}>
           <ul>
-            {bots.map((bot) => <li key={bot.id}><button type="button" onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold">{bot.name}</span></button></li>)}
+            {bots.map((bot) => <li key={bot.id}><Pressable onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold">{bot.name}</span></Pressable></li>)}
           </ul>
         </SettingsSection>}
         {isWaiting && !hits.length ? <div role="status" aria-label={t("mobile.search.loading")} className="px-3 py-2">
           {[0, 1, 2].map((i) => <div key={i} aria-hidden className="flex min-h-[64px] items-center gap-3"><span className="size-10 shrink-0 rounded-full bg-ink/[0.05]" /><span className="flex-1 space-y-2"><span className="block h-3 w-1/3 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-4/5 rounded-full bg-ink/[0.05]" /><span className="block h-3 w-2/3 rounded-full bg-ink/[0.05]" /></span></div>)}
         </div> : whyFailed ? <div role="alert" className="px-4 py-5">
           <p className="text-[15px] text-danger">{t("mobile.search.error")}</p>
-          <button type="button" onClick={() => void askAgain()} className="mobile-press mt-3 h-12 rounded-full bg-ink px-6 text-[15px] font-semibold text-app">{t("mobile.search.retry")}</button>
+          <Button look="primary" onClick={() => void askAgain()} className="mt-3">{t("mobile.search.retry")}</Button>
         </div> : hits.length > 0 ? <SettingsSection title={t("mobile.search.messages")}>
           <ul aria-busy={opening}>
             {hits.map((hit) => {
               const bot = state.bots.find((candidate) => candidate.id === hit.botId);
-              return <li key={`${hit.threadId}:${hit.messageId}`}><button type="button" disabled={opening} onClick={() => { void openHit(hit); }} className="mobile-row flex min-h-[64px] w-full items-start gap-3 rounded-2xl px-3 py-3 text-left disabled:opacity-60">
+              return <li key={`${hit.threadId}:${hit.messageId}`}><Pressable disabled={opening} onClick={() => { void openHit(hit); }} className="mobile-row flex min-h-[64px] w-full items-start gap-3 rounded-2xl px-3 py-3 text-left disabled:opacity-60">
                 <span className="shrink-0">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
                   <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(plainPreviewText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
                 </span>
-              </button></li>;
+              </Pressable></li>;
             })}
           </ul>
         </SettingsSection> : bots.length === 0 && !missingDevices.length && <div role="status"><EmptyState tako={{ look: "plain", state: "suspicious" }} title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}

@@ -7,6 +7,7 @@ import { FRONT_EDGE_LEADS, slidingFill } from "./sliding-fill";
 export interface Segment<V extends string> {
   value: V;
   label: ReactNode;
+  hint?: string;
   disabled?: boolean;
 }
 
@@ -54,7 +55,8 @@ export function SegmentedControl<V extends string>({ value, onValueChange, optio
           value={option.value}
           disabled={option.disabled}
           data-value={option.value}
-          className="tako-press relative h-6 min-w-0 rounded-full px-2.5 text-label leading-6 text-ink-secondary not-forced-colors:outline-none ready:hover:text-ink keyboard:text-ink data-checked:text-ink touch:h-8 touch:px-3.5 touch:text-lead touch:leading-8 touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1.5 touch:before:content-['']"
+          title={option.hint}
+          className="tako-press relative h-6 min-w-0 rounded-full px-2.5 text-label leading-6 text-ink-secondary not-forced-colors:outline-none ready:hover:text-ink keyboard:text-ink data-checked:text-ink touch:h-8 touch:px-3.5 max-sm:text-lead touch:leading-8 touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1.5 touch:before:content-['']"
         >
           <span className="block truncate">{option.label}</span>
         </SegmentedControlItem>

@@ -5,6 +5,7 @@ import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { PHONE_AREAS, type Release } from "@/lib/release-notes";
 import { serverCheckPhase, type ServerUpdateCheck } from "@/lib/server-update";
+import { Button } from "@/components/atoms/Button";
 import { UpdateArt, UpdateNotes } from "@/components/organisms/app-frame/WhatsNewDialog";
 import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { useLatestFeed, useReleaseNotes, useUpdateCheck } from "@/state/server-data/updates";
@@ -87,10 +88,9 @@ export function WhatsNewPage({ onClose, notes, updatedTo }: { onClose: () => voi
             <div className="px-1 pt-4">
               <UpdateNotes phone releases={releases} label={updatedTo ? t("updates.updated", { version: updatedTo }) : t("whatsNew.version", { version })} />
             </div>
-            <button type="button" data-whats-new-done="" onClick={onClose}
-              className="mt-5 flex h-12 w-full cursor-pointer items-center justify-center rounded-full border-0 bg-ink text-[16px] font-semibold text-app active:opacity-80">
+            <Button look="primary" size="page" data-whats-new-done="" onClick={onClose} className="mt-5 w-full">
               {t("whatsNew.gotIt")}
-            </button>
+            </Button>
           </div>
         )}
         {!releases && !failed && <div role="status" aria-label={t("loading.status")} className="flex justify-center py-12 text-ink-secondary"><WorkingDots size={5} /></div>}

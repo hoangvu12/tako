@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOpenFirstImage } from "./MessageImages";
+import { Pressable } from "@/components/atoms/Pressable";
 
 export const ALBUM_TILE = 192;
 const SHOWN = 4;
@@ -35,11 +36,11 @@ export function ImageAlbum({ names, className, tile }: {
                 {tile(index, { label: single ? undefined : t("attach.previewAria", { name }), fills: !single })}
               </div>
               {folds && (
-                <button type="button" aria-label={t("attach.openRemaining", { count: more + 1 })}
+                <Pressable aria-label={t("attach.openRemaining", { count: more + 1 })}
                   onClick={() => openFirst((element) => Boolean(fold.current?.contains(element) || rest.current?.contains(element)))}
-                  className="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 text-[22px] font-semibold tracking-[0.01em] text-white/96 tabular-nums focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60">
+                  className="absolute inset-0 flex items-center justify-center bg-black/50 text-[22px] font-semibold tracking-[0.01em] text-white/96 tabular-nums">
                   +{more}
-                </button>
+                </Pressable>
               )}
             </div>
           );

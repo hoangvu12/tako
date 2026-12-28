@@ -11,7 +11,10 @@ import { useEngineLimits, useLimitCheck } from "@/state/server-data/usage-limits
 import { useOtherDevice } from "@/lib/other-device";
 import type { Routine } from "@/lib/routines";
 import { api, useStore } from "@/state/store";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Popover } from "@/components/molecules/Popover";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -73,13 +76,13 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
   const [checking, setChecking] = useState(false);
   const checkNow = useLimitCheck();
   const display = useUsageDisplay();
-  const now = Date.now();
+  const now = useRelativeNow();
   return (
     <div data-usage-rows className="flex flex-col gap-2">
-      <div className="text-[13px] font-medium leading-[18px] text-ink">{limit.name}</div>
+      <div className="text-label font-medium text-ink">{limit.name}</div>
       {usageRows(limit).map((row) => (
         <div key={row.window} data-usage-row={row.window} className="flex flex-col gap-1">
-          <div className="flex items-baseline gap-2 text-[12px] leading-4">
+          <div className="flex items-baseline gap-2 text-small">
             <span className="text-ink-secondary">{windowLabel(row.window)}</span>
             <span className={cn("font-medium tabular-nums", row.tone === "fine" ? "text-ink" : "text-warning")}>
               {row.tone === "out" ? t("limits.windowAtLimit") : display === "left" ? t("planUsage.left", { remaining: row.left }) : t("planUsage.used", { used: 100 - row.left })}
@@ -94,13 +97,11 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
         </div>
       ))}
       {limit.blocked && (
-        <p className="text-[12px] leading-4 text-ink-tertiary">
+        <p className="text-small text-ink-tertiary">
           {t("limits.clearsOnReply", { engine: limit.name })}{" "}
-          <button type="button" data-usage-check disabled={checking} aria-busy={checking}
-            onClick={() => { setChecking(true); void checkNow().finally(() => setChecking(false)); }}
-            className="font-medium text-accent-text hover:underline disabled:cursor-wait disabled:opacity-60">
+          <TextButton look="accent" size="small" data-usage-check="" className="-ms-1.5" busy={checking} onClick={() => { setChecking(true); void checkNow().finally(() => setChecking(false)); }}>
             {t("common.checkAgain")}
-          </button>
+          </TextButton>
         </p>
       )}
     </div>
@@ -125,6 +126,7 @@ function UsageCard({ limit, open, anchor, onEnter, onLeave, onClose }: { limit: 
 export function UsageBars({ engine, hover = true, className }: { engine: string | undefined; hover?: boolean; className?: string }) {
   const limit = useEngineUsage(engine);
   const display = useUsageDisplay();
+  const now = useRelativeNow();
   const [open, setOpen] = useState(false);
   const spot = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -144,7 +146,7 @@ export function UsageBars({ engine, hover = true, className }: { engine: string 
     <span ref={spot} title={NO_TIP_OVER_THE_CARD} data-usage-bars={tone} data-usage-warn={tone === "fine" ? undefined : ""} className={cn("flex shrink-0 items-center", className)}
       onPointerEnter={enter} onPointerLeave={leave} onPointerDown={() => later(() => setOpen(false), 0)}>
       <UsageGlyph limit={limit} />
-      <span className="sr-only">{limitLine(limit, Date.now(), ", ", display)}</span>
+      <span className="sr-only">{limitLine(limit, now, ", ", display)}</span>
       {hover && <UsageCard limit={limit} open={open} anchor={spot} onEnter={() => enter()} onLeave={leave} onClose={() => setOpen(false)} />}
     </span>
   );
@@ -154,12 +156,12 @@ export function UsageAlert({ engine }: { engine: string | undefined }) {
   const { dispatch } = useStore();
   const limit = useEngineUsage(engine);
   const display = useUsageDisplay();
+  const now = useRelativeNow();
   if (!limit || usageTone(limit) === "fine") return null;
-  const line = limitLine(limit, Date.now(), ", ", display);
+  const line = limitLine(limit, now, ", ", display);
   return (
-    <button type="button" data-usage-alert aria-label={line} title={line} onClick={() => openBotSettings(dispatch, "model")}
-      className="flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent bg-card">
+    <IconButton look="floating" size="card" data-usage-alert="" label={line} onClick={() => openBotSettings(dispatch, "model")}>
       <UsageGlyph limit={limit} />
-    </button>
+    </IconButton>
   );
 }

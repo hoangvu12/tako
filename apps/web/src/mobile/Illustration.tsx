@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
+import { Button } from "@/components/atoms/Button";
 import { TakoPicture, type TakoPictureProps } from "@/components/molecules/TakoPicture";
 import { TakoAvatar } from "@/components/atoms/Avatar";
 import type { TakoColor } from "@/lib/mascot";
@@ -34,14 +35,14 @@ export function EmptyState({ tako, mascot, title, body, action, secondary, tone 
       <h2 className="mt-5 text-[18px] font-semibold leading-6 text-ink">{title}</h2>
       {body && <p className="mt-1.5 text-[15px] leading-[22px] text-ink-secondary">{body}</p>}
       {action && (
-        <button type="button" onClick={action.onClick} className="mobile-press mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-semibold text-app">
-          {action.icon}{action.label}
-        </button>
+        <Button look="primary" icon={action.icon} onClick={action.onClick} className="mt-6">
+          {action.label}
+        </Button>
       )}
       {secondary && (
-        <button type="button" onClick={secondary.onClick} className="mobile-press mt-2 inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[15px] font-semibold text-ink-secondary">
+        <Button look="quiet" onClick={secondary.onClick} className="mt-2">
           {secondary.label}
-        </button>
+        </Button>
       )}
     </motion.div>
   );

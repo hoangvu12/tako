@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ArrowLeft, ArrowRight, Globe, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "@/icons";
+import { ArrowLeft, ArrowRight, Globe, Keyboard, Lock, Maximize, Plus, RotateCw, X } from "@/icons";
 
 import { readableAddress } from "@/lib/browser-address";
 import { cn } from "@/lib/cn";
@@ -8,8 +8,12 @@ import { blankPage, pageTitle, siteOf, tabLetter } from "@/lib/local-browser";
 import { siteIconUrl } from "@/lib/site-icon";
 import { systemDialogs } from "@/lib/system-dialog";
 import type { Bot } from "@/state/store";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Spinner } from "@/components/atoms/Spinner";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { confirmCancelCls, mdPrimaryCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
 import { Popover } from "@/components/molecules/Popover";
 
 export interface BrowserNav {
@@ -27,9 +31,6 @@ export interface StripTab {
 }
 
 export const FRAME_TONE = "bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]";
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
-const ICON_BUTTON = cn("flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-ink-secondary transition-[background-color,color] duration-[120ms] ease-[ease]",
-  "enabled:hover:bg-ink/6 enabled:hover:text-ink disabled:cursor-default disabled:opacity-40", FOCUS);
 const SLIDE = "cubic-bezier(0.2, 0, 0, 1)";
 
 export const TAB_WIDTH = { narrow: 84, wide: 160 } as const;
@@ -121,7 +122,7 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
         const name = tabName(tab);
         return (
           <div key={tab.tabId} role="presentation" data-local-browser-tab-item={tab.tabId} className="group/tab relative shrink-0" style={{ width }}>
-            <button type="button" role="tab" aria-selected={chosen} data-local-browser-tab={tab.tabId} title={name}
+            <Pressable role="tab" aria-selected={chosen} data-local-browser-tab={tab.tabId} title={name}
               disabled={!ready} onClick={() => { if (!chosen) onSelect(tab); }}
               className={cn("flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-left text-[13px] leading-[18px] disabled:cursor-default",
                 "transition-[background-color,color] duration-[120ms] ease-[ease] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
@@ -129,20 +130,17 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
               <span className="relative flex shrink-0">
                 <SiteMark title={tab.title} url={tab.url} />
               </span>
-              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-4 group-focus-within/tab:pe-4 touch:pe-4">{name}</span>
-            </button>
-            <button type="button" data-local-browser-tab-close={tab.tabId} aria-label={t("browser.panel.closeTab", { title: name })} title={t("browser.panel.closeTab", { title: name })}
-              disabled={!ready} onClick={() => onClose(tab)}
-              className={cn("absolute right-1 top-1/2 flex size-[18px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-[6px] text-ink-secondary opacity-0 transition-opacity duration-[120ms] ease-[ease]",
-                "hover:bg-ink/8 hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus group-hover/tab:opacity-100 group-focus-within/tab:opacity-100 touch:opacity-100 disabled:hidden")}>
-              <X size={11} aria-hidden="true" />
-            </button>
+              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-5 group-focus-within/tab:pe-5 touch:pe-5">{name}</span>
+            </Pressable>
+            {ready && (
+              <span className="absolute right-1 top-1 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100 touch:opacity-100">
+                <IconButton square size="tight" data-local-browser-tab-close={tab.tabId} label={t("browser.panel.closeTab", { title: name })} onClick={() => onClose(tab)}><X size={11} /></IconButton>
+              </span>
+            )}
           </div>
         );
       })}
-      <button type="button" data-local-browser-action="new-tab" aria-label={t("browser.panel.newTab")} title={t("browser.panel.newTab")} disabled={!ready} onClick={onNew} className={ICON_BUTTON}>
-        <Plus size={16} aria-hidden="true" />
-      </button>
+      <IconButton data-local-browser-action="new-tab" label={t("browser.panel.newTab")} disabled={!ready} onClick={onNew}><Plus size={16} /></IconButton>
     </div>
   );
 }
@@ -165,22 +163,22 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
       onAddress(draft);
       (event.currentTarget.querySelector("input") as HTMLInputElement | null)?.blur();
     }}>
-      <button type="button" data-local-browser-action="back" className={ICON_BUTTON} disabled={!ready || !nav.canGoBack} aria-label={t("browser.panel.back")} title={t("browser.panel.back")} onClick={() => onHistory(-1)}><ArrowLeft size={16} aria-hidden="true" /></button>
-      <button type="button" data-local-browser-action="forward" className={ICON_BUTTON} disabled={!ready || !nav.canGoForward} aria-label={t("browser.panel.forward")} title={t("browser.panel.forward")} onClick={() => onHistory(1)}><ArrowRight size={16} aria-hidden="true" /></button>
-      <button type="button" data-local-browser-action="reload" className={ICON_BUTTON} disabled={!ready} aria-label={nav.loading ? t("browser.panel.loadingReload") : t("browser.panel.reload")} title={t("screenLoad.reload")} onClick={onReload}>
-        {nav.loading ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <RotateCw size={16} aria-hidden="true" />}
-      </button>
+      <IconButton data-local-browser-action="back" disabled={!ready || !nav.canGoBack} label={t("browser.panel.back")} onClick={() => onHistory(-1)}><ArrowLeft size={16} /></IconButton>
+      <IconButton data-local-browser-action="forward" disabled={!ready || !nav.canGoForward} label={t("browser.panel.forward")} onClick={() => onHistory(1)}><ArrowRight size={16} /></IconButton>
+      <IconButton data-local-browser-action="reload" disabled={!ready} label={nav.loading ? t("browser.panel.loadingReload") : t("browser.panel.reload")} title={t("screenLoad.reload")} onClick={onReload}>
+        {nav.loading ? <Spinner size="icon" /> : <RotateCw size={16} />}
+      </IconButton>
       <label className="ms-0.5 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-[10px] bg-composer px-2.5">
         {secure && !editing && <Lock size={12} aria-hidden="true" className="shrink-0 text-ink/40" />}
-        <input ref={ref} data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
+        <BareField ref={ref} data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
           dir={text ? "ltr" : undefined}
           value={text}
           placeholder={t("browser.panel.searchAddress")}
-          onChange={(event) => setDraft(event.target.value)}
+          onValueChange={setDraft}
           onFocus={(event) => { setDraft(blankPage(nav.url) ? "" : readableAddress(nav.url)); setEditing(true); const field = event.target; queueMicrotask(() => field.select()); }}
           onBlur={() => setEditing(false)}
           onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); } }}
-          className="h-full min-w-0 flex-1 text-ellipsis bg-transparent text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink/40" />
+          className="h-full flex-1 text-ellipsis text-label" />
       </label>
     </form>
   );
@@ -201,14 +199,9 @@ export function BrowserHeader({ bot, words, closing, ready = true, onExpand, onC
     <div data-local-browser-header="" className="flex h-8 items-center gap-1">
       <BotLine bot={bot}>{words}</BotLine>
       {onKeyboard && (
-        <button type="button" data-local-browser-action="keyboard" aria-label={t("desktopViewer.keyboard")} title={t("desktopViewer.keyboard")}
-          disabled={!ready} onClick={onKeyboard} className={ICON_BUTTON}>
-          <Keyboard size={16} aria-hidden="true" />
-        </button>
+        <IconButton data-local-browser-action="keyboard" label={t("desktopViewer.keyboard")} disabled={!ready} onClick={onKeyboard}><Keyboard size={16} /></IconButton>
       )}
-      <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
-        <Maximize size={16} aria-hidden="true" />
-      </button>
+      <IconButton data-local-browser-action="expand" label={t("localBrowser.expand")} onClick={onExpand} className="max-md:hidden"><Maximize size={16} /></IconButton>
       {onClose && <CloseBrowser bot={bot} closing={closing} onClose={onClose} />}
     </div>
   );
@@ -236,32 +229,17 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
   };
   return (
     <>
-      <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
-        disabled={closing} onClick={askClose} className={ICON_BUTTON}>
-        {closing ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <X size={16} aria-hidden="true" />}
-      </button>
+      <IconButton ref={trigger} data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} label={t("localBrowser.close")} busy={closing} onClick={askClose}><X size={16} /></IconButton>
       <Popover open={asking} onClose={close} anchor={trigger} label={t("localBrowser.closeAsk")} initialFocus="[data-local-browser-action=close-cancel]" data-local-browser-confirm="" className="w-[248px] p-3">
         <p className="m-0 text-[13px] leading-[18px]">
           <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
           <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
         </p>
         <div className="mt-3 flex justify-end gap-2">
-          <button type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => close(true)}>{t("localBrowser.cancel")}</button>
-          <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
+          <Button data-local-browser-action="close-cancel" onClick={() => close(true)}>{t("localBrowser.cancel")}</Button>
+          <Button look="primary" data-local-browser-action="close-confirm" onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</Button>
         </div>
       </Popover>
     </>
   );
 }
-
-export const StartPill = forwardRef<HTMLButtonElement, { onStart: () => void }>(function StartPill({ onStart }, ref) {
-  return (
-    <button ref={ref} type="button" data-local-browser-action="start" onClick={onStart}
-      className={cn("flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-full ps-3.5 pe-4 text-start text-ink", FRAME_TONE,
-        "transition-[background-color,transform] duration-150 ease-[ease] hover:bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_10%)] active:scale-[0.98] motion-reduce:active:scale-100",
-        "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus")}>
-      <Globe size={20} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-      <span className="truncate text-[14px] font-medium leading-5">{t("localBrowser.start")}</span>
-    </button>
-  );
-});

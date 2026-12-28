@@ -41,7 +41,7 @@ const signIn = { site: "shop.test", url: "https://shop.test", place: "browser" }
 const connector = { slug: "gmail", label: "Gmail", description: "read mail", status: "required", resumeKey: "k" };
 const gmail = { id: "gmail", label: "Gmail", about: "Mail", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 };
 
-const field = (at = 0) => document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-screen] input:not([type=checkbox]):not([type=search]), [data-screen] textarea")[at]!;
+const field = (at = 0) => document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-screen] input:not([type=checkbox]):not([type=search]):not([aria-hidden=true]), [data-screen] textarea")[at]!;
 const button = (name: string) => [...document.querySelectorAll<HTMLElement>("button, [role=radio]")].find((each) => [each.textContent?.trim(), each.getAttribute("aria-label")].includes(name))!;
 const press = (name: string) => act(async () => { button(name).click(); });
 const type = (value: string, at = 0) => act(async () => {

@@ -1,7 +1,7 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText, type Typeahead } from "@/lib/menu-keys";
 
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]";
+const FOCUSABLE = "button:not(:disabled), input:not(:disabled, [type=hidden]), select:not(:disabled), [tabindex]";
 const FORWARD_ROWS = "[data-picker-own-sign-in], [data-picker-connect], [data-picker-more]";
 
 function nextMenuIndex(key: string, current: number, count: number): number | null {
@@ -38,17 +38,8 @@ export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, ty
   }
   if (target instanceof HTMLSelectElement) return;
   const rtl = getComputedStyle(menu).direction === "rtl";
-  const pills = target.closest("[data-picker-variants], [data-picker-scope]");
-  if (pills) {
-    const buttons = [...pills.querySelectorAll<HTMLElement>("button:not(:disabled)")];
-    const step = { ArrowRight: rtl ? "ArrowUp" : "ArrowDown", ArrowLeft: rtl ? "ArrowDown" : "ArrowUp", Home: "Home", End: "End" }[event.key];
-    const next = step ? nextMenuIndex(step, buttons.indexOf(target), buttons.length) : null;
-    if (next !== null) {
-      handled();
-      buttons[next]?.focus();
-    }
-    return;
-  }
+  const isAChoiceWithItsOwnKeys = target.closest("[role=radiogroup]") !== null;
+  if (isAChoiceWithItsOwnKeys) return;
   const search = menu.querySelector<HTMLInputElement>("[data-menu-search]");
   if (target instanceof HTMLInputElement && target !== search) return;
   const rows = [...menu.querySelectorAll<HTMLElement>("[data-menu-row]:not(:disabled)")];

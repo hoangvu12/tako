@@ -3,7 +3,7 @@ import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushSystemControls, installSystemControls, useSystemControl, type ControlPlace, type SystemControl, type SystemControls } from "./system-control";
-import { SlidingPills } from "@/components/atoms/SlidingPills";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { phoneControlCover } from "@/mobile/control-cover";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,14 +106,14 @@ describe("system-control occlusion detection", () => {
     expect(places.at(-1)?.hidden).toBe(true);
   });
 
-  it("mounts SlidingPills as a native segmented control and handles native selection changes", () => {
+  it("mounts the choice control as a native segmented control and handles native selection changes", () => {
     const onPick = vi.fn();
     hitTarget = () => host.querySelector("[data-segmented-room]");
     act(() => {
-      root.render(createElement(SlidingPills<"bot" | "all">, {
+      root.render(createElement(SegmentedControl<"bot" | "all">, {
         label: "Use this model for",
         value: "bot",
-        onPick,
+        onValueChange: onPick,
         options: [
           { value: "bot", label: "This bot" },
           { value: "all", label: "All bots" },
@@ -135,10 +135,10 @@ describe("system-control occlusion detection", () => {
     expect(onPick).toHaveBeenCalledWith("all");
 
     act(() => {
-      root.render(createElement(SlidingPills<"low" | "high">, {
+      root.render(createElement(SegmentedControl<"low" | "high">, {
         label: "Thinking",
-        value: undefined,
-        onPick,
+        value: null,
+        onValueChange: onPick,
         options: [
           { value: "low", label: "Low" },
           { value: "high", label: "High" },

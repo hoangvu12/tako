@@ -138,7 +138,7 @@ const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-ro
 const listedApps = () => [...dialog().querySelectorAll<HTMLElement>("[data-app-row]")].map((row) => row.dataset.appRow);
 const sideItem = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("nav button")].find((item) => item.querySelector("span")?.textContent === name)!;
 const goTo = async (name: string) => { await act(async () => { sideItem(name).click(); }); };
-const searchField = () => dialog().querySelector<HTMLInputElement>('[role="searchbox"]')!;
+const searchField = () => dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
 const key = (target: Element, name: string) => act(async () => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
 const picker = (name: string) => dialog().querySelector<HTMLButtonElement>(`[role="combobox"][aria-label="${name}"]`)!;
 const choose = async (name: string, option: string) => {
@@ -956,7 +956,7 @@ describe("connected apps whose answer takes long", () => {
     expect(sideItem("Your apps").textContent).toBe("Your apps");
     const release = hold(failing);
     await press("Try again");
-    expect(button("Checking…")!.disabled).toBe(true);
+    expect(button("Try again")!.getAttribute("aria-busy")).toBe("true");
     expect(dialog().textContent).toContain(`Couldn't check ${name}`);
     release();
     await flush();

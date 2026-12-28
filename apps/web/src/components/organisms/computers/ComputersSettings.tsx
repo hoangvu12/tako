@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
@@ -6,19 +6,33 @@ import { friendlyError } from "@/lib/plain-error";
 import { useBotDesktops, useDesktopSaves, type BotDesktop } from "@/state/server-data/bot-desktops";
 import { useAddedComputers, useComputerSaves } from "@/state/server-data/computers";
 import type { NewComputer, SshLogin, WireComputer } from "../../../../../../packages/shared/computers";
-import { Segmented } from "@/components/molecules/rows";
 import { BotDesktopRow } from "./BotDesktopRows";
+import { Button } from "@/components/atoms/Button";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { TextArea } from "@/components/atoms/TextArea";
+import { PasswordField, type PasswordFieldProps } from "@/components/atoms/PasswordField";
+import { TextField } from "@/components/atoms/TextField";
 import { FormDialog, FormField, ItemRow, NavRow, NoteRow } from "@/components/molecules/ListRows";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
-import { fieldLabelCls, textAreaCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { Laptop, Plus } from "@/icons";
 
 const EMPTY: NewComputer = { kind: "ssh", login: "key", name: "", address: "", secret: "" };
 const LOGINS: readonly SshLogin[] = ["key", "token", "password"];
 const LOGIN_LABEL = { key: "settings.computers.loginKey", token: "settings.computers.loginToken", password: "settings.computers.loginPassword" } as const;
 const EMPTY_E2B: NewComputer = { kind: "e2b", name: "E2B", address: "", secret: "" };
+
+function SecretField({ label, ...field }: { label: string } & Pick<PasswordFieldProps, "showLabel" | "placeholder" | "value" | "disabled" | "onValueChange">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className={fieldLabelCls}>{label}</label>
+      <PasswordField id={id} autoComplete="off" {...field} />
+    </div>
+  );
+}
 
 export function ComputersGroup() {
   const listed = useAddedComputers(), computers = listed.value?.computers, saves = useComputerSaves();
@@ -38,8 +52,8 @@ export function ComputersGroup() {
   const add = () => closeOnceSaved(saves.add(adding!));
   const remove = () => closeOnceSaved(saves.remove(removing!.id));
   const field = (key: keyof NewComputer) => ({
-    value: adding?.[key] ?? "", disabled: busy, className: textFieldCls,
-    onChange: (event: { target: { value: string } }) => setAdding({ ...(adding ?? EMPTY), [key]: event.target.value }),
+    value: adding?.[key] ?? "", disabled: busy,
+    onValueChange: (value: string) => setAdding((now) => ({ ...(now ?? EMPTY), [key]: value })),
   });
 
   const aliases = new Set(computers?.map((computer) => computer.alias));
@@ -56,7 +70,7 @@ export function ComputersGroup() {
         {computers?.map((computer) => (
           <Fragment key={computer.id}>
             <ItemRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address === computer.name ? undefined : computer.address}>
-              <button type="button" className="ui-button" aria-label={t("vm.desktop.removeNamed", { name: computer.name })} onClick={() => open({ removing: computer })}>{t("settings.computers.remove")}</button>
+              <Button size="row" aria-label={t("vm.desktop.removeNamed", { name: computer.name })} onClick={() => open({ removing: computer })}>{t("settings.computers.remove")}</Button>
             </ItemRow>
             {desktops.filter((desktop) => desktop.vpsAlias === computer.alias).map((desktop) => row(desktop))}
           </Fragment>
@@ -65,7 +79,7 @@ export function ComputersGroup() {
         {view?.missingDevices?.length ? <MissingDevicesRow devices={view.missingDevices} /> : null}
         {problem && (
           <ItemRow title={problem} tone="warn">
-            <button type="button" className="ui-button" onClick={() => void desktopsListed.askAgain()}>{t("vm.refresh")}</button>
+            <Button size="row" onClick={() => void desktopsListed.askAgain()}>{t("vm.refresh")}</Button>
           </ItemRow>
         )}
         {isEmpty && (view || desktopsListed.failed ? <NoteRow>{t("settings.computers.empty")}</NoteRow> : <UntilListed of={desktopsListed} />)}
@@ -77,8 +91,8 @@ export function ComputersGroup() {
           <FormDialog key="add-e2b" data-panel-modal="add-e2b" title={t("settings.computers.addE2b")} description={t("settings.computers.e2bAddHint")}
             saveLabel={t("settings.computers.save")} busy={busy} error={notSaved}
             canSave={Boolean(adding.name.trim() && adding.secret.trim())} onSave={add} onClose={() => open({})}>
-            <FormField label={t("settings.computers.name")}><input autoFocus maxLength={60} {...field("name")} /></FormField>
-            <FormField label={t("settings.computers.e2bKey")}><input type="password" spellCheck={false} autoComplete="off" placeholder="e2b_…" {...field("secret")} /></FormField>
+            <FormField label={t("settings.computers.name")}><TextField autoFocus maxLength={60} {...field("name")} /></FormField>
+            <SecretField label={t("settings.computers.e2bKey")} showLabel={t("keys.row.show")} placeholder="e2b_…" {...field("secret")} />
           </FormDialog>
         )}
       </AnimatePresence>
@@ -87,23 +101,20 @@ export function ComputersGroup() {
           <FormDialog key="add" data-panel-modal="add-computer" title={t("settings.computers.add")} description={t("settings.computers.addHint")}
             saveLabel={t("settings.computers.save")} busy={busy} error={notSaved}
             canSave={Boolean(adding.name.trim() && adding.address.trim() && adding.secret.trim())} onSave={add} onClose={() => open({})}>
-            <FormField label={t("settings.computers.name")}><input autoFocus maxLength={60} {...field("name")} /></FormField>
+            <FormField label={t("settings.computers.name")}><TextField autoFocus maxLength={60} {...field("name")} /></FormField>
             <div className="flex flex-col gap-1">
               <span className={fieldLabelCls}>{t("settings.computers.login")}</span>
-              <Segmented attr="data-computer-login" label={t("settings.computers.login")} value={adding.login ?? "key"}
-                onChange={(login) => setAdding({ ...adding, login, secret: "" })}
-                options={LOGINS.map((value) => ({ value, label: t(LOGIN_LABEL[value]), disabled: busy }))} />
+              <SegmentedControl label={t("settings.computers.login")} value={adding.login ?? "key"} disabled={busy} className="self-start"
+                onValueChange={(login) => setAdding({ ...adding, login, secret: "" })} options={LOGINS.map((value) => ({ value, label: t(LOGIN_LABEL[value]) }))} />
             </div>
             <FormField label={t("settings.computers.address")}>
-              <input placeholder={adding.login === "token" ? "203.0.113.7:2222" : "ubuntu@203.0.113.7:22"} spellCheck={false} {...field("address")} />
+              <TextField placeholder={adding.login === "token" ? "203.0.113.7:2222" : "ubuntu@203.0.113.7:22"} spellCheck={false} {...field("address")} />
             </FormField>
             {adding.login === "token" || adding.login === "password" ? (
-              <FormField label={t(adding.login === "token" ? "settings.computers.token" : "settings.computers.password")}>
-                <input type="password" spellCheck={false} autoComplete="off" {...field("secret")} />
-              </FormField>
+              <SecretField label={t(adding.login === "token" ? "settings.computers.token" : "settings.computers.password")} showLabel={t("automations.address.revealSecret")} {...field("secret")} />
             ) : (
               <FormField label={t("settings.computers.key")}>
-                <textarea rows={5} spellCheck={false} autoComplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" {...field("secret")} className={`${textAreaCls} font-mono text-[12px]`} />
+                <TextArea rows={5} spellCheck={false} autoComplete="off" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" {...field("secret")} />
               </FormField>
             )}
           </FormDialog>

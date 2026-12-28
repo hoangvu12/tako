@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ComponentProps } from "react";
 
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
@@ -7,7 +7,7 @@ import type { Bot } from "@/state/store";
 import { useChatMoreItems } from "@/components/organisms/chat/ChatMoreMenu";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
-import { roundButtonCls } from "@/components/molecules/rows";
+import { IconButton } from "@/components/atoms/IconButton";
 
 interface ShareRow extends MenuRow {
   detail: string;
@@ -37,18 +37,15 @@ export function PanelShareMenu({ bot }: { bot: Bot }) {
 function ShareMenu({ bot }: { bot: Bot }) {
   const rows = useChatMoreItems(bot).items.flatMap(shareRow);
   const phoneMenu = systemMenu();
-  const button = {
-    "data-panel-share": "",
-    "aria-label": t("botPanel.share.menu"),
-    title: t("chat.export.heading"),
-    className: roundButtonCls,
-    children: <Icon name="arrow-bracket-from-up" size={16} />,
-  };
-  if (phoneMenu) return <PhoneShareButton button={button} rows={rows} phoneMenu={phoneMenu} />;
-  return <Menu label={t("botPanel.share.menu")} rows={rows}><MenuTrigger {...button} /></Menu>;
+  if (phoneMenu) return <PhoneShareButton rows={rows} phoneMenu={phoneMenu} />;
+  return <Menu label={t("botPanel.share.menu")} rows={rows}><MenuTrigger render={<ShareButton />} /></Menu>;
 }
 
-function PhoneShareButton({ button, rows, phoneMenu }: { button: React.ComponentProps<"button">; rows: ShareRow[]; phoneMenu: SystemMenuPresenter }) {
+function ShareButton(button: Omit<ComponentProps<typeof IconButton>, "label" | "children" | "square">) {
+  return <IconButton {...button} look="floating" size="card" data-panel-share="" label={t("botPanel.share.menu")} title={t("chat.export.heading")}><Icon name="arrow-bracket-from-up" size={16} /></IconButton>;
+}
+
+function PhoneShareButton({ rows, phoneMenu }: { rows: ShareRow[]; phoneMenu: SystemMenuPresenter }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const open = async () => {
     const rect = trigger.current!.getBoundingClientRect();
@@ -57,5 +54,5 @@ function PhoneShareButton({ button, rows, phoneMenu }: { button: React.Component
     const picked = await phoneMenu(anchor, rows.map(({ key, label, detail, symbol, disabled, startsGroup }) => ({ key, label, detail, symbol, disabled, separated: startsGroup })));
     rows.find(({ key }) => key === picked)?.onSelect?.();
   };
-  return <button {...button} ref={trigger} type="button" aria-haspopup="menu" onClick={() => void open()} />;
+  return <ShareButton ref={trigger} aria-haspopup="menu" onClick={() => void open()} />;
 }

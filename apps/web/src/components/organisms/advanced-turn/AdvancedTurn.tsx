@@ -7,6 +7,8 @@ import { t } from "@/lib/i18n";
 import { formatElapsed } from "@/lib/working-time";
 import { exploreParts, failedCount, formatDuration, groupCalls, stepCount, tallyCalls, type CallView, type StepGroup } from "@/lib/tool-call-view";
 import { LiveToolsContext } from "@/hooks/use-live-tool-ids";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { ChatBusyContext } from "@/components/organisms/chat/MessageActions";
 import { TraceDialog } from "@/components/organisms/app-frame/lazy-screens";
 import { Collapse } from "@/components/molecules/Collapse";
@@ -56,7 +58,7 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
   return (
     <section ref={section} className="adv-turn" data-live={live ? "" : undefined} data-quiet={quiet ? "" : undefined} data-advanced-turn="" data-turn-id={turnId}>
       <div className="adv-turn-bar">
-        <button type="button" className="adv-turn-head" aria-expanded={open} aria-controls={id} onClick={() => setPicked(!open)}>
+        <Pressable aria-expanded={open} aria-controls={id} onClick={() => setPicked(!open)} className="adv-turn-head">
           <Mark size={14} aria-hidden="true" className={cn("adv-icon", live && "adv-spin", !live && tally.failed > 0 && "adv-failed-text")} />
           <span className={cn("adv-turn-title", live && "adv-shimmer")}>{title}</span>
           {now && <span dir="auto" className="adv-turn-now">{now}</span>}
@@ -64,8 +66,8 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
           {(tally.added || tally.removed) ? <LineStats added={tally.added} removed={tally.removed} /> : null}
           {tally.failed > 0 && <span className="adv-meta adv-failed-text">{failedCount(tally.failed)}</span>}
           <ChevronRight size={13} aria-hidden="true" className="adv-chevron rtl:-scale-x-100" />
-        </button>
-        {trace && !live && <button type="button" className="adv-trace adv-trace-bar" onClick={() => setTracing(true)} data-testid="view-trace">{t("advanced.viewTrace")}</button>}
+        </Pressable>
+        {trace && !live && <TextButton size="small" onClick={() => setTracing(true)} data-testid="view-trace" className="max-sm:hidden">{t("advanced.viewTrace")}</TextButton>}
       </div>
       {now && <p dir="auto" className="adv-turn-now-line">{now}</p>}
       <Collapse open={open} id={id} className="adv-steps">
@@ -73,7 +75,7 @@ export function AdvancedTurn({ turnId, messages, label, startedAt, unended = fal
           <StepGroupRow key={group.kind === "explore" ? group.id : group.message.id} group={group} threadId={threadId} cancelTool={live ? cancelTool : undefined}
             liveTail={group.kind === "call" && group.view.kind === "command" && group.view.state === "running" ? tail : undefined} />
         ))}
-        {trace && !live && <button type="button" className="adv-trace adv-trace-foot" onClick={() => setTracing(true)}>{t("advanced.viewTrace")}</button>}
+        {trace && !live && <div className="hidden min-h-11 items-center ps-[calc(var(--adv-indent)-6px)] max-sm:flex"><TextButton size="small" onClick={() => setTracing(true)}>{t("advanced.viewTrace")}</TextButton></div>}
       </Collapse>
       {tracing && trace && <TraceDialog id={trace.id} at={trace.at} onClose={() => setTracing(false)} />}
     </section>
@@ -104,7 +106,6 @@ function useFoldOutOfSight(section: RefObject<HTMLElement | null>, live: boolean
   useLayoutEffect(() => {
     const box = section.current, scroller = box?.closest(".glass-scroller");
     if (!quiet || !box || !scroller) return;
-    // absolute, not relative: a view held at the bottom has already been clamped there by the browser
     scroller.scrollTop = before.current.scroll - (before.current.height - scroller.scrollHeight);
     const frame = requestAnimationFrame(() => setQuiet(false));
     return () => cancelAnimationFrame(frame);
@@ -133,7 +134,7 @@ function ExploreGroup({ items, threadId }: { items: Array<{ message: Message; vi
   const duration = items.some((item) => item.view.ms !== undefined) ? formatDuration(total) : undefined;
   return (
     <div className="adv-call adv-explore" data-state={running ? "running" : "done"} data-call-id={`explore:${items[0]!.message.id}`}>
-      <button type="button" className="adv-row" aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>
+      <Pressable aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)} className="adv-row">
         <FolderOpen size={14} aria-hidden="true" className="adv-icon" />
         <span className="adv-main">
           <span className={cn("adv-verb", running && "adv-shimmer")}>{verb}</span>
@@ -142,7 +143,7 @@ function ExploreGroup({ items, threadId }: { items: Array<{ message: Message; vi
         <span className="adv-stats" />
         <span className="adv-duration">{duration ?? ""}</span>
         <ChevronRight size={13} aria-hidden="true" className="adv-chevron rtl:-scale-x-100" />
-      </button>
+      </Pressable>
       <Collapse open={open} id={id} className="adv-nested">
         {items.map((item) => (
           <div key={item.message.id} data-mid={item.message.id} className="contents">

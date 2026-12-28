@@ -5,6 +5,9 @@ import { activeLocale, t } from "@/lib/i18n";
 import { copyNotesPrompt, looksLikeNotes, notesInFiles } from "@/lib/assistant-notes";
 import { NOTES_PROMPT } from "../../../../../../packages/shared/assistant-notes";
 import { amountLine, bringFocus, broughtIds, focusBringFind, knowsLine, memorySource, type BringRun, type LocalFind } from "@/lib/first-run-import";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { GrokBotMark } from "@/components/atoms/icons/GrokBotMark";
 import { useNotesIntake, type NotesSay } from "@/components/organisms/composer/NotesWaiting";
 import { ClaudeMark, CodexMark, CursorMark, GeminiMark, HermesMark } from "@/components/atoms/icons/ProviderIcons";
@@ -31,9 +34,6 @@ function lineFor(find: LocalFind): string {
   return find.activeDays ? t("bring.summaryDays", { summary, count: Math.min(find.activeDays, 30) }) : `${summary}.`;
 }
 
-const ROW_BUTTON = "ui-button ui-button-pill min-h-9 shrink-0 gap-1.5 px-3.5 text-[13px] transition-[background-color,transform] duration-150 ease-[ease] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100";
-const PRIMARY_BUTTON = "ui-button ui-button-pill ui-button-primary h-8 min-h-8 gap-1.5 px-3.5 py-0 text-[13px] transition-[background-color,transform] duration-150 ease-[ease] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100";
-
 function MemorySource({ find, state, busy, said, onImport }: { find: LocalFind; state: RowState; busy: boolean; said: string | null; onImport: () => void }) {
   const done = state === "done";
   return (
@@ -52,11 +52,10 @@ function MemorySource({ find, state, busy, said, onImport }: { find: LocalFind; 
         </span>
       </div>
       {!done && (
-        <button type="button" data-bring-import={find.id} disabled={busy} onClick={onImport}
-          aria-label={state === "working" ? undefined : t("bring.importApp", { app: find.app })} className={cn(PRIMARY_BUTTON, "w-full sm:w-auto sm:self-start")}>
-          {state === "working" && <span aria-hidden="true" className="funnel-wait inline-block size-1.5 shrink-0 rounded-full bg-current" />}
-          {state === "working" ? t("bring.importing") : t("bring.bringIt")}
-        </button>
+        <Button look="primary" busy={state === "working"} busyLabel={t("bring.importing")} data-bring-import={find.id} disabled={busy && state !== "working"} onClick={onImport}
+          aria-label={state === "working" ? undefined : t("bring.importApp", { app: find.app })} className="w-full sm:w-auto sm:self-start">
+          {t("bring.bringIt")}
+        </Button>
       )}
     </div>
   );
@@ -79,10 +78,9 @@ function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowS
         <span className="truncate text-[12px] leading-4 text-ink-tertiary">{lineFor(find)}</span>
       </span>
       {state === "done" ? <Imported /> : (
-        <button type="button" data-bring-import={find.id} disabled={busy} onClick={onImport} aria-label={state === "working" ? undefined : t("bring.importApp", { app: find.app })} className={ROW_BUTTON}>
-          {state === "working" && <span aria-hidden="true" className="funnel-wait inline-block size-1.5 shrink-0 rounded-full bg-ink/60" />}
-          {state === "working" ? t("bring.importing") : t("bring.import")}
-        </button>
+        <Button size="row" busy={state === "working"} busyLabel={t("bring.importing")} data-bring-import={find.id} disabled={busy && state !== "working"} onClick={onImport} aria-label={state === "working" ? undefined : t("bring.importApp", { app: find.app })}>
+          {t("bring.import")}
+        </Button>
       )}
     </li>
   );
@@ -143,15 +141,13 @@ export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly str
         <How n={3}>{t("bring.howFile")}</How>
       </ol>
       <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 ps-9 in-data-[import-section=bring]:ps-10">
-        <button type="button" data-bring-copy="" onClick={() => void copyPrompt()} className={ROW_BUTTON}>
-          {copy === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          <span>{copy === "copied" ? t("bring.copiedShort") : t("bring.copyPrimary")}</span>
-        </button>
-        <button type="button" data-bring-see="" aria-expanded={open} aria-controls={`${promptId}-text`} onClick={() => setOpen((was) => !was)}
-          className="flex min-h-9 items-center gap-1 rounded-full px-2.5 text-[13px] leading-[18px] text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+        <Button size="row" icon={copy === "copied" ? <Check /> : <Copy />} data-bring-copy="" onClick={() => void copyPrompt()}>
+          {copy === "copied" ? t("bring.copiedShort") : t("bring.copyPrimary")}
+        </Button>
+        <Pressable data-bring-see="" aria-expanded={open} aria-controls={`${promptId}-text`} onClick={() => setOpen((was) => !was)} className="flex min-h-7 items-center gap-1 rounded-full px-2.5 text-label text-ink-tertiary hover:text-ink touch:min-h-11">
           <span>{open ? t("bring.hidePrompt") : t("bring.seePrompt")}</span>
           <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform duration-200 ease-[var(--tako-ease-out)] motion-reduce:transition-none", open && "rotate-180")} />
-        </button>
+        </Pressable>
       </div>
       {copy !== "idle" && (
         <p role="status" data-bring-copied={copy} className={cn("place-reveal mb-0 mt-2 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4", copy === "failed" ? "text-danger" : "text-ink-tertiary")}>
@@ -169,7 +165,7 @@ export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly str
       {grokWaiting.length > 0 && (
         <p data-bring-grok="" className="mb-0 mt-3 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4 text-ink-tertiary">
           {t("bring.grokLine", { names: listFormat([...grokWaiting]) })}{" "}
-          <button type="button" data-bring-grok-copy="" onClick={() => void copyPrompt()} className="rounded text-ink-secondary underline decoration-ink/25 underline-offset-2 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t("bring.grokCopy")}</button>
+          <TextButton size="small" data-bring-grok-copy="" onClick={() => void copyPrompt()}>{t("bring.grokCopy")}</TextButton>
         </p>
       )}
     </div>
@@ -179,11 +175,10 @@ export function BringPrompt({ grokWaiting, folded }: { grokWaiting: readonly str
     <section data-bring-prompt="" data-bring-drop={notes.over ? "over" : undefined} aria-labelledby={`${promptId}-label`} className={cn("w-full text-start", folded && "mt-5")}>
       {folded ? (
         <h2 className="m-0">
-          <button type="button" id={`${promptId}-label`} data-bring-online="" aria-expanded={unfolded} aria-controls={`${promptId}-steps`} onClick={() => setUnfolded((was) => !was)}
-            className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-[12px] font-normal leading-4 text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+          <Pressable id={`${promptId}-label`} data-bring-online="" aria-expanded={unfolded} aria-controls={`${promptId}-steps`} onClick={() => setUnfolded((was) => !was)} className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 text-start text-small font-normal text-ink-tertiary hover:text-ink in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4">
             <span className="min-w-0">{t("bring.onlineLabel")}</span>
             <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 transition-transform duration-200 ease-[var(--tako-ease-out)] motion-reduce:transition-none", unfolded && "rotate-180")} />
-          </button>
+          </Pressable>
         </h2>
       ) : <h2 id={`${promptId}-label`} className="sr-only">{t("bring.onlineLabel")}</h2>}
       <div id={`${promptId}-steps`} inert={!shown} className={cn("grid transition-[grid-template-rows,opacity] duration-[240ms] ease-[var(--tako-ease-out)] motion-reduce:transition-none", shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>

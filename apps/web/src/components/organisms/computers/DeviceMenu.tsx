@@ -7,9 +7,9 @@ import { startOnDevice, useDevices, useDevicesOf } from "@/state/server-data/dev
 import { useHome } from "@/state/server-data/home";
 import { useStore, type Bot } from "@/state/store";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
+import { TextArea } from "@/components/atoms/TextArea";
 import { FormDialog, FormField, NoteRow, SelectRow, SwitchRow } from "@/components/molecules/ListRows";
 import { SettingsGroup, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
-import { textAreaCls } from "@/components/molecules/GrokDialog";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 
 const NEW_DEVICE_THREAD_EVENT = "tako:new-device-thread";
@@ -101,7 +101,7 @@ function NewDeviceThreadForm({ bot, onClose }: { bot: Bot; onClose: () => void }
       {elsewhere && (
         <>
           <FormField label={t("deviceMenu.message")}>
-            <textarea autoFocus rows={4} value={message} disabled={starting} maxLength={100_000} onChange={(event) => setMessage(event.target.value)} className={textAreaCls} />
+            <TextArea autoFocus rows={4} value={message} disabled={starting} maxLength={100_000} onValueChange={setMessage} />
           </FormField>
           <NoteRow>{t("deviceMenu.elsewhereNote", { device: device!.name, name: bot.name })}</NoteRow>
         </>

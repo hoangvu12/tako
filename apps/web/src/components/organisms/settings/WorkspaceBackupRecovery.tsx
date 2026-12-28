@@ -3,15 +3,12 @@ import { api } from "@/state/api";
 import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { applyWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
-import { GROK_HOVER_TINT } from "@/components/atoms/SidebarSimpleTop";
-import { cn } from "@/lib/cn";
+import { Button } from "@/components/atoms/Button";
 import { friendlyError } from "@/lib/plain-error";
 import { savedHere } from "@/lib/saved";
 
 type RestoreStatus = { pendingRestore?: boolean; lastRestoreId?: string };
-const buttonClass = cn("cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-40", GROK_HOVER_TINT);
 
-/** A renderer reload cannot apply a restore; the owning server must restart. */
 export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void } = {}) {
   const [restarting, setRestarting] = useState(false);
   const [error, setError] = useState(false);
@@ -19,18 +16,15 @@ export function WorkspaceBackupRestartNotice({ onRetry }: { onRetry?: () => void
   const elsewhere = useOtherDevice() !== null;
   const relaunch = typeof window !== "undefined" && !elsewhere ? window.takoDesktop?.relaunch : undefined;
   const restart = async () => {
-    if (!relaunch || lock.current || restarting) return;
+    if (!relaunch || lock.current) return;
     lock.current = true; setRestarting(true); setError(false);
-    try {
-      if (!await relaunch()) throw new Error("Restart unavailable");
-    } catch {
-      lock.current = false; setRestarting(false); setError(true);
-    }
+    if (await relaunch().catch(() => false)) return;
+    lock.current = false; setRestarting(false); setError(true);
   };
   return <div role="status" className="flex max-w-lg flex-col gap-2.5 text-[13px] leading-[18px]">
     <p>{t(relaunch ? "backup.restartDesktop" : "backup.restart")}</p>
-    {relaunch && <button type="button" className="ui-button ui-button-primary self-start" disabled={restarting} onClick={() => void restart()}>{restarting ? t("settings.updates.restartingShort") : t("backup.restartAction")}</button>}
-    {!relaunch && onRetry && <button type="button" className="ui-button self-start" onClick={onRetry}>{t("connectors.action.retry")}</button>}
+    {relaunch && <Button look="primary" className="self-start" busy={restarting} busyLabel={t("settings.updates.restartingShort")} onClick={() => void restart()}>{t("backup.restartAction")}</Button>}
+    {!relaunch && onRetry && <Button className="self-start" onClick={onRetry}>{t("connectors.action.retry")}</Button>}
     {error && <p role="alert" className="text-[13px] text-danger">{t("backup.restartFailed")}</p>}
   </div>;
 }
@@ -39,7 +33,6 @@ function pendingRestoreId(): string | null {
   try { return savedHere().getItem(WORKSPACE_RESTORE_MARKER); } catch { return null; }
 }
 
-/** Do not mount stale composer caches before the initiating browser recovers. */
 export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   const [restoreId] = useState(pendingRestoreId);
   const [ready, setReady] = useState(!restoreId);
@@ -77,10 +70,10 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   return <main className="flex h-dvh flex-col items-center justify-center gap-4 bg-app p-6 text-ink">
     {restartRequired ? <WorkspaceBackupRestartNotice onRetry={() => { setRestartRequired(false); setAttempt((value) => value + 1); }} /> : <p className="max-w-lg text-[14px]">{t("backup.recovering")}</p>}
     {error && <p role="alert" className="max-w-lg break-words text-[13px] text-danger">{error}</p>}
-    {error && <button type="button" className={buttonClass} onClick={() => { setRestartRequired(false); setAttempt((value) => value + 1); }}>{t("connectors.action.retry")}</button>}
+    {error && <Button look="primary" onClick={() => { setRestartRequired(false); setAttempt((value) => value + 1); }}>{t("connectors.action.retry")}</Button>}
     {error && <>
       <p className="max-w-lg text-[13px] text-ink-secondary">{t("backup.skipDraftsHint")}</p>
-      <button type="button" className={cn("cursor-pointer rounded-lg border border-transparent bg-control px-3 py-2 text-[13px] font-medium text-ink", GROK_HOVER_TINT)} onClick={continueWithoutDrafts}>{t("backup.skipDrafts")}</button>
+      <Button onClick={continueWithoutDrafts}>{t("backup.skipDrafts")}</Button>
     </>}
   </main>;
 }

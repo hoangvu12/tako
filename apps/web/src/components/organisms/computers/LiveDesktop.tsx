@@ -10,6 +10,8 @@ import { PlatformContext } from "@/mobile/platform";
 import { phoneApp } from "@/lib/store-app";
 import { rememberScreen } from "./last-screen";
 import { ScreenTrackpad, type RemoteInput } from "@/mobile/ScreenTrackpad";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { BotPointer } from "./BotPointer";
 import { ComputerFullscreen } from "./ComputerFullscreen";
@@ -20,7 +22,6 @@ type Connection = "connecting" | "connected" | "disconnected";
 
 const COPY_WAIT_MS = 1_500;
 
-/** The computer the person took control of, live and drivable where they were watching it. */
 export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
   target: string;
   botId?: string;
@@ -147,7 +148,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const disconnect = () => {
       const owner = whose.current;
       if (decoded && owner && phoneApp()) {
-        try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch { /* a canvas it cannot read */ }
+        try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch {}
       }
       reportReady?.(false);
       controller.abort();
@@ -175,7 +176,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     if (connection === "connected" && !viewOnly) client.focus({ preventScroll: true });
   }, [expanded, connection, viewOnly]);
 
-  // the person's paste shortcut pastes their clipboard into the desktop instead of reaching the guest as Alt+V or Ctrl+V
   useEffect(() => {
     const element = screen.current;
     if (!element || viewOnly || connection !== "connected") return;
@@ -266,21 +266,18 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           </span>
         )}
         {viewOnly && !expanded && onOpenPreview && (
-          <button type="button" data-panel-action="open-computer" aria-label={t("computer.open")} title={t("computer.open")} onClick={onOpenPreview}
+          <Pressable data-panel-action="open-computer" aria-label={t("computer.open")} title={t("computer.open")} onClick={onOpenPreview}
             className="group/screen absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
             <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-[2] inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-[13px] font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-[120ms] ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
               <Icon name="arrows-expand-simple" size={12} />{t("computer.open")}
             </span>
-          </button>
+          </Pressable>
         )}
         {connection === "connecting" && waking?.(expanded)}
         {connection === "disconnected" && (
           <div role="alert" className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-card/95 p-3 text-center text-[12px] text-ink-secondary">
             <span>{t("desktopViewer.disconnected")}</span>
-            <button type="button" onClick={reconnect} className="flex items-center gap-1.5 rounded-md bg-control px-3 py-1.5 text-ink hover:bg-raised-hover">
-              <RefreshCw size={13} aria-hidden="true" />
-              {t("desktopViewer.reconnect")}
-            </button>
+            <Button size="row" icon={<RefreshCw />} onClick={reconnect}>{t("desktopViewer.reconnect")}</Button>
           </div>
         )}
       </div>

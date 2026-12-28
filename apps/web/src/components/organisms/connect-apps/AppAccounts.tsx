@@ -4,12 +4,12 @@ import { useAccountPicks, useAppAccountSaves } from "@/state/server-data/connect
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { accountForBotWithoutPick, REPLACED_BY_EMAIL, workingAccountsOldestFirst, type AppListing, type ConnectedAccount } from "../../../../../../packages/shared/connected-apps";
+import { Button } from "@/components/atoms/Button";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { ConnectWay, type ConnectTarget } from "./AppConnect";
-import { Pill } from "./AppRow";
 import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
 import { connectsInOneClick, connectsOnlyOnComputer, type AppConnections } from "./use-app-connections";
 import type { RemoteAccount, RemoteSignIn } from "./use-remote-apps";
@@ -115,7 +115,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
               leaving={account.needsReconnect ? "" : use.leaving(account.id)} tip={tipOf(account)}
               disconnectLabel={t("connectors.disconnectAria", { account: account.label, service })}
               onDisconnect={() => disconnect(account.id).then(() => { onGone(tipOf(account)); return use.afterDisconnect(account.id); })}>
-              {account.needsReconnect && !replaced && <Pill label={t("connectApps.signInAgain")} data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })} />}
+              {account.needsReconnect && !replaced && <Button size="row" data-again="" aria-label={t("connectApps.signInAgain.account", { service, account: account.label })} onClick={() => start({ replaces: account })}>{t("connectApps.signInAgain")}</Button>}
             </AccountRow>
           ))}
         {running && !running.replaces ? connecting(<AccountMark add />)
@@ -129,7 +129,7 @@ export function ListAccounts({ listing, accounts, bots, connections, onGone }: {
 export function WaitingRow({ name, mark, onCancel, ...rest }: { name: string; mark?: ReactNode; onCancel: () => void } & Record<`data-${string}`, string | undefined>) {
   return (
     <ActionRow data-sign-in-row="" mark={mark} name={t("connectApps.signIn.waitingFor", { name })} hint={<span role="status">{t("connectApps.signIn.finishHere")}</span>} {...rest}>
-      <Pill label={t("common.cancel")} data-wide="" onClick={onCancel} />
+      <Button size="row" className="min-w-[124px]" onClick={onCancel}>{t("common.cancel")}</Button>
     </ActionRow>
   );
 }
@@ -162,7 +162,7 @@ export function RemoteAccounts({ appId, name, accounts, bots, signIn, onReconnec
             hint={account.stale ? t("connectApps.account.ranOut") : undefined} tone={account.stale ? "warn" : undefined}
             leaving={account.stale ? "" : use.leaving(account.name)} tip={tip} disconnectLabel={t("connectors.disconnectAria", { account: account.title, service: name })}
             onDisconnect={() => onDisconnect(account.name).then(() => { onGone(tip); return use.afterDisconnect(account.name); })}>
-            {account.stale && <Pill label={t("connectApps.signInAgain")} data-again="" disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => onReconnect(account.name)} />}
+            {account.stale && <Button size="row" data-again="" disabled={busy} aria-label={t("connectApps.signInAgain.account", { service: name, account: account.title })} onClick={() => onReconnect(account.name)}>{t("connectApps.signInAgain")}</Button>}
           </AccountRow>
         ))}
         {busy && !redoing ? <WaitingRow name={name} mark={<AccountMark add />} onCancel={onCancel} />

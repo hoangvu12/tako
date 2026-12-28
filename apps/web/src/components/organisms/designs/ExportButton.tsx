@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { forgetExportResult, useDesignExport, type ShownExport } from "@/state/server-data/design-exports";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { roundButtonCls } from "@/components/molecules/ListRows";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ALL_SCREENS, ExportMenu, exportingWords, FADES, type ExportChoice } from "./ExportMenu";
 import type { PlayedDesign } from "./use-played-design";
 
@@ -28,20 +28,20 @@ export function ExportButton({ botId, designId, played: { play, problem } }: { b
 
   return (
     <div inert={isHidden || !design} className={cn("pointer-events-auto relative ms-auto shrink-0", FADES, isHidden && "opacity-0")}>
-      <button
+      <IconButton
         ref={button}
-        type="button"
+        look="floating"
+        size="card"
         data-canvas-export
         onClick={() => (open ? close(true) : setOpen(true))}
-        aria-label={label}
-        title={open ? undefined : label}
+        label={label}
+        title={open ? "" : label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={cn(roundButtonCls, "relative")}
       >
         <Icon name="arrow-bracket-to-down" size={16} />
         <Ring shown={shown} isNeeded={!open} />
-      </button>
+      </IconButton>
       {design && <ExportMenu botId={botId} design={design} choice={choice} onChoice={choose} shown={shown} open={open} button={button} onClose={close} />}
     </div>
   );

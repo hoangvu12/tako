@@ -4,6 +4,8 @@ import type { LoginBots } from "../../../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
 import { useLoginSaves } from "@/state/server-data/logins";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
 import { DialogPane, GrokDialog } from "@/components/molecules/GrokDialog";
 
 export function AddLoginDialog({ bots, onClose }: {
@@ -32,10 +34,5 @@ export function AddLoginDialog({ bots, onClose }: {
 }
 
 export function ExactHostChoice({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
-  return (
-    <label className="flex items-start gap-2 text-[13px] leading-[18px] text-ink">
-      <input type="checkbox" name="exactHost" className="mt-[2px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
-  );
+  return <ChoiceLabel box={<Checkbox name="exactHost" checked={checked} onCheckedChange={onChange} />}>{label}</ChoiceLabel>;
 }

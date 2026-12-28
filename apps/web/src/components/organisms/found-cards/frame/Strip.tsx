@@ -2,12 +2,12 @@ import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } 
 import { ChevronLeft, ChevronRight } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { BOX_SURFACE } from "./Shell";
+import { IconButton } from "@/components/atoms/IconButton";
 
 const ARROWS = {
-  flush: { size: 36, icon: 16, inset: 0 },
-  compact: { size: 32, icon: 20, inset: 4 },
-};
+  flush: { button: "card", size: 36, icon: 16, inset: 0 },
+  compact: { button: "window", size: 32, icon: 20, inset: 4 },
+} as const;
 const DRAG_STARTS_AFTER = 4;
 
 type Side = "left" | "right";
@@ -47,21 +47,22 @@ export function Strip({ label, scrollStep, gap = 12, arrows = "flush", arrowCent
     state.x = event.clientX;
   };
   const mask = `linear-gradient(to right, ${more.left ? `transparent ${fade.clear}px, #000 ${fade.solid}px` : "#000 0"}, ${more.right ? `#000 calc(100% - ${fade.solid}px), transparent calc(100% - ${fade.clear}px)` : "#000 100%"})`;
-  const { size, icon, inset } = ARROWS[arrows];
+  const { button, size, icon, inset } = ARROWS[arrows];
   const arrow = (side: Side) => {
     const back = (side === "left") !== more.rtl;
     const Icon = side === "left" ? ChevronLeft : ChevronRight;
     const release = (button: HTMLButtonElement) => { if (!button.matches(":hover, :focus-visible")) setHeld(undefined); };
     return (more[side] || held === side) && (
-      <button type="button" aria-label={t(back ? "cards.strip.back" : "cards.strip.more")} aria-disabled={!more[side]}
-        onClick={() => track.current!.scrollBy({ left: side === "left" ? -scrollStep : scrollStep })}
-        onPointerEnter={() => setHeld(side)} onFocus={() => setHeld(side)}
-        onPointerLeave={(event) => release(event.currentTarget)} onBlur={(event) => release(event.currentTarget)}
-        style={{ width: size, height: size, top: arrowCentreY - size / 2, [side]: inset }}
-        className={cn("absolute flex touch:hidden cursor-pointer items-center justify-center rounded-full text-ink opacity-0 outline-none transition-opacity duration-[120ms] aria-disabled:cursor-default",
-          more[side] ? "group-focus-within/strip:opacity-100 group-hover/strip:opacity-100" : "group-focus-within/strip:opacity-40 group-hover/strip:opacity-40", BOX_SURFACE)}>
-        <Icon size={icon} aria-hidden="true" />
-      </button>
+      <span style={{ top: arrowCentreY - size / 2, [side]: inset }}
+        className={cn("absolute flex touch:hidden opacity-0 transition-opacity duration-[120ms]",
+          more[side] ? "group-focus-within/strip:opacity-100 group-hover/strip:opacity-100" : "group-focus-within/strip:opacity-40 group-hover/strip:opacity-40")}>
+        <IconButton label={t(back ? "cards.strip.back" : "cards.strip.more")} look="floating" size={button} aria-disabled={!more[side]}
+          onClick={() => track.current!.scrollBy({ left: side === "left" ? -scrollStep : scrollStep })}
+          onPointerEnter={() => setHeld(side)} onFocus={() => setHeld(side)}
+          onPointerLeave={(event) => release(event.currentTarget)} onBlur={(event) => release(event.currentTarget)}>
+          <Icon size={icon} />
+        </IconButton>
+      </span>
     );
   };
   return (
@@ -72,7 +73,7 @@ export function Strip({ label, scrollStep, gap = 12, arrows = "flush", arrowCent
         onPointerUp={() => { drag.current.down = false; }}
         onPointerCancel={() => { drag.current.down = false; }}
         onClickCapture={(event) => { if (drag.current.moved) event.stopPropagation(); }}
-        className="-mx-3 -mb-3 -mt-2 flex overflow-x-auto scroll-smooth px-3 pb-3 pt-2 [scrollbar-width:none] motion-reduce:scroll-auto">
+        className="-mx-3 -mb-3 -mt-2 flex overflow-x-auto scroll-smooth px-3 pb-3 pt-2 touch:-mb-2 touch:pb-2 [scrollbar-width:none] motion-reduce:scroll-auto">
         {children}
       </ul>
       {arrow("left")}{arrow("right")}

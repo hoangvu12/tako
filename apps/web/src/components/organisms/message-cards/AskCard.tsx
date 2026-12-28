@@ -1,10 +1,15 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { hasHiddenCharacters } from "../../../../../../packages/shared/hidden-characters";
-import { ArrowUp, Check, Clock3, LoaderCircle, Square, X } from "@/icons";
+import { ArrowUp, Check, Clock3, Square, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { TakoColor } from "@/lib/mascot";
 import type { Bot } from "@/state/store";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { BareTextArea } from "@/components/atoms/BareField";
 import { HiddenCharactersNote, RevealedText } from "@/components/molecules/RevealedText";
 
 export type Asker = Pick<Bot, "name" | "color"> & Partial<Pick<Bot, "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "look" | "mascotFaceColor">>;
@@ -35,19 +40,11 @@ export function AskCard({
   quiet?: boolean;
 }) {
   const dismiss = onDismiss && dismissLabel ? (
-    <button
-      type="button"
+    <IconButton size={source ? "tight" : "row"}
       onClick={onDismiss}
-      aria-label={dismissLabel}
-      title={dismissLabel}
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9",
-        source ? "-me-1 size-6" : "-me-1.5 size-7",
-        !source && "-mt-0.5",
-      )}
-    >
-      <X size={source ? 14 : 15} />
-    </button>
+      label={dismissLabel} className={source ? "-me-1" : "-me-1.5 -mt-0.5"}>
+      <X size={source ? 14 : 16} />
+    </IconButton>
   ) : null;
   const frame = cn("w-full max-w-[560px] rounded-[24px] text-start", ASK_CARD_RING, ASK_CARD_LIFT);
   const aside = quiet && typeof explanation === "string" ? explanation : undefined;
@@ -138,10 +135,9 @@ export function CardSettledRow({ icon, label, summary, summaryWraps = false, ton
     >
       <div className="flex min-w-0 items-center">
         {opens ? (
-          <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}
-            className={cn(rowClass, "rounded-[18px] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus")}>
+          <Pressable aria-expanded={open} onClick={() => setOpen((value) => !value)} className={cn(rowClass, "rounded-[18px]")}>
             {row}
-          </button>
+          </Pressable>
         ) : <div className={rowClass}>{row}</div>}
         {action && <span className="flex shrink-0 items-center pe-2">{action}</span>}
       </div>
@@ -174,9 +170,9 @@ export function AskDetail({ text, mono = false, label }: { text: string; mono?: 
       </div>
       {mono && <HiddenCharactersNote text={text} />}
       {long && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className={cn(ASK_QUIET_BUTTON, "mt-1 -ms-2")}>
+        <TextButton aria-expanded={open} onClick={() => setOpen((value) => !value)} className="mt-1">
           {open ? t("question.showLess") : t("ask.detail.more")}
-        </button>
+        </TextButton>
       )}
     </div>
   );
@@ -213,27 +209,24 @@ export function AskChoices({ choices, label, onPick, sending = null, picked = []
       {choices.map((choice, index) => {
         const on = picked.includes(choice.label) || sending === choice.label;
         return (
-          <button
+          <Pressable
             key={choice.label}
-            type="button"
             data-ask-choice=""
             {...(tag ? { [tag]: choice.label } : {})}
             role={multi ? "checkbox" : "radio"}
             aria-checked={on}
-            aria-busy={sending === choice.label || undefined}
+            busy={sending === choice.label}
             disabled={disabled || (sending !== null && sending !== choice.label)}
-            onClick={() => onPick(choice.label)}
-            className={cn(ASK_CHOICE, on ? "bg-ink/[0.06]" : "enabled:hover:bg-ink/[0.06]", quiet && !on && "text-ink-secondary")}
-          >
+            onClick={() => onPick(choice.label)} className={cn(ASK_CHOICE, on && "bg-fill", quiet && !on && "text-ink-secondary")}>
             <ChoiceLetter letter={choiceLetter(index)} quiet={quiet && !on} />
             <span className="min-w-0 flex-1">
               <span dir="auto" className="block break-words [unicode-bidi:plaintext]">{choice.label}</span>
               {choice.description && <span dir="auto" className="mt-0.5 block break-words text-[13px] leading-[18px] text-ink-secondary [unicode-bidi:plaintext]">{choice.description}</span>}
             </span>
             {sending === choice.label
-              ? <LoaderCircle size={16} aria-hidden="true" className="shrink-0 text-ink-secondary motion-safe:animate-spin" />
+              ? <Spinner size="icon" />
               : on && <Check size={16} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-ink" />}
-          </button>
+          </Pressable>
         );
       })}
     </div>
@@ -258,13 +251,12 @@ export function AskReply({ label, placeholder, onSend, sending = false, value, o
     event?.preventDefault();
     if (ready) onSend(value.trim());
   };
-  const button = askPrimary(row ? ASK_ROW_SEND_SHAPE : ASK_ICON_SHAPE);
   return (
     <form onSubmit={send} className={row
       ? "-mx-2 flex min-h-10 items-center gap-2.5 rounded-[16px] p-2 transition-[background-color] duration-[140ms] ease-[cubic-bezier(.16,1,.3,1)] hover:bg-ink/[0.06] focus-within:bg-ink/[0.06]"
       : "flex items-end gap-2 rounded-[12px] bg-ink/[0.04] py-1 pe-1 ps-3 transition-[background-color] duration-150 ease-[ease] hover:bg-ink/[0.06] focus-within:bg-ink/[0.07]"}>
       {row && <ChoiceLetter letter={letter ?? null} />}
-      <textarea
+      <BareTextArea
         dir="auto"
         rows={1}
         value={value}
@@ -272,18 +264,16 @@ export function AskReply({ label, placeholder, onSend, sending = false, value, o
         aria-label={label}
         placeholder={placeholder}
         disabled={sending}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          send();
-        }}
-        className={cn("block flex-1 resize-none bg-transparent text-[14px] leading-5 text-ink outline-none [field-sizing:content]", row ? "placeholder:text-ink/40" : "placeholder:text-ink-tertiary",
-          row ? "min-h-5 py-0.5" : "min-h-8 py-1.5 pointer-coarse:min-h-9", multiline ? "max-h-40" : "max-h-28")}
+        onValueChange={onChange}
+        submitsWith="enter"
+        onSubmit={() => send()}
+        className={cn("w-auto flex-1 text-body", row ? "min-h-5 py-0.5" : "min-h-8 py-1.5 touch:min-h-9", multiline ? "max-h-40" : "max-h-28")}
       />
-      {(!row || ready || sending) && <button type="submit" disabled={!ready} aria-label={t("chat.send")} title={t("chat.send")} aria-busy={sending || undefined} className={button}>
-        {sending ? <LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
-      </button>}
+      {(!row || ready || sending) && (
+        <IconButton type="submit" look="primary" size={row ? "tight" : "window"} label={t("chat.send")} disabled={!ready} busy={sending}>
+          <ArrowUp size={row ? 14 : 16} strokeWidth={2.4} />
+        </IconButton>
+      )}
     </form>
   );
 }
@@ -341,45 +331,19 @@ export function settledAnswer(answer: string, choices: readonly string[]): React
   return <><span>{label}</span> <span className="text-ink-secondary">{answer}</span></>;
 }
 
-/**
- * A fixed height with a centered line box keeps Arabic and Latin labels on one baseline band; vertical padding lets
- * each script's font metrics push text off center.
- */
-const ASK_SHAPE =
-  "tako-press inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-9";
 export const ASK_BUTTON_SHAPE =
   "tako-press inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-center text-[14px] font-medium leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:min-h-11";
-const ASK_ROW_SEND_SHAPE = "inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed pointer-coarse:size-9";
-export const ASK_ICON_SHAPE = "tako-press inline-flex size-8 shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed pointer-coarse:size-9";
 const ASK_LOOK = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
-export const ASK_CONTROL = `${ASK_SHAPE} ${ASK_LOOK}`;
-const ASK_PRIMARY_LOOK = `${ASK_LOOK} ui-button-primary bg-accent text-accent-ink hover:brightness-110`;
-
-export const ASK_PRIMARY_BUTTON = `${ASK_SHAPE} ${ASK_PRIMARY_LOOK}`;
-
-export const askPrimary = (shape = ASK_BUTTON_SHAPE) => `${shape} ${ASK_PRIMARY_LOOK}`;
-
-const CARD_BUTTON = "tako-press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[14px] leading-5 [&>svg]:shrink-0 disabled:cursor-not-allowed pointer-coarse:h-11";
-export const CARD_BUTTON_LG = `${CARD_BUTTON} h-9 px-4`;
-export const CARD_BUTTON_MD = `${CARD_BUTTON} h-8 px-3.5`;
-export const cardPrimary = (size: string = CARD_BUTTON_LG) => `${size} font-medium ${ASK_PRIMARY_LOOK}`;
-export const cardSecondary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-medium bg-(--card-fill) text-ink enabled:hover:bg-ink/[0.1] enabled:active:bg-ink/[0.14]`;
-export const cardTertiary = (size: string = CARD_BUTTON_LG) => `${size} ${ASK_LOOK} font-normal text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 
 export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.07] text-ink enabled:hover:bg-ink/[0.11] enabled:active:bg-ink/[0.15]`;
-export const ASK_QUIET_ANSWER = `${ASK_BUTTON_SHAPE.replace("font-medium", "font-normal")} ${ASK_LOOK} text-ink-secondary enabled:hover:bg-ink/[0.06] enabled:hover:text-ink enabled:active:bg-ink/[0.1]`;
 
-export const ASK_CHOICE = `tako-press-soft flex min-h-10 w-full items-center gap-2.5 rounded-[16px] border border-transparent p-[7px] pe-3 text-start text-[14px] leading-5 text-ink ${ASK_LOOK} disabled:cursor-default pointer-coarse:min-h-11`;
+export const CARD_BUTTON_MD =
+  "tako-press relative inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-body font-medium not-forced-colors:outline-none forced-colors:border touch:h-11";
+export const cardPrimary = (size: string = CARD_BUTTON_MD) => `${size} [--focus-tint:var(--color-focus-on-primary)] bg-primary text-primary-ink ready:hover:bg-primary-hover off:bg-fill-pressed off:text-ink-off`;
+export const cardSecondary = (size: string = CARD_BUTTON_MD) => `${size} bg-fill text-ink ready:hover:bg-fill-hover ready:active:bg-fill-pressed off:text-ink-off`;
+export const cardTertiary = (size: string = CARD_BUTTON_MD) => `${size} text-ink-secondary ready:hover:bg-fill ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-hover off:text-ink-off`;
 
-export const ASK_CHIP = `${ASK_CONTROL} max-w-full border`;
-export const ASK_CHIP_IDLE = "border-transparent bg-ink/[0.07] text-ink hover:bg-ink/[0.12]";
-export const ASK_CHIP_PICKED = "border-accent bg-accent/15 text-ink";
-
-export const ASK_QUIET_BUTTON = `${ASK_CONTROL} -my-1 text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink-secondary`;
-
-/** iOS zooms the page into a focused field with text under 16px. */
-export const CARD_FIELD =
-  "h-10 rounded-[10px] bg-ink/[0.04] px-3.5 text-[14px] leading-5 pointer-coarse:h-12 pointer-coarse:text-[16px] text-ink outline-none transition-[background-color] duration-150 ease-[ease] placeholder:text-ink-tertiary hover:bg-ink/[0.06] focus:bg-ink/[0.07] disabled:opacity-60";
+export const ASK_CHOICE = "tako-press-soft flex min-h-10 w-full items-center gap-2.5 rounded-[16px] border border-transparent p-[7px] pe-3 text-start text-body text-ink ready:hover:bg-fill off:opacity-40 touch:min-h-11";
 
 export function returnFocusToComposer(): void {
   if (typeof requestAnimationFrame !== "function") return;

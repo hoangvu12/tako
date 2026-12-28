@@ -5,6 +5,9 @@ import { cn } from "@/lib/cn";
 import { copyText, useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, t } from "@/lib/i18n";
 import type { XLinkBox, XPerson, XPhoto, XPost, XPostCounts, XProfile, XQuotedPost, XVerified } from "../../../../../../../packages/shared/cards/x";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
@@ -13,8 +16,8 @@ import { FACE_BELOW_BANNER, GAP, INNER_PAD, PAD, PHOTO_GAP, textParts, type Link
 
 const PICTURE = { decoding: "async", referrerPolicy: "no-referrer", draggable: false } as const;
 const EDGE = "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_12%,transparent)]";
-const PRESSED = "pointer-events-auto cursor-pointer outline-none transition-colors duration-[120ms]";
-const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-[16px] text-start hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06]");
+const PRESSED = "pointer-events-auto transition-colors duration-[120ms]";
+const INSIDE_BOX = cn(PRESSED, EDGE, "relative flex w-full min-w-0 flex-col overflow-hidden rounded-[16px] text-start hover:bg-ink/[0.06]");
 const VERIFIED_COLOURS: Record<XVerified, string> = { blue: "#1d9bf0", business: "#e2b719", government: "#829aab" };
 const DAY = 86_400_000;
 
@@ -93,7 +96,7 @@ function Quoted({ quoted, layout }: { quoted: XQuotedPost; layout: QuotedLayout 
   const { author, text, photos, url } = quoted;
   const when = whenText(quoted);
   return (
-    <button type="button" onClick={() => open(url)} style={{ height: layout.height, padding: INNER_PAD }} className={cn(INSIDE_BOX, "gap-2")}>
+    <Pressable onClick={() => open(url)} style={{ height: layout.height, padding: INNER_PAD }} className={cn(INSIDE_BOX, "gap-2")}>
       <span className="flex h-5 w-full min-w-0 items-center gap-1.5 text-[14px] leading-5">
         <Face person={author} size={20} />
         <span dir="auto" className="min-w-0 shrink truncate font-semibold">{author.name}</span>
@@ -103,19 +106,19 @@ function Quoted({ quoted, layout }: { quoted: XQuotedPost; layout: QuotedLayout 
       </span>
       {text && <span dir="auto" style={{ height: layout.textHeight }} className="line-clamp-6 w-full whitespace-pre-wrap text-[13px] leading-[18px] [overflow-wrap:anywhere]">{text}</span>}
       {photos && <Photos photos={photos} height={layout.photosHeight} />}
-    </button>
+    </Pressable>
   );
 }
 
 function LinkBox({ linkBox: { url, site, title, picture }, layout }: { linkBox: XLinkBox; layout: LinkBoxLayout }) {
   return (
-    <button type="button" onClick={() => open(url)} style={{ height: layout.height }} className={INSIDE_BOX}>
+    <Pressable onClick={() => open(url)} style={{ height: layout.height }} className={INSIDE_BOX}>
       {picture && <Photo src={picture} fit="cover" style={{ height: layout.picture }} className="w-full" />}
       <span style={{ padding: INNER_PAD }} className="flex w-full min-w-0 flex-col gap-1.5 text-[13px] leading-[18px]">
         <span className="truncate text-ink-secondary">{site}</span>
         <span dir="auto" className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{title}</span>
       </span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -123,7 +126,7 @@ function PostText({ text, height }: { text: string; height: number }) {
   return (
     <p dir="auto" style={{ height }} className="whitespace-pre-wrap text-[14px] leading-5 [overflow-wrap:anywhere]">
       {textParts(text).map(({ shown, url }, index) => url
-        ? <a key={index} href={url} onClick={(event) => { event.preventDefault(); open(url); }} className={cn(PRESSED, "text-accent-text hover:underline focus-visible:underline")}>{shown}</a>
+        ? <a key={index} href={url} onClick={(event) => { event.preventDefault(); open(url); }} className={cn(PRESSED, "cursor-pointer text-accent-text outline-none hover:underline focus-visible:underline")}>{shown}</a>
         : shown)}
     </p>
   );
@@ -140,10 +143,10 @@ function CopyLink({ url }: { url: string }) {
   const { state, copy } = useCopyFeedback(url);
   const label = state === "copied" ? t("code.copiedTitle") : state === "failed" ? t("common.copyFailed") : t("cards.x.copyLink");
   return (
-    <button type="button" onClick={copy} aria-label={label} title={label} className={cn(PRESSED, "relative ms-[42px] hidden size-5 shrink-0 items-center justify-center rounded-[6px] @[240px]:flex hover:text-ink focus-visible:text-ink touch:after:absolute touch:after:-inset-3")}>
-      {state === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+    <span className="pointer-events-auto ms-[38px] hidden shrink-0 @[240px]:flex">
+      <IconButton label={label} square size="tight" onClick={copy}>{state === "copied" ? <Check size={14} /> : <Copy size={14} />}</IconButton>
       {state !== "idle" && <span role="status" className="sr-only">{label}</span>}
-    </button>
+    </span>
   );
 }
 
@@ -170,7 +173,7 @@ function PostCard({ post, layout }: { post: XPost; layout: XLayout }) {
   const when = whenText(post);
   return (
     <Box className="@container relative h-full transition-colors duration-[120ms] has-[[data-post-opener]:hover]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))] has-[[data-post-opener]:focus-visible]:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))]">
-      <button type="button" data-post-opener="" aria-label={t("cards.x.openPost", { name: author.name })} onClick={() => open(url)} className="absolute inset-0 cursor-pointer outline-none" />
+      <Pressable data-post-opener="" aria-label={t("cards.x.openPost", { name: author.name })} onClick={() => open(url)} className="absolute inset-0" />
       <div style={{ padding: PAD, gap: GAP }} className="pointer-events-none relative flex flex-col">
         <div className="flex h-10 items-center gap-2">
           <Face person={author} size={40} />
@@ -231,17 +234,17 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
           <ProfileLine>
             {place !== undefined && <span className="me-3 flex min-w-0 items-center gap-1"><MapPin size={14} aria-hidden="true" className="shrink-0" /><span dir="auto" className="truncate">{place}</span></span>}
             {joined !== undefined && (
-              <button type="button" onClick={() => open(`${url}/about`)} className={cn(PRESSED, "-my-[3px] flex h-6 shrink-0 items-center gap-1 rounded-[4px] hover:text-ink focus-visible:text-ink")}>
-                <Calendar size={14} aria-hidden="true" />{joined}<ChevronRight size={14} aria-hidden="true" />
-              </button>
+              <Pressable onClick={() => open(`${url}/about`)} className={cn(PRESSED, "-my-[3px] flex h-6 shrink-0 items-center gap-1 rounded-square hover:text-ink")}>
+                <Calendar size={14} aria-hidden="true" />{joined}<ChevronRight size={14} aria-hidden="true" className="rtl:rotate-180" />
+              </Pressable>
             )}
           </ProfileLine>
         )}
         {counts && <ProfileLine><span className="flex gap-4"><Following count={counts.following} words={t("cards.x.following", { count: COUNT_PLACE })} /><Following count={counts.followers} words={t("cards.x.followers", { count: COUNT_PLACE })} /></span></ProfileLine>}
       </div>
-      <div className="flex gap-2 px-4 pb-4 pt-2.5">
-        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg min-w-0 flex-1 whitespace-nowrap font-medium"><span className="truncate">{t("cards.x.goToProfile")}</span></button>
-        <button type="button" onClick={() => open(`https://x.com/intent/follow?screen_name=${person.handle}`)} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-0 flex-1 whitespace-nowrap font-medium"><span className="truncate">{t("cards.x.follow")}</span></button>
+      <div className="flex gap-2 px-4 pb-4 pt-2.5 touch:pb-3 touch:pt-1.5">
+        <Button size="card" onClick={() => open(url)} className="min-w-0 flex-1">{t("cards.x.goToProfile")}</Button>
+        <Button look="primary" size="card" onClick={() => open(`https://x.com/intent/follow?screen_name=${person.handle}`)} className="min-w-0 flex-1">{t("cards.x.follow")}</Button>
       </div>
     </Box>
   );

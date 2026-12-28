@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle } from "@/icons";
 import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
+import { Button } from "@/components/atoms/Button";
 import { RichTable } from "@/components/molecules/RichTable";
 import { TABLE_FILE_MAX_BYTES, type TextTable } from "@/lib/table-data";
 import { t } from "@/lib/i18n";
@@ -59,7 +60,7 @@ export function TableFileContent({ path, name, message, delimiter }: {
     return () => { controller.abort(); worker?.terminate(); };
   }, [path, message.threadId, message.messageId, delimiter, attempt]);
   const data = useMemo(() => table && ({ columns: table.headers.map((text) => ({ text })), rows: table.rows.map((row) => row.map((text) => ({ text }))) }), [table]);
-  if (error) return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(error === "gone" ? "attach.gone" : error === "size" ? "table.tooLarge" : error === "columns" || error === "format" ? "table.invalid" : "table.loadFailed")}</p>{error !== "gone" && <button type="button" className="rounded-lg border border-transparent px-3 py-2 hover:bg-raised" onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</button>}</div>;
+  if (error) return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(error === "gone" ? "attach.gone" : error === "size" ? "table.tooLarge" : error === "columns" || error === "format" ? "table.invalid" : "table.loadFailed")}</p>{error !== "gone" && <Button onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</Button>}</div>;
   if (!data) return <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t("table.loading")}</div>;
   return <div data-selectable=""><RichTable {...data} name={name} expanded /></div>;
 }

@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { removePointedChips, usePointedChips, type PointedChip } from "@/lib/pointed-chips";
 import { numbersOf, pointedLabel } from "../../../../../../packages/shared/app-frame/point";
 import { isDesignPick } from "../../../../../../packages/shared/design/pick";
+import { IconButton } from "@/components/atoms/IconButton";
 import { pickInWords, pickLabel } from "@/components/organisms/designs/picks";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 
@@ -36,15 +37,14 @@ export function PointedChips({ threadId }: { threadId: string }) {
         const { part, label, beside, title } = wordsOf(chip);
         return (
           <span key={chip.id} data-pointed-chip={part} title={title}
-            className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2 pe-1 text-[13px] text-ink-secondary", ELEVATED_FLOAT)}>
+            className={cn("inline-flex h-7 max-w-full items-center gap-1.5 rounded-full ps-2 pe-0.5 text-label text-ink-secondary", ELEVATED_FLOAT)}>
             <NumberOrCrosshair number={numbers[index]!} />
             <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
             {beside && <bdi dir="auto" className="max-w-32 shrink-0 truncate text-[12px] text-ink-tertiary">{beside}</bdi>}
-            <button type="button" aria-label={t("chat.preview.removePoint", { label })}
-              onMouseDown={(event) => event.preventDefault()} onClick={() => removePointedChips(threadId, ({ id }) => id === chip.id)}
-              className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <IconButton size="tight" label={t("chat.preview.removePoint", { label })}
+              onMouseDown={(event) => event.preventDefault()} onClick={() => removePointedChips(threadId, ({ id }) => id === chip.id)}>
               <X size={12} />
-            </button>
+            </IconButton>
           </span>
         );
       })}

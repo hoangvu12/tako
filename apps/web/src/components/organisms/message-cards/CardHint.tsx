@@ -7,7 +7,6 @@ import { useStore } from "@/state/store";
 const COPY = { "spot.approval": "onboarding.hint.approval", "spot.connector": "onboarding.hint.connector" } as const;
 const shownHere = new Set<string>();
 
-/** A card drawn outside the app (a preview) has no record to go by, so no hint. */
 function useStoreIfAny(): ReturnType<typeof useStore> | null {
   try {
     return useStore();

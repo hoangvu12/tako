@@ -1,10 +1,12 @@
 import { useMemo, type ReactNode } from "react";
-import { ExternalLink, Phone } from "@/icons";
+import { Phone } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { Place, PlacesCard } from "../../../../../../../packages/shared/cards/places";
 import type { TakoColor } from "../../../../../../../packages/shared/wire";
+import { Button, ButtonLink } from "@/components/atoms/Button";
+import { CreditLink } from "@/components/organisms/found-cards/frame/CreditLink";
 import { Fact, Facts } from "@/components/organisms/found-cards/frame/Facts";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { reviewsText } from "@/components/organisms/found-cards/frame/rating";
@@ -137,9 +139,9 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
       <div className="flex flex-col gap-1">
         <Photo src={photo?.url} fit="cover" missing={kindIcon(place)} className="h-[132px] w-full rounded-[16px]" />
         {photo?.credit && (
-          <button type="button" onClick={() => void openExternalLink(photo.credit!.page)} className="cursor-pointer self-end rounded-[4px] text-end text-[12px] leading-4 text-ink-tertiary underline-offset-2 outline-none hover:underline">
+          <CreditLink url={photo.credit.page} className="self-end text-end">
             {t("cards.places.photoBy", { author: [photo.credit.author, photo.credit.licence].filter(Boolean).join(", ") })}
-          </button>
+          </CreditLink>
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
@@ -149,9 +151,9 @@ function PlacePage({ place, timeZone }: { place: Place; timeZone?: string }) {
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {position && <button type="button" onClick={() => void openExternalLink(onOpenMap(position))} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.places.onMap")}<ExternalLink size={14} aria-hidden="true" /></button>}
-        {url && <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.places.website")}<ExternalLink size={14} aria-hidden="true" /></button>}
-        {phone && <a href={`tel:${phone.replace(/[^\d+]/gu, "")}`} className="ui-button ui-button-pill ui-button-lg gap-1.5"><Phone size={14} aria-hidden="true" />{t("cards.places.call")}</a>}
+        {position && <Button size="card" opensOutside onClick={() => void openExternalLink(onOpenMap(position))}>{t("cards.places.onMap")}</Button>}
+        {url && <Button size="card" opensOutside onClick={() => void openExternalLink(url)}>{t("cards.places.website")}</Button>}
+        {phone && <ButtonLink size="card" icon={<Phone />} href={`tel:${phone.replace(/[^\d+]/gu, "")}`}>{t("cards.places.call")}</ButtonLink>}
       </div>
       {note && <p dir="auto" className="rounded-[16px] bg-ink/[0.06] px-4 py-3.5 text-[14px] leading-5">{note}</p>}
       {(hours || address || phone) && (

@@ -10,7 +10,6 @@ export function Heading({ title, sub }: { title: string; sub?: ReactNode }) {
   </div>;
 }
 
-/** A step of a short checklist: done (a tick), now (turning, still in reduced motion), or next (an empty ring). */
 function StepMark({ state, size = 20 }: { state: "done" | "now" | "next"; size?: number }) {
   if (state === "done") return <span aria-hidden="true" style={{ width: size, height: size }}
     className="grid shrink-0 place-items-center rounded-full bg-ink text-app"><Check size={Math.round(size * 0.6)} strokeWidth={2.4} /></span>;
@@ -31,7 +30,6 @@ export function Checklist({ items, label }: { label?: string; items: Array<{ key
   </ol>;
 }
 
-/** A saved server's colour as the switcher draws it: a rounded tile with the Cloud mark. */
 export function CloudTile({ color, size = 22 }: { color: unknown; size?: number }) {
   return <span aria-hidden="true" style={{ width: size, height: size, background: cloudColorFill(color) }}
     className="grid shrink-0 place-items-center rounded-[7px] text-white"><Cloud size={Math.round(size * 0.62)} strokeWidth={2.2} /></span>;

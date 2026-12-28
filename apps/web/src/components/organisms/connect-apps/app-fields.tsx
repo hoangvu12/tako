@@ -2,6 +2,9 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import type { AppField } from "../../../../../../packages/shared/connected-apps";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { TextArea } from "@/components/atoms/TextArea";
+import { TextField } from "@/components/atoms/TextField";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Switch } from "@/components/atoms/Switch";
 import { ActionRow, FormField, SubmitRow } from "./detail-kit";
@@ -86,19 +89,23 @@ export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, prob
       <div className="ca-form">
         {fields.filter((field) => field.kind !== "yes-no").map((field, index, all) => {
           const text = String(typed[field.name] ?? "");
-          const common = { name: field.name, "aria-required": field.required || undefined };
+          const change = (value: string) => set(field.name, value);
           const narrow = field.name === "port" && all[index - 1]?.name === "host";
           return (
-            <FormField key={field.name} {...common} id={`${id}-${field.name}`} narrow={narrow} label={field.required || narrow ? field.label : t("connectApps.field.optional", { field: field.label })}
-              help={field.help && <HelpText text={field.help} />} problem={problems[field.name]}
-              type={field.kind === "secret" ? "password" : "text"} inputMode={field.kind === "number" ? "decimal" : undefined}
-              value={text} onChange={(event) => set(field.name, event.target.value)}>
-              {field.kind === "choice" ? (given) => (
-                <Dropdown {...common} {...given} look="field" value={text} onValueChange={(value) => set(field.name, value)}
-                  options={[{ value: "", label: t("connectApps.field.choose") }, ...(field.choices ?? [])]} />
-              ) : field.kind === "long-text" ? (given) => (
-                <textarea {...common} {...given} className="ca-input" rows={4} spellCheck={false} value={text} onChange={(event) => set(field.name, event.target.value)} />
-              ) : undefined}
+            <FormField key={field.name} id={`${id}-${field.name}`} narrow={narrow} label={field.required || narrow ? field.label : t("connectApps.field.optional", { field: field.label })}
+              help={field.help && <HelpText text={field.help} />} problem={problems[field.name]}>
+              {({ wrong, ...given }) => {
+                const common = { ...given, name: field.name, required: field.required };
+                if (field.kind === "choice") {
+                  return (
+                    <Dropdown {...common} aria-invalid={wrong || undefined} look="field" value={text} onValueChange={change}
+                      options={[{ value: "", label: t("connectApps.field.choose") }, ...(field.choices ?? [])]} />
+                  );
+                }
+                if (field.kind === "long-text") return <TextArea {...common} wrong={wrong} rows={4} spellCheck={false} value={text} onValueChange={change} />;
+                if (field.kind === "secret") return <PasswordField {...common} wrong={wrong} autoComplete="off" showLabel={t("automations.address.revealSecret")} value={text} onValueChange={change} />;
+                return <TextField {...common} wrong={wrong} autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode={field.kind === "number" ? "decimal" : undefined} value={text} onValueChange={change} />;
+              }}
             </FormField>
           );
         })}

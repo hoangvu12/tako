@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Popover } from "@/components/molecules/Popover";
 import { popupRow } from "@/components/molecules/popup-look";
-import { Check, ChevronDown, Clock, X } from "@/icons";
+import { Check, ChevronDown, Clock } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { widgetNumber, widgetString, type WidgetNode } from "../../../../../../packages/shared/widget";
-import { useWidgetField, WIDGET_BARE, WIDGET_FIELD, WIDGET_FIELD_ACTION } from "./WidgetControls";
+import { useWidgetField, WidgetClear, widgetPickerLook } from "./WidgetControls";
 
 const DAY = 24 * 60;
 
@@ -168,8 +168,8 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
         onKeyDown={onKeyDown}
         onKeyUp={keepSpaceFromPressingAgain}
         className={cn(
-          bare ? WIDGET_BARE : WIDGET_FIELD, "relative flex items-center gap-2 text-start focus-visible:outline-none",
-          bare ? "px-2" : "pe-8", showing && "bg-ink/[0.07]",
+          widgetPickerLook(bare, field.invalid), "relative flex items-center gap-2 text-start",
+          bare ? "px-2" : "pe-8", showing && "bg-fill-hover",
         )}
       >
         <Clock aria-hidden="true" size={14} className="shrink-0 text-ink-secondary" />
@@ -177,9 +177,7 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
         {!bare && <ChevronDown aria-hidden="true" size={14} className="pointer-events-none absolute end-3 text-ink-tertiary" />}
       </button>
       {node.clearable === true && value && !field.disabled && (
-        <button type="button" aria-label={t("widget.clear", { label: control["aria-label"] })} onClick={() => field.set("")} className={WIDGET_FIELD_ACTION}>
-          <X aria-hidden="true" size={14} />
-        </button>
+        <WidgetClear label={control["aria-label"]} onClear={() => field.set("")} />
       )}
       <Popover
         open={showing}

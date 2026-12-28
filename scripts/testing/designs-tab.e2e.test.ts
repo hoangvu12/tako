@@ -6,7 +6,7 @@ const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the Designs tab: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const PILL = "[data-chathead-pill]";
-const TAB = "[data-panel-tab=designs]";
+const TAB = "[data-panel-tabs] [data-tab=designs]";
 const NAME = `${CANVAS} [data-canvas-name]`;
 const SWITCHER = "[role=menu][aria-label=Designs]";
 const [TRIPS, POSTER, PITCH] = [1, 2, 3];

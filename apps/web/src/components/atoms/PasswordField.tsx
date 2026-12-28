@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { imeComposing } from "@/lib/send-key";
 import { FIELD_WORDS, fieldBox, fieldSize, type FieldLook } from "./field-look";
 
-type FromInput = "id" | "ref" | "placeholder" | "autoFocus" | "spellCheck" | "aria-label" | "aria-labelledby" | "aria-describedby";
+type FromInput = "id" | "ref" | "placeholder" | "autoFocus" | "spellCheck" | "readOnly" | "required" | "dir" | "maxLength" | "title" | "onPaste" | "onKeyDown" | "aria-label" | "aria-labelledby" | "aria-describedby";
 
 export interface PasswordFieldProps extends FieldLook, Pick<ComponentProps<"input">, FromInput> {
   value: string;
@@ -18,7 +18,7 @@ export interface PasswordFieldProps extends FieldLook, Pick<ComponentProps<"inpu
   className?: string;
 }
 
-export function PasswordField({ value, onValueChange, showLabel, autoComplete, onEnter, name, disabled, size = "window", wrong, className, ...input }: PasswordFieldProps) {
+export function PasswordField({ value, onValueChange, showLabel, autoComplete, onEnter, onKeyDown, name, disabled, size = "window", wrong, className, ...input }: PasswordFieldProps) {
   return (
     <PasswordInput
       value={value}
@@ -33,7 +33,8 @@ export function PasswordField({ value, onValueChange, showLabel, autoComplete, o
         {...input}
         aria-invalid={wrong || undefined}
         onKeyDown={(event) => {
-          if (!onEnter || event.key !== "Enter" || imeComposing(event.nativeEvent)) return;
+          onKeyDown?.(event);
+          if (!onEnter || event.key !== "Enter" || event.defaultPrevented || imeComposing(event.nativeEvent)) return;
           event.preventDefault();
           onEnter();
         }}

@@ -7,12 +7,12 @@ import { addPointedChip } from "@/lib/pointed-chips";
 import type { AppDocument, AppPayload } from "../../../../../../packages/shared/app";
 import { pointMessage, readPointEvent } from "../../../../../../packages/shared/app-frame/point";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
-import { ASK_CHIP, ASK_CHIP_IDLE, ASK_CHIP_PICKED } from "@/components/organisms/message-cards/AskCard";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 
 export const PAGE_HEIGHT = { start: 520, cap: 560 } as const;
 const FLASH_MS = 2_500;
-const TOOL =
-  "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40";
 
 export function pageVersions(app: AppPayload): { first: number; last: number } {
   const last = app.rev ?? 0;
@@ -89,32 +89,26 @@ export function PageToolbar({ version, point, ready, fullScreen, className }: Pa
   const label = version.latest ? t("chat.preview.version", { n: version.rev + 1 }) : t("chat.preview.versionOf", { n: version.rev + 1, count: version.last + 1 });
   return (
     <div data-page-tools className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-2", className)}>
-      <div className="flex items-center gap-0.5 text-[13px] text-ink-secondary">
-        <button type="button" className={TOOL} aria-label={t("chat.preview.older")} title={t("chat.preview.older")} disabled={version.rev <= version.first}
-          onClick={() => version.show(version.rev - 1)}><ChevronLeft size={15} /></button>
+      <div className="flex items-center gap-0.5 text-label text-ink-secondary">
+        <IconButton size="row" label={t("chat.preview.older")} disabled={version.rev <= version.first} onClick={() => version.show(version.rev - 1)}><ChevronLeft size={15} className="rtl:rotate-180" /></IconButton>
         <span data-page-version className="min-w-6 text-center tabular-nums">{label}</span>
-        <button type="button" className={TOOL} aria-label={t("chat.preview.newer")} title={t("chat.preview.newer")} disabled={version.latest}
-          onClick={() => version.show(version.rev + 1)}><ChevronRight size={15} /></button>
-        {!version.latest && <button type="button" className="ms-1 rounded px-1 text-accent-text hover:underline" onClick={() => version.show(null)}>{t("chat.preview.latest")}</button>}
+        <IconButton size="row" label={t("chat.preview.newer")} disabled={version.latest} onClick={() => version.show(version.rev + 1)}><ChevronRight size={15} className="rtl:rotate-180" /></IconButton>
+        {!version.latest && <TextButton look="accent" onClick={() => version.show(null)}>{t("chat.preview.latest")}</TextButton>}
         {version.flash && <span role="status" data-page-updated className="ms-1 rounded-full bg-accent/15 px-2 py-px font-medium text-accent-text">{t("chat.preview.updated")}</span>}
       </div>
       <div className="ms-auto flex items-center gap-1">
-        <button type="button" aria-pressed={point.pointing} onClick={point.toggle} disabled={!ready} title={t("chat.preview.pointHint")}
-          className={cn(ASK_CHIP, point.pointing ? ASK_CHIP_PICKED : ASK_CHIP_IDLE)}>
-          <Crosshair size={14} />{t("chat.preview.point")}
-        </button>
-        <button type="button" className={TOOL} onClick={fullScreen.toggle} aria-pressed={fullScreen.open}
-          aria-label={fullScreen.open ? t("chat.preview.exitFullScreen") : t("chat.preview.fullScreen")}
-          title={fullScreen.open ? t("chat.preview.exitFullScreen") : t("chat.preview.fullScreen")}>
+        <Button size="row" look={point.pointing ? "primary" : "secondary"} icon={<Crosshair />} aria-pressed={point.pointing} onClick={point.toggle} disabled={!ready} title={t("chat.preview.pointHint")}>{t("chat.preview.point")}</Button>
+        <IconButton size="row" onClick={fullScreen.toggle} pressed={fullScreen.open}
+          label={fullScreen.open ? t("chat.preview.exitFullScreen") : t("chat.preview.fullScreen")}>
           {fullScreen.open ? <X size={16} /> : <Maximize2 size={14} />}
-        </button>
+        </IconButton>
       </div>
     </div>
   );
 }
 
 export function PageNotes({ point, className }: Pick<PageToolsProps, "point"> & { className?: string }) {
-  return point.pointing ? <div className={cn("flex flex-col gap-2", className)}><div role="status" className="px-1 text-[13px] text-ink-secondary">{t("chat.preview.pointHint")}</div></div> : null;
+  return point.pointing ? <div className={cn("flex flex-col gap-2", className)}><div role="status" className="px-1 text-label text-ink-secondary">{t("chat.preview.pointHint")}</div></div> : null;
 }
 
 export function PageFullScreen(props: PageToolsProps & {
@@ -142,7 +136,7 @@ export function PageFullScreen(props: PageToolsProps & {
     <div role="dialog" aria-modal="true" aria-label={props.title} data-page-fullscreen={props.doc.messageId}
       className="fixed inset-0 z-50 flex flex-col bg-panel">
       <div ref={closer} className="flex flex-col gap-2 border-b border-transparent px-4 pb-3 pt-[max(0.75rem,var(--caption-top,0px))]">
-        <div className="truncate text-[15px] font-semibold text-ink" title={props.title}><bdi dir="auto">{props.title}</bdi></div>
+        <div className="truncate text-lead font-semibold text-ink" title={props.title}><bdi dir="auto">{props.title}</bdi></div>
         <PageToolbar {...props} />
         <PageNotes point={point} />
       </div>

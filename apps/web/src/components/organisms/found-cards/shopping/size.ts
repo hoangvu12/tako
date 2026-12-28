@@ -1,6 +1,7 @@
 import { activeLocale } from "@/lib/i18n";
 import type { Product } from "../../../../../../../packages/shared/cards/shopping";
 import { moneyText } from "../../../../../../../packages/shared/cards/read";
+import { ACTION_ROW } from "@/components/organisms/found-cards/frame/action-row";
 import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
 import { textWidth } from "@/components/organisms/found-cards/frame/measure";
 import { scoreText, STAR_GAP, STAR_SIZE } from "@/components/organisms/found-cards/frame/rating";
@@ -20,7 +21,6 @@ export const BODY = 95;
 export const LINE = 20;
 const BODY_SIDES = 28;
 export const GAP = PAIR_GAP;
-const BUY_ROW = 58;
 const VERDICT = 26;
 export const ROWS = { width: 440, top: 4, row: 64, more: 52, folded: 5 };
 
@@ -47,6 +47,6 @@ export const size: CardSize<"shopping", ShoppingLayout> = ({ verdict, products }
   const photo = Math.round(tile * PHOTO_PER_WIDTH[form]);
   const priceLines = products.some((product) => priceLineWidth(product) > tile - BODY_SIDES) ? 2 : 1;
   const tall = photo + BODY + (priceLines - 1) * LINE;
-  if (form === "single") return { form, tile, photo, priceLines, width: tile, height: tall + BUY_ROW };
+  if (form === "single") return { form, tile, photo, priceLines, width: tile, height: tall + ACTION_ROW };
   return { form, tile, photo, priceLines, width: form === "pair" ? 2 * tile + GAP : room, height: above + tall };
 };

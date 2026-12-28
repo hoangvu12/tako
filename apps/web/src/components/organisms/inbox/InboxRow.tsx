@@ -4,6 +4,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useSaidBeforeReadAhead } from "@/state/server-data/before-a-question";
 import type { LocaleKey } from "@/locales";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 import { allowLabel } from "@/components/organisms/message-cards/ApprovalCard";
 import { InboxSender } from "./InboxLine";
 import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
@@ -17,8 +19,6 @@ const ACTION_LOOK: Record<Exclude<QuickAction, "allow">, { Icon: GlyphIcon; labe
   done: { Icon: Check, label: "common.done" },
   open: { Icon: ExternalLink, label: "inbox.action.openInChat" },
 };
-
-const ROW_ACTION = "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink active:bg-ink/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9";
 
 export function InboxRowItem({ row, now, onOpen, onAction }: {
   row: InboxRow;
@@ -37,8 +37,8 @@ export function InboxRowItem({ row, now, onOpen, onAction }: {
   return (
     <div data-inbox-row={row.id} data-tab={row.tab} data-unread={row.unread ? "" : undefined}
       className="group relative flex min-w-0 items-center gap-2 rounded-lg pr-1.5 focus-within:bg-raised/70 hover:bg-raised/70">
-      <button type="button" onClick={() => onOpen(row)} title={[sender, headline, place].filter(Boolean).join(" · ")}
-        className={cn("flex min-w-0 flex-1 items-start gap-2 py-2 pl-2.5 text-left text-[13px] outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60",
+      <Pressable onClick={() => onOpen(row)} title={[sender, headline, place].filter(Boolean).join(" · ")}
+        className={cn("flex min-w-0 flex-1 items-start gap-2 rounded-field py-2 ps-2.5 text-start text-label",
           row.unread ? "font-semibold text-ink" : "font-normal text-ink-secondary")}>
         {row.tab === "needs-you" ? <span data-inbox-waits className="mt-[7px] size-1.5 shrink-0 rounded-full bg-accent" role="img" aria-label={t("inbox.waitsOnYou")} />
           : <span data-inbox-unread-dot={row.unread ? "" : undefined} aria-hidden="true" className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", row.unread ? "bg-accent" : "bg-transparent")} />}
@@ -57,14 +57,14 @@ export function InboxRowItem({ row, now, onOpen, onAction }: {
             </span>
           ) : snippet && <span className="block truncate text-[12px] font-normal text-ink-tertiary">{snippet}</span>}
         </span>
-      </button>
+      </Pressable>
       <span className="absolute right-1.5 top-1.5 hidden items-center gap-0.5 rounded-md bg-raised group-focus-within:flex group-hover:flex">
         {actions.map((action) => {
           const { Icon, label } = action === "allow" ? { Icon: Check, label: allowLabel(row.card) } : ACTION_LOOK[action];
           return (
-            <button key={action} type="button" data-inbox-action={action} aria-label={t(label)} title={t(label)} onClick={() => onAction(row, action)} className={ROW_ACTION}>
+            <IconButton size="row" key={action} data-inbox-action={action} label={t(label)} onClick={() => onAction(row, action)}>
               <Icon size={14} aria-hidden="true" />
-            </button>
+            </IconButton>
           );
         })}
       </span>

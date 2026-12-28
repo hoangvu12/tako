@@ -1,3 +1,5 @@
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { ModalLayer } from "@/components/molecules/ModalLayer";
 import { OffReason, StaysOff } from "@/components/organisms/app-frame/OfflineDevice";
 import "@/styles/settings.css";
@@ -77,14 +79,10 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
             <div role="alert" data-ai-silent className="mb-3 w-full text-left text-[13px] leading-5 text-ink">
               <p data-ai-reason>{tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName })}</p>
               {tested.error && <p className="mt-1 text-ink-secondary">{t("onboarding.engines.orAnother")}</p>}
-              <button
-                type="button"
-                onClick={tested.retry}
-                className="ui-button ui-button-pill ui-button-sm mt-2"
-              >
-                <RefreshCw size={12} aria-hidden="true" />
+              <Button size="row" icon={<RefreshCw />}
+                onClick={tested.retry} className="mt-2">
                 {t("common.checkAgain")}
-              </button>
+              </Button>
             </div>
           )}
           {!tested && backup && (
@@ -102,15 +100,10 @@ export function ConnectAi({ tested, onMore, onConnected, opened }: { tested: Wel
       <AiCards tested={tested} onMore={onMore} onConnected={onConnected} opened={opened} className={connected || tested ? "mt-4" : undefined}
         onMissing={bringBackAi} />
 
-      {failed && <button
-        type="button"
-        onClick={() => void refresh()}
-        disabled={checking}
-        className="mx-auto mt-1 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[12px] text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
-      >
-        <RefreshCw size={12} aria-hidden="true" className={checking ? "animate-spin motion-reduce:animate-none" : ""} />
-        {checking ? t("common.checking") : t("common.checkAgain")}
-      </button>}
+      {failed && <Button look="quiet" icon={<RefreshCw />} busy={checking} busyLabel={t("common.checking")}
+        onClick={() => void refresh()} className="mx-auto mt-1">
+        {t("common.checkAgain")}
+      </Button>}
     </div>
   );
 }
@@ -160,10 +153,9 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, ope
         </button>
         <div className="settings-pane-header" style={{ flexWrap: "nowrap", justifyContent: "flex-start", paddingInlineStart: more ? 14 : 24 }}>
           {more && (
-            <button type="button" data-connect-ai-back="" onClick={() => setMore(false)} aria-label={t("common.back")} title={t("common.back")}
-              className="ui-icon-button">
+            <IconButton label={t("common.back")} data-connect-ai-back="" onClick={() => setMore(false)}>
               <ArrowLeft size={16} />
-            </button>
+            </IconButton>
           )}
           <h2 id="connect-ai-title" className="settings-pane-title min-w-0 truncate">
             {more ? t("connectAi.more") : device ? t("connectAi.onDevice", { device: device.name }) : t("onboarding.meet.connectAi")}

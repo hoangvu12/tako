@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { ChevronLeft, ChevronRight, CircleAlert, LoaderCircle } from "@/icons";
+import { ChevronLeft, ChevronRight, CircleAlert } from "@/icons";
 import { api, ApiError, currentTaskBot, useStore, type Message } from "@/state/store";
 import { isRecord, type JsonValue } from "../../../../../../packages/shared/json";
 import { cn } from "@/lib/cn";
@@ -13,9 +13,10 @@ import {
   UI_INPUTS, UI_ROOT_SCOPE, uiAccessibleLabel, uiButtonLabel, uiButtonLink, uiChildIds, uiChildren, uiFailedCheck, uiHeading, uiInputWrite, uiString, type UiCardPayload, type UiComponent, type UiScope,
 } from "../../../../../../packages/shared/ui-card";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "@/components/organisms/message-cards/AskCard";
-import { formCloseCls, GrokDialog } from "@/components/molecules/GrokDialog";
-import { SegmentedTabs } from "@/components/atoms/SegmentedTabs";
-import { WIDGET_BUTTON, WIDGET_BUTTON_LOOK } from "./WidgetControls";
+import { GrokDialog } from "@/components/molecules/GrokDialog";
+import { Button, type ButtonLook } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { WIDGET_ROW } from "./WidgetNodes";
 import { ALIGN, CAPTION_SIZE, JUSTIFY, TEXT_SIZE, TITLE_SIZE } from "./widget-style";
 import { UiCardInput, type UiInputPlace } from "./UiCardInputs";
@@ -37,8 +38,7 @@ const JUSTIFY_KEY: Record<string, string> = {
 };
 const justify = (value: unknown) => JUSTIFY[JUSTIFY_KEY[String(value ?? "start")]!];
 
-const BUTTON_LOOK_KEY: Record<string, string> = { primary: "primary", default: "secondary", borderless: "quiet" };
-const buttonLook = (variant: unknown) => WIDGET_BUTTON_LOOK[BUTTON_LOOK_KEY[String(variant ?? "default")] ?? "secondary"];
+const BUTTON_LOOKS: Record<string, ButtonLook> = { primary: "primary", default: "secondary", borderless: "quiet" };
 
 interface Tap extends UiInputPlace {
   components: ReadonlyMap<string, UiComponent>;
@@ -100,23 +100,24 @@ function UiNode({ id, scope, at, opens }: Place & { opens?: () => void }): React
       const label = uiButtonLabel(at.card, component, scope);
       const busy = at.pending === tapKey(id, scope);
       return (
-        <button
-          type="button"
-          data-ui-component={id}
-          style={style}
-          disabled={at.card.done || at.pending !== undefined}
-          aria-busy={busy || undefined}
-          aria-label={label}
-          onClick={(event) => {
-            if (!opens) return void at.tap(id, scope);
-            event.currentTarget.focus();
-            opens();
-          }}
-          className={cn(WIDGET_BUTTON, "@max-[400px]/uicard:min-w-0 @max-[400px]/uicard:flex-auto", buttonLook(component.variant))}
-        >
-          {busy && <LoaderCircle aria-hidden="true" size={14} className="shrink-0 animate-spin" />}
-          <span dir="auto" className="min-w-0 truncate">{label}</span>
-        </button>
+        <span style={style} className="flex max-w-full shrink-0 @max-[400px]/uicard:min-w-0 @max-[400px]/uicard:flex-auto">
+          <Button
+            data-ui-component={id}
+            look={BUTTON_LOOKS[String(component.variant ?? "default")]}
+            size="card"
+            disabled={at.card.done || at.pending !== undefined}
+            busy={busy}
+            aria-label={label}
+            onClick={(event) => {
+              if (!opens) return void at.tap(id, scope);
+              event.currentTarget.focus();
+              opens();
+            }}
+            className="min-w-0 grow"
+          >
+            <bdi>{label}</bdi>
+          </Button>
+        </span>
       );
     }
     case "List": {
@@ -169,19 +170,21 @@ function UiTabs({ id, scope, at }: Place) {
   const tabs = Array.isArray(component.tabs) ? component.tabs.flatMap((tab) => (tab && typeof tab === "object" && !Array.isArray(tab) && typeof tab.child === "string" ? [{ child: tab.child, title: uiString(tab.title, scope, at.card.dataModel) }] : [])) : [];
   const [chosen, setChosen] = useState("0");
   return (
-    <div data-ui-component={id} style={weighted(component)} className="flex min-w-0 flex-col gap-3">
-      <SegmentedTabs
-        tabs={tabs.map((tab, index) => ({ value: String(index), label: tab.title }))}
-        value={chosen}
-        onChange={setChosen}
-        label={uiAccessibleLabel(component) ?? tabs.map((tab) => tab.title).join(", ")}
-        className="w-max max-w-full overflow-x-auto rounded-full bg-inset p-1 [scrollbar-width:none]"
-      />
-      {tabs.map((tab, index) => (
-        <div key={index} role="tabpanel" aria-label={tab.title} hidden={String(index) !== chosen} tabIndex={0} className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-focus">
-          <UiNode id={tab.child} scope={scope} at={at} />
+    <div data-ui-component={id} style={weighted(component)} className="min-w-0">
+      <Tabs value={chosen} onValueChange={setChosen} className="flex min-w-0 flex-col gap-3">
+        <div className="overflow-x-auto [scrollbar-width:none]">
+          <TabList
+            tabs={tabs.map((tab, index) => ({ value: String(index), label: <bdi>{tab.title}</bdi> }))}
+            label={uiAccessibleLabel(component) ?? tabs.map((tab) => tab.title).join(", ")}
+            className="w-max"
+          />
         </div>
-      ))}
+        {tabs.map((tab, index) => (
+          <TabPanel key={`${tab.child}-${index}`} value={String(index)} className="min-w-0 rounded-field">
+            <UiNode id={tab.child} scope={scope} at={at} />
+          </TabPanel>
+        ))}
+      </Tabs>
     </div>
   );
 }
@@ -201,7 +204,6 @@ function UiModal({ id, scope, at }: Place) {
   };
   useEffect(() => {
     if (!open) return;
-    // a browser's default for a press on the scrim blurs whatever the closing dialog handed focus back to
     const keepFocusOnScrimPress = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest("[data-modal-scrim]")) event.preventDefault();
     };
@@ -221,8 +223,6 @@ function UiModal({ id, scope, at }: Place) {
     </>
   );
 }
-
-const STEP = "disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent";
 
 function UiCarousel({ id, scope, at }: Place) {
   const component = at.components.get(id)!;
@@ -260,19 +260,15 @@ function UiCarousel({ id, scope, at }: Place) {
       </div>
       {slides.length > 1 && (
         <div className="flex items-center justify-between">
-          <button type="button" aria-label={t("uiCard.carousel.previous")} disabled={current === 0} onClick={() => go(current - 1)} className={cn(formCloseCls, STEP)}>
-            <ChevronLeft aria-hidden="true" size={16} />
-          </button>
+          <IconButton label={t("uiCard.carousel.previous")} disabled={current === 0} onClick={() => go(current - 1)}><ChevronLeft size={16} className="rtl:rotate-180" /></IconButton>
           <div className="flex">
-            {slides.map((_, index) => (
-              <button key={index} type="button" aria-label={t("uiCard.carousel.show", { index: index + 1 })} aria-current={index === current || undefined} onClick={() => go(index)} className="flex size-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            {slides.map((slide, index) => (
+              <IconButton key={`${slide.id}-${slide.scope.path}-${index}`} label={t("uiCard.carousel.show", { index: index + 1 })} aria-current={index === current || undefined} size="tight" onClick={() => go(index)}>
                 <span className={cn("size-1.5 rounded-full", index === current ? "bg-ink" : "bg-ink/20")} />
-              </button>
+              </IconButton>
             ))}
           </div>
-          <button type="button" aria-label={t("uiCard.carousel.next")} disabled={current === slides.length - 1} onClick={() => go(current + 1)} className={cn(formCloseCls, STEP)}>
-            <ChevronRight aria-hidden="true" size={16} />
-          </button>
+          <IconButton label={t("uiCard.carousel.next")} disabled={current === slides.length - 1} onClick={() => go(current + 1)}><ChevronRight size={16} className="rtl:rotate-180" /></IconButton>
         </div>
       )}
     </div>

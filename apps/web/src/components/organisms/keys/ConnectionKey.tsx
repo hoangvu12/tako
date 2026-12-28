@@ -7,10 +7,11 @@ import { cn } from "@/lib/cn";
 import { needsSignIn } from "@/lib/engine-needs";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { Button } from "@/components/atoms/Button";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { KeyCheckNote } from "./KeyCheckNote";
-import { KeyInput, KeyStatusChip, MaskedKey } from "./KeyRow";
+import { KeyStatusChip, MaskedKey } from "./KeyRow";
 import { keyCheckView, type KeyCheckAnswer, type KeyCheckView } from "./key-check-view";
 import { changeConnectionKey, cleanKey, looksLikeKey } from "./key-save";
 
@@ -70,13 +71,14 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
       {works && !replacing ? (
         <div className="flex flex-wrap items-center gap-2">
           <MaskedKey saved={{ configured: true }} label={label} />
-          <button type="button" data-key-replace className="ui-button" autoFocus={replaced} onClick={() => { edit(""); setReplacing(true); }}>{t("keys.row.replace")}</button>
+          <Button data-key-replace autoFocus={replaced} onClick={() => { edit(""); setReplacing(true); }}>{t("keys.row.replace")}</Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <KeyInput
+          <PasswordField
+            data-key-input
             value={draft}
-            onChange={(event) => edit(event.target.value)}
+            onValueChange={edit}
             onPaste={(event) => {
               const pasted = cleanKey(event.clipboardData.getData("text"));
               if (busy || !pasted) return;
@@ -84,26 +86,26 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
               edit(pasted);
               if (looksLikeKey(pasted)) void save(pasted);
             }}
+            onEnter={() => void save(draft)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void save(draft);
-              } else if (event.key === "Escape" && replacing) {
-                event.preventDefault();
-                event.stopPropagation();
-                close();
-              }
+              if (event.key !== "Escape" || !replacing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              close();
             }}
+            showLabel={t("keys.row.show")}
+            autoComplete="off"
+            className="min-w-[min(100%,10rem)] flex-1"
             readOnly={busy}
             autoFocus={replacing}
             placeholder={t("keys.row.newKey")}
             aria-label={label}
           />
           <span className="ms-auto flex shrink-0 items-center gap-2">
-            <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy} onClick={() => void save(draft)}>
-              <SteadyLabel words={[t("common.checking"), t("common.save")]}>{busy ? t("common.checking") : t("common.save")}</SteadyLabel>
-            </button>
-            {replacing && <button type="button" className="ui-button" disabled={busy} onClick={close}>{t("common.cancel")}</button>}
+            <Button look="primary" busy={busy} busyLabel={t("common.checking")} data-key-save disabled={!draft.trim()} onClick={() => void save(draft)}>
+              {t("common.save")}
+            </Button>
+            {replacing && <Button disabled={busy} onClick={close}>{t("common.cancel")}</Button>}
           </span>
         </div>
       )}

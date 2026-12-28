@@ -1,15 +1,14 @@
-import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
+import { Pressable } from "@/components/atoms/Pressable";
+import { TextField, type TextFieldProps } from "@/components/atoms/TextField";
 import { cn } from "@/lib/cn";
 import { imeComposing } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
 import { ChevronRight } from "@/icons";
-import { fieldCls, rowCls } from "./rows";
+import { rowCls } from "./rows";
 import { TimeField } from "./RoutineForm";
 
-export const pillCls = "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.08] px-3 text-[13px] font-medium leading-[18px] text-ink enabled:hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[15px]";
-export const primaryPillCls = cn(pillCls, "bg-ink text-app enabled:hover:bg-ink/90");
-const rowFieldCls = cn(fieldCls, "flex-none tabular-nums in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[16px]");
 const noteCls = "m-0 text-pretty text-[12px] leading-4 in-[.tako-mobile]:text-[14px] in-[.tako-mobile]:leading-5";
 
 export function Surface({ className, children, ...rest }: { className?: string; children: ReactNode; "data-routine-card"?: string }) {
@@ -40,18 +39,18 @@ export function ExpandRow({ name, label, value, children }: { name: string; labe
   const id = useId();
   return (
     <>
-      <button type="button" data-routine-row={name} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}
-        className={cn(rowCls, "w-full cursor-pointer text-start in-[.tako-mobile]:gap-x-1! enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+      <Pressable look="row" data-routine-row={name} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}
+        className={cn(rowCls, "in-[.tako-mobile]:gap-x-1!")}>
         <span data-row-title="" className="shrink-0 text-[13px] font-medium leading-[18px] text-ink">{label}</span>
         <span className="min-w-0 flex-1 truncate text-end text-[13px] leading-[18px] text-ink-secondary in-[.tako-mobile]:text-[15px]">{value}</span>
         <ChevronRight size={14} aria-hidden="true" className={cn("shrink-0 -translate-y-px text-ink-tertiary in-[.tako-mobile]:translate-y-0", open && "rotate-90")} />
-      </button>
+      </Pressable>
       {open && <div id={id} className="contents">{children}</div>}
     </>
   );
 }
 
-export function SavedField({ value, onSave, className, ...rest }: Omit<ComponentProps<"input">, "value" | "onChange"> & { value: string; onSave: (text: string) => void }) {
+export function SavedField({ value, onSave, className, ...rest }: Omit<TextFieldProps, "value" | "onValueChange" | "size"> & { value: string; onSave: (text: string) => void }) {
   const [text, setText] = useState(value);
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
@@ -59,13 +58,14 @@ export function SavedField({ value, onSave, className, ...rest }: Omit<Component
     setText(value);
   }
   return (
-    <input
+    <TextField
       {...rest}
+      size="row"
       value={text}
-      onChange={(event) => setText(event.target.value)}
+      onValueChange={setText}
       onBlur={() => { if (text.trim() !== value) onSave(text.trim()); }}
       onKeyDown={(event) => { if (event.key === "Enter" && !imeComposing(event.nativeEvent)) event.currentTarget.blur(); }}
-      className={cn(rowFieldCls, className)}
+      className={cn("flex-none", className)}
     />
   );
 }
@@ -85,5 +85,5 @@ export function SavedTime({ value, onSave, label }: { value: string; onSave: (ti
 }
 
 export function SavedDate({ value, onSave, label }: { value: string; onSave: (date: string) => void; label: string }) {
-  return <input type="date" aria-label={label} value={value} onChange={(event) => onSave(event.target.value)} className={rowFieldCls} />;
+  return <TextField size="row" type="date" aria-label={label} value={value} onValueChange={onSave} className="w-auto flex-none" />;
 }

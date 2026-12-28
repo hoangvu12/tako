@@ -81,7 +81,7 @@ const render = (linkedSection: BotSettingsSection | null, computerRequest = 0) =
 const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
-const tab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-panel-tab") ?? null;
+const tab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-tab") ?? null;
 const page = () => host.querySelector("[data-panel-page-view]")?.getAttribute("data-panel-page-view") ?? null;
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
@@ -173,7 +173,7 @@ describe("named links into the bot panel", () => {
     render(null, 1);
     await settle();
     expect(tab()).toBe("computer");
-    click(host.querySelector('[data-panel-tab="details"]'));
+    click(host.querySelector('[data-tab="details"]'));
     render(null, 1);
     await settle();
     expect(tab()).toBe("details");
@@ -188,7 +188,7 @@ describe("named links into the bot panel", () => {
     await settle();
     expect(scrolledTo()).toBe("access");
 
-    click(host.querySelector('[data-panel-tab="details"]'));
+    click(host.querySelector('[data-tab="details"]'));
     expect(tab()).toBe("details");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
@@ -239,14 +239,11 @@ describe("the panel's tabs", () => {
   it("are Details, Designs and Advanced, opening on Details, each drawing its own tab", async () => {
     render(null);
     await settle();
-    expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
+    expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-tab"), element.textContent]))
       .toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(tab()).toBe("details");
-    expect(host.querySelector("[data-panel-tabs]")!.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));
-    expect(host.querySelector('[role="tablist"]')!.className.split(" ")).toEqual(expect.arrayContaining(["gap-0.5"]));
-    expect(host.querySelector('[role="tab"]')!.className.split(" ")).toEqual(expect.arrayContaining(["h-[26px]", "text-[13px]", "bg-ink/[0.06]"]));
     for (const id of ["designs", "advanced", "details"]) {
-      click(host.querySelector(`[data-panel-tab="${id}"]`));
+      click(host.querySelector(`[data-tab="${id}"]`));
       expect(tab()).toBe(id);
       expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
     }
@@ -277,9 +274,9 @@ describe("the panel's top", () => {
   it("opens Bot settings on the Advanced tab, with no page to go back from", async () => {
     render(null);
     await settle();
-    click(host.querySelector('[data-panel-tab="designs"]'));
+    click(host.querySelector('[data-tab="designs"]'));
     expect(host.querySelector("[data-panel-gear]")).toBeNull();
-    click(host.querySelector('[data-panel-tab="details"]'));
+    click(host.querySelector('[data-tab="details"]'));
     click(host.querySelector("[data-panel-gear]"));
     expect([tab(), page()]).toEqual(["advanced", null]);
     expect(host.querySelector("[data-panel-back]")).toBeNull();
@@ -378,7 +375,7 @@ describe("Escape in the bot panel", () => {
     expect(event.defaultPrevented).toBe(true);
     expect([tab(), page()]).toEqual(["details", null]);
     expect(dialogCloses).not.toHaveBeenCalled();
-    press(host.querySelector('[data-panel-tab="details"]'), "Escape");
+    press(host.querySelector('[data-tab="details"]'), "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
 

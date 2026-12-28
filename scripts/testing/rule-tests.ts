@@ -9,6 +9,7 @@ export const RULE_TESTS = [
   "apps/server/testing/fakes-self-contained.test.ts",
   "apps/server/testing/ways-in/",
   "apps/server/testing/worker-port.test.ts",
+  "apps/web/src/components/Select.guard.test.ts",
   "apps/web/src/components/atoms.guard.test.ts",
   "apps/web/src/components/dialog-presence.test.ts",
   "apps/web/src/components/provider-marks.test.ts",

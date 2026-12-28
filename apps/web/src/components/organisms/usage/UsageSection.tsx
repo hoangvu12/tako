@@ -16,6 +16,10 @@ import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
 import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./DeviceSplit";
+import { Badge } from "@/components/atoms/Badge";
+import { Button, ButtonLink } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
+import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
 import { TraceView } from "./TraceView";
@@ -69,7 +73,7 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
       {top.map((group) => {
         const bot = groupBy === "bot" ? state.bots.find((item) => `bot:${item.id}` === group.key) : undefined;
         return (
-          <li key={group.key} className={cn(rowCls, "grid grid-cols-[minmax(0,9rem)_1fr_auto] text-[13px] leading-[18px]")} title={t("usage.page.turns", { count: String(group.turns) })}>
+          <li key={group.key} className={cn(rowCls, "grid grid-cols-[minmax(0,9rem)_1fr_auto] text-label")} title={t("usage.page.turns", { count: String(group.turns) })}>
             <span className="flex min-w-0 items-center gap-2 text-ink">
               {bot && <BotAvatar bot={bot} state="idle" size={18} animated={false} />}
               <span className="truncate">{bot?.name ?? (groupBy === "model" ? modelName(group.label, state.instances) : usageGroupLabel(groupBy, group))}</span>
@@ -89,7 +93,8 @@ export function GroupBars({ groupBy, groups }: { groupBy: UsageGroupBy; groups: 
 
 function GroupsCard({ period, range, groupBy, label, tabs, split = false }: { period: UsagePeriod; range: UsageRange; groupBy: UsageGroupBy; label: string; tabs?: ReactNode; split?: boolean }) {
   const answer = useUsageBy(range, groupBy);
-  return <RowsCard label={label} action={<><NotRefreshed of={answer} />{tabs}</>}><GroupRows key={`${groupBy} ${range.from} ${range.to}`} period={period} range={range} groupBy={groupBy} answer={answer} split={split} /></RowsCard>;
+  const rows = <GroupRows key={`${groupBy} ${range.from} ${range.to}`} period={period} range={range} groupBy={groupBy} answer={answer} split={split} />;
+  return <RowsCard label={label} action={<><NotRefreshed of={answer} />{tabs}</>}>{tabs ? <TabPanel value={groupBy} className="contents">{rows}</TabPanel> : rows}</RowsCard>;
 }
 
 function GroupRows({ period, range, groupBy, answer: { value: usage, failed, askAgain }, split }: { period: UsagePeriod; range: UsageRange; groupBy: UsageGroupBy; answer: ReturnType<typeof useUsageBy>; split: boolean }) {
@@ -119,16 +124,10 @@ function WhereItWent({ period, range }: { period: UsagePeriod; range: UsageRange
   return (
     <>
       <GroupsCard period={period} range={range} groupBy="bot" label={t("usage.page.where")} split />
-      <GroupsCard period={period} range={range} groupBy={other} label={t(GROUP_LABEL_KEYS[other])} tabs={(
-        <div role="tablist" aria-label={t("usage.history.groupBy")} className="flex flex-wrap justify-end gap-0.5">
-          {OTHER_GROUPINGS.map((option) => (
-            <button key={option} type="button" role="tab" aria-selected={other === option} onClick={() => setOther(option)}
-              className="cursor-pointer rounded-md px-1.5 py-px text-[12px] leading-4 text-ink-secondary hover:text-ink aria-selected:bg-ink/[0.06] aria-selected:text-ink focus-visible:outline-2 focus-visible:outline-focus">
-              {t(GROUP_LABEL_KEYS[option])}
-            </button>
-          ))}
-        </div>
-      )} />
+      <Tabs value={other} onValueChange={setOther}>
+        <GroupsCard period={period} range={range} groupBy={other} label={t(GROUP_LABEL_KEYS[other])}
+          tabs={<TabList label={t("usage.history.groupBy")} tabs={OTHER_GROUPINGS.map((option) => ({ value: option, label: t(GROUP_LABEL_KEYS[option]) }))} />} />
+      </Tabs>
     </>
   );
 }
@@ -144,24 +143,24 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
   const bot = state.bots.find((item) => item.id === lead?.id);
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")} data-testid="usage-run">
+      <Pressable look="row" onClick={onOpen} className={cn(rowCls, "grid grid-cols-[minmax(0,1fr)_auto]")} data-testid="usage-run">
         <span className="flex min-w-0 items-center gap-2">
           {lead && (bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
             : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
           <span className="min-w-0">
-            <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{title}</span>
-            <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
+            <span data-row-title="" className="block truncate text-label text-ink">{title}</span>
+            <span data-row-hint="" className="block truncate text-small text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
           </span>
         </span>
-        <span className="flex items-center gap-3 text-[13px] leading-[18px] tabular-nums text-ink-secondary">
+        <span className="flex items-center gap-3 text-label tabular-nums text-ink-secondary">
           {root.running && <LiveBadge />}
-          {root.errors > 0 && <span className="rounded-md bg-danger/12 px-1.5 py-0.5 text-[12px] font-medium text-danger">{t("trace.groupErrors", { count: String(root.errors) })}</span>}
+          {root.errors > 0 && <Badge tone="danger">{t("trace.groupErrors", { count: String(root.errors) })}</Badge>}
           {root.timed ? <span className="hidden min-w-[3.5rem] text-right sm:inline">{formatDuration(root.durationMs)}</span>
-            : <span className="hidden rounded bg-raised px-1.5 text-[11px] sm:inline">{t("trace.notTimed")}</span>}
+            : <Badge className="hidden sm:inline-flex">{t("trace.notTimed")}</Badge>}
           <span className="min-w-[3.5rem] text-end text-ink-secondary">{formatCost(root.costUsd)}</span>
           <ChevronRight size={14} className="-me-0.5 text-ink-tertiary" />
         </span>
-      </button>
+      </Pressable>
     </li>
   );
 }
@@ -207,12 +206,12 @@ export function UsageSection() {
           <RowText title={t("usage.history.period")} />
           <Dropdown data-settings-select="usage-period" value={period} onValueChange={(next) => { setPeriod(next); setOpen(null); }} label={t("usage.history.period")}
             options={USAGE_PERIODS.map((option) => ({ value: option, label: t(PERIOD_LABEL_KEYS[option]) }))} />
-          <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
+          <ButtonLink size="row" href={usageExportHref(range)} download>{t("usage.history.export")}</ButtonLink>
         </div>
       </RowsCard>
       {open ? (
         <TraceView id={open.id} at={open.at} actions={(
-          <button type="button" onClick={() => setOpen(null)} className="ui-button">{t("trace.back")}</button>
+          <Button size="row" onClick={() => setOpen(null)}>{t("trace.back")}</Button>
         )} />
       ) : (
         <>

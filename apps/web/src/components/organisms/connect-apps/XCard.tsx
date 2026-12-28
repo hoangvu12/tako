@@ -4,9 +4,10 @@ import { useStore } from "@/state/store";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
+import { Button } from "@/components/atoms/Button";
+import { PasswordField } from "@/components/atoms/PasswordField";
 import { keyEntry } from "@/components/organisms/keys/key-catalog";
 import { looksLikeKey, tregVerdict } from "@/components/organisms/keys/key-save";
-import { Pill } from "./AppRow";
 import { AccountRow, FormField, SubmitRow } from "./detail-kit";
 import { Group } from "./window-parts";
 import { friendlyError } from "@/lib/plain-error";
@@ -72,15 +73,19 @@ export function XCard() {
       {ownConfigured ? (
         <Group title={t("connectApps.accounts")}>
           <AccountRow name={t("apps.x.own")} hint={verdict ?? t("connectApps.x.billed")} busy={busy !== null} leaving={t("connectApps.x.leaving")} disconnectLabel={t("apps.x.remove")} onDisconnect={remove}>
-            <Pill label={busy === "test" ? t("common.checking") : t("keys.test")} widthReservedFor={[t("common.checking"), t("keys.test")]} disabled={busy !== null} onClick={() => void test()} />
+            <Button size="row" busy={busy === "test"} busyLabel={t("common.checking")} disabled={busy !== null} onClick={() => void test()}>{t("keys.test")}</Button>
           </AccountRow>
         </Group>
       ) : (
         <Group>
           <form data-x-key-form="" onSubmit={(event) => { event.preventDefault(); void save(); }}>
             <div className="ca-form">
-              <FormField label={t("keys.treg.label")} type="password" placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"} help={t("apps.x.addKeyHelp")}
-                onChange={(event) => { setError(null); setKey(event.target.value); }} onPaste={() => { saveAfterPaste.current = true; }} />
+              <FormField label={t("keys.treg.label")} help={t("apps.x.addKeyHelp")}>
+                {(control) => (
+                  <PasswordField {...control} autoComplete="off" showLabel={t("keys.row.show")} placeholder={t("keys.treg.placeholder")} value={key} disabled={busy === "save"}
+                    onValueChange={(next) => { setError(null); setKey(next); }} onPaste={() => { saveAfterPaste.current = true; }} />
+                )}
+              </FormField>
               <a href={TREG.href} target="_blank" rel="noopener noreferrer" className="ca-link">{t("keys.treg.link")}</a>
             </div>
             <SubmitRow problem={error} busy={busy === "save"} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />

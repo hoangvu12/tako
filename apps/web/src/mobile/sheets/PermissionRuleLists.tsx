@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 
+import { TextField } from "@/components/atoms/TextField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useRuleEditing, type RuleEditing } from "@/components/organisms/permissions/PermissionRuleLists";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -10,14 +13,13 @@ import { haptic } from "../haptics";
 import { SettingsSection } from "./SettingsRow";
 
 const rowCls = "flex min-h-[52px] w-full items-center gap-4 px-4 py-3 text-left text-[16px] leading-[22px] text-ink";
-const iconButtonCls = "flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary disabled:opacity-50";
 
 function RuleField({ start, saving, onSave, onCancel }: { start: string; saving: boolean; onSave: (rule: string) => void; onCancel: () => void }) {
   const [text, setText] = useState(start);
   const ready = text.trim().length > 0 && !saving;
   return (
     <form data-permission-rule-field="" className={cn(rowCls, "gap-1 py-1.5")} onSubmit={(event) => { event.preventDefault(); if (ready) onSave(text); }}>
-      <input
+      <TextField
         autoFocus
         value={text}
         maxLength={RULE_MAX_CHARS}
@@ -25,11 +27,11 @@ function RuleField({ start, saving, onSave, onCancel }: { start: string; saving:
         autoComplete="off"
         aria-label={t("permRules.placeholder")}
         placeholder={t("permRules.placeholder")}
-        onChange={(event) => setText(event.target.value)}
-        className="h-11 min-w-0 flex-1 rounded-[12px] border border-ink/30 bg-transparent px-3 text-[16px] text-ink outline-none placeholder:text-ink-secondary"
+        onValueChange={setText}
+        className="min-w-0 flex-1"
       />
-      <button type="submit" aria-label={t("permRules.save")} disabled={!ready} className={iconButtonCls}><Check aria-hidden size={20} /></button>
-      <button type="button" aria-label={t("approval.action.cancel")} onClick={onCancel} className={iconButtonCls}><X aria-hidden size={20} /></button>
+      <IconButton label={t("permRules.save")} type="submit" disabled={!ready}><Check aria-hidden size={20} /></IconButton>
+      <IconButton label={t("approval.action.cancel")} onClick={onCancel}><X aria-hidden size={20} /></IconButton>
     </form>
   );
 }
@@ -51,15 +53,15 @@ function RuleListCard({ list, title, heading, mark, editing, startWith }: { list
         ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
         : (
           <div key={rule} data-permission-rule="" className={cn(rowCls, "gap-1 py-1")}>
-            <button type="button" aria-label={`${t("permCard.editRule")}: ${rule}`} onClick={() => { haptic("pick"); setOpen({ rule }); }} className="min-w-0 flex-1 py-2 text-left wrap-break-word text-ink-secondary">{rule}</button>
-            <button type="button" aria-label={`${t("permRules.remove")}: ${rule}`} disabled={editing.saving} onClick={() => { haptic("pick"); void editing.remove(list, rule); }} className={iconButtonCls}><Trash2 aria-hidden size={18} /></button>
+            <Pressable aria-label={`${t("permCard.editRule")}: ${rule}`} onClick={() => { haptic("pick"); setOpen({ rule }); }} className="min-w-0 flex-1 py-2 text-left wrap-break-word text-ink-secondary">{rule}</Pressable>
+            <IconButton label={`${t("permRules.remove")}: ${rule}`} disabled={editing.saving} onClick={() => { haptic("pick"); void editing.remove(list, rule); }}><Trash2 aria-hidden size={18} /></IconButton>
           </div>
         ))}
       {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}
-      <button type="button" data-permission-add-rule="" disabled={full} onClick={() => { haptic("pick"); setOpen({ adding: true }); }} className={cn(rowCls, "font-medium disabled:opacity-50")}>
+      <Pressable data-permission-add-rule="" disabled={full} onClick={() => { haptic("pick"); setOpen({ adding: true }); }} className={cn(rowCls, "font-medium off:opacity-50")}>
         <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary"><Plus size={18} /></span>
         {t("permissionMode.rules.add")}
-      </button>
+      </Pressable>
     </SettingsSection>
   );
 }

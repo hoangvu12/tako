@@ -10,7 +10,7 @@ import { REPLACED_BY_EMAIL } from "../../../../../../packages/shared/connected-a
 import { AppAbilities } from "./AppAbilities";
 import { ListAccounts, RemoteAccounts, WaitingRow } from "./AppAccounts";
 import { ConnectWay } from "./AppConnect";
-import { AppTile, Pill } from "./AppRow";
+import { AppTile } from "./AppRow";
 import type { AppEntry } from "./catalog";
 import { botsUsingService } from "./connector-helpers";
 import { AccountRow, ActionRow } from "./detail-kit";
@@ -18,6 +18,8 @@ import { EMAIL, GMAIL } from "./native-entries";
 import { connectsInOneClick } from "./use-app-connections";
 import type { Apps, WayKey } from "./use-apps";
 import { Fold, Group } from "./window-parts";
+import { Button } from "@/components/atoms/Button";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 
 type ListWay = "sign-in" | "key" | "none";
 const isListWay = (key: WayKey): key is ListWay => key === "sign-in" || key === "key" || key === "none";
@@ -37,7 +39,7 @@ function RemoteConnect({ entry, apps }: { entry: AppEntry; apps: Apps }) {
   if (remote.busy[id]) return <WaitingRow data-way="remote" name={name} onCancel={() => remote.cancel(id)} />;
   return (
     <ActionRow data-sign-in-row="" data-way="remote" name={auth === "none" ? t("connectApps.connectApp", { name }) : t("connectApps.way.server", { name })} hint={t(auth === "none" ? "connectApps.remote.open" : "connectApps.remote.note", { name })}>
-      <Pill label={remote.stalled[id] ? retry : connect} widthReservedFor={[connect, retry]} tone="primary" data-wide="" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)} />
+      <Button look="primary" size="row" className="min-w-[124px]" disabled={remote.connection(id) === "unknown"} aria-label={t("connectApps.connectAria", { name })} onClick={() => void remote.connect(vendor)}><SteadyLabel words={[connect, retry]}>{remote.stalled[id] ? retry : connect}</SteadyLabel></Button>
     </ActionRow>
   );
 }
@@ -98,7 +100,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
     return (
       <div key={key} data-way={key}>
         <ActionRow name={labelOf(key)}>
-          {!open && <Pill label={t("connectors.action.connect")} aria-label={`${t("connectors.action.connect")}, ${labelOf(key)}`} onClick={() => setPicked(key)} />}
+          {!open && <Button size="row" aria-label={`${t("connectors.action.connect")}, ${labelOf(key)}`} onClick={() => setPicked(key)}>{t("connectors.action.connect")}</Button>}
         </ActionRow>
         {open && listing && isListWay(key) && <ConnectWay listing={listing} way={key} connections={connections} onDone={() => setPicked(null)} />}
       </div>
@@ -123,7 +125,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
       {REPLACED_BY_EMAIL.has(entry.id) && (
         <Group>
           <ActionRow name={<span className="whitespace-normal">{t("connectApps.replaced")}</span>} hint={t(ranOut ? "connectApps.replaced.hint.ranOut" : "connectApps.replaced.hint")}>
-            <Pill label={t("connectApps.replaced.open")} tone="primary" onClick={() => onOpen(EMAIL)} />
+            <Button look="primary" size="row" onClick={() => onOpen(EMAIL)}>{t("connectApps.replaced.open")}</Button>
           </ActionRow>
         </Group>
       )}
@@ -156,7 +158,7 @@ export function AppPage({ entry, apps, compact, unreadCard, ownBotsOnly, ownCard
           {twoOwnWays && (
             <div data-way="token">
               <ActionRow name={tokenFirst ? signInLabel : t("connectApps.way.token")}>
-                <Pill label={t("connectors.action.connect")} aria-label={`${t("connectors.action.connect")}, ${tokenFirst ? signInLabel : t("connectApps.way.token")}`} disabled={tokens.device?.app === spec?.id} onClick={() => setTokenFirst(!tokenFirst)} />
+                <Button size="row" aria-label={`${t("connectors.action.connect")}, ${tokenFirst ? signInLabel : t("connectApps.way.token")}`} disabled={tokens.device?.app === spec?.id} onClick={() => setTokenFirst(!tokenFirst)}>{t("connectors.action.connect")}</Button>
               </ActionRow>
             </div>
           )}

@@ -4,9 +4,9 @@ import { friendlyError } from "@/lib/plain-error";
 import { nextRename } from "@/lib/rename";
 import { useDesignSaves } from "@/state/server-data/designs";
 import type { DesignSummary } from "../../../../../../packages/shared/design/design";
+import { TextField } from "@/components/atoms/TextField";
 import { FormDialog, FormField } from "@/components/molecules/ListRows";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
 
 const IDLE = { busy: false, error: "" };
 
@@ -28,7 +28,7 @@ export function RenameDesign({ botId, design, onClose }: { botId: string; design
   return (
     <FormDialog data-panel-modal="rename-design" title={t("design.rename.title")} canSave={Boolean(name.trim())} busy={busy} error={error} onSave={save} onClose={onClose}>
       <FormField label={t("design.rename.name")}>
-        <input autoFocus dir="auto" value={name} maxLength={120} onFocus={(event) => event.target.select()} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
+        <TextField autoFocus dir="auto" value={name} maxLength={120} onFocus={(event) => event.target.select()} onValueChange={setName} />
       </FormField>
     </FormDialog>
   );

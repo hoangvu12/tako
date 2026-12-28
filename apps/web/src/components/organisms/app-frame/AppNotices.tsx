@@ -10,8 +10,9 @@ import { useBringNotice } from "@/lib/bring-notice";
 import { focusBringFind, knowsLine } from "@/lib/first-run-import";
 import { useWelcomeOnScreen, type WelcomeViewer } from "@/lib/onboarding";
 import { t } from "@/lib/i18n";
+import { Button } from "@/components/atoms/Button";
 import { RoutineSleepCard } from "@/components/organisms/routines/RoutineSleepCard";
-import { NoticeCard, NotNowButton, PRIMARY_BUTTON } from "@/components/molecules/NoticeCard";
+import { NoticeCard, NotNowButton } from "@/components/molecules/NoticeCard";
 import { Toast } from "@/components/molecules/Toasts";
 import { Download } from "@/icons";
 import { localDesktopPage } from "@/components/organisms/onboarding/WelcomeGate";
@@ -77,7 +78,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
         {`${knowsLine(find)} ${t("notices.bring.body")}`}
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" data-bring-review="" className={PRIMARY_BUTTON} onClick={() => { done(); focusBringFind(find.id); dispatch({ type: "toggleAppSettings", open: true, section: "import" }); }}>{t("notices.bring.review")}</button>
+        <Button look="primary" data-bring-review="" onClick={() => { done(); focusBringFind(find.id); dispatch({ type: "toggleAppSettings", open: true, section: "import" }); }}>{t("notices.bring.review")}</Button>
         <NotNowButton onClick={done} />
       </div>
     </NoticeCard>;

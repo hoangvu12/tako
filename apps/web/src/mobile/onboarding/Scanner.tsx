@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Flashlight, FlashlightOff, Link2, X } from "../../icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { TakoAvatar } from "@/components/atoms/Avatar";
 import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
@@ -9,24 +10,16 @@ import { dur, ease, spring } from "../motion";
 import type { CameraSession, MobilePlatform } from "../platform";
 import { BAR_RANK, useNativeBar } from "../chrome";
 
-/** The viewfinder fills the width but a margin, up to a size that still leaves room for the title and the buttons. */
 const frameSize = () => Math.round(Math.max(240, Math.min((globalThis.innerWidth || 390) - 56, 360)));
-/** One camera session at a time: a new scanner waits for the last one to finish closing (a quick close and reopen, or a
- * dev double mount), since a start racing a stop leaves the native preview dark. */
 let lastStop: Promise<unknown> = Promise.resolve();
-/** Android's web view fills a video that has no picture yet with a large play button, unless the video brings a poster. */
 const CLEAR_POSTER = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-/** Our own viewfinder over the live camera: four soft corners, a slow sweep, and a mascot peeking over the top edge that
- * looks down at the code. */
 export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: {
   platform: MobilePlatform;
-  /** A code was read and is being redeemed: the sweep stops and the mascot works. */
   busy: boolean;
   onCode: (text: string) => void;
   onClose: () => void;
   onPaste: () => void;
-  /** The camera was refused after all (turned off in Settings since it was asked): the scanner has closed. */
   onDenied: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,15 +28,12 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
   const [unavailable, setUnavailable] = useState(false);
   const [seen, setSeen] = useState(false);
   const [frame] = useState(frameSize);
-  // an iPhone may draw the whole scanner natively; until it says, the page draws nothing of its own over the camera
   const [mode, setMode] = useState<"pending" | "web" | "native">(platform.kind === "ios" ? "pending" : "web");
   const read = useRef(onCode);
   read.current = onCode;
   const actions = useRef({ onClose, onPaste, onDenied });
   actions.current = { onClose, onPaste, onDenied };
   const end = useRef(() => {});
-  // every way out stops the camera at once, not when the exit animation ends: under VisionKit's full screen scanner
-  // (iOS) the web view is out of the window and gets no animation frames, so that animation would never end
   const leave = (next: () => void) => { end.current(); next(); };
   const native = mode === "native";
 
@@ -70,7 +60,6 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
       },
       onCode: (text) => {
         if (stopped) return;
-        // the system's scanner gives its own haptic as it reads
         if (!fullScreen) haptic("hold");
         setSeen(true);
         read.current(text);
@@ -95,7 +84,6 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
       if (stopped) return;
       stopped = true;
       session.current = null;
-      // the native camera needs a beat after closing before it will open again
       lastStop = starting.then((live) => live?.stop()).then(() => new Promise((resolve) => setTimeout(resolve, 250))).catch(() => {});
     };
     end.current = stop;
@@ -161,11 +149,11 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
       </div>
 
       {!systemBar && <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[calc(var(--m-safe-top)+8px)]">
-        <button type="button" onClick={() => leave(onClose)} aria-label={t("mobile.sheet.close")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-md"><X size={20} /></button>
+        <Pressable onClick={() => leave(onClose)} aria-label={t("mobile.sheet.close")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-md"><X size={20} /></Pressable>
         {torch !== null && (
-          <button type="button" onClick={toggleTorch} aria-pressed={torch} aria-label={t("mobile.onboarding.torch")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-md">
+          <Pressable onClick={toggleTorch} aria-pressed={torch} aria-label={t("mobile.onboarding.torch")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-white/[0.14] text-white backdrop-blur-md">
             {torch ? <Flashlight size={19} /> : <FlashlightOff size={19} />}
-          </button>
+          </Pressable>
         )}
       </div>}
 
@@ -176,7 +164,7 @@ export function Scanner({ platform, busy, onCode, onClose, onPaste, onDenied }: 
           <p className="mt-1.5 text-[15px] leading-6 text-white/65">{t("mobile.onboarding.scanHint")}</p>
         </div>
         <div className="flex gap-2.5">
-          <button type="button" onClick={() => leave(onPaste)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-[15px] font-medium text-white backdrop-blur-md"><Link2 size={17} />{t("mobile.onboarding.pasteLink")}</button>
+          <Pressable onClick={() => leave(onPaste)} className="mobile-press flex h-11 items-center gap-2 rounded-full bg-white/[0.14] px-4 text-[15px] font-medium text-white backdrop-blur-md"><Link2 size={17} />{t("mobile.onboarding.pasteLink")}</Pressable>
         </div>
       </motion.div>
       </>}

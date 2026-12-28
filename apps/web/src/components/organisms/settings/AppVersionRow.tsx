@@ -7,14 +7,15 @@ import type { AppUpdateBridge, AppUpdateState } from "../../../../../desktop/app
 import { RELEASES_PAGE } from "../../../../../../packages/shared/release-notes";
 import { productName } from "@/lib/brand";
 import { ItemRow } from "@/components/molecules/ListRows";
+import { Button } from "@/components/atoms/Button";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 
 export function UpdateRow({ title, hint, action, disabled, onClick, ...rest }: { title: string; hint?: string; action: string; disabled?: boolean; onClick: () => void; "data-settings-open": string }) {
   return (
     <ItemRow {...rest} title={title} hint={hint}>
-      <button type="button" className="ui-button" aria-label={`${title}: ${action}`} disabled={disabled} onClick={onClick}>
+      <Button size="row" aria-label={`${title}: ${action}`} disabled={disabled} onClick={onClick}>
         <SteadyLabel words={[t("settings.updates.check"), t("common.checking")]}>{action}</SteadyLabel>
-      </button>
+      </Button>
     </ItemRow>
   );
 }

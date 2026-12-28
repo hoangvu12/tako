@@ -1,12 +1,15 @@
-import { useRef, useState } from "react";
-import { Check, Loader2 } from "@/icons";
+import { useId, useRef, useState } from "react";
+import { Check } from "@/icons";
 import { requiredFields, type Place } from "../../../../../../packages/shared/model-providers";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { useProviderActions, type ProviderFields, type ProviderInfo } from "@/state/server-data/model-companies";
 import { placeLine } from "./place-line";
+import { TextField } from "@/components/atoms/TextField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { Button } from "@/components/atoms/Button";
 import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key-check-view";
 import { KeyCheckNote } from "@/components/organisms/keys/KeyCheckNote";
 import { cleanKey } from "@/components/organisms/keys/key-save";
@@ -17,8 +20,7 @@ import { engineReady } from "./EngineLibrary";
 import { connectsInApp } from "@/components/organisms/onboarding/connect-flow";
 import { aiTiles, type AiTileId } from "@/components/organisms/onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "./SignInPill";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
-
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 
 const SIGN_IN_TILE: Partial<Record<string, AiTileId>> = { anthropic: "claude", openai: "chatgpt", google: "antigravity", xai: "grok" };
 
@@ -37,6 +39,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
   const { state, dispatch } = useStore();
   const { connect, listModels } = useProviderActions(provider.id);
   const flow = useConnectFlow();
+  const keyField = useId();
   const signInTile = provider.signIn && SIGN_IN_TILE[provider.id]
     ? aiTiles(state.instances, engineReady, connectsInApp).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
     : undefined;
@@ -118,10 +121,9 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
           </div>
         ))}
         {(needsKey || provider.fields?.length) && (
-          <button type="button" data-connect-another onClick={() => setAnother(true)}
-            className="h-8 rounded-[10px] bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink hover:bg-ink/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <Button data-connect-another onClick={() => setAnother(true)}>
             {t(!needsKey ? "models.connect.changeSettings" : byKey ? "models.connect.addKey" : "models.connect.useKeyInstead")}
-          </button>
+          </Button>
         )}
       </FormDialog>
     );
@@ -146,28 +148,28 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
       )}
       {provider.signIn && signInTile && flow.state.stage === "idle" && (
         <div className="flex flex-col gap-1.5">
-          <button type="button" data-connect-sign-in onClick={openSignIn}
-            className="h-8 rounded-[10px] bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink hover:bg-ink/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <Button data-connect-sign-in onClick={openSignIn}>
             {provider.signIn.label}
-          </button>
+          </Button>
           <p className="m-0 text-center text-[12px] leading-4 text-ink-tertiary">{t("models.connect.orKey")}</p>
         </div>
       )}
       {(provider.fields ?? []).map((field) => (
         <FormField key={field.id} label={field.optional ? t("models.connect.optional", { label: field.label }) : field.label}>
-          <input data-connect-field={field.id} value={fields[field.id] ?? ""} onChange={(event) => set(field.id, event.target.value)}
-            placeholder={field.placeholder} spellCheck={false} autoComplete="off" className={cn(textFieldCls, field.id !== "model" && "font-mono text-[12px] placeholder:font-sans")} />
+          <TextField data-connect-field={field.id} value={fields[field.id] ?? ""} onValueChange={(value) => set(field.id, value)}
+            placeholder={field.placeholder} spellCheck={false} autoComplete="off" />
         </FormField>
       ))}
       {needsKey && keyed.length > 0 && (
         <FormField label={t("models.connect.keyName")}>
-          <input data-connect-key-name value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
-            placeholder={nameHint} spellCheck={false} autoComplete="off" className={textFieldCls} />
+          <TextField data-connect-key-name value={name} onValueChange={setName} maxLength={80}
+            placeholder={nameHint} spellCheck={false} autoComplete="off" />
         </FormField>
       )}
       {needsKey && (
-        <FormField label={t("models.connect.key")}>
-          <input data-connect-key type="password" value={key} onChange={(event) => { setKey(event.target.value); dropCheck(); }}
+        <div className="flex flex-col gap-1">
+          <label htmlFor={keyField} className={fieldLabelCls}>{t("models.connect.key")}</label>
+          <PasswordField id={keyField} data-connect-key value={key} onValueChange={(next) => { setKey(next); dropCheck(); }} showLabel={t("keys.row.show")}
             onPaste={(event) => {
               const pasted = cleanKey(event.clipboardData.getData("text"));
               if (!pasted) return;
@@ -175,8 +177,8 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
               setKey(pasted);
               void verify(fields, pasted);
             }}
-            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" className={cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans")} />
-        </FormField>
+            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" />
+        </div>
       )}
       <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] leading-4">
         {provider.keyUrl && needsKey && (
@@ -184,11 +186,9 @@ export function ConnectProviderDialog({ provider, place, model, onClose }: {
             {t("models.connect.getKey")}
           </a>
         )}
-        <button type="button" data-connect-check disabled={!ready || check === "checking"} onClick={() => void verify()}
-          className="whitespace-nowrap text-ink-secondary underline-offset-2 enabled:hover:text-ink enabled:hover:underline disabled:opacity-45">
+        <TextButton size="small" busy={check === "checking"} busyLabel={t("models.connect.checking")} data-connect-check disabled={!ready} onClick={() => void verify()} className="-ms-1.5">
           {t("models.connect.check")}
-        </button>
-        {check === "checking" && <Loader2 size={13} className="animate-spin text-ink-tertiary" aria-label={t("models.connect.checking")} />}
+        </TextButton>
         {check && check !== "checking" && (
           <div data-connect-check-result={check.tone === "ok" ? "ok" : "failed"} className="min-w-0 basis-full">
             <KeyCheckNote view={check} keyHref={provider.keyUrl} busy={busy} saveAnywayLabel={t("models.connect.anyway")}

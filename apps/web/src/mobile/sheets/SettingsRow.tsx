@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
 import { ChevronRight } from "../../icons";
 import { cn } from "@/lib/cn";
+import { Switch } from "@/components/atoms/Switch";
+import { Pressable } from "@/components/atoms/Pressable";
 
 export function SettingsSection({ title, subtitle, hint, card = false, children }: { title?: string; subtitle?: string; hint?: ReactNode; card?: boolean; children: ReactNode }) {
   const id = useId();
@@ -44,20 +46,20 @@ export function SettingsRow({ onClick, chevron = Boolean(onClick), expanded, ...
   expanded?: boolean;
 }) {
   const face = <SettingsRowFace {...parts} chevron={chevron} expanded={expanded} />;
-  if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={PRESSABLE_SETTINGS_ROW}>{face}</button>;
+  if (onClick) return <Pressable aria-expanded={expanded} onClick={onClick} data-settings-row="" className={PRESSABLE_SETTINGS_ROW}>{face}</Pressable>;
   return <div data-settings-row="" className={ROW}>{face}</div>;
 }
 
 export function SettingsSwitch({ icon, label, detail, checked, onChange, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; "data-advanced-switch"?: string }) {
   const id = useId();
   return (
-    <button {...rest} type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={detail ? `${id}-detail` : undefined} onClick={() => onChange(!checked)} className="mobile-row flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink">
+    <label className="mobile-row flex min-h-[52px] w-full cursor-pointer items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink">
       {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span id={id} className="block text-[16px] font-medium leading-[22px]">{label}</span>
         {detail && <span id={`${id}-detail`} className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
       </span>
-      <span aria-hidden className="mobile-switch" data-on={checked ? "" : undefined}><span /></span>
-    </button>
+      <Switch {...rest} checked={checked} onCheckedChange={onChange} aria-labelledby={id} aria-describedby={detail ? `${id}-detail` : undefined} />
+    </label>
   );
 }

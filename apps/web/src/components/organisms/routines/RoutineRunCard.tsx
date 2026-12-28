@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { RoutineRunCardData } from "../../../../../../packages/shared/routine-run";
 import { openThread, useStore, type Message } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 
 const DETAIL_LIMIT = 280;
 
@@ -76,20 +77,12 @@ export function RoutineRunCard({
           </details>}
         </div>
         {onOpen && run.executionThreadId && (
-          <button
-            type="button"
+          <Button size="row" look={run.goalStatus === "needs-input" ? "secondary" : "quiet"}
             onClick={onOpen}
             aria-label={t("routineRun.openRunFor", { action: actionLabel, name: run.routineName })}
-            className={cn(
-              "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
-              run.goalStatus === "needs-input"
-                ? "bg-warning/15 text-warning hover:bg-warning/25"
-                : "text-ink-secondary hover:bg-inset hover:text-ink",
-            )}
           >
-            {actionLabel}
-            <ArrowRight aria-hidden="true" size={13} />
-          </button>
+            <span className="inline-flex items-center gap-1">{actionLabel}<ArrowRight aria-hidden="true" size={13} /></span>
+          </Button>
         )}
       </div>
     </section>

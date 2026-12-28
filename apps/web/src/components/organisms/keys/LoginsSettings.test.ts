@@ -39,8 +39,9 @@ const startNew = async (item: string) => {
   flushSync(() => row.click());
 };
 const typeIn = async (name: string, text: string) => type(await field(name), text);
-const pick = (input: HTMLInputElement) => flushSync(() => input.click());
-const choice = (kind: "radio" | "checkbox", words: string) => until(() => [...document.querySelectorAll("label")].find((label) => label.textContent === words)?.querySelector<HTMLInputElement>(`input[type=${kind}]`));
+const pick = (one: HTMLElement) => flushSync(() => one.click());
+const choice = (kind: "radio" | "checkbox", words: string) => until(() => [...document.querySelectorAll("label")].find((label) => label.textContent === words)?.querySelector<HTMLButtonElement>(`[role=${kind}]`));
+const isChosen = (one: HTMLElement) => one.getAttribute("aria-checked") === "true";
 const listChanged = (list: "logins" | "saved-secrets" | "contacts") => publishLiveFrame({ kind: "list.changed", list });
 
 describe("the vault in Settings", () => {
@@ -82,7 +83,7 @@ describe("the vault in Settings", () => {
     await typeIn("site", "acme.okta.com");
     await typeIn("password", "fake-tenant-pass");
     const exact = await choice("checkbox", "Only on this exact address, not elsewhere on its site");
-    expect(exact.checked).toBe(false);
+    expect(isChosen(exact)).toBe(false);
     pick(exact);
     await press("Save login");
     await until(() => writes().length);
@@ -304,7 +305,7 @@ describe("copying from the vault to another place", () => {
     await open(SHARED_LOGIN);
     await press("Copy to…");
     const moss = await choice("checkbox", "Moss");
-    expect([moss.checked, control("Copy")!.disabled]).toEqual([false, true]);
+    expect([isChosen(moss), control("Copy")!.disabled]).toEqual([false, true]);
     pick(await choice("checkbox", "example.orgteam"));
     pick(moss);
     await press("Copy");

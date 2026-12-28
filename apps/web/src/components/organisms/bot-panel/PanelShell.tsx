@@ -3,6 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { botAccentScope } from "@/lib/bot-accent";
 import { EASE_OUT, PANEL_PUSH, SWAP } from "@/lib/motion-presets";
+import { IconButton } from "@/components/atoms/IconButton";
+import { TabList, Tabs } from "@/components/atoms/Tabs";
 import { MotionDiv } from "@/components/molecules/SheetMotion";
 import { t } from "@/lib/i18n";
 import { useBotDocumentsAhead } from "@/state/server-data/bot-documents";
@@ -14,7 +16,7 @@ import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { TabBoundary } from "@/components/molecules/TabBoundary";
 import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
-import { feel, phoneTabFade, phoneTabSlide } from "@/mobile/motion";
+import { phoneTabFade, phoneTabSlide } from "@/mobile/motion";
 import { closesOnBack } from "@/mobile/Sheet";
 import { SheetPush } from "@/mobile/SheetPush";
 import { PAGES, resolveTarget, TAB_LABEL, type PanelTab, type PanelTarget, type SimplePageId } from "./page-registry";
@@ -22,8 +24,6 @@ import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
 import { PanelHero } from "./PanelHero";
 import { PanelShareMenu } from "./PanelShareMenu";
-import { roundButtonCls } from "@/components/molecules/rows";
-import { SegmentedTabs } from "@/components/atoms/SegmentedTabs";
 
 export const PanelDetailsTab = lazyScreen("BotPanelDetails", async () => (await import("./DetailsTab")).DetailsTab);
 export const PanelAdvancedTab = lazyScreen("BotPanelAdvanced", async () => (await import("./AdvancedTab")).AdvancedTab);
@@ -42,16 +42,19 @@ interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSec
 const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
 
+function PanelAhead({ bot }: { bot: Bot }) {
+  useBotDocumentsAhead(bot);
+  useDesignsAhead(bot);
+  return null;
+}
+
 export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onClose }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
-  /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
   onClose: () => void;
 }) {
-  useBotDocumentsAhead(bot);
-  useDesignsAhead(bot);
   const link = usePanelLink();
   const [left] = useState(() => {
     const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);
@@ -81,7 +84,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     setEditingInstructions(Boolean(target.editInstructions));
     scrollTop();
   };
-  // only a tab picked from the tabs swaps in; coming back from a page, the list is simply there under the wipe
   const [tabSwapped, setTabSwapped] = useState(false);
   const openTab = (next: PanelTab) => {
     wakeSystemControls();
@@ -99,7 +101,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   const closeEditor = useCallback(() => {
     setEditorOpen(false);
     wakeSystemControls();
-    // The card held focus: hand it back to the avatar that opened it, before the card goes, not to the page body.
     editorRef.current?.querySelector<HTMLElement>("[data-panel-avatar]")?.focus();
   }, []);
   const phone = phoneApp();
@@ -111,7 +112,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     scrollTop();
   };
 
-  // A new link re-runs this even when it names the section already linked, so a repeated link lands there again.
   const followed = useRef(left);
   useEffect(() => {
     if (followed.current?.section === linkedSection && followed.current.link === link) return;
@@ -156,8 +156,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const target = event.target as Partial<Element> | null;
     const inDialog = typeof target?.closest === "function" ? target.closest('[role="dialog"], [role="alertdialog"]') : null;
-    // A dialog of its own (one this panel opened, perhaps portaled) owns its Escape; the settings dialog this panel
-    // sits in, and the avatar editor, do not.
     const ownDialog = inDialog && !inDialog.contains(event.currentTarget) && inDialog !== editorRef.current && !editorRef.current?.contains(inDialog);
     if (ownDialog) return;
     if (editorOpen) closeEditor();
@@ -169,7 +167,6 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   const backLabel = stack.length > 1 ? t(PAGES[stack[stack.length - 2]!].title, { name: bot.name }) : t(TAB_LABEL[tab]);
 
-  // a deeper page pushes in from the right, a shallower one slides back: Grok's wipe navigation
   const depth = stack.length;
   const nav = useRef({ depth, direction: 1 });
   if (nav.current.depth !== depth) nav.current = { depth, direction: depth > nav.current.depth ? 1 : -1 };
@@ -210,7 +207,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
             editorOpen && (
               <>
                 <div className="fixed inset-0 z-20" aria-hidden="true" data-panel-scrim onClick={closeEditor} />
-                <PanelAvatarEditor bot={bot} activeState={derived.activeState} onPatch={derived.patch} onClose={closeEditor} />
+                <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
               </>
             )
           ) : (
@@ -236,7 +233,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
                   animate={{ opacity: 1, scale: 1, y: 0, transition: AVATAR_POP_IN }}
                   exit={{ opacity: 0, scale: 0.96, y: -6, pointerEvents: "none", transition: AVATAR_POP_OUT }}
                 >
-                  <PanelAvatarEditor bot={bot} activeState={derived.activeState} onPatch={derived.patch} onClose={closeEditor} />
+                  <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -246,15 +243,9 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
           data-panel-tabs
           className="sticky top-0 z-[1] -mx-4 flex justify-center bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
         >
-          <SegmentedTabs
-            attr="data-panel-tab"
-            label={t("botPanel.ui.botSettingsSimpleTabs")}
-            value={tab}
-            onChange={openTab}
-            tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
-            slide={phone ? (reduced ? null : feel.soft) : undefined}
-            className="-mx-3 min-w-0 @max-[264px]:[&>button]:px-1"
-          />
+          <Tabs value={tab} onValueChange={openTab}>
+            <TabList label={t("botPanel.ui.botSettingsSimpleTabs")} tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))} className="-mx-3" />
+          </Tabs>
         </div>
       </div>
       {phone ? (
@@ -287,16 +278,14 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   const pageView = page === null ? null : (
     <div data-panel-page-view={page}>
       <div className="sticky top-0 z-[1] -mx-4 flex h-11 items-center bg-app px-3">
-        <button
-          type="button"
+        <IconButton square size="row"
           data-panel-back
-          aria-label={t("botPanel.backTo", { place: backLabel })}
+          label={t("botPanel.backTo", { place: backLabel })}
           title={backLabel}
           onClick={back}
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.66] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         >
           <Icon name="chevron-left" size={14} />
-        </button>
+        </IconButton>
         <span data-panel-page-title className="pointer-events-none absolute left-1/2 max-w-[60%] -translate-x-1/2 truncate text-[13px] font-medium leading-[18px]">
           {t(PAGES[page].title, { name: bot.name })}
         </span>
@@ -346,13 +335,14 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
+      <PanelAhead bot={bot} />
       <span id="bot-settings-title" className="sr-only">{bot.name}</span>
       {phone && (
         <div data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center justify-end gap-2 p-3 ps-1">
           <PanelShareMenu bot={bot} />
-          <button type="button" onClick={onClose} aria-label={t("botPanel.closePanel")} title={t("botPanel.closePanel")} className={roundButtonCls}>
+          <IconButton look="floating" size="card" onClick={onClose} label={t("botPanel.closePanel")}>
             <Icon name="close" size={16} />
-          </button>
+          </IconButton>
         </div>
       )}
 

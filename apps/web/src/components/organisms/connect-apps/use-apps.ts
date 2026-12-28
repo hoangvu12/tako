@@ -12,7 +12,7 @@ import { tokenApp, type TokenAppId } from "../../../../../../packages/shared/app
 import { REPLACED_BY_EMAIL, type AppListing } from "../../../../../../packages/shared/connected-apps";
 import type { DirectoryApp } from "../../../../../../packages/shared/connector-directory";
 import type { OnePasswordStatus } from "../../../../../../packages/shared/logins";
-import type { PillAction, RowState } from "./AppRow";
+import type { RowAction, RowState } from "./AppRow";
 import { grokCategories, type AppEntry, type Connection } from "./catalog";
 import { idsOf, mergeEntries, OWN_KINDS } from "./merge";
 import { CUSTOM_MCP, EMAIL, GMAIL, listingEntry, nativeEntries, OWN_SERVER_ICON, remoteIcon } from "./native-entries";
@@ -188,10 +188,10 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   };
 
   const connectWords = [t("connectors.action.connect"), t("common.cancel"), t("connectApps.retry")];
-  const connectPill = (entry: AppEntry, label: string, onClick: () => void): PillAction =>
+  const connectAction = (entry: AppEntry, label: string, onClick: () => void): RowAction =>
     ({ label, widthReservedFor: connectWords, "aria-label": label === connectWords[0] ? t("connectApps.connectAria", { name: entry.label }) : `${label}, ${entry.label}`, onClick });
   const waiting = (entry: AppEntry, onCancel: () => void): RowState =>
-    ({ hint: t("connectApps.signIn.finishHere"), action: connectPill(entry, t("common.cancel"), onCancel) });
+    ({ hint: t("connectApps.signIn.finishHere"), action: connectAction(entry, t("common.cancel"), onCancel) });
   const startConnect = (entry: AppEntry) => {
     const listing = listingOf(entry);
     const lead = waysOf(entry)[0];
@@ -240,7 +240,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
 
   const rowOf = (entry: AppEntry): RowState => {
     const description = onOneLine(entry.description);
-    if (entry.id === CUSTOM_MCP) return { hint: description, action: connectPill(entry, t("common.add"), () => open(CUSTOM_MCP)) };
+    if (entry.id === CUSTOM_MCP) return { hint: description, action: connectAction(entry, t("common.add"), () => open(CUSTOM_MCP)) };
     if (entry.kind === "custom") return { hint: description, value: t(serverOn.get(entry.id) ? "mcp.badge.on" : "connectApps.off") };
     const listing = listingOf(entry);
     const phase = listing ? connections.phaseOf(listing) : null;
@@ -255,10 +255,10 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     const connect = () => startConnect(entry);
     const lead = waysOf(entry)[0];
     if (lead === "none") return { hint: description, value: t("connectors.action.included") };
-    if (phase?.kind === "failed") return { hint: phase.problem, tone: phase.tone, action: connectPill(entry, t("connectApps.retry"), connect) };
-    if (vendor && remote.stalled[vendor.id]) return { hint: description, action: connectPill(entry, t("connectApps.retry"), connect) };
+    if (phase?.kind === "failed") return { hint: phase.problem, tone: phase.tone, action: connectAction(entry, t("connectApps.retry"), connect) };
+    if (vendor && remote.stalled[vendor.id]) return { hint: description, action: connectAction(entry, t("connectApps.retry"), connect) };
     const off = vendorAccounts(entry).length > 0;
-    return { hint: description, ...(off ? { value: t("connectApps.off") } : {}), action: connectPill(entry, t("connectors.action.connect"), connect) };
+    return { hint: description, ...(off ? { value: t("connectApps.off") } : {}), action: connectAction(entry, t("connectors.action.connect"), connect) };
   };
 
   const isMine = (entry: AppEntry) => entry.kind !== "custom" && entry.id !== CUSTOM_MCP

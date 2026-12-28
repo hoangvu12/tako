@@ -9,7 +9,10 @@ import { useIsThisPc } from "@/lib/devices";
 import { motionReduced } from "@/lib/ghost-exit";
 import { usePageVisible } from "@/lib/page-visible";
 import { Monitor } from "@/icons";
-import { ASK_CARD_LIFT, ASK_CARD_RING, CARD_BUTTON_MD, cardSecondary, CardSourceIcon } from "./AskCard";
+import { ASK_CARD_LIFT, ASK_CARD_RING, CardSourceIcon } from "./AskCard";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { NOTICE_MOTION } from "@/components/molecules/ComposerNoticeSlot";
 import { TranscriptCardSlot } from "@/components/molecules/TranscriptCardSlot";
@@ -36,7 +39,7 @@ const STEP_LINE = {
   "stop-failed": { words: "computerCard.stopFailed", tone: "text-danger" },
 } as const;
 
-export function StopSquare({ pulses }: { pulses: boolean }) {
+export function StopSquare({ pulses = false }: { pulses?: boolean }) {
   return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-[2px] bg-current", pulses && "motion-safe:animate-pulse")} />;
 }
 
@@ -87,13 +90,10 @@ export function ComputerWorkCard({ work }: { work: ComputerAtWork }) {
           <p dir="auto" title={title} className="truncate ps-1 text-[15px] font-semibold leading-[22px] text-ink">{title}</p>
           <p dir="auto" title={line.words} data-computer-step="" className={cn("h-5 truncate ps-1 text-[14px] leading-5", line.tone)}>{line.words}</p>
         </div>
-        <button type="button" data-computer-stop="" disabled={state === "stopping"} onClick={work.stop} aria-label={t("chat.stop")}
-          className={cn(cardSecondary(CARD_BUTTON_MD), "@max-[440px]/computer:w-8 @max-[440px]/computer:px-0 pointer-coarse:@max-[440px]/computer:w-11")}>
-          <StopSquare pulses={state === "stopping"} /><span className="ms-0.5 @max-[440px]/computer:hidden">{t("chat.stop")}</span>
-        </button>
+        <span className="@max-[440px]/computer:hidden"><Button size="card" data-computer-stop="" icon={<StopSquare />} busy={state === "stopping"} onClick={work.stop}>{t("chat.stop")}</Button></span>
+        <span className="hidden @max-[440px]/computer:inline-flex"><IconButton look="filled" size="card" label={t("chat.stop")} busy={state === "stopping"} onClick={work.stop}><StopSquare /></IconButton></span>
         {opens ? (
-          <button ref={slot} type="button" data-computer-picture="" aria-label={opens.label} title={opens.label} onClick={() => { grow(); opens.open(); }}
-            className={cn(slotClass, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}><Still picture={picture} /></button>
+          <Pressable ref={slot} data-computer-picture="" aria-label={opens.label} title={opens.label} onClick={() => { grow(); opens.open(); }} className={slotClass}><Still picture={picture} /></Pressable>
         ) : <div data-computer-picture="" className={slotClass}><Still picture={picture} /></div>}
       </div>
     </div>

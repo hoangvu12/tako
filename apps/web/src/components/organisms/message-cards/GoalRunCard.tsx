@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Message } from "@/state/store";
 import type { GroupGoalRunCardData } from "../../../../../../packages/shared/group-goal-run";
+import { Button } from "@/components/atoms/Button";
 
 const DETAIL_LIMIT = 280;
 
@@ -84,13 +85,11 @@ export function GoalRunCard({ message, onStop }: { message: Message; onStop?: ()
           </p>
         </div>
         {onStop && run.status === "working" && (
-          <button
-            type="button"
+          <Button size="row"
             onClick={onStop}
-            className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-2.5 text-[13px] text-ink-secondary transition-colors hover:bg-ink/[0.11] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {t("chat.stop")}
-          </button>
+          </Button>
         )}
       </div>
     </section>

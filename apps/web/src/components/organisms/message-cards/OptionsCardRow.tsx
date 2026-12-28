@@ -36,7 +36,6 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
   botName: string;
   botColor?: Bot["color"];
   threadId: string;
-  /** The bot that asks: this conversation's. */
   asker?: Bot;
 }): ReactNode {
   if (m.helperFollowup) return null;

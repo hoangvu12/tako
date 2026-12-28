@@ -11,6 +11,9 @@ import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, u
 import { useAppListings } from "@/state/server-data/app-catalog";
 import { useConnectedApps } from "@/state/server-data/connected-apps";
 import { useConnectorCardSends } from "@/state/server-data/connector-card";
+import { Spinner } from "@/components/atoms/Spinner";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ConnectWay } from "@/components/organisms/connect-apps/AppConnect";
 import { listingIcon } from "@/components/organisms/connect-apps/native-entries";
 import { signInTogether } from "@/components/organisms/connect-apps/sign-in-together";
@@ -25,7 +28,6 @@ import { Button } from "@/components/atoms/Button";
 import { TileStack } from "@/components/molecules/TileStack";
 import { HOME, MCP_SERVERS_ID, openConnectApps } from "@/components/organisms/connect-apps/open";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { LoaderCircle } from "@/icons";
 import { ConnectorCardWindow, SignInTogetherWindow } from "./ConnectorCardWindow";
 import { friendlyError } from "@/lib/plain-error";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -210,7 +212,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
   const errorLine = error && <p role="alert" className="m-0 px-4 pb-4 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
   const waitingLine = authorizing && (
     <p role="status" className="m-0 flex items-center gap-2 px-4 pb-4 text-[14px] leading-5 tracking-[0.01em] text-ink/[0.68]">
-      <LoaderCircle size={16} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />
+      <Spinner size="icon" />
       {t("connectors.card.waitingFor", { name: connector.label })}
     </p>
   );
@@ -260,8 +262,8 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         description={alongside && connector.connectedAs && connector.connectedAs !== connector.label ? connector.connectedAs : connectedLine}
         note={isMcp ? undefined : t("connectors.card.disconnectAnytime")}
         actions={<>
-          {!goesOn && <button type="button" onClick={() => void resume()} disabled={busy} className={CONNECTOR_SECONDARY}>{t("connectors.card.continueTask")}</button>}
-          <button type="button" onClick={openConnected} className={CONNECTOR_SECONDARY}>{t("connectApps.manageApp")}</button>
+          {!goesOn && <Button size="card" onClick={() => void resume()} busy={busy}>{t("connectors.card.continueTask")}</Button>}
+          <Button size="card" onClick={openConnected}>{t("connectApps.manageApp")}</Button>
         </>}
       >
         {company && leftOut.map((id) => <LeftOutApp key={id} art={artOf(id)} company={company} flow={signIn?.request.app === id ? signIn : null} onTryAgain={() => tryLeftOutAgain(id)} />)}
@@ -282,21 +284,20 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       description={connector.reason ?? connector.alias ?? connector.description}
       note={onComputer ? undefined : isMcp ? t("connectors.card.mcpSignInHint") : listing && !oneClick ? t("connectors.card.fieldsHint", { name: connector.label }) : t("connectors.card.disconnectAnytime")}
       actions={<>
-        {!onComputer && !form && <button
-          type="button"
+        {!onComputer && !form && <Button size="card" look={authorizing ? "secondary" : "primary"}
           onClick={() => { if (isMcp) void connect(); else connectApp(); }}
-          disabled={busy || flow?.step === "opening" || flow?.step === "finishing"}
-          className={authorizing ? CONNECTOR_SECONDARY : CONNECTOR_PRIMARY}
+          busy={busy || flow?.step === "opening"}
+          disabled={flow?.step === "finishing"}
         >
           {authorizing
             ? t("connectors.card.reopen")
             : failed
               ? t("connectors.card.tryAgain")
               : t(isMcp ? "connectors.card.signIn" : "connectors.card.connect")}
-        </button>}
-        {isMcp && <button type="button" onClick={dismiss} aria-label={t("connectors.card.notNow")} title={t("connectors.card.notNow")} className={CONNECTOR_DISMISS}>
+        </Button>}
+        {isMcp && <IconButton size="row" onClick={dismiss} label={t("connectors.card.notNow")} className="-me-1">
           <Icon name="close" size={14} />
-        </button>}
+        </IconButton>}
       </>}
     >
       <AnimatePresence>{asking && (together
@@ -314,7 +315,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
       {refusal && <p role="status" className="px-4 pb-3 text-[13px] leading-[18px] text-ink/[0.68]">{refusal}</p>}
       {!form && errorLine}
       {flow?.askAddress && (
-        <button type="button" onClick={openApp} className="mx-4 mb-3 self-start text-[12px] leading-4 tracking-[0.015em] text-ink/[0.68] underline">{t("connectApps.address.open")}</button>
+        <TextButton onClick={openApp} className="mx-2.5 mb-3 self-start">{t("connectApps.address.open")}</TextButton>
       )}
       {authorizationUrl && (
         <a href={authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={(event) => {
@@ -329,11 +330,6 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
     </ConnectorFrame>
   );
 }
-
-const CONNECTOR_BUTTON = "inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[14px] font-medium leading-5 tracking-[0.01em] transition-colors duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default disabled:bg-ink/15 disabled:text-ink/30";
-const CONNECTOR_PRIMARY = cn(CONNECTOR_BUTTON, "bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-composer))]");
-const CONNECTOR_SECONDARY = cn(CONNECTOR_BUTTON, "bg-ink/[0.06] text-ink hover:bg-ink/10");
-const CONNECTOR_DISMISS = "-me-1 flex size-7 shrink-0 items-center justify-center rounded-full text-ink/[0.56] transition-colors duration-[120ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus pointer-coarse:size-9";
 
 function LeftOutApp({ art, company, flow, onTryAgain }: { art: TileArt; company: string; flow: AppSignInFlow | null; onTryAgain: () => void }) {
   const waiting = flow?.step === "waiting" || flow?.step === "opening" || flow?.step === "finishing";

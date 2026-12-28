@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { X } from "../../icons";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
@@ -60,9 +62,8 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <SettingsSection card title={label}>
         <div className="flex min-h-[52px] items-center gap-2 px-4 py-2">
-          <input
+          <BareField
             ref={inputRef}
-            type="text"
             data-name-input=""
             aria-label={label}
             autoComplete="off"
@@ -71,29 +72,25 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
             disabled={working}
             value={name}
             placeholder={placeholder}
-            onChange={(event) => { setName(event.target.value); setFailed(false); }}
+            onValueChange={(next) => { setName(next); setFailed(false); }}
             className="min-h-9 min-w-0 flex-1 border-0 bg-transparent text-[17px] font-medium text-ink outline-none placeholder:text-ink-tertiary"
           />
           {name.length > 0 && !working && (
-            <button
-              type="button"
-              data-no-press=""
-              aria-label={t("mobile.settings.clearName")}
+            <IconButton size="row" label={t("mobile.settings.clearName")}
               onClick={() => { setName(""); setFailed(false); inputRef.current?.focus(); }}
-              className="mobile-press flex size-7 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-ink-secondary"
             >
               <X size={14} aria-hidden />
-            </button>
+            </IconButton>
           )}
         </div>
       </SettingsSection>
       <div className="px-4 pt-4" aria-busy={working}>
         {failed && errorMessage && <p role="alert" className="mb-3 px-1 text-[14px] leading-5 text-danger">{errorMessage}</p>}
         <div className="flex gap-2">
-          <button type="button" disabled={working} onClick={cancel} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">{t("mobile.settings.cancel")}</button>
-          <button type="submit" data-name-save="" disabled={working || !trimmed} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink px-4 text-[15px] font-semibold text-app disabled:opacity-40">
-            {working ? <WorkingDots size={4} /> : action}
-          </button>
+          <Button disabled={working} onClick={cancel} className="flex-1">{t("mobile.settings.cancel")}</Button>
+          <Button look="primary" busy={working} type="submit" data-name-save="" disabled={!trimmed} className="flex-1">
+            {action}
+          </Button>
         </div>
       </div>
     </form>

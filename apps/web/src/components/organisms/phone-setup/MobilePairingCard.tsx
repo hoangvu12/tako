@@ -16,8 +16,11 @@ import { haptic } from "@/mobile/haptics";
 import { joinPhones, type LinkedPhone } from "@/lib/linked-phones";
 import { Card as RowsCard, ItemRow, LabelAction, NoteRow, SwitchRow, WIPE_MS } from "@/components/molecules/ListRows";
 import type { PhoneSetupController } from "./PhoneSetupFlow";
+import { Badge } from "@/components/atoms/Badge";
+import { Button, ButtonLink } from "@/components/atoms/Button";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { PRIMARY, QUIET } from "@/components/organisms/onboarding/FunnelSteps";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { friendlyError } from "@/lib/plain-error";
 import { ANDROID_APP_URL } from "@/mobile/connection/phone-update";
 
@@ -32,14 +35,10 @@ export function newDeviceSince(before: readonly string[], after: readonly Mobile
   return after.find((device) => !known.has(device.id)) ?? null;
 }
 
-const pill = "rounded-full bg-ink/5 px-2 py-0.5 text-[12px] leading-4 text-ink-secondary";
-const quietButton = cn(QUIET, "font-medium hover:bg-ink/5 disabled:opacity-50");
 
 type Flow = "home" | "link";
 
-/** a live code is swapped for a new one this long before it ends, so the screen never shows a dead code */
 export const RENEW_BEFORE_MS = 60_000;
-/** silent swaps after the one the person asked for: about an hour with the screen open, then it ends and says so */
 export const AUTO_RENEWALS = 5;
 
 type Offer = { qr: string; expiresAt: number };
@@ -51,6 +50,10 @@ export type NoRoute = "server" | "computer";
 export function noRouteFix(): NoRoute {
   return typeof window === "undefined" || !window.takoDesktop || desktopShowsOtherServer() ? "server" : "computer";
 }
+
+const phoneId = (phone: LinkedPhone) => (phone.linked?.id ?? phone.pairedHere?.id)!;
+
+const BACK_MARK = <ChevronLeft className="rtl:-scale-x-100" />;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -64,7 +67,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const { remove: removeLinked, notRemoved } = usePhoneRemoval();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const firstFlow = (): Flow | null => (devices ? (devices.length && !direct ? "home" : "link") : known.failed ? "link" : null);
   const [flow, setFlow] = useState(firstFlow);
   if (flow === null && firstFlow() !== null) setFlow(firstFlow);
@@ -104,7 +107,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
     haptic("success");
   }, [devices]);
 
-  // the link screen makes its code as soon as it is up, the first time included
   useEffect(() => {
     if (flow === "link" && devices && !offer && !busy && pairedName === null && error === null) void create();
   }, [flow, devices]);
@@ -115,7 +117,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
     return () => clearInterval(clock);
   }, [offer]);
 
-  // while the screen is up, a code is replaced before it ends; the old one keeps working until its own end
   useEffect(() => {
     if (!offer || flow !== "link" || pairedName !== null || renewals.current >= AUTO_RENEWALS) return;
     const epoch = generation.current;
@@ -145,7 +146,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
     renewals.current = 0;
     try {
       if (!(await requireUserPresence())) {
-        // a check that did not pass (cancelled, failed or timed out) says so with another try, never a placeholder that waits
         if (generation.current === epoch) setError(t("settings.phone.notConfirmed"));
         return;
       }
@@ -200,7 +200,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
 
   async function remove(phone: LinkedPhone) {
     const epoch = generation.current;
-    setRemoving(true);
+    setRemoving(phoneId(phone));
     setError(null);
     setNotRemovedId(null);
     try {
@@ -212,7 +212,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
         haptic("error");
       }
     } finally {
-      if (generation.current === epoch) setRemoving(false);
+      if (generation.current === epoch) setRemoving(null);
     }
   }
 
@@ -226,13 +226,11 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const heading = (live: boolean, title: ReactNode, sub?: ReactNode, linked = false) => (
     <div className="flex flex-col items-center text-center">
       {linked && <Link size={32} className="place-mark mb-4 text-ink-secondary" />}
-      <h3 id={live ? stepId : undefined} ref={live ? stepHeading : undefined} tabIndex={-1} className="m-0 text-balance text-[22px] font-normal leading-7 tracking-[-0.02em] text-ink outline-none">{title}</h3>
+      <h3 id={live ? stepId : undefined} ref={live ? stepHeading : undefined} tabIndex={-1} className="m-0 text-balance text-heading font-normal tracking-[-0.02em] text-ink outline-none">{title}</h3>
       {sub && <p className="m-0 mt-1.5 max-w-[400px] text-pretty text-[14px] leading-5 text-ink-secondary">{sub}</p>}
     </div>
   );
 
-  // the qr's white tile, the same size whatever it holds, so nothing jumps while a code is made or renewed. level L: a
-  // screen does not smudge, and the long link gets bigger modules that a camera reads from further away
   const qrTile = (value: string | null, label: string) => (
     <div role="img" aria-label={label} aria-busy={!value} data-phone-qr={value ?? ""} className="flex size-[256px] shrink-0 items-center justify-center rounded-[16px] bg-white p-4">
       {value ? <PairingQr value={value} size={224} level="L" includeMargin={false} bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" aria-hidden="true" />
@@ -241,18 +239,14 @@ export function MobilePairingCard({ direct, thisComputer }: {
   );
 
   const apkBadge = (
-    <a data-phone-apk="" href={ANDROID_APP_URL} target="_blank" rel="noreferrer" aria-label={t("settings.phone.apkLabel")}
-      className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-ink ps-3 pe-3 text-[13px] font-semibold leading-4 tracking-[-0.01em] text-app transition-opacity duration-150 ease-[ease] before:absolute before:-inset-y-1.5 before:inset-x-0 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+    <ButtonLink data-phone-apk="" look="primary" href={ANDROID_APP_URL} target="_blank" rel="noreferrer" aria-label={t("settings.phone.apkLabel")}>
       {t("settings.phone.apk")}
-    </a>
+    </ButtonLink>
   );
 
   const backBar = (
     <div className="-ms-1.5 flex h-11 items-center">
-      <button type="button" data-pairing-back="" onClick={() => go("home")}
-        className="inline-flex min-h-11 items-center gap-0.5 rounded-full py-1 pe-3 ps-1.5 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-        <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" className="rtl:-scale-x-100" />{t("common.back")}
-      </button>
+      <Button look="quiet" data-pairing-back="" onClick={() => go("home")} icon={BACK_MARK}>{t("common.back")}</Button>
     </div>
   );
 
@@ -260,7 +254,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
     ? t("settings.mobile.renews", { minutes: minutesLeft(offer.expiresAt - RENEW_BEFORE_MS, now) })
     : t("settings.mobile.expires", { minutes: minutesLeft(offer.expiresAt, now) }));
 
-  // one numbered step on one line, the same weight as the other
   const step = (n: number, title: ReactNode, end?: ReactNode) => (
     <li className="flex min-h-11 min-w-0 items-center gap-3">
       <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink/[0.07] text-[12px] font-medium leading-4 text-ink">{n}</span>
@@ -276,10 +269,8 @@ export function MobilePairingCard({ direct, thisComputer }: {
     </ol>
   );
 
-  // the one card on the page: the qr, what to do with it, and the wait. Every state keeps its rows, so a code that
-  // lands, renews, ends or fails changes what is in them and never the card's size
   const card = (tile: ReactNode, actions: ReactNode, status: ReactNode) => (
-    <div data-phone-card="" className="flex min-h-[408px] w-full flex-col items-center rounded-[24px] bg-ink/[0.035] p-6">
+    <div data-phone-card="" className="flex min-h-[408px] w-full flex-col items-center rounded-open-card bg-ink/[0.035] p-6">
       {failed ? failedBlock : expired ? expiredBlock : <Fragment key="code">
         {tile}
         <div className="mt-4 flex min-h-11 items-center justify-center">{actions}</div>
@@ -289,29 +280,29 @@ export function MobilePairingCard({ direct, thisComputer }: {
   );
 
   const codeActions = <>
-    <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>
-    <button type="button" data-phone-copy="" onClick={link.copy} disabled={!offer || expired} className={quietButton}>
-      {t(link.state === "copied" ? "settings.mobile.copied" : link.state === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
-    </button>
+    <Button look="quiet" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired}>{t("settings.mobile.newCode")}</Button>
+    <Button look="quiet" data-phone-copy="" onClick={link.copy} disabled={!offer || expired}>
+      <SteadyLabel words={[t("settings.mobile.copied"), t("settings.mobile.copyLink")]}>
+        {t(link.state === "copied" ? "settings.mobile.copied" : link.state === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
+      </SteadyLabel>
+    </Button>
   </>;
 
-  // the wait and, under it, when the code changes; both rows stay while there is nothing to say
   const status = (waitingLine: string, countdownLine: ReactNode) => (
     <div role="status" className="flex flex-col items-center gap-0.5 text-center">
-      <span className="flex items-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
+      <span className="flex items-center gap-2 text-label text-ink-secondary">
         <span aria-hidden="true" className="phone-link-wait inline-block size-1.5 shrink-0 rounded-full bg-ink-secondary" />{waitingLine}
       </span>
-      <span className="min-h-4 text-[12px] leading-4 text-ink-tertiary">{countdownLine || " "}</span>
+      <span className="min-h-4 text-small text-ink-tertiary">{countdownLine || " "}</span>
     </div>
   );
 
-  // a code that could not be made, or ended, fills the card in place of its rows: one picture, one line, one way on
   const failedMark = <CircleAlert size={24} className="text-danger" />;
   const notice = (art: ReactNode, line: ReactNode, action: string, attrs: Record<string, string>, role: "alert" | "status") => (
     <div {...attrs} className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
       {art}
       <p role={role} className="m-0 max-w-[300px] text-pretty text-[14px] leading-5 text-ink-secondary">{line}</p>
-      <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy} className="ui-button ui-button-pill min-h-11">{action}</button>
+      <Button data-phone-new-code="" onClick={() => void create(true)}>{action}</Button>
     </div>
   );
   const copyCommand = async () => { if (await copyText(PHONE_ACCESS_COMMAND) !== "failed") setCommandCopied(true); };
@@ -319,10 +310,12 @@ export function MobilePairingCard({ direct, thisComputer }: {
     <div data-pairing-unreachable="" className="flex w-full flex-1 flex-col items-center justify-center gap-3 text-center">
       {failedMark}
       <p role="alert" className="m-0 max-w-[320px] text-pretty text-[14px] leading-5 text-ink-secondary">{t("settings.phone.unreachable")}</p>
-      <code className="select-all rounded-[10px] bg-ink/[0.06] px-3 py-1.5 font-mono text-[13px] text-ink">{PHONE_ACCESS_COMMAND}</code>
+      <code className="select-all rounded-field bg-fill px-3 py-1.5 font-mono text-label text-ink">{PHONE_ACCESS_COMMAND}</code>
       <div className="flex items-center gap-2">
-        <button type="button" data-phone-access-copy="" onClick={() => void copyCommand()} className="ui-button ui-button-pill min-h-11">{t(commandCopied ? "settings.phone.commandCopied" : "settings.phone.copyCommand")}</button>
-        <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy} className={quietButton}>{t("settings.phone.tryAgain")}</button>
+        <Button data-phone-access-copy="" onClick={() => void copyCommand()}>
+          <SteadyLabel words={[t("settings.phone.commandCopied"), t("settings.phone.copyCommand")]}>{t(commandCopied ? "settings.phone.commandCopied" : "settings.phone.copyCommand")}</SteadyLabel>
+        </Button>
+        <Button look="quiet" data-phone-new-code="" onClick={() => void create(true)}>{t("settings.phone.tryAgain")}</Button>
       </div>
     </div>
   );
@@ -330,7 +323,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
     : notice(failedMark, unreachable === "computer" ? t("settings.phone.computerUnreachable") : error, t("settings.phone.tryAgain"), { "data-pairing-failed": "" }, "alert");
   const expiredBlock = notice(<Clock size={24} className="text-ink-secondary" />, t("settings.mobile.expired"), t("settings.mobile.newCode"), { "data-phone-expired": "" }, "status");
 
-  // one centred column: what this is, the card, then the two steps
   const column = (live: boolean, attrs: Record<string, string>, title: string, sub: ReactNode, body: ReactNode) => (
     <div {...attrs} className="mx-auto flex w-full max-w-[400px] flex-col items-center gap-6">
       {heading(live, title, sub)}
@@ -346,15 +338,13 @@ export function MobilePairingCard({ direct, thisComputer }: {
   const doneStep = (live: boolean) => (
     <div role={live ? "status" : undefined} data-phone-linked="" className="flex flex-col items-center gap-6">
       {heading(live, t("mobile.desktop.linked", { name: pairedName ?? "" }), t("mobile.desktop.linkedHint"), true)}
-      <button type="button" data-primary="" onClick={() => (direct ? direct.onDone() : go("home"))} className={PRIMARY}>{t("common.done")}</button>
+      <Button look="primary" size="card" data-primary="" onClick={() => (direct ? direct.onDone() : go("home"))} className="w-[288px]">{t("common.done")}</Button>
     </div>
   );
 
   const loadingStep = <div aria-hidden="true" className="h-[300px] animate-pulse rounded-[20px] bg-ink/[0.035] motion-reduce:animate-none" />;
 
-  // one page of the flow, its own way back sliding with it
   const page = (at: string, live: boolean) => (
-    // the way back sits at the pane's left edge; the step itself keeps its centered column
     <div className="flex w-full flex-col gap-2 pb-2">
       {at === "link" && hasPhones && backBar}
       <div className={cn("mx-auto w-full", at === "link" ? "max-w-[400px]" : "max-w-[560px]")}>
@@ -365,7 +355,6 @@ export function MobilePairingCard({ direct, thisComputer }: {
 
   const top = view === "home" ? null : (
     <section aria-labelledby={stepId} data-phone-flow={view} className="flex w-full flex-col">
-      {/* focus follows the swap onto the new page's heading */}
       <PhoneWipe at={view} layer={page} onSwap={() => requestAnimationFrame(() => { if (moved.current) stepHeading.current?.focus({ preventScroll: true }); })} />
     </section>
   );
@@ -378,10 +367,10 @@ export function MobilePairingCard({ direct, thisComputer }: {
       {linkedPhones.length === 0 && <SettingsRows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></SettingsRows>}
       <div className="flex flex-col gap-2 empty:hidden">
         {linkedPhones.map((phone) => (
-          <PhoneCard key={phone.linked?.id ?? phone.pairedHere?.id} phone={phone} thisComputer={thisComputer} removing={removing} onRemove={() => void remove(phone)} />
+          <PhoneCard key={phoneId(phone)} phone={phone} thisComputer={thisComputer} removing={removing === phoneId(phone)} anyRemoving={removing !== null} onRemove={() => void remove(phone)} />
         ))}
       </div>
-      {view === "home" && error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{error}</p>}
+      {view === "home" && error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-label text-danger">{error}</p>}
     </SettingsGroup>
   ) : null;
 
@@ -405,7 +394,7 @@ export function MobilePairingCard({ direct, thisComputer }: {
     if (flow !== "link") return loadingStep;
     return (
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
-        <p className="m-0 mb-3 text-pretty text-[13px] leading-[18px] tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
+        <p className="m-0 mb-3 text-pretty text-label tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
         {linkCard()}
         <div className="mt-4">{steps}</div>
       </div>
@@ -450,19 +439,21 @@ function PhoneWipe({ at, layer, onSwap }: { at: string; layer: (at: string, live
   );
 }
 
-function PhoneCard({ phone, thisComputer, removing, onRemove }: {
+function PhoneCard({ phone, thisComputer, removing, anyRemoving, onRemove }: {
   phone: LinkedPhone;
   thisComputer?: Pick<PhoneSetupController, "busy" | "act">;
   removing: boolean;
+  anyRemoving: boolean;
   onRemove: () => void;
 }) {
   const { name, linked, pairedHere } = phone;
-  const busy = removing || thisComputer?.busy === true;
+  const now = useRelativeNow();
+  const busy = anyRemoving || thisComputer?.busy === true;
   return (
     <SettingsRows>
-      <ItemRow icon={Smartphone} title={name} hint={t("settings.mobile.seen", { when: lastSeen(phone.lastSeenAt, Date.now()) })}>
-        {linked && <span className={pill}>{t(platformLabelKey(linked.platform))}</span>}
-        <button type="button" onClick={onRemove} disabled={busy} aria-label={t("mobile.desktop.removePhone", { name })} className="ui-button">{t("settings.mobile.remove")}</button>
+      <ItemRow icon={Smartphone} title={name} hint={t("settings.mobile.seen", { when: lastSeen(phone.lastSeenAt, now) })}>
+        {linked && <Badge>{t(platformLabelKey(linked.platform))}</Badge>}
+        <Button size="row" onClick={onRemove} busy={removing} disabled={busy} aria-label={t("mobile.desktop.removePhone", { name })}>{t("settings.mobile.remove")}</Button>
       </ItemRow>
       {pairedHere && thisComputer && <>
         <SwitchRow icon={Laptop} title={t("settings.w6.phone.computerView")} label={t("remote.devices.viewAria", { name })} checked={pairedHere.cloudDesktopAccess} disabled={busy}

@@ -25,6 +25,7 @@ let refusal: string | null;
 let asked: number;
 let isDown: boolean;
 let held: Promise<void> | null;
+let heldWrite: Promise<void> | null;
 let host: HTMLDivElement;
 let root: Root;
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   asked = 0;
   isDown = false;
   held = null;
+  heldWrite = null;
   sent = [];
   refusal = null;
   removed = new Map();
@@ -50,7 +52,10 @@ beforeEach(() => {
     const url = new URL(input, "http://x");
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : undefined;
-    if (method !== "GET") sent.push({ method, path: url.pathname, body });
+    if (method !== "GET") {
+      sent.push({ method, path: url.pathname, body });
+      await heldWrite;
+    }
     if (method !== "GET" && refusal) return reply(400, { error: refusal });
     const id = /\/facts\/([\w-]+)$/.exec(url.pathname)?.[1];
     const without = (ids: readonly string[]) => ({ ...view, facts: view.facts.filter((one) => !ids.includes(one.id)), shared: view.shared.filter((one) => !ids.includes(one.id)) });
@@ -375,6 +380,19 @@ it("offers its search and Add from the start, Add only once the memories are the
   expect(host.textContent).not.toContain("shows up here");
   await release();
   expect(button("Add")!.disabled).toBe(false);
+});
+
+it("shows no wait on Save while a memory other than the one being typed is forgotten", async () => {
+  await render();
+  await press("Add");
+  await type(writing(), "Mira prefers calls after 3 PM");
+  let release = () => {};
+  heldWrite = new Promise((done) => { release = done; });
+  await press("Forget “The train to Porto leaves Friday at 9:10.”");
+  expect(sent.map(({ method }) => method)).toEqual(["DELETE"]);
+  expect(button("Save")!.getAttribute("aria-busy")).toBeNull();
+  release();
+  await settle();
 });
 
 it("says when the memories did not load, and tries again there", async () => {

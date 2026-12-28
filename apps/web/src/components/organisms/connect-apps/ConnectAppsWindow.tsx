@@ -11,6 +11,7 @@ import { useHome } from "@/state/server-data/home";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { TokenAppId } from "../../../../../../packages/shared/app-tokens";
 import { REPLACED_BY_EMAIL } from "../../../../../../packages/shared/connected-apps";
+import { Button } from "@/components/atoms/Button";
 import { AnimatePresence } from "motion/react";
 
 import { SignInTogetherWindow } from "@/components/organisms/message-cards/ConnectorCardWindow";
@@ -21,7 +22,7 @@ import { McpServersPanel } from "./McpServersPanel";
 import { takeConnectAppsReturn } from "@/components/organisms/onboarding/SidebarTemplates";
 import { XCard } from "./XCard";
 import { AppPage, type OwnCardHow } from "./AppPage";
-import { AppRow, LinkRow, Pill, RowWords, type RowState } from "./AppRow";
+import { AppRow, LinkRow, RowWords, type RowState } from "./AppRow";
 import { byPopularity, CATEGORY_LABEL, categoryCounts, inCategory, popularity, searchApps, type AppEntry, type Connection } from "./catalog";
 import { CUSTOM_MCP, EMAIL, GMAIL } from "./native-entries";
 import { OnePasswordBody } from "./OnePasswordBody";
@@ -30,7 +31,7 @@ import { GmailPassword, TokenCard } from "./TokenCard";
 import { useApps } from "./use-apps";
 import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
-import { AppsRail, BesideConnected, EmptyList, formatCount, Group, SearchField, listedNames, UncheckedList } from "./window-parts";
+import { AppsRail, BesideConnected, EmptyList, formatCount, Group, AppSearch, listedNames, UncheckedList } from "./window-parts";
 import { ScrollThumb } from "@/components/atoms/ScrollThumb";
 import { say } from "@/components/molecules/Toasts";
 import { WindowedRows } from "@/components/molecules/WindowedRows";
@@ -191,7 +192,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const row = (entry: AppEntry) => <AppRow key={entry.id} entry={entry} tile={compact ? 40 : 32} state={stateOf(entry)} dimmed={offline} onOpen={() => openEntry(entry)} />;
   const rows = (list: AppEntry[]) => list.length > WINDOWED_ROWS_MIN ? <WindowedRows items={list} pitch={compact ? 66 : 52} scroller={scroller} render={row} /> : list.map(row);
 
-  const searchField = () => dialog.current?.querySelector<HTMLInputElement>(".ca-field input");
+  const searchField = () => dialog.current?.querySelector<HTMLInputElement>(".ca-search input");
   const onListKey = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const at = document.activeElement;
@@ -239,7 +240,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     <Group tight={page.kind !== "detail"}>
       <div className="ca-row" role="alert">
         <RowWords name={t(offline ? "connectApps.homeOffline.short" : "connectApps.unchecked")} hint={t(offline ? "connectApps.homeOffline.hint" : "connectApps.unchecked.hint")} />
-        <Pill label={t("connectApps.retry")} data-again="" onClick={connections.reload} />
+        <Button size="row" data-again="" onClick={connections.reload}>{t("connectApps.retry")}</Button>
       </div>
     </Group>
   );
@@ -341,7 +342,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
               <h2>{title}</h2>
             </header>
             <div key={pageKey} className="ca-pane" data-nav={nav ?? undefined} onKeyDown={onListKey}>
-              {page.kind !== "detail" && <SearchField query={query} total={total} onQuery={setQuery} onKeyDown={onSearchKey} />}
+              {page.kind !== "detail" && <AppSearch query={query} total={total} onQuery={setQuery} onKeyDown={onSearchKey} />}
               <div className="ca-body">
                 <div ref={scroller} className="ca-scroll" onScroll={(event) => {
                   scrollOf.current.set(page, event.currentTarget.scrollTop);

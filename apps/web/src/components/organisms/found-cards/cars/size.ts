@@ -3,7 +3,8 @@ import type { Car } from "../../../../../../../packages/shared/cards/cars";
 import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "@/components/organisms/found-cards/frame/layout";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
 import { PHOTO_ROWS } from "@/components/organisms/found-cards/places/photo-rows";
-import { BOOK_ROW, ITEM_ROW, itemRowPhoto } from "@/components/organisms/found-cards/travel/rows";
+import { ACTION_ROW } from "@/components/organisms/found-cards/frame/action-row";
+import { ITEM_ROW, itemRowPhoto } from "@/components/organisms/found-cards/travel/rows";
 import { shortMoney } from "@/components/organisms/found-cards/travel/money";
 import { arePricesOld, REFRESH_ROOM } from "@/components/organisms/found-cards/travel/prices";
 import type { CardLayout, CardSize } from "@/components/organisms/found-cards/view";
@@ -49,6 +50,6 @@ export const size: CardSize<"cars", CarsLayout> = (card, room) => {
   const photo = Math.round(tile * PHOTO_PER_WIDTH[form]);
   const body = companyShown ? BODY.withCompany : BODY.bare;
   const layout = { form, tile, photo, body, companyShown, pricesOld };
-  if (form === "single") return { ...layout, width: tile, height: photo + body + BOOK_ROW + below };
+  if (form === "single") return { ...layout, width: tile, height: photo + body + ACTION_ROW + below };
   return { ...layout, width: form === "pair" ? 2 * tile + GAP : room, height: photo + body + below };
 };

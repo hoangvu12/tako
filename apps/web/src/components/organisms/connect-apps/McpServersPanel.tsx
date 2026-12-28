@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, RefreshCw, Trash2 } from "@/icons";
+import { RefreshCw, Trash2 } from "@/icons";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
@@ -10,11 +10,15 @@ import { mcpSignInLink, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import { useToolServers, useToolServerSaves, useToolServerSignIn, useToolServerTest } from "@/state/server-data/tool-servers";
 import { useStore } from "@/state/store";
 
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextField } from "@/components/atoms/TextField";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
 import { Switch } from "@/components/atoms/Switch";
-import { Card as RowsCard, ItemRow, LabelAction, NoteRow, pillCls, RowText, rowCls } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
+import { Card as RowsCard, ItemRow, LabelAction, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import type { McpMessage } from "./McpResultBudgetField";
 import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
@@ -24,7 +28,7 @@ import type { OwnMcpServerRow } from "../../../../../../packages/shared/own-mcp-
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../../../../../packages/shared/tool-budget";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { closeConnectApps } from "./open";
-import { LinkRow, Pill } from "./AppRow";
+import { LinkRow } from "./AppRow";
 import { ActionRow, Note } from "./detail-kit";
 import { Group } from "./window-parts";
 import { friendlyError } from "@/lib/plain-error";
@@ -396,14 +400,11 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     return (
       <>
         <label className="mt-3 block" htmlFor={`mcp-callback-${server.name}`}>{t("mcp.auth.callbackUrl")}</label>
-        <input id={`mcp-callback-${server.name}`} type="text" value={callbackUrl} disabled={completingSignIn} onChange={(event) => setCallbackUrl(event.target.value)}
-          autoComplete="off" spellCheck={false} placeholder="http://127.0.0.1:…/mcp-oauth/callback?…"
-          className={cn(textFieldCls, "mt-1")} />
-        <button type="button" disabled={!callbackUrl.trim() || completingSignIn} aria-busy={completingSignIn} onClick={() => void completeSignIn()}
-          className="ui-button ui-button-primary mt-2">
-          {completingSignIn && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-          {t(completingSignIn ? "mcp.auth.completing" : "mcp.auth.complete")}
-        </button>
+        <TextField id={`mcp-callback-${server.name}`} value={callbackUrl} disabled={completingSignIn} onValueChange={setCallbackUrl}
+          autoComplete="off" spellCheck={false} placeholder="http://127.0.0.1:…/mcp-oauth/callback?…" className="mt-1" />
+        <Button look="primary" size="row" busy={completingSignIn} busyLabel={t("mcp.auth.completing")} disabled={!callbackUrl.trim()} onClick={() => void completeSignIn()} className="mt-2">
+          {t("mcp.auth.complete")}
+        </Button>
       </>
     );
   }
@@ -411,14 +412,16 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   function renderSignIn(server: McpServerListing | OwnMcpServerRow) {
     const hosted = hostedOf(server);
     return signingIn === server.name && (
-      <div className={"space-y-2 pt-1.5 text-[12px] leading-4 text-ink-secondary"}>
+      <div className="space-y-2 pt-1.5 text-small text-ink-secondary">
         <div role="status" className="flex items-center gap-2">
-          <Loader2 size={13} className="animate-spin" /> {signInFlow?.phase !== "succeeded" ? t("mcp.auth.waiting") : hosted ? t("hostedMcp.loadingTools", { service: hosted.label }) : t("mcp.auth.loadingTools")}
+          <Spinner size="note" /> {signInFlow?.phase !== "succeeded" ? t("mcp.auth.waiting") : hosted ? t("hostedMcp.loadingTools", { service: hosted.label }) : t("mcp.auth.loadingTools")}
         </div>
         {signInFlow?.authorizationUrl && mcpSignInLink(signInFlow.authorizationUrl) && (
-          <button type="button" onClick={() => void openExternalLink(signInFlow.authorizationUrl!).catch(() => setCallbackError(t("mcp.auth.openFailed")))} className="text-accent hover:underline">
-            {t("mcp.auth.openAgain")}
-          </button>
+          <div>
+            <TextButton look="accent" size="small" onClick={() => void openExternalLink(signInFlow.authorizationUrl!).catch(() => setCallbackError(t("mcp.auth.openFailed")))} className="-ms-1.5">
+              {t("mcp.auth.openAgain")}
+            </TextButton>
+          </div>
         )}
         {signInFlow?.flowId && (signInFlow.pasteBack
           ? <div>
@@ -444,10 +447,10 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     if (!ownAuth(server)) return null;
     const word = signingIn === server.name ? "mcp.auth.cancel" : server.signedIn ? "mcp.auth.signOut" : "mcp.auth.signIn";
     return (
-      <button type="button" className="ui-button" disabled={signingIn !== server.name && (busy !== null || signingIn !== null)}
+      <Button size="row" busy={busy === `signout:${server.name}`} disabled={signingIn !== server.name && (busy !== null || signingIn !== null)}
         onClick={() => signingIn === server.name ? signInAbort.current?.abort() : void (server.signedIn ? signOut(server) : signIn(server))}>
         <SteadyLabel words={[t("mcp.auth.cancel"), t("mcp.auth.signOut"), t("mcp.auth.signIn")]}>{t(word)}</SteadyLabel>
-      </button>
+      </Button>
     );
   }
 
@@ -464,9 +467,9 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     return <div data-app-tile={app.id}>
       <Group title={connected ? t("connectApps.accounts") : undefined}>
         <ActionRow name={connected ? t("apps.connected") : t("connectors.card.signInTo", { label: app.label })} hint={t(app.notice)}>
-          {signing ? <Pill label={t("mcp.auth.cancel")} data-wide="" onClick={() => signInAbort.current?.abort()} />
-            : <Pill label={working ? t("connectApps.connecting") : t(servers === null ? "connectApps.retry" : connected ? "connectors.disconnect" : "connectors.action.connect")} data-wide="" tone={connected ? "quiet" : "primary"} disabled={pending}
-              aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })} onClick={act} />}
+          {signing ? <Button size="row" className="min-w-[124px]" onClick={() => signInAbort.current?.abort()}>{t("mcp.auth.cancel")}</Button>
+            : <Button look={connected ? "quiet" : "primary"} size="row" className="min-w-[124px]" busy={working} disabled={pending}
+              aria-label={t(connected ? "hostedMcp.disconnect" : "hostedMcp.connect", { service: app.label })} onClick={act}>{t(servers === null && !loading ? "connectApps.retry" : connected ? "connectors.disconnect" : "connectors.action.connect")}</Button>}
         </ActionRow>
         {failed && <Note tone="danger">{typeof failed === "string" ? failed : t(failed.key, failed.params)}</Note>}
         {server && renderSignIn(server)}
@@ -486,25 +489,18 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
 
   const visibleServers = servers?.filter((server) => !hideHosted || !isRemoteMcpListing(server) || !hostedMcpApp(server));
 
-  const iconCls = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-45";
   return (
     <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
       <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}
         action={servers && listFailed && <LabelAction onClick={() => void ask()}>{t("common.notRefreshed")}</LabelAction>}>
         <ItemRow title={t("settings.hint.mcp")}>
           <div className="flex shrink-0 items-center gap-2">
-            <button type="button" onClick={() => void ask()} disabled={busy !== null || loading} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
-              <RefreshCw size={13} aria-hidden="true" />
-            </button>
-            <button type="button" className="ui-button"
-              disabled={busy !== null || noNew}
-              onClick={() => openEditor("new")}>
-              {t("apps.mcp.add")}
-            </button>
+            <IconButton size="row" busy={loading} disabled={busy !== null} label={t("mcp.refreshAria")} onClick={() => void ask()}><RefreshCw size={14} /></IconButton>
+            <Button size="row" disabled={busy !== null || noNew} onClick={() => openEditor("new")}>{t("apps.mcp.add")}</Button>
           </div>
         </ItemRow>
         {servers === null && (listFailed
-          ? <ItemRow title={friendlyError(whyFailed, t("botPanel.sheet.serversError"))}><button type="button" className={pillCls} onClick={() => void ask()}>{t("common.tryAgain")}</button></ItemRow>
+          ? <ItemRow title={friendlyError(whyFailed, t("botPanel.sheet.serversError"))}><Button size="row" onClick={() => void ask()}>{t("common.tryAgain")}</Button></ItemRow>
           : <div aria-busy="true" className="invisible"><ItemRow title={NOTHING_YET} hint={NOTHING_YET} /></div>)}
         {visibleServers?.length === 0 && !own.length && <NoteRow>{t("mcp.empty.title")}</NoteRow>}
         {visibleServers?.map((server) => {
@@ -542,23 +538,20 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
                   hint={<>{said || <span className="block truncate">{where}</span>}{saved.map((line) => <span key={line} className="block truncate" title={line}>{line}</span>)}</>} />
                 <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap max-sm:justify-end">
                   {fix && (
-                    <button type="button" disabled={locked} className="ui-button"
-                      onClick={() => fix === "mcp.check.fixKeys" ? openEditor(server.name, true) : void connect(server.name)}>{t(fix)}</button>
+                    <Button size="row" disabled={locked} onClick={() => fix === "mcp.check.fixKeys" ? openEditor(server.name, true) : void connect(server.name)}>{t(fix)}</Button>
                   )}
                   {signingIn === server.name ? (
-                    <button type="button" onClick={() => signInAbort.current?.abort()} className="ui-button"><SteadyLabel words={signWords}>{t("mcp.auth.cancel")}</SteadyLabel></button>
+                    <Button size="row" onClick={() => signInAbort.current?.abort()}><SteadyLabel words={signWords}>{t("mcp.auth.cancel")}</SteadyLabel></Button>
                   ) : canSignIn ? (
-                    <button type="button" disabled={locked} onClick={() => void signIn(server)} className="ui-button"><SteadyLabel words={signWords}>{signInWord}</SteadyLabel></button>
+                    <Button size="row" disabled={locked} onClick={() => void signIn(server)}><SteadyLabel words={signWords}>{signInWord}</SteadyLabel></Button>
                   ) : auth === "signed-in" ? (
-                    <button type="button" disabled={locked} onClick={() => void signOut(server)} className="ui-button"><SteadyLabel words={signWords}>{signOutWord}</SteadyLabel></button>
+                    <Button size="row" busy={busy === `signout:${server.name}`} disabled={locked} onClick={() => void signOut(server)}><SteadyLabel words={signWords}>{signOutWord}</SteadyLabel></Button>
                   ) : null}
-                  <button type="button" disabled={locked && !underTest} onClick={() => underTest ? cancelTest(server.name) : void test(server)} className="ui-button">
+                  <Button size="row" disabled={locked && !underTest} onClick={() => underTest ? cancelTest(server.name) : void test(server)}>
                     <SteadyLabel words={testWords}>{t(underTest ? "common.cancel" : "mcp.test")}</SteadyLabel>
-                  </button>
-                  <button type="button" disabled={locked} onClick={() => openEditor(server.name)} className="ui-button" aria-label={t("mcp.editAria", { name: server.name })}>{t("settings.w6.mcp.edit")}</button>
-                  <button type="button" disabled={locked} onClick={() => void remove(server)} className={iconCls} aria-label={t("mcp.removeAria", { name: server.name })} title={t("mcp.removeAria", { name: server.name })}>
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
+                  </Button>
+                  <Button size="row" disabled={locked} onClick={() => openEditor(server.name)} aria-label={t("mcp.editAria", { name: server.name })}>{t("settings.w6.mcp.edit")}</Button>
+                  <IconButton size="row" busy={busy === `delete:${server.name}`} disabled={locked} label={t("mcp.removeAria", { name: server.name })} onClick={() => void remove(server)}><Trash2 size={14} /></IconButton>
                   <Switch
                     checked={server.enabled}
                     disabled={locked}
@@ -585,7 +578,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
       </RowsCard>
       {(editing === "new" || editingServer) && (
         <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} botChoices={(store.bots ?? []).filter((bot) => !bot.hidden)}
-          busy={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
+          saving={busy === "save"} locked={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
       )}
     </section>
   );

@@ -14,11 +14,14 @@ const NO_SERVER = { info: { url: "http://127.0.0.1:9" } };
 const NAMED_ROLES = new Set(["button", "switch", "checkbox", "radio", "radiogroup", "tab", "tablist", "textbox", "slider", "progressbar", "meter"]);
 const FORCED: Record<string, string[]> = { hover: ["hover"], active: ["hover", "active"], focus: ["focus", "focus-visible"] };
 const VIEWS = [
-  { name: "wide-light", skin: "grok", width: 1440, touch: false, contrast: false },
-  { name: "wide-dark", skin: "grok-dark", width: 1440, touch: false, contrast: false },
-  { name: "wide-contrast", skin: "grok", width: 1440, touch: false, contrast: true },
-  { name: "phone-light", skin: "grok", width: 390, touch: true, contrast: false },
-  { name: "phone-dark", skin: "grok-dark", width: 390, touch: true, contrast: false },
+  { name: "wide-light", skin: "grok", width: 1440, height: 1000, touch: false, contrast: false },
+  { name: "wide-dark", skin: "grok-dark", width: 1440, height: 1000, touch: false, contrast: false },
+  { name: "wide-contrast", skin: "grok", width: 1440, height: 1000, touch: false, contrast: true },
+  { name: "phone-light", skin: "grok", width: 390, height: 1000, touch: true, contrast: false },
+  { name: "phone-dark", skin: "grok-dark", width: 390, height: 1000, touch: true, contrast: false },
+  { name: "phone-sideways", skin: "grok", width: 844, height: 390, touch: true, contrast: false },
+  { name: "tablet", skin: "grok", width: 1024, height: 1000, touch: true, contrast: false },
+  { name: "narrow-window", skin: "grok", width: 390, height: 1000, touch: false, contrast: false },
 ];
 
 const PLACES = `[...document.querySelectorAll("[data-sheet] :is(button, input:not([aria-hidden]), textarea, h2, [data-line])")].map((el) => {
@@ -43,7 +46,7 @@ const CUT_OFF = `[...document.querySelectorAll("[data-sheet], [data-sheet] *")].
   return !el.closest("[aria-hidden]") && el.clientWidth > 1 && (el.matches("[data-sheet]") || /hidden|clip/.test(style.overflowX)) && el.scrollWidth > el.clientWidth + 1;
 }).map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.tagName)`;
 const HARD_TO_TOUCH = `[...document.querySelectorAll("[data-sheet] :is(button, [data-stop-slider])")].filter((el) => {
-  const reach = (side) => Math.max(el.getBoundingClientRect()[side], parseFloat(getComputedStyle(el, "::before")[side]) || 0);
+  const reach = (side) => Math.max((el.closest("label") ?? el).getBoundingClientRect()[side], parseFloat(getComputedStyle(el, "::before")[side]) || 0);
   return reach("height") < 43.5;
 }).map((el) => el.getAttribute("aria-label") ?? el.textContent ?? el.dataset.stopSlider)`;
 const UNMARKED_FOCUS = `[...document.querySelectorAll("[data-forced=focus] button")].filter((el) => getComputedStyle(el).outlineStyle === "none").map((el) => el.getAttribute("aria-label") ?? el.textContent)`;
@@ -52,6 +55,8 @@ const FAINTER_THAN_HOVER = `[...document.querySelectorAll("[data-line]")].filter
   return hovered && focused && getComputedStyle(hovered).color !== getComputedStyle(focused).color;
 }).map((line) => line.dataset.line)`;
 const SMALL_FIELDS = `[...document.querySelectorAll("[data-sheet] :is(input:not([aria-hidden], [type=range]), textarea)")].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length`;
+const PHONE_WIDTH = 640;
+const WORD_SIZES = `["In a row", "Show all", "Auto"].map((words) => words + " " + getComputedStyle([...document.querySelectorAll("[data-sheet] button")].find((el) => el.textContent === words)).fontSize)`;
 const OPENED = [
   { name: "menu", press: "Bot menu", shows: "[role=menu]" },
   { name: "dense-menu", press: "Sorting, dense", shows: "[role=menu]" },
@@ -85,6 +90,47 @@ async function forceStates(tab: GalleryTab) {
   }
 }
 
+const TAPPED = ["A list of boxes", "Above each other"].map((line) => `[data-line="${line}"] :is(label, [data-table-card] ~ div button)`).join();
+const SAY_WHAT_IS_PRESSED = `document.addEventListener("click", (event) => {
+  const control = event.target.closest("button");
+  if (!control || !window.__pressed) return;
+  event.preventDefault();
+  event.stopPropagation();
+  window.__pressed(control);
+}, true)`;
+const edgesOf = (at: number) => `(() => {
+  const place = document.querySelectorAll(${JSON.stringify(TAPPED)})[${at}];
+  place.scrollIntoView({ block: "center", behavior: "instant" });
+  const { left, right, top, bottom } = place.getBoundingClientRect(), x = (left + right) / 2, y = (top + bottom) / 2;
+  return [["left", left + 2, y], ["right", right - 2, y], ["top", x, top + 2], ["bottom", x, bottom - 2]];
+})()`;
+const pressedInstead = (at: number) => `(() => {
+  const place = document.querySelectorAll(${JSON.stringify(TAPPED)})[${at}], wanted = place.control ?? place;
+  const nameOf = (control) => control.getAttribute("aria-label") ?? control.closest("label")?.textContent ?? control.textContent;
+  window.__answer = Promise.race([new Promise((done) => { window.__pressed = done; }), new Promise((done) => setTimeout(done, 1000))])
+    .then((pressed) => { window.__pressed = null; return pressed === wanted ? null : nameOf(wanted) + ": " + (pressed ? nameOf(pressed) : "nothing"); });
+})()`;
+
+async function wrongTaps(tab: GalleryTab): Promise<string[]> {
+  await tab.request("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await tab.evaluate(SAY_WHAT_IS_PRESSED);
+  const wrong: string[] = [];
+  const places = await tab.evaluate(`document.querySelectorAll(${JSON.stringify(TAPPED)}).length`);
+  expect(places, "places to tap").toBe(7);
+  for (let at = 0; at < places; at++) {
+    for (const [side, x, y] of await tab.evaluate(edgesOf(at)) as [string, number, number][]) {
+      await tab.evaluate(pressedInstead(at));
+      await tab.request("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await tab.request("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const instead = await tab.evaluate("window.__answer");
+      if (instead) wrong.push(`${side} of ${instead}`);
+    }
+  }
+  await tab.evaluate("document.activeElement?.blur()");
+  await tab.request("Emulation.setTouchEmulationEnabled", { enabled: false });
+  return wrong;
+}
+
 async function nameless(tab: GalleryTab): Promise<string[]> {
   const { nodes } = await tab.request("Accessibility.getFullAXTree");
   return nodes.filter((node: { ignored: boolean; role?: { value: string }; name?: { value: string } }) => !node.ignored && NAMED_ROLES.has(node.role?.value ?? "") && !node.name?.value)
@@ -113,10 +159,10 @@ async function nameless(tab: GalleryTab): Promise<string[]> {
     if (folder) rmSync(folder, { recursive: true, force: true });
   });
 
-  it.each(VIEWS)("holds together at $name", async ({ name, skin, width, touch, contrast }) => {
+  it.each(VIEWS)("holds together at $name", async ({ name, skin, width, height: windowHeight, touch, contrast }) => {
     const tab = touch ? finger : mouse;
     await tab.request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }, { name: "forced-colors", value: contrast ? "active" : "none" }] });
-    await tab.request("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await tab.request("Emulation.setDeviceMetricsOverride", { width, height: windowHeight, deviceScaleFactor: 1, mobile: false });
     await tab.request("Page.navigate", { url: `${preview.previewUrl}?skin=${skin}` });
     await expect.poll(() => tab.evaluate(`Boolean(window.__showAllBusy) && document.querySelectorAll("[data-segmented-pill][data-visible]").length > 2`), { timeout: 60_000 }).toBe(true);
     await tab.evaluate("document.fonts.ready.then(() => true)");
@@ -125,9 +171,12 @@ async function nameless(tab: GalleryTab): Promise<string[]> {
     expect(await tab.evaluate(CUT_OFF), "text that is cut off").toEqual([]);
     expect(await tab.evaluate(OFF_LINE), "controls that miss their line").toEqual([]);
     expect(await nameless(tab), "controls without a name").toEqual([]);
+    const wordSize = width < PHONE_WIDTH ? "15px" : "13px";
+    expect(await tab.evaluate(WORD_SIZES), "words as large as those of the rows beside them").toEqual([`In a row ${wordSize}`, `Show all ${wordSize}`, `Auto ${wordSize}`]);
     if (touch) {
       expect(await tab.evaluate(HARD_TO_TOUCH), "controls under 44 px for a finger").toEqual([]);
       expect(await tab.evaluate(WRONG_TOUCHES("[data-sheet]")), "a tap inside one control that lands on its neighbour").toEqual([]);
+      expect(await wrongTaps(tab), "a tap 2 px inside the edge of one control that presses its neighbour").toEqual([]);
       expect(await tab.evaluate(SMALL_FIELDS), "fields a phone would zoom into").toBe(0);
     }
 
@@ -144,14 +193,14 @@ async function nameless(tab: GalleryTab): Promise<string[]> {
         const { data } = await tab.request("Page.captureScreenshot", { format: "png", clip: { x: 0, y, width, height: Math.min(LONGEST_PICTURE, height - y), scale: 1 } });
         writeFileSync(join(PICTURES, `${name}-${y / LONGEST_PICTURE + 1}.png`), Buffer.from(data, "base64"));
       }
-      await tab.request("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+      await tab.request("Emulation.setDeviceMetricsOverride", { width, height: windowHeight, deviceScaleFactor: 1, mobile: false });
     }
     await tab.evaluate("window.__showAllBusy(true)");
     expect(await tab.evaluate(PLACES), "a busy button moved something").toEqual(atRest);
     await tab.evaluate("window.__showAllBusy(false)");
 
     if (contrast) return;
-    await tab.request("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 2, mobile: false });
+    await tab.request("Emulation.setDeviceMetricsOverride", { width, height: Math.min(800, windowHeight), deviceScaleFactor: 2, mobile: false });
     for (const { name: opened, press, shows } of OPENED) {
       const places = await tab.evaluate(PLACES);
       await tab.evaluate(`${buttonNamed(press)}.scrollIntoView({ block: "center" })`);

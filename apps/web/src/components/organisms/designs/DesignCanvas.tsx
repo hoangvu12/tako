@@ -5,6 +5,9 @@ import { COMPOSER_FIELD, escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/c
 import { t } from "@/lib/i18n";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { keptWhileTabIsOpen } from "@/state/tab-memory";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { useCaptionChrome } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -28,7 +31,6 @@ type DesignTab = TabOf<"design">;
 
 const NARROWEST_NAME = 40;
 const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
-const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9 disabled:pointer-events-none disabled:opacity-40";
 
 export function DesignCanvas({ tab, bot }: { tab: DesignTab; bot: Bot | undefined }) {
   const { state, dispatch } = useStore();
@@ -149,19 +151,18 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
         {view && design && [...boxes].map(([id, box]) => {
           const screen = design.nodes[id]?.name, width = box.w * view.zoom;
           return screen && (
-            <button
+            <Pressable
               key={id}
-              type="button"
               data-canvas-screen={id}
               onClick={() => canvas.goTo(box)}
               onDoubleClick={(event) => event.stopPropagation()}
               aria-label={t("design.canvas.goTo", { name: screen })}
               title={screen}
               style={{ left: (box.x - view.x) * view.zoom, top: (box.y - view.y) * view.zoom, maxWidth: width }}
-              className={cn("absolute -translate-y-full cursor-pointer truncate rounded pb-1.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ENDS_SOFTLY, width < NARROWEST_NAME && "pointer-events-none opacity-0 focus-visible:opacity-100")}
+              className={cn("absolute -translate-y-full truncate rounded-square pb-1.5 text-label text-ink-secondary ready:hover:text-ink keyboard:text-ink", ENDS_SOFTLY, width < NARROWEST_NAME && "pointer-events-none opacity-0 keyboard:opacity-100")}
             >
               {screen}
-            </button>
+            </Pressable>
           );
         })}
         {view && renderer && <WorkerCursors live={played} now={now} view={view} renderer={renderer} withNames />}
@@ -172,9 +173,9 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
       {isEmpty && <Says title={t("design.canvas.empty")} />}
       {!failed && !isEmpty && (design || !problem) && (
         <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, ENDS_SOFTLY, isGone && "pointer-events-none opacity-0")}>
-          <button type="button" disabled={!canMove} onClick={canvas.zoomOut} aria-label={t("design.canvas.zoomOut")} title={t("design.canvas.zoomOut")} className={ZOOM_BUTTON}><Icon name="minus" size={14} /></button>
-          <button type="button" data-canvas-fit disabled={!canMove} onClick={fitAll} aria-label={percent === null ? t("design.canvas.fitAllShort") : t("design.canvas.fitAll", { percent })} title={t("design.canvas.fitAllShort")} className={cn(ZOOM_BUTTON, "min-w-[46px] tabular-nums")}>{percent !== null && `${percent}%`}</button>
-          <button type="button" disabled={!canMove} onClick={canvas.zoomIn} aria-label={t("design.canvas.zoomIn")} title={t("design.canvas.zoomIn")} className={ZOOM_BUTTON}><Icon name="plus" size={14} /></button>
+          <IconButton size="row" disabled={!canMove} onClick={canvas.zoomOut} label={t("design.canvas.zoomOut")}><Icon name="minus" size={14} /></IconButton>
+          <Button look="quiet" size="row" data-canvas-fit disabled={!canMove} onClick={fitAll} aria-label={percent === null ? t("design.canvas.fitAllShort") : t("design.canvas.fitAll", { percent })} title={t("design.canvas.fitAllShort")} className="min-w-16"><span className="tabular-nums">{percent !== null && `${percent}%`}</span></Button>
+          <IconButton size="row" disabled={!canMove} onClick={canvas.zoomIn} label={t("design.canvas.zoomIn")}><Icon name="plus" size={14} /></IconButton>
         </div>
       )}
     </>
@@ -191,7 +192,7 @@ function Says({ title, children, onRetry }: { title: string; children?: ReactNod
     <div role="status" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center">
       <p className="m-0 text-[15px] font-medium leading-5 text-ink">{title}</p>
       {children && <div className="text-[13px] leading-[18px] text-ink-secondary">{children}</div>}
-      {onRetry && <button type="button" onClick={onRetry} className="ui-button pointer-events-auto mt-1">{t("common.tryAgain")}</button>}
+      {onRetry && <div className="pointer-events-auto mt-1"><Button onClick={onRetry}>{t("common.tryAgain")}</Button></div>}
     </div>
   );
 }

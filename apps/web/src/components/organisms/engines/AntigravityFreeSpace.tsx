@@ -1,13 +1,10 @@
-// On Windows, Antigravity's runtime unpacks a large set of files on every start and leaves them behind when stopped by
-// force.
 import { useState } from "react";
-import { Loader2 } from "@/icons";
 import type { InstanceInfo } from "@/state/store";
 import { useLeftoverFiles } from "@/state/server-data/ai-apps";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { Button } from "@/components/atoms/Button";
 import { Card, ItemRow, NoteRow } from "@/components/molecules/ListRows";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 
 type Phase =
   | { kind: "idle" }
@@ -17,9 +14,10 @@ type Phase =
   | { kind: "deleting" }
   | { kind: "done"; freedBytes: number; remaining: number };
 
-/** Sizes the way Windows Explorer shows them (1 GB = 1024 MB). */
+const BYTES_IN_A_WINDOWS_MB = 1024 ** 2;
+
 export function formatDiskSize(bytes: number): string {
-  const mb = bytes / 1024 ** 2;
+  const mb = bytes / BYTES_IN_A_WINDOWS_MB;
   if (mb < 1) return t("engines.freeSpace.underOneMb");
   if (mb < 1024) return `${Math.round(mb)} MB`;
   return `${(mb / 1024).toFixed(1)} GB`;
@@ -72,15 +70,13 @@ export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
         hint={<>{t("engines.freeSpace.intro")}{status && <span role="status" className="block">{status}</span>}</>}>
         {phase.kind === "found" ? (
           <div className="flex shrink-0 items-center gap-2">
-            <button type="button" className="ui-button" onClick={() => setPhase({ kind: "idle" })}>{t("common.cancel")}</button>
-            <button type="button" className="ui-button" onClick={() => void remove()}>{t("engines.freeSpace.delete")}</button>
+            <Button size="row" onClick={() => setPhase({ kind: "idle" })}>{t("common.cancel")}</Button>
+            <Button size="row" onClick={() => void remove()}>{t("engines.freeSpace.delete")}</Button>
           </div>
         ) : (
-          <button type="button" className="ui-button" onClick={() => void scan()} disabled={busy}>
-            <SteadyLabel words={[t("engines.freeSpace.action")]}>
-              {busy ? <Loader2 size={12} aria-label={t("engines.freeSpace.action")} className="animate-spin" /> : t("engines.freeSpace.action")}
-            </SteadyLabel>
-          </button>
+          <Button size="row" busy={busy} onClick={() => void scan()}>
+            {t("engines.freeSpace.action")}
+          </Button>
         )}
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}

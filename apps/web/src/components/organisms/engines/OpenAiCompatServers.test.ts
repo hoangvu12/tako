@@ -1,6 +1,7 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { Button } from "@/components/atoms/Button";
 import * as store from "@/state/store";
 import { BuiltInReplyWait, modelIds, OtherOpenAiCompatServers, LmStudioServer, lmStudioBaseUrl } from "./OpenAiCompatServers";
 
@@ -81,9 +82,9 @@ describe("adding another OpenAI-compatible server", () => {
   }
   async function add() {
     for (const [label, value] of [["Display name", "Ada's lab box"], ["Base URL", "https://ada.example.com/v1"], ["API key", KEY]] as const) {
-      form().find((node) => node.props["aria-label"] === label)!.props.onChange!({ target: { value } });
+      form().find((node) => node.props["aria-label"] === label)!.props.onValueChange!(value);
     }
-    form().find((node) => node.type === "button" && node.props.children && JSON.stringify(node.props.children).includes("Add server"))!.props.onClick!();
+    form().find((node) => node.type === Button && node.props.children && JSON.stringify(node.props.children).includes("Add server"))!.props.onClick!();
     await flush();
   }
 
@@ -109,11 +110,11 @@ describe("adding another OpenAI-compatible server", () => {
     fixture.values = [];
     fixture.api.mockReset();
     fixture.api.mockResolvedValueOnce(works).mockResolvedValueOnce({ instances: [] });
-    const button = (text: string) => form().find((node) => node.type === "button" && JSON.stringify(node.props.children ?? "").includes(text))!;
+    const button = (text: string) => form().find((node) => node.type === Button && JSON.stringify(node.props.children ?? "").includes(text))!;
     expect(JSON.stringify(form().map((node) => node.props.children ?? ""))).not.toContain("aistudio.google.com");
     button("Fill in Google Gemini").props.onClick!();
     expect(JSON.stringify(form().map((node) => node.props.children ?? ""))).toContain("aistudio.google.com/apikey");
-    form().find((node) => node.props["aria-label"] === "API key")!.props.onChange!({ target: { value: "gemini-fixture" } });
+    form().find((node) => node.props["aria-label"] === "API key")!.props.onValueChange!("gemini-fixture");
     button("Add server").props.onClick!();
     await flush();
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/instances/openai-compat"]);
@@ -201,7 +202,7 @@ describe("LM Studio and Bionic setup", () => {
     fixture.api.mockReset();
     fixture.api.mockResolvedValueOnce({ instances: [] });
     withStore({ instances: [] });
-    counted(() => nodes(LmStudioServer())).find((node) => node.type === "button")!.props.onClick!();
+    counted(() => nodes(LmStudioServer())).find((node) => node.type === Button)!.props.onClick!();
     await flush();
     expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/instances/openai-compat", {
       method: "POST",
@@ -215,8 +216,8 @@ describe("LM Studio and Bionic setup", () => {
     fixture.api.mockResolvedValueOnce({ instances: [] });
     withStore({ instances: [] });
     const fields = () => counted(() => nodes(LmStudioServer()));
-    fields().find((node) => node.props["aria-label"] === "API token (optional)")!.props.onChange!({ target: { value: "studio-token" } });
-    fields().find((node) => node.type === "button")!.props.onClick!();
+    fields().find((node) => node.props["aria-label"] === "API token (optional)")!.props.onValueChange!("studio-token");
+    fields().find((node) => node.type === Button)!.props.onClick!();
     await flush();
     const body = JSON.parse(String(fixture.api.mock.calls[0][1].body)) as { key: string };
     expect(body.key).toBe("studio-token");

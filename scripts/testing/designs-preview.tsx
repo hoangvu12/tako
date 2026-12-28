@@ -1,7 +1,9 @@
 import type { Frame, Mark } from "./designs-app";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
+import { Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { watchFocusNav } from "../../apps/web/src/lib/focus-nav";
 import { LIVE_EVENTS_PATH } from "../../apps/web/src/lib/live-events";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/font-faces.css";
@@ -11,6 +13,7 @@ import "../../apps/web/src/styles/motion.css";
 
 const params = new URLSearchParams(location.search);
 setEmailGateDone("skipped");
+watchFocusNav();
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
 pretendGraphicsAre(params.has("graphics") ? "fast" : "slow");
 if (params.has("phone")) document.documentElement.dataset.mobileApp = "ios";
@@ -71,4 +74,4 @@ Object.assign(window, {
   __frame: (frame: object) => live!.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(frame) })),
   __recordFrames: recordFrames,
 });
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<App><Toasts /></App>);

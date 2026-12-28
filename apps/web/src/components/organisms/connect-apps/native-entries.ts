@@ -10,7 +10,6 @@ import { grokCategories, type AppEntry } from "./catalog";
 import { listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
-/** Any MCP server by its URL, kept with the MCP servers Settings has. */
 export const CUSTOM_MCP = "custom-mcp";
 export const GMAIL = "gmail";
 export const EMAIL = "email";

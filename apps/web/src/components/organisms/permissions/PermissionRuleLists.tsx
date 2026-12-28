@@ -6,12 +6,15 @@ import { t } from "@/lib/i18n";
 import { ruleToEdit } from "@/lib/permission-card";
 import { api, useStore } from "@/state/store";
 import { listIsFull, RULE_MAX_CHARS, rulesOf, type PermissionRules, type RuleList } from "../../../../../../packages/shared/permission-rules";
+import { TextField } from "@/components/atoms/TextField";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { rowCls } from "@/components/molecules/ListRows";
 import { SettingsGroup } from "@/components/molecules/SettingsPrimitives";
-import { RowIconButton } from "@/components/molecules/GrokDialog";
 
-const textCls = "text-[13px] leading-[18px] tracking-[0.015em]";
+const textCls = "text-label tracking-[0.015em]";
+const REVEALED = "opacity-0 transition-opacity duration-[120ms] group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100";
 
 export interface RuleEditing {
   rules: PermissionRules;
@@ -55,21 +58,22 @@ function RuleMark({ className, children }: { className: string; children: ReactN
 
 function RuleField({ start, saving, onSave, onCancel }: { start: string; saving: boolean; onSave: (rule: string) => void; onCancel: () => void }) {
   const [text, setText] = useState(start);
-  const ready = text.trim().length > 0 && !saving;
+  const ready = text.trim().length > 0;
   return (
-    <form data-permission-rule-field="" className={cn(rowCls, "gap-1")} onSubmit={(event) => { event.preventDefault(); if (ready) onSave(text); }}>
-      <input
+    <form data-permission-rule-field="" className={cn(rowCls, "gap-1")} onSubmit={(event) => { event.preventDefault(); if (ready && !saving) onSave(text); }}>
+      <TextField
         autoFocus
+        size="row"
         value={text}
         maxLength={RULE_MAX_CHARS}
         aria-label={t("permRules.placeholder")}
         placeholder={t("permRules.placeholder")}
-        onChange={(event) => setText(event.target.value)}
+        onValueChange={setText}
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onCancel(); } }}
-        className={cn(textCls, "me-2 h-[30px] min-w-0 flex-1 rounded-[8px] border-[0.5px] border-ink/40 bg-transparent px-2.5 text-ink outline-none placeholder:text-ink-secondary focus-visible:border-ink/70")}
+        className="me-2 min-w-0 flex-1"
       />
-      <RowIconButton icon="check" label={t("permRules.save")} disabled={!ready} onClick={() => onSave(text)} />
-      <RowIconButton endsRow icon="close" label={t("approval.action.cancel")} onClick={onCancel} />
+      <IconButton type="submit" square size="row" label={t("permRules.save")} busy={saving} disabled={!ready}><Icon name="check" size={14} /></IconButton>
+      <IconButton square size="row" className="-me-[7px]" label={t("approval.action.cancel")} onClick={onCancel}><Icon name="close" size={14} /></IconButton>
     </form>
   );
 }
@@ -82,7 +86,7 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
   const full = listIsFull(rules);
   const close = () => setOpen(null);
   return (
-    <section data-permission-rules={list} aria-label={title} className="flex flex-col rounded-[12px] border-[0.5px] border-transparent bg-composer p-1 [--row-min:40px]">
+    <section data-permission-rules={list} aria-label={title} className="flex flex-col rounded-menu border-[0.5px] border-transparent bg-composer p-1 [--row-min:40px]">
       <div className={cn(rowCls, "gap-2")}>
         {mark}
         <h4 data-row-title="" className={cn(textCls, "font-normal text-ink")}>{title}</h4>
@@ -92,16 +96,18 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
         : (
           <div key={rule} data-permission-rule="" className={cn(rowCls, "group/row gap-1")}>
             <p className={cn(textCls, "min-w-0 flex-1 wrap-break-word text-ink-secondary")}>{rule}</p>
-            <RowIconButton reveal icon="pencil" label={t("permCard.editRule")} onClick={() => setOpen({ rule })} />
-            <RowIconButton reveal endsRow icon="trash" label={t("permRules.remove")} disabled={editing.saving} onClick={() => void editing.remove(list, rule)} />
+            <span className={cn(REVEALED, "-me-[7px] flex shrink-0 gap-1")}>
+              <IconButton square size="row" label={t("permCard.editRule")} onClick={() => setOpen({ rule })}><Icon name="pencil" size={14} /></IconButton>
+              <IconButton square size="row" label={t("permRules.remove")} disabled={editing.saving} onClick={() => void editing.remove(list, rule)}><Icon name="trash" size={14} /></IconButton>
+            </span>
           </div>
         ))}
       {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}
-      <button type="button" disabled={full} title={full ? t("permRules.full") : undefined} onClick={() => setOpen({ adding: true })} data-permission-add-rule=""
-        className={cn(rowCls, textCls, "gap-2 text-start text-ink-secondary outline-none enabled:cursor-pointer enabled:hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-50")}>
+      <Pressable look="row" disabled={full} title={full ? t("permRules.full") : undefined} onClick={() => setOpen({ adding: true })} data-permission-add-rule=""
+        className={cn(rowCls, textCls, "gap-2 text-ink-secondary")}>
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center"><Icon name="plus" size={12} /></span>
         {t("permissionMode.rules.add")}
-      </button>
+      </Pressable>
       {full && <p role="note" className={cn(rowCls, textCls, "text-ink-secondary")}>{t("permRules.full")}</p>}
     </section>
   );

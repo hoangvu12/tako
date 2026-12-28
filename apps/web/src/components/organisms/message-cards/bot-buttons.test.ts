@@ -1,4 +1,3 @@
-// Grok's cards answer in ink whoever asks: a bot's colour stays in its face and an answered letter, never a card's
 // primary. Deny, Cancel and the quiet actions stay neutral.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -34,7 +33,7 @@ function button(html: string, label: string): string {
 const classes = (tag: string) => (/class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ");
 
 function expectInk(tag: string) {
-  expect(classes(tag)).toContain("ui-button-primary");
+  expect(classes(tag)).toContain("bg-primary");
   expect(classes(tag)).not.toContain(BOT_BUTTON);
   expect(tag).not.toContain("--bot-button");
 }
@@ -68,9 +67,8 @@ describe("a bot's cards answer in grok's ink", () => {
     expectInk(button(html, t("approval.action.allowOnce")));
     const deny = button(html, t("approval.action.deny"));
     expectPlain(deny);
-    expect(classes(deny)).toEqual(expect.arrayContaining(["text-ink-secondary", "enabled:hover:bg-ink/[0.06]"]));
-    expect(classes(deny).some((name) => name.includes("danger"))).toBe(false);
-    expect(classes(button(approval(), t("approval.action.allowOnce")))).toContain("ui-button-primary");
+    expect(classes(deny)).toContain("text-ink-secondary");
+    expectInk(button(approval(), t("approval.action.allowOnce")));
   });
 
   it("sends a question's answers in ink, whatever colour the bot is", () => {
@@ -102,7 +100,6 @@ describe("a bot's cards answer in grok's ink", () => {
       connector: { slug: "github", label: "GitHub", description: "", status: "required", resumeKey: "resume-1" },
     };
     const action = button(renderToStaticMarkup(createElement(ConnectorCard, { botId: "scout", threadId: "t", message: connector })), t("connectors.card.connect"));
-    expectPlain(action);
-    expect(classes(action)).toContain("bg-ink");
+    expectInk(action);
   });
 });

@@ -6,10 +6,12 @@ import type { Shown } from "@/state/server-data/use-read";
 import { useStore, type Bot } from "@/state/store";
 import type { LibraryView } from "../../../../../../packages/shared/memory-library";
 import { ChevronRight } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
 import { LabelAction, MemoryReadError, rowCls } from "@/components/molecules/rows";
 import { Heading } from "@/components/molecules/Heading";
-import { pillCls, primaryPillCls, Surface } from "@/components/molecules/RoutineRows";
+import { Surface } from "@/components/molecules/RoutineRows";
 import { ageOf } from "./age";
 import { useReviewAnswer } from "./use-review-answer";
 
@@ -30,7 +32,7 @@ function Learning({ id, text, about, children }: { id: string; text: string; abo
 
 export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<LibraryView> }) {
   const { dispatch } = useStore();
-  const { busy, error, approve, reject } = useReviewAnswer(bot.id);
+  const { answering, error, approve, reject } = useReviewAnswer(bot.id);
   const { value, failed, askAgain } = memory;
   const review = value?.review ?? [], approved = value?.approved ?? [];
   return (
@@ -50,8 +52,8 @@ export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<L
           {review.map((fact) => (
             <Learning key={fact.id} id={fact.id} text={fact.text} about={t("reviewLearnings.heldLine", { from: t(`reviewLearnings.from.${fact.from}`), age: ageOf(fact.learnedAt) })}>
               <div className="ms-auto flex shrink-0 gap-2">
-                <button type="button" disabled={busy} aria-label={t("reviewLearnings.rejectLine", { note: clipped(fact.text) })} onClick={() => reject(fact.id)} className={pillCls}>{t("reviewLearnings.reject")}</button>
-                <button type="button" disabled={busy} aria-label={t("reviewLearnings.approveLine", { note: clipped(fact.text) })} onClick={() => approve(fact.id)} className={primaryPillCls}>{t("reviewLearnings.approve")}</button>
+                <Button size="row" busy={answering?.id === fact.id && answering.as === "reject"} disabled={answering !== null} aria-label={t("reviewLearnings.rejectLine", { note: clipped(fact.text) })} onClick={() => reject(fact.id)}>{t("reviewLearnings.reject")}</Button>
+                <Button look="primary" size="row" busy={answering?.id === fact.id && answering.as === "approve"} disabled={answering !== null} aria-label={t("reviewLearnings.approveLine", { note: clipped(fact.text) })} onClick={() => approve(fact.id)}>{t("reviewLearnings.approve")}</Button>
               </div>
             </Learning>
           ))}
@@ -66,11 +68,10 @@ export function ReviewLearningsPage({ bot, memory }: { bot: Bot; memory: Shown<L
         </section>
       )}
       <Surface className="mt-6">
-        <button type="button" data-review-learnings-action="memory" onClick={() => openBotSettingsPage(dispatch, bot.id, "memory")}
-          className={cn(rowCls, "w-full cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+        <Pressable look="row" data-review-learnings-action="memory" onClick={() => openBotSettingsPage(dispatch, bot.id, "memory")} className={rowCls}>
           <span className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-ink">{t("botPanel.memoryRow")}</span>
           <ChevronRight size={14} aria-hidden="true" className="shrink-0 -translate-y-px text-ink-tertiary rtl:-scale-x-100" />
-        </button>
+        </Pressable>
       </Surface>
     </div>
   );

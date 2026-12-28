@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TILE_SURFACE } from "./Shell";
+import { Pressable } from "@/components/atoms/Pressable";
 
 export function Tile({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
   return (
@@ -15,5 +16,5 @@ export function Tile({ className, style, children }: { className?: string; style
 }
 
 export function TileOpener({ onOpen, className, children }: { onOpen: () => void; className?: string; children: ReactNode }) {
-  return <button type="button" data-tile-opener="" onClick={onOpen} className={cn("flex w-full min-w-0 cursor-pointer flex-col text-start outline-none", className)}>{children}</button>;
+  return <Pressable data-tile-opener="" onClick={onOpen} className={cn("flex w-full min-w-0 flex-col text-start", className)}>{children}</Pressable>;
 }

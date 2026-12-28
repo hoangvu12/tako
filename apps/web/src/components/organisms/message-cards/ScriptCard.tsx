@@ -6,6 +6,8 @@ import { scriptQuestion } from "@/lib/script-list";
 import { useStore, type Bot, type OptionCardData } from "@/state/store";
 import { botsOf, scriptListDone, scriptListNothingDone, scriptListToDo, type ScriptListItem, type ScriptWords } from "../../../../../../packages/shared/script-list";
 import { AskDetail, CardSettledRow } from "./AskCard";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { useHighlightedCode } from "@/components/organisms/chat/CodeBlock";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
@@ -14,8 +16,7 @@ const FACTS_SHOWN = 3;
 const CODE_LINES_SHOWN = 6;
 const ROWS_IN_FULL = 3;
 const FACES_SHOWN = 16;
-const ROW = "grid min-h-10 w-full items-center rounded-[10px] px-2 text-start text-[14px] leading-5 text-ink";
-const OPENS = "enabled:hover:bg-ink/[0.05] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus";
+const ROW = "grid min-h-10 w-full items-center rounded-field px-2 text-start text-body text-ink ready:hover:bg-ink/[0.05]";
 
 interface Row { key: string; name: string; aside?: string; middle?: string; bot?: { id: string; name: string }; facts?: string[]; detail?: string; state?: ScriptListItem["state"]; error?: string }
 
@@ -88,16 +89,16 @@ function ListRow({ row, open, onToggle, faces, columns }: { row: Row; open: bool
   const shown = every ? facts : facts?.slice(0, FACTS_SHOWN), left = (facts?.length ?? 0) - (shown?.length ?? 0);
   return (
     <li>
-      <button type="button" disabled={!opens} aria-expanded={opens ? open : undefined} onClick={onToggle} style={{ gridTemplateColumns: columns }} className={cn(ROW, OPENS, faces ? "gap-2.5" : "gap-3")}>
+      <Pressable disabled={!opens} aria-expanded={opens ? open : undefined} onClick={onToggle} className={cn(ROW, columns, faces ? "gap-2.5" : "gap-3")}>
         {faces && <span className="flex size-6 shrink-0">{row.bot && face(row.bot, 24)}</span>}
         <span dir="auto" className="min-w-0 truncate font-medium">{row.name}{row.aside && <span className="ms-2 text-[13px] font-normal leading-[18px] text-ink-tertiary">{row.aside}</span>}</span>
         <span dir="auto" className="min-w-0 truncate tabular-nums text-ink-secondary">{facts ? counted("server.scriptList.facts", facts.length) : row.middle}</span>
         {opens && <ChevronRight size={14} aria-hidden="true" className={cn("text-ink-tertiary", open ? "rotate-90" : "rtl:-scale-x-100")} />}
-      </button>
+      </Pressable>
       {open && (
         <div dir="auto" className={cn("break-words pb-2 pe-[30px] text-[13px] leading-[22px] text-ink-secondary", faces ? "ps-[42px]" : "ps-2")}>
           {shown?.map((fact, index) => <p key={index}>{fact}</p>)}
-          {left > 0 && <button type="button" onClick={() => setEvery(true)} className="text-ink-tertiary hover:text-ink-secondary">{t("scriptCard.more", { count: left })}</button>}
+          {left > 0 && <TextButton onClick={() => setEvery(true)} className="-ms-1.5">{t("scriptCard.more", { count: left })}</TextButton>}
           {detail && <p className="whitespace-pre-wrap">{detail}</p>}
         </div>
       )}
@@ -109,7 +110,9 @@ function WhatItDoes({ items }: { items: readonly ScriptListItem[] }) {
   const [openRow, setOpenRow] = useState<string>();
   const rows = rowsOf(items), faces = rows.some(({ bot }) => bot), many = rows.length > ROWS_IN_FULL;
   const wide = rows.some(({ middle }) => middle);
-  const columns = [...(faces ? ["24px"] : []), ...(wide ? ["minmax(0,300px)", "minmax(0,1fr)"] : ["minmax(0,1fr)", "auto"]), "14px"].join(" ");
+  const columns = faces
+    ? wide ? "grid-cols-[24px_minmax(0,300px)_minmax(0,1fr)_14px]" : "grid-cols-[24px_minmax(0,1fr)_auto_14px]"
+    : wide ? "grid-cols-[minmax(0,300px)_minmax(0,1fr)_14px]" : "grid-cols-[minmax(0,1fr)_auto_14px]";
   return (
     <ul tabIndex={many ? 0 : undefined} className={cn("mx-2 mt-2.5", many && "overflow-y-auto overscroll-contain pb-[30px] [mask-image:linear-gradient(to_bottom,black_calc(100%-30px),transparent)]", many && (openRow ? "h-[228px]" : "h-[140px]"))}>
       {rows.map((row) => <ListRow key={row.key} row={row} faces={faces} columns={columns} open={openRow === row.key} onToggle={() => setOpenRow(openRow === row.key ? undefined : row.key)} />)}
@@ -146,9 +149,9 @@ function ScriptCode({ code }: { code: string }) {
     <div dir="ltr" className="rounded-[12px] bg-(--card-code-fill) px-3.5 pb-1.5 pt-2.5">
       {markup ? <div className={text} dangerouslySetInnerHTML={markup} /> : <pre className={text}>{shown}</pre>}
       {left > 0 && (
-        <button type="button" onClick={() => setWhole(true)} className="flex h-7 items-center gap-1 text-[13px] leading-[18px] text-ink-tertiary hover:text-ink-secondary">
-          {counted("scriptCard.moreLines", left)}<ChevronDown size={14} aria-hidden="true" />
-        </button>
+        <TextButton onClick={() => setWhole(true)} className="-ms-1.5">
+          <span className="inline-flex items-center gap-1">{counted("scriptCard.moreLines", left)}<ChevronDown size={14} aria-hidden="true" /></span>
+        </TextButton>
       )}
     </div>
   );
@@ -159,12 +162,12 @@ function ViewScript({ script, inRecord = false }: { script: ScriptWords; inRecor
   return (
     <>
       <div className={inRecord ? "-mx-2 mt-1.5" : "mx-2 mt-2"}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(ROW, OPENS, inRecord ? "min-h-8 grid-cols-[14px_auto_1fr_14px] gap-2" : "grid-cols-[24px_auto_1fr_14px] gap-2.5")}>
+        <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className={cn(ROW, inRecord ? "min-h-8 grid-cols-[14px_auto_1fr_14px] gap-2" : "grid-cols-[24px_auto_1fr_14px] gap-2.5")}>
           <span className="flex justify-center text-ink-secondary"><Code size={inRecord ? 14 : 16} aria-hidden="true" /></span>
           <span className="font-medium">{t("scriptCard.view")}</span>
           <span className="tabular-nums text-ink-secondary">{counted("scriptCard.lines", script.code.split("\n").length)}</span>
           <ChevronRight size={14} aria-hidden="true" className={cn("text-ink-tertiary", open ? "rotate-90" : "rtl:-scale-x-100")} />
-        </button>
+        </Pressable>
       </div>
       {open && (
         <div className={inRecord ? "mt-1" : "mx-4"}>

@@ -18,7 +18,6 @@ export interface ConnectAppsState {
 export const HOME: AppListPage = { kind: "home" };
 export const MCP_SERVERS_ID = "mcp";
 
-/** The page for an old Plugins surface: "mcp" is the MCP servers page, anything else the home. */
 export function connectAppsPageFor(surface: "apps" | "mcp" | undefined): ConnectAppsPage {
   return surface === "mcp" ? { kind: "detail", id: MCP_SERVERS_ID } : HOME;
 }
@@ -32,7 +31,6 @@ function publish(next: ConnectAppsState) {
 
 const APP_LINK = /^tako:\/\/apps\/([a-z0-9][a-z0-9_.-]{0,79})\/?$/i;
 
-/** The app a tako://apps/<id> link (the account website's connect) names, lowercased; null for any other link. */
 export function connectAppLinkId(link: string): string | null {
   return APP_LINK.exec(link.trim())?.[1]?.toLowerCase() ?? null;
 }

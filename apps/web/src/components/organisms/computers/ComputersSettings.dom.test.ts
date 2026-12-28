@@ -45,7 +45,7 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
     const token = [...dialog().querySelectorAll("button")].find((button) => button.textContent === "Token")!;
     await act(async () => { token.click(); });
     expect(dialog().querySelector("textarea")).toBeNull();
-    const [name, address, secret] = [...dialog().querySelectorAll("input")] as HTMLInputElement[];
+    const [name, address, secret] = [...dialog().querySelectorAll<HTMLInputElement>('input:not([type="radio"])')];
     expect(secret!.type).toBe("password");
     expect(address!.placeholder).not.toContain("@");
 

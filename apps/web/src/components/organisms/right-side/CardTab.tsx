@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n";
 import { useMessage } from "@/state/server-data/quoted-messages";
 import { transcriptOwners } from "@/state/side-thread";
 import { useStore } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { ChatCardDetail } from "@/components/organisms/found-cards";
 import { useSendAsPerson } from "@/components/organisms/found-cards/use-send-as-person";
 import { Gone } from "@/components/molecules/Gone";
@@ -17,7 +18,7 @@ export function CardTab({ tab: { botId, threadId, messageId, itemId } }: { tab: 
     return (
       <div role="alert" className="m-auto flex flex-col items-center gap-3 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">
         <p>{t("cards.notLoaded")}</p>
-        <button type="button" onClick={readAgain} className="ui-button ui-button-pill">{t("common.tryAgain")}</button>
+        <Button onClick={readAgain}>{t("common.tryAgain")}</Button>
       </div>
     );
   }

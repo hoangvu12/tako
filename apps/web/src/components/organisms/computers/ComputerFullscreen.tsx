@@ -1,13 +1,12 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-import { Loader2 } from "@/icons";
-
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { motionReduced } from "@/lib/ghost-exit";
 import { PlatformContext } from "@/mobile/platform";
 import { PhoneTakeoverShell } from "@/mobile/PhoneTakeoverViewer";
+import { Button } from "@/components/atoms/Button";
 import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -15,7 +14,7 @@ import { useDialogKeys } from "@/components/molecules/GrokDialog";
 import "./computer-fullscreen.css";
 
 export type ScreenControl =
-  | { held: false; onTake?: () => void; busy?: boolean; /** Take control is on its way: a spinner holds the label's place. */ pending?: boolean }
+  | { held: false; onTake?: () => void; busy?: boolean; pending?: boolean }
   | { held: true; onDone: () => void; asked?: boolean; busy?: boolean };
 
 const BAR = 52;
@@ -210,7 +209,7 @@ function ControlPill({ control, hint }: { control: ScreenControl; hint: { count:
   return (
     <div data-computer-control={control.held ? "held" : "watching"}
       className={cn("flex h-9 items-center gap-2.5 rounded-full bg-menu pl-3", action ? "pr-1" : "pr-3")}>
-      <span aria-live="polite" className={cn("flex items-center gap-1.5 text-[13px] font-medium leading-[18px]", control.held ? "text-ink" : "text-ink/68")}>
+      <span aria-live="polite" className={cn("flex items-center gap-1.5 text-label font-medium", control.held ? "text-ink" : "text-ink/68")}>
         <Icon name={control.held ? "window-pointer-arrow" : "eye"} size={16} />
         <span>{status}</span>
         {hint.shown && <span className="sr-only">{t("computer.takeControlHint")}</span>}
@@ -225,27 +224,9 @@ function ControlPill({ control, hint }: { control: ScreenControl; hint: { count:
               className={cn("pointer-events-none absolute inset-0 rounded-full opacity-0 shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-app)_22%,transparent),0_0_14px_3px_color-mix(in_srgb,var(--color-app)_18%,transparent)]", hint.shown && "computer-watch-hint")}
             />
           )}
-          <button
-            type="button"
-            onClick={action}
-            disabled={control.busy}
-            aria-busy={control.busy || undefined}
-            className={cn(
-              "relative inline-flex h-[26px] cursor-pointer items-center rounded-full px-2 text-[13px] leading-[18px] transition-[background-color] duration-[120ms] ease-[ease] enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-wait disabled:opacity-60 motion-reduce:enabled:active:scale-100",
-              secondary
-                ? "bg-ink/[0.06] text-ink enabled:hover:bg-ink/[0.1]"
-                : "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))]",
-            )}
-          >
-            <span className={cn(!control.held && control.pending && "invisible")}>
-              {control.held ? (control.asked ? t("computer.done") : t("computer.stopControl")) : t("computer.takeControl")}
-            </span>
-            {!control.held && control.pending && (
-              <span data-computer-taking="" aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-                <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />
-              </span>
-            )}
-          </button>
+          <Button look={secondary ? "secondary" : "primary"} size="row" busy={control.held ? control.busy : control.pending} disabled={control.busy} onClick={action}>
+            {control.held ? (control.asked ? t("computer.done") : t("computer.stopControl")) : t("computer.takeControl")}
+          </Button>
         </span>
       )}
     </div>

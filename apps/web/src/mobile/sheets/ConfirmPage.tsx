@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";
@@ -39,10 +39,10 @@ export function ConfirmPage({ open = true, title, heading, body, action, errorMe
           <p className="mt-1 text-[14px] leading-5 text-ink-secondary">{body}</p>
           {failed && errorMessage && <p role="alert" className="mt-2 text-[14px] leading-5 text-danger">{errorMessage}</p>}
           <div className="mt-4 flex gap-2">
-            <button type="button" disabled={working} onClick={onCancel} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink/[0.06] px-4 text-[15px] font-semibold text-ink">{t("mobile.settings.cancel")}</button>
-            <button type="button" data-confirm-action disabled={working} onClick={() => void confirm()} className="mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full bg-danger px-4 text-[15px] font-semibold text-[var(--color-danger-ink)] disabled:opacity-60">
-              {working ? <WorkingDots /> : action}
-            </button>
+            <Button disabled={working} onClick={onCancel} className="flex-1">{t("mobile.settings.cancel")}</Button>
+            <Button look="danger" busy={working} data-confirm-action onClick={() => void confirm()} className="flex-1">
+              {action}
+            </Button>
           </div>
         </div>
       </SettingsSection>

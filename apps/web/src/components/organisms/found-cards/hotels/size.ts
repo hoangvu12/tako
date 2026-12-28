@@ -1,7 +1,8 @@
 import { t } from "@/lib/i18n";
 import type { Hotel, HotelsCard } from "../../../../../../../packages/shared/cards/hotels";
 import { ordinaryWidth, PAIR_GAP } from "@/components/organisms/found-cards/frame/layout";
-import { BOOK_ROW, ITEM_ROW, itemRowPhoto } from "@/components/organisms/found-cards/travel/rows";
+import { ACTION_ROW } from "@/components/organisms/found-cards/frame/action-row";
+import { ITEM_ROW, itemRowPhoto } from "@/components/organisms/found-cards/travel/rows";
 import { shortMoney } from "@/components/organisms/found-cards/travel/money";
 import { arePricesOld, REFRESH_ROOM } from "@/components/organisms/found-cards/travel/prices";
 import type { CardLayout, CardSize } from "@/components/organisms/found-cards/view";
@@ -56,6 +57,6 @@ export const size: CardSize<"hotels", HotelsLayout> = (card, room) => {
   return {
     form: "grid", columns, tile, body, headed, placeHeads, mappable, bookable, pricesOld,
     width: columns * tile + (columns - 1) * GAP,
-    height: (headed ? HEADER.height + HEADER.gap : 0) + rows * (PHOTO + body + (bookable ? BOOK_ROW : 0)) + (rows - 1) * GAP + (pricesOld ? REFRESH_ROOM : 0),
+    height: (headed ? HEADER.height + HEADER.gap : 0) + rows * (PHOTO + body + (bookable ? ACTION_ROW : 0)) + (rows - 1) * GAP + (pricesOld ? REFRESH_ROOM : 0),
   };
 };

@@ -9,7 +9,7 @@ const LOOKS = {
   danger: "text-danger",
 } as const;
 
-const SIZES = { small: "text-small", label: "text-label touch:text-lead" } as const;
+const SIZES = { small: "text-small", label: "text-label max-sm:text-lead", inline: "" } as const;
 
 export function TextButton({ look = "quiet", size = "label", children, className, ...button }: BusyButtonProps & {
   look?: keyof typeof LOOKS;

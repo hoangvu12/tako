@@ -17,6 +17,7 @@ import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat
 import type { PickedAiNotReady, PresetNeed } from "../../../../../../../packages/shared/voice-presets";
 import type { LiveCallState, LiveClient } from "../../../../../../../packages/shared/wire";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import type { KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
@@ -50,7 +51,7 @@ function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, te
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
       <span className={cn("min-w-0 flex-[1_1_120px] whitespace-normal pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]", detail !== undefined && "max-sm:basis-[200px]")}>{text}{detail !== undefined && <span data-call-notice-detail="" className="block min-h-[18px] tabular-nums text-ink-secondary">{detail}</span>}</span>
       <div data-call-notice-buttons="" className="flex min-w-0 items-center gap-1.5">
-        {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></button>}
+        {fix && <Pressable className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></Pressable>}
         {last}
       </div>
     </CallShape>

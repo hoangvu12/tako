@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { KeyRound, Loader2, MoreHorizontal, Plus } from "@/icons";
+import { KeyRound, MoreHorizontal, Plus } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import type { LocaleKey } from "@/locales";
+import { TextField } from "@/components/atoms/TextField";
+import { StatusDot } from "@/components/atoms/StatusDot";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
@@ -14,7 +18,6 @@ import { EngineCard } from "./EngineLibrary";
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 export type AccountGroup = "claude" | "chatgpt";
@@ -83,16 +86,12 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
   ]]);
   return (
     <div className="relative flex items-center gap-1">
-      {canRemove && <button type="button" disabled={busy || inUse !== null} onClick={() => setConfirm("remove")}
-        title={inUse ?? undefined}
-        className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50">
+      {canRemove && <Button size="row" look="quiet" disabled={busy || inUse !== null} onClick={() => setConfirm("remove")}
+        title={inUse ?? undefined}>
         {t("accounts.remove")}
-      </button>}
+      </Button>}
       <Menu label={label} rows={rows}>
-        <MenuTrigger disabled={busy} aria-label={label}
-          className="-me-2 flex size-8 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <MoreHorizontal size={16} />}
-        </MenuTrigger>
+        <MenuTrigger disabled={busy} render={<IconButton busy={busy} label={label} className="-me-2"><MoreHorizontal size={16} /></IconButton>} />
       </Menu>
       {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-[12px] text-danger shadow-lg">{error}</p>}
       <ConfirmDialog
@@ -142,8 +141,8 @@ function RenameForm({ instance, onDone }: { instance: InstanceInfo; onDone: () =
     <FormDialog data-panel-modal="rename-account" title={t("accounts.rename")} busy={saving} canSave={Boolean(name.trim())}
       error={error ?? undefined} onSave={save} onClose={onDone}>
       <FormField label={t("accounts.nameLabel")}>
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} autoFocus disabled={saving}
-          aria-label={t("accounts.nameLabel")} className={textFieldCls} />
+        <TextField value={name} onValueChange={setName} maxLength={80} autoFocus disabled={saving}
+          aria-label={t("accounts.nameLabel")} />
       </FormField>
     </FormDialog>
   );
@@ -168,15 +167,15 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
   return (
     <li data-account={instance.instanceId} data-account-state={state} className={cn(rowCls, "flex-col items-stretch gap-1.5")}>
       <div className="flex min-w-0 items-center gap-[var(--row-gap,8px)]">
-        <RowMark><span className={cn("size-1.5 rounded-full", state === "signedIn" ? "bg-success" : state === "signedOut" ? "bg-warning" : "bg-ink-tertiary")} /></RowMark>
+        <RowMark><StatusDot tone={state === "signedIn" ? "success" : state === "signedOut" ? "warning" : "off"} /></RowMark>
         <div className="min-w-0 flex-1">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink" title={instance.displayName}>{instance.displayName}</div>
           <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary" title={detail}>{detail}</div>
         </div>
         {state !== "signedIn" && state !== "unavailable" && !signingIn && (
-          <button type="button" onClick={onSignIn} className={state === "signedOut" ? "ui-button ui-button-primary" : "ui-button"}>
+          <Button size="row" look={state === "signedOut" ? "primary" : "secondary"} onClick={onSignIn}>
             {t("accounts.signIn")}
-          </button>
+          </Button>
         )}
         <AccountMenu group={group} instance={instance} onRename={() => setRenaming(true)} />
       </div>
@@ -242,12 +241,12 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
           onSave={add} onClose={() => { setOpen(false); setError(null); }}>
           <div data-add-account={endpoint} className="contents">
             <FormField label={t("accounts.nameLabel")}>
-              <input value={name} onChange={(event) => setName(event.target.value)} placeholder={t("accounts.namePlaceholder")} maxLength={80} autoFocus required disabled={saving} className={textFieldCls} />
+              <TextField value={name} onValueChange={setName} placeholder={t("accounts.namePlaceholder")} maxLength={80} autoFocus required disabled={saving} />
             </FormField>
             {offerFolder && (
               <FormField label={t("settings.s2.accounts.folder")}>
-                <input value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="~/.claude-work" maxLength={4096} spellCheck={false} disabled={saving}
-                  aria-label={t("accounts.folderToggle")} className={cn(textFieldCls, "font-mono text-[12px]")} />
+                <TextField value={folder} onValueChange={setFolder} placeholder="~/.claude-work" maxLength={4096} spellCheck={false} disabled={saving}
+                  aria-label={t("accounts.folderToggle")} />
               </FormField>
             )}
           </div>

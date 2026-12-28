@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { botColorOf, CallBar, CallFace, RoundButton } from "@/components/organisms/voice/call/CallBar";
@@ -33,7 +34,7 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
       <CallFace bot={bot} size={40} />
       <span data-phone-call-says="">{text}</span>
       {last}
-      <button type="button" data-phone-call-fix="" onClick={fix.run}>{fix.icon}{fix.label}</button>
+      <Pressable data-phone-call-fix="" onClick={fix.run}>{fix.icon}{fix.label}</Pressable>
     </CallShape>
   );
 }
@@ -69,12 +70,12 @@ function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: Sho
   const label = t("call.backTo", { name: onCall.name });
   return (
     <CallShape seat="pill" foldingAway={foldingAway} className="mx-auto w-fit max-w-full">
-      <button type="button" data-call-back="" aria-label={label} onClick={() => onOpenChat(onCall.id)} className="mobile-press flex h-10 min-w-0 items-center gap-2 rounded-full pl-2 pr-1 text-[15px] font-medium leading-5 text-ink">
+      <Pressable data-call-back="" aria-label={label} onClick={() => onOpenChat(onCall.id)} className="mobile-press flex h-10 min-w-0 items-center gap-2 rounded-full pl-2 pr-1 text-[15px] font-medium leading-5 text-ink">
         <BotAvatar bot={onCall} size={24} state="idle" animated={false} label="" />
         <span className="min-w-0 truncate">{onCall.name}</span>
         <span className="flex shrink-0" style={{ color: botColorOf(onCall) }}><Icon name="waveform" variant="filled" size={15} /></span>
         {clock && <span className="shrink-0 font-normal tabular-nums text-ink-secondary">{clock}</span>}
-      </button>
+      </Pressable>
       {hangUpButton()}
     </CallShape>
   );

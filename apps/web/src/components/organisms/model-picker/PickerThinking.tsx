@@ -3,8 +3,9 @@ import { Zap } from "@/icons";
 import type { EffortLevel } from "../../../../../../packages/shared/wire";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { SlidingPills } from "@/components/atoms/SlidingPills";
-import { StopSlider } from "@/components/atoms/StopSlider";
+import { IconButton } from "@/components/atoms/IconButton";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { Slider } from "@/components/atoms/Slider";
 
 export type PickerThinking =
   | { kind: "levels"; levels: readonly EffortLevel[]; current?: EffortLevel; onPick: (level: EffortLevel | undefined) => void }
@@ -42,10 +43,9 @@ function Head({ name, note, dim, fast }: { name: string; note?: string; dim?: bo
       </span>
       <span data-picker-fast-place="" className="flex size-6 shrink-0">
         {fast && (
-          <button type="button" data-picker-fast="" aria-pressed={fast.on} aria-label={fastHint} title={fastHint} onClick={fast.onToggle}
-            className="flex size-6 items-center justify-center rounded-[6px] text-ink-tertiary hover:bg-ink/[0.08] hover:text-ink aria-pressed:bg-accent-text/12 aria-pressed:text-accent-text">
-            <Zap size={16} fill={fast.on ? "currentColor" : "none"} aria-hidden="true" />
-          </button>
+          <IconButton square size="tight" data-picker-fast="" pressed={fast.on} label={fastHint} onClick={fast.onToggle}>
+            <Zap size={16} fill={fast.on ? "currentColor" : "none"} className={cn(fast.on && "text-accent-text")} />
+          </IconButton>
         )}
       </span>
     </div>
@@ -63,12 +63,12 @@ function Levels({ thinking, fast }: { thinking: Extract<PickerThinking, { kind: 
     <>
       <Head name={name} note={level ? undefined : t("model.picker.thinkingDefaultNote")} fast={fast} />
       <div className={CONTROL}>
-        <StopSlider className="flex-1" fingerSized min={0} max={stops.length - 1} step={1} value={at} dots={stops.map((_, index) => index)}
-          color="var(--color-accent)" unfilled={at === 0} label={t("botSettings.simple.thinking")}
-          valueText={level ? name : `${name} · ${t("model.picker.thinkingDefaultNote")}`}
-          onChange={(stop) => setDragged(stop === saved ? null : stop)}
-          onRelease={() => {
-            if (dragged !== null && dragged !== saved) thinking.onPick(stops[dragged]);
+        <Slider className="flex-1" max={stops.length - 1} value={at} dots={stops.map((_, index) => index)}
+          fill={at === 0 ? "none" : "from-start"} label={t("botSettings.simple.thinking")}
+          valueText={(stop) => stops[stop] ? effortLabel(stops[stop]) : `${t("model.effort.default")} · ${t("model.picker.thinkingDefaultNote")}`}
+          onValueChange={(stop) => setDragged(stop === saved ? null : stop)}
+          onRelease={(stop) => {
+            if (stop !== saved) thinking.onPick(stops[stop]);
             setDragged(null);
           }} />
       </div>
@@ -82,12 +82,12 @@ function Variants({ thinking, fast }: { thinking: Extract<PickerThinking, { kind
   return (
     <>
       <Head name={thinking.current === undefined ? session : picked?.label ?? thinking.current} note={thinking.unlisted} fast={fast} />
-      <fieldset disabled={thinking.locked} className={cn(CONTROL, "min-w-0 border-0 px-0.5 disabled:opacity-50")}>
-        <SlidingPills data-picker-variants="" aria-label={t("model.variant.label")} className="m-0 min-w-0 flex-1 bg-ink/[0.04] p-0.5" pillClassName="px-1"
-          value={thinking.current === undefined ? SESSION : picked ? picked.id : undefined}
-          onPick={(id) => thinking.onPick(id === SESSION ? undefined : id)}
-          options={[{ value: SESSION, label: session, title: t("model.variant.clearHint") }, ...thinking.options.map((option) => ({ value: option.id, label: option.label, title: option.label }))]} />
-      </fieldset>
+      <div data-picker-variants="" className={cn(CONTROL, "min-w-0 px-0.5")}>
+        <SegmentedControl label={t("model.variant.label")} width="equal" className="flex-1" disabled={thinking.locked}
+          value={thinking.current === undefined ? SESSION : picked ? picked.id : null}
+          onValueChange={(id) => thinking.onPick(id === SESSION ? undefined : id)}
+          options={[{ value: SESSION, label: session, hint: t("model.variant.clearHint") }, ...thinking.options.map((option) => ({ value: option.id, label: option.label, hint: option.label }))]} />
+      </div>
     </>
   );
 }
@@ -99,8 +99,8 @@ export function PickerThinkingPart({ thinking, fast }: { thinking: PickerThinkin
         <>
           <Head name={t("model.picker.thinkingNone")} dim fast={fast} />
           <div className={CONTROL}>
-            <StopSlider className="flex-1" fingerSized disabled min={0} max={5} step={1} value={0} dots={STOPS_WITHOUT_LEVELS} color="var(--color-accent)"
-              label={t("botSettings.simple.thinking")} valueText={t("model.picker.thinkingNone")} onChange={() => {}} />
+            <Slider className="flex-1" disabled max={STOPS_WITHOUT_LEVELS.length - 1} value={0} dots={STOPS_WITHOUT_LEVELS}
+              label={t("botSettings.simple.thinking")} valueText={() => t("model.picker.thinkingNone")} onValueChange={() => {}} />
           </div>
         </>
       )}

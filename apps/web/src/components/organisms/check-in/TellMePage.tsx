@@ -5,21 +5,28 @@ import { t } from "@/lib/i18n";
 import { useCheckIn, useTellMeSaves, type TellMeSaves } from "@/state/server-data/check-in";
 import type { Bot } from "@/state/store";
 import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../../../../../../packages/shared/check-in";
-import { BotSwitch, fieldCls, LabelAction, MemoryReadError, rowCls, TrashButton } from "@/components/molecules/rows";
-import { pillCls, Row, SavedTime, Surface } from "@/components/molecules/RoutineRows";
+import { TextField } from "@/components/atoms/TextField";
+import { Button } from "@/components/atoms/Button";
+import { BotSwitch, LabelAction, MemoryReadError, rowCls, TrashButton } from "@/components/molecules/rows";
+import { Row, SavedTime, Surface } from "@/components/molecules/RoutineRows";
 import { Heading } from "@/components/molecules/Heading";
 
 function Lines({ rule, lines, saves, end }: { rule: "tell" | "never"; lines: string[] | undefined; saves: TellMeSaves; end?: ReactNode }) {
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
   const id = `tell-me-${rule}`;
-  const add = async () => { if (await saves.addLine(rule, text.trim())) setText(""); };
+  const add = async () => {
+    setAdding(true);
+    if (await saves.addLine(rule, text.trim())) setText("");
+    setAdding(false);
+  };
   return (
     <section aria-labelledby={id}>
       <Heading id={id} end={end}>{t(`tellMe.${rule}`)}</Heading>
       <Surface className="mt-0">
         <form className={rowCls} onSubmit={(event) => { event.preventDefault(); if (lines && text.trim() && !saves.busy) void add(); }}>
-          <input value={text} maxLength={PROACTIVE_LINE_CHARS} aria-labelledby={id} placeholder={t(`tellMe.${rule}.example`)} onChange={(event) => setText(event.target.value)} className={cn(fieldCls, "in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[16px]")} />
-          <button type="submit" disabled={!lines || saves.busy || !text.trim()} className={pillCls}>{t("common.add")}</button>
+          <TextField size="row" value={text} maxLength={PROACTIVE_LINE_CHARS} aria-labelledby={id} placeholder={t(`tellMe.${rule}.example`)} onValueChange={setText} className="flex-1" />
+          <Button type="submit" size="row" busy={adding} disabled={!lines || !text.trim() || saves.busy}>{t("common.add")}</Button>
         </form>
         {!lines && <div aria-busy="true" className={rowCls} />}
         {lines?.length === 0 && <p className={cn(rowCls, "m-0 text-[13px] leading-[18px] text-ink-secondary")}>{t("tellMe.empty")}</p>}

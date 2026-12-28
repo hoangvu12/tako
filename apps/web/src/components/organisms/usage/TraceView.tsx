@@ -6,6 +6,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { traceRootTitle } from "@/lib/usage-trace";
 import { ApiError } from "@/state/api";
 import { useRun } from "@/state/server-data/usage";
+import { Button } from "@/components/atoms/Button";
 import { NotRefreshed } from "@/components/molecules/NotRefreshed";
 import { formCloseCls } from "@/components/molecules/GrokDialog";
 import { LiveBadge, StatStrip, totalsComing, TraceFrame, TraceWaterfall } from "./TraceWaterfall";
@@ -25,9 +26,9 @@ const isUnknownRun = (why: Error | null) => why instanceof ApiError && why.statu
 
 function RunNotLoaded({ why, onRetry }: { why: Error; onRetry: () => void }) {
   return (
-    <div className="flex items-center gap-2 px-5 py-4 text-[13px] text-ink-secondary">
+    <div className="flex items-center gap-2 px-5 py-4 text-label text-ink-secondary">
       <span role="alert" className="min-w-0 flex-1">{isUnknownRun(why) ? t("trace.missing") : t("trace.error", { error: friendlyError(why) })}</span>
-      {!isUnknownRun(why) && <button type="button" onClick={onRetry} className="ui-button">{t("common.tryAgain")}</button>}
+      {!isUnknownRun(why) && <Button size="row" onClick={onRetry}>{t("common.tryAgain")}</Button>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Loader2 } from "@/icons";
+import { Globe } from "@/icons";
 
 import { resolveAddressBarInput } from "@/lib/browser-address";
 import { createBrowserControl, type BrowserControl } from "@/lib/browser-control";
@@ -19,17 +19,17 @@ import { BROWSER_HELD_ELSEWHERE } from "../../../../../../packages/shared/browse
 import type { ComputerInUse } from "../../../../../../packages/shared/computer-use";
 import { BotPointer } from "./BotPointer";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "./StreamSurface";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Spinner } from "@/components/atoms/Spinner";
 import { SignInBanner } from "@/components/organisms/message-cards/SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
-import { BrowserHeader, BrowserToolbar, FRAME_TONE, StartPill, TabStrip, type BrowserNav, type StripTab } from "./browser-strip";
+import { BrowserHeader, BrowserToolbar, FRAME_TONE, TabStrip, type BrowserNav, type StripTab } from "./browser-strip";
 
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
-/** What a new browser and a new tab open on. */
 export const START_PAGE = "https://www.google.com/";
-/** The pill opening into the browser, and the browser's frame closing back onto its first line. */
 const MORPH_MS = 350;
 const MORPH_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
-/** A tab change, page load or pointer the person did not cause within this long counts as the bot's. */
 const PERSON_ECHO_MS = 2_500;
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -47,7 +47,6 @@ function fixtureTabs(): StripTab[] | null {
   return tabs ? tabs.map((tab, at) => ({ tabId: `t${at + 1}`, title: tab.title, url: tab.url, active: at === 0 })) : null;
 }
 
-/** The gallery's stand-in for the browser: tab changes apply to its own list, as the server's next tabs message would. */
 function fixtureInput(tabs: readonly StripTab[], input: PreviewStreamInput): StripTab[] {
   const front = (id: string) => tabs.map((tab) => ({ ...tab, active: tab.tabId === id }));
   if (input.type === "tabSelect") return front(input.tabId);
@@ -63,32 +62,20 @@ function fixtureInput(tabs: readonly StripTab[], input: PreviewStreamInput): Str
   return [...tabs];
 }
 
-/** The gallery's page: its tab's own last screen, as the server would stream it. */
 function FixturePage({ tab }: { tab: StripTab | null }) {
   const image = localBrowserFixture()?.tabs?.find((one) => one.url === tab?.url)?.image;
   return image ? <img src={image} alt="" className="absolute inset-0 size-full object-cover object-top" /> : null;
 }
 
-/** Where the pill stood, for the browser to open from. */
 export interface MorphFrom { top: number; left: number; width: number; height: number }
 
-/**
- * The bot's browser while it runs: a line saying who is using it, its tabs, back, forward, reload and the address, and the
- * live page, which the person uses together with the bot. At the bot tab's width the page is too small to aim at, so a
- * click on it opens the browser as a tab of its own. What it last showed is kept, so coming back paints at once and goes
- * live after.
- */
 export function LocalBrowserLive({ bot, from, wide, started = false, signIn = null, computerInUse, lastViewHadNoPicture = false, onClosed, onEnded }: {
   bot: Bot; from?: MorphFrom | null; wide: boolean;
   computerInUse?: ComputerInUse;
   lastViewHadNoPicture?: boolean;
-  /** The person started this browser with Start browser, so a browser with nothing open yet shows the start page. */
   started?: boolean;
-  /** A sign-in card asked the person to take over this browser. */
   signIn?: { url: string; site: string; nonce: number } | null;
-  /** The person closed it. */
   onClosed?: () => void;
-  /** The browser closed while shown (idle, or elsewhere), or refuses this view with a sentence of its own. */
   onEnded: (hadPicture: boolean, refusal?: string) => void;
 }) {
   const { state, dispatch } = useStore();
@@ -100,7 +87,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const [wasLive, setWasLive] = useState(false);
   const [page, setPage] = useState<{ width: number; height: number } | null>(null);
   const [tabs, setTabs] = useState<readonly StripTab[]>(() => fixtureTabs() ?? (from ? [] : keptView(key).tabs ?? []));
-  // the tabs this connection's browser announced: until then a tab id may be the last session's, which it refuses
   const [heard, setHeard] = useState(false);
   const opening = useRef<{ quiet: boolean; done: boolean }>({ quiet: false, done: !started });
   const [nav, setNav] = useState<BrowserNav>(NO_NAV);
@@ -138,7 +124,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   useEffect(() => () => { browserControl.current?.close(); }, []);
 
   const connect = useCallback<SurfaceConnect>((size, events) => {
-    // together: the person's input runs beside the bot's work, taking no hold
     const scope: Record<string, string> = scopedThread ? { threadId: scopedThread } : {};
     const together = { ...scope, together: "1" };
     const resumeKey = `${bot.id}\n${bot.browserProfile ?? ""}${scopedThread ? `\n${scopedThread}` : ""}`;
@@ -204,7 +189,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
       const next = tabsOf(message.tabs);
       setTabs(next);
       setHeard(true);
-      // a browser with nothing open yet shows the start page, once; a failure there is the view's own, never a toast
       if (!opening.current.done && next.length > 0 && next.every((tab) => blankPage(tab.url)) && browserControl.current) {
         opening.current = { quiet: true, done: true };
         browserControl.current.interact({ type: "navigate", url: START_PAGE });
@@ -225,7 +209,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     }
   }, [key, botActed]);
 
-  // a picked tab shows as chosen at once; one the browser never brought forward lets go
   useEffect(() => {
     if (picked === null) return;
     const timer = setTimeout(() => setPicked(null), 2_500);
@@ -236,11 +219,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     const kept = shownPagePicture();
     if (kept) keepView(key, { frame: kept });
   }, [key]);
-  // Leaving the tab, closing the panel or switching bots keeps the last picture for the next open. A layout cleanup runs
-  // before the page's own surface lets go of its canvas.
   useLayoutEffect(() => keepPicture, [keepPicture]);
 
-  // Start browser: the pill grows into the frame, sliding down to its place while the frame opens around it. Once, on mount.
   const openedFrom = useRef(from);
   useLayoutEffect(() => {
     const from = openedFrom.current;
@@ -269,7 +249,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     : headline === "browsing" ? t("localBrowser.browsing", { name: bot.name }) : t("localBrowser.open");
   const noAnswer = lastViewHadNoPicture && !wasLive;
   const lastFrame = noAnswer ? null : keptView(key).frame ?? frame;
-  const connecting = <><Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />{t("browser.panel.connecting")}</>;
+  const connecting = <><Spinner />{t("browser.panel.connecting")}</>;
 
   const select = (tab: StripTab) => { setPicked(tab.tabId); if (!send({ type: "tabSelect", tabId: tab.tabId })) setPicked(null); };
   const closeTab = (tab: StripTab) => {
@@ -328,7 +308,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               <p role="status" className="pointer-events-none absolute inset-x-0 bottom-3 m-0 mx-auto flex w-fit items-center gap-1.5 rounded-xl bg-card px-3 py-2 text-[12px] leading-4 text-ink shadow-lg transition-opacity delay-500 duration-150 starting:opacity-0">{connecting}</p>
             )}
             {!interactive && (
-              <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
+              <Pressable data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
                 className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:cursor-default" />
             )}
             {!fixture && !painted && !lastFrame && (
@@ -352,20 +332,17 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   );
 }
 
-/** A closed browser: only the gray Start browser pill; its tabs show again once it is open. */
 export function LocalBrowserClosed({ bot, wide = false, pill, onStart }: {
   bot: Bot; wide?: boolean; pill: RefObject<HTMLButtonElement | null>; onStart: () => void;
 }) {
   return (
     <section data-local-browser="closed" aria-label={t("localBrowser.label", { name: bot.name })} className={cn("flex transition-opacity duration-200 ease-out starting:opacity-0", wide && "m-auto", phoneApp() && "flex-col items-center gap-4 px-6 pb-6 pt-10 text-center")}>
       {phoneApp() && <p className="max-w-[300px] text-[15px] leading-[22px] text-ink-secondary">{t("localBrowser.explain", { name: bot.name })}</p>}
-      <StartPill ref={pill} onStart={onStart} />
+      <Button ref={pill} size="card" icon={<Globe />} data-local-browser-action="start" onClick={onStart}>{t("localBrowser.start")}</Button>
     </section>
   );
 }
 
-/** What the person did that the server's next answer has not caught up with: started the browser, or closed it (or saw it
- * close). `confirmed`: the server has since said it is closed, so its own answer leads again. */
 type Override = { kind: "started"; from: MorphFrom | null; startPage: boolean } | { kind: "closed"; confirmed: boolean };
 
 
@@ -395,12 +372,10 @@ export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWh
     setSignIn({ url: requestedSignIn.url, site: requestedSignIn.site, nonce: requestedSignIn.requestId });
     dispatch?.({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
   }, [requestedSignIn, dispatch]);
-  // the server's answer catching up: a started browser it reports open, a closed one it reports closed
   useEffect(() => {
     if (override?.kind === "started" && open) setOverride(null);
     if (override?.kind === "closed" && !override.confirmed && !open && known) setOverride({ ...override, confirmed: true });
   }, [override, open, known]);
-  // a close the server never reports (a dropped connection, or the bot opened it again at once) lets its answer lead
   const unconfirmed = override?.kind === "closed" && !override.confirmed;
   useEffect(() => {
     if (!unconfirmed) return;

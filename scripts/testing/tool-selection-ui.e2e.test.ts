@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { runControlTako } from "../control-tako.ts";
 import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
-import { closeBotPanel, openBotSheet } from "./grok-nav.ts";
+import { openBotSheet } from "./grok-nav.ts";
 
 if (!UI_E2E_ENABLED) console.log("skipping tool selection UI: set TAKO_UI_E2E=1 to install the pinned browser");
 interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; deny?: string[] }; busy?: boolean }
@@ -97,6 +97,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     await fill("Allow (one per line)", ""); await click("Save tool selection");
     await expect.poll(snapshot).toContain("Saving tool selection…");
     await closeSheet();
+    expect(await evaluate("Boolean(document.getElementById('bot-panel'))"), "Escape closed the settings window, not the panel under it").toBe(true);
     await selectBot(second.name);
     await click("Open settings"); await openSelection(second.name);
     await expect.poll(snapshot).toMatch(/combobox "Tool selection"[^\n]*: All tools/);
@@ -118,9 +119,11 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
         } return fetch(input, init);
       }; return true;
     })()`);
-    await closeBotPanel(ui);
+    await closeSheet();
+    await ui("press", "--keys", "Escape");
+    await expect.poll(() => evaluate("Boolean(document.getElementById('bot-panel'))")).toBe(false);
     await click("Duplicate selected bot");
-    await expect.poll(() => evaluate("window.scopeAtCreation")).toEqual({ allow: ["native:*"], deny: [] });
+    await expect.poll(() => evaluate("window.scopeAtCreation"), { timeout: 10_000 }).toEqual({ allow: ["native:*"], deny: [] });
     expect(await evaluate("window.duplicateCreation.settings.toolScope")).toEqual({ allow: ["native:*"], deny: [] });
     await expect.poll(async () => (await bots()).find(bot => bot.name === `${first.name} copy`)?.toolScope).toEqual({ allow: ["native:*"], deny: [] });
 

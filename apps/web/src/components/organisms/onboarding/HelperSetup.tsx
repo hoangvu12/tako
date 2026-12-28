@@ -9,8 +9,7 @@ import type { LocaleKey } from "@/locales";
 import { useStore, type Action } from "@/state/store";
 import { ConnectAiDialog } from "./ConnectAi";
 import { useWelcomeAi } from "./welcome-ai";
-
-const CHIP = "inline-flex h-8 items-center gap-2 rounded-full border-[0.5px] border-transparent bg-card px-3 text-[14px] leading-5 text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))]";
+import { Button } from "@/components/atoms/Button";
 
 export type SetupChip = IntroChip | "voice";
 
@@ -56,9 +55,9 @@ export function IntroChips({ chips }: { chips: readonly SetupChip[] }) {
           {shown.map((chip) => {
             const { label, icon: Icon } = CHIPS[chip];
             return (
-              <button key={chip} type="button" data-helper-step={chip} onClick={() => tap(chip)} className={CHIP}>
-                <Icon size={16} aria-hidden="true" className="text-ink-secondary" />{t(label)}
-              </button>
+              <Button icon={<Icon />} key={chip} data-helper-step={chip} onClick={() => tap(chip)}>
+                {t(label)}
+              </Button>
             );
           })}
         </div>

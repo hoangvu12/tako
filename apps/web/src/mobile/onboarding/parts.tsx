@@ -3,11 +3,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { ChevronLeft, CircleAlert, X } from "../../icons";
 import { t } from "@/lib/i18n";
 import { dur, ease } from "../motion";
+import { IconButton } from "@/components/atoms/IconButton";
 
-export const PRIMARY = "mobile-press flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[17px] font-semibold text-app disabled:bg-ink/[0.08] disabled:text-ink-tertiary";
-export const TONAL = "mobile-press flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-ink/[0.05] text-[17px] font-semibold text-ink disabled:opacity-50";
-export const QUIET = "mobile-press flex h-11 w-full items-center justify-center rounded-full text-[15px] font-semibold text-ink-secondary disabled:opacity-50";
-export const FIELD = "h-[52px] w-full min-w-0 rounded-[16px] bg-ink/[0.05] px-4 text-[17px] text-ink placeholder:text-ink-tertiary focus:bg-ink/[0.08] disabled:opacity-60 aria-[invalid=true]:bg-danger/[0.08]";
 export const HEADLINE = "text-[26px] font-semibold leading-[1.15] tracking-tight text-ink";
 export const LINE = "mx-auto mt-2.5 max-w-[310px] text-[16px] leading-[1.5] text-ink-secondary";
 
@@ -38,9 +35,9 @@ export function Screen({ top, art, children, actions }: { top?: ReactNode; art?:
 export function BackButton({ onClick, close = false }: { onClick: () => void; close?: boolean }) {
   const label = t(close ? "mobile.sheet.close" : "mobile.sheet.back");
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="mobile-press flex size-11 items-center justify-center rounded-full bg-ink/[0.06] text-ink">
+    <IconButton look="filled" size="large" label={label} onClick={onClick}>
       {close ? <X size={20} /> : <ChevronLeft size={21} />}
-    </button>
+    </IconButton>
   );
 }
 

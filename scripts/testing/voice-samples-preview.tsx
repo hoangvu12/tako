@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
+import { Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { openStandInCall } from "../../apps/web/src/lib/call/stand-in";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { setLocale } from "../../apps/web/src/lib/i18n";
@@ -34,4 +35,4 @@ function OpenThePlace() {
 setLocale("en");
 setEmailGateDone("skipped");
 applySkin("grok-dark");
-createRoot(document.getElementById("root")!).render(<App><OpenThePlace /></App>);
+createRoot(document.getElementById("root")!).render(<App><OpenThePlace /><Toasts /></App>);

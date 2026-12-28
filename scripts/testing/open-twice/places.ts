@@ -10,7 +10,7 @@ export interface Place extends Route {
 export interface OutOfReach { id: string; name: string; why: string }
 
 const PANEL = "main [data-chathead-pill]";
-const tab = (id: string) => `#bot-panel [data-panel-tab="${id}"]`;
+const tab = (id: string) => `#bot-panel [data-panel-tabs] [data-tab="${id}"]`;
 const row = (page: string) => `#bot-panel [data-panel-page="${page}"]`;
 const botRow = (name: string): Press => ({ on: "[data-sidebar-bot-row]", says: name });
 const CLOSE_SETTINGS = "[data-settings-sheet] .settings-close";

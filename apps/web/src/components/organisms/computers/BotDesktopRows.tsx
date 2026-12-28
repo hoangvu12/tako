@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n";
 import type { BotDesktop, DesktopSaves } from "@/state/server-data/bot-desktops";
 import type { LocaleKey } from "@/locales";
 import { CornerDownRight } from "@/icons";
+import { Button } from "@/components/atoms/Button";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { ItemRow } from "@/components/molecules/ListRows";
 import { cn } from "@/lib/cn";
@@ -34,15 +35,11 @@ export function BotDesktopRow({ desktop, saves, isLocked, where }: { desktop: Bo
   };
   return (
     <ItemRow data-panel-row="bot-desktop" icon={CornerDownRight} title={title} hint={notDone ? <span role="alert" className="text-danger">{notDone}</span> : [desktop.device?.name, where, desktop.inUse && t("vm.vps.stopFirst")].filter(Boolean).join(" · ")}>
-      <span role="status" className={cn("shrink-0 text-[13px] leading-[18px]", STATE_TONES[word])}>{t(STATE_LABELS[word])}</span>
+      <span role="status" className={cn("shrink-0 text-label", STATE_TONES[word])}>{t(STATE_LABELS[word])}</span>
       {!desktop.orphaned && (desktop.state === "running" || desktop.state === "restarting") && (
-        <button type="button" className="ui-button" disabled={isLocked} title={t("vm.vps.restartTitle")} aria-label={t("vm.desktop.restartNamed", { name: title })} onClick={() => void restart()}>
-          {t("vm.vps.restart")}
-        </button>
+        <Button size="row" disabled={isLocked} title={t("vm.vps.restartTitle")} aria-label={t("vm.desktop.restartNamed", { name: title })} onClick={() => void restart()}>{t("vm.vps.restart")}</Button>
       )}
-      <button type="button" className="ui-button" disabled={isLocked || desktop.inUse} aria-label={t("vm.desktop.removeNamed", { name: title })} onClick={() => void remove()}>
-        {t("vm.vps.remove")}
-      </button>
+      <Button size="row" disabled={isLocked || desktop.inUse} aria-label={t("vm.desktop.removeNamed", { name: title })} onClick={() => void remove()}>{t("vm.vps.remove")}</Button>
     </ItemRow>
   );
 }

@@ -127,8 +127,8 @@ try {
   const picturesOfTheVoiceOnAComputer = async (files: "without-files" | "with-files") => {
     for (const width of ["wide", "narrow", "phone"] as const) {
       const name = `${onAnotherComputer ? "61-on-another-computer" : "60-on-this-computer"}-${files}`, isThere = files === "with-files";
-      await open("bot", width, '[data-panel-tab="advanced"]');
-      await press('[data-panel-tab="advanced"]');
+      await open("bot", width, '[data-panel-tabs] [data-tab="advanced"]');
+      await press('[data-panel-tabs] [data-tab="advanced"]');
       await page.until(`Boolean(document.querySelector("[data-voice-open]"))`, 20_000);
       await delay(1_200);
       await save(`${name}-tab-${width}`);
@@ -154,8 +154,8 @@ try {
     await use("computer");
     await picturesOfTheVoiceOnAComputer("without-files");
     expectSame("looking at the voices downloaded nothing", files.asked, []);
-    await open("bot", "wide", '[data-panel-tab="advanced"]');
-    await press('[data-panel-tab="advanced"]');
+    await open("bot", "wide", '[data-panel-tabs] [data-tab="advanced"]');
+    await press('[data-panel-tabs] [data-tab="advanced"]');
     await page.until(`Boolean(document.querySelector("[data-voice-open]"))`, 20_000);
     expectSame("no play button before the download", await samplesOffered(), 0);
     await callVoice("POST");
@@ -169,8 +169,8 @@ try {
     const [first, second, third] = ((await api("GET", "/api/voice/presets/in-use/voices")).inUse as VoicesInUse).voices.map(({ id }) => id) as [string, string, string];
     for (const width of (["wide", "phone"] as const).filter((one) => new RegExp(flags.only).test(`bot-${one}`))) {
       const showsBot = async () => {
-        await open("bot", width, '[data-panel-tab="advanced"]');
-        await press('[data-panel-tab="advanced"]');
+        await open("bot", width, '[data-panel-tabs] [data-tab="advanced"]');
+        await press('[data-panel-tabs] [data-tab="advanced"]');
         await page.until(`Boolean(document.querySelector("${HEAR_IT}"))`, 20_000);
         await delay(500);
       };

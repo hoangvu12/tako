@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { ClipboardPaste, QrCode } from "../../icons";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
+import { TextField } from "@/components/atoms/TextField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { THEME_SKINS } from "@/lib/skins";
@@ -14,7 +17,7 @@ import { usePlatform, type CameraPermission } from "../platform";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";
 import { Scanner } from "./Scanner";
 import { MascotTrio } from "./SkyScene";
-import { BackButton, ErrorLine, FIELD, HEADLINE, LINE, PRIMARY, QUIET, Screen, StepPane } from "./parts";
+import { BackButton, ErrorLine, HEADLINE, LINE, Screen, StepPane } from "./parts";
 
 export type Step = "welcome" | "confirm" | "scan" | "paste";
 type Failure = { code: PairError["code"]; name: string; companion: boolean };
@@ -36,7 +39,6 @@ function Failed({ failure }: { failure: Failure }) {
 
 export function Onboarding({ initial = null, reason = null, startAtLink = false, onLinked, onCancel }: {
   initial?: TypedPairing | null;
-  /** Linking another computer from inside the app: a way back out. */
   startAtLink?: boolean;
   reason?: "revoked" | null;
   onLinked(record: MobileConnectionRecord, token: string, name: string): void | Promise<void>;
@@ -47,7 +49,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const [confirm, setConfirm] = useState<TypedPairing | null>(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  // a failed scan lands on the paste screen with an empty field: its way forward is scanning again, not a dead submit
   const [scanFailed, setScanFailed] = useState(false);
   const leave = () => onCancel?.();
   const [value, setValue] = useState("");
@@ -60,7 +61,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     platform.setStatusBar?.(step === "scan" || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
   }, [platform, step]);
 
-  // the link under way: any way out of its screen (Cancel, Back, closing the scanner) stops it, and its answer is dropped
   const attempt = useRef<AbortController | null>(null);
   const cancelLink = () => {
     if (!attempt.current) return;
@@ -86,7 +86,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
       if (typeof text === "string") {
         const scanned = readScanned(text);
         if (scanned?.kind === "store") throw new PairError("store-qr");
-        // A link from a newer app is not a broken code: the phone must say so and ask to be updated.
         if (pairingLinkIsNewer(text)) throw new PairError("newer-app");
         if (scanned?.kind === "pair") payload = scanned.payload;
         else throw new PairError("invalid");
@@ -113,8 +112,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     }
   };
 
-  // the system's own camera question comes up over this screen the moment the scanner is asked for; a no stays here, said
-  // in one line with the way to Settings
   const openScanner = async () => {
     setFailure(null);
     setCameraDenied(false);
@@ -123,14 +120,13 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     let state: CameraPermission = await camera.permission().catch(() => "prompt");
     if (state === "prompt") {
       state = await camera.request().catch(() => "denied" as const);
-      // the OS prompt pauses the app; the camera only opens once it is back in front
       if (state === "granted") await new Promise((resolve) => setTimeout(resolve, 450));
     }
     if (state === "granted") go("scan");
     else { haptic("error"); setCameraDenied(true); }
   };
   const cameraLine = cameraDenied ? (
-    <ErrorLine action={platform.camera?.openSettings ? <button type="button" data-camera-settings="" onClick={() => void platform.camera?.openSettings?.()} className="mobile-press -ms-2 mt-1 flex min-h-11 items-center rounded-full px-2 text-[15px] font-semibold text-ink underline underline-offset-2">{t("mobile.onboarding.openSettings")}</button> : null}>
+    <ErrorLine action={platform.camera?.openSettings ? <TextButton data-camera-settings="" onClick={() => void platform.camera?.openSettings?.()} className="-ms-1.5 mt-1">{t("mobile.onboarding.openSettings")}</TextButton> : null}>
       <span className="block font-semibold">{t("mobile.onboarding.deniedTitle")}</span>
       {t("mobile.onboarding.deniedBody")}
     </ErrorLine>
@@ -140,8 +136,6 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
     if (text) setValue(text.trim());
   };
 
-  // android's back walks the same way the on-screen buttons do, and leaves the app from the first screen. without a
-  // listener capacitor swallows the press, so back did nothing at all before pairing
   const onBack = useRef<() => boolean>(() => false);
   onBack.current = () => {
     cancelLink();
@@ -162,7 +156,7 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
   const download = (
     <p className="mt-5 text-[14px] leading-5 text-ink-secondary">
       {t("mobile.entry.noApp")}{" "}
-      <button type="button" className="font-semibold text-ink underline underline-offset-2" onClick={() => void platform.openExternal(RELEASES_PAGE)}>{t("mobile.entry.download")}</button>
+      <TextButton look="accent" className="-ms-1.5" onClick={() => void platform.openExternal(RELEASES_PAGE)}>{t("mobile.entry.download")}</TextButton>
     </p>
   );
 
@@ -172,8 +166,8 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
         {step === "welcome" && (
           <StepPane id="welcome">
             <Screen top={close} art={<MascotTrio scale={1.4} />} actions={<>
-              <button type="button" data-entry="scan" className={PRIMARY} onClick={() => void openScanner()}><QrCode size={20} />{t("mobile.entry.scan")}</button>
-              <button type="button" data-entry="paste" className={`${QUIET} gap-2`} onClick={() => go("paste")}><ClipboardPaste size={18} />{t("mobile.onboarding.pasteLink")}</button>
+              <Button look="primary" size="page" icon={<QrCode />} data-entry="scan" onClick={() => void openScanner()} className="w-full">{t("mobile.entry.scan")}</Button>
+              <Button look="quiet" icon={<ClipboardPaste />} data-entry="paste" onClick={() => go("paste")} className="w-full">{t("mobile.onboarding.pasteLink")}</Button>
             </>}>
               {reason === "revoked" && <ErrorLine>{t("mobile.pair.revoked")}</ErrorLine>}
               <h1 className={`${HEADLINE} ${reason === "revoked" ? "mt-5" : ""}`}>{t(startAtLink ? "mobile.entry.addTitle" : "mobile.entry.title")}</h1>
@@ -187,8 +181,8 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
         {step === "confirm" && confirm && (
           <StepPane id="confirm">
             <Screen art={<TakoPicture look="laptop" size={96} />} actions={<>
-              <button type="button" disabled={busy} className={PRIMARY} onClick={() => void redeem(confirm, "confirm")}>{busy ? <WorkingDots /> : t("mobile.pair.link")}</button>
-              <button type="button" data-link-cancel="" className={QUIET} onClick={() => { cancelLink(); setConfirm(null); setFailure(null); if (onCancel && startAtLink) leave(); else go("welcome"); }}>{t("mobile.pair.cancel")}</button>
+              <Button look="primary" size="page" busy={busy} onClick={() => void redeem(confirm, "confirm")} className="w-full">{t("mobile.pair.link")}</Button>
+              <Button look="quiet" data-link-cancel="" onClick={() => { cancelLink(); setConfirm(null); setFailure(null); if (onCancel && startAtLink) leave(); else go("welcome"); }} className="w-full">{t("mobile.pair.cancel")}</Button>
             </>}>
               <h1 className={HEADLINE}>{t("mobile.pair.confirm", { name: installationName(confirm) })}</h1>
               <p className={LINE}>{t("mobile.onboarding.confirmBody")}</p>
@@ -206,12 +200,12 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
                 <h1 className={HEADLINE}>{t("mobile.onboarding.pasteTitle")}</h1>
                 <p className={LINE}>{t("mobile.onboarding.pasteBody")}</p>
                 <div className="mt-7 w-full text-left in-data-[keyboard=open]:mt-4">
-                  <label htmlFor={fieldId} className="mb-1.5 block px-1 text-[15px] font-medium text-ink">{t("mobile.onboarding.pasteLabel")}</label>
-                  <div className="flex w-full gap-2">
-                    <input id={fieldId} autoFocus value={value} disabled={busy} onChange={(event) => { setValue(event.target.value); setFailure(null); }}
-                      inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tako://pair?..." aria-invalid={Boolean(failure) || undefined}
-                      className={`${FIELD} flex-1`} />
-                    {platform.readClipboard && <button type="button" onClick={() => void paste()} aria-label={t("mobile.onboarding.pasteFromClipboard")} className="mobile-press flex size-[52px] shrink-0 items-center justify-center rounded-[16px] bg-ink/[0.06] text-ink"><ClipboardPaste size={20} /></button>}
+                  <label htmlFor={fieldId} className="mb-1.5 block px-2.5 text-[15px] font-medium text-ink">{t("mobile.onboarding.pasteLabel")}</label>
+                  <div className="flex w-full items-center gap-2">
+                    <TextField id={fieldId} autoFocus value={value} disabled={busy} onValueChange={(next) => { setValue(next); setFailure(null); }}
+                      inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tako://pair?..." wrong={Boolean(failure)}
+                      className="flex-1" />
+                    {platform.readClipboard && <IconButton look="filled" size="large" label={t("mobile.onboarding.pasteFromClipboard")} onClick={() => void paste()}><ClipboardPaste size={20} /></IconButton>}
                   </div>
                   {failure && <Failed failure={failure} />}
                   {cameraLine}
@@ -219,8 +213,8 @@ export function Onboarding({ initial = null, reason = null, startAtLink = false,
               </div>
               <div className="flex shrink-0 flex-col items-center gap-1 px-6 pb-[calc(max(var(--m-kb,0px),var(--m-safe-bottom))+12px)] pt-3">
                 {scanFailed && !value.trim() && !busy
-                  ? <button type="button" data-scan-again="" className={PRIMARY} onClick={() => void openScanner()}><QrCode size={20} />{t("mobile.onboarding.scanAgain")}</button>
-                  : <button type="submit" disabled={busy || !value.trim()} className={PRIMARY}>{busy ? <WorkingDots /> : t(failure ? "mobile.onboarding.retry" : "mobile.pair.link")}</button>}
+                  ? <Button look="primary" size="page" icon={<QrCode />} data-scan-again="" onClick={() => void openScanner()} className="w-full">{t("mobile.onboarding.scanAgain")}</Button>
+                  : <Button look="primary" size="page" busy={busy} type="submit" disabled={!value.trim()} className="w-full">{t(failure ? "mobile.onboarding.retry" : "mobile.pair.link")}</Button>}
               </div>
             </form>
           </StepPane>

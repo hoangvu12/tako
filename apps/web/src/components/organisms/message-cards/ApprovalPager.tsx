@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { ChevronLeft, ChevronRight } from "@/icons";
 import { DraftCard, isDraftCard } from "./DraftCard";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_CARD } from "@/components/atoms/elevated";
 import { PendingApprovalActions, PendingApprovalPanel, type Pending } from "./PendingApproval";
 
@@ -61,18 +62,16 @@ export function useShownApproval(waiting: Pending[], threadId: string, botId: st
   };
 }
 
-const ARROW = "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] ease-out enabled:hover:bg-ink/[0.08] enabled:hover:text-ink disabled:text-ink/[0.28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11";
-
 function ApprovalPager({ index, count, disabled, onGo }: { index: number; count: number; disabled: boolean; onGo(index: number): void }) {
   return (
     <div className="-ms-1.5 me-auto flex items-center gap-1">
-      <button type="button" aria-label={t("approval.pager.previous")} title={t("approval.pager.previous")} disabled={disabled || index === 0} onClick={() => onGo(index - 1)} className={ARROW}>
-        <ChevronLeft size={18} aria-hidden="true" className="relative top-[0.5px] rtl:-scale-x-100" />
-      </button>
-      <span aria-live="polite" className="relative top-px whitespace-nowrap text-[13px] leading-[18px] tabular-nums text-ink-secondary">{t("approval.position", { index: index + 1, count })}</span>
-      <button type="button" aria-label={t("approval.pager.next")} title={t("approval.pager.next")} disabled={disabled || index === count - 1} onClick={() => onGo(index + 1)} className={ARROW}>
-        <ChevronRight size={18} aria-hidden="true" className="relative top-[0.5px] rtl:-scale-x-100" />
-      </button>
+      <IconButton size="row" label={t("approval.pager.previous")} disabled={disabled || index === 0} onClick={() => onGo(index - 1)}>
+        <ChevronLeft size={18} className="relative top-[0.5px] rtl:-scale-x-100" />
+      </IconButton>
+      <span aria-live="polite" className="relative top-px whitespace-nowrap text-label tabular-nums text-ink-secondary">{t("approval.position", { index: index + 1, count })}</span>
+      <IconButton size="row" label={t("approval.pager.next")} disabled={disabled || index === count - 1} onClick={() => onGo(index + 1)}>
+        <ChevronRight size={18} className="relative top-[0.5px] rtl:-scale-x-100" />
+      </IconButton>
     </div>
   );
 }

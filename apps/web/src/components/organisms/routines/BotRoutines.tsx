@@ -13,12 +13,13 @@ import { RoutinePage } from "@/mobile/RoutinePage";
 import { useAskForRoutines } from "@/state/server-data/routines";
 import { useStore, type Bot } from "@/state/store";
 import { useAutomationActions } from "./actions";
-import { BotSwitch, buttonCls, Card, NoteRow, PanelEmpty, rowCls, RowText } from "@/components/molecules/rows";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
+import { BotSwitch, Card, NoteRow, PanelEmpty, rowCls, RowText } from "@/components/molecules/rows";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 
-/** The last phoneRoutineFocus a list acted on: the panel mounts its list after the request, and acts on each one once. */
-let handledFocus = 0;
+let lastFocusActedOn = 0;
 
 function whenLine(automation: Automation): string {
   if (automation.startsWhen) return automation.startsWhen;
@@ -39,9 +40,9 @@ export function BotRoutines({ bot, label = true }: { bot: Bot; label?: boolean }
 
   const focus = state.phoneRoutineFocus;
   useEffect(() => {
-    if (focus.nonce <= handledFocus || !focus.routineId) return;
+    if (focus.nonce <= lastFocusActedOn || !focus.routineId) return;
     if (!automations.some((automation) => automation.id === focus.routineId)) return;
-    handledFocus = focus.nonce;
+    lastFocusActedOn = focus.nonce;
     setOpenId(focus.routineId);
   }, [focus, automations]);
 
@@ -96,14 +97,11 @@ const openRowCls = cn(rowCls, "relative transition-colors duration-100 hover:bg-
 
 function OpenButton({ name, hint, tone, onOpen }: { name: string; hint: string; tone?: string; onOpen: () => void }) {
   return (
-    <button
-      type="button"
+    <Pressable
       onClick={onOpen}
-      aria-label={`${name}, ${hint}`}
-      className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
-    >
+      aria-label={`${name}, ${hint}`} className="min-w-0 flex-1 text-start after:absolute after:inset-0 after:rounded-square">
       <RowText title={<span className="block truncate">{name}</span>} hint={<span className={cn("block truncate", tone)}>{hint}</span>} />
-    </button>
+    </Pressable>
   );
 }
 
@@ -137,7 +135,7 @@ function RoutinesLoadFailed({ readFollowUps }: { readFollowUps: () => Promise<vo
   return (
     <div role="alert" data-panel-empty="routines-error" className="flex flex-col items-center gap-2.5 px-4 py-4">
       <p className="text-pretty text-center text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("botPanel.routines.loadError")}</p>
-      <button type="button" className={buttonCls} disabled={trying} onClick={retry}>{t("botPanel.routines.retry")}</button>
+      <Button size="row" busy={trying} onClick={retry}>{t("botPanel.routines.retry")}</Button>
     </div>
   );
 }
@@ -147,7 +145,6 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
   const status = automationStatus(automation);
   const done = status.state === "done";
   const when = whenLine(automation);
-  // the panel reads in sentence case; the routine words are shared lowercase fragments, so the row's line takes the capital
   const hint = upperFirst(status.state === "needs-you" ? t("automations.needsYou", { reason: status.reason ?? "" }) : automation.enabled || done ? when : t("automations.status.paused"));
   const name = automation.name.trim() || automationSentence(automation, bot.name);
 

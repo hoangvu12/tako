@@ -3,9 +3,11 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { widgetNumber, widgetString, widgetTakesOther, type WidgetNode } from "../../../../../../packages/shared/widget";
 import { isChoiceList, WidgetChoices, widgetPieces } from "./WidgetChoices";
-import { useWidgetForm, WidgetOtherInput, WidgetRadioMark } from "./WidgetControls";
+import { useWidgetForm, WidgetOtherInput } from "./WidgetControls";
 import { WIDGET_ROW, WIDGET_ROW_CONTROLS, WidgetListRow, WidgetNodeView } from "./WidgetNodes";
 import { ALIGN, fourSides, kids } from "./widget-style";
+import { RadioMark } from "@/components/atoms/Radio";
+import { Pressable } from "@/components/atoms/Pressable";
 
 const isRow = (node: WidgetNode | undefined): boolean => node?.type === "Row" || node?.type === "Checkbox";
 const isRows = (node: WidgetNode | undefined): boolean => isRow(node) || node?.type === "ListViewItem";
@@ -61,13 +63,9 @@ function ListBody({ root, items, headed }: { root: WidgetNode; items: WidgetNode
   const shown = limit && !all && items.length > limit && chosenAt < limit ? items.slice(0, limit) : items;
   if (!items.length) return null;
   const more = shown.length < items.length && (
-    <button
-      type="button"
-      onClick={() => setAll(true)}
-      className="flex min-h-11 w-full items-center rounded-[12px] px-3 text-start text-[13px] font-medium leading-[18px] text-ink-secondary transition-colors hover:bg-inset hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-    >
+    <Pressable look="row" onClick={() => setAll(true)} className="flex min-h-11 items-center rounded-card px-3 text-label font-medium text-ink-secondary">
       {t("widget.showAll", { count: items.length })}
-    </button>
+    </Pressable>
   );
   return (
     <div className={cn("flex min-w-0 flex-col px-2 pb-2", !headed && "pt-2")}>
@@ -86,8 +84,6 @@ function ListBody({ root, items, headed }: { root: WidgetNode; items: WidgetNode
     </div>
   );
 }
-
-const CHOICE = "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 function ChoiceRows({ rows, name, required, takesOther, more }: { rows: WidgetNode[]; name: string; required: boolean; takesOther: boolean; more: ReactNode }) {
   const form = useWidgetForm();
@@ -153,12 +149,12 @@ function ChoiceRows({ rows, name, required, takesOther, more }: { rows: WidgetNo
                 if (!inner) choose(index, true);
               }}
               className={cn(
-                WIDGET_ROW, ALIGN[widgetString(row, "align") ?? "center"], CHOICE,
+                WIDGET_ROW, ALIGN[widgetString(row, "align") ?? "center"],
                 checked && "bg-inset", (checked || !form.locked) && "group/row", !form.locked && "cursor-pointer hover:bg-inset",
               )}
               style={{ gap }}
             >
-              <WidgetRadioMark on={checked} invalid={invalid} />
+              <RadioMark chosen={checked} wrong={invalid} />
               {kids(row).map((child, at) => <WidgetNodeView key={child.id ?? at} node={child} where={{ axis: "row", gap, item: true, lead: at === 0 }} />)}
             </div>
           );
@@ -168,10 +164,10 @@ function ChoiceRows({ rows, name, required, takesOther, more }: { rows: WidgetNo
           <div
             {...choice(rows.length, choosingOther)}
             onClick={() => choose(rows.length, true)}
-            className={cn(WIDGET_ROW, ALIGN.center, CHOICE, "gap-3", choosingOther && "bg-inset", !form.locked && "cursor-pointer hover:bg-inset")}
+            className={cn(WIDGET_ROW, ALIGN.center, "gap-3", choosingOther && "bg-inset", !form.locked && "cursor-pointer hover:bg-inset")}
           >
-            <WidgetRadioMark on={choosingOther} invalid={invalid} />
-            <span dir="auto" className="min-w-0 text-[14px] leading-5 text-ink">{t("question.other")}</span>
+            <RadioMark chosen={choosingOther} wrong={invalid} />
+            <span dir="auto" className="min-w-0 text-body text-ink">{t("question.other")}</span>
           </div>
         )}
       </div>

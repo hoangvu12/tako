@@ -1,17 +1,18 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Check, ChevronRight, Copy, Download, Search } from "../../icons";
+import { Check, ChevronRight, Copy, Download } from "../../icons";
 import { cn } from "@/lib/cn";
+import { Pressable } from "@/components/atoms/Pressable";
+import { SearchField } from "@/components/molecules/SearchField";
 import type { TableCell, TableColumn } from "@/components/molecules/RichTable";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { downloadTableCsv, numericColumns, SEARCHABLE_TABLE_ROWS, tableCsv, tableRowOrder, type TableSort } from "@/lib/table-data";
-import { CELL_PADDING_PX, columnMinimums, fitsColumns } from "@/lib/table-fit";
+import { columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { RoundButton } from "../RoundButton";
 import { Sheet } from "../Sheet";
 import { ViewerNote } from "./ViewerNote";
 
-/** Arrows as text after a no-break space, so one never wraps onto a line of its own: a browser may break before an icon. */
 const SORT_MARK = { ascending: "\u00A0↑", descending: "\u00A0↓", none: "\u00A0↑" } as const;
 
 export function TableViewer({ columns, rows, name, direction = "ltr", open, onClose }: {
@@ -71,13 +72,9 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
         </RoundButton>
       </div>}
       bodyClassName="!overflow-hidden flex flex-col !pb-0">
-      {rows.length > SEARCHABLE_TABLE_ROWS && <div className="shrink-0 px-4 pb-3">
-        <label className="flex h-11 items-center gap-2 rounded-full bg-menu px-4 text-ink-secondary">
-          <Search aria-hidden size={19} />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("table.search")} placeholder={t("table.search")}
-            className="h-full min-w-0 flex-1 border-0 bg-transparent text-[16px] text-ink placeholder:text-ink-tertiary" />
-          {deferredQuery.trim() && <span role="status" className="shrink-0 text-[13px] tabular-nums text-ink-tertiary">{rowCount(order.length)}</span>}
-        </label>
+      {rows.length > SEARCHABLE_TABLE_ROWS && <div className="flex shrink-0 items-center gap-3 px-4 pb-3">
+        <SearchField value={query} onChange={setQuery} label={t("table.search")} className="flex-1" />
+        {deferredQuery.trim() && <span role="status" className="shrink-0 text-[13px] tabular-nums text-ink-tertiary">{rowCount(order.length)}</span>}
       </div>}
       <div className="relative flex min-h-0 flex-1 flex-col" dir={direction}>
         <div ref={setScrollerEl} data-table-viewer="" data-fit={fit || undefined} data-scrolled={view.scrolled || undefined} tabIndex={0} role="region" aria-label={name}
@@ -87,11 +84,13 @@ export function TableViewer({ columns, rows, name, direction = "ltr", open, onCl
               const sorted = sort?.column === index;
               const align = alignment(column, index);
               return <th key={index} scope="col" aria-sort={sorted ? sort.descending ? "descending" : "ascending" : "none"} className="px-0 align-bottom" style={{ textAlign: align }}>
-                <button type="button" onClick={() => sortBy(index)} style={fit ? { minWidth: minimums[index]! + CELL_PADDING_PX } : undefined}
+                <Pressable onClick={() => sortBy(index)}
                   className={cn("block w-full px-3.5 py-2.5 text-[13px] leading-[1.35] font-medium text-balance [text-align:inherit] in-[th:first-child]:ps-4 in-[th:last-child]:pe-4", sorted ? "text-ink" : "text-ink-secondary", !fit && "inline-block w-auto max-w-[16rem] align-bottom")}>
-                  <span dir="auto" className="break-words [overflow-wrap:anywhere]">{column.content ?? (column.text || t("table.column", { number: index + 1 }))}</span>
-                  <span aria-hidden className={cn(!sorted && "opacity-35")}>{SORT_MARK[sorted ? sort.descending ? "descending" : "ascending" : "none"]}</span>
-                </button>
+                  <span className="block" style={fit ? { minWidth: minimums[index] } : undefined}>
+                    <span dir="auto" className="break-words [overflow-wrap:anywhere]">{column.content ?? (column.text || t("table.column", { number: index + 1 }))}</span>
+                    <span aria-hidden className={cn(!sorted && "opacity-35")}>{SORT_MARK[sorted ? sort.descending ? "descending" : "ascending" : "none"]}</span>
+                  </span>
+                </Pressable>
               </th>;
             })}</tr></thead>
             <tbody data-selectable="">{order.map((rowIndex) => <tr key={rowIndex}>{columns.map((column, index) => {

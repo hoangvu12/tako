@@ -1,11 +1,12 @@
 import { AnimatePresence } from "motion/react";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
 import { api, useStore, type Bot } from "@/state/store";
 import type { MainBotChoice } from "../../../../../../packages/shared/check-in";
+import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Button } from "@/components/atoms/Button";
@@ -33,7 +34,6 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
   const others = state.bots.filter(mayReplace(main));
   const found = others.filter((bot) => bot.name.toLowerCase().includes(query.trim().toLowerCase()));
   const choice = found.find((bot) => bot.id === picked);
-  const tabStop = choice ?? found[0];
 
   const confirm = async () => {
     if (!choice || saving) return;
@@ -48,14 +48,6 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       setSaving(false);
     }
   };
-  const walk = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-    if (!step || !tabStop) return;
-    event.preventDefault();
-    const at = (found.indexOf(tabStop) + step + found.length) % found.length;
-    setPicked(found[at]!.id);
-    event.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")[at]?.focus();
-  };
 
   return (
     <GrokDialog
@@ -69,28 +61,16 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       </>}
     >
       <SearchField value={query} onChange={setQuery} label={t("sidebar.grok.search")} autoFocus className="mb-2" />
-      <div
-        role="radiogroup"
-        aria-label={t("mainBot.choose")}
-        onKeyDown={walk}
-        className={cn(listCardCls, "overflow-y-auto overscroll-contain [scrollbar-width:thin]")}
-        style={{ height: Math.min(Math.max(others.length, 1), ROWS_IN_VIEW) * ROW_HEIGHT + LIST_PADDING }}
-      >
-        {found.map((bot) => (
-          <button
-            key={bot.id}
-            type="button"
-            role="radio"
-            aria-checked={bot.id === picked}
-            tabIndex={bot === tabStop ? 0 : -1}
-            onClick={() => setPicked(bot.id)}
-            className={cn("flex h-10 w-full shrink-0 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-start outline-none hover:bg-ink/6 focus-visible:bg-ink/6", bot.id === picked && "bg-ink/[0.08]")}
-          >
-            <BotAvatar bot={bot} size={22} animated={false} />
-            <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls)}>{bot.name}</span>
-            <Icon name="check" size={14} className={cn("shrink-0 text-ink", bot.id !== picked && "invisible")} />
-          </button>
-        ))}
+      <div className={cn(listCardCls, "overflow-y-auto overscroll-contain [scrollbar-width:thin]")} style={{ height: Math.min(Math.max(others.length, 1), ROWS_IN_VIEW) * ROW_HEIGHT + LIST_PADDING }}>
+        <RadioGroup label={t("mainBot.choose")} value={choice?.id ?? null} onValueChange={setPicked}>
+          {found.map((bot) => (
+            <RadioRow key={bot.id} value={bot.id} className="flex h-10 w-full shrink-0 items-center gap-3 rounded-field px-3 ready:hover:bg-ink/6 data-checked:bg-ink/[0.08]">
+              <BotAvatar bot={bot} size={22} animated={false} />
+              <span dir="auto" className={cn("min-w-0 flex-1 truncate", rowTitleCls)}>{bot.name}</span>
+              <Icon name="check" size={14} className={cn("shrink-0 text-ink", bot.id !== picked && "invisible")} />
+            </RadioRow>
+          ))}
+        </RadioGroup>
         {!found.length && (
           <p className={cn("m-0 flex h-10 items-center px-3", rowHintCls)}>{others.length ? t("sidebar.noMatch", { query: query.trim() }) : t("mainBot.noOthers")}</p>
         )}

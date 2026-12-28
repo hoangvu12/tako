@@ -12,7 +12,9 @@ import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Button } from "@/components/atoms/Button";
 import { IconButton } from "@/components/atoms/IconButton";
-import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } from "./GrokDialog";
+import { Pressable } from "@/components/atoms/Pressable";
+import { RadioRow } from "@/components/atoms/Radio";
+import { DialogPane, fieldLabelCls, GrokDialog, pillCls, pillPrimaryCls } from "./GrokDialog";
 import { Switch } from "@/components/atoms/Switch";
 import { TextButton } from "@/components/atoms/TextButton";
 import { Dropdown, type DropdownOption } from "./Dropdown";
@@ -22,14 +24,11 @@ import { useSpot } from "@/components/organisms/settings/settings-spot";
 
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
 export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
-const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
-export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-export const pillCls = rowButtonCls;
-export const pillPrimaryCls = rowPrimaryCls;
+export { pillCls, pillPrimaryCls };
 
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
@@ -37,7 +36,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
   const spot = useSpot(children);
   return (
     <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
-      <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-1 max-sm:flex-wrap">
         <h3 id={id} {...spot} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
         {action}
       </div>
@@ -149,15 +148,15 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
   const id = useId();
   const named = value !== undefined && value !== null && value !== "" && value !== false;
   return (
-    <button
-      type="button"
+    <Pressable
+      look="row"
       aria-labelledby={rest["aria-label"] ? undefined : named ? `${id}-title ${id}-value` : `${id}-title`}
       aria-describedby={hint ? `${id}-hint` : undefined}
       {...rest}
       disabled={disabled}
       title={tooltip}
       onClick={onClick}
-      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+      className={rowCls}
     >
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
@@ -166,7 +165,7 @@ export function NavRow({ title, hint, value, icon, leading, onClick, drill = tru
       {external
         ? <Icon name="link-external" size={12} className="shrink-0 text-ink-tertiary" />
         : drill && <ChevronRight size={14} className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
-    </button>
+    </Pressable>
   );
 }
 
@@ -221,11 +220,11 @@ export function OpenRow({ as: Row = "div", title, hint, value, leading, label, t
   return (
     <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
       {onOpen ? (
-        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : value ? `${id}-title ${id}-value` : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
+        <Pressable title={tooltip} aria-label={label} aria-labelledby={label ? undefined : value ? `${id}-title ${id}-value` : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
           disabled={disabled} onClick={onOpen} aria-expanded={expanded}
-          className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
+          className={cn(wordsCls, "after:absolute after:inset-0 after:rounded-[inherit]")}>
           {words}
-        </button>
+        </Pressable>
       ) : <div title={tooltip} className={wordsCls}>{words}</div>}
       <RowValue value={value} id={`${id}-value`} />
       <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
@@ -316,7 +315,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
   checked: boolean;
   onClick: () => void;
   disabled?: boolean;
-  role?: "checkbox" | "radio" | "option";
+  role?: "checkbox" | "radio";
   tabIndex?: number;
   "data-panel-choice"?: string;
   "data-sheet-row"?: string;
@@ -324,20 +323,28 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
   "aria-label"?: string;
 }) {
   return (
-    <button
-      type="button"
+    <Pressable
+      look="row"
       {...rest}
       role={role}
-      aria-checked={role === "option" ? undefined : checked}
-      aria-selected={role === "option" ? checked : undefined}
+      aria-checked={checked}
       disabled={disabled}
       onClick={onClick}
-      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+      className={rowCls}
     >
       {leading}
       <RowText title={title} hint={hint} />
       <span className="flex w-3 shrink-0 justify-end text-ink max-sm:w-5">{checked && <Icon name="check" size={12} className="max-sm:size-5" />}</span>
-    </button>
+    </Pressable>
+  );
+}
+
+export function ChoiceRow({ value, title, hint, onClick, ...rest }: { value: string; title: ReactNode; hint?: ReactNode; onClick?: () => void; "data-panel-choice"?: string }) {
+  return (
+    <RadioRow {...rest} value={value} onClick={onClick} className={cn(rowCls, "group/choice w-full ready:hover:bg-ink/[0.035] ready:active:bg-ink/[0.05]")}>
+      <RowText title={title} hint={hint} />
+      <span className="invisible flex w-3 shrink-0 justify-end text-ink group-data-checked/choice:visible max-sm:w-5"><Icon name="check" size={12} className="max-sm:size-5" /></span>
+    </RadioRow>
   );
 }
 

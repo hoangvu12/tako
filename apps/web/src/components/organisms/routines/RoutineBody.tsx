@@ -14,11 +14,14 @@ import { useStore, type Bot } from "@/state/store";
 import type { UsagePeriod } from "../../../../../../packages/shared/spend";
 import { AlertTriangle, Copy, FlaskConical, Trash2 } from "@/icons";
 import { useAutomationActions } from "./actions";
+import { BareTextArea } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { rowCls } from "@/components/molecules/rows";
 import type { MenuRow } from "@/components/molecules/Menu";
 import { RoutineSettings } from "./RoutineSettings";
 import { WebhookSettings } from "./WebhookSettings";
-import { pillCls, primaryPillCls, Surface } from "@/components/molecules/RoutineRows";
+import { Surface } from "@/components/molecules/RoutineRows";
 import type { RoutineDraft } from "./routine-drafts";
 import { useRowSaves, type ShownRoutine } from "./routine-saves";
 
@@ -80,7 +83,7 @@ export function RoutineBody({ bot, shown, draft, actions, onMoved, onOpenRun }: 
   return (
     <>
       <Attention shown={shown} warning={value && forecastWarning(value)} openRun={openRun} actions={actions}
-        slower={slower && <button type="button" data-routine-action="less-often" onClick={() => void saves.routine("slower", automation.id, { schedule: slower })} className={pillCls}>{t("routines.lessOften")}</button>}
+        slower={slower && <Button size="row" data-routine-action="less-often" onClick={() => void saves.routine("slower", automation.id, { schedule: slower })}>{t("routines.lessOften")}</Button>}
         slowerError={saves.errors.slower} />
       <Words draft={draft} error={saves.errors.words} onSave={saveWords} onCancel={() => { saves.fail("words", undefined); draft.drop(); }} />
       {routine && <RoutineSettings bot={bot} shown={{ automation, routine }} saves={saves} actions={actions} />}
@@ -109,7 +112,7 @@ function Attention({ shown: { automation, routine }, warning, slower, slowerErro
   };
   const fix = status.fix && fixes[status.fix];
   const notes: Array<{ text?: string | null; action?: ReactNode }> = [
-    { text: status.reason, action: fix && <button type="button" data-routine-action="fix" onClick={fix} className={primaryPillCls}>{t(AUTOMATION_FIX_LABEL[status.fix!])}</button> },
+    { text: status.reason, action: fix && <Button size="row" look="primary" data-routine-action="fix" onClick={fix}>{t(AUTOMATION_FIX_LABEL[status.fix!])}</Button> },
     { text: routine?.warning },
     { text: routine && !routine.enabled && routine.pausedFor ? pauseLine(routine.pausedFor) : null },
     { text: warning, action: slower },
@@ -133,20 +136,21 @@ function Words({ draft, error, onSave, onCancel }: { draft: RoutineDraft; error?
   return (
     <Surface data-routine-card="words" className={cn("py-0 focus-within:inset-ring focus-within:inset-ring-ink/25", draft.isChanged && "inset-ring inset-ring-ink/25")}>
       <div className="content-center px-3.5 py-3">
-        <textarea
+        <BareTextArea
           rows={1}
           aria-label={t("routines.inline.what")}
           placeholder={t("routines.inline.whatPlaceholder")}
           value={draft.prompt}
-          onChange={(event) => draft.change({ prompt: event.target.value })}
-          onKeyDown={(event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && draft.isChanged && !draft.isSaving) void onSave(); }}
-          className="m-0 block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[21px] text-ink outline-none [field-sizing:content] placeholder:text-ink/40 in-[.tako-mobile]:text-[16px] in-[.tako-mobile]:leading-[22px]"
+          onValueChange={(prompt) => draft.change({ prompt })}
+          submitsWith="mod+enter"
+          onSubmit={() => { if (draft.isChanged && !draft.isSaving) void onSave(); }}
+          className="text-[14px] leading-[21px]"
         />
         {draft.isChanged && (
           <div className="mt-2.5 flex items-center justify-end gap-2">
             {error && <p role="alert" className="m-0 min-w-0 flex-1 text-[12px] leading-4 text-danger">{error}</p>}
-            <button type="button" onClick={onCancel} disabled={draft.isSaving} className={pillCls}>{t("common.cancel")}</button>
-            <button type="button" data-routine-action="save" onClick={() => void onSave()} disabled={draft.isSaving} className={primaryPillCls}>{t("common.save")}</button>
+            <Button size="row" onClick={onCancel} disabled={draft.isSaving}>{t("common.cancel")}</Button>
+            <Button size="row" look="primary" data-routine-action="save" onClick={() => void onSave()} busy={draft.isSaving}>{t("common.save")}</Button>
           </div>
         )}
       </div>
@@ -180,7 +184,7 @@ function Runs({ runs, usage }: { runs: readonly RoutineRun[]; usage?: { week: Us
       <Surface className="mt-0 [--row-min:40px]">
         {past.length === 0 && <div className={quietRowCls}>{t("automations.panel.noRuns")}</div>}
         {past.length > 0 && <ul className="contents">{(all ? past : past.slice(0, RECENT_RUNS)).map((run) => <Run key={run.id} run={run} />)}</ul>}
-        {!all && past.length > RECENT_RUNS && <button type="button" data-routine-action="all-runs" onClick={() => setAll(true)} className={cn(quietRowCls, "cursor-pointer text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>{t("routines.runs.all", { count: past.length })}</button>}
+        {!all && past.length > RECENT_RUNS && <Pressable look="row" data-routine-action="all-runs" onClick={() => setAll(true)} className={quietRowCls}>{t("routines.runs.all", { count: past.length })}</Pressable>}
       </Surface>
     </section>
   );

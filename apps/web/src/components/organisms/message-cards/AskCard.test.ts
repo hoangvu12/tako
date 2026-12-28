@@ -39,11 +39,10 @@ describe("AskChoices", () => {
   it("shows the tapped choice on its way and holds the others until it lands", () => {
     const html = render({ sending: "No" });
     const tags = html.match(/<button[^>]*data-ask-choice[^>]*>/g)!;
-    expect(tags[2]).toContain('aria-busy="true"');
+    expect(tags.map((tag) => tag.includes('aria-busy="true"'))).toEqual([false, false, true]);
     expect(tags[2]).toContain('aria-checked="true"');
     expect(tags[2]).not.toContain(' disabled=""');
     expect(tags[0]).toContain(' disabled=""');
-    expect(html).toContain("motion-safe:animate-spin");
   });
 
   it("is a checkbox group for several picks, and tags each choice for the surface that shows it", () => {
@@ -76,7 +75,10 @@ describe("AskReply", () => {
   it("is a field with an ink send button, which waits for words", () => {
     const html = renderToStaticMarkup(createElement(AskReply, { label: "Answer", placeholder: "write your answer", color: "teal", value: "", onChange: () => {}, onSend: () => {} }));
     expect(html).toContain('placeholder="write your answer"');
-    expect(html).toMatch(/<button type="submit" disabled=""[^>]*class="[^"]*ui-button-primary/);
+    const send = /<button[^>]*type="submit"[^>]*>/.exec(html)![0];
+    expect(send).toContain('aria-label="Send"');
+    expect(send).toContain('disabled=""');
+    expect(send).toContain('data-button-look="primary"');
   });
 });
 

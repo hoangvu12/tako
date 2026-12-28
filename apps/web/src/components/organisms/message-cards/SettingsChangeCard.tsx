@@ -9,6 +9,7 @@ import {
   canUndoSettings, changedLines, isLongSetting, settingGroup, settingLabel, settingValue, type ChangedLine, type SettingChange, type SettingsChange, type SettingWords,
 } from "../../../../../../packages/shared/settings-change";
 import { CardSettledRow } from "./AskCard";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { EventRow } from "@/components/organisms/chat/EventRow";
 import { UndoSlot, useUndo } from "./UndoSlot";
@@ -65,11 +66,10 @@ function SettingRow({ row, words }: { row: SettingChange; words: SettingWords })
       <div data-setting-row={row.setting} className={ROW_GRID}>
         <span className="break-words text-ink">{settingLabel(row, words)}</span>
         {long ? (
-          <button type="button" aria-expanded={open} aria-controls={textId} onClick={() => setOpen(!open)}
-            className="-mx-1.5 flex min-w-0 items-center gap-1.5 justify-self-start rounded-md px-1.5 text-start font-medium text-ink hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <Pressable aria-expanded={open} aria-controls={textId} onClick={() => setOpen(!open)} className="-mx-1.5 flex min-w-0 items-center gap-1.5 justify-self-start rounded-square px-1.5 text-start font-medium text-ink ready:hover:bg-fill">
             <span className="min-w-0">{linesSummary(lines)}</span>
             <ChevronRight size={14} aria-hidden="true" className={cn("shrink-0 text-ink-tertiary", open ? "rotate-90" : "rtl:-scale-x-100")} />
-          </button>
+          </Pressable>
         ) : <FromTo row={row} words={words} />}
       </div>
       {long && <div id={textId} hidden={!open}><ChangedText lines={lines} /></div>}

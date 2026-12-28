@@ -55,7 +55,7 @@ describe("GoalRunCard", () => {
   it("shows a one-on-one run as the bot's own work, with Stop only while it works", () => {
     const working = renderToStaticMarkup(createElement(GoalRunCard, { message: message("working"), onStop: () => {} }));
     expect(working).toContain("Sprout · Step 3 of 12");
-    expect(working).toContain(">Stop</button>");
+    expect(working).toMatch(/<button[^>]*>(?:<[^>]+>)*Stop</);
     const done = renderToStaticMarkup(createElement(GoalRunCard, { message: message("completed"), onStop: () => {} }));
     expect(done).toContain("Sprout · 5 turns");
     expect(done).not.toContain("<button");

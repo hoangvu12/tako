@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { rowCls, useSubPage } from "@/components/molecules/ListRows";
 import { usePresetChanges } from "@/components/organisms/voice/presets/preset-calls";
@@ -64,7 +65,7 @@ export function KeyGroup({ service, agentStays, startsFocused = false }: { servi
       <SettingsRows>
         <div className={cn(rowCls, "min-h-[52px]")}>
           {editing ? (
-            <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} buttonClassName="px-4" autoFocus={replacing || startsFocused}>
+            <KeyForm id={service.id} entry={entry} action={t("voice.key.save")} busyAction={t("voice.key.checking")} autoFocus={replacing || startsFocused}>
               {replacing && <button type="button" className="ui-button ui-button-pill h-9 shrink-0 px-4" onClick={() => setReplacing(false)}>{t("voice.key.cancel")}</button>}
             </KeyForm>
           ) : (
@@ -233,10 +234,10 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
     ? (
       <>
         {t("voice.models.ownAgent", { agent: state.agent.name })}
-        <button type="button" data-voice-open-elevenlabs="" onClick={() => void openExternalLink(ELEVENLABS_AGENTS)}
+        <Pressable data-voice-open-elevenlabs="" onClick={() => void openExternalLink(ELEVENLABS_AGENTS)}
           className="ms-1.5 inline-flex cursor-pointer items-center gap-1 rounded text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
           {t("voice.models.openElevenLabs")}<ExternalLink size={11} aria-hidden="true" />
-        </button>
+        </Pressable>
       </>
     )
     : t("voice.models.takoAgent");
@@ -245,11 +246,11 @@ export function ElevenLabsCalls({ state, own, takesCalls, partRows, fallback }: 
     return (
       <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035] max-sm:flex-wrap")}>
         <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full", on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")} />
-        <button type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => pick(agent)}
+        <Pressable role="radio" aria-checked={on} disabled={busy} onClick={() => pick(agent)}
           className="min-w-0 flex-1 cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
           <span className="block text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</span>
           {sub && <span className={cn("block", QUIET_NOTE)}>{sub}</span>}
-        </button>
+        </Pressable>
         {end && <span className="relative shrink-0 max-sm:basis-full max-sm:ps-7">{end}</span>}
       </div>
     );

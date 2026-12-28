@@ -37,6 +37,7 @@ function render(authenticated: boolean, options: { email?: string; signOut?: boo
   return renderFirstAiPage();
 }
 
+const buttonsNamed = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>(?:<span[^>]*>)*${name}</`, "g")) ?? [];
 const accountLine = (html: string, instanceId: string) =>
   html.match(new RegExp(`data-account="${instanceId}"[\\s\\S]*?data-row-hint=""[^>]*>([^<]*)<`))?.[1];
 
@@ -45,14 +46,14 @@ describe("Settings → Models → ChatGPT accounts", () => {
     const html = render(false);
     expect(html).toContain('data-account="codex" data-account-state="signedOut"');
     expect(html).toContain("Not signed in");
-    expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(1);
+    expect(buttonsNamed(html, "Sign in")).toHaveLength(1);
   });
 
   it("shows a signed-in account by its email and offers nothing to replace it", () => {
     const html = render(true, { email: "ada@example.test", signOut: true });
     expect(html).toContain('data-account-state="signedIn"');
     expect(accountLine(html, "codex")).toBe("ada@example.test");
-    expect(html).not.toMatch(/<button[^>]*>Sign in<\/button>/);
+    expect(buttonsNamed(html, "Sign in")).toEqual([]);
     expect(accountLine(render(true), "codex")).toBe("Signed in");
   });
 
@@ -325,7 +326,7 @@ describe("Settings → Models → Claude accounts", () => {
     expect(html).toContain("personal@example.test · Studio");
     expect(html).toContain("Not signed in");
     expect(html).toContain("Sign-in not confirmed yet");
-    expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(2);
+    expect(buttonsNamed(html, "Sign in")).toHaveLength(2);
     expect(html).not.toContain("claude auth login");
   });
 
@@ -347,7 +348,8 @@ describe("Settings → Models → Claude accounts", () => {
     fixture.config = { defaultModelSelection: { instanceId: "claude-work", model: "sonnet" } };
     try {
       const html = renderClaude(claude("claude", "Personal", true), claude("claude-work", "Work", true));
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="New bots start on this account\. Pick another model for new bots first\."[^>]*>Remove<\/button>/);
+      const [remove] = buttonsNamed(html, "Remove").filter((one) => one.includes("New bots start on this account. Pick another model for new bots first."));
+      expect(remove).toContain('disabled=""');
     } finally {
       fixture.config = undefined;
     }

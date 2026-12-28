@@ -2,11 +2,11 @@ import { sep } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { classesGiven, jsxTags, pageFiles } from "@/testing/jsx-tags";
 
-const FINISHED = ["Badge", "Button", "Checkbox", "IconButton", "Kbd", "Meter", "PasswordField", "Progress", "Radio", "SegmentedControl", "Slider", "Spinner", "StatusDot", "Switch", "TextArea", "TextButton", "TextField"];
-const PLACES = /^(?:[a-z-]+:)*-?(?:m[trblxyse]?|w|min-w|max-w|flex|grow|shrink|basis|self|justify-self|order|col|row|top|bottom|start|end|left|right|inset|inset-x|inset-y|z)-\S+$|^(?:[a-z-]+:)*(?:absolute|relative|sticky|grow|shrink|hidden|block|flex|inline-flex)$/;
+const FINISHED = ["Badge", "Button", "ButtonLink", "Checkbox", "IconButton", "IconLink", "Kbd", "Meter", "PasswordField", "Progress", "Radio", "SegmentedControl", "Slider", "Spinner", "StatusDot", "Switch", "TextArea", "TextButton", "TextField"];
+const PLACES = /^(?:@?[a-z-]+(?:\[[^\]]+\])?:)*-?(?:m[trblxyse]?|w|min-w|max-w|flex|grow|shrink|basis|self|justify-self|order|col|row|top|bottom|start|end|left|right|inset|inset-x|inset-y|z)-\S+$|^(?:@?[a-z-]+(?:\[[^\]]+\])?:)*(?:absolute|relative|sticky|grow|shrink|hidden|block|flex|inline-flex)$/;
 
 function restyled(file: string, source: string): string[] {
-  const used = FINISHED.filter((name) => new RegExp(`from "[^"]*/atoms/${name}"`).test(source));
+  const used = FINISHED.filter((name) => new RegExp(`\\b${name}\\b[^;]*from "[^"]*/atoms/`).test(source));
   return jsxTags(file, source, used).flatMap(({ at, name, text }) =>
     classesGiven(text).filter((given) => !PLACES.test(given)).map((given) => `${at}: ${name} takes no ${given}`));
 }

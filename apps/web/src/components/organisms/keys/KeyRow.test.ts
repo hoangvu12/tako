@@ -28,7 +28,8 @@ describe("an empty key row", () => {
     const html = render({ id: "anthropic" });
     expect(html).toContain("Anthropic API key");
     expect(html).toContain("Claude models, billed per token");
-    expect(html).toMatch(/<input[^>]*type="password"[^>]*placeholder="sk-ant-…"[^>]*aria-label="Anthropic API key"[^>]*value=""/);
+    const field = html.match(/<input[^>]*>/)![0];
+    for (const said of ['type="password"', 'placeholder="sk-ant-…"', 'aria-label="Anthropic API key"', 'value=""']) expect(field).toContain(said);
     expect(html).toContain('aria-label="Show key"');
     expect(html.match(/data-key-save=/g)).toHaveLength(1);
     expect(html).toMatch(/data-key-save="true"[^>]*disabled=""/);
@@ -100,7 +101,6 @@ describe("a saved key", () => {
     expect(html).toContain("Install DeepSeek Harness here");
     expect(html).toContain("••••••••9z9z");
 
-    // Nothing Tako can install here: no install offer.
     fixture.instances = [{ ...deepseek("unavailable"), install: { command: { linux: "npm install -g @deepseek-ai/dsh" } } } as InstanceInfo];
     expect(render({ id: "deepseek" })).not.toContain("data-key-engine-missing");
     fixture.instances = [deepseek("available")];
@@ -114,7 +114,6 @@ describe("a saved key", () => {
     expect(render({ id: "xai" })).not.toContain("data-key-engine-missing");
     fixture.instances = [{ ...deepseek("unavailable"), instanceId: "xaiApi", displayName: "xAI API", install: undefined }, grokCli];
     expect(render({ id: "xai" })).not.toContain("data-key-engine-missing");
-    // An unavailable engine with nothing to install doesn't hide one that has a command.
     fixture.config = { deepseek: { configured: true, last4: "9z9z" } };
     fixture.instances = [{ ...deepseek("unavailable"), displayName: "Other", install: undefined }, deepseek("unavailable")];
     expect(render({ id: "deepseek" })).toContain("Saved, but DeepSeek Harness isn&#x27;t installed on this computer yet");

@@ -1,10 +1,10 @@
-// A Mermaid diagram full screen (ChatMarkdown.tsx): zoom, fit, drag or pinch to pan, Download PNG. Escape closes only
-// this viewer. The full-screen viewer is an idea from Threebot (MIT).
+// The full-screen viewer is an idea from Threebot (MIT).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Download, RotateCcw, Scan } from "@/icons";
 
 import { activeLocale, t } from "@/lib/i18n";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
 
 export interface DiagramView { scale: number; x: number; y: number }
@@ -24,8 +24,7 @@ export function fitScale(width: number, height: number, stageWidth: number, stag
   return clampScale(Math.min(FIT_MAX, (stageWidth - FIT_PAD * 2) / width, (stageHeight - FIT_PAD * 2) / height));
 }
 
-const BUTTON = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-45 touch:size-10";
-const GROUP = "flex items-center gap-0.5 rounded-full border-[0.5px] border-transparent bg-app p-0.5";
+const GROUP = "flex items-center gap-0.5 rounded-full border-[0.5px] border-transparent bg-app p-0.5 touch:gap-2 touch:p-1";
 
 const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
 const STOP = { onClick: stop, onDoubleClick: stop, onMouseDown: stop, onPointerDown: stop, onPointerUp: stop, onTouchStart: stop, onContextMenu: stop, onKeyDown: stop };
@@ -40,7 +39,6 @@ function saveBlob(blob: Blob, name: string) {
     link.click();
   } finally {
     link.remove();
-    // Chromium may consume the Blob after the click task.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
@@ -97,7 +95,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   };
   const zoomBy = (factor: number) => setView((current) => zoomAt(current, current.scale * factor, 0, 0));
 
-  // the diagram's own size from its viewBox: mermaid draws it at 100% width capped by an inline max-width
   useLayoutEffect(() => {
     const element = contentRef.current?.querySelector("svg");
     if (!element) return;
@@ -111,7 +108,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     element.style.maxWidth = "none";
     setSize(measured);
     fit(measured);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svg]);
 
   useEffect(() => {
@@ -144,7 +140,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     };
   }, []);
 
-  // a pinch on a trackpad (or Ctrl/⌘ with the wheel) zooms at the pointer; a plain wheel or two-finger scroll pans
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -160,7 +155,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     };
     stage.addEventListener("wheel", onWheel, { passive: false });
     return () => stage.removeEventListener("wheel", onWheel);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const begin = () => { gesture.current = { view: viewRef.current, points: [...pointers.current.values()] }; };
@@ -218,7 +212,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
       tabIndex={-1}
       data-mermaid-viewer
       className="fixed inset-0 z-[70] bg-app outline-none"
-      // a portal still bubbles React events to the message it opened from
       {...STOP}
     >
       <div
@@ -239,27 +232,27 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
       </div>
       <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] mr-[calc(max(12px,var(--caption-room,0px))-12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
         <div className={GROUP}>
-          <button type="button" className={BUTTON} onClick={() => zoomBy(1 / STEP)} disabled={view.scale <= MIN_SCALE} aria-label={t("mermaid.zoomOut")} title={t("mermaid.zoomOut")}>
+          <IconButton onClick={() => zoomBy(1 / STEP)} disabled={view.scale <= MIN_SCALE} label={t("mermaid.zoomOut")}>
             <Icon name="zoom-out" size={16} />
-          </button>
-          <span className="min-w-10 text-center text-[12px] leading-4 tabular-nums text-ink-secondary" aria-live="polite">{percent}</span>
-          <button type="button" className={BUTTON} onClick={() => zoomBy(STEP)} disabled={view.scale >= MAX_SCALE} aria-label={t("mermaid.zoomIn")} title={t("mermaid.zoomIn")}>
+          </IconButton>
+          <span className="min-w-10 text-center text-small tabular-nums text-ink-secondary" aria-live="polite">{percent}</span>
+          <IconButton onClick={() => zoomBy(STEP)} disabled={view.scale >= MAX_SCALE} label={t("mermaid.zoomIn")}>
             <Icon name="zoom-in" size={16} />
-          </button>
-          <button type="button" className={BUTTON} onClick={() => setView({ scale: 1, x: 0, y: 0 })} aria-label={t("mermaid.reset")} title={t("mermaid.reset")}>
-            <RotateCcw size={15} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <button type="button" className={BUTTON} onClick={() => fit()} aria-label={t("mermaid.fit")} title={t("mermaid.fit")}>
-            <Scan size={15} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </IconButton>
+          <IconButton onClick={() => setView({ scale: 1, x: 0, y: 0 })} label={t("mermaid.reset")}>
+            <RotateCcw size={15} strokeWidth={1.75} />
+          </IconButton>
+          <IconButton onClick={() => fit()} label={t("mermaid.fit")}>
+            <Scan size={15} strokeWidth={1.75} />
+          </IconButton>
         </div>
         <div className={GROUP}>
-          <button type="button" className={BUTTON} onClick={() => void download()} disabled={!size} aria-label={t("mermaid.downloadPng")} title={t("mermaid.downloadPng")}>
-            <Download size={15} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <button type="button" className={BUTTON} onClick={onClose} aria-label={t("mermaid.close")} title={t("mermaid.close")}>
+          <IconButton onClick={() => void download()} disabled={!size} label={t("mermaid.downloadPng")}>
+            <Download size={15} strokeWidth={1.75} />
+          </IconButton>
+          <IconButton onClick={onClose} label={t("mermaid.close")}>
             <Icon name="close" size={16} />
-          </button>
+          </IconButton>
         </div>
       </div>
       {saveFailed && (

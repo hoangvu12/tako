@@ -138,7 +138,7 @@ it("keeps the tabs in sight while the way back is chosen, where they cannot be p
   show(cardOf(several(3), { return_date: "2027-01-17", returns: [back], tabs: [{ label: "Best", offers: [1, 2, 3] }, { label: "Cheapest", offers: [3, 2] }] }));
   press("Choose returning flight");
   press("Cheapest");
-  expect(button("Cheapest").disabled).toBe(true);
+  expect(button("Cheapest").getAttribute("aria-disabled")).toBe("true");
   expect(seen()).toContain("Return Air");
   press("Back");
   press("Cheapest");

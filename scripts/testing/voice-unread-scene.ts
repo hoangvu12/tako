@@ -32,8 +32,8 @@ export async function shootReadsThatFail(routes: PreviewRoute[], { open, save, p
   await tryAgain("[data-voice-read-everything-again]", "[data-voice-preset]");
   await save("unread-voice-page-after-try-again");
   notRead = "voices";
-  await open("bot", '[data-panel-tab="advanced"]');
-  await press('[data-panel-tab="advanced"]');
+  await open("bot", '[data-panel-tabs] [data-tab="advanced"]');
+  await press('[data-panel-tabs] [data-tab="advanced"]');
   await there("[data-voice-read-again]");
   await delay(600);
   await save("unread-bot-voice-row");

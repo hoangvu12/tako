@@ -7,6 +7,8 @@ import { useFinishTask } from "@/state/server-data/tracked-tasks";
 import { useStore } from "@/state/store";
 import { useTurnLive } from "@/state/turn-status";
 import { CheckCircle2, CircleAlert, CircleDashed, Clock3, Loader2, XCircle, type GlyphIcon } from "@/icons";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { useOpenJob } from "./use-open-job";
@@ -41,11 +43,15 @@ function FinishMark({ job }: { job: Job }) {
     finishTask(job.task).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error) })).finally(() => setBusy(false));
   };
   return (
-    <button type="button" data-finish-task disabled={busy} onClick={finish} aria-label={t("tasks.finish", { title: job.task.title })} title={t("tasks.finish", { title: job.task.title })}
-      className={cn(MARK_SLOT, "relative cursor-pointer text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-default")}>
-      <span aria-hidden="true" className="size-2.5 rounded-full bg-accent group-hover/job:hidden job-focus-seen:hidden touch:hidden" />
-      <CheckCircle2 size={18} aria-hidden="true" className="hidden group-hover/job:block job-focus-seen:block touch:block" />
-    </button>
+    <Pressable data-finish-task busy={busy} onClick={finish} aria-label={t("tasks.finish", { title: job.task.title })} title={t("tasks.finish", { title: job.task.title })}
+      className={cn(MARK_SLOT, "text-ink-secondary hover:text-ink")}>
+      {busy ? <Spinner size="icon" /> : (
+        <>
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-accent group-hover/job:hidden job-focus-seen:hidden touch:hidden" />
+          <CheckCircle2 size={18} aria-hidden="true" className="hidden group-hover/job:block job-focus-seen:block touch:block" />
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -63,8 +69,7 @@ export function JobRow({ job, now }: { job: Job; now: number }) {
   return (
     <li data-job={state} className="group/job flex h-[60px] items-center rounded-[10px] hover:bg-ink/[0.05]">
       {state === "review" ? <FinishMark job={job} /> : <Mark state={state} />}
-      <button type="button" onClick={() => openJob(job)}
-        className="-ms-3 flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+      <Pressable onClick={() => openJob(job)} className="-ms-3 flex h-full min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-start">
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block truncate text-[14px] font-medium leading-5 text-ink">{task.title}</span>
           <span dir="auto" className="block truncate text-[13px] leading-[18px] text-ink-secondary">
@@ -77,7 +82,7 @@ export function JobRow({ job, now }: { job: Job; now: number }) {
           <BotAvatar bot={bot} state="idle" size={20} animated={false} />
           <span dir="auto" className="min-w-0 truncate">{bot.name}</span>
         </span>
-      </button>
+      </Pressable>
     </li>
   );
 }

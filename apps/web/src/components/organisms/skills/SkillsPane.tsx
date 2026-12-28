@@ -6,9 +6,9 @@ import { friendlyError } from "@/lib/plain-error";
 import { useAddSkillsFromLink, useBotSkills, useSkillSaves, type BotSkill, type SkillSaves } from "@/state/server-data/bot-skills";
 import { useStore, type Bot } from "@/state/store";
 import { ENGINES_WITH_SKILL_SWITCH, usesEngineSkills } from "../../../../../../packages/shared/app-skills";
+import { TextField } from "@/components/atoms/TextField";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, OpenRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { Switch } from "@/components/atoms/Switch";
 import { FailureOr, UntilLoaded, SkillHint, Waiting } from "./parts";
 import { SkillPage } from "./SkillPage";
@@ -88,7 +88,7 @@ function AddSkillLink({ bot, onClose }: { bot: Bot; onClose: () => void }) {
     <FormDialog data-panel-modal="skill-link" title={t("appSkills.link.title")} saveLabel={t("common.add")} busyLabel={t("appSkills.link.adding")} canSave={Boolean(source.trim())} busy={adding}
       error={error} onSave={save} onClose={onClose}>
       <FormField label={t("appSkills.link.label")}>
-        <input data-autofocus value={source} placeholder={t("appSkills.link.placeholder")} onChange={(event) => { setSource(event.target.value); setError(null); }} className={textFieldCls} />
+        <TextField data-autofocus value={source} placeholder={t("appSkills.link.placeholder")} onValueChange={(next) => { setSource(next); setError(null); }} />
       </FormField>
     </FormDialog>
   );

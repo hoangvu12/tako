@@ -7,7 +7,9 @@ import { t } from "@/lib/i18n";
 import { listingDomain, siteIconUrl } from "@/lib/site-icon";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message } from "@/state/store";
-import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_ICON_SHAPE, CARD_BUTTON_MD, cardPrimary, cardSecondary, cardTertiary } from "./AskCard";
+import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 
 const ICONS: Record<JobOfferIcon, GlyphIcon> = {
   email: Mail, calendar: Calendar, reminder: Bell, message: MessageSquare, shopping: Store, delivery: Box,
@@ -52,8 +54,7 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
     }
   };
   const turn = (to: number) => { setPage(to); setFailedId(null); };
-  const start = <button type="button" disabled={pressed !== null} onClick={() => void press("start")} className={state === "skipped" ? cardSecondary(CARD_BUTTON_MD) : cardPrimary(CARD_BUTTON_MD)}>{saved.action ?? t("jobOffer.start")}</button>;
-  const arrow = cn(ASK_ICON_SHAPE, cardTertiary(""), "size-7");
+  const start = <Button size="card" look={state === "skipped" ? "secondary" : "primary"} disabled={pressed !== null} onClick={() => void press("start")}>{saved.action ?? t("jobOffer.start")}</Button>;
 
   return (
     <div role="group" aria-label={t("jobOffer.label", { title: saved.title })} data-job-offer={state}
@@ -64,10 +65,10 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
       {problem && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-danger">{problem}</p>}
       <div className="mt-3 flex min-h-8 flex-wrap items-center justify-end gap-1.5">
         {offers.length > 1 && (
-          <div className="-ms-1.5 me-auto flex items-center gap-0.5 text-[13px] leading-[18px] text-ink-secondary">
-            <button type="button" disabled={page === 0} onClick={() => turn(page - 1)} aria-label={t("jobOffer.previous")} title={t("jobOffer.previous")} className={arrow}><ChevronLeft size={16} /></button>
+          <div className="-ms-1.5 me-auto flex items-center gap-0.5 text-label text-ink-secondary">
+            <IconButton size="row" disabled={page === 0} onClick={() => turn(page - 1)} label={t("jobOffer.previous")}><ChevronLeft size={16} className="rtl:-scale-x-100" /></IconButton>
             <span className="tabular-nums">{t("jobOffer.position", { position: page + 1, count: offers.length })}</span>
-            <button type="button" disabled={page === offers.length - 1} onClick={() => turn(page + 1)} aria-label={t("jobOffer.next")} title={t("jobOffer.next")} className={arrow}><ChevronRight size={16} /></button>
+            <IconButton size="row" disabled={page === offers.length - 1} onClick={() => turn(page + 1)} label={t("jobOffer.next")}><ChevronRight size={16} className="rtl:-scale-x-100" /></IconButton>
           </div>
         )}
         {state === "started" ? (
@@ -81,7 +82,7 @@ export function JobOfferCard({ threadId, botName, message }: { threadId: string;
           </>
         ) : (
           <>
-            <button type="button" disabled={pressed !== null} onClick={() => void press("skip")} className={cardSecondary(CARD_BUTTON_MD)}>{t("jobOffer.skip")}</button>
+            <Button size="card" busy={sending === "skip"} disabled={pressed !== null} onClick={() => void press("skip")}>{t("jobOffer.skip")}</Button>
             {start}
           </>
         )}

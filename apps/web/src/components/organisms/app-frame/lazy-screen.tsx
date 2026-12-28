@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { savedInWindow } from "@/lib/saved";
+import { Button } from "@/components/atoms/Button";
 
 // Not React.lazy: it suspends on every first render even with the chunk loaded (React holds a commit after a fallback
 // up to 300 ms) and rethrows a failed import on every render. Chromium keeps a failed import() in its module map and
@@ -69,13 +70,11 @@ function ScreenUnavailable() {
       className="fixed bottom-4 left-1/2 z-[100] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-[14px] bg-menu py-2 pe-2 ps-3.5 text-[13px] leading-[18px] text-ink shadow-[0_8px_24px_rgb(0_0_0/0.12)] outline-[0.5px] outline-offset-[-0.5px] outline-transparent [outline-style:solid]"
     >
       <span>{t("screenLoad.failedShort")}</span>
-      <button
-        type="button"
+      <Button size="row"
         onClick={() => window.location.reload()}
-        className="h-7 shrink-0 rounded-full bg-ink/[0.06] px-3 text-[13px] font-medium text-ink hover:bg-ink/[0.1]"
       >
         {t("screenLoad.reload")}
-      </button>
+      </Button>
     </div>,
     document.body,
   );

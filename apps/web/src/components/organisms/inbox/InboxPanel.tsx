@@ -10,6 +10,8 @@ import { InboxRowItem } from "./InboxRow";
 import { matchesSearch, nextAfter } from "./inbox-answer";
 import { listedRows } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
+import { Button } from "@/components/atoms/Button";
+import { BareField } from "@/components/atoms/BareField";
 
 export function InboxPanel() {
   const view = useInboxView();
@@ -60,10 +62,9 @@ export function InboxPanel() {
         <InboxReading row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
       ) : (
         <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
-          <label className="m-2.5 flex h-8 items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 ">
+          <label className="m-2.5 flex h-8 items-center gap-2 px-2.5">
             <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
+            <BareField type="search" value={query} onValueChange={setQuery} placeholder={t("inbox.search")} aria-label={t("inbox.search")} className="flex-1 text-label" />
           </label>
           <div role="list" data-inbox-list aria-label={t("inbox.panel.title")} className="space-y-0.5 px-1.5 pb-1.5">
             {view === null && !unsupported
@@ -85,9 +86,7 @@ function InboxNotRead({ failed }: { failed: boolean }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2.5 px-4 py-8 text-center">
       <p className="m-0 text-[13px] text-ink-secondary">{t("inbox.loadFailed")}</p>
-      <button type="button" className="ui-button" disabled={trying} onClick={() => { setTrying(true); void refreshInbox().finally(() => setTrying(false)); }}>
-        {t("common.tryAgain")}
-      </button>
+      <Button busy={trying} onClick={() => { setTrying(true); void refreshInbox().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</Button>
     </div>
   );
 }

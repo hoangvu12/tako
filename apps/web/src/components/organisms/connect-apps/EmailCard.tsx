@@ -4,19 +4,23 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { gmailBoxes, type Mailboxes } from "@/state/server-data/mailboxes";
 import { EMAIL_ACCOUNTS_MAX, type EmailServerFields } from "../../../../../../packages/shared/email";
+import { Button } from "@/components/atoms/Button";
+import type { FieldSize } from "@/components/atoms/field-look";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextField } from "@/components/atoms/TextField";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
-import { Pill } from "./AppRow";
 import { AccountRow, AddRow, FormField, Note, SubmitRow } from "./detail-kit";
 import { Group } from "./window-parts";
 
-const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-[12px] leading-4 text-ink-secondary";
+const LABELLED = "flex min-w-0 flex-col justify-end gap-1 text-small text-ink-secondary";
 
-export function EmailServerInputs({ value, onChange, className }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; className: string }) {
+export function EmailServerInputs({ value, onChange, size }: { value: EmailServerFields; onChange: (next: EmailServerFields) => void; size?: FieldSize }) {
   const text = (name: "imapHost" | "smtpHost" | "username", label: string) => (
-    <label className={LABELLED}>{label}<input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={value[name] ?? ""} onChange={(event) => onChange({ ...value, [name]: event.target.value })} className={className} /></label>
+    <label className={LABELLED}>{label}<TextField size={size} autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={value[name] ?? ""} onValueChange={(next) => onChange({ ...value, [name]: next })} /></label>
   );
   const port = (name: "imapPort" | "smtpPort", label: string) => (
-    <label className={LABELLED}>{label}<input type="number" min={1} max={65535} autoComplete="off" dir="ltr" value={value[name] ?? ""} onChange={(event) => { const { [name]: _gone, ...rest } = value; onChange(event.target.value ? { ...rest, [name]: Number(event.target.value) } : rest); }} className={className} /></label>
+    <label className={LABELLED}>{label}<TextField size={size} type="number" min={1} max={65535} autoComplete="off" dir="ltr" value={String(value[name] ?? "")} onValueChange={(next) => { const { [name]: _gone, ...rest } = value; onChange(next ? { ...rest, [name]: Number(next) } : rest); }} /></label>
   );
   return (
     <div data-email-server-fields className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
@@ -67,7 +71,7 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
   if (status === null) {
     return (
       <Group>
-        {failed ? <div className="ca-row" data-one=""><Pill label={t("connectApps.retry")} onClick={() => void mailboxes.askAgain()} /></div> : <Note>{t("common.checking")}</Note>}
+        {failed ? <div className="ca-row" data-one=""><Button size="row" onClick={() => void mailboxes.askAgain()}>{t("connectApps.retry")}</Button></div> : <Note>{t("common.checking")}</Note>}
       </Group>
     );
   }
@@ -94,10 +98,14 @@ export function EmailCard({ mailboxes, say, gmailOnly = false }: { mailboxes: Ma
         <Group>
           <form data-email-form="" onSubmit={(event) => { event.preventDefault(); void connect(); }}>
             <div className="ca-form">
-              <FormField label={t("email.address")} type="email" dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} />
-              <FormField label={passwordLabel} type="password" autoComplete="new-password" dir="ltr" value={password} onChange={(event) => setPassword(event.target.value)} />
-              {needsServer && <div className="ca-form-field"><EmailServerInputs value={server} onChange={setServer} className="ca-input" /></div>}
-              {!needsServer && !gmailOnly && <button type="button" className="ca-link" onClick={() => setNeedsServer(true)}>{t("email.typeServer")}</button>}
+              <FormField label={t("email.address")}>
+                {(control) => <TextField {...control} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} dir="ltr" value={address} onValueChange={setAddress} />}
+              </FormField>
+              <FormField label={passwordLabel}>
+                {(control) => <PasswordField {...control} autoComplete="new-password" showLabel={t("automations.address.revealSecret")} value={password} onValueChange={setPassword} />}
+              </FormField>
+              {needsServer && <div className="ca-form-field"><EmailServerInputs value={server} onChange={setServer} /></div>}
+              {!needsServer && !gmailOnly && <div><TextButton look="accent" onClick={() => setNeedsServer(true)} className="-ms-1.5">{t("email.typeServer")}</TextButton></div>}
             </div>
             <SubmitRow hint={t("email.help")} problem={error} busy={busy} busyHint={t("email.checking")} label={t("connectors.action.connect")} onCancel={adding ? () => { setAdding(false); setError(null); } : undefined} />
           </form>

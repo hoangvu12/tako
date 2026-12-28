@@ -5,7 +5,8 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { AnswersInInbox, useAnswerFailed } from "@/lib/use-answer-failed";
 import { keepUnsentWords, replyToInboxRow, useAnswerWords } from "@/state/inbox";
-import { ASK_QUIET_ANSWER, AskError, AskReply } from "@/components/organisms/message-cards/AskCard";
+import { Button } from "@/components/atoms/Button";
+import { AskError, AskReply } from "@/components/organisms/message-cards/AskCard";
 import { OpenApproval } from "@/components/organisms/message-cards/OpenApproval";
 import { ConnectorCard } from "@/components/organisms/message-cards/ConnectorCard";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
@@ -36,8 +37,8 @@ function ReviewAnswer(props: AnswerProps) {
   if (row.card?.waits) return <ApprovalAnswer {...props} />;
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-ink-secondary">{t("inbox.reviewInChat")}</p>
-      <button type="button" onClick={() => openInChat(row)} className={ASK_QUIET_ANSWER}><ExternalLink size={15} aria-hidden="true" />{t("inbox.action.openInChat")}</button>
+      <p className="text-label text-ink-secondary">{t("inbox.reviewInChat")}</p>
+      <Button look="quiet" size="card" icon={<ExternalLink />} onClick={() => openInChat(row)}>{t("inbox.action.openInChat")}</Button>
     </div>
   );
 }
@@ -59,7 +60,7 @@ function SignInAnswer({ row, threadId, asker }: AnswerProps) {
 function DoneButton({ row }: AnswerProps) {
   const { run } = useInboxActions();
   if (row.tab !== "info") return null;
-  return <button type="button" data-inbox-action="done" onClick={() => run(row, "done")} className={ASK_QUIET_ANSWER}><Check size={15} aria-hidden="true" />{t("common.done")}</button>;
+  return <Button look="quiet" size="card" icon={<Check />} data-inbox-action="done" onClick={() => run(row, "done")}>{t("common.done")}</Button>;
 }
 
 function ReplyAnswer(props: AnswerProps) {

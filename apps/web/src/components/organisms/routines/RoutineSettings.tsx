@@ -15,6 +15,7 @@ import { useRoutineCost, useWeeklyCap } from "@/state/server-data/routine-cost";
 import type { Bot } from "@/state/store";
 import { appsInCode } from "../../../../../../packages/shared/routines";
 import { useOptimisticPick, type RowSaves, type ShownRoutine } from "./routine-saves";
+import { Button } from "@/components/atoms/Button";
 import { BackupPill, MainAiPill } from "@/components/organisms/bot-panel/OwnModelPills";
 import { Check, Copy } from "@/icons";
 import type { useAutomationActions } from "./actions";
@@ -23,7 +24,7 @@ import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { EventLabel, EventRows } from "./EventRows";
-import { ExpandRow, pillCls, Row, SavedDate, SavedField, SavedTime, Surface } from "@/components/molecules/RoutineRows";
+import { ExpandRow, Row, SavedDate, SavedField, SavedTime, Surface } from "@/components/molecules/RoutineRows";
 
 const PRESETS: readonly Exclude<WhenPreset, "keep">[] = ["daily", "weekdays", "weekly", "hourly", "once"];
 const PROBE_KINDS = ["page", "feed", "price"] as const;
@@ -84,9 +85,9 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
       <ExpandRow name="more" label={t("automations.more")} value={<MoreNames routine={routine} once={onlyOnce} />}>
         <More bot={bot} routine={routine} saves={saves} when={when} />
         <Row name="address" label={t("routines.address.term")} hint={t("routines.address.hint")} error={actions.addressError}>
-          <button type="button" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)} className={pillCls}>
+          <Button size="row" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyRoutineAddress(automation)}>
             <AddressLabel copied={actions.copied !== null} has={automation.addressId !== undefined} />
-          </button>
+          </Button>
         </Row>
       </ExpandRow>
     </Surface>
@@ -145,9 +146,9 @@ function RoutineScript({ routine, code, saves }: { routine: Routine; code: strin
       <div data-routine-script="" className="px-3.5 pb-2">
         <CodeBlock code={code} lang="js" />
         {saves.errors.checks && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{saves.errors.checks}</p>}
-        {!routine.probe?.event && <button type="button" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className={cn(pillCls, "-ml-3 bg-transparent text-ink-secondary")}>
+        {!routine.probe?.event && <Button size="row" look="quiet" data-routine-action="remove-script" onClick={() => void saves.routine("checks", routine.id, { probe: null })} className="-ms-3">
           {t("routines.probe.removeScript")}
-        </button>}
+        </Button>}
       </div>
     </ExpandRow>
   );
@@ -223,7 +224,7 @@ function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves
       )}
       <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={capUnknown ? t("common.loadFailed") : saves.errors.cap ?? cap.error}>
         <span aria-hidden="true" className={cn(capUnknown && "invisible")}>$</span>
-        {capUnknown ? <button type="button" onClick={() => void cost.askAgain()} className={cn(pillCls, "min-w-20 px-1.5")}>{t("usage.graph.retry")}</button> : (
+        {capUnknown ? <Button size="row" onClick={() => void cost.askAgain()}>{t("usage.graph.retry")}</Button> : (
           <SavedField inputMode="decimal" aria-label={t("usage.cap.label")} disabled={!cost.value} placeholder={cost.value ? t("usage.cap.none") : undefined}
             value={cost.value?.capUsd ? String(cost.value.capUsd) : ""} onSave={saveWeekly} className="w-20" />
         )}

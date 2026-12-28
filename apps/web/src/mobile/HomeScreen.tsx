@@ -7,6 +7,8 @@ import { motion, useTransform, type MotionValue } from "motion/react";
 import { BellDot, Check, ChevronDown, FolderInput, GripVertical, Loader2, MonitorSmartphone, Pin, PinOff, Plus, RotateCcw, Search, Star, UserRound } from "../icons";
 import { api, backgroundSyncing, retryLoad, useStore, type Bot } from "@/state/store";
 import { dataShown } from "@/state/saved-chat-list";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
 import { MascotLoader, loaderRecentlyShown } from "@/components/organisms/app-frame/MascotLoader";
 import { useYou } from "@/components/organisms/sidebar/use-you";
@@ -177,7 +179,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
             {reordering && (
               <div data-home-reorder="" className="flex items-center gap-3 px-5 pb-2 pt-1">
                 <p className="min-w-0 flex-1 text-[15px] leading-5 text-ink-secondary">{t("mobile.home.reorderHint")}</p>
-                <button type="button" onClick={() => setReordering(false)} className="mobile-press flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-[15px] font-medium text-app">{t("common.done")}</button>
+                <Button look="primary" onClick={() => setReordering(false)}>{t("common.done")}</Button>
               </div>
             )}
             {wakingLine && shown && <p role="status" data-home-waking="" className="px-6 pb-3 pt-1 text-center text-[13px] leading-[18px] text-balance text-ink-secondary">{t(wakingLine)}</p>}
@@ -216,12 +218,12 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                             <span aria-hidden className="flex size-11 shrink-0 items-center justify-center text-ink-tertiary"><GripVertical size={20} /></span>
                           </h2>
                         ) : (
-                        <button type="button" aria-expanded={open} onClick={() => folding.toggle(folder.name)}
+                        <Pressable aria-expanded={open} onClick={() => folding.toggle(folder.name)}
                           className="flex min-h-11 w-full items-center gap-1.5 px-5 pt-2 text-left text-[15px] text-ink-secondary">
                           <span className="min-w-0 truncate">{folder.name}</span>
                           <ChevronDown aria-hidden size={14} className={cn("shrink-0 transition-transform duration-150 ease-[ease] motion-reduce:transition-none", !open && "-rotate-90")} />
                           {!open && folder.unread > 0 && <span className="ms-auto rounded-full bg-ink px-2 text-[12px] leading-5 text-app">{t("mobile.home.folderUnread", { count: folder.unread })}</span>}
-                        </button>
+                        </Pressable>
                         )}
                         {open && (
                           <ul role="list" aria-label={folder.name} className="px-2">
@@ -252,7 +254,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                   <div className="mx-4 mt-4 flex flex-col items-start gap-3 rounded-[20px] bg-ink/[0.04] px-5 py-5">
                     <p className="text-[16px] font-semibold text-ink">{t("mobile.home.onlyPinnedTitle")}</p>
                     <p className="text-[15px] leading-[22px] text-ink-secondary">{t("mobile.home.onlyPinnedBody")}</p>
-                    <button type="button" onClick={() => onOpenSheet({ kind: "create" })} className="mobile-press mt-1 flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-medium text-app"><Plus size={18} />{t("mobile.home.emptyAction")}</button>
+                    <Button look="primary" icon={<Plus />} onClick={() => onOpenSheet({ kind: "create" })} className="mt-1">{t("mobile.home.emptyAction")}</Button>
                   </div>
                 )}
               </div>
@@ -319,9 +321,9 @@ const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu }: { entry: 
   const bot = entry.bot;
   useLongPress(ref, (rect) => onMenu(entry, rect, ref.current, true));
   return (
-    <button ref={ref} type="button" onClick={(event) => { holdPressed(event.currentTarget); onOpen(bot.id); }} className="mobile-press flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-1" aria-label={bot.activity === "waiting-on-you" ? `${bot.name}, ${t("sidebar.grok.needsAttention")}` : botShowsUnread(bot) ? t("mobile.home.unreadChat", { name: bot.name }) : bot.name}>
+    <Pressable ref={ref} onClick={(event) => { holdPressed(event.currentTarget); onOpen(bot.id); }} className="mobile-press flex w-[84px] shrink-0 flex-col items-center gap-1.5 rounded-[20px] py-1" aria-label={bot.activity === "waiting-on-you" ? `${bot.name}, ${t("sidebar.grok.needsAttention")}` : botShowsUnread(bot) ? t("mobile.home.unreadChat", { name: bot.name }) : bot.name}>
       <PinnedTileFace bot={bot} />
-    </button>
+    </Pressable>
   );
 });
 
@@ -360,16 +362,15 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, reordering = fals
     );
   }
   return (
-    <button
+    <Pressable
       ref={ref}
-      type="button"
       onClick={(event) => { holdPressed(event.currentTarget); onOpen(entry.id); }}
       aria-label={unreadRowLabel(entry.bot.name, entry)}
       aria-current={active ? "page" : undefined}
       className="mobile-row block w-full rounded-[18px] text-left"
     >
       <RowFace entry={entry} />
-    </button>
+    </Pressable>
   );
 });
 

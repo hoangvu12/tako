@@ -2,11 +2,11 @@ import { Plus, RotateCcw } from "@/icons";
 import type { loadingLine } from "@/lib/app-loading";
 import { t } from "@/lib/i18n";
 import { retryLoad, type AppState } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { TakoAvatar } from "@/components/atoms/Avatar";
 import { ChatNotice } from "@/components/organisms/chat/ChatErrorBanner";
 import { openCreateBot } from "@/components/organisms/sidebar/CreateBotDialog";
 import { WindowDragStrip } from "./DesktopCapabilities";
-import { rowButtonCls } from "@/components/molecules/GrokDialog";
 
 export function AppEmptyMain({ loading, notice, say }: { loading: ReturnType<typeof loadingLine>; notice: AppState["notice"]; say?: string }) {
   const empty = !loading.busy && !loading.failed;
@@ -26,16 +26,14 @@ export function AppEmptyMain({ loading, notice, say }: { loading: ReturnType<typ
         )}
       </div>
       {loading.failed && (
-        <button type="button" data-app-load-retry="" className={rowButtonCls} onClick={retryLoad}>
-          <RotateCcw size={14} aria-hidden="true" />
+        <Button icon={<RotateCcw />} data-app-load-retry="" onClick={retryLoad}>
           {t("app.loading.retry")}
-        </button>
+        </Button>
       )}
       {empty && (
-        <button type="button" data-app-empty-create="" className={rowButtonCls} onClick={() => openCreateBot()}>
-          <Plus size={14} aria-hidden="true" />
+        <Button icon={<Plus />} data-app-empty-create="" onClick={() => openCreateBot()}>
           {t("app.empty.create")}
-        </button>
+        </Button>
       )}
     </main>
   );

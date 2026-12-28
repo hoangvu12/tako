@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "@/icons";
+import { ExternalLink, LockKeyhole } from "@/icons";
 
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, isConfigCredentialTarget } from "../../../../../../packages/shared/credential-request";
-import { cn } from "@/lib/cn";
 import { useOnePasswordSaves } from "@/state/server-data/logins";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
@@ -10,7 +9,11 @@ import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, ApiError, useStore, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
-import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
+import { AskCard, CardSettledRow, returnFocusToComposer } from "./AskCard";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { TextField } from "@/components/atoms/TextField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Button } from "@/components/atoms/Button";
 import { EmailServerInputs } from "@/components/organisms/connect-apps/EmailCard";
 import type { EmailServerFields } from "../../../../../../packages/shared/email";
 import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
@@ -123,7 +126,6 @@ function SecretRequestCardBody({
   };
 
   const retryResume = async () => {
-    if (saving) return;
     setSaving(true);
     setLocalError(null);
     try {
@@ -217,17 +219,14 @@ function SecretRequestCardBody({
         label={secret.label}
         tone={secret.backup === "failed" ? "failed" : secret.backup === "cancelled" ? "off" : "done"}
         status={secret.backup === "cancelled" ? t("secretCard.cancelled", { label: secret.label }) : t(`secretCard.backup.${secret.backup}`)}
-        action={waiting && <button type="button" onClick={dismiss} className={ASK_QUIET_BUTTON}>{t("common.cancel")}</button>}
+        action={waiting && <TextButton onClick={dismiss}>{t("common.cancel")}</TextButton>}
       />
     );
   }
 
   if (provided || declined) {
     const retry = resumeFailed ? (
-      <button type="button" onClick={() => void retryResume()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "text-accent-text")}>
-        {saving ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-        {t("secretCard.tryAgain")}
-      </button>
+      <TextButton look="accent" onClick={() => void retryResume()} busy={saving}>{t("secretCard.tryAgain")}</TextButton>
     ) : undefined;
     const status = declined
       ? t("secretCard.cancelled", { label: secret.label })
@@ -244,7 +243,7 @@ function SecretRequestCardBody({
     );
   }
 
-  const submit = cardPrimary();
+  const showLabel = t(login || email || backup ? "secretCard.showPassword" : "keys.row.show");
   const passwordsDiffer = backup && again.length >= value.length && again !== value;
   const note = backup ? t("secretCard.backup.note") : !custom ? t("secretCard.ref") : email ? t("secretCard.email") : login ? t("secretCard.login") : secret.delivery === "file" ? t("secretCard.file") : t("secretCard.ref");
   return (
@@ -260,36 +259,35 @@ function SecretRequestCardBody({
       <form onSubmit={(event) => void save(event)}>
         <TakesOfferedSecret cardId={message.id} onTake={setValue} />
         {email && (
-          <input type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className={cn(CARD_FIELD, "mb-2 w-full")} />
+          <TextField size="card" type="email" autoComplete="off" spellCheck={false} dir="ltr" value={address} onValueChange={setAddress} placeholder={t("secretCard.emailAddress")} disabled={saving} aria-label={t("secretCard.emailAddress")} className="mb-2" />
         )}
         {login && (
-          <input type="text" name="username" autoComplete="off" spellCheck={false} dir="ltr" value={username} onChange={(event) => setUsername(event.target.value)}
-            placeholder={t("secretCard.username")} disabled={saving} aria-label={t("secretCard.username")} maxLength={512} className={cn(CARD_FIELD, "mb-2 w-full")} />
+          <TextField size="card" name="username" autoComplete="off" spellCheck={false} dir="ltr" value={username} onValueChange={setUsername}
+            placeholder={t("secretCard.username")} disabled={saving} aria-label={t("secretCard.username")} maxLength={512} className="mb-2" />
         )}
-        <input
+        <PasswordField
+          size="card"
           data-secret-card-field={message.id}
-          type="password"
+          showLabel={showLabel}
           autoComplete="new-password"
-          spellCheck={false}
           dir="ltr"
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onValueChange={setValue}
           placeholder={login ? t("secretCard.password") : backup ? t("settings.w6c.backup.passwordPlaceholder") : secret.placeholder}
           disabled={saving || savedLocally}
           aria-label={login ? t("secretCard.password") : secret.label}
-          className={cn(CARD_FIELD, "w-full")}
         />
         {backup && (
-          <input type="password" autoComplete="new-password" dir="ltr" value={again} onChange={(event) => setAgain(event.target.value)} maxLength={1024}
-            placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className={cn(CARD_FIELD, "mt-2 w-full")} />
+          <PasswordField size="card" showLabel={showLabel} autoComplete="new-password" dir="ltr" value={again} onValueChange={setAgain} maxLength={1024} wrong={passwordsDiffer}
+            placeholder={t("backup.confirmPassword")} disabled={saving} aria-label={t("backup.confirmPassword")} className="mt-2" />
         )}
-        {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} className={cn(CARD_FIELD, "w-full")} /></div>}
+        {needsServer && <div className="mt-2"><EmailServerInputs value={server} onChange={setServer} size="card" /></div>}
         {login && (
-          <input type="password" name="totp" autoComplete="off" spellCheck={false} dir="ltr" value={totp} onChange={(event) => setTotp(event.target.value)}
-            placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className={cn(CARD_FIELD, "mt-2 w-full")} />
+          <PasswordField size="card" showLabel={t("keys.row.show")} name="totp" autoComplete="off" dir="ltr" value={totp} onValueChange={setTotp}
+            placeholder={t("logins.totp")} disabled={saving} aria-label={t("logins.totp")} title={t("logins.totpHint")} maxLength={2048} className="mt-2" />
         )}
         {((custom && !email && !backup) || secret.helpUrl) && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-tertiary">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-tertiary">
             {custom && !email && (
               <label className="inline-flex cursor-pointer items-center gap-2 text-ink-secondary pointer-coarse:min-h-11" data-secret-remember="">
                 <Switch checked={remember} disabled={saving} onCheckedChange={setRemember} />
@@ -309,10 +307,9 @@ function SecretRequestCardBody({
             <LockKeyhole size={12} aria-hidden="true" className="shrink-0" />
             {passwordsDiffer ? <span role="alert" className="min-w-0 text-danger">{t("secretCard.backup.differ")}</span> : <span className="min-w-0">{note}</span>}
           </span>
-          <button type="submit" disabled={saving || (!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))} className={submit}>
-            {saving && <Loader2 size={14} className="animate-spin" />}
+          <Button type="submit" size="card" look="primary" busy={saving} disabled={(!value.trim() && !savedLocally) || (email && !address.trim()) || (backup && (value.length < 12 || again !== value))}>
             {savedLocally ? "Continue task" : backup ? t("secretCard.backup.make") : custom ? t("secretCard.submit") : "Save securely"}
-          </button>
+          </Button>
         </div>
       </form>
     </AskCard>

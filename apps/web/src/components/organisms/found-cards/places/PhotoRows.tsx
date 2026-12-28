@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import type { Rating } from "../../../../../../../packages/shared/cards/card";
 import type { GlyphIcon } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
 import { RatingPill } from "./facts";
@@ -14,8 +15,7 @@ export function PhotoRows({ label, children }: { label: string; children: ReactN
 export function PhotoRow({ onOpen, photo, missing, rating, name, children }: { onOpen: () => void; photo?: string; missing: GlyphIcon; rating?: Rating; name: string; children: ReactNode }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} style={{ minHeight: PHOTO_ROWS.row }}
-        className="flex w-full min-w-0 cursor-pointer items-center gap-3.5 rounded-[16px] px-2.5 text-start outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] focus-visible:bg-ink/[0.08]">
+      <Pressable onClick={onOpen} style={{ minHeight: PHOTO_ROWS.row }} className="flex w-full min-w-0 items-center gap-3.5 rounded-menu px-2.5 text-start transition-colors duration-[120ms] hover:bg-fill">
         <span className="relative size-[76px] shrink-0">
           <Photo src={photo} fit="cover" missing={missing} className="size-full rounded-[12px]" />
           <RatingPill rating={rating} />
@@ -24,7 +24,7 @@ export function PhotoRow({ onOpen, photo, missing, rating, name, children }: { o
           <span dir="auto" title={name} className="truncate text-[14px] font-medium leading-5">{name}</span>
           {children}
         </span>
-      </button>
+      </Pressable>
     </li>
   );
 }

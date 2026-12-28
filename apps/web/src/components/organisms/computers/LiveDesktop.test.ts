@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The live desktop's own lifecycle, with the connection played by the test.
 import { readFileSync } from "node:fs";
 import { act, createElement } from "react";
 import { flushSync } from "react-dom";
@@ -161,18 +160,16 @@ describe("the live desktop", () => {
   it("opens on click the moment the screen shows, before its first frame, and spins Take control while it is asked", () => {
     const open = vi.fn();
     draw({ viewOnly: true, onOpenPreview: open, onTakeControl: vi.fn() });
-    // still connecting: the screen is clickable already
     expect(button("Open")!.disabled).toBe(false);
     flushSync(() => button("Open")!.click());
     expect(open).toHaveBeenCalledTimes(1);
     flushSync(() => fixture.attempts[0]!.events.connected());
     draw({ expanded: true, taking: true });
     const take = button("Take control")!;
-    expect(take.disabled).toBe(true);
-    expect(take.querySelector("[data-computer-taking]")).not.toBeNull();
+    expect(take.getAttribute("aria-busy")).toBe("true");
     draw({ taking: false });
     expect(button("Take control")!.disabled).toBe(false);
-    expect(document.querySelector("[data-computer-taking]")).toBeNull();
+    expect(button("Take control")!.hasAttribute("aria-busy")).toBe(false);
   });
 
   it("opens the original viewer read-only and enables input only through its control button", () => {
@@ -226,7 +223,6 @@ describe("the live desktop", () => {
     const rule = readFileSync("apps/web/src/components/organisms/computers/computer-fullscreen.css", "utf8");
     expect(rule).toContain("[data-live-desktop-screen][data-watching] canvas");
     expect(rule).toContain("[data-live-desktop-screen]:not([data-watching]) canvas");
-    // both are custom ring cursors centred on their hotspot, with a plain fallback
     expect(rule.match(/url\("data:image\/svg\+xml,[^"]*"\) 10 10, (default|crosshair) !important/g)).toHaveLength(2);
   });
 

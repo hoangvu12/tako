@@ -61,7 +61,7 @@ it("switches every number to Fahrenheit and miles, and starts the next card that
   show();
   act(() => named("Fahrenheit").click());
   expect(text()).toContain("51°ClearFeels like 50° · H:62° L:46°Wind 5 mph");
-  expect(named("Fahrenheit").getAttribute("aria-checked")).toBe("true");
+  expect(named("Fahrenheit").closest("[role=radio]")!.getAttribute("aria-checked")).toBe("true");
   act(() => root.unmount());
   root = createRoot(document.body.appendChild(document.createElement("div")));
   show(RAINY_TOKYO);

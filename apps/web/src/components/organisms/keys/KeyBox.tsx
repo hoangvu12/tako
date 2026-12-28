@@ -7,7 +7,9 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Button, type ButtonSize } from "@/components/atoms/Button";
+import { BareField } from "@/components/atoms/BareField";
 import { checkServiceKey, keyUrl, saveServiceKey, serviceName, type KeyedServiceId } from "@/components/organisms/voice/choose/services";
 
 const holdsCalls = (id: KeyedServiceId): id is VoiceServiceId => (VOICE_SERVICE_IDS as readonly string[]).includes(id);
@@ -63,16 +65,17 @@ export function useKeyEntry(id: KeyedServiceId, onSaved?: () => void): KeyEntry 
 }
 
 const hidden = (lastFour = ""): string => `${"•".repeat(19)}${lastFour}`;
-const HIDDEN_KEY = "font-mono text-[13px] leading-[18px] tracking-[0.12em] text-ink";
+const HIDDEN_KEY = "font-mono text-label tracking-[0.12em] text-ink";
 
-const FIELD = "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3 text-ink-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-focus";
+const FIELD = "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-field px-3 text-ink-secondary touch:h-11";
 
-export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassName, className, fieldClassName, inTheField, children }: {
+export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonSize = "card", buttonClassName, className, fieldClassName, inTheField, children }: {
   id: KeyedServiceId;
   entry: KeyEntry;
   action: string;
   busyAction: string;
   autoFocus?: boolean;
+  buttonSize?: ButtonSize;
   buttonClassName?: string;
   className?: string;
   fieldClassName?: string;
@@ -82,11 +85,11 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassN
   const field = useId();
   const label = t("voice.key.paste", { service: serviceName(id) });
   return (
-    <form data-voice-key={id} className={cn("flex h-9 w-full min-w-0 items-center gap-2", className)} onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
-      <label htmlFor={field} className={cn(FIELD, fieldClassName, entry.refusedByService && "outline-2 -outline-offset-1 outline-danger")}>
+    <form data-voice-key={id} className={cn("flex min-h-9 w-full min-w-0 items-center gap-2", className)} onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
+      <label htmlFor={field} className={cn(FIELD, fieldClassName, entry.refusedByService ? "bg-danger-wash" : "bg-field")}>
         <KeyRound size={14} aria-hidden="true" className="shrink-0" />
         <span className="relative flex h-full min-w-0 flex-1">
-          <input
+          <BareField
             id={field}
             type="password"
             dir="ltr"
@@ -99,8 +102,8 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassN
             placeholder={label}
             aria-label={label}
             aria-invalid={entry.refusedByService || undefined}
-            onChange={(event) => entry.type(event.target.value)}
-            className={cn("h-full min-w-0 flex-1 bg-transparent text-[14px] leading-5 outline-none placeholder:text-ink-secondary", entry.refusedByService ? "text-transparent caret-ink" : "text-ink")}
+            onValueChange={entry.type}
+            className={cn("h-full flex-1 text-body", entry.refusedByService && "text-transparent caret-ink")}
           />
           {entry.refusedByService && (
             <span aria-hidden="true" data-voice-key-refused="" dir="ltr" className={cn("pointer-events-none absolute top-1/2 left-0 max-w-full -translate-y-1/2 truncate", HIDDEN_KEY)}>
@@ -110,10 +113,9 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassN
         </span>
         {inTheField}
       </label>
-      <button type="submit" data-voice-key-save="" disabled={entry.checking} aria-busy={entry.checking || undefined}
-        className={cn("ui-button ui-button-pill ui-button-primary h-9 shrink-0", buttonClassName)}>
-        <SteadyLabel words={[action, busyAction]}>{entry.checking ? busyAction : action}</SteadyLabel>
-      </button>
+      <Button look="primary" size={buttonSize} busy={entry.checking} busyLabel={busyAction} type="submit" data-voice-key-save="" className={buttonClassName}>
+        {action}
+      </Button>
       {children}
     </form>
   );
@@ -135,10 +137,11 @@ export function GetKeyLink({ id, className, namesTheService = true }: { id: Keye
   const url = keyUrl(id);
   if (!url) return null;
   return (
-    <button type="button" onClick={() => void openExternalLink(url)}
-      className={cn("inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded text-[13px] leading-[18px] text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus", className)}>
-      {namesTheService ? t("voice.settings.key.getFrom", { service: serviceName(id) }) : t("settings.voice.getKey")}
-      <ExternalLink size={12} aria-hidden="true" />
-    </button>
+    <TextButton look="accent" onClick={() => void openExternalLink(url)} className={className}>
+      <span className="inline-flex items-center gap-1.5">
+        {namesTheService ? t("voice.settings.key.getFrom", { service: serviceName(id) }) : t("settings.voice.getKey")}
+        <ExternalLink size={12} aria-hidden="true" />
+      </span>
+    </TextButton>
   );
 }

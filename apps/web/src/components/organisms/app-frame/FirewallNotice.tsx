@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Loader2, ShieldAlert } from "@/icons";
+import { ShieldAlert } from "@/icons";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/api";
-import { NoticeCard, NotNowButton, PRIMARY_BUTTON } from "@/components/molecules/NoticeCard";
+import { Button } from "@/components/atoms/Button";
+import { NoticeCard, NotNowButton } from "@/components/molecules/NoticeCard";
 
 type FirewallState = { state: { blocked: boolean } };
 
@@ -28,7 +29,6 @@ export function FirewallCard({ onFix, onDismiss }: { onFix: () => Promise<boolea
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const fix = () => {
-    if (busy) return;
     setBusy(true); setFailed(null);
     void onFix().then((blocked) => { if (blocked) setFailed(t("firewall.stillBlocked")); }, (cause: unknown) => setFailed(friendlyError(cause)))
       .finally(() => setBusy(false));
@@ -37,10 +37,9 @@ export function FirewallCard({ onFix, onDismiss }: { onFix: () => Promise<boolea
     <p className="mb-3 mt-1 text-pretty text-[13px] text-ink-secondary">{t("firewall.body")}</p>
     {failed && <p role="alert" className="mb-3 text-[12px] text-danger">{failed}</p>}
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" data-firewall-fix="" className={PRIMARY_BUTTON} disabled={busy} aria-busy={busy || undefined} onClick={fix}>
-        {busy && <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />}
+      <Button look="primary" busy={busy} data-firewall-fix="" onClick={fix}>
         {t("firewall.fix")}
-      </button>
+      </Button>
       <NotNowButton onClick={onDismiss} />
     </div>
   </NoticeCard>;

@@ -3,6 +3,7 @@ import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { useWarmChatImages } from "@/components/organisms/attachments/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/organisms/chat/ThreadRefs";
@@ -396,7 +397,7 @@ function Shell() {
       <Sheet open={desktopOnly} onClose={() => setDesktopOnly(false)} title={t("mobile.desktopOnly.title")}>
         <div className="px-5 pb-[calc(var(--m-safe-bottom)+16px)]">
           <p className="text-[15px] leading-6 text-ink-secondary">{t("mobile.desktopOnly.body")}</p>
-          <button type="button" onClick={() => setDesktopOnly(false)} className="mobile-press mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app">{t("mobile.desktopOnly.done")}</button>
+          <Button look="primary" size="page" onClick={() => setDesktopOnly(false)} className="mt-5 w-full">{t("mobile.desktopOnly.done")}</Button>
         </div>
       </Sheet>
     </div>

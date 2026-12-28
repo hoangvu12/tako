@@ -7,6 +7,7 @@ import { useLinkPreview } from "@/state/server-data/link-previews";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
 import { pageOf, type Link, type LinkPage } from "../../../../../../../packages/shared/cards/links";
 import { moneyText } from "../../../../../../../packages/shared/cards/read";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { BOX_SURFACE, CardRoot, TILE_SURFACE } from "@/components/organisms/found-cards/frame/Shell";
 import { SiteIcon } from "@/components/atoms/icons/SiteIcon";
@@ -106,13 +107,13 @@ function Rows({ links, unfolded, unfold }: { links: Link[]; unfolded: boolean; u
         {(unfolded ? links : links.slice(0, ROWS.folded)).map((link, index) => <Row key={link.id} link={link} focused={unfolded && index === ROWS.folded} />)}
       </ul>
       {!unfolded && hidden.length > 0 && (
-        <button type="button" aria-expanded={false} onClick={unfold} style={{ height: ROWS.more }} className={cn("relative flex w-full cursor-pointer items-center gap-3 rounded-[24px] touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-[13px] leading-[18px] text-ink-secondary outline-none", HOVER, BOX_SURFACE)}>
+        <Pressable aria-expanded={false} onClick={unfold} style={{ height: ROWS.more }} className={cn("relative flex w-full items-center gap-3 rounded-[24px] touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-[3px] pe-[18px] ps-3.5 text-start text-label text-ink-secondary", HOVER, BOX_SURFACE)}>
           <span className="flex shrink-0 [&>*+*]:-ms-1.5">
             {hidden.slice(0, 3).map((link) => <span key={link.id} className="relative flex size-4 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-card))] ring-2 ring-card"><SiteIcon site={siteOf(link.url)} size={16} missingSize={10} className="rounded-full" /></span>)}
           </span>
           <span className="min-w-0 flex-1 truncate">{t("cards.links.more", { count: new Intl.NumberFormat(activeLocale()).format(hidden.length) })}</span>
           <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
-        </button>
+        </Pressable>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { systemDialogs } from "@/lib/system-dialog";
 import { hasOwnComputer } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/organisms/computers/StreamSurface";
 import { START_PAGE } from "@/components/organisms/computers/LocalBrowser";
 import { tabName, type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
@@ -60,9 +61,6 @@ const subscribeLandscape = (listener: () => void) => {
 };
 const isLandscape = () => landscapeQuery()?.matches ?? false;
 
-/** True when tapping a bot's Computer button on a phone should launch the browser directly into fullscreen takeover
- * instead of opening the Computer settings sheet (local Mac/PC bots, browser-only bots, or active browser help). A bot set to
- * a cloud desktop the person has (a NAS or server) opens that desktop instead, wherever the bot runs. */
 export function opensBrowserTakeoverDirectly(
   bot: Pick<Bot, "id" | "browser" | "vpsAlias" | "threadId" | "tasks">,
   state: { config?: { vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
@@ -72,7 +70,6 @@ export function opensBrowserTakeoverDirectly(
   return !hasOwnComputer(bot, state.config) || helpBrowser;
 }
 
-/** Fullscreen pure-black built-in browser takeover on phones, matching the remote desktop viewer's controls. */
 export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
   bot: Bot;
   signIn: { url: string; site: string; nonce: number } | null;
@@ -480,13 +477,12 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       note={gone ? (
         <div className="flex flex-col items-center gap-3">
           <p className="max-w-[280px] text-[15px] leading-5 text-white/70">{error || t("desktopViewer.disconnected")}</p>
-          <button
-            type="button"
+          <Pressable
             onClick={() => { setGone(false); setError(""); setAttempt((n) => n + 1); }}
             className="takeover-glass inline-flex h-11 cursor-pointer items-center rounded-full px-5 text-[15px] font-medium text-white"
           >
             {t("desktopViewer.reconnect")}
-          </button>
+          </Pressable>
         </div>
       ) : null}
       connecting={!gone && !painted && !error}

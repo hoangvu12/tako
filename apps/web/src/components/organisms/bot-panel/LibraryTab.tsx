@@ -4,7 +4,10 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TOUCH_ONLY, useMediaQuery, usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, visibleMessages, type Bot, type Message } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { useLocalFileSave } from "@/components/organisms/attachments/AttachmentPreview";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { recentChangedFiles, sharedFileReferences } from "./ComputerFilesPane";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { chipNameAction, useFilePreview } from "@/components/organisms/attachments/HtmlFilePreview";
@@ -60,13 +63,11 @@ function dayStart(now: number, daysBack: number): number {
   return day.getTime();
 }
 
-/** Grok's library groups: made today, in the six days before, or earlier. */
 export function libraryGroup(at: number | undefined, now: number): GroupKey {
   if (at === undefined) return "older";
   return at >= dayStart(now, 0) ? "today" : at >= dayStart(now, 6) ? "week" : "older";
 }
 
-/** The short age Grok shows on a hovered row: 9m, 3h, 2d, then the date. */
 export function shortAge(at: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000);
   if (minutes < 1) return t("botPanel.library.now");
@@ -103,19 +104,15 @@ function RowBody({ lead, name, age }: { lead: ReactNode; name: string; age: stri
 
 export function ActionRow({ name, lead, age, onClick, ...rest }: { name: string; lead: ReactNode; age: string | null; onClick: () => void; "data-panel-row"?: string }) {
   return (
-    <button
-      type="button"
+    <Pressable
       {...rest}
       title={name}
-      onClick={onClick}
-      className={cn(rowCls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}
-    >
+      onClick={onClick} className={cn(rowCls, "ready:hover:bg-ink/[0.06]")}>
       <RowBody lead={lead} name={name} age={age} />
-    </button>
+    </Pressable>
   );
 }
 
-/** A shared file: its name opens an HTML preview or saves it, as its chip in the conversation does. */
 function FileRow({ reference, age }: { reference: LibraryItems["shared"][number]; age: string | null }) {
   const { file, message } = reference;
   const save = useLocalFileSave(file.path, file.name, message);
@@ -131,17 +128,14 @@ function FileRow({ reference, age }: { reference: LibraryItems["shared"][number]
   const action = chipNameAction(preview, save, file.name, save.state === "failed" && !save.outsideWorkspace);
   return (
     <>
-      <button
-        type="button"
+      <Pressable
         data-panel-row="file"
         title={file.name}
         onClick={action.onClick}
         disabled={action.disabled}
-        aria-label={action["aria-label"]}
-        className={cn(rowCls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait")}
-      >
+        aria-label={action["aria-label"]} className={cn(rowCls, "ready:hover:bg-ink/[0.06]")}>
         <RowBody lead={<FileKindIcon name={file.name} />} name={file.name} age={age} />
-      </button>
+      </Pressable>
       {preview.dialog}
     </>
   );
@@ -155,20 +149,16 @@ function Group({ group, entries, now }: { group: GroupKey; entries: Entry[]; now
         <div key={entry.key} className="min-w-0">{entry.render(entry.at === undefined ? null : shortAge(entry.at, now))}</div>
       ))}
       {count < entries.length && (
-        <button
-          type="button"
+        <Button look="quiet"
           data-panel-action="show-more"
-          onClick={() => setCount((shown) => shown + STEP)}
-          className="flex h-8 w-full items-center justify-center rounded-lg text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
+          onClick={() => setCount((shown) => shown + STEP)} className="w-full">
           {t("botPanel.library.showMore")}
-        </button>
+        </Button>
       )}
     </Card>
   );
 }
 
-/** Everything the bot made in this conversation as Library rows, newest first, with when each was made. */
 function useLibraryEntries(bot: Bot): Entry[] {
   const { dispatch } = useStore();
   const phone = usePhoneLayout();
@@ -209,10 +199,9 @@ function useLibraryEntries(bot: Bot): Entry[] {
   ].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 }
 
-/** Grok's Library: everything the bot made in this conversation, newest first, under Today, This week and Older. */
 export function LibraryPage({ bot }: { bot: Bot }) {
   const entries = useLibraryEntries(bot);
-  const now = Date.now();
+  const now = useRelativeNow();
   if (entries.length === 0) {
     return (
       <div data-panel-library="">
@@ -232,13 +221,10 @@ export function LibraryPage({ bot }: { bot: Bot }) {
 
 const PREVIEW = 3;
 
-/** The Advanced tab's Library section: the newest few things the bot made, and View all for the whole Library. */
-/** `quietWhenEmpty`: an empty Library says nothing, under the bot's Files or on the phone's Advanced tab. */
 export function LibrarySection({ bot, onOpen, quietWhenEmpty = false }: { bot: Bot; onOpen: (page: SimplePageId) => void; quietWhenEmpty?: boolean }) {
   const entries = useLibraryEntries(bot);
-  const now = Date.now();
+  const now = useRelativeNow();
   const more = entries.length > PREVIEW;
-  // nothing made yet reads as grok's empty Library tab, the centred line with no card, as Details does for routines
   if (entries.length === 0) {
     if (quietWhenEmpty) return null;
     return (

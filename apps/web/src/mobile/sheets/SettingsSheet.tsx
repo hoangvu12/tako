@@ -1,20 +1,22 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { Pressable } from "@/components/atoms/Pressable";
 import { createMenuController, MenuRows, MenuTrigger, SharedMenu } from "@/components/molecules/Menu";
 import { useYou } from "@/components/organisms/sidebar/use-you";
 import { UserFace } from "@/components/atoms/UserAvatar";
 import { t } from "@/lib/i18n";
 import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
-import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
+import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS, type SkinChoice } from "@/lib/skins";
 import { localeChoices } from "@/locales";
 import { useStore } from "@/state/store";
 import { useConnections } from "../connection/connections";
 import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../connection/places";
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
-import { dur, ease, spring } from "../motion";
+import { dur, ease } from "../motion";
 import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { SubPageContext, type SubPage } from "@/components/molecules/ListRows";
 import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
@@ -143,13 +145,12 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   const platform = usePlatform();
   const hapticsEnabled = useHapticsEnabled();
   const textSize = useSyncExternalStore(subscribeTextSize, readTextSize, () => "system" as const);
-  const skin = useSyncExternalStore(subscribeSkin, readSkinChoice, () => "system");
+  const skin = useSyncExternalStore<SkinChoice>(subscribeSkin, readSkinChoice, () => "system");
   const language = effectiveLanguage(useLanguageChoice(), state.config?.language);
   usePageLanguage(language);
   const { places, expected, open: openPlace } = placesState;
   const [opening, setOpening] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const appearanceId = useId();
   const face = you?.face ?? null;
   const identity = settingsIdentity({ name: state.config?.profile?.name, identity: phoneIdentity(connections, activeId) });
   const unread = state.notifications.filter((entry) => !entry.read).length;
@@ -172,7 +173,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
   return (
     <div className="pb-6">
       <SettingsSection card>
-        <button type="button" onClick={() => push("aboutYou")} className="mobile-row flex w-full items-center gap-4 px-4 py-3.5 text-left">
+        <Pressable onClick={() => push("aboutYou")} className="mobile-row flex w-full items-center gap-4 px-4 py-3.5 text-left">
           <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink">
             {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
           </span>
@@ -181,7 +182,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
             <span data-settings-identity className="block truncate text-[14px] text-ink-secondary">{identity.subtitle}</span>
           </span>
           <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />
-        </button>
+        </Pressable>
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.workspaces")} hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
@@ -204,16 +205,11 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.phone")}>
-        <div role="group" aria-label={t("mobile.settings.appearance")} className="flex items-center gap-3 px-4 py-2">
+        <div className="flex min-h-[52px] items-center gap-3 px-4 py-2">
           <Palette aria-hidden className="size-5 shrink-0 text-ink-secondary" />
-          <div className="flex flex-1 rounded-full bg-ink/[0.06] p-1" data-segmented="">
-            {([{ choice: "system", label: t("mobile.settings.system") }, { choice: THEME_SKINS.light, label: t("mobile.settings.light") }, { choice: THEME_SKINS.dark, label: t("mobile.settings.dark") }] as const).map(({ choice, label }) => (
-              <button key={choice} type="button" aria-pressed={skin === choice} onClick={() => { haptic("segment"); applySkinChoice(choice); }} className="mobile-press relative flex min-h-10 flex-1 items-center justify-center rounded-full px-2 text-[15px] font-semibold">
-                {skin === choice && <motion.span aria-hidden data-segmented-pill="" layoutId={`${appearanceId}-selection`} className="absolute inset-0 rounded-full bg-app shadow-sm [:root[data-skin=grok-dark]_&]:bg-ink/[0.16]" transition={spring.settle} />}
-                <span className={skin === choice ? "relative text-ink" : "relative text-ink-secondary"}>{label}</span>
-              </button>
-            ))}
-          </div>
+          <SegmentedControl<SkinChoice> label={t("mobile.settings.appearance")} width="equal" className="flex-1" value={skin}
+            options={[{ value: "system", label: t("mobile.settings.system") }, { value: THEME_SKINS.light, label: t("mobile.settings.light") }, { value: THEME_SKINS.dark, label: t("mobile.settings.dark") }]}
+            onValueChange={(choice) => { haptic("segment"); applySkinChoice(choice); }} />
         </div>
         <SettingsSwitch icon={<Hand />} label={t("mobile.settings.haptics")} checked={hapticsEnabled} onChange={(enabled) => { setHapticsEnabled(enabled); haptic("toggle"); }} />
         <SettingsRow icon={<Mic />} label={t("settings.voice.title")} onClick={() => push("voice")} />
@@ -274,10 +270,10 @@ function TextSizePage() {
       <p data-text-size-sample="" className="mx-4 mb-4 rounded-[19px] bg-ink/[0.05] px-[14px] py-2 text-[17px] font-[450] leading-[22px] text-ink">{t("mobile.settings.textSize.sample")}</p>
       <SettingsSection card>
         {TEXT_SIZES.map((choice) => (
-          <button key={choice} type="button" aria-pressed={size === choice} onClick={() => { haptic("pick"); setTextSize(choice); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
+          <Pressable key={choice} aria-pressed={size === choice} onClick={() => { haptic("pick"); setTextSize(choice); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
             <span className="min-w-0 flex-1">{t(`mobile.settings.textSize.${choice}`)}</span>
             {size === choice && <Check aria-hidden size={20} />}
-          </button>
+          </Pressable>
         ))}
       </SettingsSection>
     </Sheet>
@@ -291,10 +287,10 @@ function LanguagePage() {
     <Sheet open onClose={() => {}} title={t("mobile.settings.language")}>
       <SettingsSection card>
         {[{ code: "", label: t("mobile.settings.system") }, ...localeChoices].map(({ code, label }) => (
-          <button key={code} type="button" aria-pressed={language === code} onClick={() => { haptic("pick"); setLanguageChoice(code); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
+          <Pressable key={code} aria-pressed={language === code} onClick={() => { haptic("pick"); setLanguageChoice(code); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left text-[16px] font-medium text-ink">
             <span className="min-w-0 flex-1">{label}</span>
             {language === code && <Check aria-hidden size={20} />}
-          </button>
+          </Pressable>
         ))}
       </SettingsSection>
     </Sheet>
@@ -386,7 +382,7 @@ function PlaceRow({ place, working, disabled, onChoose, menu }: {
     <>
       {place.active
         ? <div data-testid="mobile-place" aria-current="true" className={ROW_WITH_MENU}>{content}</div>
-        : <button type="button" data-testid="mobile-place" disabled={disabled} aria-busy={working || undefined} onClick={onChoose} className={`mobile-row ${ROW_WITH_MENU} disabled:opacity-100`}>{content}</button>}
+        : <Pressable data-testid="mobile-place" disabled={disabled && !working} busy={working} onClick={onChoose} className={`mobile-row ${ROW_WITH_MENU} off:opacity-100`}>{content}</Pressable>}
       <MenuTrigger
         controller={menu}
         payload={place}

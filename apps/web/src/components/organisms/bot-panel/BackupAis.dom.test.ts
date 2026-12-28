@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-// Simple's Bot settings card for a bot's backup AIs, in a real DOM: the same model menu as Model, the bot's own list.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { typeInto } from "@/testing/type-into";
+import { letGoOfSlider, stepSliderTo } from "@/testing/slider";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ instances: [] as InstanceInfo[], dispatch: vi.fn() }));
@@ -197,8 +196,8 @@ describe("a bot's backup AIs in Simple", () => {
     expect(menu()!.querySelector("[data-picker-thinking-name]")?.textContent).toBe("Medium");
     expect(menu()!.querySelector("[data-picker-fast]")).toBeNull();
     const slider = menu()!.querySelector<HTMLInputElement>('[data-picker-thinking] input[type="range"]')!;
-    typeInto(slider, "3");
-    flushSync(() => slider.dispatchEvent(new Event("change", { bubbles: true })));
+    stepSliderTo(slider, 3);
+    letGoOfSlider(slider);
     expect(onChange).toHaveBeenLastCalledWith([{ instanceId: "codex", model: "gpt-5.5", effort: "high" }, { instanceId: "gemini", model: "gemini-3-pro" }]);
     expect(menu()).not.toBeNull();
     click(modelRow("GPT-5.5 mini"));

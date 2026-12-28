@@ -20,19 +20,27 @@ A new part, look or size goes on that page.
 
 ## Atoms
 
-`className` only places an atom (margin, width, position). How it looks is chosen with these:
+`className` only places an atom (margin, width, position), except on `Pressable`, `RadioRow`, `CheckboxRow`, `BareField` and `BareTextArea`, whose look is their content's. How it looks is chosen with these:
 
 | Part | For | Looks | Sizes |
 |---|---|---|---|
-| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36 |
+| `Button` | An action in words; `busy` shows a spinner, and with `busyLabel` a word ("Saving…") when the wait is worth naming. `opensOutside` ends it in the arrow that says the page opens outside Tako. `joinsMenu` is for one that ends in a menu's arrow | `primary` (one per view), `secondary`, `quiet`, `danger` | `row` 28, `window` 32, `card` 36; `page` 44, the one next step of a whole phone page |
+| `ButtonLink` | The same look on a link: a page to open, a file to save, a number to call | as `Button` | as `Button` |
 | `IconButton` | An action with an icon; `label` names it | `quiet`, `filled`, `floating`, `primary` | `tight` 24, `row` 28, `window` 32, `card` 36, `large` 40; `square` in rows and strips |
-| `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13 |
+| `IconLink` | The same look on a link with only an icon: a file to save, a page to open; `label` names it | as `IconButton` | as `IconButton` |
+| `TextButton` | A small action inside text | `quiet`, `accent`, `danger` | `small` 12, `label` 13, `inline` as the words around it |
+| `Pressable` | A whole row, card or picture that acts when pressed; `className` and `style` lay out what is in it | `plain`, `row` | its content |
 | `Switch` | On or off, at once; return the save from `onCheckedChange`, or pass `busy`, and it shows the new state until the save ends; `disabled` is for what can't be switched now | `tint` for another colour | one |
 | `Checkbox` | Yes, no or `"some"`, saved later | `wrong` | one |
-| `RadioGroup`, `Radio` | One of a few, each with room for words | | one |
-| `SegmentedControl` | One of two to four short words | | `width`: `fit`, `equal` |
-| `Tabs`, `TabList`, `TabPanel` | Which view shows below | | one |
-| `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32, `card` 40 |
+| `ChoiceLabel` | A `Checkbox` or `Radio` as `box` with its words, one line of a list; on touch the whole line is pressed, and the lines stand without a gap (`touch:gap-0`) | | one |
+| `CheckboxRow` | A whole row, card or chip that is ticked, several at once; `className` lays out what is in it | | its content |
+| `RadioGroup`, `Radio` | One of a few, each with room for words | `wrong` | one |
+| `RadioRow` | A whole row or card that is one of a few, inside a `RadioGroup`; `className` lays out what is in it | | its content |
+| `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | one |
+| `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | `width`: `fit`, `equal` |
+| `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | one |
+| `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32, `card` 40; `page` 44, on a whole phone page and in a phone drawer |
+| `BareField`, `BareTextArea` | Text typed in place, without a box: a name in a heading, a search inside a bar, a sentence in a card | | its place |
 | `TextArea` | Several lines; `grows` with them | `wrong` | `window`, `card` |
 | `Slider` | An amount to drag; `dots` mark stops | `tint` | one |
 | `Progress` | Work under way, or `"unknown"` | tones | `thin`, `list` |
@@ -40,7 +48,7 @@ A new part, look or size goes on that page.
 | `Badge`, `StatusDot` | A state in a word, a state as a dot | tones | dot: `small`, `large` |
 | `Spinner`, `Kbd`, `Separator` | Waiting, a key to press, a line | | spinner: `note`, `text`, `icon`, `page` |
 
-On a touch screen each one can be pressed in an area of at least 44 px.
+On a touch screen each one can be pressed in an area of at least 44 px. Two areas may meet but never overlap: icon buttons under each other stand `touch:gap-4` apart in size `row`.
 
 ## Menus, cards and messages
 

@@ -24,7 +24,6 @@ export const CAPTION_SIZE: Record<string, readonly [string, number]> = { sm: ["t
 export const ICON_SIZE: Record<string, number> = { xs: 12, sm: 14, md: 16, lg: 20, xl: 24, "2xl": 28, "3xl": 32 };
 export const COL_SIZE: Record<string, number> = { xs: 48, sm: 72, md: 120, lg: 180, xl: 240 };
 
-/** Classes are written out whole: Tailwind only generates what it can read as text. */
 export const BADGE_INK: Record<string, string> = {
   secondary: "text-ink-secondary",
   success: "text-[color:color-mix(in_srgb,var(--color-success)_70%,var(--color-ink))]",

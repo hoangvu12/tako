@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { RailPlace } from "../../../../../desktop/cloud-rail.mjs";
+import { Pressable } from "@/components/atoms/Pressable";
 import { WindowDragStrip } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -141,14 +142,12 @@ function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
     </>
   );
   return (
-    <button type="button" data-place-row={place.kind} data-lit={lit || undefined} disabled={busy} aria-busy={opening || undefined}
-      aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen}
-      className={cn("flex min-w-0 cursor-pointer items-center text-start outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default",
-        lit ? "bg-ink/[0.05] hover:bg-ink/[0.075]" : "", !opening && "disabled:opacity-60")}>
+    <Pressable data-place-row={place.kind} data-lit={lit || undefined} disabled={busy && !opening} busy={opening}
+      aria-label={[t("settings.s2.servers.switchTo", { name: place.name }), hint].filter(Boolean).join(" · ")} onClick={onOpen} className={cn("flex min-w-0 items-center text-start", lit && "bg-ink/[0.05] ready:hover:bg-ink/[0.075]", "off:opacity-60")}>
       {body}
       {opening
         ? <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t("reconnect.opening")}</span>
         : <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />}
-    </button>
+    </Pressable>
   );
 }

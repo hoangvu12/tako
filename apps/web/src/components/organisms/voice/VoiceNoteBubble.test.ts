@@ -25,7 +25,6 @@ describe("VoiceNoteBubble", () => {
     expect(markup).toContain('type="range"');
     expect(markup).toContain('aria-label="Seek voice note"');
     expect(markup).toContain('max="4.2"');
-    // paused at the start it shows the note's length, as grok's does
     expect(markup).toContain("0:04");
     expect(markup).not.toContain("autoplay");
     expect(markup).toContain('src="/api/attachments/123e4567-e89b-12d3-a456-426614174000.mp3"');
@@ -57,7 +56,8 @@ describe("VoiceNoteBubble", () => {
     const call = openStandInCall({ botId: "b1", threadId: "t1" });
     try {
       const markup = renderToStaticMarkup(createElement(VoiceNoteBubble, { attachment: note }));
-      expect(markup).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Voice notes can&#x27;t play during a live call."/);
+      const play = [...markup.matchAll(/<button[^>]*>/g)].find(([tag]) => tag.includes("Voice notes can&#x27;t play during a live call."))?.[0];
+      expect(play).toContain('disabled=""');
     } finally {
       call.hangUp();
     }

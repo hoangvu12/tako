@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { BotSkill, SkillSaves } from "@/state/server-data/bot-skills";
-import { ItemRow, NoteRow, pillCls, rowCls } from "@/components/molecules/ListRows";
+import { Button } from "@/components/atoms/Button";
+import { ItemRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
 import { skillWarning } from "./use-skills";
 
 export const INSTRUCTIONS_FILE = "SKILL.md";
@@ -12,7 +13,7 @@ export const fileLabel = (path: string) => (path === INSTRUCTIONS_FILE ? t("appS
 export const Waiting = () => <div aria-busy="true" className={rowCls} />;
 
 export const UntilLoaded = ({ failed, askAgain }: { failed: boolean; askAgain: () => Promise<void> }) => (
-  failed ? <ItemRow title={t("appSkills.loadFailed")}><button type="button" className={pillCls} onClick={() => void askAgain()}>{t("common.tryAgain")}</button></ItemRow> : <Waiting />
+  failed ? <ItemRow title={t("appSkills.loadFailed")}><Button size="row" onClick={() => void askAgain()}>{t("common.tryAgain")}</Button></ItemRow> : <Waiting />
 );
 
 export const Warnings = ({ of: { warnings } }: { of: BotSkill }) => warnings.map((warning) => <NoteRow key={warning} tone="warn">{skillWarning(warning)}</NoteRow>);

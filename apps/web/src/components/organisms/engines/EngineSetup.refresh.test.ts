@@ -44,10 +44,13 @@ it("disables recheck while a probe is running", async () => {
   let finish!: () => void;
   refresh.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
   mount();
-  act(() => button("Check again").click());
-  expect(button("Checking").disabled).toBe(true);
+  const check = button("Check again");
+  act(() => check.click());
+  expect(check.getAttribute("aria-busy")).toBe("true");
+  act(() => check.click());
+  expect(refresh).toHaveBeenCalledTimes(1);
   await act(async () => finish());
-  expect(button("Check again").disabled).toBe(false);
+  expect(check.hasAttribute("aria-busy")).toBe(false);
 });
 
 it("does not claim install success when the returned provider probe is unavailable", async () => {

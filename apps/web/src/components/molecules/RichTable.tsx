@@ -5,6 +5,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, Check, Copy, Download, Maximize2, Search, WrapText, X } from "@/icons";
 import { downloadTableCsv, numericColumns, SEARCHABLE_TABLE_ROWS, tableCsv, tableRowOrder, type TableSort } from "@/lib/table-data";
 import { t } from "@/lib/i18n";
+import { BareField } from "@/components/atoms/BareField";
+import { IconButton } from "@/components/atoms/IconButton";
 import { copyText } from "@/lib/copy-text";
 import { columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { cn } from "@/lib/cn";
@@ -24,7 +26,6 @@ export interface RichTableProps {
   card?: boolean;
 }
 
-/** The native modal supplies focus containment, Escape, an inert background and focus restoration. */
 export function TableDialog(props: { title: string; closeLabel?: string; onClose: () => void; children: ReactNode; returnFocus: HTMLElement | null }) {
   const phone = phoneBridge();
   const opened = useRef(false);
@@ -50,7 +51,7 @@ function ModalTableDialog({ title, closeLabel = t("table.close"), onClose, child
       className="m-auto flex max-h-[min(94dvh,calc(100dvh-2*var(--caption-top,0px)))] w-[min(96vw,1400px)] max-w-none flex-col overflow-hidden rounded-2xl border border-transparent bg-panel p-0 text-ink shadow-2xl backdrop:bg-black/55">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-transparent px-4 py-3">
         <h2 id={id} className="min-w-0 truncate text-sm font-medium">{title}</h2>
-        <button type="button" autoFocus onClick={onClose} className="table-action" aria-label={closeLabel}><X size={16} /></button>
+        <IconButton autoFocus label={closeLabel} onClick={onClose}><X size={16} /></IconButton>
       </header>
       <div className="min-h-0 overflow-auto p-3 sm:p-5">{children}</div>
       <WindowCaptionButtons />
@@ -58,8 +59,6 @@ function ModalTableDialog({ title, closeLabel = t("table.close"), onClose, child
   );
 }
 
-const TABLE_TOOL = "inline-flex size-7 items-center justify-center rounded-md text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-10";
-const PHONE_TOOL = "inline-flex size-10 items-center justify-center rounded-full text-ink-secondary active:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const TABLE_CARD = "relative w-fit min-w-[min(100%,18rem)] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink shadow-[0_2px_8px_var(--card-lift)]";
 
 export function RichTable({ columns, rows, name = t("table.title"), expanded = false, direction = "ltr", headless = false, card: asCard = true }: RichTableProps) {
@@ -88,8 +87,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   const search = (className: string) => (
     <label className={className}>
       <Search size={13} aria-hidden="true" />
-      <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("table.search")}
-        placeholder={t("table.search")} className="w-full min-w-0 bg-transparent py-1 text-xs text-ink outline-none placeholder:text-ink-tertiary focus-visible:ring-1 focus-visible:ring-focus" />
+      <BareField value={query} onValueChange={setQuery} aria-label={t("table.search")} placeholder={t("table.search")} className="w-full py-1 text-small" />
     </label>
   );
   const phone = phoneBridge();
@@ -109,15 +107,15 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   };
   const sortBy = (column: number) => setSort(sort?.column !== column ? { column, descending: false } : !sort.descending ? { column, descending: true } : null);
   const long = rows.length > SEARCHABLE_TABLE_ROWS;
-  const copyButton = (className: string, size: number) => (
-    <button type="button" className={className} aria-label={t("table.copyPlain")} title={phone ? undefined : t("table.copyPlain")} onClick={() => void copy()}>
-      {copyState === "copied" ? <Check size={size} /> : <Icon name="copy" size={size} />}
-    </button>
-  );
-  const expandButton = (className: string, size: number) => (
-    <button type="button" data-table-expand="" className={className} aria-label={t("table.expand")} title={phone ? undefined : t("table.expand")} onClick={(event) => expand(event.currentTarget)}>
-      <Maximize2 size={size} />
-    </button>
+  const tools = (
+    <>
+      <IconButton {...(phone ? { size: "large" } : { square: true, size: "row" })} label={t("table.copyPlain")} onClick={() => void copy()}>
+        {copyState === "copied" ? <Check size={phone ? 17 : 15} /> : <Icon name="copy" size={phone ? 17 : 15} />}
+      </IconButton>
+      <IconButton {...(phone ? { size: "large" } : { square: true, size: "row" })} label={t("table.expand")} data-table-expand="" onClick={(event) => expand(event.currentTarget)}>
+        <Maximize2 size={phone ? 17 : 15} />
+      </IconButton>
+    </>
   );
   const card = () => (
     <div className={cn("group/table relative w-fit max-w-full", !phone && "pe-9 touch:pe-11")}>
@@ -132,14 +130,13 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
         {phone && (
           <div className="flex h-10 items-center justify-between border-t border-(--table-line) ps-3.5 text-ink-tertiary">
             <span className="text-[13px] tabular-nums">{t(rows.length === 1 ? "mobile.table.rows.one" : "mobile.table.rows", { count: rows.length.toLocaleString() })}</span>
-            <div className="flex items-center">{copyButton(PHONE_TOOL, 17)}{expandButton(PHONE_TOOL, 17)}</div>
+            <div className="flex items-center">{tools}</div>
           </div>
         )}
       </div>
       {!phone && (
-        <div className="table-plate absolute end-0 top-1 flex flex-col gap-1 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/table:opacity-100 touch:opacity-100">
-          {copyButton(TABLE_TOOL, 15)}
-          {expandButton(TABLE_TOOL, 15)}
+        <div className="absolute end-0 top-1 flex flex-col gap-1 opacity-0 touch:gap-4 transition-opacity duration-150 focus-within:opacity-100 group-hover/table:opacity-100 touch:opacity-100">
+          {tools}
         </div>
       )}
       {status}
@@ -149,10 +146,10 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
     if (asCard && !large) return card();
     const small = !large && rows.length <= SEARCHABLE_TABLE_ROWS;
     const actions = <>
-        {!small && <button type="button" className="table-action" aria-label={t("table.wrap")} title={t("table.wrap")} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText size={14} /></button>}
-        <button type="button" className="table-action" aria-label={t("table.copy")} title={t("table.copy")} onClick={() => void copy()}>{copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}</button>
-        <button type="button" className="table-action" aria-label={t("table.download")} title={t("table.download")} onClick={download}><Download size={14} /></button>
-        {!large && <button type="button" className="table-action" aria-label={t("table.expand")} title={t("table.expand")} onClick={(event) => openLarge(event.currentTarget)}><Maximize2 size={14} /></button>}
+        {!small && <IconButton square size="row" label={t("table.wrap")} pressed={wrap} onClick={() => setWrap(!wrap)}><WrapText size={14} /></IconButton>}
+        <IconButton square size="row" label={t("table.copy")} onClick={() => void copy()}>{copyState === "copied" ? <Check size={14} /> : <Copy size={14} />}</IconButton>
+        <IconButton square size="row" label={t("table.download")} onClick={download}><Download size={14} /></IconButton>
+        {!large && <IconButton square size="row" label={t("table.expand")} onClick={(event) => openLarge(event.currentTarget)}><Maximize2 size={14} /></IconButton>}
     </>;
     return (
     <div className="rich-table w-fit min-w-[min(100%,var(--chat-prose-max))] max-w-full overflow-hidden rounded-2xl bg-(--chat-card) text-ink" dir="ltr">
@@ -233,7 +230,7 @@ function TableViewport({ columns, rows, order, name, wrap, large, sort, onSort, 
           className="bg-(--table-head) px-3.5 py-2 align-bottom text-[13px] font-medium text-ink-secondary" style={{ textAlign: alignment(column, index) }}>
           <div className="break-words [overflow-wrap:anywhere]" style={fit ? { minWidth: minimums[index] } : undefined}>
             <span dir="auto">{header(column, index)}</span>
-            {!card && <button type="button" className="table-action ms-1 inline-flex align-middle" aria-label={sortLabel(column, index)} title={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</button>}
+            {!card && <span className="ms-1 inline-flex align-middle"><IconButton square size="tight" label={sortLabel(column, index)} onClick={() => onSort(index)}>{arrow(index)}</IconButton></span>}
           </div>
         </th>)}
       </tr></thead>

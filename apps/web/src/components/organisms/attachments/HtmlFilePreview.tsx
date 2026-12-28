@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Check, Code2, Download, ExternalLink, Eye, LoaderCircle, RotateCcw } from "@/icons";
 import { fileGone, requestMessageFile, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { TableDialog } from "@/components/molecules/RichTable";
 import { PdfFileContent } from "./PdfFilePreview";
 import { readTableResponse, TableFileContent } from "./TableFilePreview";
@@ -65,30 +67,22 @@ export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save:
 }
 
 export function SaveIconButton({ name, save, retryable }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean }) {
-  const label = retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name });
   return (
-    <button type="button" className="table-action" aria-label={label} title={label} disabled={save.state === "saving"} onClick={() => void save.save()}>
-      {save.state === "saving" ? (
-        <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-      ) : save.state === "saved" ? (
-        <Check size={14} className="text-success" aria-hidden="true" />
-      ) : retryable ? (
-        <RotateCcw size={14} className="text-danger" aria-hidden="true" />
-      ) : (
-        <Download size={14} aria-hidden="true" />
-      )}
-    </button>
+    <IconButton label={retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}>
+      {save.state === "saved" ? <Check size={14} className="text-success" />
+        : retryable ? <RotateCcw size={14} className="text-danger" />
+          : <Download size={14} />}
+    </IconButton>
   );
 }
 
 export function OpenInBrowserButton({ source, name, onError }: { source: string; name: string; onError: (reason: string) => void }) {
   const open = htmlBrowserBridge();
   if (!open) return null;
-  const label = t("html.openInBrowser", { name });
-  return <button type="button" className="table-action" aria-label={label} title={label} onClick={() => {
+  return <IconButton label={t("html.openInBrowser", { name })} onClick={() => {
     onError("");
     open(source, name).catch((reason: unknown) => onError(friendlyError(reason, t("html.openFailed"))));
-  }}><ExternalLink size={14} /></button>;
+  }}><ExternalLink size={14} /></IconButton>;
 }
 
 function useFileText(path: string, message: MessageAttachmentContext) {
@@ -117,7 +111,7 @@ type PreviewError = "size" | "load" | "gone";
 
 function PreviewTrouble({ error, page, reload }: { error: PreviewError; page: boolean; reload: () => void }) {
   const line = error === "gone" ? "attach.gone" : page ? (error === "size" ? "html.tooLarge" : "html.loadFailed") : error === "size" ? "filePreview.tooLarge" : "filePreview.loadFailed";
-  return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(line)}</p>{error !== "gone" && <button type="button" className="rounded-lg border border-transparent px-3 py-2 hover:bg-raised" onClick={reload}>{t("chat.retry")}</button>}</div>;
+  return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(line)}</p>{error !== "gone" && <Button onClick={reload}>{t("chat.retry")}</Button>}</div>;
 }
 
 function PreviewLoading({ page }: { page: boolean }) {
@@ -135,13 +129,13 @@ function HtmlFileContent({ path, name, message }: { path: string; name: string; 
   if (source === null) return <PreviewLoading page />;
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
-      <button type="button" className="table-action" aria-pressed={showSource} aria-label={t(showSource ? "html.rendered" : "html.source")} title={t(showSource ? "html.rendered" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</button>
-      <button type="button" className="table-action" aria-label={t("html.reload")} title={t("html.reload")} onClick={reload}><RotateCcw size={14} /></button>
+      <IconButton pressed={showSource} label={t(showSource ? "html.rendered" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</IconButton>
+      <IconButton label={t("html.reload")} onClick={reload}><RotateCcw size={14} /></IconButton>
       <OpenInBrowserButton source={source} name={name} onError={setOpenFailed} />
-      <button type="button" className="table-action" aria-label={t("attach.saveAria", { name })} title={t("attach.saveAria", { name })} disabled={save.state === "saving"} onClick={() => void save.save()}><Download size={14} /></button>
+      <IconButton label={t("attach.saveAria", { name })} busy={save.state === "saving"} onClick={() => void save.save()}><Download size={14} /></IconButton>
     </div>
-    {save.state === "failed" && <p role="alert" className="text-end text-[12px] text-danger">{save.reason}</p>}
-    {openFailed && <p role="alert" className="text-end text-[12px] text-danger">{openFailed}</p>}
+    {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
+    {openFailed && <p role="alert" className="text-end text-small text-danger">{openFailed}</p>}
     {showSource
       ? <pre data-selectable="" className={SOURCE_CLASS}>{source}</pre>
       : <HtmlPreviewFrame source={source} name={name} />}
@@ -160,10 +154,10 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
   const formatted = markdown && !showSource;
   return <div className="flex flex-col gap-2">
     <div className="flex items-center justify-end gap-1">
-      {markdown && <button type="button" className="table-action" aria-pressed={showSource} aria-label={t(showSource ? "filePreview.formatted" : "html.source")} title={t(showSource ? "filePreview.formatted" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</button>}
+      {markdown && <IconButton pressed={showSource} label={t(showSource ? "filePreview.formatted" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</IconButton>}
       <SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />
     </div>
-    {save.state === "failed" && <p role="alert" className="text-end text-[12px] text-danger">{save.reason}</p>}
+    {save.state === "failed" && <p role="alert" className="text-end text-small text-danger">{save.reason}</p>}
     {formatted
       ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-[15px] leading-6 text-ink">
         <Suspense fallback={<PreviewLoading page={false} />}><ChatMarkdown text={source} /></Suspense>

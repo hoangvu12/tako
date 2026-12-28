@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Hand, Loader2, RefreshCw } from "@/icons";
+import { Check, Hand } from "@/icons";
 
 import type { ComputerHelpRef, SignInRequestCardData } from "../../../../../../packages/shared/wire";
 import { signInOutcome } from "../../../../../../packages/shared/sign-in-request";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useSaveLoginFromCard, useSaveTarget } from "@/state/server-data/logins";
 import { canWatchScreens, hasWatchableScreen, useIsThisPc } from "@/lib/devices";
@@ -11,7 +10,11 @@ import { useDevices } from "@/state/server-data/devices";
 import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type Message } from "@/state/store";
-import { ASK_QUIET_BUTTON, AskCard, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, returnFocusToComposer } from "./AskCard";
+import { AskCard, CardSettledRow, returnFocusToComposer } from "./AskCard";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { SignInScreen, signInScreenPath } from "./SignInScreen";
 import { LoginForm } from "@/components/organisms/keys/LoginForm";
@@ -87,7 +90,6 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const saveLogin = useSaveLoginFromCard(ref);
   const saving = wantsToSave && (target !== null || hasNoTarget);
 
-  // A sign-in page on another site is added only when the person ticks it, seeing its host named.
   const startSaving = () => {
     setWantsToSave(true);
     setAlsoThere(false);
@@ -128,11 +130,9 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
 
   if (outcome) {
     const retry = !card.resumed && !stopped && error ? (
-      <button type="button" onClick={() => void answer(outcome === "done" ? "done" : "cancel")} disabled={pending !== null}
-        className={cn(ASK_QUIET_BUTTON, "text-accent-text")}>
-        {pending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+      <TextButton look="accent" onClick={() => void answer(outcome === "done" ? "done" : "cancel")} busy={pending !== null}>
         {t("signIn.retry")}
-      </button>
+      </TextButton>
     ) : undefined;
     const status = card.savedLogin ? t("signIn.status.saved") : t(outcome === "done" ? "signIn.status.done" : "signIn.skipped");
     const what = card.savedLogin
@@ -158,7 +158,6 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const canSave = card.place === "browser" || card.place === "local";
   let pageHost = card.site;
   try { pageHost = new URL(card.url).hostname; } catch {}
-  const takeOver = cardPrimary();
   const screen = saving ? null : signInScreenPath(card.place, botId, threadId);
   const inControl = control.here;
   const shownError = control.error ?? error;
@@ -175,38 +174,33 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
         {shownError && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{shownError}</span>}
       </>}
       footer={saving ? undefined : inControl ? <>
-        <button type="button" onClick={() => void answer("cancel")} disabled={pending !== null || control.finishing} title={t("signIn.skipHint", { name: botName })} className={cardSecondary()}>
-          {pending === "cancel" && <Loader2 size={14} className="animate-spin" />}
+        <Button size="card" onClick={() => void answer("cancel")} busy={pending === "cancel"} disabled={pending !== null || control.finishing} title={t("signIn.skipHint", { name: botName })}>
           {t("signIn.skip")}
-        </button>
+        </Button>
         {!control.expanded && (
-          <button type="button" onClick={control.expand} disabled={pending !== null || control.finishing} className={cardSecondary()}>
+          <Button size="card" onClick={control.expand} disabled={pending !== null || control.finishing}>
             {t("computer.open")}
-          </button>
+          </Button>
         )}
-        <button type="button" data-sign-in-done="" onClick={() => void control.done()} disabled={pending !== null || control.finishing} className={takeOver}>
-          {(pending === "done" || control.finishing) && <Loader2 size={14} className="animate-spin" />}
+        <Button size="card" look="primary" data-sign-in-done="" onClick={() => void control.done()} busy={pending === "done" || control.finishing} disabled={pending !== null}>
           {t("computer.done")}
-        </button>
+        </Button>
       </> : <>
         {canSave && (
-          <button type="button" onClick={startSaving} disabled={pending !== null || wantsToSave} className={cn(cardTertiary(), "me-auto -ms-2")}>
+          <Button size="card" look="quiet" onClick={startSaving} disabled={pending !== null || wantsToSave} className="-ms-4 me-auto">
             {t("signIn.saveLogin")}
-          </button>
+          </Button>
         )}
-        <button type="button" onClick={() => void answer("cancel")} disabled={pending !== null} title={t("signIn.skipHint", { name: botName })} className={cardSecondary()}>
-          {pending === "cancel" && <Loader2 size={14} className="animate-spin" />}
+        <Button size="card" onClick={() => void answer("cancel")} busy={pending === "cancel"} disabled={pending !== null} title={t("signIn.skipHint", { name: botName })}>
           {t("signIn.skip")}
-        </button>
-        <button type="button" onClick={() => void answer("done")} disabled={pending !== null} className={cardSecondary()}>
-          {pending === "done" && <Loader2 size={14} className="animate-spin" />}
+        </Button>
+        <Button size="card" onClick={() => void answer("done")} busy={pending === "done"} disabled={pending !== null}>
           {t("computer.done")}
-        </button>
+        </Button>
         {card.place === "local" ? card.computer && canWatchScreens() && <OpenComputer computer={card.computer} disabled={pending !== null} /> : (
-          <button type="button" data-sign-in-take-over="" onClick={open} disabled={pending !== null || control.taking} title={t(TAKE_OVER_HINT[card.place], { name: botName })} className={takeOver}>
-            {control.taking && <Loader2 size={14} className="animate-spin" />}
+          <Button size="card" look="primary" data-sign-in-take-over="" onClick={open} busy={control.taking} disabled={pending !== null} title={t(TAKE_OVER_HINT[card.place], { name: botName })}>
             {t("signIn.takeOver")}
-          </button>
+          </Button>
         )}
       </>}
     >
@@ -224,10 +218,9 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
               returnFocusToComposer();
             }}>
             {target?.signInHost && (
-              <label className="flex items-start gap-2 text-[13px] leading-snug text-ink" data-testid="sign-in-save-elsewhere">
-                <input type="checkbox" name="signInHost" className="mt-[2px]" checked={alsoThere} onChange={(event) => setAlsoThere(event.target.checked)} />
+              <ChoiceLabel data-testid="sign-in-save-elsewhere" box={<Checkbox checked={alsoThere} onCheckedChange={setAlsoThere} />}>
                 <span dir="auto">{t("signIn.save.elsewhere", { host: target.signInHost })}</span>
-              </label>
+              </ChoiceLabel>
             )}
           </LoginForm>
         </div>
@@ -241,9 +234,9 @@ function OpenComputer({ computer, disabled }: { computer: NonNullable<SignInRequ
   const device = useDevices().value?.devices.find(({ id }) => id === computer.deviceId);
   if (!device || device.self || !hasWatchableScreen(device)) return null;
   return (
-    <button type="button" data-sign-in-take-over="" onClick={() => openScreen(device)} disabled={disabled} title={t("chat.openComputer", { name: device.name })} className={cardPrimary()}>
+    <Button size="card" look="primary" data-sign-in-take-over="" onClick={() => openScreen(device)} disabled={disabled} title={t("chat.openComputer", { name: device.name })}>
       {t("signIn.open")}
-    </button>
+    </Button>
   );
 }
 
@@ -277,34 +270,29 @@ export function SignInBanner({
       </div>
       <div className="mt-2 flex gap-2">
         {takeControl && (
-          <button
-            type="button"
+          <Button look="primary" icon={<Hand />}
             onClick={takeControl.onClick}
-            disabled={takeControl.disabled}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-accent-ink hover:brightness-110 disabled:opacity-50"
-          >
-            {takeControl.pending ? <Loader2 size={14} className="animate-spin" /> : <Hand size={14} />}
+            busy={takeControl.pending} disabled={takeControl.disabled} className="flex-1">
             {t("computer.takeControl")}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
+        <Button
+          look={takeControl ? "secondary" : "primary"}
+          icon={<Check />}
           onClick={() => void answer("done")}
+          busy={pending === "done"}
           disabled={pending !== null}
-          className={cn("flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-[13px] font-medium disabled:opacity-50",
-            takeControl ? "bg-control text-ink hover:bg-raised-hover" : "flex-1 bg-accent text-accent-ink hover:brightness-110")}
+          className={takeControl ? undefined : "flex-1"}
         >
-          {pending === "done" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           {t("signIn.done")}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           onClick={() => void answer("cancel")}
+          busy={pending === "cancel"}
           disabled={pending !== null}
-          className="rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
         >
           {t("signIn.cancel")}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -2,6 +2,8 @@ import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalSt
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RotateCcw } from "../../icons";
 import { useStore } from "@/state/store";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { retryLiveEventsNow } from "@/lib/live-events";
 import { cn } from "@/lib/cn";
@@ -73,10 +75,10 @@ export function ConnectionPill({ notice, trying, onRetry, testId, className = "h
   );
   if (problem) {
     return (
-      <button type="button" data-testid={testId} data-notice={notice} disabled={trying} onClick={onRetry} className={cn(base, "mobile-press text-ink")}>
+      <Pressable data-testid={testId} data-notice={notice} busy={trying} onClick={onRetry} className={cn(base, "mobile-press text-ink")}>
         {trying ? <WorkingDots size={3} /> : <RotateCcw size={14} aria-hidden />}
         {connectionNoticeLabel(notice, trying)}
-      </button>
+      </Pressable>
     );
   }
   return (
@@ -108,9 +110,9 @@ export function ConnectionProblemCard({ notice, place, trying, onRetry }: { noti
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-semibold leading-[22px] text-ink">{copy.title}</p>
               <p className="mt-0.5 text-[14px] leading-[20px] text-ink-secondary">{copy.body}</p>
-              <button type="button" disabled={trying} onClick={onRetry} className="mobile-press mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-semibold text-app disabled:opacity-70">
-                {trying ? <WorkingDots size={3} /> : <RotateCcw size={15} aria-hidden />}{t(trying ? "mobile.connection.trying" : "mobile.home.retry")}
-              </button>
+              <Button look="primary" icon={<RotateCcw />} busy={trying} busyLabel={t("mobile.connection.trying")} onClick={onRetry} className="mt-3">
+                {t("mobile.home.retry")}
+              </Button>
             </div>
           </div>
         </motion.div>

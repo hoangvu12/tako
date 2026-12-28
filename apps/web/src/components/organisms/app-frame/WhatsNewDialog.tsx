@@ -7,9 +7,9 @@ import { RELEASES_URL, openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { NOTES_SHOWN_FIRST, changesIn, groupChanges, type Release, type ReleaseIcon, type ReleaseItem, type ReleaseKind } from "@/lib/release-notes";
+import { Button } from "@/components/atoms/Button";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { useDialogKeys } from "@/components/molecules/GrokDialog";
-import { SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
 import "@/styles/settings.css";
 import { X } from "@/icons";
 import { ScrimMotion, SheetMotion, useDialogMotion } from "@/components/molecules/SheetMotion";
@@ -71,11 +71,9 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
         </section>
       ))}
       {!expanded && all.length > NOTES_SHOWN_FIRST && (
-        <button type="button" data-whats-new-all="" onClick={() => setExpanded(true)}
-          className={cn("mt-2 -ms-2 cursor-pointer rounded-full border-0 bg-transparent px-2 font-medium text-ink underline-offset-[3px] transition-colors duration-150 ease-[ease] hover:bg-ink/6 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-            phone ? "h-10 text-[15px]" : "h-7 text-[13px]")}>
+        <Button look="quiet" data-whats-new-all="" onClick={() => setExpanded(true)} className="-ms-3 mt-2">
           {t("whatsNew.seeAll", { count: all.length })}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -105,9 +103,9 @@ function WhatsNewSheet({ releases, version, updated, onClose }: { releases: read
           <UpdateNotes releases={releases} label={updated ? t("updates.updated", { version }) : t("whatsNew.version", { version })}
             heading={updated ? t("whatsNew.heading") : t("whatsNew.title")} />
         </div>
-        <div className={cn("flex shrink-0 items-center justify-between gap-2 px-6 pb-5 pt-3", SIMPLE_BUTTONS)}>
-          <button type="button" onClick={() => void openExternalLink(RELEASES_URL)} className="ui-button">{t("whatsNew.allReleases")}</button>
-          <button type="button" data-autofocus data-whats-new-done="" onClick={() => close.current()} className="ui-button ui-button-primary">{t("whatsNew.gotIt")}</button>
+        <div className="flex shrink-0 items-center justify-between gap-2 px-6 pb-5 pt-3">
+          <Button onClick={() => void openExternalLink(RELEASES_URL)}>{t("whatsNew.allReleases")}</Button>
+          <Button look="primary" data-autofocus data-whats-new-done="" onClick={() => close.current()}>{t("whatsNew.gotIt")}</Button>
         </div>
       </SheetMotion>
     </div>,

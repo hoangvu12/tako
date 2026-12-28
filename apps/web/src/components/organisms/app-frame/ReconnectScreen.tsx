@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import type { ReconnectBridge, ReconnectView } from "../../../../../desktop/workspace-reconnect.mjs";
 import { deviceHourCycle } from "@/lib/format-time";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Button } from "@/components/atoms/Button";
 
 export function secondsLeft(view: ReconnectView | null, now = Date.now()): number | null {
   if (!view || view.checking || view.nextAt === null) return null;
@@ -39,16 +41,16 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
     <main data-reconnect-screen className="flex min-h-screen justify-center overflow-y-auto bg-app px-6 py-16 text-ink" style={{ WebkitAppRegion: "drag" } as React.CSSProperties}>
       <div className="flex w-full max-w-[460px] flex-col items-start gap-3" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
         <p role="status" className="flex items-center gap-2 text-[20px] font-semibold">
-          {view?.checking !== false && <span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-transparent border-t-accent" />}
+          {view?.checking !== false && <Spinner />}
           {text.title}
         </p>
         {view && <p className="text-[14px] leading-relaxed text-ink-secondary">{view.neverConnected ? t("reconnect.notYetBody", { host: view.host }) : t("reconnect.kept")}</p>}
         {text.next && <p data-reconnect-next className="text-[13px] tabular-nums text-ink-secondary">{text.next}</p>}
         {view && <div className="mt-1 flex flex-wrap gap-2">
-          <button type="button" data-reconnect-retry className="ui-button" disabled={view.checking}
-            onClick={() => { void bridge.retry().then(show).catch(() => {}); }}>{t("reconnect.retry")}</button>
-          {view.neverConnected && <button type="button" data-reconnect-remove className="ui-button"
-            onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</button>}
+          <Button busy={view.checking} data-reconnect-retry
+            onClick={() => { void bridge.retry().then(show).catch(() => {}); }}>{t("reconnect.retry")}</Button>
+          {view.neverConnected && <Button data-reconnect-remove
+            onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</Button>}
         </div>}
         {frame && frame.bots.length > 0 && <section data-reconnect-frame aria-label={t("reconnect.lastSeen", { time: seen ?? "" })} className="mt-6 flex w-full flex-col gap-3">
           <p className="text-[12px] text-ink-secondary">{t("reconnect.lastSeen", { time: seen ?? "" })}</p>
@@ -64,8 +66,8 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
         {view && view.places.length > 0 && <section data-reconnect-places className="mt-6 flex w-full flex-col gap-2">
           <p className="text-[12px] text-ink-secondary">{t("reconnect.other")}</p>
           <div className="flex flex-wrap gap-2">
-            {view.places.map((place) => <button key={place.id} type="button" data-reconnect-open={place.id} className="ui-button"
-              onClick={() => { void bridge.open(place.id).catch(() => {}); }}>{place.local ? t("rail.thisComputer") : place.name}</button>)}
+            {view.places.map((place) => <Button key={place.id} data-reconnect-open={place.id}
+              onClick={() => { void bridge.open(place.id).catch(() => {}); }}>{place.local ? t("rail.thisComputer") : place.name}</Button>)}
           </div>
         </section>}
       </div>

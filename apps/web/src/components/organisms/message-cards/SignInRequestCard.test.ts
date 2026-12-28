@@ -48,7 +48,7 @@ const tree = (signIn?: Record<string, unknown>) => {
   const top = elements(root);
   return [...top, ...top.flatMap((node) => elements((node.props as { footer?: ReactNode }).footer))];
 };
-const button = (nodes: Node[], label: string) => nodes.find((node) => node.type === "button" && Children.toArray(node.props.children).includes(label))!;
+const button = (nodes: Node[], label: string) => nodes.find((node) => node.props.onClick && Children.toArray(node.props.children).includes(label))!;
 const settle = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve(); };
 
 beforeEach(() => {
@@ -88,10 +88,10 @@ describe("SignInRequestCard while it waits", () => {
 
   it("paints Take over in ink and the other answers neutral, whatever the bot's colour", () => {
     const html = renderToStaticMarkup(createElement(SignInRequestCard, { ...props(), color: "teal" }));
-    const tag = (label: string) => (html.match(/<button[^>]*>[^<]*<\/button>/g) ?? []).find((one) => one.includes(`>${label}<`))!;
-    expect(tag("Take over")).toContain("ui-button-primary");
+    const tag = (label: string) => (html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? []).find((one) => one.includes(`>${label}<`))!;
+    expect(tag("Take over")).toContain('data-button-look="primary"');
     expect(tag("Take over")).not.toContain("--bot-button");
-    expect(tag("Skip")).toContain("bg-(--card-fill)");
+    expect(tag("Skip")).toContain('data-button-look="secondary"');
     expect(tag("Skip")).toContain('title="Cancel this request without doing the step. Pepper continues without it."');
   });
 
@@ -105,7 +105,7 @@ describe("SignInRequestCard while it waits", () => {
   it.each([["cloud", "vps/pepper"]])("Take over on a %s computer takes control right in the card, not by opening the panel", async (place, target) => {
     storeApi.mockReset().mockResolvedValue({ ready: true });
     const nodes = tree({ place });
-    const takeOver = nodes.find((node) => node.type === "button" && (node.props as Record<string, unknown>)["data-sign-in-take-over"] === "")!;
+    const takeOver = nodes.find((node) => (node.props as Record<string, unknown>)["data-sign-in-take-over"] === "")!;
     takeOver.props.onClick!();
     await settle();
     expect(dispatch).not.toHaveBeenCalled();
@@ -116,7 +116,7 @@ describe("SignInRequestCard while it waits", () => {
   it("wakes a cloud computer that went to sleep while the card waited, then opens its screen", async () => {
     storeApi.mockReset().mockResolvedValueOnce({ ready: false, container: "stopped" }).mockResolvedValueOnce({ ready: true });
     const nodes = tree({ place: "cloud" });
-    nodes.find((node) => node.type === "button" && (node.props as Record<string, unknown>)["data-sign-in-take-over"] === "")!.props.onClick!();
+    nodes.find((node) => (node.props as Record<string, unknown>)["data-sign-in-take-over"] === "")!.props.onClick!();
     await settle();
     expect(storeApi.mock.calls.map(([path, init]) => [path, (init as { method?: string } | undefined)?.method ?? "GET"])).toEqual([
       ["/api/bots/pepper/computer?threadId=thread-1", "GET"],
@@ -181,7 +181,7 @@ describe("SignInRequestCard once settled", () => {
     const nodes = tree({ done: true, resumed: false, error: "The bot could not be resumed." });
     expect(row({ done: true, resumed: false, error: "The bot could not be resumed." }).tone).toBe("failed");
     expect(detailText({ done: true, resumed: false, error: "The bot could not be resumed." })).toContain("The bot could not be resumed.");
-    const retry = nodes.flatMap((node) => elements((node.props as { action?: ReactNode }).action)).find((node) => node.type === "button")!;
+    const retry = nodes.flatMap((node) => elements((node.props as { action?: ReactNode }).action)).find((node) => node.props.onClick)!;
     retry.props.onClick!();
     await settle();
     expect(answerSignIn).toHaveBeenCalledWith(expect.objectContaining({ messageId: "card-1" }), "done");
@@ -215,7 +215,7 @@ describe("SignInBanner", () => {
     const takeControl = { onClick: vi.fn() };
     const { html, nodes } = banner(takeControl);
     expect(html).toContain("Take control");
-    nodes.find((node) => node.type === "button" && node.props.onClick === takeControl.onClick)!.props.onClick!();
+    nodes.find((node) => node.props.onClick === takeControl.onClick)!.props.onClick!();
     expect(takeControl.onClick).toHaveBeenCalledOnce();
   });
 });

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/atoms/Button";
 import { useProfileForm } from "@/components/organisms/settings/ProfileSettings";
 import { t } from "@/lib/i18n";
 import { closesOnBack, Sheet } from "../Sheet";
-
-const BUTTON = "mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-[15px] font-semibold";
 
 export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold: (holds: boolean) => void }) {
   const [closed, setClosed] = useState(false);
@@ -24,8 +23,8 @@ export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold:
           {form.body}
           {form.error && <p role="alert" className="m-0 px-3 text-[14px] leading-5 text-danger">{form.error}</p>}
           <div className="flex gap-2">
-            <button type="button" disabled={form.saving} onClick={form.leave} className={`${BUTTON} bg-ink/[0.06] text-ink`}>{t("common.cancel")}</button>
-            <button type="submit" disabled={!form.canSubmit} className={`${BUTTON} bg-ink text-app disabled:opacity-40`}>{form.saving ? t("settings.profile.saving") : form.submitLabel}</button>
+            <Button disabled={form.saving} onClick={form.leave} className="flex-1">{t("common.cancel")}</Button>
+            <Button look="primary" busy={form.saving} busyLabel={t("settings.profile.saving")} type="submit" disabled={!form.canSubmit} className="flex-1">{form.submitLabel}</Button>
           </div>
         </form>
       </Sheet>

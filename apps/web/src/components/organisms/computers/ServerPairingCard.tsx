@@ -7,6 +7,7 @@ import { copyText, type CopyFeedback } from "@/lib/copy-text";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { createSignInCode, usePublicAddress, useSignedInBrowsers, useSignOut, type SignedInBrowser, type SignInCode } from "@/state/server-data/signed-in-browsers";
 import { lastSeen, minutesLeft } from "@/lib/pairing-time";
+import { Button } from "@/components/atoms/Button";
 import { PageIntro } from "@/components/molecules/SettingsPrimitives";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card as RowsCard, ItemRow } from "@/components/molecules/ListRows";
@@ -76,21 +77,21 @@ export function ServerPairingCard() {
       <RowsCard label={t("settings.elsewhere.code")} data-settings-block="pair-code">
         <div data-pairing-offer={live ? "" : undefined} className="flex flex-col items-start gap-2 px-2.5 py-2">
           {live && <code aria-label={t("settings.w6.pairing.code")} className="select-all whitespace-nowrap font-mono text-[22px] leading-8 tracking-[0.1em] text-ink">{live.code}</code>}
-          <p className="m-0 text-[13px] leading-[18px] text-ink-secondary">
+          <p className="m-0 text-label text-ink-secondary">
             {live ? t(onlyHere ? "settings.elsewhere.codeLiveHere" : "settings.elsewhere.codeLive", { minutes: minutesLeft(live.expiresAt, now) })
               : expired ? t("remote.serverPairing.expired") : t(onlyHere ? "settings.elsewhere.codeHintHere" : "settings.elsewhere.codeHint")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             {live && (
-              <button type="button" data-pairing-copy="" className="ui-button ui-button-primary" onClick={() => void copyCode()}>
+              <Button look="primary" size="row" data-pairing-copy="" onClick={() => void copyCode()}>
                 {t(copied === "copied" ? "remote.serverPairing.copied" : copied === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
-              </button>
+              </Button>
             )}
-            <button type="button" onClick={() => void create()} disabled={busy} className={live ? "ui-button" : "ui-button ui-button-primary"}>
-              {busy ? t("remote.serverPairing.creating") : offer ? t("settings.mobile.newCode") : t("settings.simple.computer.createCode")}
-            </button>
+            <Button look={live ? "secondary" : "primary"} size="row" busy={busy} busyLabel={t("remote.serverPairing.creating")} onClick={() => void create()}>
+              {offer ? t("settings.mobile.newCode") : t("settings.simple.computer.createCode")}
+            </Button>
           </div>
-          {error ? <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="m-0 text-label text-danger">{error}</p> : null}
         </div>
         <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.elsewhere.accessHint")}>
           <Dropdown data-settings-select="pairing-scope" value={scope} label={t("settings.s2.pairing.access")}
@@ -105,7 +106,7 @@ export function ServerPairingCard() {
             <ItemRow key={device.id} icon={Globe} title={device.label}
               hint={notSignedOut(device.id) ? <span role="alert" className="text-danger">{t("remote.serverPairing.error", { error: notSignedOut(device.id)! })}</span> : `${scopeName(device)} · ${t("remote.serverPairing.seen", { when: lastSeen(device.lastSeenAt, now) })}${device.id === current ? ` · ${t("remote.serverPairing.thisBrowser")}` : ""}`}>
               {device.id === current ? null : (
-                <button type="button" disabled={isLocked} onClick={() => void signOut(device.id)} className="ui-button">{t("remote.serverPairing.signOut")}</button>
+                <Button size="row" busy={isSigningOut(device.id)} disabled={isLocked} aria-label={`${t("remote.serverPairing.signOut")}: ${device.label}`} onClick={() => void signOut(device.id)}>{t("remote.serverPairing.signOut")}</Button>
               )}
             </ItemRow>
           ))}

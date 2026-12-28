@@ -52,7 +52,10 @@ it("shows the last-seen chats read only, Try now, and the other workspaces to op
   expect(bridge.open).toHaveBeenCalledWith("office");
   await push({ ...VIEW, checking: true, nextAt: null });
   expect(host.querySelector("[data-reconnect-next]")?.textContent).toBe("Looking for it now…");
-  expect(host.querySelector<HTMLButtonElement>("[data-reconnect-retry]")?.disabled).toBe(true);
+  const retry = host.querySelector<HTMLButtonElement>("[data-reconnect-retry]")!;
+  expect(retry.getAttribute("aria-busy")).toBe("true");
+  retry.click();
+  expect(bridge.retry, "nothing more is asked while it looks").toHaveBeenCalledTimes(1);
 });
 
 it("with nothing kept yet there is no list, only the wait", async () => {

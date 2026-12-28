@@ -1,13 +1,18 @@
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { dayCards, daysAgo, matching, memoriesOf, newestFirst, type LibraryFactView, type MemoryPlace } from "@/lib/memory-library";
 import { type Bot } from "@/state/store";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextArea } from "@/components/atoms/TextArea";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { Button } from "@/components/atoms/Button";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { Card, NoteRow, rowCls } from "@/components/molecules/ListRows";
-import { RowIconButton, rowButtonCls, rowPrimaryCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 import { MemoryReadError } from "@/components/molecules/rows";
 import { type MemoryLibraryState } from "./use-memory-library";
@@ -37,53 +42,40 @@ function learnedOn(at: number, now: number): string {
 
 const WaitingMemory = () => <div aria-busy="true" className={rowCls}><div className="h-9" /></div>;
 
-function HeadAction({ children, onClick, disabled, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "data-memory-action": string }) {
-  return (
-    <button type="button" {...rest} disabled={disabled} onClick={onClick}
-      className={cn(textCls, "relative cursor-pointer rounded-md text-ink max-sm:text-[14px] max-sm:leading-5 max-sm:font-medium before:absolute before:-inset-x-2 before:-inset-y-1.5 before:content-[''] enabled:hover:text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:text-ink-tertiary")}>
-      {children}
-    </button>
-  );
-}
-
-function SentenceField({ start, label, busy, error, onSave, onCancel }: { start: string; label: string; busy: boolean; error: string | null; onSave: (text: string) => void; onCancel: () => void }) {
+function SentenceField({ start, label, busy, error, onSave, onCancel }: { start: string; label: string; busy: boolean; error: string | null; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
   const [text, setText] = useState(start);
+  const [saving, setSaving] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const area = field.current;
-    if (!area) return;
-    area.style.height = "auto";
-    area.style.height = `${area.scrollHeight}px`;
-  }, [text]);
   useLayoutEffect(() => {
     const area = field.current;
     area?.focus();
     area?.setSelectionRange(area.value.length, area.value.length);
   }, []);
   const ready = Boolean(text.trim()) && text.trim() !== start.trim() && !busy;
+  const save = async () => {
+    if (!ready) return;
+    setSaving(true);
+    await onSave(text.trim());
+    setSaving(false);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (ready) onSave(text.trim());
+    void save();
   };
-  const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      onCancel();
-    } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      submit(event);
-    }
+  const cancelOnEscape = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onCancel();
   };
   return (
     <>
       <form data-memory-field="" onSubmit={submit} className={cn(rowCls, "items-start max-sm:flex-wrap")}>
-        <div className="flex min-h-9 min-w-0 flex-1 rounded-[10px] bg-app px-3 py-[9px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-ink)_34%,transparent)] max-sm:basis-full">
-          <textarea ref={field} rows={1} value={text} maxLength={FACT_MAX_CHARS} aria-label={label} onChange={(event) => setText(event.target.value)} onKeyDown={keys}
-            className={cn(textCls, "block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none")} />
-        </div>
-        <div className="ms-auto flex h-9 shrink-0 items-center gap-2">
-          <button type="button" onClick={onCancel} className={cn(rowButtonCls, "bg-transparent text-ink-secondary enabled:hover:bg-ink/6")}>{t("common.cancel")}</button>
-          <button type="submit" disabled={!ready} className={rowPrimaryCls}>{t("common.save")}</button>
+        <TextArea ref={field} grows rows={1} value={text} maxLength={FACT_MAX_CHARS} aria-label={label} onValueChange={setText}
+          submitsWith="enter" onSubmit={() => void save()} onKeyDown={cancelOnEscape} className="flex-1 max-sm:basis-full" />
+        <div className="ms-auto flex h-8 shrink-0 items-center gap-2 touch:h-11">
+          <Button look="quiet" size="row" onClick={onCancel}>{t("common.cancel")}</Button>
+          <Button look="primary" size="row" busy={saving} type="submit" disabled={!ready}>{t("common.save")}</Button>
         </div>
       </form>
       {error && <NoteRow tone="warn">{error}</NoteRow>}
@@ -91,15 +83,8 @@ function SentenceField({ start, label, busy, error, onSave, onCancel }: { start:
   );
 }
 
-function Tick({ on, label }: { on: boolean; label: string }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={on} aria-label={label}
-      className={cn("flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
-      <span className={cn("flex size-4 items-center justify-center rounded-[5px] max-sm:size-5 max-sm:rounded-[6px]", on ? "bg-ink text-app" : "shadow-[inset_0_0_0_1.25px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")}>
-        {on && <Icon name="check" size={10} />}
-      </span>
-    </button>
-  );
+function Tick({ on, label, onPick }: { on: boolean; label: string; onPick: () => void }) {
+  return <span className="flex" onClick={(event) => event.stopPropagation()}><Checkbox checked={on} aria-label={label} onCheckedChange={onPick} /></span>;
 }
 
 function Sentence({ fact, day }: { fact: LibraryFactView; day: string }) {
@@ -116,13 +101,12 @@ function Sentence({ fact, day }: { fact: LibraryFactView; day: string }) {
       <div ref={words} data-selectable="" data-row-title="" className={cn("relative text-pretty text-ink [overflow-wrap:anywhere] max-sm:font-normal!", !open && "line-clamp-4")}>
         {fact.text}
         {long && !open && (
-          <button type="button" data-memory-more="" onClick={stop(() => setOpen(true))}
-            className="absolute end-0 bottom-0 cursor-pointer bg-[linear-gradient(90deg,transparent,var(--color-composer)_24px)] ps-7 text-ink-secondary hover:text-ink rtl:bg-[linear-gradient(270deg,transparent,var(--color-composer)_24px)] max-sm:bg-[linear-gradient(90deg,transparent,var(--color-menu)_24px)] max-sm:rtl:bg-[linear-gradient(270deg,transparent,var(--color-menu)_24px)]">
+          <Pressable data-memory-more="" onClick={stop(() => setOpen(true))} className="absolute end-0 bottom-0 bg-[linear-gradient(90deg,transparent,var(--color-composer)_24px)] ps-7 text-ink-secondary ready:hover:text-ink rtl:bg-[linear-gradient(270deg,transparent,var(--color-composer)_24px)] max-sm:bg-[linear-gradient(90deg,transparent,var(--color-menu)_24px)] max-sm:rtl:bg-[linear-gradient(270deg,transparent,var(--color-menu)_24px)]">
             {t("botPanel.memories.more")}
-          </button>
+          </Pressable>
         )}
       </div>
-      {long && open && <button type="button" data-memory-less="" onClick={stop(() => setOpen(false))} className="block cursor-pointer text-ink-secondary hover:text-ink">{t("botPanel.memories.less")}</button>}
+      {long && open && <TextButton data-memory-less="" onClick={stop(() => setOpen(false))} className="-ms-1.5">{t("botPanel.memories.less")}</TextButton>}
       <div data-row-hint="" className="text-ink-secondary">{day}</div>
     </div>
   );
@@ -142,11 +126,11 @@ function MemoryRow({ fact, day, picked, busy, onPick, onChange, onForget }: {
     <div data-memory-fact={fact.id} onClick={picking ? onPick : undefined}
       className={cn(rowCls, "group/row items-start hover:bg-ink/[0.04]", picking && "cursor-pointer")}>
       <Sentence fact={fact} day={day} />
-      <div className={rowEndCls}>
-        {picking ? <Tick on={picked} label={clipped(fact.text)} /> : (
+      <div className={cn(rowEndCls, !picking && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100")}>
+        {picking ? <Tick on={picked} label={clipped(fact.text)} onPick={onPick} /> : (
           <>
-            <RowIconButton reveal icon="pencil" data-modal-action="change" label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onChange} />
-            <RowIconButton reveal icon="trash" data-modal-action="forget" label={t("botPanel.memories.forgetOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onForget} />
+            <IconButton square size="row" data-modal-action="change" label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onChange}><Icon name="pencil" size={14} /></IconButton>
+            <IconButton square size="row" data-modal-action="forget" label={t("botPanel.memories.forgetOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onForget}><Icon name="trash" size={14} /></IconButton>
           </>
         )}
       </div>
@@ -212,27 +196,27 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
     <section data-memory-list={place} aria-label={t("botPanel.memories.title")} className="flex flex-col gap-2.5">
       <div className={cn(textCls, "flex min-h-[18px] items-center justify-between gap-4 ps-3.5 pe-0.5 text-ink-secondary max-sm:px-4")}>
         <h3 data-memory-heading="" data-settings-heading="" aria-live="polite" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px] tabular-nums">{heading}</h3>
-        <div className="flex shrink-0 items-center gap-[18px]">
+        <div className="-me-1.5 flex shrink-0 items-center gap-1.5">
           {picked ? (
             <>
-              <HeadAction data-memory-action="select-all" disabled={!shown.length} onClick={() => setPicked(new Set(shown.map((fact) => fact.id)))}>{t("botPanel.memories.selectAll")}</HeadAction>
-              <HeadAction data-memory-action="forget" disabled={!chosen.length || working} onClick={() => void forgetChosen()}>{t("botPanel.memories.forget")}</HeadAction>
-              <HeadAction data-memory-action="cancel" onClick={() => setPicked(null)}>{t("common.cancel")}</HeadAction>
+              <TextButton data-memory-action="select-all" disabled={!shown.length} onClick={() => setPicked(new Set(shown.map((fact) => fact.id)))}>{t("botPanel.memories.selectAll")}</TextButton>
+              <TextButton data-memory-action="forget" disabled={!chosen.length || working} onClick={() => void forgetChosen()}>{t("botPanel.memories.forget")}</TextButton>
+              <TextButton data-memory-action="cancel" onClick={() => setPicked(null)}>{t("common.cancel")}</TextButton>
             </>
           ) : (
             <>
-              {view && readFailed && <HeadAction data-memory-action="ask-again" onClick={() => void askAgain()}>{t("common.notRefreshed")}</HeadAction>}
-              {all.length > 0 && <HeadAction data-memory-action="select" disabled={!shown.length} onClick={startPicking}>{t("botPanel.memories.select")}</HeadAction>}
-              <HeadAction data-memory-action="add" disabled={!view} onClick={startAdding}>{t("common.add")}</HeadAction>
+              {view && readFailed && <TextButton data-memory-action="ask-again" onClick={() => void askAgain()}>{t("common.notRefreshed")}</TextButton>}
+              {all.length > 0 && <TextButton data-memory-action="select" disabled={!shown.length} onClick={startPicking}>{t("botPanel.memories.select")}</TextButton>}
+              <TextButton data-memory-action="add" disabled={!view} onClick={startAdding}>{t("common.add")}</TextButton>
             </>
           )}
         </div>
       </div>
-      <SearchField value={query} onChange={setQuery} label={t("botPanel.memories.search")} className="h-9 bg-composer ps-3 max-sm:h-11 max-sm:bg-menu max-sm:ps-4" />
+      <SearchField value={query} onChange={setQuery} label={t("botPanel.memories.search")} />
       <div className="flex flex-col gap-2">
         {adding && (
           <Card data-memory-adding="" className="mt-0">
-            <SentenceField start="" label={t("common.add")} busy={working} error={error} onSave={(text) => void save(text)} onCancel={() => setAdding(false)} />
+            <SentenceField start="" label={t("common.add")} busy={working} error={error} onSave={save} onCancel={() => setAdding(false)} />
           </Card>
         )}
         {!view ? (
@@ -243,14 +227,14 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
               <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-[16px] max-sm:leading-[22px]">
                 {searching ? t("botPanel.memories.noMatch", { query: query.trim() }) : place === "shared" ? t("botPanel.memories.sharedEmpty") : t("botPanel.memories.empty", { name: bot.name })}
               </span>
-              {searching && <button type="button" className={rowButtonCls} onClick={() => setQuery("")}>{t("botPanel.memory.clearSearch")}</button>}
+              {searching && <Button size="row" onClick={() => setQuery("")}>{t("botPanel.memory.clearSearch")}</Button>}
             </div>
           </Card>
         ) : dayCards(rows, now).map((card) => (
           <Card key={Math.min(daysAgo(card[0]!.learnedAt, now), 2)} data-memory-day="" className="mt-0">
             {card.map((fact) => changing?.id === fact.id ? (
               <SentenceField key={fact.id} start={fact.text} label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} busy={working} error={error}
-                onSave={(text) => void change(fact, text)} onCancel={() => setChanging(null)} />
+                onSave={(text) => change(fact, text)} onCancel={() => setChanging(null)} />
             ) : (
               <MemoryRow key={fact.id} fact={fact} day={learnedOn(fact.learnedAt, now)} picked={picked ? picked.has(fact.id) : null} busy={working}
                 onPick={() => toggle(fact.id)} onChange={() => startChanging(fact)} onForget={() => void library.forget(fact)} />

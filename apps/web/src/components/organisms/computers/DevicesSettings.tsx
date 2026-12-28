@@ -5,12 +5,12 @@ import { t } from "@/lib/i18n";
 import { useDevices, useDeviceSaves, type DeviceSaves } from "@/state/server-data/devices";
 import { useScreenShared } from "@/state/server-data/screen-sharing";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
+import { TextField } from "@/components/atoms/TextField";
 import { BrowserGroup } from "@/components/organisms/settings/BrowserSettingsRows";
 import { FormDialog, FormField, NavRow, NoteRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { Laptop } from "@/icons";
 
 const PAGE = "device:";
@@ -110,7 +110,7 @@ function NameDialog({ name: before, failed, save, onClose }: { name: string; fai
   return (
     <FormDialog data-panel-modal="device" title={before} busy={saving} canSave={Boolean(name.trim())} error={isRefused && failed ? saveError(failed) : undefined} onSave={submit} onClose={onClose}>
       <FormField label={t("settings.devices.name")}>
-        <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
+        <TextField autoFocus value={name} disabled={saving} maxLength={60} onValueChange={setName} />
       </FormField>
     </FormDialog>
   );

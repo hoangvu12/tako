@@ -108,11 +108,7 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
         disabled={disabled}
         onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={(event) => {
-          if (event.key === "Escape" && open) {
-            event.preventDefault();
-            event.stopPropagation();
-            close(false);
-          } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !open) {
+          if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !open) {
             event.preventDefault();
             openMenu();
           }

@@ -5,14 +5,12 @@ import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { cn } from "@/lib/cn";
 import type { TakoColor } from "@/lib/mascot";
+import { Pressable } from "@/components/atoms/Pressable";
 import { TakoAvatar } from "@/components/atoms/Avatar";
 
-const TILE = 44;
 const MARK = 28;
-const ROOM_ABOVE = 12;
-const BODY_TILE = 52;
 const BODY_MARK = 36;
-const TILE_CLASS = "relative cursor-pointer appearance-none rounded-[9px] border-0 bg-transparent p-0 outline-none transition-colors duration-[120ms] hover:bg-raised-hover focus-visible:shadow-[0_0_0_2px_var(--color-focus)] focus-visible:outline-none!";
+const TILE_CLASS = "relative w-full rounded-square transition-colors duration-fast ready:hover:bg-raised-hover";
 const PICKED_CLASS = "bg-raised shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-ink)_24%,transparent)]";
 
 export const lookName = (id: TakoLookId) => upperFirst(id.replace(/-/g, " "));
@@ -44,21 +42,17 @@ export function LookGrid({ color, faceColor, selected, onPick, onPointerEnter, o
           <div id={`${headingId}-${kind}`} className="px-1 text-[12px] leading-4 text-ink-secondary">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
           <div className="grid grid-cols-7 justify-items-center gap-0.5">
             {looks.map((id) => (
-              <button
+              <Pressable
                 key={id}
-                type="button"
                 aria-label={t("botPanel.avatar.lookNamed", { name: lookName(id) })}
                 aria-pressed={id === selected}
                 onClick={() => onPick(id)}
                 onPointerEnter={onPointerEnter}
-                onFocus={onFocus}
-                className={cn(TILE_CLASS, "w-full overflow-hidden", id === selected && PICKED_CLASS)}
-                style={{ maxWidth: TILE, height: TILE }}
-              >
-                <span className="absolute left-1/2 -translate-x-1/2" style={{ top: ROOM_ABOVE }}>
+                onFocus={onFocus} className={cn(TILE_CLASS, "h-11 max-w-11 overflow-hidden", id === selected && PICKED_CLASS)}>
+                <span className="absolute left-1/2 top-3 -translate-x-1/2">
                   <TakoAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
                 </span>
-              </button>
+              </Pressable>
             ))}
           </div>
         </div>
@@ -78,21 +72,17 @@ export function BodyGrid({ color, faceColor, selected, onPick, onPointerEnter, o
       onBlur={onBlur}
     >
       {TAKO_BODY_IDS.map((id) => (
-        <button
+        <Pressable
           key={id}
-          type="button"
           aria-label={t("botPanel.avatar.bodyNamed", { name: upperFirst(id) })}
           aria-pressed={id === selected}
           onClick={() => onPick(id)}
           onPointerEnter={onPointerEnter}
-          onFocus={onFocus}
-          className={cn(TILE_CLASS, "w-full", id === selected && PICKED_CLASS)}
-          style={{ maxWidth: BODY_TILE, height: BODY_TILE }}
-        >
+          onFocus={onFocus} className={cn(TILE_CLASS, "h-13 max-w-13", id === selected && PICKED_CLASS)}>
           <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2">
             <TakoAvatar body={id} color={color} faceColor={faceColor} size={BODY_MARK} animated={false} trackPointer={false} />
           </span>
-        </button>
+        </Pressable>
       ))}
     </div>
   );

@@ -8,6 +8,7 @@ import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
 import { SettingsAhead } from "./SettingsAhead";
+import { Pressable } from "@/components/atoms/Pressable";
 import { MotionDiv, useMotionReduced } from "@/components/molecules/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { phoneAppEnabled } from "@/lib/feature-flags";
@@ -305,19 +306,16 @@ export function SettingsModal() {
               {entries.map((entry) => {
                 const current = entry.id === pane && !phone;
                 return (
-                  <button
+                  <Pressable
                     key={entry.id}
-                    type="button"
                     data-settings-page={entry.id}
                     aria-current={current ? "page" : undefined}
                     aria-controls={current ? `settings-panel-${entry.id}` : undefined}
-                    onClick={() => go(entry.sections[0]!)}
-                    className="settings-nav-item"
-                  >
+                    onClick={() => go(entry.sections[0]!)} className="settings-nav-item">
                     <Icon name={entry.icon} size={phone ? 20 : 16} className="text-ink-secondary" />
                     <span>{t(entry.labelKey)}</span>
                     <Icon name="chevron-right" size={14} className="settings-nav-chevron" />
-                  </button>
+                  </Pressable>
                 );
               })}
             </div>

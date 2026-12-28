@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { letGoOfSlider, stepSliderTo } from "@/testing/slider";
 import { typeInto } from "@/testing/type-into";
 import type { Bot, InstanceInfo } from "@/state/store";
 
@@ -110,6 +111,7 @@ const click = (element: HTMLElement) => flushSync(() => element.click());
 const search = () => menu()!.querySelector<HTMLInputElement>("[data-menu-search]")!;
 const list = () => menu()!.querySelector<HTMLElement>("[data-picker-list]")!;
 const rows = () => [...menu()!.querySelectorAll<HTMLButtonElement>("[data-picker-own-row], [data-picker-list] [data-menu-row]")];
+const scopeChoices = () => [...menu()!.querySelectorAll<HTMLElement>("[data-picker-scope] [role=radio]")];
 const fastCost = () => menu()!.querySelector("[data-picker-fast-cost]")?.textContent;
 const rowNames = () => rows().map((row) => row.textContent);
 const row = (name: string) => rows().find((one) => one.textContent === name)!;
@@ -119,8 +121,8 @@ const shownTab = () => menu()!.querySelector<HTMLElement>('[role="tab"][aria-sel
 const star = (name: string) => row(name).parentElement!.querySelector<HTMLButtonElement>("[data-star-toggle]");
 const thinkingName = () => menu()!.querySelector("[data-picker-thinking-name]")?.textContent;
 const slider = () => menu()!.querySelector<HTMLInputElement>('[data-picker-thinking] input[type="range"]');
-const dragTo = (stop: number) => typeInto(slider()!, String(stop));
-const letGo = () => flushSync(() => slider()!.dispatchEvent(new Event("change", { bubbles: true })));
+const dragTo = (stop: number) => stepSliderTo(slider()!, stop);
+const letGo = () => letGoOfSlider(slider()!);
 const saved = () => fixture.dispatch.mock.calls.at(-1)?.[0] as { type: string; updateBotDefault?: boolean; selection: Bot["modelSelection"] } | undefined;
 
 describe("the model picker", () => {
@@ -186,7 +188,7 @@ describe("the model picker", () => {
 
   it("closes when Tab leaves its last stop, and hands focus back to the button", async () => {
     await openWith("click");
-    const stops = [...menu()!.querySelectorAll<HTMLElement>("button:not([disabled]), input, [tabindex=\"0\"]")];
+    const stops = [...menu()!.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([type=hidden]), [tabindex=\"0\"]")].filter((one) => one.tabIndex >= 0);
     stops.at(-1)!.focus();
     expect(press("Tab").defaultPrevented).toBe(true);
     await settle();
@@ -399,7 +401,7 @@ describe("fast mode", () => {
     render({ ...scout(), modelSelection: { instanceId: "claude", model: "claude-opus-5-5", effort: "high", fastMode: true } });
     await openWith("click");
     expect(thinkingName()).toBe("High · Fast mode");
-    click(menu()!.querySelector<HTMLElement>('[data-scope-pill="all"]')!);
+    click(scopeChoices().find((one) => one.textContent === "All bots")!);
     expect(thinkingName()).toBe("High · Fast mode for this bot only");
   });
 
@@ -430,7 +432,7 @@ describe("who a pick is for", () => {
     fixture.bots = [scout(), onOpus, onSonnet];
     render();
     await openWith("click");
-    click(menu()!.querySelector<HTMLElement>('[data-scope-pill="all"]')!);
+    click(scopeChoices().find((one) => one.textContent === "All bots")!);
     dragTo(3);
     letGo();
     expect(fixture.dispatch.mock.calls.map(([action]) => action).map(({ botId, threadId, updateBotDefault, selection }) => ({ botId, threadId, updateBotDefault, selection }))).toEqual([
@@ -440,11 +442,10 @@ describe("who a pick is for", () => {
     expect(menu()).not.toBeNull();
   });
 
-  const scopeChoices = () => [...menu()!.querySelectorAll<HTMLElement>("[data-scope-pill]")].map((one) => one.textContent);
 
   it("is asked of an owner on the bot's own model: this bot or all bots", async () => {
     await openWith("click");
-    expect(scopeChoices()).toEqual(["This bot", "All bots"]);
+    expect(scopeChoices().map((one) => one.textContent)).toEqual(["This bot", "All bots"]);
     expect(list().querySelector("[data-picker-own-row]")).toBeNull();
   });
 

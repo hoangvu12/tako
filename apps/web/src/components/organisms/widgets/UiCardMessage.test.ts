@@ -53,6 +53,7 @@ const dispatch = vi.fn();
 const storeWith = (busy: boolean) => ({ state: { bots: [{ id: "scout", threadId: "t1", busy }] }, dispatch, flushBotPatches: vi.fn() }) as unknown as ReturnType<typeof useStore>;
 const mount = (message: Message, busy = false) => act(() => root.render(createElement(BotEditorStore, { value: storeWith(busy), children: createElement(UiCardMessage, { botId: "scout", threadId: "t1", message }) })));
 const part = (id: string) => host.querySelector<HTMLElement>(`[data-ui-component="${id}"]`);
+const choice = (id: string, words: string) => [...part(id)!.querySelectorAll<HTMLElement>('[role="radio"], [role="checkbox"]')].find((one) => one.textContent === words)!;
 const tap = (id: string) => act(async () => { part(id)!.click(); });
 
 beforeEach(() => {
@@ -85,7 +86,7 @@ describe("a UI card in the chat", () => {
     expect(part("when")!.textContent).toBe("Friday at 19:30");
     expect(part("inner")!.textContent).toBe("Window seat");
     expect([...part("actions")!.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Not now", "Book it"]);
-    expect(part("book")!.style.flex).toBe("1 1 0%");
+    expect(part("book")!.closest<HTMLElement>("[style]")!.style.flex).toBe("1 1 0%");
     expect(warned).not.toHaveBeenCalled();
   });
 
@@ -298,7 +299,7 @@ describe("inputs on a UI card", () => {
   const entries: Array<[string, () => Promise<void> | void, Record<string, unknown>]> = [
     ["TextField", () => type(control("note", "textarea"), "Window seat"), { note: "Window seat" }],
     ["CheckBox", () => act(() => control("texts", "input").click()), { texts: true }],
-    ["ChoicePicker chips", () => act(() => control("seating", 'input[value="out"]').click()), { seating: ["out"] }],
+    ["ChoicePicker chips", () => act(() => choice("seating", "Terrace").click()), { seating: ["out"] }],
     ["ChoicePicker of check boxes", () => act(() => part("extras")!.querySelectorAll("input")[1]!.click()), { extras: ["cake"] }],
     ["Slider", () => type(control("budget", 'input[type="range"]'), "45"), { budget: 45 }],
     ["DateTimeInput date", () => type(control("when", 'input[type="date"]'), "2026-12-18"), { when: "2026-12-18" }],
@@ -380,7 +381,7 @@ describe("inputs on a UI card", () => {
     mount(stored(FORM, 1, { form: ENTERED }));
     expect(control<HTMLTextAreaElement>("note", "textarea").value).toBe("Window seat");
     expect(control<HTMLInputElement>("texts", "input").checked).toBe(true);
-    expect(control<HTMLInputElement>("seating", 'input[value="out"]').checked).toBe(true);
+    expect(choice("seating", "Terrace").getAttribute("aria-checked")).toBe("true");
     expect([...part("extras")!.querySelectorAll("input")].map((box) => box.checked)).toEqual([false, true]);
     expect(control<HTMLInputElement>("budget", 'input[type="range"]').value).toBe("45");
     expect(part("budget")!.querySelector("output")!.textContent).toBe("45");
@@ -393,9 +394,11 @@ describe("inputs on a UI card", () => {
     mount(stored(FORM, 1, { form: { party: 2 } }));
     const name = (element: HTMLElement) => element.getAttribute("aria-label")
       ?? (element.id ? host.querySelector(`label[for="${CSS.escape(element.id)}"]`)?.textContent : undefined)
-      ?? element.closest("label")?.textContent;
-    const controls = [...host.querySelectorAll<HTMLElement>("input, textarea, select, button")].filter((element) => !element.closest('[data-ui-component="book"]'));
-    expect(controls.map((element) => [name(element), element.tabIndex >= 0 && !(element as HTMLInputElement).disabled])).toEqual([
+      ?? element.closest("label")?.textContent
+      ?? (element.getAttribute("role") === "radio" ? element.textContent : undefined);
+    const controls = [...host.querySelectorAll<HTMLElement>("input:not([type=hidden]), textarea, select, button")].filter((element) => element.getAttribute("aria-hidden") !== "true" && !element.closest('[data-ui-component="book"]'));
+    const tabStops = (element: HTMLElement) => element.getAttribute("role") === "radio" ? [...element.closest('[role="radiogroup"]')!.querySelectorAll<HTMLElement>('[role="radio"]')] : [element];
+    expect(controls.map((element) => [name(element), tabStops(element).some((one) => one.tabIndex >= 0) && !(element as HTMLInputElement).disabled])).toEqual([
       ["Note for the restaurant", true],
       ["Text me if an earlier table opens", true],
       ["Inside", true],
@@ -744,9 +747,9 @@ describe("functions on a UI card", () => {
     mount(stored(filteredTable({ component: "ChoicePicker", label: "Engine", variant: "multipleSelection", displayStyle: "chips",
       options: [{ label: "Claude", value: "Claude" }, { label: "Codex", value: "Codex" }, { label: "Pi", value: "Pi" }], value: { "@path": "/pick" } }, "equals"), 1, { pick: [], runs: RUNS }, false, TAKO));
     expect(tasks()).toEqual(["Inbox digest", "Fix flaky test suite", "Price watch: headphones", "Refactor billing module"]);
-    await act(() => part("pick")!.querySelector<HTMLInputElement>('input[value="Claude"]')!.click());
+    await act(() => choice("pick", "Claude").click());
     expect(tasks()).toEqual(["Inbox digest", "Refactor billing module"]);
-    await act(() => part("pick")!.querySelector<HTMLInputElement>('input[value="Pi"]')!.click());
+    await act(() => choice("pick", "Pi").click());
     expect(tasks()).toEqual(["Inbox digest", "Price watch: headphones", "Refactor billing module"]);
     expect(actionsSent()).toEqual([]);
   });

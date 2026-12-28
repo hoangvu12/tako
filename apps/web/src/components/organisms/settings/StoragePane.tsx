@@ -14,6 +14,7 @@ import { useBotFiles, useChatFolders, type ChatFolders } from "@/state/server-da
 import { useStore, type Bot } from "@/state/store";
 import { AdminOnly } from "./AdminOnly";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
@@ -30,7 +31,6 @@ import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 
 const CHATS_SHOWN = 3;
 const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
-const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const trackCls = "flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]";
 const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
@@ -163,13 +163,13 @@ function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurren
       )}
       {folds && (
         <li>
-          <button type="button" data-storage-more="" onClick={() => setAll(true)} className={cn(nestedRowCls, rowButtonFocusCls, "w-full cursor-pointer text-start hover:bg-ink/[0.035]")}>
+          <Pressable look="row" data-storage-more="" onClick={() => setAll(true)} className={nestedRowCls}>
             <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("storage.chats.more", { count: rest.length })}</span>
             <span className={trailingCls}>
               <Size bytes={restMeasured ? rest.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) : undefined} quiet />
               <span className={actionSlotCls}><ChevronRight size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
             </span>
-          </button>
+          </Pressable>
         </li>
       )}
     </ul>
@@ -262,8 +262,7 @@ function BotFilesPage() {
               const Chevron = expanded ? ChevronDown : ChevronRight;
               return (
                 <li key={filesKey(one)} data-storage-bot={one.botId}>
-                  <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))}
-                    className={cn(rowCls, rowButtonFocusCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
+                  <Pressable look="row" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(one))} className={cn(rowCls, "grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-label max-sm:grid-cols-[minmax(0,1fr)_auto]")}>
                     <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
@@ -280,7 +279,7 @@ function BotFilesPage() {
                       <Size bytes={isSized(one) ? botBytes(one) : undefined} />
                       <span className={arrowSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
-                  </button>
+                  </Pressable>
                   {expanded && (
                     <OffWhen off={state.bots.some((other) => other.deviceOffline && other.device?.id === one.device?.id)}>
                       <BotRows bot={one} isCurrent={wasAskedOnThisVisit} folders={folders} onClean={(target) => setAsked({ target, open: true })} />

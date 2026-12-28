@@ -422,7 +422,6 @@ describe("ApprovalCard for a change that applied on its own", () => {
   });
   const render = (message: Message) => renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Scout" }, message, threadId: "thread-1" }));
 
-  // A create renders the live trigger card (TriggerCard.test.ts); every later change is this one line.
   const update = { action: "update" as const, routineId: "routine-1", expectedUpdatedAt: 1, changes: { name: "Renamed" } };
   const before = { ...createRoutineOperation.routine, enabled: true };
 
@@ -661,8 +660,7 @@ describe("ApprovalCard MCP server changes", () => {
     expect(strip).not.toContain("mcp server");
     const actions = renderToStaticMarkup(createElement(StoreProvider, null,
       createElement(PendingApprovalActions, { pending: pending!, threadId: "thread-1", bot, part: "primary" })));
-    expect(actions).toContain(">turn on</button>");
-    expect(actions).toContain(">Cancel</button>");
+    expect([...actions.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map(([, inside]) => inside!.replace(/<[^>]+>/g, ""))).toEqual(["Cancel", "turn on"]);
     expect(actions).not.toContain("Always allow");
   });
 

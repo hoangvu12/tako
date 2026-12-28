@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
+import { randomUuid } from "@/lib/random-uuid";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -9,10 +10,14 @@ import { useContactRemovals, useSaveContact, useVaultContacts } from "@/state/se
 import {
   CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact,
 } from "../../../../../../packages/shared/vault-contacts";
+import { TextField } from "@/components/atoms/TextField";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
+import { Icon } from "@/components/atoms/icons/Icon";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { KeptVersions } from "@/components/organisms/settings/KeptRows";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
-import { fieldLabelCls, mdSecondaryCls, RowIconButton, textFieldCls } from "@/components/molecules/GrokDialog";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 
 const LIST_OF: Record<ContactField, "emails" | "phones" | "addresses"> = { email: "emails", phone: "phones", address: "addresses" };
 
@@ -33,27 +38,34 @@ export function contactCounts(contact: Pick<VaultContact, "emails" | "phones" | 
   }).join(", ");
 }
 
-type Draft = Required<ContactInput>;
+interface Line { id: string; value: string }
+type Draft = { name: string; relation: string } & Record<ContactField, Line[]>;
 
-const emptyDraft: Draft = { name: "", relation: "", emails: [], phones: [], addresses: [] };
+const lineOf = (value: string): Line => ({ id: randomUuid(), value });
+const draftOf = (contact: VaultContact | null): Draft => ({
+  name: contact?.name ?? "",
+  relation: contact?.relation ?? "",
+  email: (contact?.emails ?? []).map(lineOf),
+  phone: (contact?.phones ?? []).map(lineOf),
+  address: (contact?.addresses ?? []).map(lineOf),
+});
+const filledIn = (lines: Line[]) => lines.map(({ value }) => value.trim()).filter(Boolean);
 
-const sent = (draft: Draft): Draft => ({
+const sent = (draft: Draft): Required<ContactInput> => ({
   name: draft.name.trim(),
   relation: draft.relation.trim(),
-  emails: draft.emails.map((value) => value.trim()).filter(Boolean),
-  phones: draft.phones.map((value) => value.trim()).filter(Boolean),
-  addresses: draft.addresses.map((value) => value.trim()).filter(Boolean),
+  emails: filledIn(draft.email),
+  phones: filledIn(draft.phone),
+  addresses: filledIn(draft.address),
 });
 
 function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onClose: () => void }) {
-  const [draft, setDraft] = useState<Draft>(() => contact
-    ? { name: contact.name, relation: contact.relation, emails: [...contact.emails], phones: [...contact.phones], addresses: [...contact.addresses] }
-    : emptyDraft);
+  const [draft, setDraft] = useState(() => draftOf(contact));
   const saveContact = useSaveContact(), removals = useContactRemovals();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isBusy = isSaving || (contact !== null && removals.busy(contact.id));
+  const isRemoving = contact !== null && removals.busy(contact.id);
 
   const save = async () => {
     setIsSaving(true);
@@ -76,51 +88,50 @@ function ContactDialog({ contact, onClose }: { contact: VaultContact | null; onC
     });
     if (sure && await removals.remove(contact.id)) onClose();
   };
-  const setValues = (field: ContactField, values: string[]) => setDraft((current) => ({ ...current, [LIST_OF[field]]: values }));
+  const setLines = (field: ContactField, change: (lines: Line[]) => Line[]) => setDraft((current) => ({ ...current, [field]: change(current[field]) }));
 
   return (
     <FormDialog
       data-panel-modal="vault-contact"
       title={contact ? contact.name : t("settings.vault.contacts.add")}
       saveLabel={t("common.save")}
-      canSave={Boolean(draft.name.trim())}
-      busy={isBusy}
+      canSave={Boolean(draft.name.trim()) && !isRemoving}
+      busy={isSaving}
       error={error ?? (contact && removals.failed(contact.id)) ?? null}
       onSave={save}
       onClose={onClose}
     >
       <FormField label={t("settings.vault.contacts.name")}>
-        <input data-autofocus data-contact-field="name" value={draft.name} maxLength={CONTACT_NAME_MAX} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={textFieldCls} />
+        <TextField data-autofocus data-contact-field="name" value={draft.name} maxLength={CONTACT_NAME_MAX} onValueChange={(name) => setDraft({ ...draft, name })} />
       </FormField>
       <FormField label={t("settings.vault.contacts.relation")}>
-        <input data-contact-field="relation" value={draft.relation} maxLength={CONTACT_NAME_MAX} placeholder={t("settings.vault.contacts.relationExample")}
-          onChange={(event) => setDraft({ ...draft, relation: event.target.value })} className={textFieldCls} />
+        <TextField data-contact-field="relation" value={draft.relation} maxLength={CONTACT_NAME_MAX} placeholder={t("settings.vault.contacts.relationExample")}
+          onValueChange={(relation) => setDraft({ ...draft, relation })} />
       </FormField>
       {FIELDS.map((field) => {
-        const values = draft[LIST_OF[field]];
+        const lines = draft[field];
         const words = FIELD_WORDS[field];
         return (
           <fieldset key={field} data-contact-list={field} className="m-0 flex flex-col gap-1 border-0 p-0">
             <legend className={cn(fieldLabelCls, "mb-1")}>{t(words.label)}</legend>
-            {values.map((value, index) => (
-              <div key={index} className="flex items-center gap-1">
-                <input data-contact-field={`${field}:${index}`} value={value} maxLength={CONTACT_VALUE_MAX}
+            {lines.map(({ id, value }, index) => (
+              <div key={id} className="flex items-center gap-1">
+                <TextField data-contact-field={`${field}:${index}`} value={value} maxLength={CONTACT_VALUE_MAX}
                   type={field === "email" ? "email" : field === "phone" ? "tel" : "text"}
                   aria-label={`${t(words.label)} ${index + 1}`}
-                  onChange={(event) => setValues(field, values.map((old, at) => at === index ? event.target.value : old))}
-                  className={textFieldCls} />
-                <RowIconButton icon="close" label={t(words.remove)} onClick={() => setValues(field, values.filter((_, at) => at !== index))} />
+                  onValueChange={(next) => setLines(field, (all) => all.map((line) => line.id === id ? { id, value: next } : line))} />
+                <IconButton square size="row" label={t(words.remove)} onClick={() => setLines(field, (all) => all.filter((line) => line.id !== id))}><Icon name="close" size={14} /></IconButton>
               </div>
             ))}
-            {values.length < CONTACT_VALUES_MAX && (
-              <div className="ps-1"><LabelAction data-panel-action={`add-${field}`} onClick={() => setValues(field, [...values, ""])}>{t(words.add)}</LabelAction></div>
+            {lines.length < CONTACT_VALUES_MAX && (
+              <div className="ps-1"><LabelAction data-panel-action={`add-${field}`} onClick={() => setLines(field, (all) => [...all, lineOf("")])}>{t(words.add)}</LabelAction></div>
             )}
           </fieldset>
         );
       })}
       {contact && (
         <div className="flex justify-start">
-          <button type="button" data-contact-action="delete" className={mdSecondaryCls} disabled={isBusy} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</button>
+          <Button busy={isRemoving} data-contact-action="delete" disabled={isSaving} onClick={() => void remove()}>{t("settings.vault.contacts.delete")}</Button>
         </div>
       )}
     </FormDialog>

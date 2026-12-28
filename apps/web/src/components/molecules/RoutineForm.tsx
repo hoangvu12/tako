@@ -1,13 +1,10 @@
 import { useState } from "react";
 
-import { cn } from "@/lib/cn";
+import { TextField } from "@/components/atoms/TextField";
 import { activeLocale, t } from "@/lib/i18n";
-import { imeComposing } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
-import { fieldCls } from "./rows";
 import { deviceHourCycle } from "@/lib/format-time";
 
-/** "9", "9pm", "9:30 am", "21:30", "930", "24:00" -> "HH:MM", or null. */
 export function parseTypedTime(text: string): string | null {
   const m = /^\s*(\d{1,2})(?:[:.\s]?(\d{2}))?\s*([ap])?\.?\s*m?\.?\s*$/i.exec(text);
   if (!m) return null;
@@ -31,13 +28,14 @@ export function TimeField({ value, onChange, label = t("routines.inline.time") }
   const [bad, setBad] = useState(false);
   if (phoneApp()) {
     return (
-      <input
+      <TextField
+        size="row"
         type="time"
         data-routine-time=""
         aria-label={label}
         value={value}
-        onChange={(event) => { if (event.target.value) onChange(event.target.value); }}
-        className={cn(fieldCls, "w-auto flex-none")}
+        onValueChange={(time) => { if (time) onChange(time); }}
+        className="w-auto flex-none"
       />
     );
   }
@@ -49,20 +47,20 @@ export function TimeField({ value, onChange, label = t("routines.inline.time") }
     setText(shownTime(time));
   };
   return (
-    <input
-      type="text"
+    <TextField
+      size="row"
       data-routine-time=""
       aria-label={label}
-      aria-invalid={bad || undefined}
+      wrong={bad}
       value={text}
-      onChange={(event) => {
-        setText(event.target.value);
+      onValueChange={(typed) => {
+        setText(typed);
         setBad(false);
-        onChange(parseTypedTime(event.target.value));
+        onChange(parseTypedTime(typed));
       }}
       onBlur={commit}
-      onKeyDown={(event) => { if (event.key === "Enter" && !imeComposing(event.nativeEvent)) { event.preventDefault(); commit(); } }}
-      className={cn(fieldCls, "w-[7.5rem] flex-none", bad && "border-danger")}
+      onEnter={commit}
+      className="w-[7.5rem] flex-none"
     />
   );
 }

@@ -92,7 +92,7 @@ describe("the screens of a bot on another device", () => {
   const pip: Bot = { ...juniper, id: "pip", threadId: "pip-thread", name: "Pip", device: undefined, modelSelection: { instanceId: "here", model: "desk-model" } };
   const listAsks = () => asked.filter((one) => one === "GET /api/instances?onDevice=laptop-c");
   const chooseScope = async (scope: "bot" | "all") => {
-    await act(async () => document.querySelector<HTMLElement>(`[data-scope-pill="${scope}"]`)!.click());
+    await act(async () => document.querySelector<HTMLElement>(`[data-picker-scope] [data-value="${scope}"]`)!.click());
     await settle();
   };
   const chooseAllBots = async (from = pip, beside?: ReactNode) => {

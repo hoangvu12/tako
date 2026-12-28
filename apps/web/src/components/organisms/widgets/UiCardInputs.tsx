@@ -5,8 +5,14 @@ import { t } from "@/lib/i18n";
 import type { JsonValue } from "../../../../../../packages/shared/json";
 import { uiAccessibleLabel, uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../../packages/shared/ui-card";
 import type { WidgetNode, WidgetValues } from "../../../../../../packages/shared/widget";
+import { BareField } from "@/components/atoms/BareField";
+import { CheckboxRow } from "@/components/atoms/Checkbox";
+import { fieldBox } from "@/components/atoms/field-look";
+import { IconButton } from "@/components/atoms/IconButton";
+import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
+import { Slider } from "@/components/atoms/Slider";
 import {
-  WIDGET_FIELD_ACTION, WidgetCheckbox, WidgetDatePicker, WidgetFormProvider, widgetFieldId, type WidgetForm,
+  WidgetCheckbox, WidgetDatePicker, WidgetFormProvider, widgetFieldId, type WidgetForm,
 } from "./WidgetControls";
 import { WIDGET_CAPTION, WIDGET_FIELD_SHARE, WidgetFieldView } from "./WidgetFields";
 import { WidgetTimePicker } from "./WidgetTimePicker";
@@ -36,10 +42,12 @@ function dateTimeParts(value: string) {
   return { date: DATE.exec(value)?.[0] ?? "", time: TIME.exec(value)?.[1] ?? "" };
 }
 
-const CHIP =
-  "inline-flex h-8 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-[13px] font-medium leading-[18px] transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-focus peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-composer peer-disabled:cursor-not-allowed";
-const CHIP_OFF = "bg-ink/[0.07] text-ink-secondary hover:bg-ink/[0.12] hover:text-ink";
-const CHIP_ON = "bg-ink text-app hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))]";
+const CHIP = cn(
+  "relative inline-flex h-8 max-w-full items-center rounded-full bg-fill px-3 text-label text-ink-secondary ready:hover:bg-fill-hover ready:hover:text-ink",
+  "data-checked:[--focus-tint:var(--color-focus-on-primary)] data-checked:bg-primary data-checked:text-primary-ink data-checked:ready:hover:bg-primary-hover data-checked:ready:hover:text-primary-ink",
+  "touch:h-9 touch:px-3.5 max-sm:text-lead touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']",
+);
+const amount = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 function Caption({ id, htmlFor, children }: { id?: string; htmlFor?: string; children: ReactNode }) {
   return htmlFor
@@ -58,21 +66,18 @@ function NumberStepper({ id, label, value, min, max, step, disabled, set }: {
     if (fits(next)) set(next);
   };
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex h-10 shrink-0 items-center gap-0.5 self-start pointer-coarse:h-11 rounded-[10px] bg-ink/[0.04] px-1.5 transition-[background-color] duration-150", disabled ? "opacity-60" : "hover:bg-ink/[0.06]")}>
-      <button type="button" aria-label={t("uiCard.fewer")} disabled={disabled || !fits(value - step)} onClick={() => by(-step)} className={cn(WIDGET_FIELD_ACTION, "disabled:cursor-not-allowed disabled:opacity-40")}>
-        <Minus aria-hidden="true" size={14} />
-      </button>
-      <input
+    <div role="group" aria-label={label} className={cn("inline-flex h-10 shrink-0 items-center gap-0.5 self-start px-1.5 touch:h-11", fieldBox({}), "w-auto", disabled && "opacity-50")}>
+      <IconButton label={t("uiCard.fewer")} size="row" disabled={disabled || !fits(value - step)} onClick={() => by(-step)}><Minus size={14} /></IconButton>
+      <BareField
         id={id}
-        type="text"
         inputMode="decimal"
         aria-label={label}
         disabled={disabled}
         value={typed}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          const next = Number(event.target.value);
-          if (event.target.value.trim() && fits(next)) set(next);
+        onValueChange={(text) => {
+          setTyped(text);
+          const next = Number(text);
+          if (text.trim() && fits(next)) set(next);
         }}
         onBlur={() => setTyped(String(value))}
         onKeyDown={(event) => {
@@ -80,11 +85,9 @@ function NumberStepper({ id, label, value, min, max, step, disabled, set }: {
           event.preventDefault();
           by(event.key === "ArrowUp" ? step : -step);
         }}
-        className="h-7 w-9 rounded-md bg-transparent pointer-coarse:h-11 pointer-coarse:w-11 text-center text-[14px] font-medium tabular-nums text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed"
+        className="h-7 w-9 rounded-square text-center text-body font-medium tabular-nums touch:h-11 touch:w-11"
       />
-      <button type="button" aria-label={t("uiCard.more")} disabled={disabled || !fits(value + step)} onClick={() => by(step)} className={cn(WIDGET_FIELD_ACTION, "disabled:cursor-not-allowed disabled:opacity-40")}>
-        <Plus aria-hidden="true" size={14} />
-      </button>
+      <IconButton label={t("uiCard.more")} size="row" disabled={disabled || !fits(value + step)} onClick={() => by(step)}><Plus size={14} /></IconButton>
     </div>
   );
 }
@@ -134,28 +137,21 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
       const pick = (value: string, on: boolean) => enter(many ? options.map((option) => option.value).filter((one) => (one === value ? on : picked.includes(one))) : on ? [value] : []);
       if (component.displayStyle === "chips") {
         return wrap(
-          <fieldset disabled={locked} className={cn("m-0 min-w-0 border-0 p-0", locked && "opacity-60")}>
-            <legend dir="auto" className={cn(WIDGET_CAPTION, "mb-1.5 p-0")}>{spoken}</legend>
-            <div className="flex flex-wrap gap-1.5">
-              {options.map((option) => {
-                const on = picked.includes(option.value);
-                const optionId = `${uid}-${option.value}`;
-                return (
-                  <span key={option.value} className="relative inline-flex">
-                    <input
-                      id={optionId}
-                      type={many ? "checkbox" : "radio"}
-                      name={uid}
-                      value={option.value}
-                      checked={on}
-                      onChange={(event) => pick(option.value, event.target.checked)}
-                      className="peer sr-only"
-                    />
-                    <label htmlFor={optionId} dir="auto" className={cn(CHIP, on ? CHIP_ON : locked ? "bg-ink/[0.07] text-ink-secondary" : CHIP_OFF)}>{option.label}</label>
-                  </span>
-                );
-              })}
-            </div>
+          <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+            <legend id={`${uid}-label`} dir="auto" className={cn(WIDGET_CAPTION, "mb-1.5 p-0")}>{spoken}</legend>
+            {many ? (
+              <div className="flex flex-wrap gap-1.5">
+                {options.map((option) => (
+                  <CheckboxRow key={option.value} value={option.value} checked={picked.includes(option.value)} disabled={locked} onCheckedChange={(on) => pick(option.value, on)} className={CHIP}>
+                    <bdi className="block truncate">{option.label}</bdi>
+                  </CheckboxRow>
+                ))}
+              </div>
+            ) : (
+              <RadioGroup aria-labelledby={`${uid}-label`} value={picked[0] ?? null} disabled={locked} onValueChange={(value) => pick(value, true)} className="flex flex-wrap gap-1.5">
+                {options.map((option) => <RadioRow key={option.value} value={option.value} className={CHIP}><bdi className="block truncate">{option.label}</bdi></RadioRow>)}
+              </RadioGroup>
+            )}
           </fieldset>,
           "min-w-0",
         );
@@ -187,20 +183,10 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
       return wrap(
         <>
           <div className="flex min-w-0 items-baseline gap-2">
-            <Caption htmlFor={uid}>{spoken}</Caption>
-            <output htmlFor={uid} className="ms-auto text-[13px] leading-[18px] tabular-nums text-ink-secondary">{value.toLocaleString(undefined, { maximumFractionDigits: 2 })}</output>
+            <Caption>{spoken}</Caption>
+            <output className="ms-auto text-label tabular-nums text-ink-secondary">{amount(value)}</output>
           </div>
-          <input
-            id={uid}
-            type="range"
-            min={min}
-            max={max}
-            step={(max - min) / steps}
-            value={value}
-            disabled={locked}
-            onChange={(event) => enter(Number(event.target.value))}
-            className="h-5 w-full cursor-pointer rounded-full pointer-coarse:h-11 accent-(--color-ink) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-45"
-          />
+          <Slider label={spoken} valueText={amount} min={min} max={max} step={(max - min) / steps} value={value} disabled={locked} onValueChange={enter} className="my-1" />
         </>,
         "flex min-w-0 flex-col gap-1",
       );

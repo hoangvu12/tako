@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Loader2 } from "@/icons";
 
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message, type OptionCardData } from "@/state/store";
-import { AskCard, AskDetail, CARD_BUTTON_MD, cardPrimary, cardSecondary, CardSettledRow } from "./AskCard";
+import { AskCard, AskDetail, CardSettledRow } from "./AskCard";
 import { plainWhen } from "./ApprovalCard";
+import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
 
 export function openSuggestion(message: Message): boolean {
@@ -38,7 +38,6 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
   const operation = card?.routineRequest?.operation;
   if (!card || operation?.action !== "create") return null;
   const { name, instructions, schedule } = operation.routine;
-  const add = cardPrimary(CARD_BUTTON_MD);
   const problem = error ?? card.held;
 
   const answer = async (behavior: "allow" | "deny") => {
@@ -53,7 +52,6 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
       setSending(null);
     }
   };
-  const label = (behavior: "allow" | "deny", words: string) => sending === behavior ? <Loader2 size={14} className="animate-spin" /> : words;
 
   return (
     <AskCard
@@ -63,12 +61,12 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
       explanation={upperFirst(plainWhen(schedule))}
       footer={!card.expired && (
         <>
-          <button type="button" onClick={() => void answer("deny")} disabled={sending !== null} className={cardSecondary(CARD_BUTTON_MD)}>
-            {label("deny", t("chat.suggestedRoutine.dismiss"))}
-          </button>
-          <button type="button" onClick={() => void answer("allow")} disabled={sending !== null} className={add}>
-            {label("allow", t("common.add"))}
-          </button>
+          <Button size="card" onClick={() => void answer("deny")} busy={sending === "deny"} disabled={sending !== null}>
+            {t("chat.suggestedRoutine.dismiss")}
+          </Button>
+          <Button size="card" look="primary" onClick={() => void answer("allow")} busy={sending === "allow"} disabled={sending !== null}>
+            {t("common.add")}
+          </Button>
         </>
       )}
     >

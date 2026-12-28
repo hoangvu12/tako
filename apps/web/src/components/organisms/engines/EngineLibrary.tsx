@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { RefreshCw } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { Button } from "@/components/atoms/Button";
 
 export function engineReady(instance: InstanceInfo): boolean {
   if (instance.driverKind === "clineAgent") {
@@ -23,17 +23,16 @@ export function RefreshEngines({ onChecked }: { onChecked?: () => void } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   return <div>
-    <button type="button" disabled={busy} onClick={async () => {
+    <Button size="row" look="quiet" icon={<RefreshCw aria-hidden="true" />} busy={busy} busyLabel={t("common.checking")} onClick={async () => {
       setBusy(true);
       setError(null);
       setChecked(false);
       try { await refreshInstances({ reportErrors: true }); setChecked(true); onChecked?.(); }
       catch (cause) { setError(friendlyError(cause)); }
       finally { setBusy(false); }
-    }} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] font-medium text-ink-secondary hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-50">
-      <RefreshCw size={13} aria-hidden="true" className={cn(busy && "animate-spin")} />
-      {busy ? t("common.checking") : t("engines.library.refresh")}
-    </button>
+    }}>
+      {t("engines.library.refresh")}
+    </Button>
     {error && <p role="alert" className="mt-1 text-[12px] text-danger">{t("engineSetup.checkFailed", { reason: error })}</p>}
     {checked && <p role="status" className="mt-1 text-[11px] text-ink-secondary">{t("engineSetup.checked")}</p>}
   </div>;

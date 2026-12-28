@@ -41,7 +41,7 @@
     line-height: 20px;
   }
   .side-panel [data-panel-card-surface] :is(button, a).list-row:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
-  .side-panel [data-panel-card-surface] :is(.text-\[13px\]) { font-size: 15px; line-height: 20px; }
+  .side-panel [data-panel-card-surface] :is(.text-\[13px\], :where(.text-label:not([class*="touch:"]))) { font-size: 15px; line-height: 20px; }
   .side-panel [data-panel-card-surface] [data-row-title] { font-size: 16px; font-weight: 500; line-height: 22px; }
   .side-panel [data-panel-card-surface] :is([data-row-hint], [data-row-note]) { font-size: 14px; line-height: 20px; }
   .side-panel [data-panel-card-surface] [data-row-hint] { overflow: visible; white-space: normal; }

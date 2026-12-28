@@ -48,10 +48,11 @@ it("opening a place keeps this screen up until main answers, never this computer
   expect(bridge.open).toHaveBeenCalledWith("srv");
   expect(screen()).not.toBeNull();
   expect(screen()?.getAttribute("aria-busy")).toBe("true");
-  expect(primary().disabled).toBe(true);
+  await act(async () => { primary().click(); });
+  expect(bridge.open, "a second press opens nothing more").toHaveBeenCalledTimes(1);
   await act(async () => { finish?.(true); });
   expect(screen()?.getAttribute("aria-busy")).toBeNull();
-  expect(primary().disabled).toBe(false);
+  expect(primary().getAttribute("aria-busy")).toBeNull();
 });
 
 it("steps aside while Settings is open, so connect a server shows the connect flow instead of this screen", async () => {
@@ -70,7 +71,7 @@ it("a place that fails to open says so under its row, and the row can be tried a
   const note = host.querySelector("[data-row-note]");
   expect(note?.getAttribute("Role")).toBe("alert");
   expect(note?.textContent).toBe("Couldn't open instance-1. Check it's online and try again.");
-  expect(primary().disabled).toBe(false);
+  expect(primary().getAttribute("aria-busy")).toBeNull();
   await act(async () => { primary().click(); });
   expect(bridge.open).toHaveBeenCalledTimes(2);
   expect(host.querySelector("[data-row-note]")).toBeNull();

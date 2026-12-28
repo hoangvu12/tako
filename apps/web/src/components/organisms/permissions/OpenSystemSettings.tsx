@@ -1,14 +1,12 @@
 import { createElement, Fragment, type ReactNode } from "react";
+import { TextButton } from "@/components/atoms/TextButton";
 import { t } from "@/lib/i18n";
 
 export function OpenSystemSettings({ pane }: { pane: "mic" | "speech" }) {
   const open = typeof window === "undefined" ? undefined : window.takoDesktop?.permOpenSettings;
   if (typeof open !== "function") return null;
   return (
-    <button type="button" data-open-system-settings={pane} onClick={() => void open(pane).catch(() => {})}
-      className="shrink-0 rounded text-[13px] text-ink-secondary transition-colors hover:text-ink">
-      {t("permissions.openSystemSettings")}
-    </button>
+    <TextButton data-open-system-settings={pane} onClick={() => void open(pane).catch(() => {})}>{t("permissions.openSystemSettings")}</TextButton>
   );
 }
 

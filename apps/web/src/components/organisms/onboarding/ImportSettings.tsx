@@ -10,6 +10,7 @@ import { useBringSetupIn, useOtherApps } from "@/state/server-data/setup-import"
 import { useStore } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { BringIn, useBringChoice } from "./BringIn";
+import { Button } from "@/components/atoms/Button";
 import { PageIntro } from "@/components/molecules/SettingsPrimitives";
 
 const NONE: readonly LocalFind[] = [];
@@ -36,12 +37,12 @@ export function ImportSettings() {
   };
 
   return (
-    <section data-import-section="bring" className="flex flex-col gap-4 pt-1 [&_.ui-button]:min-h-7!">
+    <section data-import-section="bring" className="flex flex-col gap-4 pt-1">
       <PageIntro>{choice.found || finds === null ? t("bring.sub") : t("bring.subNone")}</PageIntro>
       {finds !== null && incomplete && (
         <div role="alert" className="flex items-center justify-between gap-3 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">
           <span className="min-w-0 text-pretty">{t("bring.lookFailed")}</span>
-          <button type="button" className="ui-button shrink-0" disabled={isLookingAgain} onClick={() => { setBotsWhenLooked(state.bots); void lookAgain(); }}>{t("common.tryAgain")}</button>
+          <Button size="row" busy={isLookingAgain} onClick={() => { setBotsWhenLooked(state.bots); void lookAgain(); }}>{t("common.tryAgain")}</Button>
         </div>
       )}
       <BringIn finds={finds} choice={choice} grokWaiting={found?.moves.grokWaiting ?? []} run={run} onImport={(find) => bring([find])} />

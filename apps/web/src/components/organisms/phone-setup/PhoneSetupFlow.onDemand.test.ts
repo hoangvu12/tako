@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The real controller and view run against a fake preload bridge.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,7 +9,6 @@ import { PhoneSetupFlowView, usePhoneSetupController, type CompanionState } from
 
 vi.mock("@/state/store", async (actual) => ({ ...(await actual<object>()), useStore: () => ({ dispatch: vi.fn() }) }));
 
-/** Settings' pairing panel: its Pair button starts the flow, which then draws itself, as in CompanionSection. */
 function PhoneSetupFlow() {
   const controller = usePhoneSetupController();
   return controller.phase === "intro"

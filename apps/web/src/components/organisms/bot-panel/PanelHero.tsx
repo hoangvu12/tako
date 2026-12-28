@@ -4,24 +4,26 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
+import { Pressable } from "@/components/atoms/Pressable";
+import { BareField } from "@/components/atoms/BareField";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { useBotMarkState } from "@/components/organisms/sidebar/mascot-presence";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { useCloseWhenOff } from "@/components/atoms/off";
 import type { BotPatch } from "./useBotSettingsDerived";
 
-export const nameCls = "max-w-full rounded-lg border border-transparent px-2.5 py-0.5 text-center text-[17px] font-medium leading-6 tracking-[0.01em] text-ink transition-[border-color,background-color] duration-[120ms] ease-[ease] hover:bg-ink/[0.1]";
+const NAME = "max-w-full rounded-field border border-transparent px-2.5 py-0.5 text-center text-title font-medium text-ink ready:hover:bg-ink/[0.1]";
 
-const HOVER_GAZE = { x: -1, y: 1 };
+const EYES_CLEAR_OF_THE_PENCIL = { x: -1, y: 1 };
 
 export function useInlineEdit(save: (value: string) => void) {
   const [draft, setDraft] = useState<string | null>(null);
   const settled = useRef(false);
-  const refocus = useRef(false);
+  const refocusButton = useRef(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (draft !== null || !refocus.current) return;
-    refocus.current = false;
+    if (draft !== null || !refocusButton.current) return;
+    refocusButton.current = false;
     buttonRef.current?.focus();
   }, [draft]);
   const start = (value: string) => {
@@ -36,13 +38,13 @@ export function useInlineEdit(save: (value: string) => void) {
     if (event.key === "Enter") {
       event.preventDefault();
       settled.current = true;
-      refocus.current = true;
+      refocusButton.current = true;
       commit();
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       settled.current = true;
-      refocus.current = true;
+      refocusButton.current = true;
       setDraft(null);
     }
   };
@@ -69,8 +71,7 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
 
   return (
     <div className="group/hero flex flex-col items-center text-center">
-      <button
-        type="button"
+      <Pressable
         data-panel-avatar
         aria-label={t("botPanel.avatar.edit")}
         title={t("botPanel.avatar.tip")}
@@ -78,11 +79,9 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
         aria-expanded={editorOpen}
         onClick={onToggleEditor}
         onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        className="group relative flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-      >
+        onPointerLeave={() => setHovered(false)} className="group relative flex">
         <span className="flex transition-[filter] duration-[140ms] ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
-          <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? HOVER_GAZE : undefined} />
+          <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? EYES_CLEAR_OF_THE_PENCIL : undefined} />
         </span>
         <span
           aria-hidden="true"
@@ -90,34 +89,31 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
         >
           <Icon name="pencil" size={14} />
         </span>
-      </button>
+      </Pressable>
 
       <div data-panel-name-row className="mt-4 flex max-w-full flex-col items-center gap-1">
         <h2 className="flex min-w-0 max-w-full justify-center">
           {name.draft !== null ? (
-            <input
+            <BareField
               autoFocus
               data-panel-rename-input
               aria-label={t("botPanel.ui.botSettingsSimpleName")}
               placeholder={t("botPanel.ui.botSettingsSimpleName")}
               maxLength={BOT_PROFILE_LIMITS.name}
               value={name.draft}
-              onChange={(event) => name.setDraft(event.target.value)}
+              onValueChange={name.setDraft}
               onKeyDown={name.onKeyDown}
               onBlur={name.onBlur}
-              className={cn(nameCls, "min-w-[2ch] border-focus outline-none [field-sizing:content]")}
+              className={cn(NAME, "min-w-[2ch] border-focus [field-sizing:content] phone-typing:text-title")}
             />
           ) : (
-            <button
+            <Pressable
               ref={name.buttonRef}
-              type="button"
               data-panel-rename
               title={t("rename.named", { name: bot.name })}
-              onClick={() => name.start(bot.name)}
-              className={cn(nameCls, "cursor-text truncate focus-visible:border-focus focus-visible:outline-none!")}
-            >
+              onClick={() => name.start(bot.name)} className={cn(NAME, "cursor-text truncate")}>
               {bot.name}
-            </button>
+            </Pressable>
           )}
         </h2>
 

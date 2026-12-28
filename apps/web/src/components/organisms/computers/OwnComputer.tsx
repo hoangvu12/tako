@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { phoneApp } from "@/lib/store-app";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
+import { Pressable } from "@/components/atoms/Pressable";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import type { InlineReport } from "./ComputerPanel";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./ComputerScreenMascot";
@@ -39,11 +40,11 @@ export function ComputerPanelLoading({ bot, waking = false }: { bot: Bot; waking
   return (
     <div data-panel-screen="" data-stage={queued ? "loading" : "asleep"} aria-busy={queued || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(COMPUTER_SCREEN_ASPECT) }}>
       {queued ? <ComputerWaking bot={bot} /> : (
-        <button type="button" data-panel-action="open-computer" aria-label={t("botPanel.screen.wake")}
+        <Pressable data-panel-action="open-computer" aria-label={t("botPanel.screen.wake")}
           onClick={() => { queueComputerWake(bot.id); setQueued(true); }} className={COMPUTER_WAKE_BUTTON_CLASS}>
           <AsleepMascot bot={bot} />
           <span className="max-w-[80%] font-medium text-ink">{t("botPanel.screen.resting")}</span>
-        </button>
+        </Pressable>
       )}
     </div>
   );
@@ -74,7 +75,7 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
       </div>
       {!(quiet && noComputer) && <>
         {noComputer ? <NoComputerHere bot={bot} /> : <div className="mt-[5px] flex min-h-6 items-center justify-center">
-          <span data-panel-screen-of="" className="min-w-0 truncate text-[12px] leading-4 tracking-normal text-ink/[0.56]">{t("computer.screenOf", { name: bot.name })}</span>
+          <span data-panel-screen-of="" className="min-w-0 truncate text-small tracking-normal text-ink/[0.56]">{t("computer.screenOf", { name: bot.name })}</span>
         </div>}
         {report?.detail && <Card><NoteRow data-selectable="" data-sheet-row="problem-detail">{report.detail}</NoteRow></Card>}
       </>}

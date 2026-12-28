@@ -1,7 +1,7 @@
 // Adapted from pingdotgg/t3code@00cdceb1 apps/web/src/browser/ServerBrowserSurface.tsx, MIT License, Copyright (c)
 // 2026 T3 Tools Inc. (full text in third_party/t3-code/LICENSE); modified: Tako's UI, page input goes through the
 // panel's control rules so the first press takes the browser, and Shift+Escape returns to the address bar.
-import { Loader2, X } from "@/icons";
+import { X } from "@/icons";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -26,9 +26,12 @@ import {
 } from "@/lib/browser-stream-client";
 import type { LiveStreamClient } from "@/lib/browser-stream-v1";
 import { copyText } from "@/lib/copy-text";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { TextField } from "@/components/atoms/TextField";
 
 export interface StreamSurfaceHandle {
-  /** The canvas once it shows a frame, to seed picture in picture. */
   readonly canvas: () => HTMLCanvasElement | null;
   readonly viewport: () => PreviewStreamViewport | null;
   readonly focusPage: () => void;
@@ -56,7 +59,6 @@ type WheelInput = Extract<PreviewStreamInput, { type: "wheel" }>;
 interface PagePoint {
   readonly x: number;
   readonly y: number;
-  /** Page CSS px per client px. */
   readonly scale: number;
 }
 
@@ -80,7 +82,6 @@ const buttonOf = (button: number): PreviewStreamMouseButton =>
 const pressedButtonOf = (buttons: number): PreviewStreamMouseButton =>
   buttons & 1 ? "left" : buttons & 2 ? "right" : buttons & 4 ? "middle" : "none";
 
-/** A viewer that may act, unless another viewer holds the browser; its first press takes it. */
 const PLAIN_KEY = /^(?:Key([A-Z])|Digit([0-9]))$/;
 /** A key pressed with AltGr, which Chrome on Windows reports as Ctrl+Alt: it makes a character of the layout's (a Ctrl+Alt
  * shortcut on a letter or digit still reads as that letter or digit). */
@@ -93,7 +94,6 @@ export function isAltGraph(event: Pick<KeyboardEvent, "key" | "code" | "ctrlKey"
 export const operable = (control: PreviewStreamControl | null): boolean =>
   control !== null && control.canOperate && control.controller !== "another-viewer";
 
-/** How a frame of `canvas` px sits in a box of `box` px: scaled to fit and centred, as `object-contain` draws it. */
 export function letterbox(box: { width: number; height: number }, canvas: { width: number; height: number }) {
   const fit = Math.min(box.width / canvas.width, box.height / canvas.height);
   const width = canvas.width * fit;
@@ -101,7 +101,6 @@ export function letterbox(box: { width: number; height: number }, canvas: { widt
   return { width, height, left: (box.width - width) / 2, top: (box.height - height) / 2 };
 }
 
-/** A client point in the box as a page point in CSS px, or null outside the picture (unless clamped). */
 export function mapToPage(
   rect: { left: number; top: number; width: number; height: number },
   canvas: { width: number; height: number },
@@ -122,23 +121,18 @@ export function mapToPage(
 
 export function StreamSurface(props: {
   readonly connect: SurfaceConnect;
-  /** Page input and toolbar commands, through the panel's control rules. */
   readonly input: (input: PreviewStreamInput) => void;
   readonly label?: string;
   readonly onClient?: (client: LiveStreamClient | null) => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onMessage?: (message: Readonly<Record<string, unknown>>) => void;
-  /** True for a notice the view answers itself (a step it took on its own), which is never shown as an error. */
   readonly quietNotice?: (message: string) => boolean;
   readonly onConnectedChange?: (connected: boolean) => void;
   readonly onFirstFrame?: () => void;
   readonly onViewport?: (viewport: PreviewStreamViewport) => void;
   readonly onGone?: (refusal?: string) => void;
-  /** Keep the remote browser at a fixed desktop viewport (e.g. 1280x800) instead of matching the container's phone size. */
   readonly fixedViewport?: { readonly width: number; readonly height: number };
-  /** Overrides default clipboard handling when the server sends copied text back. */
   readonly onClipboard?: (text: string) => void;
-  /** Hide the built-in connecting spinner when an outer viewer renders its own connecting screen. */
   readonly suppressConnectingSpinner?: boolean;
   readonly className?: string;
   readonly ref?: Ref<StreamSurfaceHandle>;
@@ -203,7 +197,6 @@ export function StreamSurface(props: {
     if (wheel) send(wheel);
   }, [send]);
 
-  // Coalesce moves and wheel deltas to one message each per animation frame.
   const scheduleFlush = useCallback(() => {
     inputFrameRef.current ??= requestAnimationFrame(flushInput);
   }, [flushInput]);
@@ -254,8 +247,6 @@ export function StreamSurface(props: {
       else clientRef.current?.send({ type: "resize", ...size });
     };
     const observer = new ResizeObserver(() => {
-      // A pending measure reads the latest size when it fires, so a drag resizes the page at most every
-      // RESIZE_THROTTLE_MS and still ends on the final size.
       if (timer !== null) return;
       timer = setTimeout(measure, sizeRef.current === null ? 0 : RESIZE_THROTTLE_MS);
     });
@@ -448,7 +439,6 @@ export function StreamSurface(props: {
     keySentRef.current = false;
     // IME and soft keyboards deliver text through composition and input events.
     if (event.nativeEvent.isComposing || event.keyCode === 229 || event.key === "Process" || event.key === "Unidentified") return;
-    // Keep plain Escape and Tab in the page; Shift+Escape returns to the app.
     if (event.key === "Escape" && event.shiftKey) {
       event.preventDefault();
       event.stopPropagation();
@@ -459,17 +449,13 @@ export function StreamSurface(props: {
     // not a Ctrl+Alt shortcut for the page
     const altGraph = isAltGraph(event);
     const shortcut = (event.ctrlKey || event.metaKey) && !altGraph;
-    // Paste arrives as a paste event carrying this device's clipboard. Copy and cut run in the page, which sends the
-    // copied text back. Shift+Insert is the same paste.
     if (shortcut && event.key.toLowerCase() === "v") return;
     if (event.shiftKey && event.key === "Insert") return;
-    // Enter carries "\r" like Puppeteer's key table, so forms submit and textareas break lines.
     const text = shortcut ? undefined : [...event.key].length === 1 ? event.key : event.key === "Enter" ? "\r" : undefined;
     const modifiers = altGraph ? previewStreamModifiers({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: event.shiftKey }) : previewStreamModifiers(event);
     send({ type: "key", action, key: event.key, code: event.code, keyCode: event.keyCode, ...(action === "down" && text !== undefined ? { text } : {}), modifiers });
     // Some Android keyboards edit the textarea even when keydown is prevented.
     keySentRef.current = action === "down" && !shortcut && (text !== undefined || event.key === "Backspace" || event.key === "Delete");
-    // Shortcuts stay with the app (copy, paste, keybindings); other keys belong to the page.
     if (shortcut) return;
     event.preventDefault();
     event.stopPropagation();
@@ -505,7 +491,6 @@ export function StreamSurface(props: {
           onPointerMove={handlePointer}
           onPointerUp={handlePointer}
           onPointerCancel={handlePointer}
-          // Keeps focus in the page input below and stops native text selection.
           onMouseDown={(event) => event.preventDefault()}
           onContextMenu={(event) => event.preventDefault()}
         />
@@ -543,33 +528,33 @@ export function StreamSurface(props: {
           }}
         />
         {connected && !painted && !props.suppressConnectingSpinner ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-secondary" aria-hidden="true"><Loader2 size={22} className="animate-spin" /></div>
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-ink-secondary" aria-hidden="true"><Spinner size="page" /></div>
         ) : null}
         {control?.dialog && control.controller !== "another-viewer" ? (
           <div className="absolute inset-x-3 top-3 z-20 mx-auto flex max-w-sm flex-col gap-2 rounded-xl border border-transparent bg-card p-3 text-ink shadow-xl" role="dialog" aria-label={t("browser.stream.dialog")}>
-            <p className="break-words text-[13px]">{control.dialog.message}</p>
+            <p className="break-words text-label">{control.dialog.message}</p>
             {you ? (
               <>
-                {control.dialog.type === "prompt" ? <input aria-label={t("browser.stream.dialogResponse")} value={promptText} onChange={(event) => setPromptText(event.target.value)} className="rounded-lg bg-inset px-3 py-2 text-[13px] outline-none focus:ring-1 focus:ring-focus" /> : null}
+                {control.dialog.type === "prompt" ? <TextField aria-label={t("browser.stream.dialogResponse")} value={promptText} onValueChange={setPromptText} /> : null}
                 <div className="flex justify-end gap-2">
-                  <button type="button" className="rounded-lg px-3 py-1.5 text-[12px] text-ink-secondary hover:bg-inset" onClick={() => direct({ type: "dialog", accept: false })}>{t("chat.error.dismiss")}</button>
-                  <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-[12px] text-accent-ink" onClick={() => direct({ type: "dialog", accept: true, ...(control.dialog?.type === "prompt" ? { promptText } : {}) })}>{t("browser.stream.accept")}</button>
+                  <Button onClick={() => direct({ type: "dialog", accept: false })}>{t("chat.error.dismiss")}</Button>
+                  <Button look="primary" onClick={() => direct({ type: "dialog", accept: true, ...(control.dialog?.type === "prompt" ? { promptText } : {}) })}>{t("browser.stream.accept")}</Button>
                 </div>
               </>
-            ) : <p className="text-[12px] text-ink-secondary">{t("browser.stream.takeToRespond")}</p>}
+            ) : <p className="text-small text-ink-secondary">{t("browser.stream.takeToRespond")}</p>}
           </div>
         ) : null}
         {notices.length ? (
           <div className="absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2" role="status">
             {notices.map((notice) => (
-              <div key={notice.id} className="flex max-w-full items-center gap-2 rounded-xl border border-transparent bg-card px-3 py-2 text-[12px] text-ink shadow-lg">
+              <div key={notice.id} className="flex max-w-full items-center gap-2 rounded-xl border border-transparent bg-card px-3 py-2 text-small text-ink shadow-lg">
                 {notice.kind === "clipboard" ? (
                   <>
                     <span className="min-w-0 truncate">{t("browser.stream.copiedText")}</span>
-                    <button type="button" className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-accent-ink" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("engineSetup.copy")}</button>
+                    <Button size="row" onClick={() => { void copyText(notice.text); dismiss(notice.id); }}>{t("engineSetup.copy")}</Button>
                   </>
                 ) : <span role="alert" className="min-w-0 text-danger">{notice.message}</span>}
-                <button type="button" aria-label={t("chat.error.dismiss")} className="shrink-0 rounded-md p-0.5 text-ink-secondary hover:bg-inset" onClick={() => dismiss(notice.id)}><X size={12} /></button>
+                <IconButton square size="tight" label={t("chat.error.dismiss")} onClick={() => dismiss(notice.id)}><X size={12} /></IconButton>
               </div>
             ))}
           </div>

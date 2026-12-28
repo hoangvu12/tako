@@ -246,7 +246,7 @@ describe("a line read in full", () => {
   });
 
   describe("starts every request with an empty answer", () => {
-    const field = () => document.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inbox-answer-kind] input, [data-inbox-answer-kind] textarea")!;
+    const field = () => document.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inbox-answer-kind] input:not([aria-hidden=true]), [data-inbox-answer-kind] textarea")!;
     const from = (bot: Bot, id: string, rest: Partial<InboxRow>): InboxRow => ({ ...news, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id }, origin: { botId: bot.id, threadId: bot.threadId, title: "", messageId: id }, ...rest, id });
     const planner = { ...reporter, id: "planner", threadId: "plan-thread", name: "Planner", device: { id: "laptop-c", name: "laptop-c" } } as Bot;
     const key = (bot: Bot, id: string) => from(bot, id, { secret: { target: "ttsKey", label: `Key ${id}`, description: "", placeholder: "", helpUrl: "", requestKey: id } as unknown as InboxRow["secret"] });

@@ -15,6 +15,8 @@ import { effectivePlace, personPin, type Place } from "@/lib/place";
 import { usePageVisible } from "@/lib/page-visible";
 import { listenLiveFrames } from "@/lib/live-events";
 import { isRemoteScreenshotContention } from "@/lib/remote-desktop";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { parseComputerHelp, type ComputerControlAction } from "@/lib/computer-control";
 import { askForComputerControl, readComputerControl, useComputerTakeover } from "./computer-takeover";
@@ -23,7 +25,6 @@ import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
 import { computerProblem, type ComputerFix } from "@/lib/computer-problem";
 import type { LocaleKey } from "@/locales";
-import { rowButtonCls } from "@/components/molecules/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 type Phase =
@@ -429,12 +430,12 @@ export function ComputerPanel({
     <div data-inline-computer="" data-stage={stage}>
       <div data-panel-screen="" aria-busy={stage === "loading" || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(screenAspect) }}>
         {wakeRequested ? null : frame ?? (
-          <button type="button" ref={wakeButton} data-panel-action="open-computer" data-stage={stage} onClick={(event) => { refocusWake.current = document.activeElement === event.currentTarget; wake(); }} disabled={waking || phase === "off" || needsAdmin || (phase === "error" && !vpsStatus?.configured)}
+          <Pressable ref={wakeButton} data-panel-action="open-computer" data-stage={stage} onClick={(event) => { refocusWake.current = document.activeElement === event.currentTarget; wake(); }} disabled={waking || phase === "off" || needsAdmin || (phase === "error" && !vpsStatus?.configured)}
             aria-label={frameActionLabel}
             className={COMPUTER_WAKE_BUTTON_CLASS}>
             <AsleepMascot bot={bot} />
             <span className="max-w-[80%] font-medium text-ink">{needsAdmin ? frameActionLabel : checking || phase === "vps-stopped" ? t("botPanel.screen.resting") : frameActionLabel}</span>
-          </button>
+          </Pressable>
         )}
         {wakingShown ? wakingView() : null}
       </div>
@@ -461,7 +462,7 @@ function ProblemLine({ problem, name, lineShown, disabled, onFix }: {
       <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink/[0.68]">
         {lineShown ? null : t(problem.line, { name })}
       </span>
-      <button type="button" data-panel-action="fix" disabled={disabled} onClick={onFix} className={rowButtonCls}>{t(FIX_LABEL[problem.fix])}</button>
+      <Button size="row" data-panel-action="fix" disabled={disabled} onClick={onFix}>{t(FIX_LABEL[problem.fix])}</Button>
     </div>
   );
 }

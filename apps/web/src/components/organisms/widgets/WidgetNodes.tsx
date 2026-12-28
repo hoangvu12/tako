@@ -1,7 +1,9 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
-import { Check, LoaderCircle } from "@/icons";
+import { Check } from "@/icons";
 import { cn } from "@/lib/cn";
 import { widgetNumber, widgetString, type WidgetNode } from "../../../../../../packages/shared/widget";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Pressable } from "@/components/atoms/Pressable";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { WidgetChart } from "./WidgetChart";
 import { WidgetChoices, widgetPieces } from "./WidgetChoices";
@@ -147,10 +149,6 @@ function Layout({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
 export const WIDGET_ROW = "flex min-h-[60px] w-full min-w-0 rounded-2xl px-2 py-2.5 text-start";
 export const WIDGET_ROW_CONTROLS = "button, a, input, select, textarea, label, [role='button']";
 
-/**
- * A row holding a control of its own cannot be a button around it (no nested interactive content), so it takes the
- * button role and keys.
- */
 export function WidgetListRow({ node }: { node: WidgetNode }) {
   const form = useWidgetForm();
   const entry = form.actions.get(node.id);
@@ -162,18 +160,20 @@ export function WidgetListRow({ node }: { node: WidgetNode }) {
   ));
   if (!entry) return <div className={shape} style={style}>{content}</div>;
   const pressed = form.pendingRef === node.id
-    ? <LoaderCircle aria-hidden="true" size={14} className="shrink-0 animate-spin text-ink-tertiary" />
+    ? <Spinner size="icon" />
     : form.sentRef === node.id ? <Check aria-hidden="true" size={14} className="shrink-0 text-success" /> : null;
-  const className = cn(shape, "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", live ? "group/row cursor-pointer hover:bg-inset active:bg-inset" : "cursor-default");
-  const shared = { "data-widget-ref": node.id, "aria-busy": form.pendingRef === node.id || undefined, title: widgetActionUrl(entry), className, style };
+  const className = cn(shape, live ? "group/row cursor-pointer hover:bg-inset active:bg-inset" : "cursor-default");
+  const busy = form.pendingRef === node.id;
+  const shared = { "data-widget-ref": node.id, title: widgetActionUrl(entry), className, style };
   if (!holdsControl(node)) {
-    return <button type="button" {...shared} disabled={!live} onClick={() => form.press(node.id)}>{content}{pressed}</button>;
+    return <Pressable {...shared} busy={busy} disabled={!live} onClick={() => form.press(node.id)}>{content}{pressed}</Pressable>;
   }
   return (
     <div
       role="button"
       tabIndex={live ? 0 : -1}
       aria-disabled={!live || undefined}
+      aria-busy={busy || undefined}
       {...shared}
       onClick={(event) => {
         const inner = (event.target as Element).closest(WIDGET_ROW_CONTROLS);
@@ -249,7 +249,6 @@ function LabelNode({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
   const above = where.axis === "col";
   return (
     <label
-      // A group goes by its own name: its label's click would pick the first option or day.
       htmlFor={field && field.type !== "RadioGroup" && field.type !== "DayPicker" ? widgetFieldId(form, field.name) : undefined}
       dir="auto"
       className={cn(

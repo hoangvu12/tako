@@ -14,6 +14,7 @@ import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
 import { copyText } from "@/lib/copy-text";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useDialogKeys } from "@/components/molecules/GrokDialog";
 import { Button } from "@/components/atoms/Button";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
@@ -96,17 +97,14 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-const aboutRowCls = "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] leading-[18px] tracking-[0.015em] text-ink transition-[background-color] duration-[120ms] ease-[ease] hover:bg-ink/[0.04] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus";
+const aboutRowCls = "flex items-center justify-between gap-2 rounded-square px-2 py-1.5 text-label tracking-[0.015em] text-ink";
 
 function AboutLink({ href, label }: { href: string; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => void openExternalLink(href)}
-      className={aboutRowCls}
-    >
+    <Pressable look="row"
+      onClick={() => void openExternalLink(href)} className={aboutRowCls}>
       <span>{label}</span>
       <ChevronRight size={12} aria-hidden="true" className="text-ink-secondary" />
-    </button>
+    </Pressable>
   );
 }

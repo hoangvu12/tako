@@ -3,9 +3,10 @@ import { computerCapableEngine } from "@/lib/remote-desktop";
 import { WEBHOOK_DEFAULT_MAX_PENDING_RUNS, WEBHOOK_MAX_PENDING_RUNS_LIMIT, webhookMaxPendingRunsInput, type WebhookTrigger } from "@/lib/webhooks";
 import { useStore, type Bot } from "@/state/store";
 import type { useAutomationActions } from "./actions";
+import { Button } from "@/components/atoms/Button";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { AddressLabel } from "./RoutineSettings";
-import { pillCls, Row, SavedField, Surface } from "@/components/molecules/RoutineRows";
+import { Row, SavedField, Surface } from "@/components/molecules/RoutineRows";
 import { useOptimisticPick, type RowSaves } from "./routine-saves";
 
 export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
@@ -27,9 +28,9 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
   return (
     <Surface data-routine-card="settings">
       <Row name="address" label={t("routines.address.term")} hint={t("automations.address.title")} error={actions.addressError}>
-        <button type="button" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(webhook.id)} className={pillCls}>
+        <Button size="row" data-routine-action="address" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(webhook.id)}>
           <AddressLabel copied={actions.copied !== null} has />
-        </button>
+        </Button>
       </Row>
       <Row name="bot" label={t("automations.editor.app.who")} error={saves.errors.bot}>
         <Dropdown label={t("automations.editor.app.who")} value={webhook.botId}

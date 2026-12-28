@@ -177,7 +177,7 @@ describe("Settings → bring in from other apps", () => {
     await act(async () => { button("Try again")!.click(); });
     await settle();
     expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
-    expect(button("Try again")!.disabled).toBe(true);
+    expect(button("Try again")!.getAttribute("aria-busy")).toBe("true");
     arrive(SETUP);
     await settle();
     expect(button("Try again")).toBeUndefined();

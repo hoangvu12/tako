@@ -3,6 +3,7 @@ import { MapPin } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { Car, CarCounters, CarOffers, CarsCard, Counter } from "../../../../../../../packages/shared/cards/cars";
+import { ActionRow } from "@/components/organisms/found-cards/frame/ActionRow";
 import { Fact, Facts } from "@/components/organisms/found-cards/frame/Facts";
 import { List, ListRow, MoreRow } from "@/components/organisms/found-cards/frame/List";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
@@ -102,13 +103,13 @@ export function Card({ card, openItem, sendAsPerson, layout, unfolded, unfold }:
       )}
       {form === "single" && (
         <CarTile car={first!} photoHeight={photo} bodyHeight={body} companyShown onOpen={() => openItem(itemOf(first!))}>
-          <span className="flex justify-end px-4 pb-4 pt-2.5"><BookButton label={t("cards.cars.rent")} url={first!.url} /></span>
+          <ActionRow><BookButton label={t("cards.cars.rent")} url={first!.url} /></ActionRow>
         </CarTile>
       )}
       {form === "pair" && <ul role="list" aria-label={labelOf(card)} style={{ gap: GAP }} className="flex">{tiles()}</ul>}
       {form === "strip" && <Strip label={labelOf(card)} scrollStep={tile + GAP} arrowCentreY={photo / 2}>{tiles()}</Strip>}
       {form === "rows" && <CarRows card={card} openItem={openItem} unfolded={unfolded} unfold={unfold} />}
-      {pricesOld && form !== "row" && <RefreshPrices message={t("cards.cars.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-3" />}
+      {pricesOld && form !== "row" && <RefreshPrices message={t("cards.cars.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
     </CardRoot>
   );
 }
@@ -134,7 +135,7 @@ function CarPage({ card, car, sendAsPerson, onBack }: { card: CarOffers; car: Ca
         {priceText(car) && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(car)}</p>}
       </div>
       <div className="flex flex-col gap-2">
-        <BookButton label={t("cards.cars.rent")} url={car.url} className="ui-button-lg" />
+        <BookButton label={t("cards.cars.rent")} url={car.url} />
         {sendAsPerson && arePricesOld([perDay, total, dueAtCounter]) && <OldPrices message={t("cards.cars.refreshMessage")} sendAsPerson={sendAsPerson} />}
       </div>
       <KnownFacts facts={[

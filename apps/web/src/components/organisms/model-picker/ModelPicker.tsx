@@ -13,6 +13,7 @@ import { configuredModelInstances, isCustomOnly, modelsAwaitEngine, signInRefuse
 import { isAutoFreeModel, isFreeModel, modelName, connectCardOf, unansweredReason, variantSuffix } from "@/lib/simple-model-menu";
 import { modelPickerTabs } from "@/lib/model-picker-tabs";
 import { modelSelectionForPick, withTypedModels } from "@/lib/model-choices";
+import { IconButton } from "@/components/atoms/IconButton";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 import { keepsItsOwnLogin, needsCli, needsSignIn } from "@/lib/engine-needs";
@@ -81,7 +82,6 @@ export function ModelPicker({
   const [refreshFailedId, setRefreshFailedId] = useState<string | null>(null);
   const [probing, setProbing] = useState<ReadonlySet<string>>(() => new Set());
   const ownerOrAdmin = useOwnerOrAdmin();
-  // A guest changes only their own conversation's model, never the shared bot's default; thread-only until authority loads.
   const mayChangeBot = ownerOrAdmin === true;
   const [scope, setScope] = useState<PickerScope>("bot");
   const request = useDeviceApi();
@@ -489,10 +489,9 @@ export function ModelPicker({
         <div data-thread-models-notice role="status"
           className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[min(300px,calc(100vw-2rem))] items-center gap-2 rounded-(--radius-menu) bg-menu py-1.5 pl-3 pr-1.5 text-[13px] leading-[18px] shadow-(--menu-shadow)">
           <ThreadModelsLine bot={profile} />
-          <button type="button" aria-label={t("common.close")} onClick={() => setChangedBotModel(false)}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
+          <IconButton size="tight" label={t("common.close")} onClick={() => setChangedBotModel(false)}>
             <X size={14} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
       )}
       <ConfirmDialog

@@ -4,6 +4,8 @@ import { CircleAlert, ImageOff, Maximize2, Pause, Play, type GlyphIcon } from "@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { UiComponent } from "../../../../../../packages/shared/ui-card";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { CodeBlock } from "@/components/organisms/chat/CodeBlock";
 import { WidgetBadge, WidgetImage, WidgetProgress } from "./WidgetContent";
@@ -135,7 +137,7 @@ function useMediaLoadedOnPlay<T extends HTMLMediaElement>() {
   return { ref, playing, time, duration, failed, toggle, events };
 }
 
-const MEDIA_KEY = "flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const MEDIA_KEY = "flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-white/12";
 
 export function UiVideo({ component, style, imagesAllowed }: { component: UiComponent; style?: CSSProperties; imagesAllowed: boolean }) {
   const media = useMediaLoadedOnPlay<HTMLVideoElement>();
@@ -159,27 +161,26 @@ export function UiVideo({ component, style, imagesAllowed }: { component: UiComp
       <div className="relative">
         <video {...media.events} src={String(component.url)} poster={poster} playsInline onClick={play} className="block aspect-video w-full bg-black" />
         {!started && (
-          <button
-            type="button"
+          <Pressable
             aria-label={t("uiCard.media.play")}
             onClick={play}
-            className="absolute left-1/2 top-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            className="absolute left-1/2 top-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-black hover:opacity-90"
           >
             <Play aria-hidden="true" size={18} fill="currentColor" className="ms-0.5" />
-          </button>
+          </Pressable>
         )}
       </div>
       <div className="flex h-9 items-center gap-2 px-1.5">
-        <button type="button" aria-label={label} onClick={play} className={MEDIA_KEY}>
+        <Pressable aria-label={label} onClick={play} className={MEDIA_KEY}>
           {media.playing ? <Pause aria-hidden="true" size={14} fill="currentColor" /> : <Play aria-hidden="true" size={14} fill="currentColor" />}
-        </button>
+        </Pressable>
         <span className="shrink-0 text-[13px] leading-[18px] tabular-nums text-white/68">{clock(media.time)} / {clock(media.duration)}</span>
         <span aria-hidden="true" className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-white/18">
           <span className="block h-full bg-white" style={{ width: `${media.duration ? Math.min(100, (media.time / media.duration) * 100) : 0}%` }} />
         </span>
-        <button type="button" aria-label={t("uiCard.video.fullScreen")} onClick={() => void media.ref.current?.requestFullscreen?.().catch(() => {})} className={MEDIA_KEY}>
+        <Pressable aria-label={t("uiCard.video.fullScreen")} onClick={() => void media.ref.current?.requestFullscreen?.().catch(() => {})} className={MEDIA_KEY}>
           <Maximize2 aria-hidden="true" size={14} />
-        </button>
+        </Pressable>
       </div>
     </div>
   );
@@ -199,15 +200,9 @@ export function UiAudioPlayer({ component, style }: { component: UiComponent; st
   return (
     <div data-ui-component={component.id} style={style} className="flex h-8 min-w-0 items-center rounded-full bg-ink/[0.08] pe-3">
       <audio {...media.events} src={url} />
-      <button
-        type="button"
-        aria-label={label}
-        onClick={media.toggle}
-        disabled={media.failed}
-        className="ms-1.5 me-1 flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40"
-      >
+      <IconButton label={label} size="tight" onClick={media.toggle} disabled={media.failed} className="ms-1.5 me-1">
         {media.playing ? <Pause aria-hidden="true" size={14} fill="currentColor" /> : <Play aria-hidden="true" size={14} fill="currentColor" />}
-      </button>
+      </IconButton>
       <span aria-hidden="true" className="me-2.5 h-8 w-[0.5px] shrink-0 bg-ink/[0.06]" />
       {media.failed ? (
         <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-danger">{t("uiCard.audio.failed")}</span>

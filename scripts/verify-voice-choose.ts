@@ -512,8 +512,8 @@ try {
     if (wanted("unread")) { now = scene({ configured: ["deepgram"] }); await (await import("./testing/voice-unread-scene.ts")).shootReadsThatFail(standIn, { open, save, press, page }); }
     if (wanted("bot")) {
       now = scene({ configured: ["deepgram"] });
-      await open("bot", '[data-panel-tab="advanced"]');
-      await press('[data-panel-tab="advanced"]');
+      await open("bot", '[data-panel-tabs] [data-tab="advanced"]');
+      await press('[data-panel-tabs] [data-tab="advanced"]');
       await page.until(`Boolean(document.querySelector("[data-speed-slider]"))`, 30_000);
       await delay(600);
       await save("choose-44-bot-voice", `({ slider: ${SLIDER}, rows: [...document.querySelectorAll("[data-panel-row]")].map((el) => el.dataset.panelRow), hear: Boolean(document.querySelector("[data-voice-hear]")) })`);
@@ -523,8 +523,8 @@ try {
       await save("choose-49-bot-voice-open", SETUP);
       report.voiceListLiesOver = { closed, open: await page.evaluate(rowsBelow), panel: await measure(`box(document.querySelector("[data-voice-panel]"))`) };
       for (const voice of VOICES) voice.sampleUrl = "";
-      await open("bot", '[data-panel-tab="advanced"]');
-      await press('[data-panel-tab="advanced"]');
+      await open("bot", '[data-panel-tabs] [data-tab="advanced"]');
+      await press('[data-panel-tabs] [data-tab="advanced"]');
       await page.until(`Boolean(document.querySelector("[data-speed-slider]"))`, 30_000);
       await delay(600);
       await save("choose-44b-bot-voice-no-sample");
@@ -539,8 +539,8 @@ try {
       const CARD = `(() => { const card = document.querySelector("[data-voice-open]")?.closest("[data-settings-rows], section, div"); return { says: (document.querySelector('[role="tabpanel"]') ?? document.body).textContent.replace(/\\s+/g, " ").slice(0, 400), slider: document.querySelector('input[type="range"]')?.getAttribute("aria-valuetext") ?? (document.querySelector('input[type="range"]') ? "there" : null), loading: document.body.textContent.includes("Loading voices") }; })()`;
       const seen: Record<string, unknown> = report.spanishSlider = {};
       for (const time of ["first", "second"]) {
-        await open("bot", '[data-panel-tab="advanced"]', "server");
-        await point('[data-panel-tab="advanced"]');
+        await open("bot", '[data-panel-tabs] [data-tab="advanced"]', "server");
+        await point('[data-panel-tabs] [data-tab="advanced"]');
         await delay(250);
         seen[`${time} time, at once`] = await measure(CARD);
         await delay(5000);
@@ -866,8 +866,8 @@ try {
       await delay(600);
       said.takoAgent = { answering: await selectSays("voice-model-answering"), voice: await selectSays("voice-model-voice"), under: await callsFootnote() };
       await look("elevenlabs, Tako's agent in use", "options-03-elevenlabs-tako-agent");
-      await open("bot", '[data-panel-tab="advanced"]', "server");
-      await point('[data-panel-tab="advanced"]');
+      await open("bot", '[data-panel-tabs] [data-tab="advanced"]', "server");
+      await point('[data-panel-tabs] [data-tab="advanced"]');
       await page.until(`Boolean(document.querySelector("[data-voice-open]"))`, 30_000);
       await delay(600);
       await point("[data-voice-open]");

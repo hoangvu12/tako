@@ -90,7 +90,7 @@ describe("answer buttons on an ask", () => {
   const answer = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((button) => !button.closest("[data-inbox-row]"))!;
   const ink = (selector: string) => {
     const button = answer(selector);
-    expect(button.className.split(" ")).toContain("ui-button-primary");
+    expect(button.className.split(" ")).toContain("bg-primary");
     expect(button.className.split(" ")).not.toContain(BOT_BUTTON);
     expect(button.style.getPropertyValue("--bot-button")).toBe("");
   };
@@ -106,7 +106,7 @@ describe("answer buttons on an ask", () => {
     await mount(createElement(InboxPanel), [reporter]);
     const send = document.querySelector<HTMLElement>('[data-inbox-reading] button[type="submit"]')!;
     expect(send.className.split(" ")).not.toContain(BOT_BUTTON);
-    expect(send.className.split(" ")).toContain("bg-accent");
+    expect(send.dataset.buttonLook).toBe("primary");
   });
 });
 

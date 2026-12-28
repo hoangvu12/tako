@@ -2,7 +2,8 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import type { ElsewherePlace } from "@/lib/bots-elsewhere";
 import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
-import { GrokDialog, mdPrimaryCls, mdSecondaryCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
+import { GrokDialog } from "@/components/molecules/GrokDialog";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { deviceWord } from "@/components/organisms/computers/vps-link-parts";
 import { savedHere } from "@/lib/saved";
@@ -22,7 +23,7 @@ function markSeen(id: string): void {
   try {
     const list = seenIds(seenPlaces()).filter((entry) => entry !== id);
     savedHere().setItem(SEEN, JSON.stringify([...list, id].slice(-20)));
-  } catch { /* storage full or off */ }
+  } catch {}
   for (const watch of watchers) watch();
 }
 
@@ -58,8 +59,8 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
       onClose={onClose}
       footer={
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-          <button type="button" data-mac-empty-later="" className={mdSecondaryCls} onClick={onClose}>{t("macEmpty.notNow")}</button>
-          <button type="button" data-mac-empty-open="" data-autofocus="" className={`${mdPrimaryCls} max-w-full min-w-0`} disabled={busy} onClick={switchThere}><span className="truncate">{t("macEmpty.open", { name })}</span></button>
+          <Button data-mac-empty-later="" onClick={onClose}>{t("macEmpty.notNow")}</Button>
+          <Button look="primary" busy={busy} data-mac-empty-open="" data-autofocus="" onClick={switchThere}>{t("macEmpty.open", { name })}</Button>
         </div>
       }
     >

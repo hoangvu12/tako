@@ -10,6 +10,7 @@ import { useStore, type InstanceInfo } from "@/state/store";
 import { modelName } from "@/lib/model-label";
 import type { TraceDetail, TraceNode, TraceRootSummary, TraceTotals } from "../../../../../../packages/shared/usage-trace";
 import { appName, StepIcon, ToolIcon, TurnAvatar } from "./TraceIcon";
+import { IconButton } from "@/components/atoms/IconButton";
 import { useAppCards } from "@/components/organisms/connect-apps/useBotApps";
 
 export function LiveBadge() {
@@ -247,14 +248,9 @@ export function TraceWaterfall({ detail, now }: { detail: TraceDetail; now: numb
               >
                 <div className="flex h-9 min-w-0 items-center gap-2 pr-3" style={{ paddingLeft: 12 + row.depth * 18 }}>
                   {row.expandable ? (
-                    <button
-                      type="button"
-                      onClick={() => toggle(row.node.id)}
-                      className="flex size-5 shrink-0 items-center justify-center rounded text-ink-secondary hover:bg-raised hover:text-ink"
-                      aria-label={t(row.open ? "trace.collapse" : "trace.expand")}
-                    >
+                    <IconButton square size="tight" className="-mx-0.5" label={t(row.open ? "trace.collapse" : "trace.expand")} onClick={() => toggle(row.node.id)}>
                       {row.open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    </button>
+                    </IconButton>
                   ) : <span className="w-5 shrink-0" />}
                   <RowName row={row} models={state.instances} />
                   {rowFailed(row.node) && row.node.kind === "turn" && <X size={13} className="shrink-0 text-danger" aria-label={t("trace.failed")} />}

@@ -3,11 +3,11 @@ import { AppWindow, CircleAlert, Info, Loader2, RotateCw } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { AppNetwork } from "../../../../../../packages/shared/app";
-import { ASK_CHIP, ASK_CHIP_IDLE, ASK_QUIET_BUTTON } from "@/components/organisms/message-cards/AskCard";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 
 export const APP_SURFACE = "w-full overflow-hidden rounded-2xl bg-composer ring-1 ring-transparent";
-const ICON_BUTTON =
-  "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
 
 export function formatAppBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";
@@ -38,28 +38,24 @@ export function AppHeader({
   return (
     <div data-app-header className={cn("flex items-start gap-3", bordered ? "px-4 pb-3 pt-3.5" : "pb-2")}>
       <div className="min-w-0 flex-1">
-        <div title={title} className="truncate text-[15px] font-semibold leading-6 text-ink"><bdi dir="auto">{title}</bdi></div>
+        <div title={title} className="truncate text-lead font-semibold leading-6 text-ink"><bdi dir="auto">{title}</bdi></div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-secondary">
           <AppWindow aria-hidden="true" size={13} className="shrink-0 text-ink-tertiary" />
           <span dir="auto" className="min-w-0 truncate">{origin}</span>
         </div>
       </div>
       <div className="-me-1.5 mt-0.5 flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          aria-label={t("app.info")}
-          title={t("app.info")}
+        <IconButton
+          size="row"
+          label={t("app.info")}
           aria-expanded={infoOpen}
           aria-controls={infoId}
           onClick={onInfo}
-          className={cn(ICON_BUTTON, infoOpen && "bg-ink/[0.07] text-ink")}
         >
           <Info size={15} />
-        </button>
+        </IconButton>
         {onReload && (
-          <button type="button" aria-label={t("app.reload")} title={t("app.reload")} onClick={onReload} disabled={reloading} className={ICON_BUTTON}>
-            <RotateCw size={14} className={cn(reloading && "animate-spin motion-reduce:animate-none")} />
-          </button>
+          <IconButton size="row" label={t("app.reload")} onClick={onReload} busy={reloading}><RotateCw size={14} /></IconButton>
         )}
       </div>
     </div>
@@ -103,7 +99,7 @@ export function AppStrip({ text, action, bordered }: {
     <div role="status" data-app-strip className={cn("flex items-center gap-2 border-t border-transparent py-2.5 text-[13px] leading-[18px] text-ink-secondary", bordered ? "mx-4" : "mt-2")}>
       <CircleAlert aria-hidden="true" size={14} className="shrink-0 text-warning" />
       <span dir="auto" className="min-w-0 flex-1 break-words">{text}</span>
-      {action && <button type="button" onClick={action.onClick} className={ASK_QUIET_BUTTON}>{action.label}</button>}
+      {action && <TextButton look="accent" onClick={action.onClick}>{action.label}</TextButton>}
     </div>
   );
 }
@@ -134,10 +130,5 @@ export function AppPlaceholder({ height, loading, open, label }: {
 }
 
 export function AppOpenButton({ label, onClick }: { label: string; onClick(): void }) {
-  return (
-    <button type="button" onClick={onClick} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
-      <AppWindow aria-hidden="true" size={14} />
-      {label}
-    </button>
-  );
+  return <Button size="row" icon={<AppWindow />} onClick={onClick}>{label}</Button>;
 }

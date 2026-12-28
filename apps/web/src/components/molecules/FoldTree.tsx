@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion, type Transition } from "motion/react";
 import { ChevronDown } from "@/icons";
+import { TextButton } from "@/components/atoms/TextButton";
 import { cn } from "@/lib/cn";
 import { FOLD_PAGE, foldRows, runningIds, type FoldButtonRow, type FoldNode, type FoldRow } from "@/lib/fold-tree";
 import { t } from "@/lib/i18n";
@@ -10,7 +11,6 @@ const TRUNK = 16;
 const BEND_REACH = 12;
 const BEND_RADIUS = 6;
 const BRANCH_LINE = "pointer-events-none absolute border-ink/[0.14]";
-const FOLD_BUTTON = "-mx-1.5 flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] leading-4 text-ink-secondary outline-none hover:bg-ink/[0.06] hover:text-ink focus-visible:ring-2 focus-visible:ring-focus touch:h-9";
 
 const NO_BRANCHES: ReadonlyMap<string, boolean> = new Map();
 const NONE_SHOWN: ReadonlyMap<string, number> = new Map();
@@ -40,16 +40,18 @@ function BranchLines({ row }: { row: FoldRow<unknown> }) {
 }
 
 function FoldButtons({ row, onShow, onHide }: { row: FoldButtonRow; onShow(count: number): void; onHide(): void }) {
-  const word = (text: string, up: boolean) => <>
-    {text}
-    <ChevronDown size={10} aria-hidden="true" className={cn("shrink-0", up && "rotate-180")} />
-  </>;
+  const word = (text: string, up: boolean) => (
+    <span className="inline-flex items-center gap-1">
+      {text}
+      <ChevronDown size={10} aria-hidden="true" className={cn("shrink-0", up && "rotate-180")} />
+    </span>
+  );
   if (!row.shown) {
-    return <button type="button" data-fold-show={row.level} aria-expanded="false" onClick={() => onShow(FOLD_PAGE)} className={FOLD_BUTTON}>{word(t("fold.show", { count: row.finished }), false)}</button>;
+    return <TextButton size="small" data-fold-show={row.level} aria-expanded="false" onClick={() => onShow(FOLD_PAGE)} className="-mx-1.5">{word(t("fold.show", { count: row.finished }), false)}</TextButton>;
   }
   return <>
-    {row.nextPageSize > 0 && <button type="button" data-fold-more={row.level} onClick={() => onShow(row.shown + FOLD_PAGE)} className={FOLD_BUTTON}>{word(t("fold.more", { count: row.nextPageSize }), false)}</button>}
-    {row.canHide && <button type="button" data-fold-hide={row.level} aria-expanded="true" onClick={onHide} className={FOLD_BUTTON}>{word(t("fold.hide"), true)}</button>}
+    {row.nextPageSize > 0 && <TextButton size="small" data-fold-more={row.level} onClick={() => onShow(row.shown + FOLD_PAGE)} className="-mx-1.5">{word(t("fold.more", { count: row.nextPageSize }), false)}</TextButton>}
+    {row.canHide && <TextButton size="small" data-fold-hide={row.level} aria-expanded="true" onClick={onHide} className="-mx-1.5">{word(t("fold.hide"), true)}</TextButton>}
   </>;
 }
 

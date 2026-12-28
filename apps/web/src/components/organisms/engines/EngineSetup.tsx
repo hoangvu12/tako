@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, ExternalLink, KeyRound, Loader2, LogIn, TerminalSquare, X } from "@/icons";
+import { Check, Copy, Download, ExternalLink, KeyRound, LogIn, TerminalSquare, X } from "@/icons";
 import { type InstanceInfo, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
@@ -13,6 +13,8 @@ import { AppCopyNotice, AppCopySetup } from "./EngineAppCopy";
 import { SetupFrame, SetupHead } from "./EngineSetupFrame";
 import { installsHere, noteAppCopySwitch } from "@/state/engine-install";
 
+import { TextField } from "@/components/atoms/TextField";
+import { Button } from "@/components/atoms/Button";
 import { keyEntry, keyForInstance, type KeyId } from "@/components/organisms/keys/key-catalog";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
 import { ConnectionKey } from "@/components/organisms/keys/ConnectionKey";
@@ -22,6 +24,8 @@ import { Card, CopyRow, ItemRow, NavRow, NoteRow, rowCls } from "@/components/mo
 import { openExternalLink } from "@/lib/app-links";
 import { friendlyError } from "@/lib/plain-error";
 import { apiKeySetup, isApiKeyEngine, needsCli, needsSignIn } from "@/lib/engine-needs";
+
+const DISPLAYED_MB = 1_000_000;
 
 export function notInstalledYet(reason: string | undefined): boolean {
   return Boolean(reason && /CLI not found$|isn't installed, or isn't on this app's PATH|^Tako can't find Codex on this computer/.test(reason));
@@ -57,8 +61,8 @@ export function CommandRow({
     const result = await copyText(command);
     if (result !== "empty") settle(result);
   };
-  const copyIcon = (size: number) => status === "copied" ? <Check size={size} className="text-success" />
-    : status === "failed" ? <X size={size} className="text-danger" /> : <Copy size={size} />;
+  const copyIcon = status === "copied" ? <Check className="text-success" /> : status === "failed" ? <X className="text-danger" /> : <Copy />;
+  const terminalIcon = status === "opened" ? <Check /> : <TerminalSquare />;
 
   const openTerminal = async () => {
     const opened = await window.takoDesktop!.openInstallTerminal!(command);
@@ -74,27 +78,20 @@ export function CommandRow({
         <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-secondary" title={command}>
           {command}
         </code>
-        <button
-          type="button"
+        <Button size="row" look="quiet" icon={copyIcon}
           onClick={() => void copy()}
           aria-label={t("engineSetup.copyCommand")}
-          title={t("engineSetup.copyCommand")}
-          className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-ink-secondary hover:bg-control hover:text-ink"
         >
-          {copyIcon(12)}
           {t(status === "copied" ? "engineSetup.copied" : status === "failed" ? "common.copyFailed" : "engineSetup.copy")}
-        </button>
+        </Button>
         {canOpen && (
-          <button
-            type="button"
+          <Button size="row" look="primary" icon={terminalIcon}
             onClick={() => void openTerminal()}
             aria-label={actionLabel}
             title={actionLabel}
-            className="flex shrink-0 items-center gap-1 rounded-md bg-ink px-2 py-1 text-[11px] font-semibold text-app hover:bg-ink/85"
           >
-            {status === "opened" ? <Check size={12} /> : <TerminalSquare size={12} />}
             {status === "opened" ? t("engineSetup.opened") : t("engineSetup.terminal")}
-          </button>
+          </Button>
         )}
         <span aria-live="polite" className="sr-only">
           {status === "opened" ? t("engineSetup.openedHint") : ""}
@@ -112,42 +109,30 @@ export function CommandRow({
           {command}
         </code>
         {canOpen && (
-          <button
-            type="button"
+          <Button size="row" look="quiet" icon={copyIcon}
             onClick={() => void copy()}
             aria-label={t("engineSetup.copyCommand")}
-            title={t("engineSetup.copyCommand")}
-            className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-ink-secondary hover:bg-control hover:text-ink"
           >
-            {copyIcon(12)}
             {t(status === "copied" ? "engineSetup.copied" : status === "failed" ? "common.copyFailed" : "engineSetup.copy")}
-          </button>
+          </Button>
         )}
       </div>
 
       {canOpen ? (
         <>
-          <button
-            type="button"
-            onClick={() => void openTerminal()}
-            className="mt-2 flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85"
-          >
-            {status === "opened" ? <Check size={14} /> : <TerminalSquare size={14} />}
+          <Button look="primary" icon={terminalIcon}
+            onClick={() => void openTerminal()} className="mt-2 w-full">
             {status === "opened" ? t("engineSetup.terminalOpened") : actionLabel}
-          </button>
+          </Button>
           <p aria-live="polite" className="mt-1.5 text-center text-[11px] text-ink-tertiary">
             {status === "opened" ? t("engineSetup.pasteHint") : t("engineSetup.copyOnOpenHint")}
           </p>
         </>
       ) : (
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-control px-3 py-2 text-[13px] font-semibold text-ink hover:bg-raised-hover"
-        >
-          {copyIcon(14)}
+        <Button icon={copyIcon}
+          onClick={() => void copy()} className="mt-2 w-full">
           {t(status === "copied" ? "engineSetup.commandCopied" : status === "failed" ? "common.copyFailed" : "engineSetup.copyCommand")}
-        </button>
+        </Button>
       )}
       {noTerminalNote}
     </div>
@@ -182,15 +167,14 @@ function ServerEngineInstall({ instance, mode, rows }: { instance: InstanceInfo;
     }
   };
 
-  const label = busy ? t("engineSetup.serverInstalling")
-    : error ? t("common.tryAgain")
+  const label = error ? t("common.tryAgain")
       : t(mode === "update" ? "engineSetup.serverUpdate" : "engineSetup.serverInstall", { name: instance.displayName });
 
   if (rows) {
     return (
       <>
         <ItemRow title={rows.title} hint={rows.hint} tone="warn">
-          <button type="button" className="ui-button" disabled={busy} onClick={() => void run()}>{label}</button>
+          <Button size="row" busy={busy} busyLabel={t("engineSetup.serverInstalling")} onClick={() => void run()}>{label}</Button>
         </ItemRow>
         {done && !busy && <NoteRow>{t("engineSetup.installVerified")}</NoteRow>}
         {!busy && <AppCopyNotice instance={instance} className={rowCls} />}
@@ -201,19 +185,13 @@ function ServerEngineInstall({ instance, mode, rows }: { instance: InstanceInfo;
 
   return (
     <div className="mt-3 space-y-2">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void run()}
-        className="ui-button-primary flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:cursor-wait disabled:opacity-70"
-      >
-        {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Download size={14} aria-hidden="true" />}
+      <Button look="primary" icon={<Download />} busy={busy} busyLabel={t("engineSetup.serverInstalling")}
+        onClick={() => void run()} className="w-full">
         {label}
-      </button>
+      </Button>
       {standalone && mode === "install" && !busy && !done && (
         <p className="text-center text-[11px] text-ink-tertiary">
-          {/* Decimal megabytes, as macOS and Windows show file sizes. */}
-          {t("engineSetup.standaloneDownloadNote", { mb: Math.max(1, Math.round(standalone.downloadBytes / 1_000_000)) })}
+          {t("engineSetup.standaloneDownloadNote", { mb: Math.max(1, Math.round(standalone.downloadBytes / DISPLAYED_MB)) })}
         </p>
       )}
       {done && !busy && <p role="status" className="text-center text-[11px] text-success">{t("engineSetup.installVerified")}</p>}
@@ -351,15 +329,11 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
     if (!managed) return null;
     return (
       <div className="mt-3 min-w-0">
-        <button
-          type="button"
+        <Button look="primary" icon={<Download />} busy={busy === "install"} busyLabel={t("engineSetup.installing")}
           disabled={busy !== null}
-          onClick={() => void install()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:cursor-wait disabled:opacity-70"
-        >
-          {busy === "install" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-          {busy === "install" ? t("engineSetup.installing") : managed.label}
-        </button>
+          onClick={() => void install()} className="w-full">
+          {managed.label}
+        </Button>
         <p className="mt-1.5 text-center text-[11px] text-ink-tertiary">
           {t("engineSetup.downloadNote", { mb: Math.ceil(managed.downloadBytes / 1024 / 1024) })}
         </p>
@@ -371,41 +345,26 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
   return (
     <div className="mt-3 min-w-0 space-y-2">
       {!flow ? (
-        <button
-          type="button"
+        <Button look="primary" icon={<LogIn />} busy={busy === "signin"} busyLabel={t("engineSetup.startingGoogle")}
           disabled={busy !== null}
-          onClick={() => void signIn()}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:cursor-wait disabled:opacity-70"
-        >
-          {busy === "signin" ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
-          {busy === "signin" ? t("engineSetup.startingGoogle") : t("engineSetup.signInGoogle")}
-        </button>
+          onClick={() => void signIn()} className="w-full">
+          {t("engineSetup.signInGoogle")}
+        </Button>
       ) : (
         <div className="flex flex-wrap items-center gap-2" data-antigravity-link-actions="">
-          <button
-            type="button"
+          <Button look="primary" opensOutside
             disabled={busy !== null}
             data-antigravity-open=""
-            onClick={openInBrowser}
-            className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:opacity-50"
-          >
-            <ExternalLink size={14} aria-hidden="true" />
+            onClick={openInBrowser} className="min-w-0 flex-1">
             {t("engineSetup.openInBrowser")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button icon={copyStatus === "copied" ? <Check /> : copyStatus === "failed" ? <X /> : <Copy />}
             disabled={busy !== null}
             data-antigravity-copy-link=""
             onClick={() => void copyLink()}
-            className="flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover disabled:opacity-50"
           >
-            {copyStatus === "copied"
-              ? <Check size={14} className="text-success" aria-hidden="true" />
-              : copyStatus === "failed"
-                ? <X size={14} className="text-danger" aria-hidden="true" />
-                : <Copy size={14} aria-hidden="true" />}
             {t(copyStatus === "copied" ? "engineSetup.copied" : copyStatus === "failed" ? "common.copyFailed" : "engineSetup.copyLink")}
-          </button>
+          </Button>
         </div>
       )}
       {busy === "signin" && <p role="status" className="text-[12px] text-ink-secondary">{t("engineSetup.antigravityStarting")}</p>}
@@ -415,33 +374,29 @@ export function ManagedEngineSetup({ instance, signInOnly, autoStart = false, on
           onSubmit={(event) => { event.preventDefault(); if (callbackUrl.trim() && busy === null) void complete(); }}
         >
           <p className="leading-relaxed">{t("engineSetup.googlePasteHint")}</p>
-          <input
+          <TextField
             value={callbackUrl}
-            onChange={(event) => setCallbackUrl(event.target.value)}
+            onValueChange={setCallbackUrl}
             aria-label={t("onboarding.meet.paste", { name: "Google" })}
             placeholder={t("onboarding.meet.paste", { name: "Google" })}
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            className="mt-2 w-full rounded-md border border-transparent bg-inset px-2 py-1.5 text-[11px] text-ink outline-none focus:border-accent"
+            className="mt-2"
           />
           <div className="mt-2 flex items-center gap-2">
-            <button
+            <Button size="row" busy={busy === "complete"} busyLabel={t("engineSetup.sending")}
               type="submit"
-              disabled={!callbackUrl.trim() || busy !== null}
-              className="flex-1 rounded-md bg-control px-2 py-1.5 font-medium text-ink hover:bg-raised-hover disabled:opacity-50"
-            >
-              {busy === "complete" ? t("engineSetup.sending") : t("onboarding.meet.pasteSubmit")}
-            </button>
-            <button
-              type="button"
+              disabled={!callbackUrl.trim() || busy !== null} className="flex-1">
+              {t("onboarding.meet.pasteSubmit")}
+            </Button>
+            <Button size="row" look="quiet" busy={busy === "cancel"}
               disabled={busy !== null}
               data-antigravity-cancel=""
               onClick={() => void cancel()}
-              className="shrink-0 rounded-md px-2.5 py-1.5 text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50"
             >
               {t("common.cancel")}
-            </button>
+            </Button>
           </div>
         </form>
       )}
@@ -484,14 +439,10 @@ function ApiKeyEngineSetup({ instance, className, rows, configured = false }: { 
       {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
       {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-ms-2.5")} />}
       {!inline && !added && !configured && (
-        <button
-          type="button"
-          onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId) ?? (instance.driverKind === "openai-compat" ? "openaiCompat" : undefined)))}
-          className={rows ? "ui-button mt-3 self-start" : "mt-3 flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
-        >
-          <KeyRound size={13} aria-hidden="true" />
+        <Button size={rows ? "row" : "window"} icon={<KeyRound />}
+          onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId) ?? (instance.driverKind === "openai-compat" ? "openaiCompat" : undefined)))} className="mt-3 self-start">
           {t("engineSetup.apiKey.open")}
-        </button>
+        </Button>
       )}
     </SetupFrame>
   );
@@ -515,9 +466,7 @@ export function EngineSetup({
   className?: string;
   intent?: "cloud" | "inject";
   description?: string;
-  /** Settings' engine page: an install drawn as rows of one card */
   rows?: boolean;
-  /** Start sign-in automatically once mounted (e.g. right after adding a new account). */
   autoSignIn?: boolean;
   onAutoSignIn?: () => void;
 }) {
@@ -627,9 +576,9 @@ export function EngineSetup({
           href={install.docsUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-accent hover:underline"
+          className="mt-2.5 inline-flex items-center gap-1.5 text-small font-medium text-accent hover:underline"
         >
-          <ExternalLink size={12} /> {t("engineSetup.viewGuide")}
+          {t("engineSetup.viewGuide")}<ExternalLink size={12} aria-hidden="true" />
         </a>
       )}
     </SetupFrame>
@@ -669,9 +618,9 @@ function EngineSetupRows({ instance, title, description, command, signInOnly }: 
         <>
           <ItemRow title={title} hint={description}>
             {canOpen && (
-              <button type="button" className="ui-button" onClick={() => void window.takoDesktop!.openInstallTerminal!(command!).then((done) => setOpened(Boolean(done)))}>
+              <Button size="row" onClick={() => void window.takoDesktop!.openInstallTerminal!(command!).then((done) => setOpened(Boolean(done)))}>
                 {opened ? t("engineSetup.opened") : t("engineSetup.terminal")}
-              </button>
+              </Button>
             )}
           </ItemRow>
           {command && <CopyRow title={t("settings.s2.engine.command")} text={command} copyLabel={t("engineSetup.copyCommand")} />}

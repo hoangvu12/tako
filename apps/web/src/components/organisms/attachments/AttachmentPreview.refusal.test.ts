@@ -88,7 +88,7 @@ describe("a message image that fails", () => {
     const fetch = failWith(refused());
     await vi.waitFor(() => expect(host.textContent).toContain("This picture is outside this chat's working folder, so it can't be shown here"));
     expect(fetch).toHaveBeenCalledWith(src, { cache: "no-store" });
-    expect(host.querySelector('[role="button"]')).toBeNull();
+    expect(host.querySelector("button")).toBeNull();
     expect(host.textContent).not.toContain("Image unavailable");
   });
 

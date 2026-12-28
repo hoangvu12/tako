@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TextButton } from "@/components/atoms/TextButton";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
@@ -15,14 +16,11 @@ export function ExpandableText({ text, className }: { text: string; className?: 
     <div>
       <div className={cn("whitespace-pre-wrap break-words", long && !expanded && "line-clamp-4", className)}>{text}</div>
       {long && (
-        <button
-          type="button"
+        <TextButton look="accent"
           aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}
-          className="mt-1 text-[13px] font-medium text-accent-text hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-        >
+          onClick={() => setExpanded((open) => !open)} className="-ms-1.5 mt-1">
           {expanded ? t("question.showLess") : t("question.showFull")}
-        </button>
+        </TextButton>
       )}
     </div>
   );

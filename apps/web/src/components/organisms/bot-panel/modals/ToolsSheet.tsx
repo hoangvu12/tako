@@ -4,13 +4,15 @@ import { phoneApp } from "@/lib/store-app";
 import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { useStore, type Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../../../packages/shared/connector-scopes";
+import { TextArea } from "@/components/atoms/TextArea";
+import { Button } from "@/components/atoms/Button";
 import { ConnectorGrantPage, ConnectorGrantRows, GRANT_PAGE } from "@/components/organisms/permissions/ConnectorGrantRows";
 import { useToolSelection } from "@/components/organisms/permissions/ToolSelectionCard";
 import { useBotApps } from "@/components/organisms/connect-apps/useBotApps";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { openKeySettings } from "@/components/organisms/keys/key-focus";
-import { Card, NavRow, NoteRow, pillCls, SelectRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { FieldCard, sheetAreaCls } from "@/components/molecules/sheet-kit";
+import { Card, NavRow, NoteRow, SelectRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
+import { FieldCard } from "@/components/molecules/sheet-kit";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -178,34 +180,32 @@ function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selectio
               {grok && <span className="block">{t("botAccess.tools.grok")}</span>}
             </>}
           >
-            <textarea
+            <TextArea
               aria-label={t("botPanel.ui.botAccessToolsAllow")}
               disabled={locked || !fields.onlyListed}
               rows={4}
               spellCheck={false}
               placeholder={example}
               value={fields.allow}
-              onChange={(event) => change({ allow: event.target.value })}
-              className={sheetAreaCls}
+              onValueChange={(allow) => change({ allow })}
             />
           </FieldCard>
           <FieldCard label={t("botPanel.ui.botAccessToolsExclude")}>
-            <textarea
+            <TextArea
               aria-label={t("botPanel.ui.botAccessToolsExclude")}
               disabled={locked}
               rows={2}
               spellCheck={false}
               placeholder="mcp:mail:send"
               value={fields.deny}
-              onChange={(event) => change({ deny: event.target.value })}
-              className={sheetAreaCls}
+              onValueChange={(deny) => change({ deny })}
             />
           </FieldCard>
           <div className={cn("-mt-2.5 flex items-center justify-end gap-3", phoneApp() ? "px-4" : "px-3.5")}>
             <span role="status" className="mr-auto min-w-0 truncate text-[12px] leading-4 tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
-            <button type="button" aria-label={t("botPanel.ui.botAccessToolsSave")} disabled={locked || !draft || !parsed.ok} onClick={() => void save()} className={pillCls}>
+            <Button size="row" busy={saving} disabled={Boolean(bot.busy) || !draft || !parsed.ok} aria-label={t("botPanel.ui.botAccessToolsSave")} onClick={() => void save()}>
               {t("botPanel.sheet.save")}
-            </button>
+            </Button>
           </div>
           {(empty || unavailable || !parsed.ok) && (
             <Card>

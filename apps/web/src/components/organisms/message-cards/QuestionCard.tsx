@@ -1,5 +1,3 @@
-// A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
-// answers in the chat and in the inbox panel.
 import { useMemo, useState } from "react";
 import { Check, Mic } from "@/icons";
 import { useStore, type Message } from "@/state/store";
@@ -21,15 +19,15 @@ import {
   AskSettledLine,
   ASK_CARD_LIFT,
   ASK_CARD_RING,
-  ASK_QUIET_BUTTON,
-  ASK_CONTROL,
-  askPrimary,
   ChoiceLetter,
   choiceLetter,
   returnFocusToComposer,
   settledAnswer,
   type Asker,
 } from "./AskCard";
+import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Button } from "@/components/atoms/Button";
 import { EventRow } from "@/components/organisms/chat/EventRow";
 import { ExpandableText } from "@/components/molecules/ExpandableText";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
@@ -157,35 +155,8 @@ export function QuestionCard({
     if (questions.every((_, index) => answersOf(next[index] ?? EMPTY).length > 0)) send(next);
   };
 
-  return (
-    <AskCard
-      ariaLabel={t("question.aria.card")}
-      title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
-      meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
-      footer={!oneTap && current.options.length > 0 ? (
-        <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} className={askPrimary()}>
-          {multi && single ? t("question.done") : questions.length > 1 ? t("question.submitAll") : t("question.submit")}
-        </button>
-      ) : undefined}
-    >
-      {card.questionRequest?.origin === "output" && <p className="-mt-1 mb-2 text-[12px] text-ink-secondary">{t("question.origin.badge")}</p>}
-      {questions.length > 1 && (
-        <div role="tablist" aria-label={t("question.aria.tabs")} className="-mt-1 mb-3 flex flex-wrap items-center gap-1.5">
-          {questions.map((question, index) => (
-            <button
-              key={`${index}-${question.question}`}
-              type="button"
-              role="tab"
-              aria-selected={index === currentIndex}
-              onClick={() => setActive(index)}
-              className={cn(ASK_CONTROL, index === currentIndex ? "bg-ink/[0.08] text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}
-            >
-              {answered[index] && <Check size={13} strokeWidth={2.4} className="text-success" />}
-              {tabLabel(question, index)}
-            </button>
-          ))}
-        </div>
-      )}
+  const ask = (
+    <>
       {!title && <ExpandableText text={current.question} className="mb-3 text-[15px] leading-[22px] text-ink" />}
       {multi && <p className="-mt-1 mb-2 text-[12px] text-ink-tertiary">{t("question.multiHint")}</p>}
       {current.options.length > 0 && (
@@ -217,6 +188,34 @@ export function QuestionCard({
           />
         </div>
       )}
+    </>
+  );
+
+  return (
+    <AskCard
+      ariaLabel={t("question.aria.card")}
+      title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
+      meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
+      footer={!oneTap && current.options.length > 0 ? (
+        <Button size="card" look="primary" onClick={() => send(drafts)} busy={sending} disabled={!complete}>
+          {multi && single ? t("question.done") : questions.length > 1 ? t("question.submitAll") : t("question.submit")}
+        </Button>
+      ) : undefined}
+    >
+      {card.questionRequest?.origin === "output" && <p className="-mt-1 mb-2 text-[12px] text-ink-secondary">{t("question.origin.badge")}</p>}
+      {single ? ask : (
+        <Tabs value={String(currentIndex)} onValueChange={(index) => setActive(Number(index))}>
+          <TabList
+            label={t("question.aria.tabs")}
+            className="-mx-2 -mt-1 mb-3 flex-wrap"
+            tabs={questions.map((question, index) => ({
+              value: String(index),
+              label: <span className="flex items-center gap-1.5">{answered[index] && <Check size={13} strokeWidth={2.4} aria-hidden="true" className="shrink-0 text-success" />}{tabLabel(question, index)}</span>,
+            }))}
+          />
+          <TabPanel value={String(currentIndex)}>{ask}</TabPanel>
+        </Tabs>
+      )}
       {failed && <AskError>{failed}</AskError>}
     </AskCard>
   );
@@ -246,7 +245,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
       <AskSettledLine
         ariaLabel={t("question.aria.card")}
         action={!open ? (
-          <button type="button" onClick={() => setOpen(true)} className={ASK_QUIET_BUTTON}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</button>
+          <TextButton onClick={() => setOpen(true)}>{t(picked === undefined ? "question.decided.answer" : "question.decided.change")}</TextButton>
         ) : undefined}
       >
         {picked === undefined ? t("question.decided.deciding", { name })
@@ -303,9 +302,9 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
     <AskSettledLine
       ariaLabel={t("question.aria.card")}
       action={many && full ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className={ASK_QUIET_BUTTON}>
+        <TextButton aria-expanded={open} onClick={() => setOpen((value) => !value)}>
           {open ? t("question.hideDetails") : t("question.details")}
-        </button>
+        </TextButton>
       ) : undefined}
       detail={open && full && (
         <div dir="auto" className="ms-[22px] mt-1.5 whitespace-pre-wrap break-words rounded-xl bg-ink/[0.045] px-3 py-2 text-[13px] leading-5 text-ink-secondary">

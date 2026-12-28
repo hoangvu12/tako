@@ -418,8 +418,8 @@ describe("a key a bot asks for in chat", () => {
     await show(createElement(OnBotDevice, { of: atlas, children: createElement(SignInRequestCard, { botId: atlas.id, botName: atlas.name, threadId: atlas.threadId, message }) }));
     await press("Save a login");
     expect(text()).toContain("Also fill it on login.other.test");
-    const tick = document.querySelector<HTMLInputElement>("input[name=signInHost]")!;
-    expect(tick.checked).toBe(false);
+    const tick = document.querySelector<HTMLElement>("[role=checkbox]")!;
+    expect(tick.getAttribute("aria-checked")).toBe("false");
     if (choice === "ticked") await click(tick);
     await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
     await press("Save and continue");

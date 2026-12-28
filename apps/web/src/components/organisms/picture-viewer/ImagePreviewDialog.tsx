@@ -9,11 +9,13 @@ import { placeInMessage } from "@/lib/place-in-message";
 import { phoneBridge } from "@/lib/phone-bridge";
 import { imeComposing } from "@/lib/send-key";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
+import { IconButton, IconLink } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { clampView, fitScale, pannable, wheelGesture, zoomAbout, zoomStep, type View } from "./image-zoom";
 import { createMenuController, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import type { ViewerImage } from "@/components/organisms/attachments/MessageImages";
-import { PictureMarkActions, VIEWER_ROUND } from "./PictureMarkActions";
+import { PictureMarkActions } from "./PictureMarkActions";
 import { PictureMarkLayer } from "./PictureMarkLayer";
 import { usePictureMarks } from "./PictureMarking";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "@/components/molecules/SheetMotion";
@@ -69,7 +71,6 @@ async function copyImage(src: string): Promise<boolean> {
   }
 }
 
-const TOOLBAR_BUTTON = "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-35";
 const isInItsPopups = (target: EventTarget | null) => target instanceof Element && target.closest("[role=menu], [data-picture-edits]") !== null;
 const CONTROLS_REST_MS = 1600;
 const FAILURE_SHOWN_MS = 5_000;
@@ -481,10 +482,8 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
         {failed ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-ink-secondary" role="alert">
             <ImageOff size={28} />
-            <span className="text-[13px]">{t("attach.imageUnavailable")}</span>
-            <button type="button" onClick={retry} className="flex h-7 items-center gap-1.5 rounded-full border border-transparent bg-ink/[0.06] px-3 text-[12px] text-ink hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-              <RotateCcw size={13} /> {t("chat.retry")}
-            </button>
+            <span className="text-label">{t("attach.imageUnavailable")}</span>
+            <Button size="row" icon={<RotateCcw />} onClick={retry}>{t("chat.retry")}</Button>
           </div>
         ) : (
           <img
@@ -561,19 +560,20 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
       <div role="toolbar" aria-label={t("attach.image")} className="absolute end-[var(--caption-room,0.75rem)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[2] flex gap-2">
         {marks && <PictureMarkActions marks={marks} ready={loaded && !failed} />}
         {current.downloadUrl && (
-          <a
+          <IconLink
+            look="floating"
+            size="card"
             href={current.downloadUrl}
             download={current.downloadName ?? canonicalDownloadFilename({ fallback: current.name, source: current.downloadUrl })}
-            className={VIEWER_ROUND}
-            aria-label={t("attach.downloadAria", { name: current.name })}
+            label={t("attach.downloadAria", { name: current.name })}
             title={t("attach.download")}
           >
             <Download size={16} strokeWidth={1.75} />
-          </a>
+          </IconLink>
         )}
-        <button type="button" onClick={onClose} className={VIEWER_ROUND} aria-label={t("attach.close")} title={t("attach.close")}>
+        <IconButton look="floating" size="card" onClick={onClose} label={t("attach.close")}>
           <Icon name="close" size={16} />
-        </button>
+        </IconButton>
       </div>
       {marks && <div style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="absolute left-1/2 z-[2] w-[min(480px,calc(100%-32px))] -translate-x-1/2">{marks.warning}</div>}
       {feedback?.failed && (
@@ -593,35 +593,33 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
       >
         {strip && (
           <>
-            <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={TOOLBAR_BUTTON} aria-label={t("attach.previous")} title={t("attach.previous")}>
+            <IconButton onClick={() => go(index - 1)} disabled={index === 0} label={t("attach.previous")}>
               <ChevronLeft size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
-            </button>
+            </IconButton>
             <span className="min-w-12 shrink-0 text-center text-[13px] leading-5 tabular-nums text-ink-secondary">{inMessage.count > 1 && t("attach.position", inMessage)}</span>
-            <button type="button" onClick={() => go(index + 1)} disabled={index === items.length - 1} className={TOOLBAR_BUTTON} aria-label={t("attach.next")} title={t("attach.next")}>
+            <IconButton onClick={() => go(index + 1)} disabled={index === items.length - 1} label={t("attach.next")}>
               <ChevronRight size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
-            </button>
+            </IconButton>
             <ToolbarDivider />
           </>
         )}
-        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={cn(TOOLBAR_BUTTON, roomy)} aria-label={t("attach.zoomOut")} title={t("attach.zoomOut")}>
+        <IconButton onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={cn(roomy)} label={t("attach.zoomOut")}>
           <Minus size={16} strokeWidth={1.75} />
-        </button>
-        <button type="button" onClick={() => toggleActual()} disabled={!loaded} aria-label={t("attach.zoomToggle")} title={t("attach.zoomToggle")}
-          className="h-8 min-w-14 shrink-0 rounded-full px-1.5 text-[13px] leading-5 tabular-nums text-ink transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-35">
-          {percent}
-        </button>
-        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, 1), undefined, true)} disabled={!loaded} className={cn(TOOLBAR_BUTTON, roomy)} aria-label={t("attach.zoomIn")} title={t("attach.zoomIn")}>
+        </IconButton>
+        <Button look="quiet" size="row" onClick={() => toggleActual()} disabled={!loaded} aria-label={t("attach.zoomToggle")} title={t("attach.zoomToggle")} className="min-w-16">
+          <span className="tabular-nums">{percent}</span>
+        </Button>
+        <IconButton onClick={() => zoomTo(zoomStep(view.scale, 1), undefined, true)} disabled={!loaded} className={cn(roomy)} label={t("attach.zoomIn")}>
           <Plus size={16} strokeWidth={1.75} />
-        </button>
+        </IconButton>
         <ToolbarDivider />
-        <button type="button" onClick={() => void copy()} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.copyImage")} title={t("attach.copyImage")}>
+        <IconButton onClick={() => void copy()} disabled={!loaded} label={t("attach.copyImage")}>
           {feedback?.key === "attach.imageCopied" ? <Check size={16} strokeWidth={1.75} /> : <Copy size={16} strokeWidth={1.75} />}
-        </button>
+        </IconButton>
         {current.openUrl && (
-          <a href={current.openUrl} target="_blank" rel="noreferrer" className={TOOLBAR_BUTTON}
-            aria-label={t("attach.openOriginalAria", { name: current.name })} title={t("attach.openOriginal")}>
+          <IconLink href={current.openUrl} target="_blank" rel="noreferrer" label={t("attach.openOriginalAria", { name: current.name })} title={t("attach.openOriginal")}>
             <ExternalLink size={16} strokeWidth={1.75} />
-          </a>
+          </IconLink>
         )}
         <span role="status" className="sr-only">{feedback ? t(feedback.key) : ""}</span>
       </div>

@@ -18,6 +18,8 @@ import type { LocaleKey } from "@/locales";
 import { productName } from "@/lib/brand";
 import { AboutDialog } from "./AboutDialog";
 import { AppVersionRow, showsOtherServer, UpdateRow } from "./AppVersionRow";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { WhatsNewDialog } from "@/components/organisms/app-frame/WhatsNewDialog";
 import { AdminOnly } from "./AdminOnly";
 import { AmbientRows } from "./AmbientSettingsRows";
@@ -83,8 +85,7 @@ export function AccountRows() {
   const email = profile?.email?.trim() ?? "";
   return (
     <>
-      <button type="button" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)}
-        className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+      <Pressable look="row" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)} className="flex min-w-0 items-center gap-2.5 rounded-lg">
         <ProfileFace face={personFace(profile)} initials={profileInitials(profile)} size={28} />
         <div className="min-w-0 flex-1 text-start">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
@@ -92,7 +93,7 @@ export function AccountRows() {
         </div>
         <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
         <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-      </button>
+      </Pressable>
       <KeptChoicesOf titles={[t("settings.profile.nameLabel"), t("phone.signIn.email"), t("settings.profile.forBots"), t("settings.profile.avatar.choose")]} />
       <AnimatePresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</AnimatePresence>
     </>
@@ -181,7 +182,7 @@ function ImportRow() {
   const sub = useSubPage();
   return (
     <SettingRow icon="box" title={t("settings.import.rowTitle")} subtitle={t("settings.import.rowHint")}>
-      <button type="button" data-panel-page="import" className="ui-button" onClick={() => sub.open("import", t("settings.import.rowTitle"))}>{t("settings.w6c.import.start")}</button>
+      <Button size="row" data-panel-page="import" onClick={() => sub.open("import", t("settings.import.rowTitle"))}>{t("settings.w6c.import.start")}</Button>
     </SettingRow>
   );
 }

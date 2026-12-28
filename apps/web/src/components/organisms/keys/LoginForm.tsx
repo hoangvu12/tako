@@ -1,18 +1,23 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Loader2, LockKeyhole } from "@/icons";
+import { LockKeyhole } from "@/icons";
 
 import type { LoginBots } from "../../../../../../packages/shared/logins";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { fieldLabelCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { TextField } from "@/components/atoms/TextField";
+import { Radio, RadioGroup } from "@/components/atoms/Radio";
+import { PasswordField } from "@/components/atoms/PasswordField";
+import { Checkbox } from "@/components/atoms/Checkbox";
+import { ChoiceLabel } from "@/components/atoms/ChoiceLabel";
+import { Button } from "@/components/atoms/Button";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import type { LoginFieldsInput } from "@/state/server-data/logins";
 import { friendlyError } from "@/lib/plain-error";
 
 // Security: the browser is asked not to fill or remember these fields, what was typed is dropped once saved, and a
 // saved password is never shown.
 
-const FIELD = "w-full min-w-0 rounded-lg border border-transparent bg-inset px-3 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-accent disabled:opacity-60";
-const LABEL = "flex flex-col gap-1 text-[12px] font-medium text-ink-secondary";
+const LINE = "flex flex-col gap-1";
 
 export function LoginForm({
   site,
@@ -38,9 +43,7 @@ export function LoginForm({
   compact?: boolean;
 }) {
   const id = useId();
-  const field = compact ? textFieldCls : FIELD;
-  const label = compact ? "flex flex-col gap-1" : LABEL;
-  const caption = compact ? fieldLabelCls : undefined;
+  const size = compact ? "window" : "card";
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -67,47 +70,45 @@ export function LoginForm({
   return (
     <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col", compact ? "gap-3" : "gap-2.5")} aria-busy={pending} data-login-form>
       {site && (
-        <label className={label}>
-          <span className={caption}>{t("logins.site")}</span>
-          <input name="site" type="text" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
-            placeholder={t("logins.sitePlaceholder")} value={site.value} onChange={(event) => site.onChange(event.target.value)}
-            disabled={pending} className={field} autoFocus={autoFocus} />
+        <label className={LINE}>
+          <span className={fieldLabelCls}>{t("logins.site")}</span>
+          <TextField size={size} name="site" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
+            placeholder={t("logins.sitePlaceholder")} value={site.value} onValueChange={site.onChange}
+            disabled={pending} autoFocus={autoFocus} />
         </label>
       )}
       {username && (
-        <label className={label}>
-          <span className={caption}>{t("logins.username")}</span>
-          <input name="username" type="text" autoComplete="off" spellCheck={false} maxLength={512} value={user}
-            onChange={(event) => setUser(event.target.value)} disabled={pending} className={field} autoFocus={autoFocus && !site} />
+        <label className={LINE}>
+          <span className={fieldLabelCls}>{t("logins.username")}</span>
+          <TextField size={size} name="username" autoComplete="off" spellCheck={false} maxLength={512} value={user}
+            onValueChange={setUser} disabled={pending} autoFocus={autoFocus && !site} />
         </label>
       )}
-      <label className={label}>
-        <span className={caption}>{t(replacing ? "logins.passwordKeep" : "logins.password")}</span>
-        <input name="password" type="password" autoComplete="new-password" spellCheck={false} maxLength={512} value={password}
-          required={!replacing} placeholder="••••••••" onChange={(event) => setPassword(event.target.value)} disabled={pending} className={field}
+      <div className={LINE}>
+        <label htmlFor={`${id}-password`} className={fieldLabelCls}>{t(replacing ? "logins.passwordKeep" : "logins.password")}</label>
+        <PasswordField id={`${id}-password`} showLabel={t("automations.address.revealSecret")} size={size} name="password" autoComplete="new-password" spellCheck={false} maxLength={512} value={password}
+          required={!replacing} placeholder="••••••••" onValueChange={setPassword} disabled={pending}
           autoFocus={autoFocus && !site && !username} />
-      </label>
-      <label className={label}>
-        <span className={caption}>{t(replacing ? "logins.totpKeep" : "logins.totp")}</span>
-        <input name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={2048} value={totp}
-          onChange={(event) => setTotp(event.target.value)} disabled={pending} className={field} aria-describedby={compact ? undefined : `${id}-totp`} />
-        {!compact && <span id={`${id}-totp`} className="text-[12px] font-normal leading-snug text-ink-tertiary">{t("logins.totpHint")}</span>}
-      </label>
+      </div>
+      <div className={LINE}>
+        <label htmlFor={`${id}-code`} className={fieldLabelCls}>{t(replacing ? "logins.totpKeep" : "logins.totp")}</label>
+        <PasswordField id={`${id}-code`} showLabel={t("automations.address.revealSecret")} size={size} name="totp" autoComplete="off" spellCheck={false} maxLength={2048} value={totp}
+          onValueChange={setTotp} disabled={pending} aria-describedby={compact ? undefined : `${id}-totp`} />
+        {!compact && <span id={`${id}-totp`} className="px-2.5 text-small text-ink-tertiary">{t("logins.totpHint")}</span>}
+      </div>
       {compact ? <div className="flex flex-col gap-2.5 px-2.5 empty:hidden">{children}</div> : children}
       {!compact && (
-        <p className="flex items-start gap-1 text-[12px] leading-snug text-ink-tertiary">
+        <p className="m-0 flex items-start gap-1 px-2.5 text-small text-ink-tertiary">
           <LockKeyhole size={11} aria-hidden="true" className="mt-[3px] shrink-0" /> {t("logins.private")}
         </p>
       )}
-      {error && <p role="alert" className={cn("text-[12px] text-danger", compact && "px-2.5")}>{error}</p>}
+      {error && <p role="alert" className="m-0 px-2.5 text-small text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {remove && <div className="me-auto max-sm:order-last max-sm:basis-full">{remove}</div>}
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={pending} className={cn("ui-button", !compact && "ui-button-md")}>{t("logins.cancel")}</button>
+          <Button size={size} onClick={onCancel} disabled={pending}>{t("logins.cancel")}</Button>
         )}
-        <button type="submit" disabled={pending} className={cn("ui-button ui-button-primary inline-flex items-center gap-1.5", !compact && "ui-button-md")}>
-          {pending && <Loader2 size={13} className="animate-spin" />}{submitLabel}
-        </button>
+        <Button size={size} look="primary" busy={pending} type="submit">{submitLabel}</Button>
       </div>
     </form>
   );
@@ -119,30 +120,24 @@ export function LoginBotPicker({ value, onChange, bots, disabled = false }: {
   bots: ReadonlyArray<{ id: string; name: string }>;
   disabled?: boolean;
 }) {
-  const name = useId();
   const chosen = value === "all" ? [] : value;
   const [savedElsewhere] = useState(() => chosen.filter((id) => !bots.some((bot) => bot.id === id)));
   const unlisted = savedElsewhere.filter((id) => !bots.some((bot) => bot.id === id));
   const choices = [...bots, ...unlisted.map((id) => ({ id, name: t("settings.logins.unlistedBot") }))];
   return (
-    <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
-      <legend className="mb-1 text-[12px] font-medium text-ink-secondary">{t("settings.logins.whoCanUse")}</legend>
-      <label className="flex items-center gap-2 text-[13px] text-ink">
-        <input type="radio" name={name} checked={value === "all"} onChange={() => onChange("all")} />
-        {t("settings.logins.allBots")}
-      </label>
-      <label className="flex items-center gap-2 text-[13px] text-ink">
-        <input type="radio" name={name} checked={value !== "all"} onChange={() => onChange(chosen)} />
-        {t("settings.logins.onlyThese")}
-      </label>
+    <fieldset className="flex flex-col gap-1.5 touch:gap-0" disabled={disabled}>
+      <legend className="mb-1 text-label text-ink-secondary">{t("settings.logins.whoCanUse")}</legend>
+      <RadioGroup label={t("settings.logins.whoCanUse")} value={value === "all" ? "all" : "chosen"} onValueChange={(next) => onChange(next === "all" ? "all" : chosen)} disabled={disabled} className="flex flex-col gap-1.5 touch:gap-0">
+        <ChoiceLabel box={<Radio value="all" />}>{t("settings.logins.allBots")}</ChoiceLabel>
+        <ChoiceLabel box={<Radio value="chosen" />}>{t("settings.logins.onlyThese")}</ChoiceLabel>
+      </RadioGroup>
       {value !== "all" && (
-        <div className={cn("ms-6 flex flex-col gap-1", choices.length > 6 && "max-h-40 overflow-y-auto")}>
+        <div className={cn("ms-6 flex flex-col gap-1 touch:gap-0", choices.length > 6 && "max-h-40 overflow-y-auto")}>
           {choices.map((bot) => (
-            <label key={bot.id} className="flex items-center gap-2 text-[13px] text-ink">
-              <input type="checkbox" checked={chosen.includes(bot.id)}
-                onChange={(event) => onChange(event.target.checked ? [...chosen, bot.id] : chosen.filter((id) => id !== bot.id))} />
+            <ChoiceLabel key={bot.id} box={<Checkbox disabled={disabled} checked={chosen.includes(bot.id)}
+              onCheckedChange={(isChosen) => onChange(isChosen ? [...chosen, bot.id] : chosen.filter((id) => id !== bot.id))} />}>
               <span className="truncate">{bot.name}</span>
-            </label>
+            </ChoiceLabel>
           ))}
         </div>
       )}

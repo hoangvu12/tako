@@ -6,6 +6,10 @@ import { BADGE, BOX_FILL_ALPHA, LINE_ALPHA, LINE_WIDTH, NOTE_LIMIT, badgeCorner,
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
 import type { View } from "./image-zoom";
 import type { PictureMarks } from "./PictureMarking";
+import { Switch } from "@/components/atoms/Switch";
+import { BareTextArea } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 
 const CLICK_SLOP = 5;
 const SMALLEST_BOX = 12;
@@ -147,31 +151,27 @@ function NoteBox({ mark, marks, style, reduced }: { mark: NotedMark; marks: Pict
         !reduced && "starting:scale-[0.94]",
       )}
     >
-      <textarea
+      <BareTextArea
         ref={field}
         data-viewer-scrolls=""
         dir="auto"
         rows={1}
         maxLength={NOTE_LIMIT}
         value={mark.note}
-        onChange={(event) => marks.write(event.target.value)}
+        onValueChange={marks.write}
         placeholder={t("attach.markUp.note")}
         aria-label={t("attach.markUp.note")}
-        className="block max-h-32 w-full resize-none overflow-y-auto bg-transparent px-3 py-2 text-[14px] leading-[22.4px] outline-none [field-sizing:content] [scrollbar-width:thin] placeholder:text-ink-tertiary"
+        className="max-h-32 overflow-y-auto px-3 py-2 text-body leading-[22.4px] [scrollbar-width:thin]"
       />
       {mark.note && (
         <div className="-mt-0.5 flex items-center justify-between gap-2 pb-2 ps-3 pe-2">
-          <button type="button" role="switch" aria-checked={marks.batch} onMouseDown={(event) => event.preventDefault()} onClick={() => marks.setBatch(!marks.batch)}
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-full text-[13px] leading-[18px] text-ink-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <label onMouseDown={(event) => event.preventDefault()} className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-label text-ink-secondary">
             {t("attach.markUp.batch")}
-            <span aria-hidden="true" className={cn("relative h-4 w-[26px] rounded-full transition-[background-color] duration-[120ms] ease-[ease]", marks.batch ? "bg-accent-border" : "bg-ink/[0.12]")}>
-              <span className={cn("absolute left-0.5 top-0.5 size-3 rounded-full bg-white shadow-[0_2px_2px_rgb(20_20_20/0.07)]", !reduced && "transition-[translate] duration-[120ms] ease-[ease]", marks.batch && "translate-x-2.5")} />
-            </span>
-          </button>
-          <button type="button" onClick={marks.submitNote} aria-label={submit} title={submit}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-app transition-colors duration-[120ms] ease-out hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <Switch checked={marks.batch} onCheckedChange={marks.setBatch} />
+          </label>
+          <IconButton look="primary" size="tight" onClick={marks.submitNote} label={submit}>
             {marks.batch ? <Plus size={12} /> : <ArrowUp size={12} />}
-          </button>
+          </IconButton>
         </div>
       )}
     </div>
@@ -204,18 +204,17 @@ export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: P
         const corner = badgeCorner(mark, shown, BADGE);
         number += 1;
         return (
-          <button
+          <Pressable
             key={mark.id}
-            type="button"
             title={mark.note}
             aria-label={t("attach.markUp.edit", { number, note: mark.note })}
             disabled={marks.sending}
             onClick={() => marks.openNote(mark)}
             style={{ translate: `${origin.x + corner.x}px ${origin.y + corner.y}px`, transition: badgeMotion, backgroundColor: mark.colour }}
-            className={cn("absolute left-0 top-0 z-[2] flex size-[22px] select-none items-center justify-center rounded-[11px_11px_11px_2px] text-[12px] font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus", !reduced && "active:scale-95")}
+            className={cn("absolute left-0 top-0 z-[2] flex size-[22px] select-none items-center justify-center rounded-[11px_11px_11px_2px] text-small font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)]", !reduced && "ready:active:scale-95")}
           >
             {number}
-          </button>
+          </Pressable>
         );
       })}
       {marks.open && <NoteBox key={marks.open.id} mark={marks.open} marks={marks} style={notePlace(marks.open, shown, origin, stage)} reduced={reduced} />}

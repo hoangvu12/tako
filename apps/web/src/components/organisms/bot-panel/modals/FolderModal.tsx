@@ -4,13 +4,12 @@ import { AnimatePresence } from "motion/react";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import type { Bot } from "@/state/store";
+import { RadioGroup } from "@/components/atoms/Radio";
+import { TextField } from "@/components/atoms/TextField";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { useWorkingFolder } from "@/components/organisms/bot-panel/AccessSection";
-import { Card, CheckRow, FormDialog, FormField, NoteRow, SheetPane } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
+import { Card, ChoiceRow, FormDialog, FormField, NoteRow, SheetPane } from "@/components/molecules/ListRows";
 
-/** Where the bot keeps and edits files: its own private folder, or one the person picks (typed in a small form where
- * there is no folder picker). */
 export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   const { capabilities } = useDesktopCapabilities();
   const home = capabilities.host?.homeDir;
@@ -20,26 +19,22 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   return (
     <SheetPane data-panel-modal="folder" title={t("botPanel.page.folder")}>
       <Card data-sheet-group="folder" footnote={t("botPanel.folder.chats")}>
-        <div role="radiogroup" aria-label={t("botPanel.page.folder")} className="contents">
-          <CheckRow
-            role="radio"
+        <RadioGroup label={t("botPanel.page.folder")} value={bot.cwd ? "pick" : "private"} chooses="on-press" disabled={saving}
+          onValueChange={(choice) => { if (choice === "private") void save(null); }} className="contents">
+          <ChoiceRow
+            value="private"
             data-panel-choice="private"
             title={t("botPanel.folder.own")}
             hint={t("botPanel.folder.ownHint")}
-            checked={!bot.cwd}
-            disabled={saving}
-            onClick={() => { if (bot.cwd) void save(null); }}
           />
-          <CheckRow
-            role="radio"
+          <ChoiceRow
+            value="pick"
             data-panel-choice="pick"
             title={t("botPanel.folder.pick")}
             hint={bot.cwd ? <span data-folder-path title={bot.cwd}>{shortPath(bot.cwd, home)}</span> : t("botPanel.folder.pickHint")}
-            checked={Boolean(bot.cwd)}
-            disabled={saving}
             onClick={() => (canPick ? void pick() : setTyping(true))}
           />
-        </div>
+        </RadioGroup>
         {error && !typing && <NoteRow tone="warn">{error}</NoteRow>}
       </Card>
       <AnimatePresence>{typing && (
@@ -56,7 +51,6 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
   );
 }
 
-/** A folder typed in as a path, for a computer without a folder picker. It closes once the folder is saved. */
 export function FolderPathDialog({ title, initial, saving, error, onSave, onClose }: {
   title: string;
   initial: string;
@@ -99,15 +93,14 @@ export function FolderPathDialog({ title, initial, saving, error, onSave, onClos
       }}
     >
       <FormField label={t("botPanel.ui.botAccessFolderTitle")}>
-        <input
+        <TextField
           data-autofocus
           data-panel-form="folder-path"
           dir="auto"
           value={path}
           placeholder={t("botPanel.ui.botAccessFolderPlaceholder")}
           aria-label={title}
-          onChange={(event) => setPath(event.target.value)}
-          className={`${textFieldCls} font-mono text-[12px]`}
+          onValueChange={setPath}
         />
       </FormField>
     </FormDialog>

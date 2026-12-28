@@ -2,6 +2,9 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink,
 import type { InboxRow } from "../../../../../../packages/shared/inbox";
 import { t } from "@/lib/i18n";
 import { readInboxLine } from "@/state/inbox";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { InboxSender } from "./InboxLine";
 import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
@@ -12,7 +15,7 @@ import { askOf, closeResponse, senderLabel } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
 import { useSaidBefore } from "@/state/server-data/before-a-question";
 
-const NAV_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-35 pointer-coarse:size-9";
+const BACK_ARROW = <ChevronLeft className="rtl:rotate-180" />;
 
 function settledLabel(row: InboxRow): string {
   if (row.kind !== "ask") return t("common.done");
@@ -54,25 +57,17 @@ export function InboxReading({ row, now, position, onStep }: {
   return (
     <article data-inbox-reading={row.id} aria-label={`${senderLabel(row)} · ${headline}`} className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-1 px-2 py-1.5">
-        <button type="button" onClick={() => readInboxLine(null)} aria-label={t("inbox.action.back")} title={t("inbox.action.back")}
-          className="flex h-7 shrink-0 items-center gap-0.5 rounded-md pe-2 ps-1 text-[13px] font-medium text-ink hover:bg-raised pointer-coarse:h-9">
-          <ChevronLeft size={16} aria-hidden="true" className="rtl:rotate-180" />{t("inbox.panel.title")}
-        </button>
+        <Button look="quiet" size="row" icon={BACK_ARROW} aria-label={t("inbox.action.back")} title={t("inbox.action.back")} onClick={() => readInboxLine(null)}>{t("inbox.panel.title")}</Button>
         <span className="flex-1" />
         {position && <span data-inbox-position className="px-1 text-[12px] tabular-nums text-ink-tertiary">{t("inbox.position", { index: position.index + 1, count: position.count })}</span>}
-        <button type="button" onClick={() => onStep(-1)} disabled={!position || position.index === 0} aria-label={t("inbox.action.previous")} title={t("inbox.action.previous")} className={NAV_BUTTON}>
-          <ChevronUp size={16} aria-hidden="true" />
-        </button>
-        <button type="button" onClick={() => onStep(1)} disabled={!position || position.index >= position.count - 1} aria-label={t("inbox.action.next")} title={t("inbox.action.next")} className={NAV_BUTTON}>
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
+        <IconButton square size="row" label={t("inbox.action.previous")} disabled={!position || position.index === 0} onClick={() => onStep(-1)}><ChevronUp size={16} /></IconButton>
+        <IconButton square size="row" label={t("inbox.action.next")} disabled={!position || position.index >= position.count - 1} onClick={() => onStep(1)}><ChevronDown size={16} /></IconButton>
         <Menu label={t("inbox.action.more")} rows={menu}>
-          <MenuTrigger aria-label={t("inbox.action.more")} title={t("inbox.action.more")} className={NAV_BUTTON}><MoreHorizontal size={16} aria-hidden="true" /></MenuTrigger>
+          <MenuTrigger render={<IconButton square size="row" label={t("inbox.action.more")}><MoreHorizontal size={16} /></IconButton>} />
         </Menu>
       </header>
       <nav aria-label={t("inbox.breadcrumb")} className="flex min-w-0 items-center gap-1 border-b border-transparent px-3.5 pb-2 text-[12px] text-ink-tertiary">
-        <button type="button" data-inbox-action="open" onClick={() => openInChat(row)} title={t("inbox.action.openInChat")}
-          className="min-w-0 max-w-[45%] shrink truncate rounded hover:text-ink hover:underline">{place}</button>
+        <TextButton size="small" data-inbox-action="open" onClick={() => openInChat(row)} title={t("inbox.action.openInChat")} className="-ms-1.5 min-w-0 max-w-[45%] shrink">{place}</TextButton>
         <ChevronRight size={12} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
         <span className="min-w-0 truncate font-medium text-ink-secondary">{headline}</span>
       </nav>
@@ -83,7 +78,7 @@ export function InboxReading({ row, now, position, onStep }: {
             <div className="flex items-baseline gap-2">
               <span className="min-w-0 truncate text-[13px] font-semibold text-ink">{senderLabel(row)}</span>
               <span className="shrink-0 text-[11px] tabular-nums text-ink-tertiary">{threadUpdatedLabel(row.at, now)}</span>
-              {failed && !saidBefore && <button type="button" onClick={() => void askAgain()} aria-label={`${t("common.loadFailed")} ${t("common.tryAgain")}`} title={t("common.loadFailed")} className="ms-auto shrink-0 rounded text-[11px] text-ink-secondary hover:text-ink hover:underline">{t("common.tryAgain")}</button>}
+              {failed && !saidBefore && <TextButton size="small" onClick={() => void askAgain()} aria-label={`${t("common.loadFailed")} ${t("common.tryAgain")}`} title={t("common.loadFailed")} className="ms-auto">{t("common.tryAgain")}</TextButton>}
             </div>
             <div data-inbox-words className="mt-1 space-y-2 text-[14px] leading-6 text-ink">
               {said.map((message) => <ChatMarkdown key={message.id} text={message.text!} />)}

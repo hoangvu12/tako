@@ -5,6 +5,9 @@ import { activeLocale, t } from "@/lib/i18n";
 import { siteOf } from "../../../../../../../packages/shared/cards/card";
 import type { Hotel, HotelsCard } from "../../../../../../../packages/shared/cards/hotels";
 import { daysBetween } from "../../../../../../../packages/shared/cards/travel";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
+import { ActionRow } from "@/components/organisms/found-cards/frame/ActionRow";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { reviewsText } from "@/components/organisms/found-cards/frame/rating";
 import { Score } from "@/components/organisms/found-cards/frame/Score";
@@ -27,7 +30,6 @@ import { GAP, hasStay, HEADER, MAP, PHOTO, placeUnder, priceText, SHOWN, type Ho
 
 const ALL = "all";
 const MAP_CLEAR = { top: 83, right: 80, bottom: MAP.height - 282, left: 45 };
-const HEADER_BUTTON = "relative flex shrink-0 cursor-pointer items-center rounded-full outline-none transition-colors duration-[120ms] hover:text-ink focus-visible:text-ink touch:after:absolute";
 
 const itemOf = ({ id, name, url }: Hotel): CardItem => ({ id, name, url });
 const labelOf = ({ place }: HotelsCard): string => place ? t("cards.hotels.labelNear", { place }) : t("cards.hotels.label");
@@ -95,9 +97,9 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
   const total = t("cards.hotels.all", { total: new Intl.NumberFormat(activeLocale()).format(card.hotels.length) });
   const folded = card.hotels.length > SHOWN && !allShown;
   const formSwitch = mappable && (
-    <button type="button" aria-label={t(onMap ? "cards.hotels.showGrid" : "cards.hotels.showMap")} onClick={() => { unfold(); setOnMap(!onMap); }} className={cn(HEADER_BUTTON, "size-5 justify-center touch:after:-inset-3")}>
-      {onMap ? <LayoutGrid size={12} aria-hidden="true" /> : <MapIcon size={12} aria-hidden="true" />}
-    </button>
+    <IconButton label={t(onMap ? "cards.hotels.showGrid" : "cards.hotels.showMap")} square size="tight" onClick={() => { unfold(); setOnMap(!onMap); }}>
+      {onMap ? <LayoutGrid size={12} /> : <MapIcon size={12} />}
+    </IconButton>
   );
   return (
     <CardRoot kind="hotels">
@@ -105,10 +107,9 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
         <StayLine card={card} placeHeads={placeHeads} more={<>
           {formSwitch}
           {folded && !onMap && (
-            <button type="button" onClick={() => { if (!openItem({ id: ALL, name: labelOf(card) })) { unfold(); setAllShown(true); } }}
-              className={cn(HEADER_BUTTON, "gap-0.5 py-1 pe-1 ps-1.5 text-[12px] leading-4 touch:after:-inset-y-2 touch:after:-start-1 touch:after:end-0")}>
-              {total}<ChevronRight size={12} aria-hidden="true" />
-            </button>
+            <TextButton size="small" onClick={() => { if (!openItem({ id: ALL, name: labelOf(card) })) { unfold(); setAllShown(true); } }}>
+              {total}<ChevronRight size={12} aria-hidden="true" className="ms-0.5 inline align-[-2px] rtl:rotate-180" />
+            </TextButton>
           )}
         </>} />
       )}
@@ -128,13 +129,13 @@ export function Card({ card, openItem, sendAsPerson, botColor, layout, unfold }:
           {(folded ? card.hotels.slice(0, SHOWN) : card.hotels).map((hotel) => (
             <li key={hotel.id} className="flex min-w-0">
               <HotelTile hotel={hotel} card={card} bodyHeight={body} onOpen={() => openItem(itemOf(hotel))}>
-                {bookable && <span className="flex justify-end px-4 pb-4 pt-2.5"><BookButton label={t("cards.hotels.book")} url={hotel.url} /></span>}
+                {bookable && <ActionRow><BookButton label={t("cards.hotels.book")} url={hotel.url} /></ActionRow>}
               </HotelTile>
             </li>
           ))}
         </ul>
       )}
-      {pricesOld && <RefreshPrices message={t("cards.hotels.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-3" />}
+      {pricesOld && <RefreshPrices message={t("cards.hotels.refreshMessage")} sendAsPerson={sendAsPerson} className="mt-4 touch:mt-2" />}
     </CardRoot>
   );
 }
@@ -165,7 +166,7 @@ function HotelPage({ card, hotel, sendAsPerson, onBack }: { card: HotelsCard; ho
         {soldOut && <p className="text-[13px] leading-[18px] text-ink-secondary">{t("cards.hotels.noRooms")}</p>}
       </div>
       <div className="flex flex-col gap-2">
-        {soldOut ? <OpenPage url={url} /> : <BookButton label={t("cards.hotels.book")} url={url} className="ui-button-lg" />}
+        {soldOut ? <OpenPage url={url} /> : <BookButton label={t("cards.hotels.book")} url={url} />}
         {sendAsPerson && arePricesOld([perNight, total]) && <OldPrices message={t("cards.hotels.refreshMessage")} sendAsPerson={sendAsPerson} />}
       </div>
       <KnownFacts facts={[

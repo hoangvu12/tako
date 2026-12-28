@@ -6,7 +6,6 @@ import type { Message } from "@/state/store";
 import type { AskQuestion, QuestionRequestCardData } from "../../../../../../packages/shared/ask-question";
 import { formatQuestionAnswers } from "../../../../../../packages/shared/ask-question";
 
-// The store module touches window and localStorage at import time, so it is stubbed to render under the node
 // environment.
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -102,7 +101,8 @@ describe("QuestionCard", () => {
     const html = render(asked({ options: [], subtitle: "What wording should the new footer text use?" }));
     expect(html).not.toContain("data-ask-choice");
     expect(html).toContain('placeholder="Type your answer"');
-    expect(html).toMatch(/<button type="submit"[^>]*class="[^"]*ui-button-primary/);
+    const send = /<button[^>]*type="submit"[^>]*>/.exec(html)![0];
+    expect(send).toContain('data-button-look="primary"');
   });
 
   it("shows the model's own question and options, with their descriptions", () => {
@@ -122,7 +122,7 @@ describe("QuestionCard", () => {
     expect(markup).toContain("Model");
     expect(markup).toContain("Style");
     expect(markup).toContain("0 of 2 answered");
-    expect(markup).toMatch(/<button type="button" disabled=""[^>]*>Submit answers</);
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*><span[^>]*>Submit answers</);
   });
 
   it("is a radio group per question, and a checkbox group with a Done button when several may be picked", () => {

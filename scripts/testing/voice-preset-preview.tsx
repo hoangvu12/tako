@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
+import { Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import type { ServiceId } from "../../apps/web/src/components/organisms/voice/choose/services";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
@@ -52,4 +53,4 @@ function OpenThePreset() {
   return inPlace ? <span data-preview-ready="" hidden /> : null;
 }
 
-createRoot(document.getElementById("root")!).render(<App><OpenThePreset /></App>);
+createRoot(document.getElementById("root")!).render(<App><OpenThePreset /><Toasts /></App>);

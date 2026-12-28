@@ -38,6 +38,7 @@ let root: Root;
 let state: AppState;
 let kept: CheckInView;
 let refusal: string | null;
+let held: Promise<void> | null;
 let writes: Array<[string, unknown]>;
 let answer: ProactivePrefs;
 let connected: ConnectedAccount[];
@@ -56,6 +57,7 @@ beforeEach(() => {
   forgetAnswers();
   writes = [];
   refusal = null;
+  held = null;
   kept = view(OFF);
   connected = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
@@ -64,6 +66,7 @@ beforeEach(() => {
     if (ask === "GET /api/check-in") return new Response(JSON.stringify(kept));
     if (ask.endsWith(" /api/check-in/tell-me")) {
       writes.push([ask, JSON.parse(String(init!.body))]);
+      await held;
       if (refusal) return new Response(JSON.stringify({ error: refusal }), { status: 409 });
       kept = { ...kept, tellMe: answer };
       return new Response(JSON.stringify(answer));
@@ -148,7 +151,7 @@ describe("the check-in's page", () => {
     await openPage();
     await press("Once a day");
     expect(writes).toEqual([["PATCH /api/check-in", { looksPerDay: 1 }]]);
-    expect(named("Once a day").getAttribute("aria-pressed")).toBe("true");
+    expect(named("Once a day").getAttribute("aria-checked")).toBe("true");
   });
 
   it("says why and stays off when the change is refused", async () => {
@@ -290,6 +293,26 @@ describe("What to tell me about", () => {
     expect(part("Quiet hours")).toContain("None set");
     expect(quietHoursOn()).toBe(false);
     expect(fields()).toEqual(["Tell me about", "Never tell me about"]);
+  });
+
+  it("shows a wait on Add only while the typed line is being added, not while another one goes", async () => {
+    await openTellMe({ ...NOTHING, tell: ["Flight changes"] });
+    const waits = () => field("Tell me about").form!.querySelector("[type=submit]")!.getAttribute("aria-busy") === "true";
+    const hold = () => { let release = () => {}; held = new Promise((done) => { release = done; }); return release; };
+    const typed = await type("Tell me about", "Emails from Dana");
+    answer = NOTHING;
+    let release = hold();
+    await press("Remove Flight changes");
+    expect(writes).toEqual([["DELETE /api/check-in/tell-me", { rule: "tell", text: "Flight changes" }]]);
+    expect(waits()).toBe(false);
+    release();
+    await settle();
+    release = hold();
+    await act(async () => typed.form!.requestSubmit());
+    expect(waits()).toBe(true);
+    release();
+    await settle();
+    expect(waits()).toBe(false);
   });
 
   it("adds a typed line and empties the field, or keeps the words and says why when it can't be saved", async () => {

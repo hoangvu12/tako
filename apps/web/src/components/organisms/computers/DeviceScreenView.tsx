@@ -8,13 +8,14 @@ import { usePageVisible } from "@/lib/page-visible";
 import type { Bot } from "@/state/store";
 import { Keyboard, Play } from "@/icons";
 import { BotPointer } from "./BotPointer";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { Spinner } from "@/components/atoms/Spinner";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
-import { mdPrimaryCls, rowButtonCls } from "@/components/molecules/GrokDialog";
-import { SegmentedTabs } from "@/components/atoms/SegmentedTabs";
 import { ALT, sendInput, TAB, WINDOWS } from "./remote-input";
 import { deviceScreen, type DeviceScreenState } from "./screen-stream";
 
-const iconButtonCls = "flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink/6 text-ink outline-none hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 const ENDED = {
   "stopped-there": "deviceScreen.ended.stoppedThere",
@@ -36,7 +37,7 @@ const CLOSED = {
   "no-answer": "deviceScreen.noAnswer",
 } as const;
 
-export const PICTURE_LINE = "m-0 min-w-0 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary";
+export const PICTURE_LINE = "m-0 min-w-0 text-pretty px-1 text-label text-ink-secondary";
 
 type WatchedDevice = Pick<WireDevice, "id" | "name" | "online" | "unreachablePort">;
 
@@ -117,12 +118,12 @@ export function DeviceScreenView({ device, bots, botAtWork }: { device: WatchedD
               { key: "alt-tab", label: t("deviceScreen.altTab"), onSelect: () => sendKeys(ALT, TAB) },
               { key: "windows", label: t("deviceScreen.windowsKey"), onSelect: () => sendKeys(WINDOWS) },
             ]}>
-            <MenuTrigger aria-label={t("deviceScreen.sendKeys")} title={t("deviceScreen.sendKeys")} className={iconButtonCls}><Keyboard size={16} aria-hidden="true" /></MenuTrigger>
+            <MenuTrigger render={<IconButton look="filled" size="row" label={t("deviceScreen.sendKeys")}><Keyboard size={16} /></IconButton>} />
           </Menu>
-          <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
+          <Button size="row" onClick={() => screen.control(false)}>{t("deviceScreen.giveBack")}</Button>
         </>
       )}
-      {!botAtWork && <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>}
+      {!botAtWork && <Button size="row" onClick={screen.stop}>{t("deviceScreen.stop")}</Button>}
     </div>
   );
 
@@ -142,8 +143,8 @@ export function DeviceScreenView({ device, bots, botAtWork }: { device: WatchedD
               className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
           )}
           {pictureShows && chosen && !controlling && bots.map(({ id, color }) => <BotPointer key={id} host={picture} botId={id} color={color} surface={screenSurface(device.id, chosen.id)} surfaceWidth={chosen.width} />)}
-          {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">{refusal}</p>}
-          {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
+          {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-label text-white">{refusal}</p>}
+          {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner size="page" /></Over>}
           {!live && <AtRest name={device.name} {...atRest} ready={state.access === "ready"} onWatch={screen.watch} onImage={Boolean(still)} />}
           <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
             className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
@@ -151,29 +152,27 @@ export function DeviceScreenView({ device, bots, botAtWork }: { device: WatchedD
         {botAtWork && bar}
       </div>
       {state.displays.length > 1 && state.access === "ready" && (
-        <SegmentedTabs label={t("deviceScreen.screens")} className="self-center" value={state.display ?? ""} onChange={(display) => screen.choose(display)}
-          tabs={state.displays.map((display, index) => ({ value: display.id, label: t("deviceScreen.screenNumber", { number: index + 1 }) }))} />
+        <SegmentedControl label={t("deviceScreen.screens")} className="self-center" value={state.display} onValueChange={(display) => screen.choose(display)}
+          options={state.displays.map((display, index) => ({ value: display.id, label: t("deviceScreen.screenNumber", { number: index + 1 }) }))} />
       )}
     </section>
   );
 }
 
-const Over = ({ children, onImage }: { children: ReactNode; onImage: boolean }) => (
-  <div className={cn("absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center", onImage && "text-white")}>{children}</div>
-);
+const ON_PICTURE = "text-white [--color-primary:white] [--color-primary-ink:black] [--color-primary-hover:rgb(255_255_255/0.9)]";
 
-const Spinner = () => <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-current/20 border-t-current motion-reduce:animate-none" />;
+const Over = ({ children, onImage }: { children: ReactNode; onImage: boolean }) => (
+  <div className={cn("absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center", onImage && ON_PICTURE)}>{children}</div>
+);
 
 function AtRest({ name, closed, ended, ready, onWatch, onImage }: { name: string; closed: string | null; ended: string | null; ready: boolean; onWatch: () => void; onImage: boolean }) {
   return (
     <Over onImage={onImage}>
       <span className="max-w-full truncate text-[15px] font-medium leading-[22px]">{name}</span>
-      {closed ? <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{closed}</p> : (
+      {closed ? <p className="m-0 max-w-[36ch] text-pretty text-label">{closed}</p> : (
         <>
-          <button type="button" disabled={!ready} onClick={onWatch} className={cn(mdPrimaryCls, "gap-2", onImage && "bg-white text-black enabled:hover:bg-white/90")}>
-            <Play size={14} fill="currentColor" aria-hidden="true" />{t("deviceScreen.watch")}
-          </button>
-          {ended && <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{ended}</p>}
+          <Button look="primary" icon={<Play fill="currentColor" />} disabled={!ready} onClick={onWatch}>{t("deviceScreen.watch")}</Button>
+          {ended && <p className="m-0 max-w-[36ch] text-pretty text-label">{ended}</p>}
         </>
       )}
     </Over>

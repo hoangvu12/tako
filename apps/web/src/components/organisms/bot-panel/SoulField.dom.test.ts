@@ -19,7 +19,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 80));
 function open(soulDrift: boolean) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   const value = { state: { ...initialState, bots: [bot(soulDrift)] }, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(SoulField, { bot: bot(soulDrift), onPatch: vi.fn(), simple: { label: "Instructions", placeholder: "" } }) })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(SoulField, { bot: bot(soulDrift), onPatch: vi.fn(), label: "Instructions", placeholder: "" }) })));
 }
 function close() {
   flushSync(() => root.unmount());

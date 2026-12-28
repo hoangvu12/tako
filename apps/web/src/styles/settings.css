@@ -1,4 +1,3 @@
-
 .settings-dialog,
 [data-settings-look] {
   --settings-sheet: var(--color-app);
@@ -633,9 +632,9 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
   :root .settings-dialog .settings-pane :is([data-settings-open="app-update"], [data-settings-open="server-update"]) { --row-min: 66px; }
-  .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
+  .settings-dialog .settings-pane :is(.text-\[13px\], :where(.text-label:not([class*="touch:"]))) { font-size: 15px; line-height: 20px; }
   :root .settings-dialog .settings-pane :is(input, textarea) { font-size: 16px; line-height: 22px; }
-  .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }
+  .settings-dialog .settings-pane :is(.text-\[12px\], :where(.text-small:not([class*="touch:"]))) { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane .ui-button { font-size: 15px; line-height: 20px; }
   :root .settings-dialog .settings-pane [data-row-title] { font-size: 16px; font-weight: 500; line-height: 22px; }
   :root .settings-dialog .settings-pane :is([data-row-hint], [data-row-note]) { font-size: 14px; line-height: 20px; }

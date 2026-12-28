@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Loader2, LogIn } from "@/icons";
+import { LogIn } from "@/icons";
 import { api, ApiError, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { openExternalLink, openSignInPage } from "@/lib/app-links";
 import { type DeviceSignInStatus } from "./DeviceSignIn";
 import { friendlyError } from "@/lib/plain-error";
+import { TextField } from "@/components/atoms/TextField";
+import { Button, ButtonLink } from "@/components/atoms/Button";
 
 const SIGN_IN_HOSTS = ["claude.com", "claude.ai", "console.anthropic.com", "platform.claude.com"];
 
@@ -109,59 +111,56 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
     if (!auth?.flowId) return;
     setBusy("cancel");
     setError(null);
-    try {
-      await api(`${base}/cancel`, { method: "POST", body: JSON.stringify({ flowId: auth.flowId }) });
-    } catch { /* The flow is gone either way. */ }
+    await api(`${base}/cancel`, { method: "POST", body: JSON.stringify({ flowId: auth.flowId }) }).catch(() => undefined);
     setAuth(null);
     setBusy(null);
     onDone?.(false);
   };
 
   if (auth?.phase === "succeeded") {
-    return <p role="status" data-claude-sign-in className="mt-3 text-[12px] text-success">{t("engineSetup.claude.connected")}</p>;
+    return <p role="status" data-claude-sign-in className="mt-3 text-small text-success">{t("engineSetup.claude.connected")}</p>;
   }
 
   if (auth?.phase === "waiting" && !link) {
-    return <p role="alert" data-claude-sign-in className="mt-3 text-[12px] text-danger">{t("engineSetup.claude.invalidChallenge")}</p>;
+    return <p role="alert" data-claude-sign-in className="mt-3 text-small text-danger">{t("engineSetup.claude.invalidChallenge")}</p>;
   }
 
   if (auth?.phase === "waiting" && link) {
     return (
-      <form data-claude-sign-in className="mt-3 space-y-3 rounded-xl border border-transparent bg-app p-3" onSubmit={(event) => { event.preventDefault(); void finish(); }}>
+      <form data-claude-sign-in className="mt-3 space-y-3 rounded-xl bg-app p-3" onSubmit={(event) => { event.preventDefault(); void finish(); }}>
         <div className="space-y-1.5">
-          <p className="text-[12px] font-medium text-ink">{t(opened ? "accounts.claude.step1" : "accounts.claude.step1NotOpened")}</p>
-          <a href={link} target="_blank" rel="noopener noreferrer" data-claude-open="" onClick={(event) => {
+          <p className="text-small font-medium text-ink">{t(opened ? "accounts.claude.step1" : "accounts.claude.step1NotOpened")}</p>
+          <ButtonLink size="row" opensOutside href={link} target="_blank" rel="noopener noreferrer" data-claude-open="" onClick={(event) => {
             setOpened(true);
             if (window.takoDesktop?.openExternal) { event.preventDefault(); void openExternalLink(link); }
-          }} className="flex w-fit items-center gap-1.5 rounded-lg bg-control px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-raised-hover">
-            {t("accounts.claude.openAgain")} <ExternalLink size={12} />
-          </a>
+          }}>
+            {t("accounts.claude.openAgain")}
+          </ButtonLink>
         </div>
         <div className="space-y-1.5">
-          <label className="block text-[12px] font-medium text-ink" htmlFor={`claude-code-${instanceId}`}>{t("accounts.claude.step2")}</label>
+          <label className="block text-small font-medium text-ink" htmlFor={`claude-code-${instanceId}`}>{t("accounts.claude.step2")}</label>
           <div className="flex gap-2">
-            <input
+            <TextField
               id={`claude-code-${instanceId}`}
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              onValueChange={setCode}
               autoComplete="off"
               spellCheck={false}
               autoFocus
               placeholder={t("accounts.claude.codePlaceholder")}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-inset px-3 py-2 font-mono text-[13px] text-ink outline-none focus:border-accent-border"
+              className="flex-1"
             />
-            <button type="submit" disabled={busy !== null || code.trim().length < 8} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:opacity-50">
-              {busy === "finish" && <Loader2 size={13} className="animate-spin" />}
-              {busy === "finish" ? t("engineSetup.claude.finishing") : t("accounts.claude.finish")}
-            </button>
+            <Button look="primary" busy={busy === "finish"} busyLabel={t("engineSetup.claude.finishing")} type="submit" disabled={busy !== null || code.trim().length < 8}>
+              {t("accounts.claude.finish")}
+            </Button>
           </div>
         </div>
-        {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
+        {error && <p role="alert" className="text-small text-danger">{error}</p>}
         <div className="flex items-center justify-between gap-3">
           <p className="text-[11px] leading-relaxed text-ink-secondary">{t("accounts.claude.security")}</p>
-          <button type="button" disabled={busy !== null} onClick={() => void cancel()} className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50">
+          <Button look="quiet" busy={busy === "cancel"} disabled={busy !== null} onClick={() => void cancel()}>
             {t("common.cancel")}
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -171,22 +170,19 @@ export function ClaudeSignIn({ instanceId, autoStart = false, onDone }: {
     : auth?.phase === "failed" ? auth.message || t("engineSetup.device.failed") : null;
   return (
     <div className="mt-3 space-y-2" data-claude-sign-in>
-      {outcome && <p role="status" className="text-[12px] text-ink-secondary">{outcome}</p>}
+      {outcome && <p role="status" className="text-small text-ink-secondary">{outcome}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button look="primary" icon={<LogIn />} busy={busy === "start"} busyLabel={t("engineSetup.claude.starting")}
           disabled={busy !== null}
           onClick={() => void start()}
-          className="flex items-center justify-center gap-2 rounded-lg bg-ink px-3 py-2 text-[13px] font-semibold text-app hover:bg-ink/85 disabled:opacity-50"
         >
-          {busy === "start" ? <Loader2 size={14} className="animate-spin" /> : <LogIn size={14} />}
-          {busy === "start" ? t("engineSetup.claude.starting") : auth || error ? t("engineSetup.device.tryAgain") : t("engineSetup.claude.start")}
-        </button>
+          {auth || error ? t("engineSetup.device.tryAgain") : t("engineSetup.claude.start")}
+        </Button>
         {onDone && (auth || error) && busy === null && (
-          <button type="button" onClick={() => onDone(false)} className="rounded-lg px-2.5 py-2 text-[12px] text-ink-secondary hover:bg-control hover:text-ink">{t("common.cancel")}</button>
+          <Button look="quiet" onClick={() => onDone(false)}>{t("common.cancel")}</Button>
         )}
       </div>
-      {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
+      {error && <p role="alert" className="text-small text-danger">{error}</p>}
     </div>
   );
 }

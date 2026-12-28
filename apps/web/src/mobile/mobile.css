@@ -86,18 +86,8 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 /* the shared chat header row keeps its height as the spacer under the shell's floating nav */
 .tako-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }
 .tako-mobile [data-mobile-chat] main { padding-top: var(--m-safe-top); }
-.tako-mobile .mobile-switch { position: relative; flex-shrink: 0; width: 51px; height: 31px; border-radius: 9999px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); transition: background-color .42s ease; }
-.tako-mobile .mobile-switch[data-on] { background-color: var(--color-ink); }
-.tako-mobile .mobile-switch > span {
-  position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 9999px; background-color: var(--color-app);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .05);
-  transition: translate .34s var(--m-ease-release), scale .16s var(--m-ease-out);
-}
-.tako-mobile .mobile-switch[data-on] > span { translate: 20px 0; }
-.tako-mobile [role="switch"]:active .mobile-switch > span { scale: 1.11 .9; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tako-mobile .mobile-switch, .tako-mobile .mobile-switch > span { transition-duration: .01s; scale: 1; }
   .tako-mobile .mobile-press, .tako-mobile .mobile-press:active { scale: 1; }
   .tako-mobile[data-kb-moving] [data-mobile-chat] .glass-scroller,
   .tako-mobile[data-kb-moving] [data-mobile-chat] [data-grok-inset] { transition-duration: .01s; transition-delay: 0s; }
@@ -133,8 +123,7 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
 .tako-mobile [data-mobile-chat] [data-grok-inset] button:not([role="menuitem"]),
 .tako-mobile .side-panel [data-panel-head] button,
 .tako-mobile .side-panel > div > div > button[aria-label],
-.tako-mobile .side-panel [data-panel-share],
-.tako-mobile [data-mobile-chat] form button { min-width: 44px; min-height: 44px; }
+.tako-mobile .side-panel [data-panel-share] { min-width: 44px; min-height: 44px; }
 .tako-mobile [data-mobile-chat] :is([data-computer-pill], [data-started-pill]) { height: 44px; padding: 0 6px; }
 /* small dismiss buttons inside composer strips keep their compact size and answer 44 through the coarse-pointer rule below */
 .tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote], [data-dictation-trouble]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
@@ -151,23 +140,14 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
 }
 
 /* the safe answer to an approval is a real button on a phone, not a bare word beside the filled one */
-.tako-mobile [data-approval-deny] {
-  min-height: 44px;
-  padding-inline: 18px;
-  border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--color-ink) 7%, transparent);
+.tako-mobile [data-approval-deny]:not([data-approval-column] *) {
+  background-color: var(--color-fill);
   color: var(--color-ink);
-  font-weight: 600;
 }
 .tako-mobile fieldset:has(> [data-approval-column]) { flex: 1 0 100%; }
 .tako-mobile [data-approval-column] { flex: 1; flex-direction: column-reverse; flex-wrap: nowrap; align-items: stretch; }
 .tako-mobile [data-approval-column] > span { padding-inline-start: 0; }
-.tako-mobile [data-approval-column] button { flex: 1 0 auto; min-height: 44px; }
-.tako-mobile [data-approval-column] [data-approval-deny] {
-  background-color: transparent;
-  color: var(--color-ink-secondary);
-  font-weight: 400;
-}
+.tako-mobile [data-approval-column] button { flex: 1 0 auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .tako-mobile [data-chat-bubble][data-sending], .tako-mobile [data-chat-bubble][data-sending]::after { animation-duration: .01s; }

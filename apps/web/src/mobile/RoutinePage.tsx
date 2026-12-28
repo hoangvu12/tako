@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { Button } from "@/components/atoms/Button";
 import { useAutomationActions } from "@/components/organisms/routines/actions";
 import { BotSwitch } from "@/components/molecules/rows";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
@@ -12,7 +13,6 @@ import { useShownRoutine, type ShownRoutine } from "@/components/organisms/routi
 import { tabId } from "@/components/organisms/right-side/tab-kinds";
 import { rowCls } from "@/components/molecules/ListRows";
 import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { automationSentence } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
 import { cn } from "@/lib/cn";
@@ -86,9 +86,9 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
           <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={onClose} onOpenRun={closeSheetForChat && (() => closeSheetForChat(bot))} />
         </div>
         <div className="shrink-0 px-4 pb-3 pt-3">
-          <button type="button" data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="mobile-press flex h-12 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">
-            <SteadyLabel words={[t("automations.runNow"), t("automations.starting")]}>{t(actions.busy?.startsWith("run:") ? "automations.starting" : "automations.runNow")}</SteadyLabel>
-          </button>
+          <Button look="primary" size="page" busy={actions.busy?.startsWith("run:")} busyLabel={t("automations.starting")} data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className="w-full">
+            {t("automations.runNow")}
+          </Button>
         </div>
       </OffWhen>
     </SheetPush>

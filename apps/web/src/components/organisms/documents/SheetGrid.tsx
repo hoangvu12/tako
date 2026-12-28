@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isTableNumber } from "@/lib/table-data";
+import { Button } from "@/components/atoms/Button";
 
 export const SHEET_ROWS_SHOWN = 1000;
 
@@ -76,8 +77,8 @@ export function SheetGrid({ grid, editing, title, onChange }: {
       )}
       {editing && (
         <div className="flex gap-1.5">
-          <button type="button" data-sheet-add="row" onClick={addRow} className={ADD}>{t("documents.sheet.addRow")}</button>
-          <button type="button" data-sheet-add="column" onClick={addColumn} className={ADD}>{t("documents.sheet.addColumn")}</button>
+          <Button size="row" data-sheet-add="row" onClick={addRow}>{t("documents.sheet.addRow")}</Button>
+          <Button size="row" data-sheet-add="column" onClick={addColumn}>{t("documents.sheet.addColumn")}</Button>
         </div>
       )}
     </div>
@@ -85,4 +86,3 @@ export function SheetGrid({ grid, editing, title, onChange }: {
 }
 
 const INPUT = "block h-8 w-full min-w-[96px] bg-transparent px-2.5 text-[13px] text-inherit outline-none focus:bg-accent/[0.08] focus:shadow-[inset_0_0_0_1.5px_var(--color-focus)]";
-const ADD = "tako-press inline-flex h-7 items-center rounded-full bg-ink/[0.06] px-3 text-[13px] leading-5 text-ink hover:bg-ink/[0.1] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";

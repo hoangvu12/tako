@@ -4,6 +4,7 @@ import {
   Check, ChevronLeft, ChevronsUpDown, ClipboardList, Copy, CornerUpLeft, Crosshair, Eye, Keyboard, Loader2,
   MoreHorizontal, MousePointer2, ZoomIn,
 } from "../icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar, type BotAvatarProps } from "@/components/atoms/Avatar";
 import type { ScreenControl } from "@/components/organisms/computers/ComputerFullscreen";
 import { cn } from "@/lib/cn";
@@ -128,14 +129,12 @@ function TakeoverControlButton({ control, hint, compact = false }: {
         />
       )}
       {action ? (
-        <button
-          type="button"
+        <Pressable
           onClick={() => { haptic("tap"); action(); }}
-          disabled={control.busy}
-          aria-busy={control.busy || undefined}
+          busy={control.busy}
           data-takeover-glass="control"
           className={cn(
-            "takeover-glass relative inline-flex cursor-pointer items-center justify-center rounded-full font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/75 disabled:cursor-wait disabled:opacity-55",
+            "takeover-glass relative inline-flex items-center justify-center rounded-full font-medium text-white data-busy:opacity-55",
             compact ? "min-h-9 px-3 text-[13px] leading-[18px]" : "h-11 px-[18px] text-[15px] leading-5",
           )}
         >
@@ -145,7 +144,7 @@ function TakeoverControlButton({ control, hint, compact = false }: {
               <Loader2 size={15} className="animate-spin motion-reduce:animate-none" />
             </span>
           )}
-        </button>
+        </Pressable>
       ) : (
         <span data-takeover-glass="control" className={cn("takeover-glass inline-flex items-center rounded-full font-medium text-white/75", compact ? "min-h-9 px-3 text-[13px]" : "h-11 px-[18px] text-[15px]")}>
           {status}
@@ -603,14 +602,14 @@ export function PhoneTakeoverShell({
   );
 
   const backButton = (
-    <button type="button" onClick={() => { haptic("back"); onExit(); }} aria-label={backLabel} title={backLabel} data-computer-exit="" data-takeover-glass="back" className={circleGlass}>
+    <Pressable onClick={() => { haptic("back"); onExit(); }} aria-label={backLabel} title={backLabel} data-computer-exit="" data-takeover-glass="back" className={circleGlass}>
       <ChevronLeft size={22} strokeWidth={2} />
-    </button>
+    </Pressable>
   );
   const helpButton = (
-    <button type="button" onClick={openHelp} aria-label={helpLabel} title={helpLabel} data-takeover-help="" data-takeover-glass="help" className={circleGlass}>
+    <Pressable onClick={openHelp} aria-label={helpLabel} title={helpLabel} data-takeover-help="" data-takeover-glass="help" className={circleGlass}>
       <QuestionGlyph />
-    </button>
+    </Pressable>
   );
   const moreButton = moreItems.length > 0 && (
     <button ref={moreRef} type="button" onClick={() => void openMenu("more", moreRef.current, moreItems)} aria-label={moreLabel} title={moreLabel} data-takeover-more="" data-takeover-glass="more" className={circleGlass}>
@@ -623,9 +622,9 @@ export function PhoneTakeoverShell({
     </button>
   );
   const keyboardButton = onKeyboard && (
-    <button type="button" onClick={() => { haptic("tap"); onKeyboard(); }} aria-label={keyboardLabel} title={keyboardLabel} data-computer-keyboard="" data-takeover-glass="keyboard" className={circleGlass}>
+    <Pressable onClick={() => { haptic("tap"); onKeyboard(); }} aria-label={keyboardLabel} title={keyboardLabel} data-computer-keyboard="" data-takeover-glass="keyboard" className={circleGlass}>
       <Keyboard size={19} />
-    </button>
+    </Pressable>
   );
 
   return (

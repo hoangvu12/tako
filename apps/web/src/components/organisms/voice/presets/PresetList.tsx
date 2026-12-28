@@ -5,6 +5,7 @@ import { ChevronRight, CircleCheck, Plus, SlidersHorizontal } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
+import { Pressable } from "@/components/atoms/Pressable";
 import { rowCls, RowText } from "@/components/molecules/ListRows";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { ServiceTile } from "@/components/organisms/voice/choose/ServiceLogo";
@@ -48,7 +49,7 @@ function BuiltInRow({ preset, inUse, trouble, onOpen }: { preset: WirePreset; in
     );
   }
   return (
-    <button type="button" data-voice-preset={preset.id} data-voice-service={service} onClick={onOpen} className={cn(ROW, OPENS)}>
+    <Pressable data-voice-preset={preset.id} data-voice-service={service} onClick={onOpen} className={cn(ROW, OPENS)}>
       <ServiceTile id={service} />
       <TextThenState>
         <RowText hint={secondLineOf(preset, trouble)} title={"live" in preset.parts
@@ -57,21 +58,21 @@ function BuiltInRow({ preset, inUse, trouble, onOpen }: { preset: WirePreset; in
         {inUse && !trouble ? <InUse /> : download ? <State>{download}</State> : hasItsKey(preset) && <State done>{t("voice.key.added")}</State>}
       </TextThenState>
       <Arrow />
-    </button>
+    </Pressable>
   );
 }
 
 function OwnRow({ preset, inUse, trouble, onOpen }: { preset: WirePreset; inUse: boolean; trouble: string | null; onOpen: () => void }) {
   const download = downloadOf(preset);
   return (
-    <button type="button" data-voice-preset={preset.id} onClick={onOpen} className={cn(ROW, OPENS)}>
+    <Pressable data-voice-preset={preset.id} onClick={onOpen} className={cn(ROW, OPENS)}>
       <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary"><SlidersHorizontal size={16} aria-hidden="true" /></span>
       <TextThenState>
         <RowText title={preset.name} hint={secondLineOf(preset, trouble)} />
         {inUse ? !trouble && <InUse /> : download && <State>{download}</State>}
       </TextThenState>
       <Arrow />
-    </button>
+    </Pressable>
   );
 }
 
@@ -89,11 +90,11 @@ export function PresetList({ presets, troubleInUse, onOpen }: { presets: VoicePr
       <SettingsGroup label={t("voice.presets.yours")} block="voice-presets-own">
         <SettingsRows>
           {presets.own.map((preset) => <OwnRow key={preset.id} preset={preset} inUse={presets.inUse === preset.id} trouble={troubleOf(preset)} onOpen={() => onOpen(preset.id)} />)}
-          <button type="button" data-voice-new-preset="" onClick={() => { onOpen(NEW_PRESET); startNewPreset(presets); }} className={cn(ROW, OPENS)}>
+          <Pressable data-voice-new-preset="" onClick={() => { onOpen(NEW_PRESET); startNewPreset(presets); }} className={cn(ROW, OPENS)}>
             <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg border border-dashed border-ink/25 text-ink-secondary"><Plus size={16} aria-hidden="true" /></span>
             <RowText title={t("voice.presets.new")} hint={t("voice.presets.newHint")} />
             <Arrow />
-          </button>
+          </Pressable>
         </SettingsRows>
       </SettingsGroup>
     </>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { Pressable } from "@/components/atoms/Pressable";
 import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { ModelOrAutomatic, useModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
@@ -22,13 +23,13 @@ type Picking = "mode" | { computer: string };
 
 function Choice({ label, hint, picked, onPick }: { label: string; hint?: string; picked: boolean; onPick: () => void }) {
   return (
-    <button type="button" aria-pressed={picked} onClick={() => { haptic("pick"); onPick(); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left text-ink">
+    <Pressable aria-pressed={picked} onClick={() => { haptic("pick"); onPick(); }} className="mobile-row flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-left text-ink">
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-medium leading-[22px]">{label}</span>
         {hint && <span className="block text-[14px] leading-5 text-ink-secondary">{hint}</span>}
       </span>
       {picked && <Check aria-hidden size={20} className="shrink-0" />}
-    </button>
+    </Pressable>
   );
 }
 

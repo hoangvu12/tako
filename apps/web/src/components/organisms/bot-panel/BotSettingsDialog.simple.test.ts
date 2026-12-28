@@ -93,7 +93,7 @@ const { PageBody, RoutinesPage, MemoryPage, FolderPage } = await import("./pages
 const { PAGES, sectionTarget } = await import("./page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("@/components/organisms/bot-panel/modals/panel-modal");
 const { openBotSettings } = await import("./panel-link");
-const { SegmentedTabs } = await import("@/components/atoms/SegmentedTabs");
+const { Tabs } = await import("@/components/atoms/Tabs");
 const { BotRoutines } = await import("@/components/organisms/routines/BotRoutines");
 const { LocalBrowserSection } = await import("@/components/organisms/computers/LocalBrowser");
 
@@ -167,7 +167,7 @@ const has = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) =
 const panelWrappers = new Map<unknown, unknown>([[DetailsTab, PanelDetailsTab], [AdvancedTab, PanelAdvancedTab], [ComputerTab, PanelComputerTab], [AvatarEditorCard, PanelAvatarEditor]]);
 const ofType = (rendered: { nodes: Node[] }, type: unknown) => rendered.nodes.find((node) => node.type === type || node.type === panelWrappers.get(type));
 const click = (node: Node, detail = 1) => (node.props.onClick as (event: { detail: number }) => void)({ detail });
-const change = (node: Node, value: string) => (node.props.onChange as (event: unknown) => void)({ target: { value } });
+const change = (node: Node, value: string) => (node.props.onValueChange as (value: string) => void)(value);
 const submit = (node: Node) => (node.props.onSubmit as (event: unknown) => void)({ preventDefault: () => {} });
 const key = (node: Node, name: string) => {
   const event = { key: name, defaultPrevented: false, target: null, preventDefault: vi.fn(), stopPropagation: vi.fn() };
@@ -175,10 +175,10 @@ const key = (node: Node, name: string) => {
   return event;
 };
 const shown = (rendered: Rendered) => ({
-  tab: rendered.nodes.find((node) => node.type === SegmentedTabs)?.props.value as string | undefined,
+  tab: rendered.nodes.find((node) => node.type === Tabs)?.props.value as string | undefined,
   page: rendered.nodes.find((node) => node.type === PanelPageBody)?.props.page,
 });
-const selectTab = (rendered: Rendered, tab: string) => (ofType(rendered, SegmentedTabs)!.props.onChange as (tab: string) => void)(tab);
+const selectTab = (rendered: Rendered, tab: string) => (ofType(rendered, Tabs)!.props.onValueChange as (tab: string) => void)(tab);
 const openSettings = (bot: Bot) => {
   selectTab(panel(bot), "details");
   (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("settings");
@@ -227,8 +227,8 @@ describe("the bot panel in Simple mode", () => {
     const hero = ofType(rendered, PanelHero)!;
     expect(hero.props.bot).toBe(bot);
     expect(hero.props.patch).toBe(patch);
-    const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((match) => [match[1], match[2]]);
-    expect(tabs).toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
+    const tabs = [...rendered.html.matchAll(/role="tab"[^>]*>(?:<[^>]+>)*([^<]+)/g)].map((match) => match[1]);
+    expect(tabs).toEqual(["Details", "Designs", "Advanced"]);
     expect(shown(rendered)).toEqual({ tab: "details", page: undefined });
     expect(ofType(rendered, DetailsTab)!.props.bot).toBe(bot);
     expect(rendered.html).toContain('id="bot-settings-title"');
@@ -409,7 +409,7 @@ describe("the hero", () => {
 });
 
 describe("the avatar editor", () => {
-  const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
+  const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, onPatch: patch, onClose }));
   const pickLook = (rendered: Rendered, look: TakoLookId) => (ofType(rendered, LookGrid)!.props.onPick as (id: TakoLookId) => void)(look);
 
   it("shows every look under its heading and the colours by name", () => {
@@ -737,7 +737,7 @@ describe("the drill-in pages", () => {
     const typed = body("folder");
     expect(find(typed, "data-panel-choice", "pick").props.checked).toBe(true);
     const form = find(typed, "data-panel-form", "folder-path");
-    change(nodes(form.props.children).find((node) => node.type === "input")!, "/tmp/work");
+    change(nodes(form.props.children).find((node) => typeof node.props.onValueChange === "function")!, "/tmp/work");
     submit(find(body("folder"), "data-panel-form", "folder-path"));
     expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/tmp/work" }) });
   });

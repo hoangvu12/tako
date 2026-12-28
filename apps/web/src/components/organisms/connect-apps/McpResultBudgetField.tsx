@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { fieldLabelCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { TextField } from "@/components/atoms/TextField";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import type { LocaleKey } from "@/locales";
 
 export interface McpMessage {
@@ -18,7 +19,6 @@ export interface McpResultBudgetDraft {
 
 export const MAX_MCP_RESULT_BUDGET = 2_000_000;
 
-/** Digit grouping is accepted only as whole groups of three, so a decimal (12.5, 1,5) is refused, not read ten times larger. */
 export function parseMcpResultBudget(value: string): { ok: true; value: number | undefined } | { ok: false; error: McpMessage } {
   const trimmed = value.trim();
   const grouped = /^\d{1,3}([\s,._  '])\d{3}(?:\1\d{3})*$/.test(trimmed);
@@ -47,14 +47,8 @@ export function McpResultBudgetField({ value, onChange }: { value: string; onCha
   return (
     <label className="block">
       <span className={cn(fieldLabelCls, "block")}>{t("mcp.field.resultBudget")}</span>
-      <input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        inputMode="numeric"
-        placeholder="8000"
-        className={cn(textFieldCls, "mt-1")}
-      />
-      <span className="mt-1 block px-2.5 text-[12px] leading-4 text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
+      <TextField value={value} onValueChange={onChange} inputMode="numeric" placeholder="8000" className="mt-1" />
+      <span className="mt-1 block px-2.5 text-small text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
     </label>
   );
 }

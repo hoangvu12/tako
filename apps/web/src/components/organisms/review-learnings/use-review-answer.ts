@@ -4,14 +4,16 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useMemorySaves } from "@/state/server-data/bot-memory";
 
-export function useReviewAnswer(botId: string): { busy: boolean; error: string | null; approve: (id: string) => void; reject: (id: string) => void } {
+interface Answering { id: string; as: "approve" | "reject" }
+
+export function useReviewAnswer(botId: string): { answering: Answering | null; error: string | null; approve: (id: string) => void; reject: (id: string) => void } {
   const saves = useMemorySaves(botId);
-  const [busy, setBusy] = useState(false);
+  const [answering, setAnswering] = useState<Answering | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const answer = (sent: Promise<unknown>) => {
-    setBusy(true);
+  const answer = (which: Answering, sent: Promise<unknown>) => {
+    setAnswering(which);
     setError(null);
-    sent.catch((cause: unknown) => setError(friendlyError(cause, t("botPanel.memory.changeFailed")))).finally(() => setBusy(false));
+    sent.catch((cause: unknown) => setError(friendlyError(cause, t("botPanel.memory.changeFailed")))).finally(() => setAnswering(null));
   };
-  return { busy, error, approve: (id) => answer(saves.keep(id)), reject: (id) => answer(saves.forget(id)) };
+  return { answering, error, approve: (id) => answer({ id, as: "approve" }, saves.keep(id)), reject: (id) => answer({ id, as: "reject" }, saves.forget(id)) };
 }

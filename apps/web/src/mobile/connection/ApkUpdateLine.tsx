@@ -7,6 +7,8 @@ import { X } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform } from "../platform";
 import { savedHere } from "@/lib/saved";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Button } from "@/components/atoms/Button";
 
 export const UPDATE_CARD = "mx-3 mb-3 flex min-h-12 items-center gap-2 rounded-[20px] bg-ink/[0.05] py-1.5 pe-1.5 ps-4";
 
@@ -32,12 +34,12 @@ export function ApkUpdateLine({ hidden }: { hidden: boolean }) {
   return (
     <div role="status" data-apk-update="" className={UPDATE_CARD}>
       <p className="min-w-0 flex-1 text-[15px] text-ink">{t("mobile.updates.apkLine", { app: productName(), version: newer.version })}</p>
-      <button type="button" className="mobile-press min-h-9 shrink-0 rounded-full bg-ink px-3.5 text-[15px] font-semibold text-app" onClick={() => { haptic("tap"); close(); void platform.openExternal(newer.url); }}>
+      <Button size="row" look="primary" onClick={() => { haptic("tap"); close(); void platform.openExternal(newer.url); }}>
         {t("mobile.updates.download")}
-      </button>
-      <button type="button" aria-label={t("mobile.updates.notNow")} className="mobile-press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary" onClick={() => { haptic("tap"); close(); }}>
+      </Button>
+      <IconButton label={t("mobile.updates.notNow")} onClick={() => { haptic("tap"); close(); }}>
         <X aria-hidden size={18} />
-      </button>
+      </IconButton>
     </div>
   );
 }

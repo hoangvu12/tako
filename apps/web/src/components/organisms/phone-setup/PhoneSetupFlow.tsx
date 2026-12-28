@@ -9,7 +9,9 @@ import {
   useState,
 } from "react";
 import { t } from "@/lib/i18n";
-import { AlertTriangle, Check, Loader2 } from "@/icons";
+import { AlertTriangle, Check } from "@/icons";
+import { Button } from "@/components/atoms/Button";
+import { Spinner } from "@/components/atoms/Spinner";
 import { PairingQr } from "./PairingQr";
 import { phonePairingLink } from "../../../../../../packages/shared/pairing-link";
 import {
@@ -370,7 +372,6 @@ export function usePhoneSetupController(): PhoneSetupController {
     void openPairing(route, generation);
   }, [flow.active, flow.pairedDeviceName, openPairing, state?.devices]);
 
-  // One OS check per pairing flow: it starts the flow, and Cancel or Done ends it, so the next flow asks again.
   const presence = useRef<"none" | "asking" | "granted">("none");
   const latestPairNow = useRef(pairNow);
   useLayoutEffect(() => {
@@ -545,10 +546,10 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
     return (
       <>
         <FlowRow
-          title={<span className="inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin text-ink-secondary" />
+          title={<span className="inline-flex items-center gap-2"><Spinner size="text" />
             {c.tailscaleFallback ? t("phone.verifying.tailscale") : t("phone.verifying.local")}</span>}
         >
-          <button type="button" onClick={c.cancel} className="ui-button">{t("common.cancel")}</button>
+          <Button size="row" onClick={c.cancel}>{t("common.cancel")}</Button>
         </FlowRow>
         {c.error && <ErrorLine>{c.error}</ErrorLine>}
       </>
@@ -558,7 +559,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
   if (c.phase === "success") {
     return (
       <FlowRow title={<span className="inline-flex items-center gap-2"><Check size={14} className="text-success" />{t("phone.success.title")}</span>}>
-        <button type="button" onClick={c.finish} className="ui-button">{t("phone.success.done")}</button>
+        <Button size="row" onClick={c.finish}>{t("phone.success.done")}</Button>
       </FlowRow>
     );
   }
@@ -569,24 +570,24 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
         title={c.pairingExpired ? t("phone.code.expired") : t("settings.w6.phone.scan")}
         detail={!c.pairingExpired && manualCodeMode === "details" && c.state?.pairing ? t("phone.code.expiresIn", { seconds: c.secondsLeft }) : undefined}
       >
-        {c.pairingExpired && <button type="button" onClick={c.refreshCode} className="ui-button">{t("settings.w6.phone.newCode")}</button>}
-        <button type="button" onClick={c.cancel} className="ui-button">{t("common.cancel")}</button>
+        {c.pairingExpired && <Button size="row" onClick={c.refreshCode}>{t("settings.w6.phone.newCode")}</Button>}
+        <Button size="row" onClick={c.cancel}>{t("common.cancel")}</Button>
       </FlowRow>
       {!c.pairingExpired && c.pairingLink && (
         <div className="flex justify-center px-3.5 pb-3">
-          <div className="rounded-[10px] bg-white p-4 outline outline-[0.5px] -outline-offset-[0.5px] outline-transparent" aria-label={t("phone.code.qrAria")}>
+          <div className="rounded-field bg-white p-4 outline outline-[0.5px] -outline-offset-[0.5px] outline-transparent" aria-label={t("phone.code.qrAria")}>
             <PairingQr value={c.pairingLink} size={220} level="L" bgColor="#ffffff" fgColor="#000000" shapeRendering="crispEdges" />
           </div>
         </div>
       )}
       {!c.pairingExpired && c.localFallback && c.state?.publicNetwork && (
-        <p role="note" className="flex gap-2 px-3.5 pb-2.5 text-[13px] leading-[18px] text-ink-secondary">
+        <p role="note" className="flex gap-2 px-3.5 pb-2.5 text-label text-ink-secondary">
           <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" />{t("phone.code.publicNetwork", { network: c.state.publicNetwork })}
         </p>
       )}
       {!c.pairingExpired && c.state?.pairing && (
         <FlowRow title={t("phone.code.manual")}>
-          <span className="font-mono text-[15px] tracking-[0.2em] text-ink">{c.state.pairing.code}</span>
+          <span className="font-mono text-lead tracking-[0.2em] text-ink">{c.state.pairing.code}</span>
         </FlowRow>
       )}
       {!c.pairingExpired && c.state?.pairing && c.address && (

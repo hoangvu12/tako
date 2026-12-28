@@ -3,6 +3,7 @@ import { useContext, useState } from "react";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
+import { Button } from "@/components/atoms/Button";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "@/components/organisms/routines/BotRoutines";
@@ -29,7 +30,6 @@ import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { ChatAppsModal } from "@/components/organisms/connect-apps/ChatAppsModal";
 import { PhoneSettingsPage } from "./PhoneSettingsPage";
-import { buttonCls } from "@/components/molecules/rows";
 import { useChatApps } from "@/state/server-data/chat-apps";
 import { stateLine } from "./chat-app-state";
 
@@ -136,10 +136,12 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
           <div key={platform} data-panel-row={platform} className={cn(rowCls, "gap-2.5")}>
             <ServiceTile size={28} card={{ label: name, image: logo?.src, padded: logo?.padded }} />
             <RowText title={name} hint={<span className={cn((unread || app?.state === "error") && "text-danger")}>{(app && stateLine(app)) || (unread && t("chatApps.loadFailed")) || "\u00a0"}</span>} />
-            <button type="button" data-panel-action={platform} aria-label={`${action}: ${name}`} disabled={!app && !unread} className={cn(buttonCls, "min-w-20 px-3 disabled:invisible")}
-              onClick={() => (unread ? void askAgain() : open(platform))}>
+            <span className={cn("inline-flex", !app && !unread && "invisible")}>
+            <Button size="row" data-panel-action={platform} aria-label={`${action}: ${name}`}
+              onClick={() => (unread ? void askAgain() : open(platform))} disabled={!app && !unread} className="min-w-20">
               <SteadyLabel words={actions}>{action}</SteadyLabel>
-            </button>
+            </Button>
+            </span>
           </div>
         );
       })}

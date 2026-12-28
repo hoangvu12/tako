@@ -58,6 +58,8 @@ function click(message: Message, label: string) {
 }
 afterEach(() => { root?.unmount(); root = null; document.body.innerHTML = ""; });
 
+const buttonsIn = (html: string) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("button")].map((button) => button.textContent);
+
 beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
@@ -75,7 +77,7 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(html).toMatch(/First run (today|tomorrow|[A-Z][a-z]+day) \d/);
     expect(html).not.toContain("Next: ");
     expect(html).not.toMatch(/hasn(&#x27;|')t run yet/);
-    for (const label of ["Pause", "Edit", "Undo"]) expect(html).toContain(`${label}</button>`);
+    expect(buttonsIn(html)).toEqual(expect.arrayContaining(["Pause", "Edit", "Undo"]));
     expect(html).not.toMatch(/Confirm/);
   });
 
@@ -102,7 +104,7 @@ describe("the chat card a bot-made automation leaves", () => {
     fixture.state.routines = [{ ...routine, enabled: false }];
     const html = render(scheduleCard);
     expect(html).toContain(">Paused<");
-    expect(html).toContain("Resume</button>");
+    expect(buttonsIn(html)).toContain("Resume");
   });
 
   it("says why when turning it back on is refused", async () => {
@@ -117,7 +119,7 @@ describe("the chat card a bot-made automation leaves", () => {
     fixture.state.routineRuns = [{ id: "run-4", routineId: "routine-1", botId: "bot-1", status: "completed", scheduledFor: now - 60_000, startedAt: now - 60_000, createdAt: now - 60_000, output: "Sent." }];
     const html = render(scheduleCard);
     expect(html).toMatch(/>Done · Last ran today [^<]* ✓ Sent\.</);
-    expect(html).not.toMatch(/(Pause|Resume)<\/button>/);
+    expect(buttonsIn(html)).not.toEqual(expect.arrayContaining([expect.stringMatching(/Pause|Resume/)]));
   });
 
   it("undoes through the conversation's undo route with the card's request id", () => {
@@ -136,7 +138,7 @@ describe("the chat card a bot-made automation leaves", () => {
     const html = render(webhookCard);
     expect(html).toContain("Set up: When another app sends something, Scout drafts a follow-up for the lead");
     expect(html).toContain(">Hasn&#x27;t run yet<");
-    expect(html).toContain("Copy address</button>");
+    expect(buttonsIn(html)).toContain("Copy address");
     expect(html).not.toMatch(/whsec_|wh_abc|webhook/i);
   });
 
@@ -152,7 +154,7 @@ describe("the chat card a bot-made automation leaves", () => {
     fixture.state.routines = [];
     const gone = render(scheduleCard);
     expect(gone).toContain("This automation no longer exists");
-    expect(gone).not.toContain("Pause</button>");
+    expect(buttonsIn(gone)).not.toContain("Pause");
   });
 
   it("opens what another app starts from Edit too", () => {

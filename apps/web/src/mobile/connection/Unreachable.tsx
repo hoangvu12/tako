@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, RotateCw } from "../../icons";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
+import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import { t } from "@/lib/i18n";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
-import { HEADLINE, LINE, PRIMARY, QUIET, Screen, TONAL } from "../onboarding/parts";
+import { HEADLINE, LINE, Screen } from "../onboarding/parts";
 import { TakoPicture } from "@/components/molecules/TakoPicture";
 import { LoadingMascot } from "../Illustration";
 import { usePlatform } from "../platform";
 
-/** seconds before each automatic retry; the last one repeats */
 export const RETRY_SECONDS = [5, 10, 20, 40, 60];
 
-/** A saved computer that did not answer at launch: the link is kept, so this is never the pairing screen. It retries
- * on its own, on demand, when the phone comes back online or to the front, and lets the person open another saved one. */
 export function Unreachable({ record, others, attempts, trying, refused = false, onRetry, onSwitch, onRemove, onLinkAgain, onAddPlace }: {
   record: MobileConnectionRecord;
   others: MobileConnectionRecord[];
@@ -21,7 +19,6 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
   onRetry(): void;
   onSwitch(id: string): void;
   onRemove?(): void;
-  /** it answered but did not take this phone's link: it keeps being tried, and the person may link again or remove it */
   refused?: boolean;
   onLinkAgain?(): void;
   onAddPlace?(): void;
@@ -50,11 +47,11 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
   return (
     <main className="tako-mobile relative flex size-full flex-col overflow-hidden bg-app text-ink" aria-busy={trying}>
       <Screen art={<TakoPicture look="laptop" state="sad" size={96} />} actions={<>
-        <button type="button" disabled={trying} className={PRIMARY} onClick={onRetry}>{trying ? <WorkingDots /> : <><RotateCw size={18} />{t("mobile.onboarding.retry")}</>}</button>
+        <Button look="primary" size="page" icon={<RotateCw />} busy={trying} onClick={onRetry} className="w-full">{t("mobile.onboarding.retry")}</Button>
         {refused
-          ? onLinkAgain && <button type="button" data-testid="mobile-refused-link" className={QUIET} onClick={onLinkAgain}>{t("mobile.refused.linkAgain")}</button>
-          : onAddPlace && <button type="button" data-testid="mobile-unreachable-add" className={TONAL} onClick={onAddPlace}>{t("mobile.unreachable.otherPlace")}</button>}
-        {onRemove && <button type="button" data-testid={refused ? "mobile-refused-remove" : "mobile-unreachable-remove"} className={QUIET} onClick={onRemove}>{t("mobile.gone.remove")}</button>}
+          ? onLinkAgain && <Button look="quiet" data-testid="mobile-refused-link" onClick={onLinkAgain} className="w-full">{t("mobile.refused.linkAgain")}</Button>
+          : onAddPlace && <Button size="page" data-testid="mobile-unreachable-add" onClick={onAddPlace} className="w-full">{t("mobile.unreachable.otherPlace")}</Button>}
+        {onRemove && <Button look="quiet" data-testid={refused ? "mobile-refused-remove" : "mobile-unreachable-remove"} onClick={onRemove} className="w-full">{t("mobile.gone.remove")}</Button>}
       </>}>
         <h1 className={HEADLINE}>{t("mobile.unreachable.title", { name: record.label })}</h1>
         <p className={LINE}>{t(refused ? "mobile.refused.body" : "mobile.unreachable.body")}</p>
@@ -66,10 +63,10 @@ export function Unreachable({ record, others, attempts, trying, refused = false,
             <p className="px-1 pb-2 text-[15px] font-semibold text-ink-secondary">{t("mobile.unreachable.others")}</p>
             <div className="overflow-hidden rounded-[18px] bg-ink/[0.05]">
               {others.map((other) => (
-                <button key={other.id} type="button" onClick={() => onSwitch(other.id)} className="mobile-row flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-semibold text-ink">
+                <Pressable key={other.id} onClick={() => onSwitch(other.id)} className="mobile-row flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-[17px] font-semibold text-ink">
                   <span className="min-w-0 flex-1 truncate">{other.label}</span>
                   <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />
-                </button>
+                </Pressable>
               ))}
             </div>
           </div>

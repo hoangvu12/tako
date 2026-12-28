@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, LoaderCircle, X } from "@/icons";
+import { Check, Copy, X } from "@/icons";
 import { openSignInPage } from "@/lib/app-links";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
@@ -8,11 +8,14 @@ import { useOtherDevice } from "@/lib/other-device";
 import { trail } from "@/lib/trail";
 import { useSignInRequests } from "@/state/server-data/ai-apps";
 import { useStore } from "@/state/store";
+import { TextField } from "@/components/atoms/TextField";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Progress } from "@/components/atoms/Progress";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { StageSwap } from "@/components/molecules/ConnectMotion";
 import { ConnectFlow, measured, type ConnectInstance, type ConnectState, type ConnectTarget, type InstallProgress } from "@/components/organisms/onboarding/connect-flow";
-
-const QUIET = "min-h-8 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-const SECONDARY = "inline-flex min-h-8 items-center gap-1.5 rounded-full bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink transition-colors hover:bg-ink/[0.1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
 export function siteName(driverKind: string): string {
   switch (driverKind) {
@@ -85,10 +88,9 @@ export function PasteSlot({ name, onSubmit, problem = null, guide = "" }: { name
   return (
     <form data-sign-in="paste" className="flex w-[288px] max-w-full flex-col items-center gap-2" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>
       {guide && <p id={guideId} data-connect-guide="" className="m-0 mb-1 w-[360px] max-w-[90vw] text-center text-[14px] leading-5 text-ink">{guide}</p>}
-      <input autoFocus value={code} onChange={(event) => setCode(event.target.value)} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} aria-invalid={problem ? true : undefined}
-        className="h-9 w-full rounded-[18px] border-0 bg-ink/[0.06] px-4 text-[14px] leading-5 text-ink outline-none placeholder:text-ink-tertiary focus-visible:bg-ink/[0.08]" spellCheck={false} autoCorrect="off" autoCapitalize="off" />
+      <TextField size="card" autoFocus value={code} onValueChange={setCode} aria-label={label} aria-describedby={guide ? guideId : undefined} placeholder={label} wrong={Boolean(problem)} spellCheck={false} autoCorrect="off" autoCapitalize="off" />
       {problem && <p role="alert" data-paste-problem="" className="m-0 max-w-[400px] text-center text-[13px] leading-[18px] text-danger">{problem}</p>}
-      <button type="submit" disabled={!code.trim()} className={SECONDARY}>{t("onboarding.meet.pasteSubmit")}</button>
+      <Button type="submit" disabled={!code.trim()}>{t("onboarding.meet.pasteSubmit")}</Button>
     </form>
   );
 }
@@ -97,7 +99,7 @@ function Busy({ label, hint, seconds }: { label: string; hint?: string | null; s
   return (
     <div role="status" aria-live="polite" className="flex flex-col items-center gap-1 text-center">
       <p className="m-0 flex items-center gap-2 text-[14px] leading-5 text-ink">
-        <LoaderCircle size={14} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+        <Spinner />
         {label}
         {seconds >= 5 && <span className="tabular-nums text-ink-tertiary">{t("connect.elapsed", { seconds })}</span>}
       </p>
@@ -117,14 +119,11 @@ export function InstallBusy({ label, progress, align = "center" }: { label: stri
   return (
     <div role="status" aria-live="polite" className={align === "start" ? "flex flex-col items-start gap-1 text-left" : "flex flex-col items-center gap-1 text-center"}>
       <p className="m-0 flex items-center gap-2 text-[14px] leading-5 text-ink">
-        <LoaderCircle size={14} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+        <Spinner />
         {label}
         {!setup && <span className="tabular-nums text-ink-tertiary">{t("connect.stage.percent", { percent })}</span>}
       </p>
-      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={setup ? 100 : percent} aria-valuetext={detail}
-        data-connect-progress="" className="my-1 h-1 w-[200px] max-w-full overflow-hidden rounded-full bg-ink/8">
-        <div className="connect-bar h-full w-full rounded-full bg-ink" style={{ transform: `scaleX(${fraction})` }} />
-      </div>
+      <Progress label={label} value={setup ? 100 : percent} valueText={detail} className="my-1 w-[200px]" />
       <p className="m-0 text-[12px] leading-4 tabular-nums text-ink-secondary">{detail}</p>
     </div>
   );
@@ -142,7 +141,7 @@ function WaitHelp({ guide, seconds }: { guide: string; seconds: number }) {
 }
 function OtherWay({ seconds, onTrouble }: { seconds: number; onTrouble?: () => void }) {
   if (!onTrouble || seconds < OTHER_WAY_AFTER) return null;
-  return <button type="button" onClick={onTrouble} className={QUIET} data-connect-other="">{t("connect.trouble")}</button>;
+  return <Button look="quiet" onClick={onTrouble} data-connect-other="">{t("connect.trouble")}</Button>;
 }
 
 const linkText = (link: string, withPath: boolean) => {
@@ -157,7 +156,7 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
   const { state, copy } = useCopyFeedback(code ?? "");
   const copied = state === "copied";
   const waiting = <div role="status" aria-live="polite" className="flex items-center gap-2 text-[13px] leading-[18px] text-ink-secondary">
-    <LoaderCircle size={13} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" />
+    <Spinner />
     {code ? t("connect.stage.waiting") : t("connect.stage.finishInBrowser", { site })}
   </div>;
   if (!code) return <>
@@ -165,26 +164,24 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
     <WaitHelp guide={guide} seconds={seconds} />
     <div className="flex items-center gap-1.5">
       {link && onOpen && (opened
-        ? <button type="button" onClick={onOpen} className={SECONDARY}><ExternalLink size={13} aria-hidden="true" />{t("connect.openAgain")}</button>
-        : <button type="button" onClick={onOpen} data-connect-open="" className="ui-button ui-button-pill ui-button-primary min-h-9 gap-1.5 px-4 text-[14px]"><ExternalLink size={14} aria-hidden="true" />{t("connect.openSite", { site })}</button>)}
+        ? <Button opensOutside onClick={onOpen}>{t("connect.openAgain")}</Button>
+        : <Button look="primary" size="card" opensOutside onClick={onOpen} data-connect-open="">{t("connect.openSite", { site })}</Button>)}
       {cancel}
     </div>
     <OtherWay seconds={seconds} onTrouble={onTrouble} />
   </>;
   const [before, after = ""] = t("connect.stage.enterCode", { site: "\u0000" }).split("\u0000");
   return <>
-    <button type="button" onClick={copy} data-sign-in="code" aria-label={t("connect.copyCode")}
-      className="rounded-xl bg-composer px-4 py-1.5 font-mono text-[20px] font-medium tracking-[0.12em] text-ink transition-colors hover:bg-ink/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">{code}</button>
+    <Pressable onClick={copy} data-sign-in="code" aria-label={t("connect.copyCode")} className="rounded-xl bg-composer px-4 py-1.5 font-mono text-[20px] font-medium tracking-[0.12em] text-ink ready:hover:bg-fill-hover">{code}</Pressable>
     <p className="m-0 text-center text-[13px] leading-[18px] text-ink-secondary">
       {before}{link && onOpen
-        ? <button type="button" onClick={onOpen} className="text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{linkText(link, true)}</button>
+        ? <TextButton look="accent" onClick={onOpen} className="-mx-1.5">{linkText(link, true)}</TextButton>
         : site}{after}
     </p>
     <div className="flex items-center gap-1.5">
-      <button type="button" data-connect-copy="" onClick={() => { void copy(); onOpen?.(); }} className="ui-button ui-button-pill ui-button-primary min-h-9 gap-1.5 px-4 text-[14px]">
-        {copied ? <Check size={14} aria-hidden="true" /> : <ExternalLink size={14} aria-hidden="true" />}
+      <Button look="primary" size="card" icon={copied ? <Check /> : undefined} opensOutside={!copied} data-connect-copy="" onClick={() => { void copy(); onOpen?.(); }}>
         {copied ? t("connect.codeCopiedPaste", { site }) : onOpen ? t("connect.copyAndOpen", { site }) : t("connect.copyCode")}
-      </button>
+      </Button>
       {cancel}
     </div>
     {waiting}
@@ -196,19 +193,12 @@ function CodeStep({ code, site, link, onOpen, cancel, guide, seconds, onTrouble,
 function CopyLinkButton({ link, prominent = false }: { link: string; prominent?: boolean }) {
   const { state, copy } = useCopyFeedback(link);
   return (
-    <button
-      type="button"
+    <Button look={prominent ? "secondary" : "quiet"} icon={state === "copied" ? <Check /> : state === "failed" ? <X /> : <Copy />}
       onClick={copy}
       data-connect-copy-link=""
-      className={prominent ? SECONDARY : `${QUIET} inline-flex items-center gap-1.5`}
     >
-      {state === "copied"
-        ? <Check size={13} className="text-success" aria-hidden="true" />
-        : state === "failed"
-          ? <X size={13} className="text-danger" aria-hidden="true" />
-          : <Copy size={13} aria-hidden="true" />}
       {t(state === "copied" ? "engineSetup.copied" : state === "failed" ? "common.copyFailed" : "connect.copyLink")}
-    </button>
+    </Button>
   );
 }
 
@@ -222,7 +212,7 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
   const since = "since" in state ? state.since : null;
   const seconds = useSeconds(since);
   const site = siteName(driverKind) || name;
-  const cancel = <button type="button" onClick={flow.cancel} className={SECONDARY} data-connect-cancel="">{t("common.cancel")}</button>;
+  const cancel = <Button onClick={flow.cancel} data-connect-cancel="">{t("common.cancel")}</Button>;
 
   let body: React.ReactNode;
   switch (state.stage) {
@@ -269,10 +259,10 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
           <WaitHelp guide="" seconds={seconds} />
           <div className="flex flex-wrap items-center justify-center gap-1.5">
             {state.link && (manual
-              ? <button type="button" onClick={() => void flow.openAgain()} data-connect-open="" className="ui-button ui-button-pill ui-button-primary min-h-8 gap-1.5 px-3 text-[13px]"><ExternalLink size={13} aria-hidden="true" />{t("connect.openInBrowser")}</button>
+              ? <Button look="primary" opensOutside onClick={() => void flow.openAgain()} data-connect-open="">{t("connect.openInBrowser")}</Button>
               : state.opened
-                ? <button type="button" onClick={() => void flow.openAgain()} className={QUIET}>{t("connect.openAgain")}</button>
-                : <button type="button" onClick={() => void flow.openAgain()} data-connect-open="" className={SECONDARY}><ExternalLink size={13} aria-hidden="true" />{t("connect.openSite", { site })}</button>)}
+                ? <Button look="quiet" onClick={() => void flow.openAgain()}>{t("connect.openAgain")}</Button>
+                : <Button opensOutside onClick={() => void flow.openAgain()} data-connect-open="">{t("connect.openSite", { site })}</Button>)}
             {state.link && <CopyLinkButton link={state.link} prominent={manual} />}
             {cancel}
           </div>
@@ -293,10 +283,10 @@ export function ConnectPanel({ flow, name, driverKind, onTrouble }: {
       body = <>
         <p role="alert" className="m-0 max-w-[400px] text-center text-[13px] leading-[18px] text-danger">{plain}</p>
         <div className="flex items-center gap-1.5">
-          <button type="button" onClick={flow.retry} className={SECONDARY}>{t("common.tryAgain")}</button>
-          {state.at === "waiting" && state.link && <button type="button" onClick={() => void flow.openAgain()} className={QUIET} data-connect-reopen="">{t("connect.openAgain")}</button>}
+          <Button onClick={flow.retry}>{t("common.tryAgain")}</Button>
+          {state.at === "waiting" && state.link && <Button look="quiet" onClick={() => void flow.openAgain()} data-connect-reopen="">{t("connect.openAgain")}</Button>}
         </div>
-        {onTrouble && !installing && <button type="button" onClick={onTrouble} className={QUIET} data-connect-trouble="">{t("connect.trouble")}</button>}
+        {onTrouble && !installing && <Button look="quiet" onClick={onTrouble} data-connect-trouble="">{t("connect.trouble")}</Button>}
       </>;
       break;
     }

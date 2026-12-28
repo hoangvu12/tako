@@ -6,6 +6,9 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, t } from "@/lib/i18n";
 import { resultLines, type CallView, type DiffLine } from "@/lib/tool-call-view";
 import { SourceList } from "./Sources";
+import { Pressable } from "@/components/atoms/Pressable";
+import { TextButton } from "@/components/atoms/TextButton";
+import { IconButton } from "@/components/atoms/IconButton";
 
 const TAIL_LINES = 6;
 const LIST_LIMIT = 12;
@@ -28,7 +31,7 @@ export function ToolCallBody({ view, full, saved, liveTail, frozen = false }: { 
         : (view.kind === "search" || view.kind === "list" || view.kind === "web") && shown.results ? <ResultList results={shown.results} />
         : <InputOutput view={shown} />}
       {isWaiting && <p className="sr-only" role="status">{t("toolDetail.loadingFull")}</p>}
-      {isStartOnly && <p className="adv-hint" role="status">{t("toolDetail.partial")} <button type="button" onClick={() => void full.askAgain()} className="font-medium text-ink underline-offset-2 hover:underline">{t("common.tryAgain")}</button></p>}
+      {isStartOnly && <p className="adv-hint" role="status">{t("toolDetail.partial")} <TextButton size="small" onClick={() => void full.askAgain()}>{t("common.tryAgain")}</TextButton></p>}
       {saved && <p className="adv-hint" data-testid="tool-saved-output">{t(saved.cut ? "toolDetail.savedCut" : "toolDetail.saved", { bytes: count(saved.bytes), lines: count(saved.lines) })}</p>}
     </div>
   );
@@ -43,14 +46,14 @@ function emptyLine(view: CallView): string {
 function CopyButton({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopyFeedback(text);
   return (
-    <button type="button" className="adv-copy" aria-label={state === "copied" ? t("advanced.copied") : label} onClick={copy} data-copy-state={state}>
+    <IconButton square size="tight" label={state === "copied" ? t("advanced.copied") : label} onClick={copy} data-copy-state={state}>
       {state === "copied" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-    </button>
+    </IconButton>
   );
 }
 
 function MoreButton({ all, setAll, more }: { all: boolean; setAll: (all: boolean) => void; more: string }) {
-  return <button type="button" className="adv-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("advanced.showLess") : more}</button>;
+  return <Pressable aria-expanded={all} onClick={() => setAll(!all)} className="block w-full rounded-square px-2.5 pb-2 pt-1 text-start text-small text-ink-secondary ready:hover:text-ink touch:py-3">{all ? t("advanced.showLess") : more}</Pressable>;
 }
 
 function TerminalBlock({ view, partial }: { view: CallView; partial: boolean }) {

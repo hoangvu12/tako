@@ -36,7 +36,6 @@ export function isRemoteMcpListing(server: McpServerListing): server is RemoteMc
   return "url" in server;
 }
 
-/** One header or environment variable in the form. A `saved` row's value is write-only: blank keeps what is saved. */
 export interface SecretRow {
   id: number;
   name: string;

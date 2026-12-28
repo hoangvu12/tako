@@ -1,11 +1,14 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { Pressable } from "@/components/atoms/Pressable";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useBotDocuments, useDocumentListSaves, useDocumentToSave, type DocumentListSaves } from "@/state/server-data/bot-documents";
 import { useStore, type Bot } from "@/state/store";
 import { Download, Pencil, Trash2 } from "@/icons";
+import { TextField } from "@/components/atoms/TextField";
+import { Button } from "@/components/atoms/Button";
 import { Card, LabelAction, NoteRow, PanelEmpty } from "@/components/molecules/rows";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
@@ -17,8 +20,7 @@ import {
 
 const PREVIEW = 3;
 
-const rowCls = "group relative flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink";
-const smallButton = "tako-press inline-flex h-7 shrink-0 items-center rounded-full px-2.5 text-[13px] leading-[18px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50";
+const rowCls = "group relative flex min-h-11 w-full min-w-0 items-center gap-2 rounded-field px-2 py-1.5 text-start text-label tracking-[0.015em] text-ink";
 
 const WaitingFile = () => <div aria-busy="true" className={rowCls} />;
 
@@ -51,24 +53,22 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
   };
 
   if (mode === "rename") {
-    const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter") void rename();
-      if (event.key === "Escape") { event.preventDefault(); setMode("idle"); setName(doc.title); }
-    };
     return (
       <div data-files-row="rename" className={cn(rowCls, "flex-wrap")}>
         <span className="flex size-6 shrink-0 items-center justify-center"><FileKindIcon name={glyphName(doc.kind)} /></span>
-        <input
+        <TextField
           autoFocus
+          size="row"
           aria-label={t("documents.rename.label")}
           value={name}
           maxLength={120}
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={onKey}
-          className="h-7 min-w-0 flex-1 rounded-lg bg-ink/[0.05] px-2 text-[13px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          onValueChange={setName}
+          onEnter={() => void rename()}
+          onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setMode("idle"); setName(doc.title); } }}
+          className="flex-1"
         />
-        <button type="button" disabled={busy} onClick={() => { setMode("idle"); setName(doc.title); }} className={cn(smallButton, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-        <button type="button" disabled={busy || !name.trim()} onClick={() => void rename()} className={cn(smallButton, "bg-ink text-app hover:bg-ink/90")}>{t("common.save")}</button>
+        <Button look="quiet" size="row" disabled={busy} onClick={() => { setMode("idle"); setName(doc.title); }}>{t("common.cancel")}</Button>
+        <Button look="primary" size="row" busy={busy} disabled={!name.trim()} onClick={() => void rename()}>{t("common.save")}</Button>
         {error && <p role="alert" className="w-full px-8 text-[12px] text-danger">{error}</p>}
       </div>
     );
@@ -78,8 +78,8 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
     return (
       <div data-files-row="delete" role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className={cn(rowCls, "flex-wrap bg-ink/[0.035]")}>
         <span className="min-w-0 flex-1 text-pretty">{t("documents.delete.ask", { title: doc.title })}</span>
-        <button type="button" disabled={busy} onClick={() => setMode("idle")} className={cn(smallButton, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-        <button type="button" disabled={busy} onClick={remove} className={cn(smallButton, "bg-danger text-white hover:brightness-110")}>{t("common.delete")}</button>
+        <Button look="quiet" size="row" disabled={busy} onClick={() => setMode("idle")}>{t("common.cancel")}</Button>
+        <Button look="danger" size="row" busy={busy} onClick={remove}>{t("common.delete")}</Button>
         {error && <p role="alert" className="w-full text-[12px] text-danger">{error}</p>}
       </div>
     );
@@ -97,9 +97,9 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
         ]}
       >
         <MenuContextTrigger
-          render={<button type="button" aria-haspopup="menu" />}
+          render={<Pressable aria-haspopup="menu" />}
           onClick={() => onOpen(doc)}
-          className={cn(rowCls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-open:bg-ink/[0.06]")}
+          className={cn(rowCls, "hover:bg-ink/[0.06] data-open:bg-ink/[0.06]")}
         >
           <span className="flex size-6 shrink-0 items-center justify-center"><FileKindIcon name={glyphName(doc.kind)} /></span>
           <span className="flex min-w-0 flex-1 flex-col">
@@ -155,7 +155,7 @@ export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePage
     return (
       <Card>
         <NoteRow tone="danger">{t("documents.error.list")}</NoteRow>
-        <button type="button" onClick={() => void askAgain()} className={cn(smallButton, "mx-2 mb-1 self-start bg-ink/[0.06] hover:bg-ink/[0.1]")}>{t("chat.retry")}</button>
+        <Button size="row" className="mx-2 mb-1 self-start" onClick={() => void askAgain()}>{t("chat.retry")}</Button>
       </Card>
     );
   }

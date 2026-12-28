@@ -8,6 +8,8 @@ import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { emptyRightSide, frontTab, NEW_PAGE, openTabs, sideExpanded } from "@/state/right-side";
 import { useStore, type Bot } from "@/state/store";
 import { ChevronRight, Loader2, Maximize2, Minimize2, PanelRight, Plus, X } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
+import { IconButton } from "@/components/atoms/IconButton";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { DmFaces } from "@/components/organisms/chat/BotDm";
 import { useCaptionChrome } from "@/components/organisms/app-frame/DesktopCapabilities";
@@ -15,7 +17,6 @@ import { PanelPlaceholder } from "@/components/organisms/bot-panel/PanelPlacehol
 import { PanelShareMenu } from "@/components/organisms/bot-panel/PanelShareMenu";
 import { RIGHT_SIDE_ID } from "./side-panel";
 import { BotSettingsDialog } from "@/components/organisms/app-frame/lazy-screens";
-import { roundButtonCls } from "@/components/molecules/ListRows";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { LiveViewStop } from "./LiveViewStop";
 import { NewPage } from "./NewPage";
@@ -115,15 +116,15 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
         <div className="flex w-9">
           {front?.kind === "bot" && bot && !bot.fromIndex && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
           {front && kindOf(front).expands(front) && (
-            <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
-              onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className={cn(roundButtonCls, "max-md:hidden")}>
+            <IconButton look="floating" size="card" data-side-expand pressed={expanded} label={t(expanded ? "side.collapse" : "side.expand")}
+              onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} className="max-md:hidden">
               {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-            </button>
+            </IconButton>
           )}
         </div>
-        <button type="button" data-side-hide aria-label={hideLabel} title={hideLabel} onClick={() => dispatch({ type: "closeSide", chatId })} className={roundButtonCls}>
+        <IconButton look="floating" size="card" data-side-hide label={hideLabel} onClick={() => dispatch({ type: "closeSide", chatId })}>
           {phoneWidth ? <ChevronRight size={14} aria-hidden="true" /> : <PanelRight size={16} aria-hidden="true" />}
-        </button>
+        </IconButton>
       </div>
     </div>
   );
@@ -177,24 +178,20 @@ function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undef
       onAuxClick={(event) => { if (event.button === 1 && closes) close(); }}
       className={cn("group/tab relative flex h-9 shrink-0 items-center rounded-full text-[14px] leading-5", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
     >
-      <button
-        type="button"
+      <Pressable
         role="tab"
         aria-selected={isFront}
         tabIndex={isTabStop ? 0 : -1}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
-        onClick={bringToFront}
-        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}
-      >
+        onClick={bringToFront} className={cn("flex h-9 min-w-0 items-center gap-2 rounded-full ps-3", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}>
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
         <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)] group-data-[tabs-named=front]/tabs:max-w-[180px] icon-tab:absolute icon-tab:inset-0 icon-tab:max-w-none icon-tab:px-4.5 icon-tab:opacity-0" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
-      </button>
+      </Pressable>
       {closes && (
-        <button type="button" data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
-          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", isFront ? "icon-tab:inset-0 icon-tab:size-9 icon-tab:bg-raised icon-tab:hover:bg-raised" : "touch:hidden icon-tab:end-0 icon-tab:top-0 icon-tab:size-4 icon-tab:bg-raised icon-tab:hover:bg-raised")}>
+        <Pressable data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close} className={cn("peer pointer-events-none absolute end-1.5 flex size-5 items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 touch:pointer-events-auto touch:opacity-100", isFront ? "icon-tab:inset-0 icon-tab:size-9 icon-tab:bg-raised icon-tab:hover:bg-raised" : "touch:hidden icon-tab:end-0 icon-tab:top-0 icon-tab:size-4 icon-tab:bg-raised icon-tab:hover:bg-raised")}>
           <X size={12} aria-hidden="true" />
-        </button>
+        </Pressable>
       )}
       {isWorking && (
         <span className={cn("pointer-events-none absolute end-2.5 icon-tab:end-0.5 icon-tab:bottom-0.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
@@ -209,10 +206,9 @@ function PlusButton({ isFront }: { isFront: boolean }) {
   const { dispatch } = useStore();
   const { noDragStyle } = useCaptionChrome();
   return (
-    <button type="button" data-side-plus aria-pressed={isFront} aria-label={t("side.new")} title={t("side.new")} onMouseDown={leaveCaretInComposer} style={noDragStyle}
-      onClick={() => dispatch({ type: "frontTab", id: NEW_PAGE })}
-      className={cn("flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}>
+    <span style={noDragStyle} className="flex shrink-0"><IconButton size="card" data-side-plus pressed={isFront} label={t("side.new")} onMouseDown={leaveCaretInComposer}
+      onClick={() => dispatch({ type: "frontTab", id: NEW_PAGE })}>
       <Plus size={16} aria-hidden="true" />
-    </button>
+    </IconButton></span>
   );
 }

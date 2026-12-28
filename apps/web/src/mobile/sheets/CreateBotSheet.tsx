@@ -1,8 +1,10 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState } from "react";
+import { TextField } from "@/components/atoms/TextField";
+import { Button } from "@/components/atoms/Button";
+import { RadioGroup, RadioRow } from "@/components/atoms/Radio";
 import { TakoAvatar } from "@/components/atoms/Avatar";
 import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
 import { BodyGrid, LookGrid } from "@/components/organisms/bot-panel/LookGrid";
-import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { PICKER_COLORS, colorSwatch, type TakoColor } from "@/lib/mascot";
@@ -13,18 +15,6 @@ import { haptic } from "../haptics";
 import type { SheetPageProps } from "./registry";
 
 const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!;
-
-function moveRadio(event: KeyboardEvent<HTMLDivElement>) {
-  const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-  if (!step && event.key !== "Home" && event.key !== "End") return;
-  const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[role='radio']"));
-  const current = buttons.indexOf(event.target as HTMLButtonElement);
-  if (current < 0) return;
-  event.preventDefault();
-  const index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current + step + buttons.length) % buttons.length;
-  buttons[index]?.focus();
-  buttons[index]?.click();
-}
 
 export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"create">) {
   const { state, dispatch } = useStore();
@@ -57,17 +47,18 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={nameId} className="px-4 text-[14px] font-medium text-ink-secondary">{t("mobile.create.name")}</label>
-          <input id={nameId} name="botName" value={name} maxLength={80} autoComplete="off" enterKeyHint="done" onChange={(event) => setName(event.target.value)} placeholder={t("mobile.create.placeholder")} className="h-12 w-full rounded-[16px] border-0 bg-menu px-4 text-[17px] font-medium text-ink outline-none placeholder:text-ink-tertiary focus-visible:ring-2 focus-visible:ring-ink/30" />
+          <TextField size="page" id={nameId} name="botName" value={name} maxLength={80} autoComplete="off" enterKeyHint="done" onValueChange={setName} placeholder={t("mobile.create.placeholder")} />
         </div>
         <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.colour")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
-        <div role="radiogroup" aria-label={t("mobile.create.colour")} onKeyDown={moveRadio} className="grid grid-cols-5 justify-items-center">
+        <RadioGroup label={t("mobile.create.colour")} value={color} onValueChange={(next) => { setColor(next); haptic("pick"); }} className="grid grid-cols-5 justify-items-center">
           {PICKER_COLORS.map((value) => (
-            <button key={value} type="button" role="radio" aria-label={t(`mobile.create.colour.${value}`)} aria-checked={value === color} tabIndex={value === color ? 0 : -1} onClick={() => { if (value !== color) { setColor(value); haptic("pick"); } }} className="mobile-press flex size-11 items-center justify-center rounded-full">
+            <RadioRow key={value} value={value} className="mobile-press flex size-11 items-center justify-center rounded-full">
+              <span className="sr-only">{t(`mobile.create.colour.${value}`)}</span>
               <span className={cn("size-[30px] rounded-full", value === color && "ring-2 ring-ink ring-offset-[3px] ring-offset-(--color-menu)")} style={{ background: colorSwatch(value) }} />
-            </button>
+            </RadioRow>
           ))}
-        </div>
+        </RadioGroup>
         </div>
         <p className="-mb-2.5 px-4 text-[14px] font-medium text-ink-secondary">{t("botPanel.avatar.body")}</p>
         <div className="flex flex-col rounded-[16px] bg-menu px-2 py-3">
@@ -81,9 +72,9 @@ export function CreateBotSheet({ open, onClose, onOpenChat }: SheetPageProps<"cr
           {open && <NewBotDevice device={device} disabled={pending} onChange={setDevice} />}
         </div>
         <div className="mt-auto pt-2">
-          <button type="submit" disabled={!name.trim() || pending} aria-busy={pending} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="mobile-press flex h-12 w-full items-center justify-center rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">
-            {pending ? <><WorkingDots size={4} /><span className="sr-only">{t("mobile.create.creating")}</span></> : t("mobile.create.submit")}
-          </button>
+          <Button look="primary" size="page" busy={pending} busyLabel={t("mobile.create.creating")} type="submit" disabled={!name.trim()} aria-describedby={!name.trim() ? `${nameId}-hint` : undefined} className="w-full">
+            {t("mobile.create.submit")}
+          </Button>
           {!name.trim() && !pending && <p id={`${nameId}-hint`} className="mt-2 text-center text-[14px] font-medium text-ink-secondary">{t("mobile.create.needsName")}</p>}
           {error && <p role="alert" className="mt-3 text-center text-[15px] text-danger">{t("mobile.create.error")}</p>}
         </div>

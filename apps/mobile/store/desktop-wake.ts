@@ -89,9 +89,9 @@ try {
   await clickText("Nova");
   await delay(1500);
   await page.evaluate(`(document.querySelector("[data-chathead-pill], [data-tour=bot-pill]") ?? [...document.querySelectorAll("main button")].find((el) => el.textContent.trim() === "Nova"))?.click()`);
-  await page.until(`Boolean(document.querySelector("[data-panel-tab=computer]"))`, 15_000);
+  await page.until(`Boolean(document.querySelector("[data-panel-tabs] [data-tab=computer]"))`, 15_000);
   await delay(800);
-  await page.evaluate(`document.querySelector("[data-panel-tab=computer]")?.click()`);
+  await page.evaluate(`document.querySelector("[data-panel-tabs] [data-tab=computer]")?.click()`);
   await delay(1500);
   const log: Array<Record<string, unknown>> = [];
   const step = async (name: string) => { log.push({ step: name, stage: await stage_(), provisions: await page.evaluate("window.__wake.provisions") }); await shot(`${String(log.length).padStart(2, "0")}-${name}.png`); };
@@ -99,10 +99,10 @@ try {
   await page.evaluate(`document.querySelector("[data-panel-screen] button")?.click()`);
   await delay(900);
   await step("waking");
-  await page.evaluate(`document.querySelector("[data-panel-tab=details]")?.click()`);
+  await page.evaluate(`document.querySelector("[data-panel-tabs] [data-tab=details]")?.click()`);
   await delay(1500);
   await step("details-mid-wake");
-  await page.evaluate(`document.querySelector("[data-panel-tab=computer]")?.click()`);
+  await page.evaluate(`document.querySelector("[data-panel-tabs] [data-tab=computer]")?.click()`);
   await delay(900);
   await step("back-still-waking");
   await page.evaluate(`window.__wake.release()`);

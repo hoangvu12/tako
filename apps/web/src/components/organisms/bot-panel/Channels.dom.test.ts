@@ -56,7 +56,7 @@ async function show(answer: typeof platforms, of = nova) {
 const settings = () => document.querySelector("[data-settings-sheet]");
 const card = () => document.querySelector("section")!;
 const buttons = () => [...card().querySelectorAll("button")].filter((button) => !button.disabled);
-const rows = () => buttons().map((button) => `${button.parentElement!.textContent!.replace(button.textContent!, "").trim()} [${button.getAttribute("aria-label")}]`);
+const rows = () => buttons().map((button) => `${button.closest("[data-panel-row]")!.textContent!.replace(button.textContent!, "").trim()} [${button.getAttribute("aria-label")}]`);
 
 it("says each chat app's state and offers Connect or Manage", async () => {
   await show([

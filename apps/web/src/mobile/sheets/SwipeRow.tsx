@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useDrag } from "../gesture";
 import { projectRelease, rubberband, settleTo } from "../motion";
+import { Pressable } from "@/components/atoms/Pressable";
 
 let closeOpenRow: (() => void) | null = null;
 
@@ -28,7 +29,6 @@ export function SwipeRow({ children, actions }: {
   const opened = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const width = actions.length * 132;
-  // a closed row's rounded clip still lets the actions' colour through its anti-aliased corners
   const actionsShown = useTransform(x, (position) => (position < -0.5 ? "visible" : "hidden"));
   const close = useCallback(() => {
     run.current?.stop();
@@ -58,11 +58,11 @@ export function SwipeRow({ children, actions }: {
   return (
     <div ref={ref} className="relative overflow-hidden rounded-2xl" onKeyDown={(event) => { if (event.key === "Escape" && opened.current) { event.stopPropagation(); close(); } }}>
       <motion.div data-swipe-actions className="absolute inset-y-0 right-0 flex" style={{ width, visibility: actionsShown }} inert={!isOpen} aria-hidden={!isOpen}>
-        {actions.map((action, index) => <button key={index} data-swipe-control type="button" onClick={action.onPress} className={cn("mobile-press flex min-h-11 w-[132px] items-center justify-center px-3 text-center text-[14px] font-semibold", action.danger ? "bg-danger text-app" : "bg-composer text-ink")}>{action.label}</button>)}
+        {actions.map((action, index) => <Pressable key={index} data-swipe-control onClick={action.onPress} className={cn("mobile-press flex min-h-11 w-[132px] items-center justify-center px-3 text-center text-[14px] font-semibold", action.danger ? "bg-danger text-app" : "bg-composer text-ink")}>{action.label}</Pressable>)}
       </motion.div>
       <motion.div style={{ x }} className="relative flex items-center bg-menu" onClickCapture={(event) => { if (opened.current) { event.preventDefault(); event.stopPropagation(); settle(0); } }}>
         <div className="min-w-0 flex-1">{children}</div>
-        {actions.length > 0 && <button type="button" data-swipe-control aria-label={t("mobile.routines.actions")} aria-expanded={isOpen} onClick={() => settle(isOpen ? 0 : -width)} className="mobile-press me-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><MoreHorizontal size={20} /></button>}
+        {actions.length > 0 && <Pressable data-swipe-control aria-label={t("mobile.routines.actions")} aria-expanded={isOpen} onClick={() => settle(isOpen ? 0 : -width)} className="mobile-press me-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><MoreHorizontal size={20} /></Pressable>}
       </motion.div>
     </div>
   );

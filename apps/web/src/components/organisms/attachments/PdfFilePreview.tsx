@@ -3,6 +3,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { LoaderCircle } from "@/icons";
 import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
 import { t } from "@/lib/i18n";
+import { Button } from "@/components/atoms/Button";
 
 export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
 const FIRST_PAGES = 2;
@@ -91,7 +92,7 @@ export function PdfFileContent({ path, message }: { path: string; message: Messa
       {error ? (
         <div className="p-8 text-center text-sm">
           <p role="alert" className="mb-3 text-ink-secondary">{t(error === "gone" ? "attach.gone" : error === "size" ? "pdf.tooLarge" : "pdf.loadFailed")}</p>
-          {error === "load" && <button type="button" className="rounded-lg border border-transparent px-3 py-2 hover:bg-raised" onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</button>}
+          {error === "load" && <Button onClick={() => setAttempt(attempt + 1)}>{t("chat.retry")}</Button>}
         </div>
       ) : !doc ? (
         <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t("filePreview.loading")}</div>

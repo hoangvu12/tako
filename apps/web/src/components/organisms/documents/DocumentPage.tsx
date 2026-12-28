@@ -7,6 +7,10 @@ import { ApiError } from "@/state/api";
 import { useDocument, useDocumentSaves } from "@/state/server-data/bot-documents";
 import type { Bot } from "@/state/store";
 import { Download, History, MoreHorizontal, Pencil, Trash2 } from "@/icons";
+import { BareField, BareTextArea } from "@/components/atoms/BareField";
+import { fieldBox } from "@/components/atoms/field-look";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
 import { LabelAction } from "@/components/molecules/rows";
@@ -18,10 +22,6 @@ import { documentEdits, type Draft } from "./document-edits";
 import { SheetGrid } from "./SheetGrid";
 
 const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
-
-const pill = "tako-press inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11";
-const quietPill = cn(pill, "bg-ink/[0.06] text-ink hover:bg-ink/[0.1]");
-const primaryPill = cn(pill, "bg-ink text-app hover:bg-ink/90");
 
 function draftOf(doc: DocumentWithContent): Draft {
   return doc.kind === "sheet" ? { grid: parseSheet(doc.content) } : { text: doc.content };
@@ -44,14 +44,15 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
   }
   if (draft && "text" in draft) {
     return (
-      <textarea
+      <BareTextArea
+        grows={false}
         data-document-editor={doc.kind}
         aria-label={t("documents.editor", { title: doc.title })}
         value={draft.text}
         spellCheck={doc.kind === "markdown"}
-        onChange={(event) => onDraft({ text: event.target.value })}
+        onValueChange={(text) => onDraft({ text })}
         onKeyDown={keepEscape}
-        className="min-h-[calc(100dvh-220px)] w-full flex-1 resize-none rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-[13px] leading-[1.65] text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="min-h-[calc(100dvh-220px)] flex-1 rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-[13px] leading-[1.65]"
       />
     );
   }
@@ -85,8 +86,6 @@ function Loading() {
 const headCls = "flex min-w-0 items-start gap-3 px-1";
 const iconCls = "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink/[0.05]";
 const titleCls = "text-pretty break-words text-[17px] font-semibold leading-6 text-ink";
-const menuButtonCls = "flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink/[0.06] text-ink hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11";
-const EditLabel = () => <><Pencil size={14} aria-hidden="true" />{t("documents.edit")}</>;
 
 function WaitingDocument({ name }: { name?: string }) {
   return (
@@ -98,8 +97,8 @@ function WaitingDocument({ name }: { name?: string }) {
           <p className="mt-0.5 h-[18px]" />
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" disabled className={quietPill}><EditLabel /></button>
-          <button type="button" disabled aria-label={t("documents.menu", { title: name ?? t("documents.page") })} className={cn(menuButtonCls, "opacity-50")}><MoreHorizontal size={16} aria-hidden="true" /></button>
+          <Button disabled icon={<Pencil />}>{t("documents.edit")}</Button>
+          <IconButton look="filled" disabled label={t("documents.menu", { title: name ?? "" })}><MoreHorizontal size={16} /></IconButton>
         </div>
       </header>
       <Loading />
@@ -146,7 +145,7 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
 
   if (deleted) return <Trouble>{t("documents.deleted")}</Trouble>;
   if (isGone && !edit) return <Trouble>{t("documents.gone")}</Trouble>;
-  if (!doc) return failed ? <Trouble action={<button type="button" className={quietPill} onClick={() => void askAgain()}>{t("chat.retry")}</button>}>{t("documents.error.load")}</Trouble> : <WaitingDocument name={knownName} />;
+  if (!doc) return failed ? <Trouble action={<Button onClick={() => void askAgain()}>{t("chat.retry")}</Button>}>{t("documents.error.load")}</Trouble> : <WaitingDocument name={knownName} />;
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -197,18 +196,18 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
         <span className={iconCls}><FileKindIcon name={glyphName(doc.kind)} /></span>
         <div className="min-w-0 flex-1">
           {mode === "rename" ? (
-            <input
+            <BareField
               autoFocus
               aria-label={t("documents.rename.label")}
               value={name}
               maxLength={120}
-              onChange={(event) => setName(event.target.value)}
+              onValueChange={setName}
               onKeyDown={(event) => {
                 if (event.key === "Enter") void rename();
                 if (event.key === "Escape") { event.preventDefault(); setMode("view"); }
               }}
               onBlur={() => { if (!busy) void rename(); }}
-              className="h-8 w-full rounded-lg bg-ink/[0.05] px-2 text-[17px] font-semibold leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              className={cn(fieldBox({}), "h-8 px-2 text-[17px] font-semibold leading-6 phone-typing:text-[17px]")}
             />
           ) : (
             <h2 data-selectable="" dir="auto" className={titleCls}>{doc.title}</h2>
@@ -223,16 +222,14 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
         <div className="flex shrink-0 items-center gap-1.5">
           {editing ? (
             <>
-              <button type="button" disabled={busy} onClick={leaveEdit} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-              <button type="button" data-document-save="" disabled={busy || !dirty || offline} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
+              <Button look="quiet" disabled={busy} onClick={leaveEdit}>{t("common.cancel")}</Button>
+              <Button look="primary" data-document-save="" busy={busy} disabled={!dirty || offline} onClick={() => void save()}>{t("common.save")}</Button>
             </>
           ) : (
             <>
-              <button type="button" data-document-edit="" disabled={offline} onClick={() => setEdit({ doc, draft: draftOf(doc) })} className={quietPill}>
-                <EditLabel />
-              </button>
+              <Button data-document-edit="" icon={<Pencil />} disabled={offline} onClick={() => setEdit({ doc, draft: draftOf(doc) })}>{t("documents.edit")}</Button>
               <Menu label={t("documents.menu", { title: doc.title })} rows={menu}>
-                <MenuTrigger aria-label={t("documents.menu", { title: doc.title })} className={menuButtonCls}><MoreHorizontal size={16} aria-hidden="true" /></MenuTrigger>
+                <MenuTrigger render={<IconButton look="filled" label={t("documents.menu", { title: doc.title })}><MoreHorizontal size={16} /></IconButton>} />
               </Menu>
             </>
           )}
@@ -240,17 +237,17 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
       </header>
 
       {mode === "delete" && (
-        <div role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className="flex flex-wrap items-center gap-2 rounded-[12px] bg-ink/[0.04] px-3 py-2">
-          <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{t("documents.delete.ask", { title: doc.title })}</p>
-          <button type="button" disabled={busy} onClick={() => setMode("view")} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-          <button type="button" disabled={busy} onClick={() => void remove()} className={cn(pill, "bg-danger text-white hover:brightness-110")}>{t("common.delete")}</button>
+        <div role="group" aria-label={t("documents.delete.ask", { title: doc.title })} className="flex flex-wrap items-center gap-2 rounded-menu bg-ink/[0.04] px-3 py-2">
+          <p className="min-w-0 flex-1 text-label text-ink">{t("documents.delete.ask", { title: doc.title })}</p>
+          <Button look="quiet" disabled={busy} onClick={() => setMode("view")}>{t("common.cancel")}</Button>
+          <Button look="danger" busy={busy} onClick={() => void remove()}>{t("common.delete")}</Button>
         </div>
       )}
 
       {error && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[12px] bg-danger/[0.08] px-3 py-2">
-          <p role="alert" className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{error.text}</p>
-          {error.stale && <button type="button" className={quietPill} onClick={() => { leaveEdit(); void askAgain(); }}>{t("documents.reload")}</button>}
+        <div className="flex flex-wrap items-center gap-2 rounded-menu bg-danger-wash px-3 py-2">
+          <p role="alert" className="min-w-0 flex-1 text-label text-ink">{error.text}</p>
+          {error.stale && <Button onClick={() => { leaveEdit(); void askAgain(); }}>{t("documents.reload")}</Button>}
         </div>
       )}
 

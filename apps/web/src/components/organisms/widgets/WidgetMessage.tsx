@@ -13,7 +13,8 @@ import {
   PHONE_PAIRING_ACTION, widgetActions, widgetChoiceRuns, widgetFields, widgetInitialValues, widgetScope, widgetString, type WidgetField, type WidgetNode, type WidgetOther, type WidgetPayload,
   type WidgetSettled, type WidgetValues,
 } from "../../../../../../packages/shared/widget";
-import { ASK_CARD_LIFT, ASK_CARD_RING, ASK_QUIET_BUTTON, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
+import { TextButton } from "@/components/atoms/TextButton";
+import { ASK_CARD_LIFT, ASK_CARD_RING, AskSettledLine, choiceLetter, returnFocusToComposer } from "@/components/organisms/message-cards/AskCard";
 import { AnsweredQuestion } from "@/components/organisms/message-cards/QuestionCard";
 import { plainBotBubble } from "@/components/organisms/chat/chat-bubble";
 import { WidgetBody } from "./WidgetBody";
@@ -259,9 +260,9 @@ function WidgetCard({ botId, threadId, messageId, payload }: { botId: string; th
       ariaLabel={name}
       icon={settled.tone === "cancel" ? <X size={13} /> : undefined}
       action={(
-        <button type="button" aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails((open) => !open)} className={ASK_QUIET_BUTTON}>
+        <TextButton aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails((open) => !open)}>
           {details ? t("question.hideDetails") : t("question.details")}
-        </button>
+        </TextButton>
       )}
       detail={details && <div id={detailsId} className="mt-2">{card}</div>}
     >

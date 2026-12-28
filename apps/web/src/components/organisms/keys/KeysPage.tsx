@@ -5,8 +5,9 @@ import { useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { FormDialog, rowCls } from "@/components/molecules/ListRows";
-import { rowButtonCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 import { BuiltInReplyWait, LmStudioServer } from "@/components/organisms/engines/OpenAiCompatServers";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
@@ -26,8 +27,7 @@ const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {
   anthropic: () => <AnthropicEveryClaudeBot />,
   openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /></>,
 };
-// rows whose dialog holds settings of their own besides the key
-const SET_UP: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat"]);
+const HAS_MORE_THAN_A_KEY: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat"]);
 
 function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): boolean {
   if (entry.kind === "uses") return false;
@@ -35,7 +35,6 @@ function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): bo
   return saved.configured;
 }
 
-/** A row of settings that aren't one key: its state on the quiet line, Set up opens them in a dialog. */
 function PanelRow({ entry }: { entry: KeyEntry }) {
   const { state } = useStore();
   const titleId = useId();
@@ -46,7 +45,7 @@ function PanelRow({ entry }: { entry: KeyEntry }) {
   const action = saved.configured ? t("keys.row.change") : t("keys.row.setUp");
   return (
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name} hint={hint}
-      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}><KeyActionLabel>{action}</KeyActionLabel></button>}>
+      actions={<Button size="row" data-key-open="" aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}><KeyActionLabel>{action}</KeyActionLabel></Button>}>
       <AnimatePresence>{open && (
         <FormDialog key="key-panel" data-panel-modal="key-panel" title={name} description={t(entry.purposeKey)} onClose={() => setOpen(false)}>
           <div data-key-dialog={entry.id} className="flex flex-col gap-2">{PANELS[entry.id]?.()}</div>
@@ -66,10 +65,10 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
       hint={saved.configured ? t("keys.connected") : entry.whereKey ? t(entry.whereKey) : undefined}
       actions={opens && (
-        <button type="button" data-key-open className={rowButtonCls} aria-label={`${t("keys.row.open")}: ${name}`}
+        <Button size="row" data-key-open aria-label={`${t("keys.row.open")}: ${name}`}
           onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
           <KeyActionLabel>{t("keys.row.open")}</KeyActionLabel>
-        </button>
+        </Button>
       )} />
   );
 }
@@ -79,9 +78,7 @@ export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
   return (
-    <>
-      <KeyRow id={entry.id} quiet compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
-    </>
+    <KeyRow id={entry.id} quiet compact setUp={HAS_MORE_THAN_A_KEY.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
   );
 }
 
@@ -93,17 +90,14 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
   const count = rows.filter((entry) => connected(entry, state.config)).length;
   return (
     <section data-keys-section={id} aria-labelledby={headId} className="flex flex-col gap-0.5">
-      <button
-        type="button"
+      <Pressable look="row"
         aria-expanded={open}
         aria-controls={bodyId}
-        onClick={onToggle}
-        className={cn(rowCls, "w-full cursor-pointer text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus")}
-      >
-        <span id={headId} data-row-title="" className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-ink">{t(section.titleKey)}</span>
-        {count > 0 && <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t("keys.section.connected", { count })}</span>}
+        onClick={onToggle} className={rowCls}>
+        <span id={headId} data-row-title="" className="min-w-0 flex-1 truncate text-label text-ink">{t(section.titleKey)}</span>
+        {count > 0 && <span data-panel-value="" className="shrink-0 text-label text-ink-secondary">{t("keys.section.connected", { count })}</span>}
         <ChevronRight size={14} aria-hidden="true" className={cn("-mr-0.5 shrink-0 text-ink-tertiary", open && "rotate-90")} />
-      </button>
+      </Pressable>
       <div id={bodyId} hidden={!open} className="flex flex-col gap-0.5">
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} />)}
       </div>
@@ -156,7 +150,7 @@ export function KeysPage() {
     <div ref={pageRef} data-keys-page className="flex flex-col gap-2">
       <SearchField data-keys-search value={query} onChange={setQuery} label={t("keys.search.aria")} placeholder={t("keys.search.placeholder")} />
       {sections.length === 0 ? (
-        <p data-keys-empty className="px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
+        <p data-keys-empty className="px-3.5 max-sm:px-4 text-label text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
       ) : <div data-settings-rows="" className={cn(SIMPLE_CARD, "gap-0.5")}>{sections.map(({ id, rows: sectionRows }) => (
         <KeySection
           key={id}
@@ -171,7 +165,7 @@ export function KeysPage() {
           })}
         />
       ))}</div>}
-      {state.config?.apiKeys?.homeOffline && <p role="status" data-keys-home-offline className="px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">{t("keys.homeOffline")}</p>}
+      {state.config?.apiKeys?.homeOffline && <p role="status" data-keys-home-offline className="px-3.5 max-sm:px-4 text-label text-ink-secondary">{t("keys.homeOffline")}</p>}
     </div>
   );
 }

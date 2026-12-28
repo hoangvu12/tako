@@ -31,7 +31,6 @@ export function niceMax(value: number): number {
   return (n <= 1.5 ? 1.5 : n <= 2 ? 2 : n <= 3 ? 3 : n <= 4 ? 4 : n <= 6 ? 6 : n <= 8 ? 8 : 10) * pow;
 }
 
-/** A monotone cubic through the points (Fritsch-Carlson), so a curve never overshoots below zero or past a peak. */
 export function smoothPath(points: readonly (readonly [number, number])[]): string {
   if (points.length === 0) return "";
   if (points.length < 3) return points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");

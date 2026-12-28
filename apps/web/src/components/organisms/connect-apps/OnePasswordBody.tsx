@@ -7,9 +7,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
 import { useOnePasswordSaves } from "@/state/server-data/logins";
 import type { OnePasswordStatus } from "../../../../../../packages/shared/logins";
-import { LinkRow, Pill } from "./AppRow";
+import { LinkRow } from "./AppRow";
 import { AccountRow, FormField, Note, SubmitRow } from "./detail-kit";
 import { Group } from "./window-parts";
+import { Button } from "@/components/atoms/Button";
+import { PasswordField } from "@/components/atoms/PasswordField";
 
 export function OnePasswordBody({ status, failed, onRetry, onManage }: {
   status: OnePasswordStatus | null;
@@ -40,7 +42,7 @@ export function OnePasswordBody({ status, failed, onRetry, onManage }: {
     return (
       <Group data-onepassword="">
         {failed
-          ? <><Note tone="danger">{t("common.loadFailed")}</Note><div className="ca-row" data-one=""><Pill label={t("common.tryAgain")} onClick={onRetry} /></div></>
+          ? <><Note tone="danger">{t("common.loadFailed")}</Note><div className="ca-row" data-one=""><Button size="row" onClick={onRetry}>{t("common.tryAgain")}</Button></div></>
           : <Note>{t("common.checking")}</Note>}
       </Group>
     );
@@ -51,7 +53,7 @@ export function OnePasswordBody({ status, failed, onRetry, onManage }: {
       <Group title={t("connectApps.accounts")} data-onepassword="">
         <AccountRow name="1Password" hint={problem ?? onePasswordSummary(status)} tone={problem ? "danger" : undefined} busy={busy !== null}
           leaving={t("settings.logins.onePassword.disconnectBody")} disconnectLabel={t("tokenApps.disconnect", { name: "1Password" })} onDisconnect={disconnect}>
-          <Pill label={busy === "refresh" ? t("common.checking") : t("settings.logins.onePassword.refresh")} widthReservedFor={[t("common.checking"), t("settings.logins.onePassword.refresh")]} disabled={busy !== null} onClick={() => void run("refresh", refresh)} />
+          <Button size="row" busy={busy === "refresh"} busyLabel={t("common.checking")} disabled={busy !== null} onClick={() => void run("refresh", refresh)}>{t("settings.logins.onePassword.refresh")}</Button>
         </AccountRow>
         {!phoneApp() && !elsewhere && <LinkRow label={t("connectApps.onePassword.manage")} onOpen={onManage} />}
       </Group>
@@ -67,8 +69,9 @@ export function OnePasswordBody({ status, failed, onRetry, onManage }: {
         else setError(t("connectApps.field.required", { field: t("settings.logins.onePassword.token") }));
       }}>
         <div className="ca-form">
-          <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")} name="onePasswordToken" type="password" maxLength={8192}
-            value={token} disabled={busy !== null} onChange={(event) => setToken(event.target.value)} />
+          <FormField label={t("settings.logins.onePassword.token")} help={t("settings.logins.onePassword.guide")}>
+            {(control) => <PasswordField {...control} name="onePasswordToken" autoComplete="off" showLabel={t("automations.address.revealSecret")} maxLength={8192} value={token} disabled={busy !== null} onValueChange={setToken} />}
+          </FormField>
         </div>
         <SubmitRow problem={error} busy={busy !== null} busyHint={t("tokenApps.checking")} label={t("connectors.action.connect")} />
       </form>

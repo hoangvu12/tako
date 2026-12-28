@@ -13,10 +13,11 @@ import { SoulField } from "./SoulField";
 import { LIMIT_MODES, THREADS_USE } from "../../../../../../packages/shared/wire";
 import { ApprovalsRow } from "./ApprovalsRow";
 import { BackupAis, MAX_BACKUPS } from "./BackupAis";
-import { radioArrows, CheckRow, PillRow } from "@/components/molecules/rows";
+import { RadioGroup } from "@/components/atoms/Radio";
+import { PillRow } from "@/components/molecules/rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
-import { Card, NavRow } from "@/components/molecules/ListRows";
+import { Card, ChoiceRow, NavRow } from "@/components/molecules/ListRows";
 import { Dropdown } from "@/components/molecules/Dropdown";
 import { useSkillsLine } from "@/components/organisms/skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
@@ -91,7 +92,8 @@ export function InstructionsPage({ bot, derived }: { bot: Bot; derived: Derived 
         <SoulField
           bot={bot}
           onPatch={derived.patch}
-          simple={{ label: t("botPanel.ui.botSettingsSimpleInstructions"), placeholder: t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name }) }}
+          label={t("botPanel.ui.botSettingsSimpleInstructions")}
+          placeholder={t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name })}
         />
       </div>
     </Card>
@@ -108,20 +110,17 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
   const mode = bot.limitMode ?? "wait";
   return (
     <Card label={t("botPanel.limitMode.title")} anchor="limit-mode" data-sheet-group="limit-mode" footnote={t("botPanel.limitMode.hint")}>
-      <div role="radiogroup" aria-label={t("botPanel.limitMode.title")} onKeyDown={radioArrows} className="contents">
+      <RadioGroup label={t("botPanel.limitMode.title")} value={mode} onValueChange={(limitMode) => derived.patch({ limitMode })} className="contents">
         {LIMIT_MODES.map((choice) => (
-          <CheckRow
-            role="radio"
+          <ChoiceRow
             key={choice}
+            value={choice}
             data-panel-choice={`limit-${choice}`}
             title={t(LIMIT_MODE_TEXT[choice].title)}
             hint={t(LIMIT_MODE_TEXT[choice].hint)}
-            checked={mode === choice}
-            tabIndex={mode === choice ? 0 : -1}
-            onClick={() => { if (mode !== choice) derived.patch({ limitMode: choice }); }}
           />
         ))}
-      </div>
+      </RadioGroup>
     </Card>
   );
 }

@@ -20,6 +20,9 @@ import {
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { chipNameAction, SaveIconButton, useFilePreview } from "./HtmlFilePreview";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Pressable } from "@/components/atoms/Pressable";
+import { Button } from "@/components/atoms/Button";
 import { ImageLoading } from "@/components/atoms/ImageLoading";
 import { useViewerImage } from "./MessageImages";
 import { imageReady, knownImageSize, noteImageLoaded, reservedAspect, type MediaSize } from "@/lib/image-cache";
@@ -245,12 +248,11 @@ function MessageFolderFile({ folderPath, name, bytes, message }: {
   const save = useLocalFileSave(folderPath, name, message, name);
   return (
     <li className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-      <button
-        type="button"
+      <Pressable
         onClick={() => void save.save()}
-        disabled={save.state === "saving"}
+        busy={save.state === "saving"}
         aria-label={t("attach.saveAria", { name })}
-        className="inline-flex min-h-8 min-w-0 items-center gap-1 break-all text-start text-accent underline decoration-accent/40 hover:decoration-accent disabled:cursor-wait"
+        className="inline-flex min-h-8 min-w-0 items-center gap-1 break-all rounded-square text-start text-accent underline decoration-accent/40 ready:hover:decoration-accent"
       >
         {save.state === "saving" ? (
           <LoaderCircle size={12} className="shrink-0 animate-spin" aria-hidden="true" />
@@ -260,7 +262,7 @@ function MessageFolderFile({ folderPath, name, bytes, message }: {
           <FileText size={12} className="shrink-0" aria-hidden="true" />
         )}
         {name}
-      </button>
+      </Pressable>
       <span className="text-ink-secondary">{folderFileSize(bytes)}</span>
       {save.state === "failed" && <span role="alert" className="text-danger">{save.reason}</span>}
     </li>
@@ -315,15 +317,9 @@ export function OutsideWorkspaceFile({ filePath }: { filePath: string }) {
   };
   return (
     <>
-      <button
-        type="button"
-        onClick={() => void show()}
-        title={filePath}
-        className="inline-flex items-center gap-1 text-accent underline decoration-accent/40 hover:decoration-accent"
-      >
-        <FolderOpen size={12} className="shrink-0" aria-hidden="true" />
-        {t("attach.showInFolder")}
-      </button>
+      <TextButton look="accent" size="small" onClick={() => void show()} title={filePath}>
+        <span className="inline-flex items-center gap-1"><FolderOpen size={12} className="shrink-0" aria-hidden="true" />{t("attach.showInFolder")}</span>
+      </TextButton>
       {problem && <span role="alert" className="text-danger">{problem}</span>}
     </>
   );
@@ -381,34 +377,17 @@ export function AttachmentThumbnail({
           ) : (
             <span className="max-w-full truncate text-[12px]">{t("attach.imageUnavailable")}</span>
           )}
-          {!outsideWorkspace && <span
-            role="button"
-            tabIndex={0}
-            onClick={retry}
-            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") retry(event); }}
-            className="flex h-6 items-center gap-1 rounded-full bg-ink/[0.06] px-2.5 text-[12px] leading-4 text-ink transition-colors hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            aria-label={t("attach.retryAria", { name: image.name })}
-          >
-            <RotateCcw size={12} aria-hidden="true" /> {t("chat.retry")}
-          </span>}
+          {!outsideWorkspace && <Button size="row" icon={<RotateCcw />} onClick={retry} aria-label={t("attach.retryAria", { name: image.name })}>{t("chat.retry")}</Button>}
         </span>
       ) : (
-        <span
-          role="button"
-          tabIndex={state === "ready" ? 0 : -1}
-          aria-disabled={state !== "ready"}
+        <Pressable
+          disabled={state !== "ready"}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (state === "ready") onPreview();
+            onPreview();
           }}
-          onKeyDown={(event) => {
-            if (state === "ready" && (event.key === "Enter" || event.key === " ")) {
-              event.preventDefault();
-              onPreview();
-            }
-          }}
-          className="absolute inset-0 block size-full cursor-pointer text-left transition-[filter] duration-[160ms] ease-[ease] hover:brightness-[1.04] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60 aria-disabled:cursor-default"
+          className="absolute inset-0 block size-full text-start transition-[filter] duration-[160ms] ease-[ease] ready:hover:brightness-[1.04]"
           aria-label={label ?? t("attach.previewImageAria", { name: image.name })}
           title={t("attach.previewAria", { name: image.name })}
         >
@@ -437,7 +416,7 @@ export function AttachmentThumbnail({
               state === "ready" ? "opacity-100" : "opacity-0",
             )}
           />
-        </span>
+        </Pressable>
       )}
     </span>
   );
@@ -453,10 +432,7 @@ export function markdownImageBox(size: MediaSize | undefined): { width: string; 
 
 export function LoadExternalButton({ sources, label }: { sources: readonly string[]; label: string }) {
   return (
-    <button type="button" className="rounded-md border border-transparent bg-panel px-2.5 py-1 text-[12px] text-ink hover:bg-raised"
-      onClick={(event) => { event.preventDefault(); event.stopPropagation(); approveExternalImages(sources); }}>
-      {label}
-    </button>
+    <Button size="row" onClick={(event) => { event.preventDefault(); event.stopPropagation(); approveExternalImages(sources); }}>{label}</Button>
   );
 }
 
@@ -610,8 +586,7 @@ function FileCard({ file, save, preview, retryable, className }: {
   return <>
     <section data-file-card="" className={cn("chat-file-card relative flex min-h-[72px] w-[354px] max-w-full items-center gap-[14px] rounded-[22px] bg-composer px-5 py-3", className)}
       title={save.state === "saved" && save.savedTo ? t("attach.savedTo", { path: save.savedTo }) : file.name}>
-      <button type="button" {...chipNameAction(preview, save, file.name, retryable)}
-        className="absolute inset-0 rounded-[22px] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus disabled:cursor-wait" />
+      <Pressable {...chipNameAction(preview, save, file.name, retryable)} className="absolute inset-0 rounded-[22px]" />
       <FileGlyph name={file.name} />
       <span className="pointer-events-none flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 text-[14px] font-medium leading-5 text-ink"><span className="min-w-0 truncate">{base}</span><span className="shrink-0">{ext}</span></span>
@@ -653,10 +628,9 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
       className={cn("max-w-[280px] overflow-hidden rounded-lg border border-transparent bg-inset/70 text-[12px] text-ink-secondary", className)}
     >
       <div className="flex items-center pe-1">
-        <button
-          type="button"
+        <Pressable
           {...chipNameAction(preview, save, file.name, retryable)}
-          className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left transition-colors hover:bg-raised/70 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-accent/60 disabled:cursor-wait disabled:hover:bg-transparent"
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-start transition-colors ready:hover:bg-raised/70"
         >
           <FileText size={14} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-ink">{file.name}</span>
@@ -669,7 +643,7 @@ export function AttachedFileChip({ file, message, linked = false, card = false, 
           ) : (
             <Download size={13} className="shrink-0" />
           )}
-        </button>
+        </Pressable>
         {preview.opens && <SaveIconButton name={file.name} save={save} retryable={retryable} />}
         {preview.dialog}
       </div>

@@ -5,6 +5,7 @@ import { AudioLines, ChevronRight, HardDrive, Mic } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { Pressable } from "@/components/atoms/Pressable";
 import { rowCls, RowText, useSubPage } from "@/components/molecules/ListRows";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { Warning } from "@/components/organisms/voice/choose/ModelRow";
@@ -35,11 +36,11 @@ export function VoiceFilesOnThisComputer() {
   return (
     <SettingsGroup label={t("voice.local.name")} block="voice-files-open">
       <SettingsRows>
-        <button type="button" data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={OPENS_PAGE}>
+        <Pressable data-voice-files-open="" onClick={() => open(VOICE_FILES, t("settings.voice.title"))} className={OPENS_PAGE}>
           <span className={TILE}><HardDrive size={15} aria-hidden="true" /></span>
           <RowText title={t("voice.settings.local.files")} hint={count} />
           <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-        </button>
+        </Pressable>
       </SettingsRows>
     </SettingsGroup>
   );

@@ -56,7 +56,7 @@ describe("file chip preview button", () => {
   it("opens a Markdown or text file's preview from its name, and keeps saving on its own button", () => {
     const md = chip("notes.md");
     expect(md).toMatch(/aria-label="Preview file: notes.md"[^>]*>[^]*notes\.md/);
-    expect(md).toMatch(/class="table-action" aria-label="Save a copy of notes.md"/);
+    expect(md).toMatch(/<button[^>]*aria-label="Save a copy of notes.md"/);
     expect(chip("notes.txt")).toContain('aria-label="Preview file: notes.txt"');
     expect(chip("notes.md", {}, false)).not.toContain("Preview file:");
   });

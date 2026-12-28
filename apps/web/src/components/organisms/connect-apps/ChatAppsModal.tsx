@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { openExternalLink } from "@/lib/app-links";
@@ -8,9 +8,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { useChatApps, useChatAppSaves, useConnectChatApp } from "@/state/server-data/chat-apps";
 import type { Bot } from "@/state/store";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform, type MessengerStatus } from "../../../../../../packages/shared/messengers";
+import { Button } from "@/components/atoms/Button";
+import { PasswordField } from "@/components/atoms/PasswordField";
 import { useAskOnBotDevice } from "@/components/organisms/app-frame/AskConfirm";
-import { Card, CopyRow, fieldRowCls, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, pillCls, SheetPane, useSubPage } from "@/components/molecules/ListRows";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
+import { Card, CopyRow, fieldRowCls, FormDialog, ItemRow, LabelAction, NavRow, NoteRow, SheetPane, useSubPage } from "@/components/molecules/ListRows";
+import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { stateLine } from "@/components/organisms/bot-panel/chat-app-state";
 
@@ -72,9 +74,7 @@ function ToConnect({ bot, app, notRefreshed }: AppProps) {
       <Card label={t(telegram ? "chatApps.telegram.paste" : "chatApps.discord.paste")} data-sheet-group="key" footnote={t(telegram ? "chatApps.telegram.keyHint" : "chatApps.discord.keyHint")}>
         <form className={cn(fieldRowCls, "flex-row items-center")} onSubmit={(event) => { event.preventDefault(); if (key.trim() && !busy) void connect(key); }}>
           <KeyField app={app.platform} value={key} onChange={setKey} />
-          <button type="submit" className="ui-button shrink-0" disabled={busy || !key.trim()}>
-            <SteadyLabel words={[t("placeSetup.connect"), t("placeSetup.connecting")]}>{t(busy ? "placeSetup.connecting" : "placeSetup.connect")}</SteadyLabel>
-          </button>
+          <Button type="submit" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!key.trim()}>{t("placeSetup.connect")}</Button>
         </form>
         {error && <NoteRow tone="danger">{error}</NoteRow>}
       </Card>
@@ -132,8 +132,8 @@ function Groups({ bot, app, notRefreshed }: AppProps) {
         const failed = saves.failed(id);
         return (
           <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} hint={failed && <span role="alert" className="text-danger">{failed}</span>} value={waiting ? t("chatApps.waiting") : undefined}>
-            <button type="button" className={pillCls} aria-label={`${label}: ${name}`} disabled={saves.busy(id) || !(inside || waiting)}
-              onClick={() => void (inside ? saves.removeGroup(id) : saves.letIn(id))}><SteadyLabel words={labels}>{label}</SteadyLabel></button>
+            <Button size="row" aria-label={`${label}: ${name}`} busy={saves.busy(id)} disabled={!(inside || waiting)}
+              onClick={() => void (inside ? saves.removeGroup(id) : saves.letIn(id))}><SteadyLabel words={labels}>{label}</SteadyLabel></Button>
           </ItemRow>
         );
       })}
@@ -166,7 +166,7 @@ function NewKeyDialog({ bot, app, onClose }: { bot: Bot; app: MessengerPlatform;
   return (
     <FormDialog title={t("chatApps.newKey")} saveLabel={t("placeSetup.connect")} canSave={Boolean(key.trim())} busy={busy} error={error} onClose={onClose}
       onSave={async () => { if (await connect(key)) onClose(); }}>
-      <FormField label={t("chatApps.key")}><KeyField data-autofocus app={app} value={key} onChange={setKey} /></FormField>
+      <KeyField labelled app={app} value={key} onChange={setKey} />
     </FormDialog>
   );
 }
@@ -191,9 +191,12 @@ function useConnect(bot: Bot, app: MessengerPlatform) {
   return { busy, error, connect };
 }
 
-function KeyField({ app, value, onChange, ...rest }: { app: MessengerPlatform; value: string; onChange: (value: string) => void; "data-autofocus"?: boolean }) {
-  return (
-    <input {...rest} type="password" autoComplete="off" spellCheck={false} aria-label={t("chatApps.key")} placeholder={KEY_EXAMPLE[app]}
-      value={value} onChange={(event) => onChange(event.target.value)} className={textFieldCls} />
+function KeyField({ app, value, onChange, labelled = false }: { app: MessengerPlatform; value: string; onChange: (value: string) => void; labelled?: boolean }) {
+  const id = useId();
+  const field = (
+    <PasswordField id={id} data-autofocus={labelled ? "" : undefined} autoComplete="off" showLabel={t("keys.row.show")} aria-label={labelled ? undefined : t("chatApps.key")} placeholder={KEY_EXAMPLE[app]}
+      value={value} onValueChange={onChange} className={labelled ? undefined : "flex-1"} />
   );
+  if (!labelled) return field;
+  return <div className="flex flex-col gap-1"><label htmlFor={id} className={fieldLabelCls}>{t("chatApps.key")}</label>{field}</div>;
 }

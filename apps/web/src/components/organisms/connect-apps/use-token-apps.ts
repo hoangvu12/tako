@@ -18,7 +18,6 @@ export interface TokenApps {
   failed: boolean;
   askAgain: () => Promise<void>;
   accounts: (app: string) => TokenAccountView[];
-  /** `replaces`: the refused account this one takes over, keeping its server so every bot keeps its access. */
   connect: (app: TokenAppId, fields: Record<string, string>, replaces?: string) => Promise<string | null>;
   remove: (id: string) => Promise<void>;
   device: DeviceFlow | null;
@@ -28,7 +27,6 @@ export interface TokenApps {
 
 const message = (cause: unknown) => (friendlyError(cause));
 
-/** Apps connected with the person's own token or a device code: what is connected, and connecting one. */
 export function useTokenApps(): TokenApps {
   const { value: status, failed, whyFailed, askAgain } = useTokenAppsStatus();
   const sends = useTokenAppSends();
@@ -57,7 +55,6 @@ export function useTokenApps(): TokenApps {
     }
     if (mine !== signIn.current) return null;
     setDevice({ app, start, state: "waiting" });
-    // a browser sign-in has no code to read first: its page opens right away
     if (!start.userCode) void openExternalLink(start.verificationUrl);
     const deadline = Date.now() + start.expiresIn * 1000;
     let arriving: string | undefined;

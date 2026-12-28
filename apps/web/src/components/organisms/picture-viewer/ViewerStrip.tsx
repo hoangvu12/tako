@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { PhoneImage } from "@/lib/phone-bridge";
+import { Pressable } from "@/components/atoms/Pressable";
 import { useMotionReduced } from "@/components/molecules/SheetMotion";
 
 const keyOf = (image: PhoneImage, index: number) => `${image.id ?? index}:${image.src}`;
@@ -23,21 +24,20 @@ export const ViewerStrip = memo(function ViewerStrip({ images, index, onPick }: 
   return (
     <div ref={strip} data-viewer-strip="" className="flex max-w-full gap-1 overflow-x-auto p-0.5 [scrollbar-width:none]">
       {images.map((image, at) => (
-        <button
+        <Pressable
           key={keyOf(image, at)}
-          type="button"
           tabIndex={at === index ? 0 : -1}
           onClick={() => onPick(at)}
           aria-label={t("attach.viewMedia", { index: at + 1, count: images.length })}
           aria-current={at === index || undefined}
           className={cn(
-            "size-14 shrink-0 overflow-hidden rounded-[6px] transition-opacity duration-[120ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-            at === index && "outline-2 -outline-offset-2 outline-current",
-            image.messageId !== current.messageId && "opacity-35 hover:opacity-70 focus-visible:opacity-100",
+            "relative size-14 shrink-0 overflow-hidden rounded-square transition-opacity duration-[120ms] ease-out",
+            image.messageId !== current.messageId && "opacity-35 ready:hover:opacity-70 keyboard:opacity-100",
           )}
         >
           <img src={image.src} alt="" loading="lazy" decoding="async" draggable={false} className="size-full object-cover" />
-        </button>
+          {at === index && <span aria-hidden="true" className="absolute inset-0 rounded-square border-2 border-current" />}
+        </Pressable>
       ))}
     </div>
   );

@@ -6,6 +6,7 @@ import { useOnScreen } from "@/lib/on-screen";
 import { phoneApp } from "@/lib/store-app";
 import { useStoreRef } from "@/state/store-ref";
 import { hasItsLastPicture, type DesignCardPayload } from "../../../../../../packages/shared/design/card";
+import { Pressable } from "@/components/atoms/Pressable";
 import { joinedCorners } from "@/components/organisms/chat/chat-bubble";
 import { kindOf, type TabOf } from "@/components/organisms/right-side/tab-kinds";
 import { useMotionReduced } from "@/components/molecules/SheetMotion";
@@ -46,17 +47,16 @@ export function DesignCard({ design, isArriving }: { design: DesignCardPayload; 
   if (phoneApp()) return <div {...row}><div data-design-card={designId} className={CARD}>{look}</div></div>;
   return (
     <div {...row}>
-      <button
-        type="button"
+      <Pressable
         data-design-card={designId}
         aria-label={t("design.card.open", { name, state: words })}
         onPointerEnter={() => void kindOf(tab(false)).Draw.preload().catch(() => undefined)}
         onMouseDown={leaveCaretInComposer}
         onClick={(event) => store.dispatch({ type: "openTab", tab: tab(event.detail === 0) })}
-        className={cn(CARD, "cursor-pointer transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_9%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus")}
+        className={cn(CARD, "transition-colors duration-[120ms] ready:hover:bg-[color-mix(in_srgb,var(--color-app),var(--color-ink)_9%)]")}
       >
         {look}
-      </button>
+      </Pressable>
     </div>
   );
 }

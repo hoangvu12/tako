@@ -60,7 +60,7 @@ function KeyLine({ service, saysWhose }: { service: Keyed; saysWhose: boolean })
     <>
       <div ref={line} data-voice-setup-key={service.id} className={LINE}>
         {whose}
-        <KeyForm id={service.id} entry={entry} action={t("voice.key.check")} busyAction={t("voice.key.checking")} buttonClassName={cn(BUTTON_BESIDE_A_PILL, "w-[108px] max-sm:ms-auto")} className="max-sm:h-auto max-sm:flex-wrap" fieldClassName="max-sm:basis-full" autoFocus={changing}
+        <KeyForm id={service.id} entry={entry} action={t("voice.key.check")} busyAction={t("voice.key.checking")} buttonSize="row" buttonClassName="w-[108px] max-sm:ms-auto" className="max-sm:h-auto max-sm:flex-wrap" fieldClassName="max-sm:basis-full" autoFocus={changing}
           inTheField={<GetKeyLink id={service.id} namesTheService={false} />} />
       </div>
       {entry.problem && (

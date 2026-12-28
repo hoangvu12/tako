@@ -347,7 +347,7 @@ describe("one viewer for the whole conversation", () => {
     await show(createElement(PlatformContext.Provider, { value: platform },
       createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
       conversation({ one: picture("a"), two: picture("b"), three: picture("c") })));
-    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] [role=button]")!.click());
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] button")!.click());
     expect(shown()).toBe("Preview b");
     await press("ArrowRight");
     expect(shown()).toBe("Preview c");
@@ -360,7 +360,7 @@ describe("one viewer for the whole conversation", () => {
     const phone = (messages: Record<string, string>) => show(createElement(PlatformContext.Provider, { value: platform },
       createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }), conversation(messages)));
     await phone({ one: picture("a"), two: picture("b"), three: picture("c"), four: picture("d") });
-    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] [role=button]")!.click());
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] button")!.click());
     await phone({ one: picture("a"), three: picture("c"), four: picture("d") });
     expect(shown()).toBe("Preview b");
     await press("ArrowRight");
@@ -389,7 +389,7 @@ describe("one viewer for the whole conversation", () => {
     await show(createElement(PlatformContext.Provider, { value: platform },
       createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
       conversation({ one: picture("a"), two: picture("b") })));
-    await act(async () => host.querySelector<HTMLElement>("[data-mid=one] [role=button]")!.click());
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=one] button")!.click());
     const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
     const displaced = () => {
       const offsets: string[] = [];
