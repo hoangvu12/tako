@@ -136,9 +136,7 @@ describe("a batch on the agent-browser engine", () => {
     expect(lines[1]).toMatch(/^1\. fill: fill \{"selector":"#email","text":"ada@example.com"\}/);
     expect(lines[2]).toMatch(/^2\. click: click \{"selector":"#send"\}/);
     expect(lines.slice(3)).toEqual([expect.stringMatching(/^3\. screenshot: shot/), "[image]"]);
-    expect(calls().map((entry) => entry.name)).toEqual([
-      "agent_browser_eval", "agent_browser_fill", "agent_browser_eval", "agent_browser_eval", "agent_browser_click", "agent_browser_eval", "agent_browser_screenshot",
-    ]);
+    expect(calls().map((entry) => entry.name).filter((name) => name !== "agent_browser_eval")).toEqual(["agent_browser_fill", "agent_browser_click", "agent_browser_screenshot"]);
   });
 
   it("stops at the first failing step and ends with the page's snapshot", async () => {

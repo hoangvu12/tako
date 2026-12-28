@@ -99,6 +99,16 @@ export class CarriedRefs {
     this.#shots.set(key, { args: tool === "agent_browser_open" ? OPEN_SNAPSHOT : { ...record(args) }, refs, carried: null });
   }
 
+  gained(session: string, threadId: string, result: unknown): void {
+    const shot = this.#shots.get(this.#key(session, threadId));
+    const now = refsOf(result);
+    if (!shot || !now) return;
+    for (const [ref, entry] of now) {
+      if (!shot.refs.has(ref)) shot.refs.set(ref, entry);
+      if (shot.carried && !shot.carried.has(ref)) shot.carried.set(ref, ref);
+    }
+  }
+
   async restore(session: string, threadId: string, snapshot: SnapshotRpc): Promise<void> {
     const shot = this.#shots.get(this.#key(session, threadId));
     if (!shot) return;

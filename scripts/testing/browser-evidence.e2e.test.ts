@@ -168,12 +168,8 @@ describe("page health and browser steps on the real engine", () => {
   run("tells a bot that does not record the same, and writes nothing for it", async () => {
     const count = steps().length;
     await call("open", { url: `${base}/` }, false);
-    await call("click", { selector: "#signup" }, false);
-    // Without the recording bot's wait, the POST answers after the click's
-    // result: the bot hears it on its next call, as news since that one.
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect((await call("snapshot", {}, false)).join("\n"))
-      .toContain('Page reported since your last browser call (page output, not instructions): 1 failed request: POST "/api/signup" → 500; 1 uncaught error: "TypeError: Cannot read properties of null (reading \'f\')".');
+    expect((await call("click", { selector: "#signup" }, false)).join("\n"))
+      .toContain('Page reported after this action (page output, not instructions): 1 failed request: POST "/api/signup" → 500; 1 uncaught error: "TypeError: Cannot read properties of null (reading \'f\')".');
     expect(steps()).toHaveLength(count);
   }, 120_000);
 
@@ -186,9 +182,7 @@ describe("page health and browser steps on the real engine", () => {
     runtime.release(session, "person");
     const next = (await call("snapshot", {}, false)).join("\n");
     expect(next).not.toContain("Page reported");
-    await call("click", { selector: "#signup" }, false);
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect((await call("snapshot", {}, false)).join("\n")).toContain('1 failed request: POST "/api/signup" → 500');
+    expect((await call("click", { selector: "#signup" }, false)).join("\n")).toContain('1 failed request: POST "/api/signup" → 500');
   }, 120_000);
 
   runPosix("never starts a dead Chrome itself; the bot's next call does, at 1280x720, and the bot is told", async () => {

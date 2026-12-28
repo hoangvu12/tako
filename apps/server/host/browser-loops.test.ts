@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { LAST_STEP_DID_NOTHING, NOT_KNOWN } from "../browser/step-answer.ts";
 import { createBrowserLoops, SAME_STEP_LIMIT, terminalKind, type BrowserStop } from "./browser-loops.ts";
 
 const text = (value: string, isError = false) => ({ ...(isError ? { isError } : {}), content: [{ type: "text", text: value }] });
-const UNCHANGED = text("Clicked e12. The visible text of the page did not change.");
+const UNKNOWN = text(`Clicked e12. Nothing on the page answered this step within 1.2 s, ${NOT_KNOWN}`);
+const AFTER_NOTHING = text(`${UNKNOWN.content[0]!.text} ${LAST_STEP_DID_NOTHING}`);
 
 function harness() {
   const stops: BrowserStop[] = [];
@@ -12,26 +14,31 @@ function harness() {
 }
 
 describe("browser loop breaker", () => {
-  it("stops the run on the third identical step that did nothing, and names the site", () => {
+  it("stops the run once the same step is known to have done nothing three times, and names the site", () => {
     const h = harness();
     h.open("https://shop.example.com/cart");
-    for (let i = 1; i < SAME_STEP_LIMIT; i += 1) expect(h.loops.answer("t1", "agent_browser_click", { ref: "e12" }, UNCHANGED)).toBe(UNCHANGED);
-    const stopped = h.loops.answer("t1", "agent_browser_click", { ref: "e12" }, UNCHANGED);
-    expect(stopped.isError).toBe(true);
+    const press = (answer: typeof UNKNOWN) => h.loops.answer("t1", "agent_browser_click", { ref: "e12" }, answer);
+    expect(press(UNKNOWN)).toBe(UNKNOWN);
+    for (let i = 1; i < SAME_STEP_LIMIT; i += 1) expect(press(AFTER_NOTHING)).toBe(AFTER_NOTHING);
+    expect(press(AFTER_NOTHING).isError).toBe(true);
     expect(h.stops).toEqual([{ threadId: "t1", blocker: { kind: "loop", site: "shop.example.com" }, cause: "the same browser step did nothing 3 times on shop.example.com" }]);
   });
 
-  it("starts the count again when the step changes, the page changes, or a snapshot reads in between does not", () => {
+  it("never counts a step of which it is not known whether it worked", () => {
     const h = harness();
-    h.loops.answer("t1", "agent_browser_click", { ref: "e1" }, UNCHANGED);
-    h.loops.answer("t1", "agent_browser_click", { ref: "e1" }, UNCHANGED);
-    h.loops.answer("t1", "agent_browser_click", { ref: "e2" }, UNCHANGED);
-    h.loops.answer("t1", "agent_browser_click", { ref: "e2" }, text("Text that appeared on the page: Added."));
-    h.loops.answer("t1", "agent_browser_click", { ref: "e2" }, UNCHANGED);
-    h.loops.answer("t1", "agent_browser_snapshot", {}, text("- button e2"));
-    h.loops.answer("t1", "agent_browser_click", { ref: "e2" }, UNCHANGED);
+    for (let i = 0; i < 10; i += 1) h.loops.answer("t1", "agent_browser_click", { ref: "e12" }, UNKNOWN);
     expect(h.stops).toEqual([]);
-    h.loops.answer("t1", "agent_browser_click", { ref: "e2" }, UNCHANGED);
+  });
+
+  it("starts the count again when the step changes or the page changes, and not when a snapshot reads in between", () => {
+    const h = harness();
+    const press = (ref: string, answer: ReturnType<typeof text>) => h.loops.answer("t1", "agent_browser_click", { ref }, answer);
+    for (const answer of [UNKNOWN, AFTER_NOTHING, AFTER_NOTHING]) press("e1", answer);
+    for (const answer of [AFTER_NOTHING, AFTER_NOTHING, AFTER_NOTHING, text("Text that appeared on the page: Added."), UNKNOWN, AFTER_NOTHING]) press("e2", answer);
+    h.loops.answer("t1", "agent_browser_snapshot", {}, text("- button e2"));
+    press("e2", AFTER_NOTHING);
+    expect(h.stops).toEqual([]);
+    press("e2", AFTER_NOTHING);
     expect(h.stops).toHaveLength(1);
   });
 

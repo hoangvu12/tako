@@ -1,7 +1,6 @@
 // agent-browser 0.45.1's core profile advertises 36 tools, some with launch and session parameters a model must not set, and
 // every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
 import { withDialogTool } from "./browser-relayed-tools.ts";
-import { clip } from "./host/text-clip.ts";
 import { trimResultText } from "./mcp-trim.ts";
 import { recordsText } from "./records-block.ts";
 
@@ -97,53 +96,13 @@ export function withoutLifecycle(text: string): string {
   return JSON.stringify({ ...answer, data, ...(warning !== undefined && !parts.after ? { warning } : {}) }) + parts.after;
 }
 
-export interface PageState { url: string; title: string; text: string }
-
-/** Read with eval, not a snapshot: a snapshot replaces every @eN ref the model holds. */
-export const OBSERVE_PAGE_SCRIPT =
-  "JSON.stringify({ url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 200000) })";
-
-export function parsePageState(result: unknown): PageState | null {
+export function evalJson(result: unknown): unknown {
   if (!isRecord(result) || result.isError === true || !Array.isArray(result.content)) return null;
   const text = (result.content as unknown[]).find((part) => isRecord(part) && part.type === "text" && typeof part.text === "string") as { text: string } | undefined;
   try {
-    let value: unknown = JSON.parse(text?.text ?? "");
-    if (typeof value === "string") value = JSON.parse(value);
-    if (isRecord(value) && typeof value.url === "string" && typeof value.title === "string" && typeof value.text === "string") {
-      return { url: value.url, title: value.title, text: value.text };
-    }
-  } catch {}
-  return null;
-}
-
-const CHANGE_LINES = 20;
-const CHANGE_CHARS = 1_500;
-const CHANGE_LINE_CHARS = 500;
-
-function visibleLines(text: string): string[] {
-  return text.split("\n").map((line) => line.trim()).filter(Boolean);
-}
-
-function linesOnlyIn(next: string[], previous: string[]): string[] {
-  const left = new Map<string, number>();
-  for (const line of previous) left.set(line, (left.get(line) ?? 0) + 1);
-  return next.filter((line) => {
-    const count = left.get(line) ?? 0;
-    if (count) left.set(line, count - 1);
-    return !count;
-  });
-}
-
-function listLines(lines: string[]): string {
-  const shown: string[] = [];
-  let chars = 0;
-  for (const whole of lines) {
-    const line = clip(whole, CHANGE_LINE_CHARS);
-    if (shown.length === CHANGE_LINES || chars + line.length > CHANGE_CHARS) break;
-    shown.push(JSON.stringify(line));
-    chars += line.length;
-  }
-  return shown.join(", ") + (shown.length < lines.length ? ` and ${lines.length - shown.length} more lines` : "");
+    const value: unknown = JSON.parse(text?.text ?? "");
+    return typeof value === "string" ? JSON.parse(value) : value;
+  } catch { return null; }
 }
 
 const SENSITIVE_PARAM = /token|code|key|secret|pass|pwd|auth|session|sig|otp|state|nonce|credential|ticket|email/iu;
@@ -163,22 +122,6 @@ export function sanitizeUrl(href: string): string {
     `${encodeURIComponent(key)}=${SENSITIVE_PARAM.test(key) || value.includes("@") ? "…" : encodeURIComponent(value)}`).join("&");
   const text = `${url.origin}${url.pathname}${query ? `?${query}` : ""}${HASH_ROUTE.test(url.hash) ? url.hash : ""}`;
   return text.length > 500 ? `${text.slice(0, 499)}…` : text;
-}
-
-export function describePageChange(before: PageState, after: PageState): string {
-  if (after.url !== before.url) {
-    return `The page is now ${sanitizeUrl(after.url) || "a new address"}${after.title ? ` (${JSON.stringify(after.title)})` : ""}. Refs from earlier snapshots do not apply to it; take a snapshot before acting on refs.`;
-  }
-  const previous = visibleLines(before.text);
-  const next = visibleLines(after.text);
-  const added = linesOnlyIn(next, previous);
-  const removed = linesOnlyIn(previous, next);
-  const title = after.title !== before.title ? ` The title is now ${JSON.stringify(after.title)}.` : "";
-  if (!added.length && !removed.length) return `The visible text of the page did not change.${title}`;
-  return [
-    added.length ? `Text that appeared on the page: ${listLines(added)}.` : "",
-    removed.length ? `Text that disappeared: ${listLines(removed)}.` : "",
-  ].filter(Boolean).join(" ") + title;
 }
 
 export function shapeBrowserToolResult(result: unknown, options: { budget?: number; save?: (text: string) => string } = {}): unknown {

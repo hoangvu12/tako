@@ -291,7 +291,12 @@ lines.on('line', line => {
   else if (process.env.LEAK && m.params.name === 'bulky-secret') result = { content:[{type:'text',text:'x'.repeat(30000) + ' page says ' + process.env.LEAK}] };
   else if (process.env.LEAK && m.params.name !== 'agent_browser_get_url') result = { content:[{type:'text',text:'page says ' + process.env.LEAK},{type:'image',data:'AAAA',mimeType:'image/png'}], structuredContent:{ value: process.env.LEAK } };
   else if (m.params.name === 'agent_browser_eval' && process.env.FAIL_EVAL === '1') result = { isError:true, content:[{type:'text',text:'Evaluation failed'}] };
-  else if (m.params.name === 'agent_browser_eval') result = { content:[{type:'text',text:JSON.stringify(JSON.stringify({ url:'http://fixture.test/', title:'Fixture', text:pageText + '\\nSay hello' }))}] };
+  else if (m.params.name === 'agent_browser_eval') {
+    const none = { appeared:[],gone:[],changed:[],controls:[],states:[] }, at = { url:'http://fixture.test/', title:'Fixture', page:1 };
+    const said = String(m.params.arguments.script).endsWith('({"do":"before"})') ? { ...at, text:pageText, isAsBeforeLastStep:false }
+      : { ...at, answered:true, isWaiting:false, loads:false, byStep:{ ...none, changed:[['Ready', pageText]] }, maybe:none, byItself:[] };
+    result = { content:[{type:'text',text:JSON.stringify(JSON.stringify(said))}] };
+  }
   else if (m.params.name === 'agent_browser_click' && m.params.arguments.selector === '#missing') result = { isError:true, content:[{type:'text',text:'Element not found: #missing'}] };
   else if (m.params.name === 'agent_browser_click') { pageText = 'Hello, Ada'; result = { content:[{type:'text',text:JSON.stringify({ data:{ clicked:m.params.arguments.selector, lifecycle:{ launched:false, relaunchedBrowser:false, launchHash:1 } }, error:null, success:true }, null, 2)}] }; }
   else result = { content:[{type:'text',text:JSON.stringify(m.params)}],pid:process.pid };
@@ -426,7 +431,7 @@ describe("server-owned browser MCP runtime", () => {
     }) as { isError?: boolean; content: Array<{ text: string }> };
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual({ data: { clicked: "@e5" }, error: null, success: true });
-    expect(result.content[1].text).toBe('Text that appeared on the page: "Hello, Ada". Text that disappeared: "Ready".');
+    expect(result.content[1].text).toBe('Text that changed: "Ready" is now "Hello, Ada".');
   });
   it("still returns the action when reading the page fails, and does not read after a refused action", async () => {
     const failing = spec();

@@ -6,7 +6,7 @@ import { withTakoTools } from "./browser/offered-tools.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL } from "./browser-runtime.ts";
-import { DEFAULT_BROWSER_RESULT_BUDGET, describePageChange, HARNESS_OWNED_BROWSER_PARAMS, parsePageState, readsAroundBrowser, sanitizeUrl, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, withoutLifecycle } from "./browser-tool-shape.ts";
+import { DEFAULT_BROWSER_RESULT_BUDGET, HARNESS_OWNED_BROWSER_PARAMS, readsAroundBrowser, sanitizeUrl, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, withoutLifecycle } from "./browser-tool-shape.ts";
 
 // `agent-browser mcp --tools core` on the pinned 0.45.1, without its dialog and flow tools, plus Tako's own: guidance naming a tool the engine does not list costs a failed call.
 const ADVERTISED = new Set([
@@ -145,38 +145,6 @@ describe("browser tool shaping", () => {
     expect(shaped.content[0].text).not.toContain("lifecycle");
     const warned = action(false).replace('"success": true', '"success": true,\n  "warning": "the field is empty"') + "\n\nwarning: the field is empty";
     expect(withoutLifecycle(warned)).toBe('{"data":{"filled":"@e4"},"error":null,"success":true}\n\nwarning: the field is empty');
-  });
-
-  it("reads the page state eval returns as a JSON string", () => {
-    const state = { url: "https://example.test/", title: "Example", text: "Ready" };
-    expect(parsePageState({ content: [{ type: "text", text: JSON.stringify(JSON.stringify(state)) }] })).toEqual(state);
-    expect(parsePageState({ content: [{ type: "text", text: JSON.stringify(state) }] })).toEqual(state);
-    expect(parsePageState({ isError: true, content: [{ type: "text", text: JSON.stringify(JSON.stringify(state)) }] })).toBeNull();
-    expect(parsePageState({ content: [{ type: "text", text: "\"not a page\"" }] })).toBeNull();
-  });
-
-  it("describes a page change by its visible text, or by where the page went", () => {
-    const page = (text: string, url = "https://shop.test/order", title = "Order") => ({ url, title, text });
-    expect(describePageChange(page("Order\nNot submitted"), page("Order\nOrder placed. Confirmation number: C-9719")))
-      .toBe('Text that appeared on the page: "Order placed. Confirmation number: C-9719". Text that disappeared: "Not submitted".');
-    expect(describePageChange(page("Order\nReady"), page("Order\nReady"))).toBe("The visible text of the page did not change.");
-    expect(describePageChange(page("Item"), page("Item\nItem"))).toBe('Text that appeared on the page: "Item".');
-    expect(describePageChange(page("Search"), page("Ada Lovelace was born in 1815.", "https://en.wikipedia.org/wiki/Ada_Lovelace", "Ada Lovelace - Wikipedia")))
-      .toBe('The page is now https://en.wikipedia.org/wiki/Ada_Lovelace ("Ada Lovelace - Wikipedia"). Refs from earlier snapshots do not apply to it; take a snapshot before acting on refs.');
-    const many = Array.from({ length: 50 }, (_, index) => `Row ${index}`).join("\n");
-    const summary = describePageChange(page(""), page(many));
-    expect(summary).toContain('"Row 19"');
-    expect(summary).not.toContain('"Row 20"');
-    expect(summary).toContain("and 30 more lines");
-    expect(describePageChange(page("Sign in"), page("Welcome", "https://app.example.com/callback?code=abc123&lang=en#access_token=fake-token", "Welcome")))
-      .toBe('The page is now https://app.example.com/callback?code=…&lang=en ("Welcome"). Refs from earlier snapshots do not apply to it; take a snapshot before acting on refs.');
-  });
-
-  it("starts a long paragraph that appeared, and still names what came after it", () => {
-    const page = (text: string) => ({ url: "https://news.test/", title: "News", text });
-    const summary = describePageChange(page(""), page(`The council voted ${"on and on ".repeat(200)}\nOrder placed`));
-    expect(summary).toContain('"The council voted on and on');
-    expect(summary).toContain('…", "Order placed"');
   });
 
   it("keeps page addresses free of tokens, credentials and fragments, but keeps a hash route", () => {

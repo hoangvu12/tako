@@ -1,6 +1,6 @@
 import { killCliTree, spawnCli } from "./procs.ts";
 import { scrubHeldSecrets } from "../../packages/shared/redact.ts"; import { saveToolOutput } from "./tool-output.ts";
-import { DEFAULT_BROWSER_RESULT_BUDGET, describePageChange, markPageRead, OBSERVE_PAGE_SCRIPT, parsePageState, READ_OPEN_PAGE_ONLY, readsAroundBrowser, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, type PageState } from "./browser-tool-shape.ts";
+import { DEFAULT_BROWSER_RESULT_BUDGET, evalJson, markPageRead, READ_OPEN_PAGE_ONLY, readsAroundBrowser, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments } from "./browser-tool-shape.ts";
 import { BrowserLanes } from "./browser-lane.ts";
 import { AGENT_CLOSE_FAILED, BROWSER_CLOSING, BROWSER_CONTROL_REFUSAL, BROWSER_INTERRUPTED, BROWSER_RESTART_TOOL, LANE_BUSY, LAUNCH_CHANGED, PERSON_RESTART_STOPPED, PersonHoldAnswer, personStillHolds, personTookTab, personUsedTab, RESTART_BUSY, browserRefusal } from "./browser-refusals.ts";
 export { BROWSER_CONTROL_REFUSAL, BROWSER_RESTART_TOOL, browserRefusal };
@@ -16,6 +16,8 @@ import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SET
 import { runSteps } from "./browser/batch.ts";
 import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
+import { watchScript, type PageBefore, type WatchAsk } from "./browser/page-watch.ts";
+import { pageBeforeStep, tellStep } from "./browser/step-answer.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
 import { ThreadTabs, type ClosedThreadTab } from "./browser-thread-tabs.ts";
@@ -39,6 +41,8 @@ export { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL };
 /** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
 export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
 const LATE = Symbol("late"), HOLD_POLL_MS = 500;
+const PAGE_READ_MS = 5_000;
+const nullUnlessConnectionFails = (error: unknown): null => { if (error instanceof TransportError) throw error; return null; };
 const WAIT_MS_TOOL = "agent_browser_wait_ms";
 
 const PAGE_ACTIONS: ReadonlySet<string> = new Set([
@@ -574,23 +578,20 @@ export class BrowserRuntime {
         const stepsStarted = performance.now();
         const stepState = call ? await this.steps!.before(call) : null;
         phases.stepsMs = performance.now() - stepsStarted;
-        const observePage = async (): Promise<PageState | null> => {
+        const askPage = async (ask: WatchAsk): Promise<unknown> => {
           if (followUpMs() <= 0) return null;
           const observeStarted = performance.now();
           try {
-            return parsePageState(await entry.client.rpc("tools/call", {
-              name: "agent_browser_eval", arguments: { script: OBSERVE_PAGE_SCRIPT, timeoutMs: 5_000 },
-            }, followUpMs()));
-          } catch (error) {
-            if (error instanceof TransportError) throw error;
-            return null;
+            return evalJson(await entry.client.rpc("tools/call", {
+              name: "agent_browser_eval", arguments: { script: watchScript(ask), timeoutMs: PAGE_READ_MS },
+            }, followUpMs()).catch(nullUnlessConnectionFails));
           } finally {
             phases.observeMs = (phases.observeMs ?? 0) + performance.now() - observeStarted;
           }
         };
-        let before: PageState | null = null;
+        let before: PageBefore | null = null;
         if (method === "tools/call" && toolName !== undefined && PAGE_ACTIONS.has(toolName)) {
-          before = await observePage();
+          before = pageBeforeStep(await askPage({ do: "before" }));
           beforeDispatch?.();
           if (this.gate(session).owner !== null) throw this.taken(session);
         }
@@ -600,7 +601,7 @@ export class BrowserRuntime {
           beforeDispatch?.();
           if (this.gate(session).owner !== null) throw this.taken(session);
         }
-        const engineStarted = performance.now();
+        const engineStarted = performance.now(), actedAt = Date.now();
         if (method === "tools/call") { dispatched = true; gate.dispatched++; }
         const engineTimeoutMs = Math.max(1, Math.min(this.options.requestTimeoutMs, deadline - Date.now() - this.options.followUpReserveMs));
         const relayed = method === "tools/call" && toolName !== undefined ? RELAYED_TOOLS.get(toolName) : undefined;
@@ -641,13 +642,20 @@ export class BrowserRuntime {
         }
         if (before && result && typeof result === "object" && (result as { isError?: boolean }).isError !== true &&
             this.gate(session).owner === null) {
-          const after = await observePage();
+          const was = before, tool = toolName!;
+          const told = await this.dialogs.during(session, params, devTools, async () => ({ content: [{ type: "text", text: await tellStep(tool, was, {
+            ask: askPage, actedAt,
+            requests: () => this.relayCommand?.(spec, session, { action: "requests", type: "document,fetch,xhr" }, 1_000).catch(() => null) ?? Promise.resolve(null),
+            stopped: () => gate.owner !== null || gate.uncertain || gate.closing,
+            remainingMs: () => deadline - Date.now() - PAGE_READ_MS,
+            snapshot: async () => {
+              const page = await entry.client.rpc("tools/call", { name: "agent_browser_snapshot", arguments: { compact: true } }, Math.max(1, followUpMs())).catch(nullUnlessConnectionFails);
+              if (ctx) this.threadTabs.refs.gained(session, ctx.threadId, page); return firstText(page);
+            },
+          }) }] })) as { content: unknown[] };
           beforeDispatch?.();
-          if (after) {
-            const action = result as { content?: unknown[] };
-            const change = { type: "text", text: describePageChange(before, after) };
-            result = { ...action, content: [...(Array.isArray(action.content) ? action.content : []), change] };
-          }
+          const action = result as { content?: unknown[] };
+          result = { ...action, content: [...(Array.isArray(action.content) ? action.content : []), ...told.content] };
         }
         const showing = toolName === "agent_browser_open" ? openStillShowing(result) : null;
         const navigated = (toolName === "agent_browser_open" || (toolName === "agent_browser_tab_new" && typeof (args as { url?: unknown } | undefined)?.url === "string"));
@@ -756,18 +764,9 @@ export class BrowserRuntime {
   private async settle(client: BrowserClient, gate: Gate, deadline: number, fresh: boolean): Promise<string | null> {
     const rpcMs = () => Math.max(1, Math.min(this.options.requestTimeoutMs, deadline - Date.now()));
     const reader: PageReader = {
-      probe: async () => {
-        try {
-          return probeOfEval(await client.rpc("tools/call", { name: "agent_browser_eval", arguments: { script: PROBE_SCRIPT, timeoutMs: 5_000 } }, rpcMs()));
-        } catch (error) {
-          if (error instanceof TransportError) throw error;
-          return null;
-        }
-      },
+      probe: async () => probeOfEval(await client.rpc("tools/call", { name: "agent_browser_eval", arguments: { script: `(${watchScript({ do: "watch" })}, ${PROBE_SCRIPT})`, timeoutMs: PAGE_READ_MS } }, rpcMs()).catch(nullUnlessConnectionFails)),
       frameUrls: () => [],
-      loaded: async (timeoutMs) => {
-        await client.rpc("tools/call", { name: "agent_browser_wait_for_load", arguments: { state: "load", waitTimeoutMs: Math.max(1, timeoutMs) } }, rpcMs());
-      },
+      loaded: async (timeoutMs) => { await client.rpc("tools/call", { name: "agent_browser_wait_for_load", arguments: { state: "load", waitTimeoutMs: Math.max(1, timeoutMs) } }, rpcMs()); },
       stopped: () => gate.owner !== null || gate.uncertain || gate.closing,
     };
     let cleared = clearedChecks.get(gate);

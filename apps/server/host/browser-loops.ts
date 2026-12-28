@@ -1,10 +1,10 @@
 import type { BrowserBlocker } from "../../../packages/shared/failed-turn.ts";
+import { LAST_STEP_DID_NOTHING, NOT_KNOWN, NOTHING_ELSE, SAME_PAGE_AGAIN } from "../browser/step-answer.ts";
 
 export const SAME_STEP_LIMIT = 3;
 
 const ACTIONS = new Set(["agent_browser_click", "agent_browser_fill", "agent_browser_type", "agent_browser_press", "agent_browser_select",
   "agent_browser_check", "agent_browser_hover", "agent_browser_drag", "agent_browser_scroll", "agent_browser_upload"]);
-const UNCHANGED = "The visible text of the page did not change.";
 const NAVIGATED = /The page is now (\S+)/;
 
 const TERMINAL: ReadonlyArray<[BrowserBlocker["kind"], RegExp]> = [
@@ -78,8 +78,9 @@ export function createBrowserLoops(deps: { stop(stop: BrowserStop): void }) {
       if (told && ACTIONS.has(name)) return halt(threadId, { kind: told, site: state.site! }, `${state.site} was tried again after ${NOTE[told]}`);
       if (ACTIONS.has(name)) {
         const key = `${name}:${JSON.stringify(args ?? {})}`;
-        const stuck = result.isError === true || (text.includes(UNCHANGED) && !NAVIGATED.test(text));
-        state.unchanged = stuck ? (key === state.lastKey ? state.unchanged + 1 : 1) : 0;
+        const isSame = key === state.lastKey, before = isSame ? state.unchanged : 0;
+        const didNothing = result.isError === true || (isSame && (text.includes(LAST_STEP_DID_NOTHING) || text.endsWith(SAME_PAGE_AGAIN)));
+        state.unchanged = didNothing ? before + 1 : text.includes(NOT_KNOWN) || text.includes(NOTHING_ELSE) ? before : 0;
         state.lastKey = key;
         if (state.unchanged >= SAME_STEP_LIMIT) {
           return halt(threadId, { kind: "loop", ...(state.site ? { site: state.site } : {}) },

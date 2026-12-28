@@ -11,6 +11,7 @@ import { isEnter, isOneCharacter, keyCommits } from "../permissions/keys.ts";
 import { withoutTypedSecrets } from "../permissions/typed-passwords.ts";
 import { TypedWords } from "../permissions/typed-words.ts";
 import { recordsBody } from "../records-block.ts";
+import { NEW_CONTROLS } from "./step-answer.ts";
 
 type Args = Record<string, unknown>;
 interface Page { address: string; controls: ReadonlyMap<string, Control> }
@@ -147,7 +148,7 @@ export class BrowserPages {
     const controls = controlsIn(text);
     this.#pages.set(session, {
       address: pageAfter(page.address, PAGE_LINE.exec(text)?.[0], TITLE_LINE.exec(text)?.[1]),
-      controls: controls.size ? controls : page.controls,
+      controls: text.includes(NEW_CONTROLS) ? new Map([...page.controls, ...controls]) : controls.size ? controls : page.controls,
     });
   }
 
