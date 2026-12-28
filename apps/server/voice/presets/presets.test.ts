@@ -212,11 +212,12 @@ describe("an AI whose program Tako can't keep to what a call allows", () => {
 });
 
 describe("trying the model that is to think on calls", () => {
-  let home = "", isKeyRefused = false, requests = 0;
-  beforeEach(() => { home = mkdtempSync(join(tmpdir(), "tako-tries-")); isKeyRefused = false; requests = 0; });
+  let home = "", isKeyRefused = false, isOffline = false, requests = 0;
+  beforeEach(() => { home = mkdtempSync(join(tmpdir(), "tako-tries-")); isKeyRefused = isOffline = false; requests = 0; });
   afterEach(() => removeTempDir(home));
   const complete: NonNullable<ProviderInstance["adapter"]["chatCompletion"]> = async ({ model, messages }) => {
     requests += 1;
+    if (isOffline) throw new TypeError("fetch failed");
     if (isKeyRefused) throw new Error("The key was refused.");
     return {
       text: "ok", reasoning: "", protocolReasoning: "", protocolReasoningDetails: [], usage: null, finishReason: null,
@@ -266,6 +267,15 @@ describe("trying the model that is to think on calls", () => {
     await expect(presets.add({ name: "a", parts: pick("uses-them") })).rejects.toMatchObject({ status: 409, message: "The key was refused." });
     isKeyRefused = false;
     expect((await presets.add({ name: "a", parts: pick("uses-them") })).needs).toEqual([]);
+  });
+
+  it("says in plain words that the AI could not be reached, and keeps the preset that calls use", async () => {
+    const presets = presetsWith(keyed("uses-them", "talks-only")), { id } = await presets.add({ name: "a", parts: MIX });
+    isOffline = true;
+    await expect(presets.use(id)).rejects.toMatchObject({ status: 409, message: "Tako couldn't reach that AI just now. Try again." });
+    expect((await presets.list()).inUse).not.toBe(id);
+    isOffline = false;
+    expect((await presets.use(id)).inUse).toBe(id);
   });
 
   it("refuses for calls a model nobody picked that uses no functions, and the preset says what is wrong while its other parts still change", async () => {

@@ -7,6 +7,7 @@ import type { VoicesInUse } from "../../../../packages/shared/wire.ts";
 import type { AppConfig } from "../../config.ts";
 import type { ModelGroup } from "../../local-voice/models.ts";
 import type { SelectableInstance } from "../../default-model-selection.ts";
+import { engineFailureKind } from "../../drivers/engine-errors.ts";
 import { LONGEST_PRESET_NAME, NO_PRESET, type VoiceConfig } from "../config.ts";
 import type { KeyedCallService, ModelShelf } from "../contract.ts";
 import { troubleIn, type Shelves } from "../models.ts";
@@ -219,7 +220,8 @@ export function createVoicePresets(deps: VoicePresetDeps) {
     const { pick } = parts.thinks, { model, by } = whoThinks(pick, await takoThinks());
     if (!by || deps.thinkers.passedOn(by).includes(model)) return;
     await deps.thinkers.tryOut(by, pickedModel(by, model, pick)).catch((error: Error) => {
-      throw refusal(409, error.name === "TimeoutError" ? "That model took too long to answer. Try again, or pick another one." : error.message);
+      throw refusal(409, error.name === "TimeoutError" ? "That model took too long to answer. Try again, or pick another one."
+        : engineFailureKind(error.message) === "network" ? "Tako couldn't reach that AI just now. Try again." : error.message);
     });
   }
 
