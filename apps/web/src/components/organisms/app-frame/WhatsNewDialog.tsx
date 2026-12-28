@@ -34,7 +34,7 @@ export function UpdateArt({ updated, className }: { updated: boolean; className?
       <img src={updateCrowd} alt="" aria-hidden="true" draggable={false}
         className="pointer-events-none absolute inset-0 size-full select-none object-cover" />
       {updated && (
-        <span className="absolute left-3 top-3 rounded-full bg-[#fdfdfd]/88 px-2 py-0.5 text-[11px] font-semibold leading-4 text-[#1c1c1c]">
+        <span className="absolute left-3 top-3 rounded-full bg-[#fdfdfd]/88 px-2 py-0.5 text-note font-semibold text-[#1c1c1c]">
           {t("whatsNew.pill")}
         </span>
       )}
@@ -47,13 +47,13 @@ export function UpdateNotes({ releases, label, phone = false }: { releases: read
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? all : all.slice(0, NOTES_SHOWN_FIRST);
   const groups = groupChanges(shown);
-  const text = phone ? "text-[15px] leading-[21px]" : "text-[14px] leading-[20px] drawer:text-lead";
+  const text = phone ? "text-lead" : "text-body drawer:text-lead";
   return (
     <div data-whats-new-notes="">
-      <p className="m-0 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary drawer:text-lead drawer:tracking-normal">{label}</p>
+      <p className="m-0 text-label tracking-[0.015em] text-ink-secondary drawer:text-lead drawer:tracking-normal">{label}</p>
       {groups.map((group) => (
         <section key={group.kind ?? "all"} data-change-kind={group.kind ?? "all"} className="mt-4">
-          {group.kind && <h3 className="m-0 mb-1 text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{t(KIND_LABEL[group.kind])}</h3>}
+          {group.kind && <h3 className="m-0 mb-1 text-label font-normal tracking-[0.015em] text-ink-secondary">{t(KIND_LABEL[group.kind])}</h3>}
           <ul className="m-0 flex list-none flex-col p-0">
             {group.items.map((item, index) => (
               <li key={`${group.kind}-${index}`} className={cn("flex items-start gap-2.5 py-[5px] text-pretty text-ink", text)}>

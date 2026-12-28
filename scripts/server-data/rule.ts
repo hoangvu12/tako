@@ -143,7 +143,7 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/lib/voice-input/cleanup.ts",
   ],
   "sends the person's clicks to a bot's browser, whose page is asked for every few seconds while it shows": [
-    "apps/web/src/components/organisms/computers/LocalBrowser.tsx",
+    "apps/web/src/components/organisms/computers/LocalBrowserLive.tsx",
     "apps/web/src/mobile/PhoneBrowserTakeover.tsx",
   ],
   "updates an AI app, then reads the shared list of AI apps again": [

@@ -1,51 +1,40 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 
-import { botAccentScope } from "@/lib/bot-accent";
-import { EASE_OUT, PANEL_PUSH, SWAP } from "@/lib/motion-presets";
-import { IconButton } from "@/components/atoms/IconButton";
-import { TabList, Tabs } from "@/components/atoms/Tabs";
-import { MotionDiv } from "@/components/molecules/SheetMotion";
+import { useMotionReduced } from "@/components/molecules/SheetMotion";
+import { ANY_DIALOG } from "@/lib/dialogs";
 import { t } from "@/lib/i18n";
+import { PANEL_PUSH } from "@/lib/motion-presets";
+import { phoneApp } from "@/lib/store-app";
 import { useBotDocumentsAhead } from "@/state/server-data/bot-documents";
 import { useDesignsAhead } from "@/state/server-data/designs";
 import type { Bot, BotSettingsSection } from "@/state/store";
-import { Icon } from "@/components/atoms/icons/Icon";
-import { OfflineLine, OffWhen, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
-import type { useBotSettingsDerived } from "./useBotSettingsDerived";
-import { TabBoundary } from "@/components/molecules/TabBoundary";
-import { panelTabs, phoneApp, screenViewAllowed } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
-import { phoneTabFade, phoneTabSlide } from "@/mobile/motion";
-import { closesOnBack } from "@/mobile/back-layers";
-import { SheetPush } from "@/mobile/SheetPush";
-import { PAGES, resolveTarget, TAB_LABEL, type PanelTab, type PanelTarget, type SimplePageId } from "./page-registry";
-import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
-import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
-import { PanelHero } from "./PanelHero";
+import { TAB_LABEL } from "./page-registry";
+import { PanelPageView, pageTitle, PhonePanelPages } from "./PanelPages";
 import { PanelShareMenu } from "./PanelShareMenu";
+import { PanelTabsView } from "./PanelTabsView";
+import { PhonePanelBar } from "./PhonePanelBar";
+import { usePanelPlace } from "./use-panel-place";
+import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 
-export const PanelDetailsTab = lazyScreen("BotPanelDetails", async () => (await import("./DetailsTab")).DetailsTab);
-export const PanelAdvancedTab = lazyScreen("BotPanelAdvanced", async () => (await import("./AdvancedTab")).AdvancedTab);
-export const PanelAvatarEditor = lazyScreen("BotPanelAvatar", async () => (await import("./AvatarEditorCard")).AvatarEditorCard);
-export const PanelPageBody = lazyScreen("BotPanelPages", async () => (await import("./pages")).PageBody);
-export const PanelComputerTab = lazyScreen("BotPanelComputer", async () => (await import("@/components/organisms/computers/ComputerTab")).ComputerTab);
-export const PanelDesignsTab = lazyScreen("BotPanelDesigns", async () => (await import("@/components/organisms/designs/DesignsTab")).DesignsTab);
+const VIEW = "@container absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain scroll-pt-11 bg-app px-4 pb-8 [scrollbar-gutter:stable] in-[.tako-mobile]:[scrollbar-width:none]";
 
-function initialTarget(section: BotSettingsSection | null, link: PanelLink | null): PanelTarget {
-  return section ? resolveTarget(linkTarget(section, link)) : { tab: "details" };
-}
-
-const READ_OFFLINE: ReadonlySet<SimplePageId> = new Set(["routines", "threads"]);
-
-interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
-const panelLeftAt = new Map<string, LeftAt>();
-const scrolledTo = new Map<string, number>();
+const WIPE_VARIANTS = {
+  enter: (direction: number) => ({ x: direction > 0 ? PANEL_PUSH.pushFrom : PANEL_PUSH.under, opacity: 1, zIndex: direction > 0 ? 1 : 0 }),
+  center: { x: "0%", opacity: 1 },
+  exit: (direction: number) => (direction > 0 ? { x: PANEL_PUSH.under, opacity: 0, zIndex: 0 } : { x: PANEL_PUSH.pushFrom, opacity: 1, zIndex: 1 }),
+};
 
 function PanelAhead({ bot }: { bot: Bot }) {
   useBotDocumentsAhead(bot);
   useDesignsAhead(bot);
   return null;
+}
+
+function usePushDirection(depth: number): number {
+  const nav = useRef({ depth, direction: 1 });
+  if (nav.current.depth !== depth) nav.current = { depth, direction: depth > nav.current.depth ? 1 : -1 };
+  return nav.current.direction;
 }
 
 export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onClose }: {
@@ -55,383 +44,60 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, onC
   computerRequest?: number;
   onClose: () => void;
 }) {
-  const link = usePanelLink();
-  const [left] = useState(() => {
-    const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);
-    return at && at.section === linkedSection && at.link === link ? at : null;
-  });
-  const [tab, setTab] = useState<PanelTab>(() => { if (left) return left.tab; const first = initialTarget(linkedSection, link).tab; return panelTabs().includes(first) ? first : "details"; });
-  const [stack, setStack] = useState<SimplePageId[]>(() => {
-    if (left) return left.stack;
-    const page = initialTarget(linkedSection, link).page;
-    return page ? [page] : [];
-  });
-  const [anchor, setAnchor] = useState<string | null>(() => (left ? null : initialTarget(linkedSection, link).anchor ?? null));
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingInstructions, setEditingInstructions] = useState(() => !left && Boolean(initialTarget(linkedSection, link).editInstructions));
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<HTMLDivElement>(null);
-  const page = stack.at(-1) ?? null;
-
-  const scrollTop = () => bodyRef.current?.scrollTo({ top: 0 });
-  const go = (to: PanelTarget) => {
-    const target = resolveTarget(to);
-    if (!panelTabs().includes(target.tab)) return;
-    setTab(target.tab);
-    setStack(target.page ? [target.page] : []);
-    setAnchor(target.anchor ?? null);
-    setEditorOpen(false);
-    setEditingInstructions(Boolean(target.editInstructions));
-    scrollTop();
-  };
-  const [tabSwapped, setTabSwapped] = useState(false);
-  const openTab = (next: PanelTab) => {
-    wakeSystemControls();
-    go({ tab: next });
-    setTabSwapped(true);
-  };
-  const openPage = (next: SimplePageId) => {
-    if (next === "settings") return go({ tab: "advanced" });
-    wakeSystemControls();
-    setStack((current) => [...current, next]);
-    setEditorOpen(false);
-    setEditingInstructions(false);
-    scrollTop();
-  };
-  const closeEditor = useCallback(() => {
-    setEditorOpen(false);
-    wakeSystemControls();
-    editorRef.current?.querySelector<HTMLElement>("[data-panel-avatar]")?.focus();
-  }, []);
-  const phone = phoneApp();
-  useEffect(() => (phone && editorOpen ? closesOnBack(closeEditor) : undefined), [phone, editorOpen, closeEditor]);
-  const back = () => {
-    wakeSystemControls();
-    setTabSwapped(false);
-    setStack((current) => current.slice(0, -1));
-    scrollTop();
-  };
-
-  const followed = useRef(left);
-  useEffect(() => {
-    if (followed.current?.section === linkedSection && followed.current.link === link) return;
-    followed.current = null;
-    if (linkedSection) go(linkTarget(linkedSection, link));
-  }, [linkedSection, link]);
-  const shownRequest = useRef(left?.computerRequest ?? computerRequest);
-  useEffect(() => {
-    if (shownRequest.current === computerRequest) return;
-    shownRequest.current = computerRequest;
-    go({ tab: "computer" });
-  }, [computerRequest]);
-
-  useEffect(() => {
-    panelLeftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
-  }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
-
-  useLayoutEffect(() => {
-    const onceTheColumnIsSized = requestAnimationFrame(() => { if (left) bodyRef.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 }); });
-    return () => {
-      cancelAnimationFrame(onceTheColumnIsSized);
-      scrolledTo.set(bot.id, bodyRef.current?.scrollTop ?? 0);
-    };
-  }, [left, bot.id]);
-
-  useEffect(() => {
-    if (!anchor) return;
-    const body = bodyRef.current!;
-    const land = () => {
-      const card = body.querySelector(`[data-panel-card="${anchor}"]`);
-      if (!card) return;
-      card.scrollIntoView({ block: "start" });
-      setAnchor(null);
-    };
-    const whileItsTabLoads = new MutationObserver(land);
-    whileItsTabLoads.observe(body, { childList: true, subtree: true });
-    land();
-    return () => whileItsTabLoads.disconnect();
-  }, [anchor, page, tab]);
+  const place = usePanelPlace({ bot, linkedSection, computerRequest });
+  const { tab, stack, page, body, back, backTo, openPage } = place;
+  const direction = usePushDirection(stack.length);
+  const isReduced = useMotionReduced();
+  const setBody = (element: HTMLDivElement | null) => { if (element) body.current = element; };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    const target = event.target as Partial<Element> | null;
-    const inDialog = typeof target?.closest === "function" ? target.closest('[role="dialog"], [role="alertdialog"]') : null;
-    const ownDialog = inDialog && !inDialog.contains(event.currentTarget) && inDialog !== editorRef.current && !editorRef.current?.contains(inDialog);
-    if (ownDialog) return;
-    if (editorOpen) closeEditor();
-    else if (stack.length > 0) back();
-    else return;
+    if (event.key !== "Escape" || event.defaultPrevented || stack.length === 0) return;
+    const dialog = (event.target as Element).closest(ANY_DIALOG);
+    if (dialog && !dialog.contains(event.currentTarget)) return;
+    back();
     event.preventDefault();
     event.stopPropagation();
   };
 
-  const backLabel = stack.length > 1 ? t(PAGES[stack[stack.length - 2]!].title, { name: bot.name }) : t(TAB_LABEL[tab]);
-
-  const depth = stack.length;
-  const nav = useRef({ depth, direction: 1 });
-  if (nav.current.depth !== depth) nav.current = { depth, direction: depth > nav.current.depth ? 1 : -1 };
-  const direction = nav.current.direction;
-  const prefersReduced = useReducedMotion();
-  const reduced = prefersReduced || (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true");
-  const viewKey = page === null ? "tabs" : `${depth}:${page}`;
-  const order = panelTabs();
-  const tabMove = useRef({ tab, direction: 1, span: 1 });
-  if (tabMove.current.tab !== tab) {
-    const delta = order.indexOf(tab) - order.indexOf(tabMove.current.tab);
-    tabMove.current = { tab, direction: delta >= 0 ? 1 : -1, span: Math.max(1, Math.abs(delta)) };
-  }
-
-  const tabContent = (
-    <OffWhen off={bot.deviceOffline && tab !== "details"}>
-      {tab === "details" && <PanelDetailsTab bot={bot} derived={derived} onOpen={openPage} />}
-      {tab === "computer" && screenViewAllowed() && <TabBoundary name={bot.name}><PanelComputerTab bot={bot} /></TabBoundary>}
-      {tab === "designs" && <PanelDesignsTab bot={bot} />}
-      {tab === "advanced" && <PanelAdvancedTab bot={bot} derived={derived} onOpen={openPage} />}
-    </OffWhen>
-  );
-
-  const tabsView = (
-    <>
-      <div data-panel-head className="contents">
-        <div className="relative pb-3 pt-2" ref={editorRef}>
-          <OffWhileOffline>
-            <PanelHero
-              bot={bot}
-              patch={derived.patch}
-              editorOpen={editorOpen}
-              onToggleEditor={() => { wakeSystemControls(); setEditorOpen((open) => !open); }}
-            />
-          </OffWhileOffline>
-          <OfflineLine name={bot.name} />
-          {reduced ? (
-            editorOpen && (
-              <>
-                <div className="fixed inset-0 z-20" aria-hidden="true" data-panel-scrim onClick={closeEditor} />
-                <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
-              </>
-            )
-          ) : (
-            <AnimatePresence onExitComplete={wakeSystemControls}>
-              {editorOpen && (
-                <motion.div
-                  key="avatar-scrim"
-                  className="fixed inset-0 z-20"
-                  aria-hidden="true"
-                  data-panel-scrim
-                  onClick={closeEditor}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: AVATAR_SCRIM_IN }}
-                  exit={{ opacity: 0, pointerEvents: "none", transition: AVATAR_POP_OUT }}
-                />
-              )}
-              {editorOpen && (
-                <motion.div
-                  key="avatar-editor"
-                  className="absolute inset-x-0 top-0 z-30"
-                  style={{ transformOrigin: "50% 84px" }}
-                  initial={{ opacity: 0, scale: 0.94, y: -8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, transition: AVATAR_POP_IN }}
-                  exit={{ opacity: 0, scale: 0.96, y: -6, pointerEvents: "none", transition: AVATAR_POP_OUT }}
-                >
-                  <PanelAvatarEditor bot={bot} onPatch={derived.patch} onClose={closeEditor} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          )}
-        </div>
-        <div
-          data-panel-tabs
-          className="sticky top-0 z-[1] -mx-4 flex justify-center bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
+  const tabsView = <PanelTabsView bot={bot} derived={derived} place={place} />;
+  const desktopView = (): ReactNode => {
+    const under = stack.at(-2);
+    const content = page === null ? tabsView
+      : <PanelPageView page={page} bot={bot} backLabel={under ? pageTitle(under, bot) : t(TAB_LABEL[tab])} onBack={back} onOpen={openPage} />;
+    const key = page === null ? "tabs" : `${stack.length}:${page}`;
+    if (isReduced) return <div key={key} ref={setBody} className={VIEW}>{content}</div>;
+    return (
+      <AnimatePresence initial={false} custom={direction}>
+        <motion.div
+          key={key}
+          ref={setBody}
+          custom={direction}
+          variants={WIPE_VARIANTS}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ duration: PANEL_PUSH.duration, ease: PANEL_PUSH.ease }}
+          className={VIEW}
         >
-          <Tabs value={tab} onValueChange={openTab}>
-            <TabList label={t("botPanel.ui.botSettingsSimpleTabs")} tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))} className="-mx-3" />
-          </Tabs>
-        </div>
-      </div>
-      {phone ? (
-        <AnimatePresence initial={false} mode="popLayout" custom={tabMove.current}>
-          <MotionDiv
-            key={tab}
-            role="tabpanel" aria-label={t(TAB_LABEL[tab])} className="pt-2.5"
-            custom={tabMove.current}
-            variants={reduced ? phoneTabFade : phoneTabSlide}
-            initial={tabSwapped ? "enter" : false}
-            animate="center"
-            exit="exit"
-          >
-            {tabContent}
-          </MotionDiv>
-        </AnimatePresence>
-      ) : (
-        <MotionDiv
-          key={tab}
-          role="tabpanel" aria-label={t(TAB_LABEL[tab])} className="pt-2.5"
-          initial={reduced || !tabSwapped ? false : SWAP.initial}
-          animate={SWAP.animate}
-        >
-          {tabContent}
-        </MotionDiv>
-      )}
-    </>
-  );
-
-  const pageView = page === null ? null : (
-    <div data-panel-page-view={page}>
-      <div className="sticky top-0 z-[1] -mx-4 flex h-11 items-center bg-app px-3">
-        <IconButton square size="row"
-          data-panel-back
-          label={t("botPanel.backTo", { place: backLabel })}
-          title={backLabel}
-          onClick={back}
-        >
-          <Icon name="chevron-left" size={14} />
-        </IconButton>
-        <span data-panel-page-title className="pointer-events-none absolute left-1/2 max-w-[60%] -translate-x-1/2 truncate text-[13px] font-medium leading-[18px]">
-          {t(PAGES[page].title, { name: bot.name })}
-        </span>
-      </div>
-      {PAGES[page].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[page].intro, { name: bot.name })}</p>}
-      <OfflineLine name={bot.name} />
-      <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(page)}>
-        <div className="flex flex-col gap-3">
-          <PanelPageBody
-            page={page}
-            bot={bot}
-            derived={derived}
-            onOpen={openPage}
-            editingInstructions={editingInstructions}
-            onEditInstructions={setEditingInstructions}
-          />
-        </div>
-      </OffWhen>
-    </div>
-  );
-
-  const viewCls = "@container absolute inset-0 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain scroll-pt-11 bg-app px-4 pb-8 [scrollbar-gutter:stable]";
-  const setBody = (element: HTMLDivElement | null) => { if (element) bodyRef.current = element; };
-  const view = (content: ReactNode) => reduced ? (
-    <div key={viewKey} ref={setBody} className={viewCls}>{content}</div>
-  ) : (
-    <motion.div
-      key={viewKey}
-      ref={setBody}
-      custom={direction}
-      variants={WIPE_VARIANTS}
-      initial="enter"
-      animate="center"
-      exit="exit"
-      transition={{ duration: PANEL_PUSH.duration, ease: PANEL_PUSH.ease }}
-      className={viewCls}
-    >
-      {content}
-    </motion.div>
-  );
-
-  const popTo = useCallback((depth: number) => {
-    wakeSystemControls();
-    setTabSwapped(false);
-    setStack((current) => current.slice(0, depth));
-  }, []);
+          {content}
+        </motion.div>
+      </AnimatePresence>
+    );
+  };
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <PanelAhead bot={bot} />
       <span id="bot-settings-title" className="sr-only">{bot.name}</span>
-      {phone && (
-        <div data-panel-bar className="relative ms-2 flex h-[60px] shrink-0 items-center justify-end gap-2 p-3 ps-1">
-          <PanelShareMenu bot={bot} />
-          <IconButton look="floating" size="card" onClick={onClose} label={t("botPanel.closePanel")}>
-            <Icon name="close" size={16} />
-          </IconButton>
-        </div>
-      )}
-
+      {phoneApp() && <PhonePanelBar onClose={onClose}><PanelShareMenu bot={bot} /></PhonePanelBar>}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {phone ? (
+        {phoneApp() ? (
           <>
-            <div ref={setBody} className={viewCls}>{tabsView}</div>
-            <PhonePanelStack
-              stack={stack}
-              index={0}
-              bot={bot}
-              derived={derived}
-              onOpen={openPage}
-              onPopTo={popTo}
-              editingInstructions={editingInstructions}
-              onEditInstructions={setEditingInstructions}
-            />
+            <div ref={setBody} className={VIEW}>{tabsView}</div>
+            <PhonePanelPages stack={stack} bot={bot} onOpen={openPage} onBackTo={backTo} />
           </>
-        ) : reduced ? view(page === null ? tabsView : pageView) : (
-          <AnimatePresence initial={false} custom={direction}>
-            {view(page === null ? tabsView : pageView)}
-          </AnimatePresence>
-        )}
+        ) : desktopView()}
       </div>
     </div>
   );
 }
-
-function PhonePanelStack({ stack, index, bot, derived, onOpen, onPopTo, editingInstructions, onEditInstructions }: {
-  stack: readonly SimplePageId[];
-  index: number;
-  bot: Bot;
-  derived: ReturnType<typeof useBotSettingsDerived>;
-  onOpen: (next: SimplePageId) => void;
-  onPopTo: (depth: number) => void;
-  editingInstructions: boolean;
-  onEditInstructions: (open: boolean) => void;
-}) {
-  const current = stack[index] ?? null;
-  const lastRef = useRef<SimplePageId | null>(null);
-  if (current) lastRef.current = current;
-  const shown = current ?? lastRef.current;
-  const close = useCallback(() => onPopTo(index), [onPopTo, index]);
-  if (!shown) return null;
-  return (
-    <SheetPush
-      open={current !== null}
-      onClose={close}
-      title={t(PAGES[shown].title, { name: bot.name })}
-      pageId={`panel:${shown}`}
-    >
-      <div {...botAccentScope(bot.color)} className="contents">
-        <div data-panel-page-view={shown} className="px-4 pb-8 pt-2">
-          {PAGES[shown].intro && <p className="mx-3 mb-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(PAGES[shown].intro, { name: bot.name })}</p>}
-          <OfflineLine name={bot.name} />
-          <OffWhen off={bot.deviceOffline && !READ_OFFLINE.has(shown)}>
-            <div className="flex flex-col gap-3">
-              <PanelPageBody
-                page={shown}
-                bot={bot}
-                derived={derived}
-                onOpen={onOpen}
-                editingInstructions={editingInstructions}
-                onEditInstructions={onEditInstructions}
-              />
-            </div>
-          </OffWhen>
-        </div>
-      </div>
-      <PhonePanelStack
-        stack={stack}
-        index={index + 1}
-        bot={bot}
-        derived={derived}
-        onOpen={onOpen}
-        onPopTo={onPopTo}
-        editingInstructions={editingInstructions}
-        onEditInstructions={onEditInstructions}
-      />
-    </SheetPush>
-  );
-}
-
-const AVATAR_SCRIM_IN = { duration: 0.16, ease: EASE_OUT } as const;
-const AVATAR_POP_IN = { type: "spring", stiffness: 520, damping: 36, mass: 0.85, opacity: { duration: 0.15, ease: EASE_OUT } } as const;
-const AVATAR_POP_OUT = { duration: 0.13, ease: EASE_OUT } as const;
-
-const WIPE_VARIANTS = {
-  enter: (direction: number) => ({ x: direction > 0 ? PANEL_PUSH.pushFrom : PANEL_PUSH.under, opacity: 1, zIndex: direction > 0 ? 1 : 0 }),
-  center: { x: "0%", opacity: 1 },
-  exit: (direction: number) => (direction > 0 ? { x: PANEL_PUSH.under, opacity: 0, zIndex: 0 } : { x: PANEL_PUSH.pushFrom, opacity: 1, zIndex: 1 }),
-};

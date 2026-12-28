@@ -45,7 +45,7 @@ it.each(["bot", "conversation", "pagehide", "unmount"])("releases a late take af
   expect(seen.here).toBe(false);
   expect(fetch).toHaveBeenCalledWith("/api/bots/first/computer/control", expect.objectContaining({
     keepalive: true,
-    body: expect.stringMatching(/^\{"action":"release","controlLeaseId":"[a-f0-9]{36}"\}$/),
+    body: expect.stringMatching(/^\{"action":"release","controlLeaseId":"[a-f0-9-]{36}"\}$/),
   }));
   if (action === "unmount") root = createRoot(document.createElement("div"));
 });
@@ -78,7 +78,7 @@ it.each([true, false])("heartbeats only a hold this view owns (owned: %s), and s
   expect(checks()).toHaveLength(owned ? 3 : 0);
   if (owned) {
     expect(checks()[0]).toEqual(["/api/bots/first/computer/control", expect.objectContaining({
-      method: "POST", keepalive: true, body: expect.stringMatching(/^\{"action":"check","controlLeaseId":"[a-f0-9]{36}"\}$/),
+      method: "POST", keepalive: true, body: expect.stringMatching(/^\{"action":"check","controlLeaseId":"[a-f0-9-]{36}"\}$/),
     })]);
   }
   act(() => { window.dispatchEvent(new Event("pagehide")); });

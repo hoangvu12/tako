@@ -14,10 +14,10 @@ interface Offer { tab: SideTab; note?: string }
 
 export function OfferRow({ kind, icon, title, note, disabled, onClick }: { kind: SideTab["kind"]; icon: ReactNode; title: string; note?: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Pressable data-side-offer={kind} disabled={disabled} onClick={onClick} className="flex h-14 w-full items-center gap-3 rounded-[14px] px-3 text-start text-ink ready:hover:bg-ink/[0.05] off:text-ink-secondary">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-ink/[0.06]">{icon}</span>
-      <span dir="auto" className="min-w-0 flex-1 truncate text-[14px] font-medium leading-5">{title}</span>
-      {note && <span className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{note}</span>}
+    <Pressable data-side-offer={kind} disabled={disabled} onClick={onClick} className="flex h-14 w-full items-center gap-3 rounded-window px-3 text-start text-ink ready:hover:bg-ink/[0.05] off:text-ink-secondary">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-ink/[0.06]">{icon}</span>
+      <span dir="auto" className="min-w-0 flex-1 truncate text-body font-medium">{title}</span>
+      {note && <span className="shrink-0 text-label text-ink-secondary">{note}</span>}
     </Pressable>
   );
 }

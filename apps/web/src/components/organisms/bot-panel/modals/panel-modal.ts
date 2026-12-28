@@ -5,18 +5,10 @@ import type { JobRef } from "@/state/server-data/known-jobs";
 import type { Bot } from "@/state/store";
 import { BOT_SETTINGS_LABELS, type BotSettingsPage } from "../../../../../../../packages/shared/app-places";
 
-/** The bot's own settings that open as a centred dialog over the panel instead of a page inside it. */
-export const MODAL_PAGES = ["instructions", "memory", "folder", "backups"] as const;
-export type ModalPage = (typeof MODAL_PAGES)[number];
-
 export type SheetPage = BotSettingsPage;
 
 export function sheetLabel(page: SheetPage, bot: Pick<Bot, "name">): string {
   return t(BOT_SETTINGS_LABELS[page], { name: bot.name });
-}
-
-export function isModalPage(page: string | undefined): page is ModalPage {
-  return page !== undefined && (MODAL_PAGES as readonly string[]).includes(page);
 }
 
 export interface ModalRequest {
@@ -28,16 +20,13 @@ export interface ModalRequest {
 let pending: ModalRequest | null = null;
 let count = 0;
 const watchers = new Set<() => void>();
-// a request can be made while the panel renders: tell the watchers after it
-const notify = () => queueMicrotask(() => { for (const watch of Array.from(watchers)) watch(); });
+const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 
-/** Asks the Advanced tab to open `page`'s dialog; a deep link lands there and the tab picks the request up. */
 export function requestPanelModal(page: SheetPage, job?: JobRef): void {
   pending = { page, ...(job ? { job } : {}), nonce: ++count };
   notify();
 }
 
-/** Marks a request as handled, unless a newer one came meanwhile. */
 export function takePanelModalRequest(request: ModalRequest): void {
   if (pending !== request) return;
   pending = null;
@@ -51,13 +40,10 @@ function subscribe(watch: () => void) {
   };
 }
 
-const snapshot = () => pending;
-
-export function usePanelModalRequest(): ModalRequest | null {
-  return useSyncExternalStore(subscribe, snapshot, snapshot);
-}
-
-/** The dialog asked for and not yet opened, if any. */
 export function pendingPanelModal(): ModalRequest | null {
   return pending;
+}
+
+export function usePanelModalRequest(): ModalRequest | null {
+  return useSyncExternalStore(subscribe, pendingPanelModal, pendingPanelModal);
 }

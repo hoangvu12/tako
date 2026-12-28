@@ -24,7 +24,7 @@ import { BareSlider, Slider } from "../../apps/web/src/components/atoms/Slider";
 import { Spinner } from "../../apps/web/src/components/atoms/Spinner";
 import { StatusDot } from "../../apps/web/src/components/atoms/StatusDot";
 import { Switch } from "../../apps/web/src/components/atoms/Switch";
-import { TabList, TabPanel, Tabs } from "../../apps/web/src/components/atoms/Tabs";
+import { BareTab, BareTabList, TabList, TabPanel, Tabs } from "../../apps/web/src/components/atoms/Tabs";
 import { TextArea } from "../../apps/web/src/components/atoms/TextArea";
 import { TextButton, TextLink } from "../../apps/web/src/components/atoms/TextButton";
 import { TextField } from "../../apps/web/src/components/atoms/TextField";
@@ -37,6 +37,7 @@ import { FoldingList, FoldingRow } from "../../apps/web/src/components/molecules
 import { Menu, MenuContextTrigger, menuGroups, MenuTrigger } from "../../apps/web/src/components/molecules/Menu";
 import { Notice } from "../../apps/web/src/components/molecules/Notice";
 import { Popover } from "../../apps/web/src/components/molecules/Popover";
+import { SearchList, SearchListField, SearchListRow, SearchListRows } from "../../apps/web/src/components/molecules/SearchList";
 import { TimePicker } from "../../apps/web/src/components/molecules/TimePicker";
 import { TitleTooltips } from "../../apps/web/src/components/molecules/TitleTooltips";
 import { say, sayWithUndo, Toasts } from "../../apps/web/src/components/molecules/Toasts";
@@ -313,6 +314,13 @@ function Strips() {
           <TabPanel value="designs" className="px-2 text-label text-ink-secondary">2 designs from this chat</TabPanel>
         </Tabs>
       </Line>
+      <Line name="Without a look">
+        <Tabs value={tab} onValueChange={setTab}>
+          <BareTabList label="Open pages" className="flex gap-1">
+            {["files", "computer", "designs"].map((page) => <BareTab key={page} value={page} className={cn("h-7 rounded-field px-2.5 text-label capitalize touch:h-11", page === tab ? "bg-fill text-ink" : "text-ink-secondary")}>{page}</BareTab>)}
+          </BareTabList>
+        </Tabs>
+      </Line>
     </Group>
   );
 }
@@ -516,6 +524,7 @@ function Popups() {
         <Folding />
       </Line>
       <Picks />
+      <Finding />
       <Line name="Messages">
         <Button onClick={() => say("Copied the link")}>Say it</Button>
         <Button onClick={() => sayWithUndo({ kind: "deleted", text: "Deleted the chat", failedText: "Couldn’t bring it back", undo: () => Promise.resolve() })}>With Undo</Button>
@@ -523,6 +532,27 @@ function Popups() {
       </Line>
       <Line name="Hover text"><Button title="Shown after a short rest">Rest on me</Button><Button title="The words glide from one to the next">Then on me</Button></Line>
     </Group>
+  );
+}
+
+const FOUND = [{ name: "Pepper", detail: "Answered the refund for order 1042" }, { name: "Opening hours in July", detail: "A chat from Monday" }, { name: "Settings", detail: "General" }];
+
+function Finding() {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const rows = FOUND.filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()));
+  const marked = (rows.find(({ name }) => name === picked) ?? rows[0])?.name ?? null;
+  return (
+    <Line name="Search list" nameAtTop>
+      <div className="flex h-60 w-full max-w-96 flex-col rounded-card bg-menu">
+        <SearchList query={query} onQueryChange={setQuery} marked={marked} onMark={setPicked} onPick={noop} onEscape={() => setQuery("")}>
+          <div className="p-4 pb-2"><SearchListField label="Search everything" className="w-full text-body" /></div>
+          <SearchListRows label="Found">
+            {rows.map(({ name, detail }) => <SearchListRow key={name} value={name} leading={<Search size={14} />} title={name} detail={detail} kind="Example" />)}
+          </SearchListRows>
+        </SearchList>
+      </div>
+    </Line>
   );
 }
 

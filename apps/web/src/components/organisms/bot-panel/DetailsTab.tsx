@@ -5,7 +5,6 @@ import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { Button } from "@/components/atoms/Button";
 import { Dropdown } from "@/components/molecules/Dropdown";
-import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "@/components/organisms/routines/BotRoutines";
 import { CheckInRow } from "@/components/organisms/check-in/CheckInRow";
 import { ReviewLearningsRow } from "@/components/organisms/review-learnings/ReviewLearningsRow";
@@ -156,11 +155,7 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
   );
 }
 
-export function DetailsTab({ bot }: {
-  bot: Bot;
-  derived: Derived;
-  onOpen: (page: SimplePageId) => void;
-}) {
+export function DetailsTab({ bot }: { bot: Bot }) {
   return (
     <PanelSections data-panel-tabpanel="details">
       <ReviewLearningsRow bot={bot} />

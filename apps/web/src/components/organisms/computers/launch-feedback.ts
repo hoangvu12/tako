@@ -1,6 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
 
-// the bot desktop's dock (deploy/bot-desktop tint2rc): 50px tall at the bottom, three 34px icons 10px apart, centered
 const DOCK_HEIGHT = 50;
 const DOCK_HALF_WIDTH = 80;
 export const LAUNCH_MS = 8_000;

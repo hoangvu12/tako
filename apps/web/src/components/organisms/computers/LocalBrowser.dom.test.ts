@@ -161,7 +161,6 @@ describe("the compact browser in the Computer tab", () => {
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "", url: "about:blank", active: true }] });
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "X", url: "https://x.com/home", active: true }] });
-    // shown again after the panel closed, or the Computer tab was left: a tab mid-load may report no address
     act(() => root.unmount());
     root = createRoot(host);
     await render();

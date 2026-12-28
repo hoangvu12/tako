@@ -12,7 +12,7 @@ export function OwnerRecordNotice({ record, of }: { record: Exclude<OwnerRecord,
   if (of.deviceOffline) return <div className="px-6 pt-6"><OfflineText name={of.name} device={of.device?.name ?? ""} /></div>;
   return (
     <div className="flex flex-1 justify-center">
-      <p role="status" className="max-w-sm px-6 py-8 text-center text-[13px] text-ink-secondary">
+      <p role="status" className="max-w-sm px-6 py-8 text-center text-label text-ink-secondary">
         {record === "reading" ? t("ownerRecord.reading") : t("otherDevice.unreachable", { name: of.name, device: of.device?.name ?? "" })}
       </p>
     </div>

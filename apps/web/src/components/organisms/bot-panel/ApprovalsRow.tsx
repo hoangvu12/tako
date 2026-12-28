@@ -22,7 +22,7 @@ export function ApprovalsRow({ bot, onChange }: { bot: Bot; onChange: (approvals
       <div className="min-w-0 flex-1">
         <RowText title={t("botPanel.approvals")} />
         {unchecked && (
-          <p role="note" data-approvals-unchecked="" className="mt-0.5 flex gap-1.5 text-pretty text-[13px] leading-[18px] tracking-[0.015em] text-ink">
+          <p role="note" data-approvals-unchecked="" className="mt-0.5 flex gap-1.5 text-pretty text-label tracking-[0.015em] text-ink">
             <TriangleAlert aria-hidden="true" size={13} className="mt-[2.5px] shrink-0 text-warning" />
             <span>{unchecked}</span>
           </p>

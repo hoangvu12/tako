@@ -60,6 +60,10 @@ describe("Command palette and Settings", () => {
     expect(search("dark mode").some((row) => row.startsWith("Theme: Dark"))).toBe(true);
   });
 
+  it.each(["dark", "dark mode"])("puts the command whose own name says %s first", (query) => {
+    expect(search(query)[0]).toMatch(/^Theme: Dark/);
+  });
+
   it("finds pointing only where the app can point at the screen", () => {
     expect(search("screen").some((row) => row.startsWith("Point and ask"))).toBe(false);
     window.takoDesktop = { point: {} } as typeof window.takoDesktop;

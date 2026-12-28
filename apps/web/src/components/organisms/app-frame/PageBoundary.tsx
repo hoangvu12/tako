@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 
+import { Button } from "@/components/atoms/Button";
 import { t } from "@/lib/i18n";
 import { isStaleChunkError, reloadForStaleChunks } from "@/lib/stale-chunks";
 import { TAKO_VIEWBOX } from "@/tako/draw";
@@ -7,8 +8,6 @@ import { stillTakoMarkup } from "@/tako/engine";
 
 const brokenTako = stillTakoMarkup("sad", { ink: "#f75e51" }, "tako-broken");
 
-// React unmounts everything below a root that has no error boundary when a render or an effect throws (react.dev,
-// "Catching rendering errors with an error boundary"), which left a page showing only the body's background.
 export class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
 
@@ -18,7 +17,7 @@ export class PageBoundary extends Component<{ children: ReactNode }, { error: Er
 
   componentDidCatch(error: unknown) {
     console.error(error);
-    if (isStaleChunkError(error)) { try { reloadForStaleChunks(); } catch { /* storage refused: the button still reloads */ } }
+    if (isStaleChunkError(error)) { try { reloadForStaleChunks(); } catch {} }
   }
 
   render() {
@@ -29,9 +28,9 @@ export class PageBoundary extends Component<{ children: ReactNode }, { error: Er
           <svg viewBox={TAKO_VIEWBOX} width={96} height={96} aria-hidden="true" overflow="visible" dangerouslySetInnerHTML={{ __html: brokenTako }} />
           <h1 className="mt-5 text-lg font-semibold tracking-[-0.01em] text-ink">{t("page.broken.title")}</h1>
           <p className="mt-1.5 text-sm font-medium text-ink-secondary">{isStaleChunkError(this.state.error) ? t("error.plain.updated") : t("page.broken.body")}</p>
-          <button type="button" className="mt-5 inline-flex h-10 cursor-pointer items-center rounded-full bg-[#c9f63f] px-5 text-sm font-semibold text-[#1b1b1f] transition-colors hover:bg-[#bde834] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-[0.97]" onClick={() => location.reload()}>
+          <Button look="primary" size="page" className="mt-5" onClick={() => location.reload()}>
             {t("page.broken.reload")}
-          </button>
+          </Button>
         </div>
       </div>
     );

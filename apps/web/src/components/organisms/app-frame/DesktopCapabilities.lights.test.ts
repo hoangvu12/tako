@@ -10,7 +10,6 @@ describe("the room a page leaves for the window's own buttons", () => {
   it("starts past the traffic lights on a Mac", () => {
     const mac = room("mac-inset");
     expect(mac["--narrow-button-x"]).toBeGreaterThan(76);
-    // the header's lead clears the button (40px) as well
     expect(mac["--narrow-lead"]).toBeGreaterThanOrEqual(mac["--narrow-button-x"]! + 40);
     expect(mac["--caption-room"]).toBeUndefined();
   });

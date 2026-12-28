@@ -1,5 +1,5 @@
 import { kindOf } from "@/components/organisms/right-side/tab-kinds";
-import { PanelAdvancedTab, PanelAvatarEditor, PanelDetailsTab, PanelPageBody } from "@/components/organisms/bot-panel/PanelShell";
+import { PanelAdvancedTab, PanelAvatarEditor, PanelDetailsTab, PanelPageBody } from "@/components/organisms/bot-panel/panel-screens";
 import { EngineSetupCard, lazyScreen } from "./lazy-screens";
 
 export const KeyboardShortcutsModal = lazyScreen("KeyboardShortcutsModal", async () => (await import("./KeyboardShortcutsModal")).KeyboardShortcutsModal);

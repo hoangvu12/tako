@@ -16,7 +16,7 @@ export const WindowPresence = memo(function WindowPresence({ onExitComplete, chi
 });
 export const InDrawer = createContext(false);
 export const NARROW_WINDOW = "(max-width: 639.98px)";
-const opensAsDrawer = () => phoneApp() || Boolean(globalThis.matchMedia?.(NARROW_WINDOW).matches);
+export const opensAsDrawer = () => phoneApp() || Boolean(globalThis.matchMedia?.(NARROW_WINDOW).matches);
 export const WindowStylesAtStart = () => <WindowRoot open={false} presentation={opensAsDrawer() ? "sheet" : "dialog"} />;
 
 const SIZES = {

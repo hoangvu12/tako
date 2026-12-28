@@ -109,7 +109,7 @@ export function MascotLoader({ leaving = false, onExit, onGone, waking = false, 
       style={{ width: size, height: size, opacity: shown && !exiting ? 1 : 0, transition: `opacity ${exiting ? EXIT_MS : 200}ms ${EASE_OUT}` }}>
       <span role="status" className="sr-only">{t("loading.status")}</span>
       <TakoMark ref={mark} colour={MASCOT_INK[look.color]} state={state} size={size} animated={!reduced} />
-      <span aria-hidden style={{ opacity: exiting ? 0 : 1, transition: "opacity 120ms ease-out" }} className={cn("absolute left-1/2 top-full mt-7 grid -translate-x-1/2 place-items-center text-[16px] font-medium leading-[22px] text-ink-secondary", say ? "w-[min(300px,calc(100vw-48px))]" : "h-[22px] w-[260px]", lineClassName)}>
+      <span aria-hidden style={{ opacity: exiting ? 0 : 1, transition: "opacity 120ms ease-out" }} className={cn("absolute left-1/2 top-full mt-7 grid -translate-x-1/2 place-items-center text-lead font-medium text-ink-secondary", say ? "w-[min(300px,calc(100vw-48px))]" : "h-[22px] w-[260px]", lineClassName)}>
         <AnimatePresence initial={false}>
           <motion.span
             key={line}

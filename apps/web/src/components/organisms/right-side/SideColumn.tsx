@@ -37,7 +37,7 @@ export function SideColumn({ glidesWithin, open, width, coversChat = false, chil
   }
   useLayoutEffect(() => {
     if (settled) return;
-    // before the next paint, but outside this commit, which React can't be made to flush another one in
+    // React cannot flush a second commit synchronously inside this one.
     queueMicrotask(() => {
       if (wanted.current.open !== open || wanted.current.coversChat !== coversChat) return;
       glideColumns(() => {

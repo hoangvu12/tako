@@ -9,12 +9,10 @@ import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { useDeleteAllThreads } from "@/components/organisms/sidebar/BotMenuDelete";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
-import { SoulField } from "./SoulField";
 import { LIMIT_MODES, THREADS_USE } from "../../../../../../packages/shared/wire";
 import { ApprovalsRow } from "./ApprovalsRow";
-import { BackupAis, MAX_BACKUPS } from "./BackupAis";
+import { MAX_BACKUPS } from "./BackupAis";
 import { RadioGroup } from "@/components/atoms/Radio";
-import { BotConversations } from "./Conversations";
 import type { SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 import { Card } from "@/components/molecules/RowGroup";
 import { ChoiceRow } from "@/components/molecules/ControlRows";
@@ -89,21 +87,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   );
 }
 
-export function InstructionsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
-  return (
-    <Card>
-      <div className="px-2 py-1.5">
-        <SoulField
-          bot={bot}
-          onPatch={derived.patch}
-          label={t("botPanel.ui.botSettingsSimpleInstructions")}
-          placeholder={t("botPanel.ui.botSettingsSimpleInstructionsPlaceholder", { name: bot.name })}
-        />
-      </div>
-    </Card>
-  );
-}
-
 const LIMIT_MODE_TEXT = {
   wait: { title: "botPanel.limitMode.wait", hint: "botPanel.limitMode.waitHint" },
   ask: { title: "botPanel.limitMode.ask", hint: "botPanel.limitMode.askHint" },
@@ -127,17 +110,4 @@ export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) 
       </RadioGroup>
     </Card>
   );
-}
-
-export function BackupsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
-  return (
-    <>
-      <BackupAis bot={bot} onChange={(fallback) => derived.patch({ fallback: fallback.length ? fallback : null })} />
-      <LimitModeCard bot={bot} derived={derived} />
-    </>
-  );
-}
-
-export function ThreadsPage({ bot }: { bot: Bot }) {
-  return <BotConversations bot={bot} />;
 }

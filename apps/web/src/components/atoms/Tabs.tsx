@@ -1,18 +1,18 @@
-import { createContext, use, useRef, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, useRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Tabs as TabsPart, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { cn } from "@/lib/cn";
 import { useSystemSegments } from "@/lib/system-segments";
 import { FRONT_EDGE_LEADS, slidingFill } from "./sliding-fill";
 
 interface Chosen {
-  value: string;
+  value: string | null;
   choose: (value: string) => void;
 }
 
 const ChosenTab = createContext<Chosen | null>(null);
 
 export function Tabs<V extends string>({ value, onValueChange, children, className }: {
-  value: V;
+  value: V | null;
   onValueChange: (value: V) => void;
   children: ReactNode;
   className?: string;
@@ -71,6 +71,14 @@ export function TabList({ tabs, label, className }: {
   );
 }
 
-export function TabPanel({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
-  return <TabsPanel value={value} className={cn("not-forced-colors:outline-none", className)}>{children}</TabsPanel>;
+export function BareTabList({ label, className, ...list }: Omit<ComponentProps<"div">, "role" | "aria-label"> & { label: string }) {
+  return <TabsList {...list} aria-label={label} className={className} />;
+}
+
+export function BareTab({ className, ...tab }: Omit<ComponentProps<"button">, "role" | "type" | "value" | "tabIndex"> & { value: string }) {
+  return <TabsTab {...tab} className={cn("cursor-pointer not-forced-colors:outline-none off:cursor-default", className)} />;
+}
+
+export function TabPanel({ value, label, children, className }: { value: string; label?: string; children: ReactNode; className?: string }) {
+  return <TabsPanel value={value} aria-label={label} className={cn("not-forced-colors:outline-none", className)}>{children}</TabsPanel>;
 }

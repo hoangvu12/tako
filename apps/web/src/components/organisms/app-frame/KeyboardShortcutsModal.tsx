@@ -5,6 +5,7 @@ import {
   type ShortcutItem,
 } from "@/lib/keyboard-shortcuts";
 import { useSendKey } from "@/lib/send-key";
+import { Kbd } from "@/components/atoms/Kbd";
 import { Dialog } from "@/components/molecules/Dialog";
 import { t } from "@/lib/i18n";
 
@@ -21,12 +22,7 @@ function ShortcutRow({ item, isMac }: { item: ShortcutItem; isMac: boolean }) {
       <span className="text-label text-ink drawer:text-lead">{t(item.description)}</span>
       <div className="flex shrink-0 items-center gap-1">
         {keys.map((key, index) => (
-          <kbd
-            key={index}
-            className="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-menu px-1 font-sans text-[12px] leading-4 text-ink-secondary shadow-[0_1px_1px_rgb(28_28_28/0.04)]"
-          >
-            {key}
-          </kbd>
+          <Kbd key={index} keys={key} />
         ))}
       </div>
     </div>
@@ -44,7 +40,7 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       <div className="grid grid-cols-1 gap-x-16 gap-y-5 px-2.5 pb-2 drawer:px-1 md:grid-cols-2">
         {groups.map((group) => (
           <section key={group.category} aria-label={t(group.category)} className="min-w-0">
-            <h3 className="m-0 pb-1.5 text-[15px] font-semibold leading-5 tracking-[-0.015em] text-ink">{t(group.category)}</h3>
+            <h3 className="m-0 pb-1.5 text-lead font-semibold leading-5 tracking-[-0.015em] text-ink">{t(group.category)}</h3>
             {group.items.map((item) => <ShortcutRow key={item.id} item={item} isMac={isMac} />)}
           </section>
         ))}

@@ -17,7 +17,6 @@ vi.mock("@/lib/desktop-connection", async (importOriginal) => ({
   isPasteShortcut: (await importOriginal<typeof import("@/lib/desktop-connection")>()).isPasteShortcut,
   connectDesktop: async (screen: HTMLElement, target: string, options: { events: Events }) => {
     if (fixture.refuse) throw new Error("unreachable");
-    // noVNC's canvas: the desktop's own size, focusable, and the guest's cursor painted on it
     const canvas = document.createElement("canvas");
     canvas.width = 1280;
     canvas.height = 800;

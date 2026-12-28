@@ -37,11 +37,9 @@ async function mount() {
   return { input, page: host.querySelector("textarea")! };
 }
 
-/** what reached the page as typed characters: key events carrying text, and text inputs */
 const typed = (input: ReturnType<typeof vi.fn>) => input.mock.calls.map(([m]) => m as PreviewStreamInput)
   .map((m) => m.type === "text" ? m.text : m.type === "key" && m.action === "down" && "text" in m && m.text ? m.text : "").join("");
 
-/** Chrome on Windows reports AltGr as Ctrl+Alt: the key's character still arrives through the textarea's input event */
 async function windowsKey(page: HTMLTextAreaElement, key: string, code: string, mods: { ctrlKey?: boolean; altKey?: boolean } = {}) {
   await act(async () => {
     const down = new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true, ...mods });

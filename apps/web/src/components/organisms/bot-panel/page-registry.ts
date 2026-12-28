@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { JobRef } from "@/state/server-data/known-jobs";
 import type { BotSettingsSection } from "@/state/store";
-import { isModalPage, requestPanelModal, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
+import { requestPanelModal, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 
 export const PANEL_TABS = ["details", "computer", "designs", "advanced"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
@@ -13,66 +13,22 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
   advanced: "botPanel.tab.advanced",
 };
 
-export type PageId =
-  | "settings"
-  | "setup" | "model" | "instructions" | "approvals" | "routines"
-  | "memory" | "jobs"
-  | "folder" | "android"
-  | "voice" | "blurb" | "team" | "mcp" | "tools" | "webhooks"
-  | "overview" | "prompt" | "history"
-  | "backups" | "threads" | "library" | "files" | "document";
-
-/** The pages Simple mode draws; a link to any other page lands where its section does. Bot settings is an alias: it
- * lands on the Advanced tab, which holds its rows. Library is everything the bot made, opened from Advanced. */
-export const SIMPLE_PAGES = ["settings", "routines", "memory", "folder", "instructions", "backups", "threads", "library", "files", "document"] as const satisfies readonly PageId[];
-export type SimplePageId = (typeof SIMPLE_PAGES)[number];
-
-export function isSimplePage(page: PageId): page is SimplePageId {
-  return (SIMPLE_PAGES as readonly PageId[]).includes(page);
-}
-
-export interface PageMeta {
-  title: LocaleKey;
-  home: PanelTab;
-  intro?: LocaleKey;
-}
-
-export const PAGES: Record<PageId, PageMeta> = {
-  settings: { title: "botPanel.page.settings", home: "advanced" },
-  setup: { title: "botPanel.page.setup", home: "details" },
-  model: { title: "botPanel.page.model", home: "details" },
-  instructions: { title: "botPanel.ui.botSettingsSimpleInstructions", home: "details" },
-  approvals: { title: "botPanel.page.approvals", home: "details" },
+export const PAGES = {
   routines: { title: "botPanel.ui.botSettingsSimpleRoutines", home: "details" },
-  memory: { title: "botPanel.memoryRow", home: "advanced", intro: "botPanel.memories.intro" },
-  jobs: { title: "botPanel.jobs.title", home: "advanced", intro: "botPanel.jobs.intro" },
-  folder: { title: "botPanel.page.folder", home: "advanced", intro: "botPanel.folder.intro" },
-  android: { title: "botPanel.page.android", home: "advanced" },
-  voice: { title: "botPanel.page.voice", home: "details" },
-  blurb: { title: "botPanel.page.blurb", home: "details" },
-  team: { title: "botPanel.page.team", home: "details" },
-  mcp: { title: "connectors.tab.mcp", home: "details" },
-  tools: { title: "botPanel.ui.botAccessToolsTitle", home: "details" },
-  webhooks: { title: "botPanel.page.webhooks", home: "details" },
-  overview: { title: "botPanel.page.overview", home: "details" },
-  prompt: { title: "botPanel.page.prompt", home: "details" },
-  history: { title: "botPanel.page.history", home: "details" },
-  backups: { title: "botPanel.page.backups", home: "details" },
-  threads: { title: "botPanel.conversations.title", home: "details" },
   library: { title: "botPanel.tab.library", home: "advanced" },
   files: { title: "documents.files", home: "advanced" },
   document: { title: "documents.page", home: "advanced" },
-};
+} as const satisfies Record<string, { title: LocaleKey; home: PanelTab }>;
 
-export const PAGE_IDS = Object.keys(PAGES) as PageId[];
+export type PanelPage = keyof typeof PAGES;
+export type LinkedPage = "settings" | "mcp" | PanelPage | SheetPage;
+
+const isPanelPage = (page: LinkedPage): page is PanelPage => page in PAGES;
 
 export interface PanelTarget {
   tab: PanelTab;
-  page?: SimplePageId;
+  page?: PanelPage;
   anchor?: string;
-  /** Opens the Instructions editor in place on the Bot settings page. */
-  editInstructions?: boolean;
-  /** A page of the bot's settings to open in Settings' Bots page. */
   sheet?: SheetPage;
   job?: JobRef;
 }
@@ -80,9 +36,9 @@ export interface PanelTarget {
 const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   overview: { tab: "details" },
   identity: { tab: "advanced", sheet: "identity" },
-  soul: { tab: "details", page: "instructions" },
+  soul: { tab: "advanced", sheet: "instructions" },
   skills: { tab: "advanced", sheet: "skills" },
-  memory: { tab: "advanced", page: "memory" },
+  memory: { tab: "advanced", sheet: "memory" },
   library: { tab: "advanced", anchor: "library" },
   routines: { tab: "details", page: "routines" },
   access: { tab: "advanced", anchor: "access" },
@@ -98,11 +54,12 @@ export function sectionTarget(section: BotSettingsSection): PanelTarget {
   return SECTION_TARGET[section];
 }
 
-/** A target as the panel draws it: the Bot settings page is the Advanced tab now, and a page that opens as a dialog
- * lands on the Advanced tab, which holds its row, with the dialog asked for over it. */
-export function resolveTarget(target: PanelTarget): PanelTarget {
+export function pageTarget(page: LinkedPage): PanelTarget {
+  if (page === "settings") return { tab: "advanced" };
+  if (page === "mcp") return { tab: "advanced", sheet: "tools" };
+  return isPanelPage(page) ? { tab: PAGES[page].home, page } : { tab: "advanced", sheet: page };
+}
+
+export function openSheetOf(target: PanelTarget): void {
   if (target.sheet) requestPanelModal(target.sheet, target.job);
-  else if (isModalPage(target.page)) requestPanelModal(target.page);
-  else if (target.page !== "settings") return target;
-  return { tab: "advanced", ...(target.anchor ? { anchor: target.anchor } : {}) };
 }

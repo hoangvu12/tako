@@ -208,7 +208,7 @@ function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selectio
             </ColRow>
           </Card>
           <div className={cn("-mt-2.5 flex items-center justify-end gap-3", phoneApp() ? "px-4" : "px-3.5")}>
-            <span role="status" className="mr-auto min-w-0 truncate text-[12px] leading-4 tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
+            <span role="status" className="mr-auto min-w-0 truncate text-small tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
             <Button size="row" busy={saving} disabled={Boolean(bot.busy) || !draft || !parsed.ok} aria-label={t("botPanel.ui.botAccessToolsSave")} onClick={() => void save()}>
               {t("botPanel.sheet.save")}
             </Button>

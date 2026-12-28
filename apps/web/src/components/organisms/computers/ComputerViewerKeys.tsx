@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
+import { ANY_DIALOG } from "@/lib/dialogs";
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled], [tabindex='-1']), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
@@ -14,7 +15,7 @@ export function ComputerViewerKeys({ box, onExit }: { box: RefObject<HTMLDivElem
     if (!root.contains(document.activeElement)) root.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && event.key !== "Tab") return;
-      const nearest = event.target instanceof Element ? event.target.closest('[role="dialog"], [role="alertdialog"]') : null;
+      const nearest = event.target instanceof Element ? event.target.closest(ANY_DIALOG) : null;
       if (nearest && nearest !== root) return;
       if (event.key === "Escape") {
         if (event.defaultPrevented) return;

@@ -3,7 +3,7 @@ import { openBotMouse } from "../../../../../desktop/computer-use/bot-mouse.mjs"
 import { lastBotPointer, onBotPointer, type PointerSurface } from "@/lib/bot-pointer";
 import { motionReduced } from "@/lib/ghost-exit";
 import { TAKO_COLORS, type TakoColor } from "@/lib/mascot";
-import { letterbox } from "./StreamSurface";
+import { letterbox } from "./page-points";
 
 const IDLE_MS = 15_000;
 
@@ -57,5 +57,5 @@ export function BotPointer({ host, botId, color, surface, surfaceWidth }: { host
     };
   }, [host, botId, color, surface, surfaceWidth]);
 
-  return <div ref={layer} data-bot-pointer="" className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true" />;
+  return <div ref={layer} data-bot-pointer="" className="pointer-events-none absolute inset-0 z-1 overflow-hidden" aria-hidden="true" />;
 }

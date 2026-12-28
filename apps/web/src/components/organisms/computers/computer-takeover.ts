@@ -1,3 +1,4 @@
+import { randomUuid } from "@/lib/random-uuid";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { productName } from "@/lib/brand";
 import type { ComputerControlAction } from "@/lib/computer-control";
@@ -11,9 +12,6 @@ export interface TakeoverSnapshot {
 }
 
 const RELEASE_SETTLE_MS = 1_500;
-
-/** `crypto.randomUUID` exists only in secure contexts, and a phone may reach the app over plain LAN http. */
-const newLeaseId = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 type Request = (action: "take" | "release", controlLeaseId?: string, cid?: string) => Promise<TakeoverSnapshot>;
 
@@ -61,7 +59,7 @@ export function useComputerTakeover({ botId, session, held, request }: {
   }, [botId, end]);
 
   const take = useCallback(async (expand = false) => {
-    const id = newLeaseId();
+    const id = randomUuid();
     const attempt = ++generation.current;
     const cid = newTrailId(), startedAt = performance.now();
     let snap: TakeoverSnapshot;

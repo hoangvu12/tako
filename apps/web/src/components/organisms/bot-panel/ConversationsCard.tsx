@@ -13,6 +13,7 @@ import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { smallRowsCls } from "@/components/molecules/Row";
 
 const SHOWN = 5;
+const EVEN_ROOM_AROUND = "py-[calc(var(--row-x,8px)-8px)]";
 
 export function ConversationsCard({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
@@ -57,8 +58,8 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
           />
         </div>
       )}
-      {needle && listed.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>}
-      <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-0.5", smallRowsCls)}>
+      {needle && listed.length === 0 && <p className="px-2 py-2 text-label text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>}
+      <div role="list" aria-label={t("botPanel.conversations.title")} className={cn("flex flex-col gap-0.5", smallRowsCls, EVEN_ROOM_AROUND)}>
         <ConversationRows
           kind="list"
           botId={bot.id}

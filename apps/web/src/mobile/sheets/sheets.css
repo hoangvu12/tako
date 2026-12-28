@@ -1,4 +1,4 @@
-.tako-mobile:has(.mobile-sheet-layer[data-sheet-open]) { background-color: #0d0d0f; }
+.tako-mobile:has(.mobile-sheet-layer[data-sheet-open]) { background-color: var(--color-app); }
 .tako-mobile .mobile-nav { will-change: auto; }
 .tako-mobile .mobile-sheet.mobile-sheet[role="dialog"] { animation: none; }
 
@@ -15,7 +15,6 @@
   box-shadow: 0 0 0 3px var(--color-app);
 }
 .tako-mobile .mobile-panel-sheet [data-panel-avatar] > span:first-child { filter: none; }
-.tako-mobile .mobile-panel-sheet [data-panel-scrim] { background-color: rgb(0 0 0 / .4); }
 
 .tako-mobile .mobile-panel-sheet :is([data-panel-rename], [data-panel-rename-input]) { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 

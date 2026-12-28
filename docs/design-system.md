@@ -44,6 +44,7 @@ A new part, look or size goes on that page.
 | `CheckboxMark`, `RadioMark` | Only the drawn box or circle, in a whole row that is pressed | `wrong` (circle) | one |
 | `SegmentedControl` | One of two to four short words | an option's `hint` shows on hover | `width`: `fit`, `equal` |
 | `Tabs`, `TabList`, `TabPanel` | Which view shows below; a tab's `count` stands quieter behind its words | | one |
+| `BareTabList`, `BareTab` | Tabs with a look of their own, inside `Tabs`: ones that close, or carry a picture | | its content |
 | `TextField`, `PasswordField` | One line | `wrong`; `start` and `end` for an icon or a key | `row` 28, `window` 32 and 48 in a phone drawer, `card` 40; `page` 44, on a whole phone page |
 | `DateField` | A date; a press anywhere on it opens the device's own calendar. With `onClear` it can be emptied again | `wrong` | `card` 40 |
 | `NumberField` | A small number with a step down and up beside it | | `card` 40 |
@@ -76,6 +77,7 @@ In `molecules/`. Each opens above everything else on the page, stays inside the 
 | `Popover` | A small card at a button, with anything in it |
 | `Notice` | A message that stays where it is about: with a `title` and more to say a card, otherwise a line, all lines of one height. `tone`: `info`; `reached`, for a limit; `danger`, which a screen reader says at once. The last two have a red mark. `icon` or `isWorking` in place of the usual mark, up to two `actions`, `details` to copy, `onDismiss` for a cross |
 | `FoldingList`, `FoldingRow` | A list to pick from whose rows can open to rows of their own; `landsOn` is the row that takes the focus |
+| `SearchList`, `SearchListField`, `SearchListRows`, `SearchListRow` | A field that finds things of several kinds: the arrows move the mark, Enter picks the marked row. The caller finds the rows and holds the mark; `lateRows` are found ones that come in later, after which the marked row is brought back into view |
 | `say`, `sayWithUndo` | A passing message; one of the same `kind` replaces the last. `<Toast>` shows one for as long as a part is on the page |
 | `title=` | Hover text, on any element |
 

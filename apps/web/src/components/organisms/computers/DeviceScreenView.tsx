@@ -168,7 +168,7 @@ const Over = ({ children, onImage }: { children: ReactNode; onImage: boolean }) 
 function AtRest({ name, closed, ended, ready, onWatch, onImage }: { name: string; closed: string | null; ended: string | null; ready: boolean; onWatch: () => void; onImage: boolean }) {
   return (
     <Over onImage={onImage}>
-      <span className="max-w-full truncate text-[15px] font-medium leading-[22px]">{name}</span>
+      <span className="max-w-full truncate text-lead font-medium">{name}</span>
       {closed ? <p className="m-0 max-w-[36ch] text-pretty text-label">{closed}</p> : (
         <>
           <Button look="primary" icon={<Play fill="currentColor" />} disabled={!ready} onClick={onWatch}>{t("deviceScreen.watch")}</Button>

@@ -44,8 +44,8 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
           {view?.checking !== false && <Spinner />}
           {text.title}
         </p>
-        {view && <p className="text-[14px] leading-relaxed text-ink-secondary">{view.neverConnected ? t("reconnect.notYetBody", { host: view.host }) : t("reconnect.kept")}</p>}
-        {text.next && <p data-reconnect-next className="text-[13px] tabular-nums text-ink-secondary">{text.next}</p>}
+        {view && <p className="text-body leading-relaxed text-ink-secondary">{view.neverConnected ? t("reconnect.notYetBody", { host: view.host }) : t("reconnect.kept")}</p>}
+        {text.next && <p data-reconnect-next className="text-label tabular-nums text-ink-secondary">{text.next}</p>}
         {view && <div className="mt-1 flex flex-wrap gap-2">
           <Button busy={view.checking} data-reconnect-retry
             onClick={() => { void bridge.retry().then(show).catch(() => {}); }}>{t("reconnect.retry")}</Button>
@@ -53,18 +53,18 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
             onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</Button>}
         </div>}
         {frame && frame.bots.length > 0 && <section data-reconnect-frame aria-label={t("reconnect.lastSeen", { time: seen ?? "" })} className="mt-6 flex w-full flex-col gap-3">
-          <p className="text-[12px] text-ink-secondary">{t("reconnect.lastSeen", { time: seen ?? "" })}</p>
+          <p className="text-small text-ink-secondary">{t("reconnect.lastSeen", { time: seen ?? "" })}</p>
           <ul className="flex flex-col gap-3" aria-readonly="true">
             {frame.bots.map((bot) => <li key={bot.id} data-reconnect-bot className="flex flex-col gap-1">
-              <span className="text-[13px] font-medium text-ink">{bot.name}</span>
+              <span className="text-label font-medium text-ink">{bot.name}</span>
               {bot.chats.length > 0 && <ul className="flex flex-col gap-0.5 pl-3">
-                {bot.chats.map((chat) => <li key={chat.id} className="truncate text-[13px] text-ink-secondary">{chat.title || t("task.untitledConversation")}</li>)}
+                {bot.chats.map((chat) => <li key={chat.id} className="truncate text-label text-ink-secondary">{chat.title || t("task.untitledConversation")}</li>)}
               </ul>}
             </li>)}
           </ul>
         </section>}
         {view && view.places.length > 0 && <section data-reconnect-places className="mt-6 flex w-full flex-col gap-2">
-          <p className="text-[12px] text-ink-secondary">{t("reconnect.other")}</p>
+          <p className="text-small text-ink-secondary">{t("reconnect.other")}</p>
           <div className="flex flex-wrap gap-2">
             {view.places.map((place) => <Button key={place.id} data-reconnect-open={place.id}
               onClick={() => { void bridge.open(place.id).catch(() => {}); }}>{place.local ? t("rail.thisComputer") : place.name}</Button>)}

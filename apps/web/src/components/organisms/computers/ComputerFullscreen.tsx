@@ -7,6 +7,7 @@ import { motionReduced } from "@/lib/ghost-exit";
 import { PlatformContext } from "@/mobile/platform";
 import { PhoneTakeoverShell } from "@/mobile/takeover/PhoneTakeoverShell";
 import { Button } from "@/components/atoms/Button";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { Icon } from "@/components/atoms/icons/Icon";
@@ -139,27 +140,26 @@ export function ComputerFullscreen({
       aria-label={label}
       tabIndex={-1}
       data-computer-fullscreen={inline ? undefined : ""}
-      className={cn(inline ? "relative flex size-full flex-col outline-none" : "fixed inset-0 z-[65] flex flex-col bg-[rgb(20,20,20)] outline-none")}
+      className={cn(inline ? "relative flex size-full flex-col outline-none" : "fixed inset-0 z-viewer flex flex-col bg-[rgb(20,20,20)] outline-none")}
     >
       {!inline && <ComputerViewerKeys box={box} onExit={onExit} />}
       {!inline && <div {...dragProps} className={cn("mr-[var(--caption-room,0px)] flex h-[max(2.75rem,var(--caption-top,0px))] shrink-0 items-center justify-end pr-2", macInset ? "pl-[88px]" : "pl-2")}>
-        <button
-          type="button"
+        <Pressable
           style={noDragStyle}
           onClick={() => close.current()}
           aria-label={exit}
           title={exit}
           data-computer-exit=""
-          className="flex size-6 cursor-pointer items-center justify-center rounded-[6px] text-white/85 transition-[background-color,color] duration-[120ms] ease-[ease] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70"
+          className="flex size-6 items-center justify-center rounded-square text-white/85 transition-[background-color,color] duration-fast ease-[ease] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70"
         >
           <Icon name="arrows-contract-simple" size={14} />
-        </button>
+        </Pressable>
       </div>}
       <div className={cn("flex min-h-0 flex-1 flex-col", !inline && "p-2")}>
         <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center [container-type:size]">
           <div
             data-computer-frame=""
-            className={cn("relative overflow-hidden", inline ? "size-full" : "rounded-[6px] bg-white/4")}
+            className={cn("relative overflow-hidden", inline ? "size-full" : "rounded-square bg-white/4")}
             style={inline ? undefined : { width: `min(100cqw, calc((100cqh - ${BAR}px) * ${aspect}))`, aspectRatio: String(aspect) }}
             onPointerDown={watching ? hint.bump : undefined}
           >

@@ -1,8 +1,9 @@
-import { Bot as BotGlyph, Loader2 } from "@/icons";
+import { Bot as BotGlyph } from "@/icons";
 import { botDms, type BotDm } from "@/lib/bot-dms";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
+import { Spinner } from "@/components/atoms/Spinner";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { ChildThreads, type SwitcherMenu } from "@/components/organisms/chat/ChildThreads";
 import { Card } from "@/components/molecules/RowGroup";
@@ -17,7 +18,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
   const peer = state.bots.find((candidate) => candidate.id === dm.withBot.botId);
   return (
     <>
-      <div data-bot-dm={dm.withBot.botId} className="flex min-h-[34px] items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06]">
+      <div data-bot-dm={dm.withBot.botId} className="flex min-h-[34px] items-center rounded-field hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06]">
         <Pressable role={menu ? "menuitem" : undefined}
           onClick={() => {
             dispatch({ type: "openDm", botId: bot.id, withBotId: dm.withBot.botId });
@@ -27,10 +28,10 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
             {peer ? <BotAvatar bot={peer} size={FACE} label="" apartFromBot /> : <BotGlyph size={14} aria-hidden="true" />}
           </span>
           <span dir="auto" className="min-w-0 flex-1 truncate">{dm.withBot.name}</span>
-          {!dm.working && <time className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{threadUpdatedLabel(dm.at, stampClock(dm.at, now) ?? now)}</time>}
+          {!dm.working && <time className="shrink-0 text-small text-ink-tertiary">{threadUpdatedLabel(dm.at, stampClock(dm.at, now) ?? now)}</time>}
         </Pressable>
         <span className="flex size-7 shrink-0 items-center justify-center touch:size-11">
-          {dm.working && <Loader2 size={12} aria-label={t("ambient.status.working")} className="animate-spin text-success" />}
+          {dm.working && <span className="flex text-success"><Spinner size="note" label={t("ambient.status.working")} /></span>}
         </span>
       </div>
       <ChildThreads parents={dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId)} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />

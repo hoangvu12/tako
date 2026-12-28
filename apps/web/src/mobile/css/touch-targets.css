@@ -1,5 +1,5 @@
 .tako-mobile [data-mobile-chat] [data-grok-inset] button:not([role="menuitem"], [data-notice-tone] *),
-.tako-mobile .side-panel [data-panel-head] button,
+.tako-mobile :is(.side-panel [data-panel-head], [data-panel-avatar-editor]) button,
 .tako-mobile .side-panel > div > div > button[aria-label],
 .tako-mobile .side-panel [data-panel-share] { min-width: 44px; min-height: 44px; }
 .tako-mobile [data-mobile-chat] :is([data-computer-pill], [data-started-pill]) { height: 44px; padding: 0 6px; }

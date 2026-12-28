@@ -34,8 +34,8 @@ export function FirewallCard({ onFix, onDismiss }: { onFix: () => Promise<boolea
       .finally(() => setBusy(false));
   };
   return <NoticeCard titleId="firewall-notice-title" notice="firewall" icon={ShieldAlert} title={t("firewall.title")} onDismiss={onDismiss}>
-    <p className="mb-3 mt-1 text-pretty text-[13px] text-ink-secondary">{t("firewall.body")}</p>
-    {failed && <p role="alert" className="mb-3 text-[12px] text-danger">{failed}</p>}
+    <p className="mb-3 mt-1 text-pretty text-label text-ink-secondary">{t("firewall.body")}</p>
+    {failed && <p role="alert" className="mb-3 text-small text-danger">{failed}</p>}
     <div className="flex flex-wrap items-center gap-3">
       <Button look="primary" busy={busy} data-firewall-fix="" onClick={fix}>
         {t("firewall.fix")}

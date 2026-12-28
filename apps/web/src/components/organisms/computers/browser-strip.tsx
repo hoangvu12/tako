@@ -10,10 +10,10 @@ import { systemDialogs } from "@/lib/system-dialog";
 import type { Bot } from "@/state/store";
 import { BareField } from "@/components/atoms/BareField";
 import { IconButton } from "@/components/atoms/IconButton";
-import { Pressable } from "@/components/atoms/Pressable";
 import { Spinner } from "@/components/atoms/Spinner";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
+import { BareTab, BareTabList, Tabs } from "@/components/atoms/Tabs";
 import { Popover } from "@/components/molecules/Popover";
 
 export interface BrowserNav {
@@ -98,50 +98,42 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
     return () => { strip.removeEventListener("scroll", edges); watch.disconnect(); };
   }, [tabs.length, width]);
 
-  useEffect(() => {
-    const strip = box.current;
-    const tab = index < 0 ? null : strip?.querySelector<HTMLElement>(`[data-local-browser-tab-item="${CSS.escape(selected ?? "")}"]`);
-    if (!strip || !tab) return;
-    const left = tab.offsetLeft - 20, right = tab.offsetLeft + tab.offsetWidth + 20;
-    const target = left < strip.scrollLeft ? left : right > strip.scrollLeft + strip.clientWidth ? right - strip.clientWidth : null;
-    if (target !== null) strip.scrollTo({ left: Math.max(0, target), behavior: reduced() ? "auto" : "smooth" });
-  }, [index, selected, tabs.length, width]);
-
   return (
-    <div ref={box} role="tablist" aria-label={t("localBrowser.tabs", { name: bot.name })} data-local-browser-strip=""
-      onWheel={(event) => { if (event.deltaY && !event.deltaX && box.current) box.current.scrollLeft += event.deltaY; }}
-      className="browser-strip relative flex h-10 shrink-0 items-center overflow-x-auto overflow-y-hidden p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ gap: TAB_GAP }}>
-      {index >= 0 && (
-        <span aria-hidden="true" data-local-browser-highlight=""
-          className="pointer-events-none absolute left-1 top-1 h-8 rounded-[10px] bg-composer transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
-          style={{ width, transform: `translateX(${index * (width + TAB_GAP)}px)` }} />
-      )}
-      {tabs.map((tab) => {
-        const chosen = tab.tabId === selected;
-        const name = tabName(tab);
-        return (
-          <div key={tab.tabId} role="presentation" data-local-browser-tab-item={tab.tabId} className="group/tab relative shrink-0" style={{ width }}>
-            <Pressable role="tab" aria-selected={chosen} data-local-browser-tab={tab.tabId} title={name}
-              disabled={!ready} onClick={() => { if (!chosen) onSelect(tab); }}
-              className={cn("flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-left text-[13px] leading-[18px] disabled:cursor-default",
-                "transition-[background-color,color] duration-[120ms] ease-[ease] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-                chosen ? "text-ink" : "text-ink-secondary [@media(hover:hover)]:hover:bg-ink/[0.05] [@media(hover:hover)]:hover:text-ink")}>
-              <span className="relative flex shrink-0">
-                <SiteMark title={tab.title} url={tab.url} />
-              </span>
-              <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-5 group-focus-within/tab:pe-5 touch:pe-5">{name}</span>
-            </Pressable>
-            {ready && (
-              <span className="absolute right-1 top-1 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100 touch:opacity-100">
-                <IconButton square size="tight" data-local-browser-tab-close={tab.tabId} label={t("browser.panel.closeTab", { title: name })} onClick={() => onClose(tab)}><X size={11} /></IconButton>
-              </span>
-            )}
-          </div>
-        );
-      })}
-      <IconButton data-local-browser-action="new-tab" label={t("browser.panel.newTab")} disabled={!ready} onClick={onNew}><Plus size={16} /></IconButton>
-    </div>
+    <Tabs value={selected} onValueChange={(tabId) => onSelect(tabs.find((tab) => tab.tabId === tabId)!)} className="contents">
+      <BareTabList ref={box} label={t("localBrowser.tabs", { name: bot.name })} data-local-browser-strip=""
+        onWheel={(event) => { if (event.deltaY && !event.deltaX) event.currentTarget.scrollBy({ left: event.deltaY, behavior: "instant" }); }}
+        className="browser-strip relative flex h-10 shrink-0 items-center overflow-x-auto overflow-y-hidden scroll-smooth scroll-px-5 p-1 motion-reduce:scroll-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ gap: TAB_GAP }}>
+        {index >= 0 && (
+          <span aria-hidden="true" data-local-browser-highlight=""
+            className="pointer-events-none absolute left-1 top-1 h-8 rounded-field bg-composer transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+            style={{ width, transform: `translateX(${index * (width + TAB_GAP)}px)` }} />
+        )}
+        {tabs.map((tab) => {
+          const chosen = tab.tabId === selected;
+          const name = tabName(tab);
+          return (
+            <div key={tab.tabId} role="presentation" data-local-browser-tab-item={tab.tabId} className="group/tab relative shrink-0" style={{ width }}>
+              <BareTab value={tab.tabId} data-local-browser-tab={tab.tabId} title={name} disabled={!ready}
+                className={cn("flex h-8 w-full items-center gap-1.5 rounded-field px-2 text-start text-label",
+                  "transition-[background-color,color] duration-fast ease-[ease] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                  chosen ? "text-ink" : "text-ink-secondary [@media(hover:hover)]:hover:bg-ink/[0.05] [@media(hover:hover)]:hover:text-ink")}>
+                <span className="relative flex shrink-0">
+                  <SiteMark title={tab.title} url={tab.url} />
+                </span>
+                <span dir="auto" className="min-w-0 flex-1 truncate group-hover/tab:pe-5 group-focus-within/tab:pe-5 touch:pe-5">{name}</span>
+              </BareTab>
+              {ready && (
+                <span className="absolute right-1 top-1 opacity-0 transition-opacity duration-fast focus-within:opacity-100 group-hover/tab:opacity-100 group-focus-within/tab:opacity-100 touch:opacity-100">
+                  <IconButton square size="tight" data-local-browser-tab-close={tab.tabId} label={t("browser.panel.closeTab", { title: name })} onClick={() => onClose(tab)}><X size={11} /></IconButton>
+                </span>
+              )}
+            </div>
+          );
+        })}
+        <IconButton data-local-browser-action="new-tab" label={t("browser.panel.newTab")} disabled={!ready} onClick={onNew}><Plus size={16} /></IconButton>
+      </BareTabList>
+    </Tabs>
   );
 }
 
@@ -168,7 +160,7 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
       <IconButton data-local-browser-action="reload" disabled={!ready} label={nav.loading ? t("browser.panel.loadingReload") : t("browser.panel.reload")} title={t("screenLoad.reload")} onClick={onReload}>
         {nav.loading ? <Spinner size="icon" /> : <RotateCw size={16} />}
       </IconButton>
-      <label className="ms-0.5 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-[10px] bg-composer px-2.5">
+      <label className="ms-0.5 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-field bg-composer px-2.5">
         {secure && !editing && <Lock size={12} aria-hidden="true" className="shrink-0 text-ink/40" />}
         <BareField ref={ref} data-local-browser-address="" aria-label={t("browser.panel.address")} readOnly={!ready} spellCheck={false} autoComplete="off"
           dir={text ? "ltr" : undefined}
@@ -187,7 +179,7 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
 export const BotLine = ({ bot, children }: { bot: Bot; children: ReactNode }) => (
   <span className="flex min-w-0 flex-1 items-center gap-2 ps-1">
     <span className="flex shrink-0"><BotAvatar bot={bot} size={16} animated={false} trackPointer={false} /></span>
-    <span data-local-browser-status="" aria-live="polite" className="min-w-0 truncate text-[13px] leading-[18px] text-ink-secondary">{children}</span>
+    <span data-local-browser-status="" aria-live="polite" className="min-w-0 truncate text-label text-ink-secondary">{children}</span>
   </span>
 );
 
@@ -231,7 +223,7 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
     <>
       <IconButton ref={trigger} data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} label={t("localBrowser.close")} busy={closing} onClick={askClose}><X size={16} /></IconButton>
       <Popover open={asking} onClose={close} anchor={trigger} label={t("localBrowser.closeAsk")} initialFocus="[data-local-browser-action=close-cancel]" data-local-browser-confirm="" className="w-[248px] p-3">
-        <p className="m-0 text-[13px] leading-[18px]">
+        <p className="m-0 text-label">
           <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
           <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
         </p>

@@ -32,7 +32,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.owne
 vi.mock("./LiveDesktop", async () => {
   const { useEffect } = await import("react");
   return { LiveDesktop: (props: { expanded: boolean; wake?: boolean; onUnreachable: () => void }) => {
-    useEffect(() => { if (fixture.unreachable) props.onUnreachable(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { if (fixture.unreachable) props.onUnreachable(); }, []);
     return createElement("div", { "data-live-screen": "", "data-expanded": String(props.expanded), "data-wake": String(Boolean(props.wake)) });
   } };
 });

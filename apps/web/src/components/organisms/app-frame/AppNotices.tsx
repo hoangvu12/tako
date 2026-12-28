@@ -74,7 +74,7 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
     const find = bring.find;
     const done = () => { close(); save(BRING_NOTICE); };
     return <NoticeCard titleId="bring-notice-title" notice="bring" icon={Download} title={t("notices.bring.title", { app: find.app })} onDismiss={done}>
-      <p className="mb-3 mt-1 text-pretty text-[13px] text-ink-secondary">
+      <p className="mb-3 mt-1 text-pretty text-label text-ink-secondary">
         {`${knowsLine(find)} ${t("notices.bring.body")}`}
       </p>
       <div className="flex flex-wrap items-center gap-3">

@@ -1,19 +1,9 @@
-import { useRef } from "react";
-import { ChevronDown, ChevronUp, LifeBuoy, Plus, Trash2 } from "@/icons";
-
-import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
-import { shortModelLabel } from "@/lib/model-friendly";
-import { modelName, providerName } from "@/lib/simple-model-menu";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
-import { IconButton } from "@/components/atoms/IconButton";
 import { ModelChooser, type ModelChooserProps } from "@/components/organisms/model-picker/ModelChooser";
 import { effortLabel, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
 import { variantLabel } from "@/components/organisms/model-picker/ModelPicker";
-import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
-import { Card } from "@/components/molecules/RowGroup";
-import { ColRow, RowIcon, RowText } from "@/components/molecules/Row";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
@@ -69,103 +59,3 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
   );
 }
 
-
-const ADD_LOOK = "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-fill px-2.5 text-label text-ink ready:hover:bg-fill-hover aria-expanded:bg-fill-pressed off:opacity-50";
-
-export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Backup[]) => void }) {
-  const { state } = useStore();
-  const automatic = bot.fallback === undefined;
-  const chain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...chain];
-    [next[index], next[index + by]] = [next[index + by]!, next[index]!];
-    onChange(next);
-  };
-  const addRef = useRef<HTMLButtonElement>(null);
-  const others = (except: number | null) => new Set([bot.modelSelection, ...chain.filter((_, index) => index !== except)]
-    .map((entry) => modelKey(entry.instanceId, entry.model)));
-  const describe = (entry: Backup) => {
-    const instance = state.instances.find((candidate) => candidate.instanceId === entry.instanceId);
-    const option = instance?.models.options.find((candidate) => candidate.id === entry.model);
-    const name = modelName(instance, entry.model);
-    return { instance, name, short: instance && option ? shortModelLabel(option.label, providerName(instance)) : name, level: backupLevelName(entry, instance) };
-  };
-
-  return (
-    <Card anchor="backups">
-      <ColRow data-panel-row="backups">
-        <div className="flex items-center gap-2.5">
-          <RowIcon icon={LifeBuoy} />
-          <RowText title={t("botPanel.backups.title")} />
-        </div>
-        <p className="-mt-1 pl-[38px] text-[13px] leading-[1.35] text-ink-secondary">{t("botPanel.backups.hint", { name: bot.name })}</p>
-        {automatic && chain.length > 0 && <p data-backups-automatic="" className="pl-[38px] text-[12px] leading-[1.35] text-ink-tertiary">{t("botPanel.backups.automaticOrder")}</p>}
-        {chain.length > 0 && (
-          <ol aria-label={t("botPanel.backups.title")} className="flex flex-col gap-1 pl-[38px]">
-            {chain.map((entry, index) => {
-              const { instance, name, short, level } = describe(entry);
-              return (
-                <li key={index} data-backup={entry.instanceId} className="flex min-w-0 items-center gap-1.5">
-                  <span className="w-3 shrink-0 text-[12px] tabular-nums text-ink-tertiary" aria-hidden="true">{index + 1}</span>
-                  <BackupChooser
-                    bot={bot}
-                    current={entry}
-                    exclude={others(index)}
-                    onPick={(picked) => onChange(chain.map((candidate, at) => (at === index ? picked : candidate)))}
-                    label={t("botPanel.backups.row", { position: index + 1, model: name })}
-                    title={instance ? `${instance.displayName} · ${name}` : name}
-                    data-panel-action="backup-change"
-                    className="group flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] bg-ink/[0.04] pl-2.5 pr-2 text-left text-[13px] text-ink hover:bg-ink/[0.07] aria-expanded:bg-ink/[0.08]"
-                  >
-                    {instance
-                      ? <InstanceProviderMark instance={instance} size={14} subtle />
-                      : <span className="size-3.5 shrink-0 rounded-full bg-ink/[0.08]" aria-hidden="true" />}
-                    <span className="min-w-0 flex-1 truncate">{short}{level && <span data-model-level="" className="text-ink-secondary"> · {level}</span>}</span>
-                    {!instance && <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
-                    <ChevronDown size={12} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-tertiary group-hover:text-ink-secondary" />
-                  </BackupChooser>
-                  {chain.length > 1 && (
-                    <span className="flex shrink-0 items-center">
-                      <IconButton size="tight" data-panel-action="backup-up" disabled={index === 0} label={t("botPanel.backups.moveUp", { model: name })} onClick={() => move(index, -1)}>
-                        <ChevronUp size={14} aria-hidden="true" />
-                      </IconButton>
-                      <IconButton size="tight" data-panel-action="backup-down" disabled={index === chain.length - 1} label={t("botPanel.backups.moveDown", { model: name })} onClick={() => move(index, 1)}>
-                        <ChevronDown size={14} aria-hidden="true" />
-                      </IconButton>
-                    </span>
-                  )}
-                  <IconButton
-                    size="tight"
-                    data-panel-action="backup-remove"
-                    label={t("botPanel.backups.remove", { model: name })}
-                    onClick={() => {
-                      onChange(chain.filter((_, at) => at !== index));
-                      addRef.current?.focus({ preventScroll: true });
-                    }}
-                  ><Trash2 size={14} /></IconButton>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {chain.length < MAX_BACKUPS && (
-          <div className="pl-[38px]">
-            <BackupChooser
-              bot={bot}
-              current={null}
-              exclude={others(null)}
-              onPick={(picked) => onChange([...chain, picked])}
-              label={t("botPanel.ui.modelFallbackAdd")}
-              buttonRef={addRef}
-              data-panel-action="backup-add"
-              className={ADD_LOOK}
-            >
-              <Plus size={14} aria-hidden="true" />
-              {t("botPanel.ui.modelFallbackAdd")}
-            </BackupChooser>
-          </div>
-        )}
-      </ColRow>
-    </Card>
-  );
-}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -9,10 +9,9 @@ import { BareField } from "@/components/atoms/BareField";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { useBotMarkState } from "@/components/organisms/sidebar/mascot-presence";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { useCloseWhenOff } from "@/components/atoms/off";
 import type { BotPatch } from "./useBotSettingsDerived";
 
-const NAME = "max-w-full rounded-field border border-transparent px-2.5 py-0.5 text-center text-title font-medium text-ink ready:hover:bg-ink/[0.1]";
+const NAME = "max-w-full rounded-field border border-transparent px-2.5 py-0.5 text-center text-title font-medium text-ink touch:min-h-11 ready:hover:bg-ink/[0.1]";
 
 const EYES_CLEAR_OF_THE_PENCIL = { x: -1, y: 1 };
 
@@ -55,9 +54,10 @@ export function useInlineEdit(save: (value: string) => void) {
   return { draft, setDraft, start, onKeyDown, onBlur, buttonRef };
 }
 
-export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
+export function PanelHero({ bot, patch, avatarRef, editorOpen, onToggleEditor }: {
   bot: Bot;
   patch: (patch: BotPatch) => void;
+  avatarRef: RefObject<HTMLButtonElement | null>;
   editorOpen: boolean;
   onToggleEditor: () => void;
 }) {
@@ -65,13 +65,13 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
     const next = value.trim();
     if (next && next !== bot.name) patch({ name: next });
   });
-  useCloseWhenOff(editorOpen, onToggleEditor);
   const [hovered, setHovered] = useState(false);
   const markState = useBotMarkState(bot);
 
   return (
     <div className="group/hero flex flex-col items-center text-center">
       <Pressable
+        ref={avatarRef}
         data-panel-avatar
         aria-label={t("botPanel.avatar.edit")}
         title={t("botPanel.avatar.tip")}
@@ -80,12 +80,12 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
         onClick={onToggleEditor}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)} className="group relative flex">
-        <span className="flex transition-[filter] duration-[140ms] ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
+        <span className="flex transition-[filter] duration-fast ease-[ease] group-hover:brightness-[0.3] group-focus-visible:brightness-[0.3] group-aria-expanded:brightness-[0.3] motion-reduce:transition-none">
           <BotAvatar bot={bot} size={64} state={markState} gaze={hovered ? EYES_CLEAR_OF_THE_PENCIL : undefined} />
         </span>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-[140ms] ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100 touch:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-[#f5f5f5] opacity-0 transition-opacity duration-fast ease-[ease] group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100 touch:opacity-100 motion-reduce:transition-none"
         >
           <Icon name="pencil" size={14} />
         </span>

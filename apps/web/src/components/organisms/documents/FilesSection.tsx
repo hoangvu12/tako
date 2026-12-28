@@ -13,7 +13,7 @@ import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
-import type { SimplePageId } from "@/components/organisms/bot-panel/page-registry";
+import type { PanelPage } from "@/components/organisms/bot-panel/page-registry";
 import { Menu, MenuContextTrigger } from "@/components/molecules/Menu";
 import {
   documentShapeLine, documentsShownIn, downloadDocument, glyphName, setOpenDocument, type DocumentMeta,
@@ -116,7 +116,7 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
   );
 }
 
-export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
+export function useFiles(bot: Bot, onOpenPage: (page: PanelPage) => void) {
   const { value: documents, failed, askAgain } = useBotDocuments(bot.id);
   const saves = useDocumentListSaves(bot.id);
   const { state, dispatch } = useStore();
@@ -128,7 +128,7 @@ export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
   return { documents, failed, askAgain, saves, open, expected: documents ? 0 : Math.min(documentsShownIn(bot), PREVIEW) };
 }
 
-export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnType<typeof useFiles>; onOpen: (page: SimplePageId) => void }) {
+export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnType<typeof useFiles>; onOpen: (page: PanelPage) => void }) {
   const { documents, failed, askAgain, saves, open, expected } = files;
   if (!documents?.length && !expected) return null;
   const now = Date.now();
@@ -149,7 +149,7 @@ export function FilesSection({ bot, files, onOpen }: { bot: Bot; files: ReturnTy
   );
 }
 
-export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePageId) => void }) {
+export function FilesPage({ bot, onOpen }: { bot: Bot; onOpen: (page: PanelPage) => void }) {
   const { documents, failed, askAgain, saves, open } = useFiles(bot, onOpen);
   const now = Date.now();
   if (failed && !documents) {

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Globe, Plus, RotateCw } from "../../icons";
-import { START_PAGE } from "@/components/organisms/computers/LocalBrowser";
+import { START_PAGE } from "@/components/organisms/computers/LocalBrowserLive";
 import { tabName, type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
 import type { PreviewStreamInput } from "@/lib/browser-stream-client";
 import { t } from "@/lib/i18n";

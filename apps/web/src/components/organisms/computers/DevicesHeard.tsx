@@ -9,7 +9,7 @@ export function DevicesHeard({ of }: { of: MissingDevices | null }) {
   if (!asking && !of?.missingDevices?.length) return null;
   const text = asking ? t("common.checking") : missingDevicesText(of!.missingDevices!);
   return (
-    <span role="status" data-devices-heard="" title={text} className="flex min-w-0 flex-1 items-center justify-end gap-1.5 ps-3 text-[12px] leading-4">
+    <span role="status" data-devices-heard="" title={text} className="flex min-w-0 flex-1 items-center justify-end gap-1.5 ps-3 text-small">
       {!asking && <CloudOff size={14} aria-hidden="true" className="shrink-0" />}
       <span className="min-w-0 truncate">{text}</span>
     </span>

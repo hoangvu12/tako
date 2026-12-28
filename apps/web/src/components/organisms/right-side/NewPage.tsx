@@ -10,7 +10,7 @@ export function NewPage({ bot }: { bot: Bot }) {
       <div className="mx-auto flex max-w-[660px] flex-col gap-9">
         {OFFER_GROUPS.map((group) => (
           <section key={group} aria-label={t(HEADING[group])} className="not-has-[[data-side-offer]]:hidden">
-            <h2 className="m-0 mb-2 px-3 text-[13px] font-medium leading-[18px] text-ink-secondary">{t(HEADING[group])}</h2>
+            <h2 className="m-0 mb-2 px-3 text-label font-medium text-ink-secondary">{t(HEADING[group])}</h2>
             {OFFERS.filter(({ under }) => under === group).map(({ Rows }, index) => <Rows key={index} bot={bot} />)}
           </section>
         ))}

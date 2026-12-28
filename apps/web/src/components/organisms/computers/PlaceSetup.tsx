@@ -11,7 +11,6 @@ import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { Dialog } from "@/components/molecules/Dialog";
 import { DRAWER_STUCK_ACTIONS, RUNNING_WORDS } from "@/components/molecules/drawer-look";
 import { message } from "./vps-link-parts";
-import "@/styles/place-setup.css";
 
 const FORM = "flex flex-col gap-5";
 export function PlaceSetup({ onClose }: { onClose: () => void }) {
@@ -26,7 +25,7 @@ function CopyLine({ text, label }: { text: string; label: string }) {
   const { state, copy } = useCopyFeedback(text);
   const oneLine = text.length <= 64;
   return <div className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[12px] bg-inset py-1.5 pe-1.5 ps-3.5">
-    <code data-setup-command="" className={`min-w-0 flex-1 select-all py-1 font-mono leading-[18px] text-ink ${oneLine ? "overflow-x-auto whitespace-nowrap text-[12px]" : "text-[13px] [overflow-wrap:anywhere]"}`}>{text}</code>
+    <code data-setup-command="" className={`min-w-0 flex-1 select-all py-1 font-mono text-ink ${oneLine ? "overflow-x-auto whitespace-nowrap text-small" : "text-label [overflow-wrap:anywhere]"}`}>{text}</code>
     <Button size="row" onClick={copy} aria-label={state === "copied" ? t("vpsLink.copied") : label}>
       {state === "copied" ? t("vpsLink.copied") : state === "failed" ? t("common.copyFailed") : t("vpsLink.copy")}
     </Button>
@@ -77,7 +76,7 @@ export function OwnServerSetup({ inline, onClose }: { inline?: boolean; onClose:
       </label>
       <span id="setup-code-hint" className="px-2.5 text-small text-ink-secondary drawer:px-4">{t("placeSetup.codeHint")}</span>
     </div>}
-    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-4 drawer:text-[14px] drawer:leading-5">{error.text}</p>}
+    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-small text-danger [overflow-wrap:anywhere] drawer:px-4 drawer:text-body">{error.text}</p>}
     <div className={DRAWER_STUCK_ACTIONS}><Button type="submit" look="primary" busy={busy} busyLabel={t("placeSetup.connecting")} disabled={!address.trim()}>{t("placeSetup.connect")}</Button></div>
   </>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={FORM}>

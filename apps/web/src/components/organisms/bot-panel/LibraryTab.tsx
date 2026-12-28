@@ -13,7 +13,7 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { chipNameAction, useFilePreview } from "@/components/organisms/attachments/HtmlFilePreview";
 import { shortcutInText } from "@/components/atoms/ShortcutHint";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
-import type { SimplePageId } from "./page-registry";
+import type { PanelPage } from "./page-registry";
 import { Card, LabelAction } from "@/components/molecules/RowGroup";
 import { EmptyNote } from "@/components/molecules/EmptyNote";
 
@@ -86,7 +86,7 @@ interface Entry {
   render: (age: string | null) => ReactNode;
 }
 
-const rowCls = "group flex min-h-9 w-full min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink";
+const rowCls = "group flex min-h-9 w-full min-w-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-label tracking-[0.015em] text-ink";
 const leadCls = "flex size-6 shrink-0 items-center justify-center text-ink-secondary";
 
 function RowBody({ lead, name, age }: { lead: ReactNode; name: string; age: string | null }) {
@@ -222,18 +222,11 @@ export function LibraryPage({ bot }: { bot: Bot }) {
 
 const PREVIEW = 3;
 
-export function LibrarySection({ bot, onOpen, quietWhenEmpty = false }: { bot: Bot; onOpen: (page: SimplePageId) => void; quietWhenEmpty?: boolean }) {
+export function LibrarySection({ bot, onOpen }: { bot: Bot; onOpen: (page: PanelPage) => void }) {
   const entries = useLibraryEntries(bot);
   const now = useRelativeNow();
   const more = entries.length > PREVIEW;
-  if (entries.length === 0) {
-    if (quietWhenEmpty) return null;
-    return (
-      <section data-panel-card="library">
-        <LibraryEmpty bot={bot} />
-      </section>
-    );
-  }
+  if (entries.length === 0) return null;
   return (
     <Card
       label={t("botPanel.tab.library")}

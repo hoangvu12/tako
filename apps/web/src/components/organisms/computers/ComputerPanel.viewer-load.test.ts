@@ -37,6 +37,7 @@ const settle = async () => { for (let i = 0; i < 30; i++) await new Promise((res
 
 beforeAll(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(window.location, "reload").mockImplementation(() => {});
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
   const state: AppState = { ...initialState, hydrated: true, bots: [bot], instances: [engine], config: { vps: { configured: true } } as AppState["config"] };
   const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };

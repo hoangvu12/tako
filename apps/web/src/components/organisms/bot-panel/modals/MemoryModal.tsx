@@ -11,7 +11,7 @@ import { MemoryList } from "@/components/organisms/bot-panel/MemoryLibrary";
 import { useMemoryLibrary } from "@/components/organisms/bot-panel/use-memory-library";
 
 const SHARED_PAGE = "shared-memories";
-const introCls = "px-3.5 text-[13px] leading-[18px] tracking-[0.015em] text-pretty text-ink-secondary sm:-mt-3 sm:-mb-1.5 max-sm:-mt-3 max-sm:-mb-2 max-sm:px-4 max-sm:text-[14px] max-sm:leading-5";
+const introCls = "px-3.5 text-label tracking-[0.015em] text-pretty text-ink-secondary sm:-mt-3 sm:-mb-1.5 max-sm:-mt-3 max-sm:-mb-2 max-sm:px-4 max-sm:text-body";
 
 function MemoryPages({ bot, derived }: { bot: Bot; derived: ReturnType<typeof useBotSettingsDerived> }) {
   const library = useMemoryLibrary(bot);

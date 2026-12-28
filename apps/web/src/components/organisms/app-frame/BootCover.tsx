@@ -42,7 +42,7 @@ export function BootCover({ busy, hold = false, say }: { busy: boolean; hold?: b
       className="fixed inset-0 z-[80] flex items-center justify-center bg-app transition-opacity ease-out data-[boot-cover=closing]:pointer-events-none data-[boot-cover=fading]:pointer-events-none data-[boot-cover=fading]:opacity-0 motion-reduce:transition-none"
       style={{ transitionDuration: `${FADE_MS}ms` }}>
       <WindowDragStrip />
-      <MascotLoader key={round} size={64} say={switching ? undefined : say} leaving={phase !== "loading"} lineClassName="text-[14px] leading-5 text-ink"
+      <MascotLoader key={round} size={64} say={switching ? undefined : say} leaving={phase !== "loading"} lineClassName="text-body text-ink"
         onExit={() => setPhase((now) => (now === "closing" ? "fading" : now))} />
     </div>
   );

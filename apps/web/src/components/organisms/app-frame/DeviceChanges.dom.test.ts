@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, createElement, Fragment, useRef, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -21,6 +21,7 @@ import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRe
 import { BotMenu, botMenu } from "@/components/organisms/sidebar/SidebarBotMenu";
 import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { SidebarThreadRow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { AvatarPopover } from "@/components/organisms/bot-panel/AvatarPopover";
 import { PanelHero } from "@/components/organisms/bot-panel/PanelHero";
 import { FolderPathDialog } from "@/components/organisms/bot-panel/modals/FolderModal";
 import { InboxAnswer } from "@/components/organisms/inbox/InboxAnswer";
@@ -203,7 +204,10 @@ describe("what was open in a bot's screen when its device went offline", () => {
   it("the avatar editor closes, and doesn't open until the device is back", async () => {
     function Hero({ bot }: { bot: Bot }) {
       const [open, setOpen] = useState(false);
-      return createElement(PanelHero, { bot, patch() {}, editorOpen: open, onToggleEditor: () => setOpen((was) => !was) });
+      const avatarRef = useRef<HTMLButtonElement | null>(null);
+      return createElement(Fragment, null,
+        createElement(PanelHero, { bot, patch() {}, avatarRef, editorOpen: open, onToggleEditor: () => setOpen((was) => !was) }),
+        createElement(AvatarPopover, { bot, open, onPatch() {}, onClose: () => setOpen(false) }));
     }
     const editor = () => button("Edit bot avatar");
     await show(inScreen(juniper, createElement(Hero, { bot: juniper })));

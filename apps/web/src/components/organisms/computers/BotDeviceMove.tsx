@@ -24,7 +24,7 @@ function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: r
   const names = new Intl.ListFormat(activeLocale(), { type: "conjunction" });
   return (
     <section>
-      <h3 className="m-0 text-[13px] font-medium leading-[18px] text-ink">{heading}</h3>
+      <h3 className="m-0 text-label font-medium text-ink">{heading}</h3>
       <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
         {shown.map((item) => (
           <li key={item.kind} className="grid grid-cols-[8.5rem_1fr] gap-x-3">

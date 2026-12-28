@@ -48,7 +48,6 @@ export type BotPatch = Partial<
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
   peers?: string[] | null;
-  /** null: back to the automatic backup */
   fallback?: Bot["fallback"] | null;
   acknowledgePeerScope?: boolean;
 };
@@ -63,7 +62,6 @@ export function useBotSettingsDerived(bot: Bot) {
   const canUseConnectedApps = engine?.capabilities?.appsMcp === true || engine?.capabilities?.emailMcp === true;
   const connectedAppsEnabled = bot.composio !== false;
   const connectorGrantState: ConnectorGrantsState = connectorGrantsState(bot);
-  // one Chief of Staff for the whole workspace, whatever sidebar section a bot is in
   const currentChief = state.bots.find((candidate) => candidate.chiefOfStaff);
   const botRoutines = state.routines.filter((routine) => routine.botId === bot.id);
   const activeBotRoutines = botRoutines.filter((routine) => routine.enabled).length;

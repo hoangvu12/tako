@@ -19,8 +19,8 @@ export function automaticSystemFile(path: string, cwd?: string | null): boolean 
   if (/(?:^|\/)\.local\/(?:state|share|lib)(?:\/|$)/.test(normalized)) return true;
   if (/(?:^|\/)\.config\/(?:chromium|openbox|tint2|Thunar|xfce4|Tako)(?:\/|$)/i.test(normalized)) return true;
   const folder = cwd?.replace(/\\/g, "/").replace(/\/+$/, "");
-  const windows = /^[a-z]:\//i.test(normalized);
-  const inWorkspace = folder && (windows ? normalized.toLowerCase().startsWith(`${folder.toLowerCase()}/`) : normalized.startsWith(`${folder}/`));
+  const isWindowsPath = /^[a-z]:\//i.test(normalized);
+  const inWorkspace = folder && (isWindowsPath ? normalized.toLowerCase().startsWith(`${folder.toLowerCase()}/`) : normalized.startsWith(`${folder}/`));
   if (inWorkspace) return false;
   return /^\/(?:bin|sbin|usr|etc|proc|sys|dev|run|boot|lib|lib64|var|System|Library)(?:\/|$)/.test(normalized)
     || /^[a-z]:\/(?:Windows|Program Files(?: \(x86\))?|ProgramData)(?:\/|$)/i.test(normalized)
@@ -62,8 +62,8 @@ export function sharedFileReferences(bot: Bot): Map<string, SharedFile> {
   const references = new Map<string, SharedFile>();
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
   const cwd = task?.cwd === undefined ? bot.cwd : task.cwd;
-  const windows = cwd && (/^[a-z]:[\\/]/i.test(cwd) || cwd.startsWith("\\\\"));
-  const spelling = (path: string) => windows ? path.replace(/\\/g, "/") : path;
+  const isWindowsPath = cwd && (/^[a-z]:[\\/]/i.test(cwd) || cwd.startsWith("\\\\"));
+  const spelling = (path: string) => isWindowsPath ? path.replace(/\\/g, "/") : path;
   const prefix = typeof cwd === "string" ? `${spelling(cwd).replace(/\/+$/, "")}/` : undefined;
   for (const message of [...visibleMessages(bot)].reverse()) {
     if (message.role !== "bot" || message.kind !== "text") continue;
@@ -78,10 +78,9 @@ export function sharedFileReferences(bot: Bot): Map<string, SharedFile> {
         file,
         message: { threadId: bot.threadId, messageId: message.id },
       };
-      // Security: only an absolute link beneath that exact folder matches; never guess by basename.
+      // Security: a file is in the folder only by its full path; never guess by basename.
       const path = spelling(identity);
-      // Windows drive and UNC prefixes are case-insensitive.
-      const inFolder = prefix && (windows
+      const inFolder = prefix && (isWindowsPath
         ? path.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase()
         : path.startsWith(prefix));
       const keys = [identity, ...(inFolder ? [path.slice(prefix.length)] : [])];
@@ -109,10 +108,10 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
   return (
     <div className="flex-1 overflow-y-auto px-5 pb-5" data-testid="computer-files">
       <div className="mt-2 rounded-xl bg-card p-4">
-        <div className="text-[13px] font-medium text-ink">{t("computer.files.folder")}</div>
+        <div className="text-label font-medium text-ink">{t("computer.files.folder")}</div>
         <div className="mt-2 flex items-center gap-2">
           <FolderOpen size={15} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink" title={cwd ?? undefined}>
+          <span className="min-w-0 flex-1 truncate font-mono text-small text-ink" title={cwd ?? undefined}>
             {cwd ? shortPath(cwd, home) : cwd === null ? t("computer.files.homeFolder") : t("computer.files.privateFolder", { name: bot.name })}
           </span>
           <Button size="row"
@@ -123,12 +122,12 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
             {t(pinned === undefined ? "computer.files.changeFolder" : "computer.files.changeDefaultFolder")}
           </Button>
         </div>
-        {pinned !== undefined && <p className="mt-2 text-[12px] leading-5 text-ink-secondary">{t("computer.files.pinnedFolderHint")}</p>}
+        {pinned !== undefined && <p className="mt-2 text-small leading-5 text-ink-secondary">{t("computer.files.pinnedFolderHint")}</p>}
       </div>
       <div className="mt-3 rounded-xl bg-card p-4">
-        <div className="text-[13px] font-medium text-ink">{t("computer.files.recent")}</div>
+        <div className="text-label font-medium text-ink">{t("computer.files.recent")}</div>
         {files.length === 0 ? (
-          <p className="mt-2 text-[12px] leading-5 text-ink-secondary">{t("computer.files.empty", { name: bot.name })}</p>
+          <p className="mt-2 text-small leading-5 text-ink-secondary">{t("computer.files.empty", { name: bot.name })}</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-1">
             {files.map((path) => {
@@ -147,11 +146,11 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
                   ) : (
                     <div className="flex min-w-0 items-center gap-2 px-2.5 py-2" title={t("computer.files.notSharedHint")}>
                       <FileText size={14} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{name}</span>
-                      <span className="shrink-0 text-[11px] text-ink-tertiary">{t("computer.files.notShared")}</span>
+                      <span className="min-w-0 flex-1 truncate text-label text-ink">{name}</span>
+                      <span className="shrink-0 text-note text-ink-tertiary">{t("computer.files.notShared")}</span>
                     </div>
                   )}
-                  {folder && <div className="mt-1 truncate px-2.5 text-[11px] text-ink-tertiary">{shortPath(folder, home)}</div>}
+                  {folder && <div className="mt-1 truncate px-2.5 text-note text-ink-tertiary">{shortPath(folder, home)}</div>}
                 </li>
               );
             })}

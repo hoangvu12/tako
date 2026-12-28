@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import type { InlineReport } from "./ComputerPanel";
+import type { InlineReport } from "./ComputerProblemLine";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./ComputerScreenMascot";
 import { queueComputerWake } from "./computer-wake-queue";
 import { computerLingering, LingeringScreen } from "./computer-linger";

@@ -16,7 +16,7 @@ export function OfflineLine({ name }: { name: string }) {
 
 export function OfflineText({ name, device }: { name: string; device: string }) {
   return (
-    <p role="status" data-device-offline-line="" className="mb-3 flex items-start justify-center gap-2 px-2 pt-2 text-[13px] leading-[18px] text-ink-secondary">
+    <p role="status" data-device-offline-line="" className="mb-3 flex items-start justify-center gap-2 px-2 pt-2 text-label text-ink-secondary">
       <CloudOff size={16} aria-hidden="true" className="mt-px shrink-0" />
       <span className="min-w-0">{t("otherDevice.offline.settings", { name, device })}</span>
     </p>
@@ -24,7 +24,7 @@ export function OfflineText({ name, device }: { name: string; device: string }) 
 }
 
 export function OfflineInMenu({ of }: { of: Pick<Bot, "device"> }) {
-  return <p role="status" className="m-0 px-2 py-1.5 text-[12px] leading-4 text-ink-secondary">{t("otherDevice.offline.row", { device: of.device?.name ?? "" })}</p>;
+  return <p role="status" className="m-0 px-2 py-1.5 text-small text-ink-secondary">{t("otherDevice.offline.row", { device: of.device?.name ?? "" })}</p>;
 }
 
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);

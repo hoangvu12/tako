@@ -21,7 +21,8 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/components/atoms/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
 
-const { BackupAis, MAX_BACKUPS } = await import("./BackupAis");
+const { MAX_BACKUPS } = await import("./BackupAis");
+const { BackupsModal } = await import("@/components/organisms/settings/BackupsModal");
 
 const engine = (instanceId: string, displayName: string, driverKind: string, models: Array<[string, string]>): InstanceInfo => ({
   instanceId, displayName, driverKind, access: "subscription", enabled: true,
@@ -43,7 +44,7 @@ const bot = (fallback?: Bot["fallback"]): Bot => ({
 let host: HTMLDivElement;
 let root: Root;
 const onChange = vi.fn();
-const render = (fallback?: Bot["fallback"]) => flushSync(() => root.render(createElement(BackupAis, { bot: bot(fallback), onChange })));
+const render = (fallback?: Bot["fallback"]) => flushSync(() => root.render(createElement(BackupsModal, { bot: bot(fallback), derived: { patch: (patch: { fallback: Bot["fallback"] }) => onChange(patch.fallback) } as never, onClose: () => {} })));
 const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
@@ -73,42 +74,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("a bot's backup AIs in Simple", () => {
-  it("say when they are used, with no switch to turn them on", () => {
-    render();
-    const card = host.querySelector("[data-panel-row=backups]")!;
-    expect(card.textContent).toContain("Backup AIs");
-    expect(card.textContent).toContain("Used only when Scout's AI is at its usage limit or can't start on a message.");
-    expect(card.textContent).toContain("After a usage limit resets, the conversation goes back.");
-    expect(card.querySelector('[role="switch"], input[type="checkbox"]')).toBeNull();
-  });
-
-  it("set to Automatic, shows the other AIs in the order they are tried, and moving one saves that order as the bot's own", () => {
-    render();
-    const rows = [...host.querySelectorAll("[data-backup]")];
-    expect(rows.map((row) => row.getAttribute("data-backup"))).toEqual(["codex", "gemini"]);
-    expect(host.querySelector("[data-backups-automatic]")?.textContent).toContain("tried in this order");
-    expect(rows[0]!.querySelector<HTMLButtonElement>("[data-panel-action=backup-up]")?.disabled).toBe(true);
-    click(rows[0]!.querySelector("[data-panel-action=backup-down]"));
-    expect(onChange).toHaveBeenCalledWith([{ instanceId: "gemini", model: "gemini-3-pro" }, { instanceId: "codex", model: "gpt-5.5" }]);
-  });
-
+describe("choosing a bot's backup AIs", () => {
   it("leaves out of the automatic order an AI that only chats, and another sign-in to the same plan", () => {
     fixture.instances.push(engine("groq", "Groq", "groq", [["llama-4", "Llama 4"]]), engine("claude-2", "Claude (work)", "claudeAgent", [["claude-sonnet-5", "Claude Sonnet 5"]]));
     render();
     expect([...host.querySelectorAll("[data-backup]")].map((row) => row.getAttribute("data-backup"))).toEqual(["codex", "gemini"]);
-  });
-
-  it("reorders the bot's own list", () => {
-    render([{ instanceId: "codex", model: "gpt-5.5" }, { instanceId: "gemini", model: "gemini-3-pro" }]);
-    expect(host.querySelector("[data-backups-automatic]")).toBeNull();
-    click(host.querySelector('[data-backup="gemini"] [data-panel-action=backup-up]'));
-    expect(onChange).toHaveBeenCalledWith([{ instanceId: "gemini", model: "gemini-3-pro" }, { instanceId: "codex", model: "gpt-5.5" }]);
-  });
-
-  it("set to No backup, lists none", () => {
-    render([]);
-    expect(host.querySelectorAll("[data-backup]")).toHaveLength(0);
   });
 
   it("adds one from the same model menu, never offering the bot's own AI", async () => {
@@ -136,16 +106,9 @@ describe("a bot's backup AIs in Simple", () => {
     expect(onChange).toHaveBeenCalledWith([{ instanceId: "codex", model: "gpt-5.5-mini" }, { instanceId: "gemini", model: "gemini-3-pro" }]);
   });
 
-  it("keeps the row (and so the focus in it) when its model changes", () => {
-    render([{ instanceId: "codex", model: "gpt-5.5" }]);
-    const row = host.querySelector("[data-backup]");
-    render([{ instanceId: "codex", model: "gpt-5.5-mini" }]);
-    expect(host.querySelector("[data-backup]"), "the same row, not a new one").toBe(row);
-  });
-
   it("removes one and keeps the rest in order", () => {
     render([{ instanceId: "codex", model: "gpt-5.5" }, { instanceId: "gemini", model: "gemini-3-pro" }]);
-    const remove = host.querySelector('[data-backup="codex"] [data-panel-action=backup-remove]');
+    const remove = host.querySelector('[data-backup="codex"] [data-modal-action=backup-remove]');
     expect(remove?.getAttribute("aria-label")).toBe("Remove GPT-5.5 from backups");
     click(remove);
     expect(onChange).toHaveBeenCalledWith([{ instanceId: "gemini", model: "gemini-3-pro" }]);
@@ -185,12 +148,10 @@ describe("a bot's backup AIs in Simple", () => {
     expect(onChange).toHaveBeenCalledWith([{ instanceId: "codex", model: "gpt-5.5" }, { instanceId: "codex", model: "gpt-5.5-mini" }]);
   });
 
-  it("names a backup's thinking level on its row, and saves a new one from the slider with the picker still open", async () => {
+  it("shows a backup's thinking level in its picker, and saves a new one from the slider with the picker still open", async () => {
     fixture.instances.splice(1, 1, { ...codex, capabilities: { effortLevels: ["low", "medium", "high"] } } as InstanceInfo);
     render([{ instanceId: "codex", model: "gpt-5.5", effort: "medium" }, { instanceId: "gemini", model: "gemini-3-pro" }]);
     const change = () => host.querySelectorAll("[data-backup]")[0]!.querySelector("[data-panel-action=backup-change]")!;
-    expect(change().textContent).toBe("GPT-5.5 · Medium");
-    expect(host.querySelectorAll("[data-backup]")[1]!.querySelector("[data-panel-action=backup-change]")!.textContent).toBe("Gemini 3 Pro");
     click(change());
     await settle();
     expect(menu()!.querySelector("[data-picker-thinking-name]")?.textContent).toBe("Medium");
@@ -209,7 +170,7 @@ describe("a bot's backup AIs in Simple", () => {
     const rows = host.querySelectorAll("[data-backup]");
     expect([...rows].map((row) => row.querySelector("[data-panel-action=backup-change]")?.getAttribute("aria-label")))
       .toEqual(["Backup 1: GPT-5.5", "Backup 2: GPT-5.5 mini"]);
-    click(rows[1]!.querySelector("[data-panel-action=backup-remove]"));
+    click(rows[1]!.querySelector("[data-modal-action=backup-remove]"));
     expect(onChange).toHaveBeenCalledWith([{ instanceId: "codex", model: "gpt-5.5" }]);
   });
 

@@ -16,7 +16,7 @@ export function CardTab({ tab: { botId, threadId, messageId, itemId } }: { tab: 
   if (message === "gone") return <Gone>{t("cards.gone")}</Gone>;
   if (message === "failed" || (message && !message.cards)) {
     return (
-      <div role="alert" className="m-auto flex flex-col items-center gap-3 px-6 text-center text-[13px] leading-[18px] text-ink-secondary">
+      <div role="alert" className="m-auto flex flex-col items-center gap-3 px-6 text-center text-label text-ink-secondary">
         <p>{t("cards.notLoaded")}</p>
         <Button onClick={readAgain}>{t("common.tryAgain")}</Button>
       </div>

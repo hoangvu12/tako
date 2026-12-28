@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { useLiveDesktop } from "@/components/organisms/computers/live-desktop-module";
+import { LiveDesktop } from "@/components/organisms/computers/live-desktop-module";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { trailHeaders } from "@/lib/trail";
 import { friendlyError } from "@/lib/plain-error";
@@ -111,8 +111,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     }
   };
 
-  const viewerCode = useLiveDesktop(true);
-  const LiveDesktop = viewerCode.kind === "ready" ? viewerCode.LiveDesktop : null;
+  const viewer = LiveDesktop.useLoaded(true);
   const unreachable = () => {
     setReady(false);
     wanted.current = false;
@@ -121,13 +120,13 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     setTarget(null);
     setError(friendlyError(new Error(t("computer.err.openDesktop"))));
   };
-  const viewerFailed = viewerCode.kind === "failed" && shown && Boolean(target);
+  const viewerFailed = viewer === "failed" && shown && Boolean(target);
   const giveUp = useEffectEvent(unreachable);
   useEffect(() => { if (viewerFailed) giveUp(); }, [viewerFailed]);
   const bot = state.bots?.find((one) => one.id === botId);
   const media: ReactNode = shown && target ? (
     <div data-sign-in-live="" data-in-control={takeover.here ? "true" : undefined} className="relative aspect-[16/10] w-full overflow-hidden bg-[#000]">
-      {LiveDesktop && (
+      {viewer === "ready" && (
         <LiveDesktop key={target} target={target} threadId={threadId} botId={botId} bot={bot} name={name} poster={poster}
           viewOnly={!takeover.here} taking={taking} asked
           expanded={takeover.expanded} onExpandedChange={takeover.setExpanded} onOpenPreview={() => void open()}

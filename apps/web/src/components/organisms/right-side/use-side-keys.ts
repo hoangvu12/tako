@@ -5,7 +5,7 @@ import { useStore } from "@/state/store";
 import { tabId } from "./tab-kinds";
 import { useCloseTab } from "./use-close-tab";
 
-/** Ctrl+W and Ctrl+Tab. A browser keeps both for its own tabs, so only the desktop app has them. */
+// Browsers keep Ctrl+W and Ctrl+Tab for their own tabs.
 export function useSideKeys({ chatId, hasBot, shown }: { chatId: string; hasBot: boolean; shown: boolean }) {
   const { state, dispatch } = useStore();
   const closeTab = useCloseTab();

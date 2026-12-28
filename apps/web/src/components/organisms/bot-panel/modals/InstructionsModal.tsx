@@ -103,7 +103,7 @@ export function InstructionsCard({ label, value, disabled, invalid, placeholder,
           className="min-h-0 flex-1 rounded-t-[12px] px-3 pb-2 pt-2.5 text-label disabled:text-ink/68"
         />
         <div className="flex min-h-11 shrink-0 items-center justify-end gap-3 py-1.5 pl-3 pr-1.5">
-          {note && <span className="mr-auto text-[12px] leading-4 tabular-nums tracking-[0.01em] text-ink-secondary">{note}</span>}
+          {note && <span className="mr-auto text-small tabular-nums tracking-[0.01em] text-ink-secondary">{note}</span>}
           {showSave && (
             <Button look="primary" size="row" data-modal-action="save" disabled={!canSave} onClick={onSave}>
               {saved ? t("botPanel.ui.commonSaved") : t("botPanel.ui.commonSave")}

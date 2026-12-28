@@ -54,7 +54,6 @@ export function morphLayer(style: Partial<CSSStyleDeclaration>): HTMLDivElement 
   return node;
 }
 
-/** A copy that still shows the mascots: a cloned canvas comes out blank, so each is painted again from its original. */
 export function copyOf<T extends HTMLElement>(node: T): T {
   const copy = node.cloneNode(true) as T;
   const painted = node.querySelectorAll("canvas");

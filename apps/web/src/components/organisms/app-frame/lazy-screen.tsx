@@ -5,11 +5,14 @@ import { savedInWindow } from "@/lib/saved";
 import { Button } from "@/components/atoms/Button";
 
 // Not React.lazy: it suspends on every first render even with the chunk loaded (React holds a commit after a fallback
-// up to 300 ms) and rethrows a failed import on every render. Chromium keeps a failed import() in its module map and
-// rejects every later import of it without refetching.
+// up to 300 ms) and rethrows a failed import on every render. Chromium before 156 keeps a failed import()
+// and rejects every later one without fetching again.
+
+type Loaded = "loading" | "ready" | "failed";
 
 export type LazyScreen<P> = ((props: P) => ReactNode) & {
   preload: () => Promise<ComponentType<P>>;
+  useLoaded: (wanted: boolean) => Loaded;
 };
 
 export function lazyScreen<Props>(
@@ -28,24 +31,29 @@ export function lazyScreen<Props>(
       throw error;
     },
   ));
-  function Screen(props: P) {
-    const [Loaded, setLoaded] = useState(() => ready);
-    const [failed, setFailed] = useState(false);
+  function useLoaded(wanted: boolean): Loaded {
+    const [loaded, setLoaded] = useState<Loaded>(() => ready ? "ready" : "loading");
+    const isReady = loaded === "ready";
     useEffect(() => {
-      if (Loaded) return;
+      if (!wanted || isReady) return;
       let live = true;
       void preload().then(
-        (component) => { if (live) setLoaded(() => component); },
-        () => { if (live) setFailed(true); },
+        () => { if (live) setLoaded("ready"); },
+        () => { if (live) setLoaded("failed"); },
       );
       return () => {
         live = false;
       };
-    }, [Loaded]);
-    if (Loaded) return <Loaded {...props} />;
-    return failed ? <ScreenUnavailable /> : null;
+    }, [wanted, isReady]);
+    return loaded;
   }
-  return Object.assign(Screen, { preload });
+  function Screen(props: P) {
+    const loaded = useLoaded(true);
+    const Ready = ready;
+    if (Ready && loaded === "ready") return <Ready {...props} />;
+    return loaded === "failed" ? <ScreenUnavailable /> : null;
+  }
+  return Object.assign(Screen, { preload, useLoaded });
 }
 
 const RELOADED_KEY = "tako.screenReload";
@@ -67,7 +75,7 @@ function ScreenUnavailable() {
     <div
       role="alert"
       data-screen-unavailable
-      className="fixed bottom-4 left-1/2 z-[100] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-[14px] bg-menu py-2 pe-2 ps-3.5 text-[13px] leading-[18px] text-ink shadow-[0_8px_24px_rgb(0_0_0/0.12)] outline-[0.5px] outline-offset-[-0.5px] outline-transparent [outline-style:solid]"
+      className="fixed bottom-4 left-1/2 z-cover flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-window bg-menu py-2 pe-2 ps-3.5 text-label text-ink shadow-[0_8px_24px_rgb(0_0_0/0.12)] outline-[0.5px] outline-offset-[-0.5px] outline-transparent [outline-style:solid]"
     >
       <span>{t("screenLoad.failedShort")}</span>
       <Button size="row"

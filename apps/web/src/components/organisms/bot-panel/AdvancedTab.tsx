@@ -9,7 +9,7 @@ import { VoiceChatCard } from "./DetailsTab";
 import { LibrarySection } from "./LibraryTab";
 import { FilesSection, useFiles } from "@/components/organisms/documents/FilesSection";
 import { takePanelModalRequest, usePanelModalRequest, type SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
-import type { SimplePageId } from "./page-registry";
+import type { PanelPage } from "./page-registry";
 import { PanelSections } from "@/components/molecules/RowGroup";
 import { SettingsPage } from "./SettingsPage";
 import { PanelModal } from "@/components/organisms/bot-panel/modals/PanelModals";
@@ -22,7 +22,7 @@ let linkAlreadyOpened = -1;
 export function AdvancedTab({ bot, derived, onOpen }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
-  onOpen: (page: SimplePageId) => void;
+  onOpen: (page: PanelPage) => void;
 }) {
   const { dispatch } = useStore();
   const request = usePanelModalRequest();
@@ -58,7 +58,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
   return (
     <PanelSections data-panel-tabpanel="advanced">
       <FilesSection bot={bot} files={files} onOpen={onOpen} />
-      <LibrarySection bot={bot} onOpen={onOpen} quietWhenEmpty={Boolean(files.documents?.length || files.expected) || phoneApp()} />
+      <LibrarySection bot={bot} onOpen={onOpen} />
       <VoiceChatCard bot={bot} patch={derived.patch} />
       <SettingsPage bot={bot} derived={derived} onOpen={openPage} />
       {shownPage && (

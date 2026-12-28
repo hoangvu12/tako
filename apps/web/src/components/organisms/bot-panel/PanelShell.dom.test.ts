@@ -20,12 +20,8 @@ vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOri
   useCaptionChrome: () => ({ dragProps: {}, padClass: "" }),
 }));
 vi.mock("@/components/atoms/Avatar", () => ({ BotAvatar: () => null, TakoAvatar: () => null }));
-const stub = (name: string) => (props: Record<string, unknown>) =>
-  createElement("div", { [`data-stub-${name}`]: true, "data-editing-instructions": props.editingInstructions === true ? "true" : undefined });
-vi.mock("./DetailsTab", () => ({
-  DetailsTab: (props: { onOpen: (page: string) => void }) =>
-    createElement("div", { "data-stub-details": true }, createElement("button", { type: "button", "data-panel-gear": true, onClick: () => props.onOpen("settings") }, "bot settings")),
-}));
+const stub = (name: string) => () => createElement("div", { [`data-stub-${name}`]: true });
+vi.mock("./DetailsTab", () => ({ DetailsTab: stub("details") }));
 vi.mock("./LibraryTab", () => ({ LibraryPage: stub("library"), LibrarySection: stub("library-section"), libraryItems: () => ({ apps: [], shared: [], unshared: [] }) }));
 vi.mock("@/components/organisms/computers/ComputerTab", () => ({ ComputerTab: stub("computer") }));
 vi.mock("@/components/organisms/designs/DesignsTab", () => ({ DesignsTab: stub("designs") }));
@@ -43,13 +39,12 @@ vi.mock("./AdvancedTab", async () => {
   };
 });
 vi.mock("./pages", () => ({
-  PageBody: ({ page, editingInstructions }: { page: string; editingInstructions?: boolean }) =>
-    createElement("div", { "data-stub-page": page, "data-editing-instructions": editingInstructions === true ? "true" : undefined },
-      createElement("section", { "data-panel-card": "approval" })),
-  pageSurfaceCls: "",
+  PageBody: ({ page, onOpen }: { page: string; onOpen: (page: string) => void }) =>
+    createElement("div", { "data-stub-page": page }, createElement("button", { type: "button", "data-stub-open": true, onClick: () => onOpen("document") }, "open")),
 }));
 
-const { BotPanel, PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelAvatarEditor } = await import("./PanelShell");
+const { BotPanel } = await import("./PanelShell");
+const { PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelDesignsTab, PanelAvatarEditor } = await import("./panel-screens");
 await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelDesignsTab.preload(), PanelAvatarEditor.preload()]);
 const { openBotSettings } = await import("./panel-link");
 const { pendingPanelModal, takePanelModalRequest } = await import("@/components/organisms/bot-panel/modals/panel-modal");
@@ -87,6 +82,10 @@ const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
 };
+const pressOn = (element: Element) => flushSync(() => {
+  for (const type of ["pointerdown", "pointerup"]) element.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse", button: 0 }));
+  element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+});
 const press = (element: Element | null, key: string) => {
   if (!element) throw new Error("nothing to press");
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
@@ -242,11 +241,26 @@ describe("the panel's tabs", () => {
     expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-tab"), element.textContent]))
       .toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(tab()).toBe("details");
-    for (const id of ["designs", "advanced", "details"]) {
+    for (const [id, name] of [["designs", "Designs"], ["advanced", "Advanced"], ["details", "Details"]]) {
       click(host.querySelector(`[data-tab="${id}"]`));
       expect(tab()).toBe(id);
       expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
+      expect(host.querySelector("[role=tabpanel]:not([hidden])")!.getAttribute("aria-label")).toBe(name);
     }
+  });
+
+  it("names a page and where its Back button goes, one page at a time", async () => {
+    openBotSettings(fixture.dispatch, "access", { page: "files" });
+    render("access");
+    await settle();
+    const top = () => [host.querySelector("[data-panel-back]")?.getAttribute("title"), host.querySelector("[data-panel-page-title]")?.textContent];
+    expect(top()).toEqual(["Advanced", "Files"]);
+    click(host.querySelector("[data-stub-open]"));
+    expect([page(), ...top()]).toEqual(["document", "Files", "File"]);
+    click(host.querySelector("[data-panel-back]"));
+    expect(page()).toBe("files");
+    click(host.querySelector("[data-panel-back]"));
+    expect([tab(), page()]).toEqual(["advanced", null]);
   });
 });
 
@@ -269,18 +283,6 @@ describe("the panel's top", () => {
     expect(shareOpen()).toBe(false);
     click(top[1]!);
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it("opens Bot settings on the Advanced tab, with no page to go back from", async () => {
-    render(null);
-    await settle();
-    click(host.querySelector('[data-tab="designs"]'));
-    expect(host.querySelector("[data-panel-gear]")).toBeNull();
-    click(host.querySelector('[data-tab="details"]'));
-    click(host.querySelector("[data-panel-gear]"));
-    expect([tab(), page()]).toEqual(["advanced", null]);
-    expect(host.querySelector("[data-panel-back]")).toBeNull();
-    expect(host.querySelector('[role="tabpanel"]')!.getAttribute("aria-label")).toBe("Advanced");
   });
 
   it("puts the name right under the avatar, with no call button beside it", async () => {
@@ -394,7 +396,7 @@ describe("Escape in the bot panel", () => {
 
 describe("focus around the hero", () => {
   const avatar = () => host.querySelector<HTMLElement>("[data-panel-avatar]");
-  const card = () => host.querySelector("[data-panel-avatar-editor]");
+  const card = () => document.querySelector("[data-panel-avatar-editor][data-open]");
 
   it("moves focus into the avatar editor, and back to the avatar however it closes", async () => {
     render(null);
@@ -413,7 +415,8 @@ describe("focus around the hero", () => {
 
     click(avatar());
     await settle();
-    click(host.querySelector("[data-panel-scrim]"));
+    pressOn(host.querySelector("[data-panel-scrim]")!);
+    await settle();
     expect(card()).toBeNull();
     expect(document.activeElement).toBe(avatar());
     press(document.activeElement, "Escape");

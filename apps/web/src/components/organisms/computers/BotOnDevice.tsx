@@ -12,7 +12,7 @@ import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
 import { BotLine } from "./browser-strip";
-import { LocalBrowserLive } from "./LocalBrowser";
+import { LocalBrowserLive } from "./LocalBrowserLive";
 import { DeviceScreenView, PICTURE_LINE } from "./DeviceScreenView";
 import { deviceScreen } from "./screen-stream";
 

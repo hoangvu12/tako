@@ -30,25 +30,18 @@ export function DesktopCapabilitiesProvider({ children }: { children: ReactNode 
   return <DesktopContext.Provider value={state}>{children}</DesktopContext.Provider>;
 }
 
-/** macOS's traffic lights span 16-76px of the window: nothing clickable starts before this, counted from the window's
- * left edge. */
-export const MAC_TRAFFIC_LIGHT_CLEAR_X = 88;
+const TRAFFIC_LIGHTS = { left: 16, width: 60, gapAfter: 12 };
+export const MAC_TRAFFIC_LIGHT_CLEAR_X = TRAFFIC_LIGHTS.left + TRAFFIC_LIGHTS.width + TRAFFIC_LIGHTS.gapAfter;
 
 export function useDesktopCapabilities(): DesktopState {
   return useContext(DesktopContext);
 }
 
-/**
- * Electron zooms or minimizes on a double-click in a hiddenInset window's drag region, so no handler is needed.
- * styles.css opts the controls inside a drag region back out.
- */
 export function useCaptionChrome() {
   const { capabilities } = useDesktopCapabilities();
   return captionChrome(capabilities.windowChrome);
 }
 
-// SAFETY: Electron's -webkit-app-region is not in React's CSSProperties type; the renderer accepts it as an inline
-// style.
 const DRAG_STYLE = { WebkitAppRegion: "drag" } as CSSProperties;
 const NO_DRAG_STYLE = { WebkitAppRegion: "no-drag" } as CSSProperties;
 

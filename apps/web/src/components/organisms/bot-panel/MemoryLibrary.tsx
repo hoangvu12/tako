@@ -21,7 +21,7 @@ import { LoadFailed } from "@/components/molecules/LoadFailed";
 const LABEL_MAX = 60;
 const FACT_MAX_CHARS = 1_000;
 const WEEK_DAYS = 7;
-const textCls = "text-[13px] leading-[18px] tracking-[0.015em]";
+const textCls = "text-label tracking-[0.015em]";
 const rowEndCls = "flex h-9 w-14 shrink-0 items-center justify-end";
 
 const clipped = (text: string) => text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1).trimEnd()}…` : text;
@@ -225,7 +225,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
         ) : rows.length === 0 ? (
           <Card data-memory-none="" className="mt-0">
             <div className={cn(rowCls, textCls, "justify-between text-ink-secondary")}>
-              <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-[16px] max-sm:leading-[22px]">
+              <span className="min-w-0 [overflow-wrap:anywhere] max-sm:text-lead">
                 {searching ? t("botPanel.memories.noMatch", { query: query.trim() }) : place === "shared" ? t("botPanel.memories.sharedEmpty") : t("botPanel.memories.empty", { name: bot.name })}
               </span>
               {searching && <Button size="row" onClick={() => setQuery("")}>{t("botPanel.memory.clearSearch")}</Button>}

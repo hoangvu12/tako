@@ -54,7 +54,7 @@ import { opensBrowserTakeoverDirectly, PhoneBrowserTakeover } from "./PhoneBrows
 import { usePlatform } from "./platform";
 import { usePhoneCallHold } from "./call/use-phone-call-hold";
 import type { MobileSheet } from "./sheets";
-import { PanelDetailsTab } from "@/components/organisms/bot-panel/PanelShell";
+import { PanelDetailsTab } from "@/components/organisms/bot-panel/panel-screens";
 import { usePhoneAppearance } from "./use-phone-appearance";
 import { useBrowserTakeover } from "./use-browser-takeover";
 import { useAppLinks } from "./use-app-links";

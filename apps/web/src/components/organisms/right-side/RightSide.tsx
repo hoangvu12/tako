@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Reorder } from "motion/react";
+import { Reorder, type MotionStyle } from "motion/react";
 import { cn } from "@/lib/cn";
 import { escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
-import { stepIndex } from "@/lib/tab-step";
 import { t } from "@/lib/i18n";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { emptyRightSide, frontTab, NEW_PAGE, openTabs, sideExpanded } from "@/state/right-side";
 import { useStore, type Bot } from "@/state/store";
-import { ChevronRight, Loader2, Maximize2, Minimize2, PanelRight, Plus, X } from "@/icons";
+import { ChevronRight, Maximize2, Minimize2, PanelRight, Plus, X } from "@/icons";
 import { Pressable } from "@/components/atoms/Pressable";
+import { Spinner } from "@/components/atoms/Spinner";
+import { BareTab, BareTabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
 import { IconButton } from "@/components/atoms/IconButton";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { DmFaces } from "@/components/organisms/chat/BotDm";
@@ -22,6 +23,8 @@ import { LiveViewStop } from "./LiveViewStop";
 import { NewPage } from "./NewPage";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
 import { useCloseTab } from "./use-close-tab";
+
+const PAGE = "relative flex min-h-0 min-w-0 flex-1";
 
 export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefined; loading?: boolean; chatId: string }) {
   const { state, dispatch } = useStore();
@@ -44,11 +47,15 @@ export function RightSide({ bot, loading = false, chatId }: { bot: Bot | undefin
   }, [expanded, dispatch]);
   return (
     <aside id={RIGHT_SIDE_ID} aria-label={t("side.label")} className="flex h-full w-full min-w-0 flex-col bg-app text-ink">
-      <Strip tabs={tabs} front={front} bot={bot} loading={loading} chatId={chatId} expanded={expanded} />
-      <div role="tabpanel" className="relative flex min-h-0 min-w-0 flex-1">
-        {front?.kind === "bot" ? bot ? <div className="flex h-full w-full"><BotSettingsDialog key={bot.id} bot={bot} /></div> : <PanelPlaceholder />
-          : front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
-      </div>
+      <Tabs value={front ? tabId(front) : null} onValueChange={(id) => dispatch({ type: "frontTab", id })} className="contents">
+        <Strip tabs={tabs} front={front} bot={bot} loading={loading} chatId={chatId} expanded={expanded} />
+        {front ? (
+          <TabPanel value={tabId(front)} className={PAGE}>
+            {front.kind === "bot" ? bot ? <div className="flex h-full w-full"><BotSettingsDialog key={bot.id} bot={bot} /></div> : <PanelPlaceholder />
+              : Draw && <Draw key={tabId(front)} tab={front} bot={bot} />}
+          </TabPanel>
+        ) : <div className={PAGE}>{bot && <NewPage bot={bot} />}</div>}
+      </Tabs>
     </aside>
   );
 }
@@ -60,7 +67,6 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
   const hideLabel = t(phoneWidth ? "side.hide" : "botPanel.closePanel");
   const list = useRef<HTMLDivElement>(null);
   const frontId = front && tabId(front);
-  const tabStopId = frontId ?? (tabs[0] && tabId(tabs[0]));
   const own = tabs.filter((tab) => tab.kind !== "bot" && kindOf(tab).belongsTo === "bot");
   const apps = tabs.filter((tab) => kindOf(tab).belongsTo === "app");
   useEffect(() => {
@@ -90,26 +96,14 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
   }, [whatTakesRoom]);
   return (
     <div {...dragProps} data-side-strip className="@container flex h-[60px] shrink-0 items-center gap-1 p-3 pr-[var(--caption-room,0.75rem)]">
-      <div
-        role="tablist"
-        aria-label={t("side.tabs")}
-        style={noDragStyle}
-        className="group/tabs flex min-w-0 items-center gap-1 not-data-[tabs-named=all]:flex-1"
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          event.preventDefault();
-          const next = tabs[stepIndex(tabs.findIndex((tab) => tabId(tab) === frontId), event.key === "ArrowRight" ? 1 : -1, tabs.length)]!;
-          dispatch({ type: "frontTab", id: tabId(next) });
-          [...event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")][tabs.indexOf(next)]?.focus();
-        }}
-      >
+      <BareTabList label={t("side.tabs")} style={noDragStyle} className="group/tabs flex min-w-0 items-center gap-1 not-data-[tabs-named=all]:flex-1">
         {loading && <LoadingPill />}
-        {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />)}
+        {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
         <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden group-not-data-[tabs-named=all]/tabs:flex-1">
-          <MovablePills tabs={own} bot={bot} frontId={frontId} tabStopId={tabStopId} />
-          <MovablePills tabs={apps} bot={bot} frontId={frontId} tabStopId={tabStopId} />
+          <MovablePills tabs={own} bot={bot} frontId={frontId} />
+          <MovablePills tabs={apps} bot={bot} frontId={frontId} />
         </div>
-      </div>
+      </BareTabList>
       {bot && <PlusButton isFront={!front} />}
       <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
         {(front?.kind === "browser" || front?.kind === "computer") && <LiveViewStop botId={front.botId} shows={front.kind} coversChat={expanded} />}
@@ -139,25 +133,25 @@ function LoadingPill() {
   );
 }
 
-function MovablePills({ tabs, bot, frontId, tabStopId }: { tabs: SideTab[]; bot: Bot | undefined; frontId: string | undefined; tabStopId: string | undefined }) {
+function MovablePills({ tabs, bot, frontId }: { tabs: SideTab[]; bot: Bot | undefined; frontId: string | undefined }) {
   const { dispatch } = useStore();
   const [dragging, setDragging] = useState(false);
   const group = useRef<HTMLDivElement>(null);
   if (!tabs.length) return null;
   return (
-    <Reorder.Group ref={group} as="div" role="presentation" axis="x" values={tabs.map(tabId)} onReorder={(ids) => dispatch({ type: "orderTabs", ids })}
-      className={cn("flex shrink-0 items-center gap-1", tabs.some((tab) => tabId(tab) === frontId) && "group-data-[tabs-named=front]/tabs:min-w-0 group-data-[tabs-named=front]/tabs:shrink")}>
+    <Reorder.Group ref={group} as="div" role="presentation" axis="x" values={tabs.map(tabId)} onReorder={(ids) => dispatch({ type: "orderTabs", ids })} style={{ "--icon-tabs": tabs.length - 1 } as MotionStyle}
+      className={cn("flex shrink-0 items-center gap-1", tabs.some((tab) => tabId(tab) === frontId) && "group-data-[tabs-named=front]/tabs:min-w-[calc(var(--spacing)*(24+10*var(--icon-tabs)))] group-data-[tabs-named=front]/tabs:shrink")}>
       {tabs.map((tab) => (
         <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} dragConstraints={group} dragElastic={0} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
           transition={dragging ? undefined : { layout: { duration: 0 } }} className={cn("shrink-0", frontId === tabId(tab) && "group-data-[tabs-named=front]/tabs:min-w-24 group-data-[tabs-named=front]/tabs:shrink")}>
-          <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />
+          <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} />
         </Reorder.Item>
       ))}
     </Reorder.Group>
   );
 }
 
-function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undefined; isFront: boolean; isTabStop: boolean }) {
+function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFront: boolean }) {
   const { state, dispatch } = useStore();
   const closeTab = useCloseTab();
   const id = tabId(tab);
@@ -176,18 +170,17 @@ function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undef
       data-front={isFront ? "" : undefined}
       onMouseDown={leaveCaretInComposer}
       onAuxClick={(event) => { if (event.button === 1 && closes) close(); }}
-      className={cn("group/tab relative flex h-9 shrink-0 items-center rounded-full text-[14px] leading-5", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
+      className={cn("group/tab relative flex h-9 shrink-0 items-center rounded-full text-body", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
     >
-      <Pressable
-        role="tab"
-        aria-selected={isFront}
-        tabIndex={isTabStop ? 0 : -1}
+      <BareTab
+        value={id}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
-        onClick={bringToFront} className={cn("flex h-9 min-w-0 items-center gap-2 rounded-full ps-3", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}>
+        onClick={(event) => { leaveCaretInComposer(event); bringToFront(); }}
+        className={cn("flex h-9 min-w-0 items-center gap-2 rounded-full ps-3", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}>
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
         <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)] group-data-[tabs-named=front]/tabs:max-w-[180px] icon-tab:absolute icon-tab:inset-0 icon-tab:max-w-none icon-tab:px-4.5 icon-tab:opacity-0" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
-      </Pressable>
+      </BareTab>
       {closes && (
         <Pressable data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close} className={cn("peer pointer-events-none absolute end-1.5 flex size-5 items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 touch:pointer-events-auto touch:opacity-100", isFront ? "icon-tab:inset-0 icon-tab:size-9 icon-tab:bg-raised icon-tab:hover:bg-raised" : "touch:hidden icon-tab:end-0 icon-tab:top-0 icon-tab:size-4 icon-tab:bg-raised icon-tab:hover:bg-raised")}>
           <X size={12} aria-hidden="true" />
@@ -195,7 +188,7 @@ function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undef
       )}
       {isWorking && (
         <span className={cn("pointer-events-none absolute end-2.5 icon-tab:end-0.5 icon-tab:bottom-0.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
-          <Loader2 size={12} role="img" aria-label={t("chat.activity.working")} className="motion-safe:animate-spin" />
+          <Spinner size="note" label={t("chat.activity.working")} />
         </span>
       )}
     </div>

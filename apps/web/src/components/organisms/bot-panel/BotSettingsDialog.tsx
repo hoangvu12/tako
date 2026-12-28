@@ -3,15 +3,14 @@ import { useEffect, useRef } from "react";
 import { useStore, type Bot } from "@/state/store";
 import { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { BotPanel } from "./PanelShell";
-import { IconButton } from "@/components/atoms/IconButton";
+import { PhonePanelBar } from "./PhonePanelBar";
 import { BOT_PANEL_ID, SIDE_PANEL_CLS } from "@/components/organisms/right-side/side-panel";
 import { COMPOSER_FIELD, emptyComposerField, escapeIsUnclaimed, underPanel } from "@/lib/composer-focus";
 import { phoneApp } from "@/lib/store-app";
 import { useOwnerRecord } from "@/lib/owner-record";
-import { t } from "@/lib/i18n";
+import { ANY_DIALOG } from "@/lib/dialogs";
 import { OwnerRecordNotice } from "@/components/organisms/computers/FromOwner";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import { Icon } from "@/components/atoms/icons/Icon";
 
 let focusHandoff: HTMLElement | null = null;
 
@@ -38,7 +37,7 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
 
     const onKey = (event: KeyboardEvent) => {
       if (dialog?.closest("[inert]")) return;
-      const nested = dialog?.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+      const nested = dialog?.querySelector<HTMLElement>(ANY_DIALOG);
       if (nested && nested.getClientRects().length > 0) return;
       if (dialog && event.target instanceof Node && !dialog.contains(event.target)) {
         const page = event.target === document.body || event.target === document.documentElement;
@@ -82,11 +81,7 @@ function BotSettingsPanel({ bot }: { bot: Bot }) {
         computerRequest={state.computerTabRequest}
         onClose={close}
       /> : <div className="flex min-h-0 flex-1 flex-col">
-        {phoneApp() && <div className="flex h-[60px] shrink-0 items-center justify-end p-3">
-          <IconButton look="floating" size="card" onClick={close} label={t("botPanel.closePanel")}>
-            <Icon name="close" size={16} />
-          </IconButton>
-        </div>}
+        {phoneApp() && <PhonePanelBar onClose={close} />}
         <OwnerRecordNotice record={record} of={bot} />
       </div>}
     </aside>

@@ -9,7 +9,7 @@ import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { BackupChooser, backupLevelName, modelKey, type Backup } from "./BackupAis";
 
 const PILL = cn(
-  "group inline-flex h-6 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
+  "group inline-flex h-6 min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-ink/6 bg-transparent py-0.5 pl-1.5 pr-1 text-label tracking-[-0.08px] text-ink",
   "transition-[color,background-color] duration-100 ease-[ease] hover:bg-ink/6 aria-expanded:bg-ink/6",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
   "disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent",

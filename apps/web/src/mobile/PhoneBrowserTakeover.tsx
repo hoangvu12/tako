@@ -14,7 +14,7 @@ import { hasOwnComputer } from "@/lib/place";
 import { api, useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "@/components/organisms/computers/StreamSurface";
-import { START_PAGE } from "@/components/organisms/computers/LocalBrowser";
+import { START_PAGE } from "@/components/organisms/computers/LocalBrowserLive";
 import { type BrowserNav, type StripTab } from "@/components/organisms/computers/browser-strip";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../packages/shared/browser-held";
 import { usePlatform } from "./platform";

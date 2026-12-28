@@ -3,15 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { BOT_SETTINGS_SECTION_IDS } from "@/lib/last-bot-section";
-import { resolveTarget, sectionTarget } from "./page-registry";
-import { pendingPanelModal, takePanelModalRequest } from "@/components/organisms/bot-panel/modals/panel-modal";
+import { sectionTarget } from "./page-registry";
 import { linkTarget, openBotSettings, openBotSettingsPage, usePanelLink, type PanelLink } from "./panel-link";
 
-const asked = () => {
-  const request = pendingPanelModal();
-  if (request) takePanelModalRequest(request);
-  return request?.page;
-};
 const link = (extra: Partial<PanelLink> & Pick<PanelLink, "section">): PanelLink => ({ nonce: 1, ...extra });
 
 describe("named links into a bot's settings", () => {
@@ -28,12 +22,10 @@ describe("named links into a bot's settings", () => {
 
   it("lands the access callers on the page or dialog that holds what they are about, else on the Access card", () => {
     expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
-    expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
-    expect(asked()).toBe("folder");
+    expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced", sheet: "folder" });
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "tools" });
-    expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced", anchor: "access" });
-    expect(asked()).toBeUndefined();
+    expect(linkTarget("access", link({ section: "access" }))).toEqual({ tab: "advanced", anchor: "access" });
   });
 
   it("lands a link that names a card on that card, on its section's tab, and on no other section", () => {
@@ -68,10 +60,7 @@ describe("named links into a bot's settings", () => {
 
   it("lands a job named in the chat on the page of the jobs the bot knows, with that job", () => {
     const job = { id: "start-game", name: "Start a game with an account" };
-    expect(resolveTarget(linkTarget("overview", link({ section: "overview", page: "jobs", job })))).toEqual({ tab: "advanced" });
-    const request = pendingPanelModal();
-    expect(request).toMatchObject({ page: "jobs", job });
-    takePanelModalRequest(request!);
+    expect(linkTarget("overview", link({ section: "overview", page: "jobs", job }))).toEqual({ tab: "advanced", sheet: "jobs", job });
   });
 
   it("opens Bot settings, by name or by the sidebar and search, on the Advanced tab", () => {

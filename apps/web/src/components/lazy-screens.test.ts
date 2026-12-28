@@ -170,7 +170,7 @@ describe("preloadScreens", () => {
   it("in dev mode, a local page still preloads screens one per idle moment after launch", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("requestIdleCallback", undefined);
-    const panel = await import("@/components/organisms/bot-panel/PanelShell");
+    const panel = await import("@/components/organisms/bot-panel/panel-screens");
     const panelPreloads = [panel.PanelDetailsTab, panel.PanelAdvancedTab, panel.PanelPageBody, panel.PanelAvatarEditor]
       .map((screen) => vi.spyOn(screen, "preload").mockResolvedValue(() => null));
     const preloads = stubPreloads();

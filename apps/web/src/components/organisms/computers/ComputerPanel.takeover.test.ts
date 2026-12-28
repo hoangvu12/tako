@@ -182,7 +182,7 @@ describe("taking control of a bot's computer", () => {
     expect(liveDesktop()!.dataset.target).toBe("vps/scout");
     expect(window.takoDesktop!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
-    expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f]{36}$/) }]);
+    expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     expect(liveDesktop()!.dataset.viewOnly).toBe("false");
   });
 

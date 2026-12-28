@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { panelTabs } from "@/lib/store-app";
 import { Card } from "@/components/molecules/RowGroup";
-import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./PanelShell";
+import { PanelAdvancedTab, PanelComputerTab, PanelDetailsTab } from "./panel-screens";
 import { SIDE_PANEL_CLS } from "@/components/organisms/right-side/side-panel";
 
 const bar = "block rounded-md bg-ink/[0.06] motion-safe:animate-pulse";

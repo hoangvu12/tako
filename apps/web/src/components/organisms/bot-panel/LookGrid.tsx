@@ -39,7 +39,7 @@ export function LookGrid({ color, faceColor, selected, onPick, onPointerEnter, o
     >
       {TAKO_LOOK_GROUPS.map(({ kind, looks }) => (
         <div key={kind} role="group" aria-labelledby={`${headingId}-${kind}`} data-look-group={kind}>
-          <div id={`${headingId}-${kind}`} className="px-1 text-[12px] leading-4 text-ink-secondary drawer:px-[11px]">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
+          <div id={`${headingId}-${kind}`} className="px-1 text-small text-ink-secondary drawer:px-[11px]">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
           <div className="grid grid-cols-7 justify-items-center gap-0.5">
             {looks.map((id) => (
               <Pressable

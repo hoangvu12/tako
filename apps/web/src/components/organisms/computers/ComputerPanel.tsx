@@ -1,21 +1,21 @@
 import { cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../../../../../packages/shared/cloud-computer";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLiveDesktop } from "./live-desktop-module";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { LiveDesktop } from "./live-desktop-module";
 import { lastScreen, rememberScreen, SteadyImage } from "./last-screen";
 import { phoneApp } from "@/lib/store-app";
 import { z } from "zod";
-import { ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
-import { pictureOfBotComputer, removeBotComputer, startsNow, useBotComputer, wakeBotComputer, type BotComputer } from "@/state/server-data/bot-computer";
+import { currentTaskBot, useStore, type Bot } from "@/state/store";
+import { removeBotComputer, startsNow, useBotComputer, wakeBotComputer, type BotComputer } from "@/state/server-data/bot-computer";
+import { lookOf, type Look } from "./computer-look";
+import { ComputerProblemLine, InlineReporter, type InlineReport } from "./ComputerProblemLine";
+import { usePolledPicture } from "./use-polled-picture";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./computer-wake-queue";
-import { startComputerWake, useComputerWake } from "./computer-wake";
-import { effectivePlace, personPin, type Place } from "@/lib/place";
+import { startComputerWake, useComputerWake, type ComputerWake } from "./computer-wake";
+import { effectivePlace, personPin } from "@/lib/place";
 
 import { usePageVisible } from "@/lib/page-visible";
-import { listenLiveFrames } from "@/lib/live-events";
-import { isRemoteScreenshotContention } from "@/lib/remote-desktop";
-import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { parseComputerHelp, type ComputerControlAction } from "@/lib/computer-control";
@@ -24,45 +24,10 @@ import { placeBlocked, placeFacts, placeViewFor, usePlaceSeat } from "@/lib/plac
 import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
 import { computerProblem, type ComputerFix } from "@/lib/computer-problem";
-import type { LocaleKey } from "@/locales";
 import { friendlyError } from "@/lib/plain-error";
-
-type Phase =
-  | "checking"
-  | "starting"
-  | "ready"
-  | "vps-unconfigured"
-  | "vps-incompatible"
-  | "vps-stopped"
-  | "local"
-  | "auto-unavailable"
-  | "browser"
-  | "off"
-  | "error";
 
 const STARTS_WITHIN_MS = 31_000;
 const LIVE_RETRY_MS = [1500, 4000, 10_000, 30_000];
-
-interface Look { phase: Phase; error: Error | string | null }
-
-function lookOf(place: Place | "off" | undefined, computer: BotComputer | null, { whyUnread, isDrawn, tookTooLong }: { whyUnread: Error | null; isDrawn: boolean; tookTooLong: boolean }): Look {
-  if (place === "off" || place === "browser" || place === "local") return { phase: place, error: null };
-  if (!computer) return whyUnread ? { phase: "error", error: whyUnread } : { phase: "checking", error: null };
-  if (place === undefined) return { phase: "auto-unavailable", error: null };
-  if (!computer.configured) return { phase: "vps-unconfigured", error: null };
-  if (computer.ready) return { phase: "ready", error: null };
-  if (computer.updating) return { phase: "starting", error: null };
-  if (computer.outdated && computer.container !== "running") return { phase: "vps-stopped", error: null };
-  if (computer.managed && computer.container !== "missing" && !computer.imageMatches && !computer.outdated) return { phase: "vps-incompatible", error: computer.problem };
-  if (computer.state === "stopped") return { phase: "vps-stopped", error: null };
-  if (isDrawn && computer.container === "running") return { phase: "ready", error: null };
-  if (startsNow(computer) && !tookTooLong) return { phase: "starting", error: null };
-  const canWake = computer.daemonUp && computer.container !== "running";
-  return {
-    phase: computer.container === "stopped" ? "vps-stopped" : "vps-unconfigured",
-    error: canWake ? null : new LocalizedPanelError("computer.err.vpsProblem", computer.problem, "computer.err.vpsNoContainer"),
-  };
-}
 
 const computerControlSnapshotSchema = z.object({
   held: z.boolean().optional().default(false),
@@ -110,8 +75,6 @@ export function ComputerPanel({
     void flushBotPatches(bot.id).then((saved) => { if (alive && saved) setSavedEdits((times) => times + 1); });
     return () => { alive = false; };
   }, [bot.id, bot.section, bot.vpsAlias, flushBotPatches]);
-  const [polledFrame, setPolledFrame] = useState<{ of: string; png: string; mime: string } | null>(null);
-  const [previewError, setPreviewError] = useState(false);
   const viewerConnectionKey = `${bot.id}:${bot.threadId}:${place}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
   const [pending, setPending] = useState<"provision" | "replace" | null>(null);
   const [controlPending, setControlPending] = useState(false);
@@ -177,76 +140,18 @@ export function ComputerPanel({
     : cloudPreviewReady || wakingHere ? `vps/${bot.id}` : null;
   const windowVisible = usePageVisible();
   const pageVisible = windowVisible && visible;
-  const viewerCode = useLiveDesktop(Boolean(liveTarget) || place === "cloud");
-  const viewerLoads = viewerCode.kind !== "failed";
+  const viewer = LiveDesktop.useLoaded(Boolean(liveTarget) || place === "cloud");
+  const viewerLoads = viewer !== "failed";
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
   const takeover = useComputerTakeover({
     botId: bot.id, session: viewerConnectionKey, held: control.held, request: requestControl,
   });
   const liveHere = takeover.here && Boolean(liveTarget) && viewerLoads;
 
-  const lastLiveAt = useRef(0);
-  const previewBusy = useRef(bot.busy);
-  useEffect(() => { previewBusy.current = bot.busy; }, [bot.busy]);
-  useEffect(() => {
-    lastLiveAt.current = 0;
-    if (!cloudPreviewReady) return;
-    return listenLiveFrames({ screens: true,
-      onFrame: (frame) => {
-        if (frame.kind !== "screen" || frame.botId !== bot.id || frame.threadId !== bot.threadId) return;
-        lastLiveAt.current = Date.now();
-        setPolledFrame({ of: connectionKey, png: frame.png, mime: frame.mime ?? "image/png" });
-        setPreviewError(false);
-      },
-    });
-  }, [cloudPreviewReady, bot.id, bot.threadId, connectionKey]);
-
-  useEffect(() => {
-    if (!cloudPreviewReady || liveHere || livePreview || !pageVisible || pending || controlPending) return;
-    let inFlight = false;
-    let lastAttemptAt = -Infinity;
-    let retryDelay: number | null = null;
-    let contentionSince: number | null = null;
-    const controller = new AbortController();
-    setPreviewError(false);
-    const shoot = async () => {
-      if (inFlight || controller.signal.aborted) return;
-      if (Date.now() - lastAttemptAt < (retryDelay ?? (previewBusy.current ? 4000 : 30_000))) return;
-      if (previewBusy.current && Date.now() - lastLiveAt.current < 10_000) return;
-      inFlight = true;
-      retryDelay = null;
-      const startedAt = Date.now();
-      try {
-        const { png, format } = await pictureOfBotComputer(bot.id, bot.threadId, controller.signal);
-        if (!controller.signal.aborted && lastLiveAt.current <= startedAt) {
-          if (typeof png !== "string" || !png.trim()) throw new LocalizedPanelError("computer.err.emptyFrame");
-          setPolledFrame({ of: connectionKey, png, mime: format === "jpeg" ? "image/jpeg" : "image/png" });
-          setPreviewError(false);
-          contentionSince = null;
-        }
-      } catch (e) {
-        if (!controller.signal.aborted && lastLiveAt.current <= startedAt) {
-          if (e instanceof ApiError && isRemoteScreenshotContention(e)) {
-            retryDelay = 1000;
-            contentionSince ??= Date.now();
-            setPreviewError(Date.now() - contentionSince >= 10_000);
-          } else {
-            contentionSince = null;
-            setPreviewError(true);
-          }
-        }
-      } finally {
-        inFlight = false;
-        lastAttemptAt = Date.now();
-      }
-    };
-    void shoot();
-    const timer = setInterval(shoot, 1000);
-    return () => {
-      controller.abort();
-      clearInterval(timer);
-    };
-  }, [cloudPreviewReady, bot.id, bot.threadId, connectionKey, liveHere, livePreview, pageVisible, pending, controlPending]);
+  const { frame: polledFrame, isFailing: previewError } = usePolledPicture({
+    bot, connectionKey, isReady: cloudPreviewReady,
+    isPaused: liveHere || livePreview || !pageVisible || pending !== null || controlPending,
+  });
 
   const frameSrc = computerStatusCurrent && (cloudPreviewReady || (place === "cloud" && phase === "starting"))
     ? polledFrame?.of === connectionKey && `data:${polledFrame.mime};base64,${polledFrame.png}` || null
@@ -255,15 +160,15 @@ export function ComputerPanel({
   useEffect(() => { if (phone) rememberScreen(bot.id, bot.threadId, frameSrc); }, [phone, bot.id, bot.threadId, frameSrc]);
   const picture = frameSrc ?? (phone && computerStatusCurrent && cloudPreviewReady ? lastScreen(bot.id, bot.threadId) : null);
 
+  const showWhatWasRead = useEffectEvent(showControl);
   useEffect(() => {
     let alive = true;
     readComputerControl(bot.id)
-      .then((raw) => { if (alive) showControl(raw); })
+      .then((raw) => { if (alive) showWhatWasRead(raw); })
       .catch(() => {});
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
 
   const takeControl = async () => {
@@ -359,11 +264,12 @@ export function ComputerPanel({
     : t("computer.phase.error");
 
   const wakeOnWay = useComputerWake(wakeKey);
+  const followOnWay = useEffectEvent((wake: ComputerWake) => void follow(wake.promise as Promise<BotComputer>, new AbortController(), wake.viewer));
   useEffect(() => {
     if (!wakeOnWay || wakeOnWay.settled) return;
     if (computerAction.current && !computerAction.current.signal.aborted) return;
-    void follow(wakeOnWay.promise as Promise<BotComputer>, new AbortController(), wakeOnWay.viewer);
-  }, [wakeOnWay, pending]); // eslint-disable-line react-hooks/exhaustive-deps
+    followOnWay(wakeOnWay);
+  }, [wakeOnWay, pending]);
 
   const wakeCloud = canManageCloud && vpsStatus?.configured && (phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "error");
   useEffect(() => {
@@ -376,8 +282,7 @@ export function ComputerPanel({
 
   const updatingComputer = Boolean(vpsStatus?.updating);
   const wakingView = (cover = false) => <ComputerWaking bot={bot} cover={cover} updating={updatingComputer} />;
-  const LiveDesktop = viewerCode.kind === "ready" ? viewerCode.LiveDesktop : null;
-  const remoteFrame = (liveHere || livePreview) && liveTarget ? !LiveDesktop ? <span data-live-desktop-loading="" /> : (
+  const remoteFrame = (liveHere || livePreview) && liveTarget ? viewer === "loading" ? <span data-live-desktop-loading="" /> : (
         <LiveDesktop key={viewerConnectionKey} waking={(expanded) => (expanded ? wakingView(true) : null)} onScreenSize={(width, height) => setScreenAspect(width / height)}
           target={liveTarget} threadId={bot.threadId} botId={bot.id} bot={profileBot} name={bot.name} poster={picture} viewOnly={!liveHere} wake={wakingHere} taking={controlPending} asked={Boolean(control.helpReason)}
           expanded={takeover.expanded} onExpandedChange={(expanded) => {
@@ -439,30 +344,8 @@ export function ComputerPanel({
         )}
         {wakingShown ? wakingView() : null}
       </div>
-      {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix)} />}
+      {problem && <ComputerProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix)} />}
       {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
-    </div>
-  );
-}
-
-export interface InlineReport { stage: "screen" | "loading" | "asleep" | "off"; detail: string | null; noComputer: boolean }
-
-function InlineReporter({ stage, detail, noComputer, onReport }: InlineReport & { onReport: (report: InlineReport) => void }) {
-  useEffect(() => { onReport({ stage, detail, noComputer }); }, [stage, detail, noComputer, onReport]);
-  return null;
-}
-
-const FIX_LABEL: Record<ComputerFix, LocaleKey> = { replace: "computer.problem.update", retry: "botPanel.ui.commonTryAgain", settings: "computer.problem.openSettings" };
-
-function ProblemLine({ problem, name, lineShown, disabled, onFix }: {
-  problem: NonNullable<ReturnType<typeof computerProblem>>; name: string; lineShown: boolean; disabled: boolean; onFix: () => void;
-}) {
-  return (
-    <div role="alert" data-panel-problem={problem.fix} className="mt-1.5 flex min-h-7 items-center gap-2 px-1">
-      <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink/[0.68]">
-        {lineShown ? null : t(problem.line, { name })}
-      </span>
-      <Button size="row" data-panel-action="fix" disabled={disabled} onClick={onFix}>{t(FIX_LABEL[problem.fix])}</Button>
     </div>
   );
 }

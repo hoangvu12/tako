@@ -83,7 +83,7 @@
   }
   .tako-mobile[data-kb-moving] [data-slot="dialog-viewport"] { transition: bottom var(--m-kb-dur) var(--m-kb-ease) var(--m-kb-delay, 0s); }
   [data-slot="dialog-viewport"][data-keyboard] > .ui-window, .tako-mobile[data-keyboard="open"]:not([data-kb-moving]) .ui-window { --window-end: 12px; }
-  .tako-mobile[data-page-behind] { background-color: #0d0d0f; }
+  .tako-mobile[data-page-behind] { background-color: var(--color-app); }
 
   .ui-window-screen {
     inset: 0;

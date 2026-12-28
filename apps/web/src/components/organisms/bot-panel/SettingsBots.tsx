@@ -81,7 +81,7 @@ function NewBotModelRow() {
           <ModelPicker bot={bot} threadId={bot.threadId} contained forThisOnly label={<RowText title={t("settings.newBotModel.title")} />} />
         </div>
       </BotEditorStore>
-      {notSaved && <p role="alert" className="px-2 pb-1.5 text-[13px] leading-[18px] text-danger">{notSaved}</p>}
+      {notSaved && <p role="alert" className="px-2 pb-1.5 text-label text-danger">{notSaved}</p>}
     </>
   );
 }

@@ -184,7 +184,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const send = (text: string) => { if (rfb.current) pasteOnDesktop(rfb.current, text); };
     const keydown = (event: KeyboardEvent) => {
       if (!isPasteShortcut(event, mac)) return;
-      // noVNC must not see it, so the browser's own paste follows with the text; no paste event means reading it directly
+      // noVNC stops the browser's own paste when it sees the shortcut.
       event.stopPropagation();
       clearTimeout(fallback);
       fallback = setTimeout(() => void navigator.clipboard?.readText().then(send, () => {}), 150);
@@ -261,21 +261,21 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         {botId && bot && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} color={bot.color} surface="desktop" />}
         {phoneTrackpad && <ScreenTrackpad screen={screen} input={remoteInput} keyboard={phoneKeyboard} haptic={platform?.haptic} label={label} mode={trackpadMode ? "trackpad" : "direct"} recenterNonce={recenterNonce} />}
         {launching && (
-          <span data-launch-spinner="" aria-hidden="true" className="pointer-events-none absolute z-[3] size-7 -translate-x-1/2 -translate-y-1/2" style={{ left: launching.x, top: launching.y }}>
+          <span data-launch-spinner="" aria-hidden="true" className="pointer-events-none absolute z-3 size-7 -translate-x-1/2 -translate-y-1/2" style={{ left: launching.x, top: launching.y }}>
             <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-white/90 drop-shadow-[0_0_2px_rgb(0_0_0/0.6)] motion-safe:animate-spin" />
           </span>
         )}
         {viewOnly && !expanded && onOpenPreview && (
           <Pressable data-panel-action="open-computer" aria-label={t("computer.open")} title={t("computer.open")} onClick={onOpenPreview}
             className="group/screen absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-[2] inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-[13px] font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-[120ms] ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
+            <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-2 inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-label font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-fast ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
               <Icon name="arrows-expand-simple" size={12} />{t("computer.open")}
             </span>
           </Pressable>
         )}
         {connection === "connecting" && waking?.(expanded)}
         {connection === "disconnected" && (
-          <div role="alert" className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-card/95 p-3 text-center text-[12px] text-ink-secondary">
+          <div role="alert" className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-card/95 p-3 text-center text-small text-ink-secondary">
             <span>{t("desktopViewer.disconnected")}</span>
             <Button size="row" icon={<RefreshCw />} onClick={reconnect}>{t("desktopViewer.reconnect")}</Button>
           </div>
