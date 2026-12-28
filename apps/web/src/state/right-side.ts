@@ -26,6 +26,10 @@ export interface RightSide {
   openedLast: Column;
 }
 
+interface SavedSideWidth {
+  draggedWidth: number | null;
+}
+
 export type SideAction =
   | { type: "openTab"; tab: SideTab }
   | { type: "frontTab"; id: string }
@@ -143,14 +147,14 @@ const KEY = "tako.rightSide.v1";
 
 export function saveRightSide({ rightSide, sideWidth }: Pick<AppState, "rightSide" | "sideWidth">): void {
   try {
-    savedHere()?.setItem(KEY, JSON.stringify({ ...rightSide, draggedWidth: sideWidth }, (field, value) => (field === "look" ? undefined : value)));
+    savedHere()?.setItem(KEY, JSON.stringify({ ...rightSide, draggedWidth: sideWidth } satisfies Partial<RightSide> & SavedSideWidth, (field, value) => (field === "look" ? undefined : value)));
   } catch {
   }
 }
 
 const restoredTabs = (tabs: unknown): SideTab[] => (Array.isArray(tabs) ? tabs.flatMap((tab) => restoredTab(tab) ?? []) : []);
 const isWidth = (width: unknown): width is number => typeof width === "number" && Number.isFinite(width);
-type SavedSide = Partial<RightSide> & { draggedWidth?: unknown; draggedWidths?: { narrow?: unknown; wide?: unknown } };
+type SavedSide = Partial<RightSide & SavedSideWidth> & { draggedWidths?: { narrow?: unknown; wide?: unknown } };
 
 const readSaved = (): SavedSide | null => JSON.parse(savedHere()?.getItem(KEY) ?? "null");
 

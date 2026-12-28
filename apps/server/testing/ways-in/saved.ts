@@ -6,6 +6,7 @@ import type { Sources } from "./page-sources.ts";
 
 const SEVERAL_CHOICES = [
   { name: "tako.rightSide.v1", file: "apps/web/src/state/right-side.ts", type: "RightSide" },
+  { name: "tako.rightSide.v1", file: "apps/web/src/state/right-side.ts", type: "SavedSideWidth" },
   { name: "tako.voice-input.v1", file: "apps/web/src/lib/voice-input/prefs.ts", type: "VoicePrefs" },
 ] as const satisfies readonly { name: SavedChoice; file: string; type: string }[];
 
