@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 const server = vi.hoisted(() => ({ answer: null as null | (() => Promise<unknown>) }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/state/api", () => ({ api: vi.fn(() => server.answer!()) }));
+vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: vi.fn(() => server.answer!()) }));
 
 import { initialState, StoreContext, type AppState } from "@/state/store";
 import { refreshInbox, setInboxView } from "@/state/inbox";

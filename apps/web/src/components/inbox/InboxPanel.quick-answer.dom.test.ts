@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/state/api", () => ({ api: vi.fn(async () => null) }));
+vi.mock("@/state/api", async (original) => ({ ...await original<typeof import("@/state/api")>(), api: vi.fn(async () => null) }));
 
 import { initialState, StoreContext, type AppState } from "@/state/store";
 import { setInboxView } from "@/state/inbox";

@@ -18,7 +18,7 @@ vi.mock("@/state/store", async (original) => {
   const subscribe = (listener: () => void) => { fx.listeners.add(listener); return () => { fx.listeners.delete(listener); }; };
   return {
     ...actual,
-    api: (...args: unknown[]) => fx.api(...args),
+    api: (path: string, ...rest: unknown[]) => path === "/api/kept-values" ? Promise.resolve({ kept: [] }) : fx.api(path, ...rest),
     useStore: () => {
       const config = useSyncExternalStore(subscribe, () => fx.config);
       return { state: { ...actual.initialState, config, instances: fx.instances as never }, dispatch: fx.dispatch };
