@@ -50,6 +50,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
       await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
     };
     const scope = async (id = first.id) => (await bots()).find(bot => bot.id === id)?.toolScope;
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain(`: ${first.name}`);
     await selectBot(first.name); await click("Open settings"); await openSelection(first.name);
     expect(await snapshot()).toContain('combobox "Tool selection" [expanded=false, ref=');
     expect(await snapshot()).toMatch(/combobox "Tool selection"[^\n]*: All tools/);
