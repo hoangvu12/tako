@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { BotEditorStore, initialState } from "@/state/store";
+import { BotEditorStore, initialState, reducer, type AppState, type InstanceInfo } from "@/state/store";
 import { PlatformContext, webPlatform } from "../platform";
 import { PermissionsPage } from "./PermissionsPage";
 
@@ -23,6 +23,11 @@ beforeEach(() => {
   [may, sent] = [{ studio: "ask", laptop: "always" }, []];
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path === "/api/devices") return Response.json({ tailnet: true, devices: listed });
+    if (path === "/api/config" && init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      sent.push({ path, body });
+      return Response.json(body);
+    }
     if (!path.startsWith("/api/computer-use/")) return Response.json({});
     const id = path.split("/").at(-1)!;
     if (init?.method === "PUT") {
@@ -33,20 +38,46 @@ beforeEach(() => {
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); delete document.documentElement.dataset.mobileApp; vi.unstubAllGlobals(); });
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+function Page({ start }: { start: AppState }) {
+  const [state, dispatch] = useReducer(reducer, start);
+  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  return createElement(BotEditorStore, { value, children: createElement(PermissionsPage, { onClose: () => {} }) });
+}
+const show = async (start: AppState) => {
+  await act(async () => root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } }, createElement(Page, { start }))));
+  await settle();
+};
 const button = (words: string) => [...document.querySelectorAll("button")].find((one) => one.textContent?.includes(words));
 const press = async (words: string) => {
   await act(async () => button(words)!.click());
   await settle();
 };
 
-it("lists each computer with its choice, saves a new one from the computer's own page, and offers none for a computer that is off", async () => {
-  const value = { state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  const page = createElement(PermissionsPage, { onClose: () => {} });
-  await act(async () => root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } }, createElement(BotEditorStore, { value, children: page }))));
+it("picks the checking model on the model picker's own page", async () => {
+  document.documentElement.dataset.mobileApp = "";
+  const hermes = {
+    instanceId: "hermes", driverKind: "hermesAgent", displayName: "Hermes", quickCheckModel: "quick", snapshot: { state: "available", authenticated: true },
+    models: { default: "big", options: [{ id: "big", label: "Hermes Big" }, { id: "quick", label: "Hermes Quick" }] },
+  } as unknown as InstanceInfo;
+  await show({ ...initialState, instances: [hermes] });
+  const row = () => document.querySelector('button[aria-label^="Checking model: "]')!;
+  expect(row().textContent).toContain("Automatic");
+  await act(async () => (row() as HTMLElement).click());
   await settle();
+  const pushed = document.querySelector('[role="dialog"][aria-label="Checking model"]')!;
+  await act(async () => pushed.querySelector<HTMLElement>('button[aria-label^="Hermes Quick"]')!.click());
+  await settle();
+  expect(sent).toEqual([{ path: "/api/config", body: { permissions: { checkingModel: { instanceId: "hermes", model: "quick" } } } }]);
+  expect(row().getAttribute("aria-label")).toBe("Checking model: Hermes Quick");
+  expect(row().textContent).toContain("Quick");
+  expect(row().textContent).not.toContain("Hermes Quick");
+});
+
+it("lists each computer with its choice, saves a new one from the computer's own page, and offers none for a computer that is off", async () => {
+  await show(initialState);
   expect([button("Studio PC")?.textContent, button("Travel laptop")?.textContent]).toEqual([expect.stringContaining("Ask every time"), expect.stringContaining("Always allow")]);
   expect(document.body.textContent).toContain("Attic server");
   expect(button("Attic server")).toBeUndefined();

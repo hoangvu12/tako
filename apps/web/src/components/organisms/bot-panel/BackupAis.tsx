@@ -1,37 +1,26 @@
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef } from "react";
 import { ChevronDown, ChevronUp, LifeBuoy, Plus } from "@/icons";
 
-import { useAiOrder } from "@/lib/ai-order";
 import { automaticBackupList } from "@/lib/automatic-backups";
 import { cn } from "@/lib/cn";
-import { configuredModelInstances } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import { shortModelLabel } from "@/lib/model-friendly";
-import { modelPickerTabs } from "@/lib/model-picker-tabs";
-import { useRecentModels } from "@/lib/recent-models";
 import { modelName, providerName } from "@/lib/simple-model-menu";
-import { useStarredModels } from "@/lib/starred-models";
-import { phoneApp } from "@/lib/store-app";
-import { SheetPush } from "@/mobile/SheetPush";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
-import { ModelPickerFace, type PickerOwnRow } from "@/components/organisms/model-picker/ModelPickerFace";
+import { ModelChooser, type ModelChooserProps } from "@/components/organisms/model-picker/ModelChooser";
 import { effortLabel, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
 import { variantLabel } from "@/components/organisms/model-picker/ModelPicker";
-import { PickerPopover, usePickerKeys } from "@/components/organisms/model-picker/PickerPopover";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "@/components/molecules/rows";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
 /** As many as the server keeps for one bot. */
 export const MAX_BACKUPS = 5;
 
-const NO_SELECTION = { instanceId: "", model: "" };
 /** One model of one account: a bot's backups may share an account, never a model. */
 export const modelKey = (instanceId: string, model: string) => `${instanceId}\u0000${model}`;
-const NOTHING_PROBED: ReadonlySet<string> = new Set();
 
 export function backupLevelName(backup: Backup, instance: InstanceInfo | undefined): string | undefined {
   if (backup.variant !== undefined) {
@@ -41,72 +30,14 @@ export function backupLevelName(backup: Backup, instance: InstanceInfo | undefin
   return backup.effort && effortLevelsFor(instance, backup.model)?.includes(backup.effort) ? effortLabel(backup.effort) : undefined;
 }
 
-export function BackupChooser({ bot, current, exclude, onPick, label, title, buttonRef, className, children, modes, main = false, disabled, menuLabel, ...rest }: {
+export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...button }: Pick<ModelChooserProps, "ownRows" | "label" | "title" | "buttonRef" | "className" | "children" | "disabled" | "data-panel-action"> & {
   bot: Bot;
   current: Backup | null;
   exclude: ReadonlySet<string>;
   onPick: (backup: Backup) => void;
-  label: string;
-  title?: string;
-  buttonRef?: RefObject<HTMLButtonElement | null>;
-  className: string;
-  children: ReactNode;
-  /** Automatic and No backup above the models, with the one in effect checked; `follow` names the Automatic row as
-   * following someone else's choice instead, and `none: false` leaves No backup out. */
-  modes?: { current: "automatic" | "none" | null; onPick: (mode: "automatic" | "none") => void; follow?: string; none?: false };
-  /** It picks a main AI, not a backup: no row is marked as sharing the main AI's account. */
-  main?: boolean;
-  disabled?: boolean;
-  menuLabel?: string;
-  "data-panel-action"?: string;
 }) {
-  const { state, dispatch, refreshInstances, refreshModels } = useStore();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState<string | null>(null);
-  const ownRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = buttonRef ?? ownRef;
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const phone = phoneApp();
-  const { starred, toggle: toggleStarred } = useStarredModels();
-  const recent = useRecentModels();
-  const aiOrder = useAiOrder();
-
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) triggerRef.current?.focus({ preventScroll: true });
-  };
-  useCloseWhenOff(open, close);
-  const onSheetKey = usePickerKeys({ query, onQuery: setQuery, close: () => close(true) });
-  const openMenu = () => {
-    setQuery("");
-    setOpen(true);
-    setLoading(true);
-    void refreshInstances().catch(() => {}).finally(() => setLoading(false));
-  };
-  const checkAgain = (instance: InstanceInfo) => {
-    if (refreshing) return;
-    setRefreshing(instance.instanceId);
-    void refreshModels(instance.instanceId).catch(() => {}).finally(() => setRefreshing(null));
-  };
-  const manage = () => {
-    close(false);
-    dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
-  };
-
-  const listed = configuredModelInstances(state.instances, current?.instanceId).flatMap((instance) => {
-    const options = instance.models.options.filter((option) => !exclude.has(modelKey(instance.instanceId, option.id)));
-    if (options.length === instance.models.options.length) return [instance];
-    return options.length ? [{ ...instance, models: { ...instance.models, options } }] : [];
-  });
-  const tabs = modelPickerTabs({
-    instances: state.instances, listed, selection: current ?? NO_SELECTION,
-    bot: { name: bot.name, selection: bot.modelSelection }, query, probing: NOTHING_PROBED, loading, refreshing,
-    starred, recent, order: aiOrder.order,
-  });
-  const levelOf = !main && current ? state.instances.find((candidate) => candidate.instanceId === current.instanceId) : undefined;
+  const { state } = useStore();
+  const levelOf = current ? state.instances.find((candidate) => candidate.instanceId === current.instanceId) : undefined;
   const levels = current ? effortLevelsFor(levelOf, current.model) ?? [] : [];
   const variants = levelOf && current ? variantChoices(state, current, undefined) : null;
   const model = current && { instanceId: current.instanceId, model: current.model };
@@ -117,76 +48,25 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
     kind: "levels", levels, current: current.effort && levels.includes(current.effort) ? current.effort : undefined,
     onPick: (effort) => onPick(effort ? { ...model, effort } : model),
   } : { kind: "none" };
-  const ownRows: PickerOwnRow[] = !modes ? [] : (modes.none === false ? ["automatic"] as const : ["automatic", "none"] as const).map((mode) => ({
-    id: mode,
-    avatar: mode === "automatic" && Boolean(modes.follow),
-    label: mode === "automatic" ? modes.follow ?? t("botPanel.backupModel.automatic") : t("botPanel.backupModel.none"),
-    ...(mode === "automatic" && !modes.follow ? { meta: t("botPanel.backupModel.automaticHint") } : {}),
-    picked: modes.current === mode,
-    onPick: () => { modes.onPick(mode); close(!phone); },
-  }));
-
-  const face = (
-    <ModelPickerFace
-      tabs={tabs}
-      query={query}
-      bot={bot}
-      ownRows={ownRows}
-      aiHeading={(group) => (!main && group.instance.instanceId === bot.modelSelection.instanceId ? { note: t("botPanel.backups.sameAccount") } : {})}
-      thinking={thinking}
-      idPrefix={menuId}
-      onQuery={setQuery}
-      onPick={(instance, picked) => {
-        const keptLevel = !main && current?.effort && current.instanceId === instance.instanceId && effortLevelsFor(instance, picked)?.includes(current.effort);
-        onPick({ instanceId: instance.instanceId, model: picked, ...(keptLevel ? { effort: current.effort } : {}) });
-        close(!phone);
-      }}
-      onToggleStar={toggleStarred}
-      onReorder={aiOrder.reorder}
-      onSetUp={phone ? undefined : manage}
-      onCheckAgain={checkAgain}
-      onMore={phone ? undefined : manage}
-    />
-  );
-
   return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        {...rest}
-        aria-label={label}
-        title={title}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-owns={open ? menuId : undefined}
-        disabled={disabled}
-        onClick={() => (open ? close(false) : openMenu())}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && open) {
-            event.preventDefault();
-            event.stopPropagation();
-            close(false);
-          } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !open) {
-            event.preventDefault();
-            openMenu();
-          }
-        }}
-        className={className}
-      >
-        {children}
-      </button>
-      {phone ? (
-        <SheetPush open={open} onClose={() => close(false)} title={menuLabel ?? t("botPanel.backups.choose")} flush>
-          <div data-model-picker-content="" data-presented="" onKeyDown={onSheetKey} className="flex min-h-0 flex-1 flex-col">{face}</div>
-        </SheetPush>
-      ) : (
-        <PickerPopover open={open} anchor={triggerRef} menuRef={menuRef} id={menuId} label={menuLabel ?? t("botPanel.backups.choose")} query={query} onQuery={setQuery} onClose={close}>
-          {face}
-        </PickerPopover>
-      )}
-    </>
+    <ModelChooser
+      {...button}
+      bot={bot}
+      current={current}
+      offers={(listed) => listed.flatMap((instance) => {
+        const options = instance.models.options.filter((option) => !exclude.has(modelKey(instance.instanceId, option.id)));
+        if (options.length === instance.models.options.length) return [instance];
+        return options.length ? [{ ...instance, models: { ...instance.models, options } }] : [];
+      })}
+      ownRows={ownRows}
+      aiHeading={(group) => (group.instance.instanceId === bot.modelSelection.instanceId ? { note: t("botPanel.backups.sameAccount") } : {})}
+      thinking={thinking}
+      menuLabel={t("botPanel.backups.choose")}
+      onPick={(instance, picked) => {
+        const keptLevel = current?.effort && current.instanceId === instance.instanceId && effortLevelsFor(instance, picked)?.includes(current.effort);
+        onPick({ instanceId: instance.instanceId, model: picked, ...(keptLevel ? { effort: current.effort } : {}) });
+      }}
+    />
   );
 }
 

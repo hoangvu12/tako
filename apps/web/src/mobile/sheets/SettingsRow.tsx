@@ -14,27 +14,38 @@ export function SettingsSection({ title, subtitle, hint, card = false, children 
   );
 }
 
-export function SettingsRow({ icon, label, detail, value, onClick, chevron = Boolean(onClick), expanded }: {
+interface SettingsRowParts {
   icon?: ReactNode;
   label: string;
   detail?: string;
   value?: ReactNode;
+}
+
+const ROW = "flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink";
+export const PRESSABLE_SETTINGS_ROW = cn(ROW, "mobile-row");
+
+export function SettingsRowFace({ icon, label, detail, value, chevron, expanded }: SettingsRowParts & { chevron: boolean; expanded?: boolean }) {
+  return (
+    <>
+      {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block wrap-break-word text-[16px] font-medium leading-[22px]">{label}</span>
+        {detail && <span className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
+      </span>
+      {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
+      {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
+    </>
+  );
+}
+
+export function SettingsRow({ onClick, chevron = Boolean(onClick), expanded, ...parts }: SettingsRowParts & {
   onClick?: () => void;
   chevron?: boolean;
   expanded?: boolean;
 }) {
-  const className = cn("flex min-h-[52px] w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-ink", onClick && "mobile-row");
-  const content = <>
-    {icon && <span aria-hidden className="flex size-6 shrink-0 items-center justify-center text-ink-secondary [&>svg]:size-5">{icon}</span>}
-    <span className="min-w-0 flex-1">
-      <span className="block wrap-break-word text-[16px] font-medium leading-[22px]">{label}</span>
-      {detail && <span className="block text-[14px] leading-5 text-ink-secondary">{detail}</span>}
-    </span>
-    {value != null && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-ink-secondary">{value}</span>}
-    {chevron && <ChevronRight aria-hidden size={18} className={cn("shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--tako-ease-out) motion-reduce:transition-none", expanded && "rotate-90")} />}
-  </>;
-  if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={className}>{content}</button>;
-  return <div data-settings-row="" className={className}>{content}</div>;
+  const face = <SettingsRowFace {...parts} chevron={chevron} expanded={expanded} />;
+  if (onClick) return <button type="button" aria-expanded={expanded} onClick={onClick} data-settings-row="" className={PRESSABLE_SETTINGS_ROW}>{face}</button>;
+  return <div data-settings-row="" className={ROW}>{face}</div>;
 }
 
 export function SettingsSwitch({ icon, label, detail, checked, onChange, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; "data-advanced-switch"?: string }) {

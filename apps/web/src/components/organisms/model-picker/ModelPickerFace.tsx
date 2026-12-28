@@ -386,7 +386,7 @@ export function ModelPickerFace(props: ModelPickerFaceProps) {
               className={cn(SIMPLE_MENU_ROW, PICKED_ROW, "min-h-8")}>
               <Gutter>{own.avatar && props.bot && <BotAvatar bot={props.bot} size={16} state="happy" animated={false} label="" />}</Gutter>
               <RowLines label={own.label}>
-                {own.meta && <span className={SIMPLE_MENU_META}>{own.meta}</span>}
+                {own.meta && <span className={cn(SIMPLE_MENU_META, "whitespace-normal")}>{own.meta}</span>}
               </RowLines>
               {own.picked && <Check size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
             </button>

@@ -59,12 +59,17 @@ const pick = async (name: string, choice: string) => {
   await act(async () => options().find((option) => option.textContent!.startsWith(choice))!.click());
 };
 const page = () => document.body.textContent!;
+const checkingModel = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Checking model: "]')!;
+const picker = () => [...document.querySelectorAll('[role="dialog"][aria-label="Checking model"]')].at(-1)!;
+const tabs = () => [...picker().querySelectorAll('[role="tab"]')].map((one) => one.getAttribute("aria-label"));
+const tab = (name: string) => picker().querySelector<HTMLButtonElement>(`[role="tab"][aria-label="${name}"]`)!;
+const menuRow = (name: string) => [...picker().querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((one) => (one.getAttribute("aria-label") ?? one.textContent)!.startsWith(name))!;
 
 it("starts on Auto with the checking model on Automatic, and both rule lists empty", async () => {
   await open();
   expect(pill("Mode").textContent).toBe("Auto");
   expect(page()).toContain("A second AI checks each action. You get a card only when it finds a risk.");
-  expect(pill("Checking model").textContent).toBe("Automatic");
+  expect(checkingModel().textContent).toBe("Automatic");
   expect([...document.querySelectorAll("[data-permission-rule]")]).toEqual([]);
   expect(page()).not.toContain("Rules only apply with Auto");
 });
@@ -87,18 +92,22 @@ it.each([["Full access", "full"], ["Supervised", "supervised"]] as const)("saves
   expect(page()).toContain("Rules only apply with Auto");
 });
 
-it("offers each AI account that can check under Always use, and saves the one picked for every bot", async () => {
+it("picks the checking model in the model picker, from the AIs that can check, and goes back to Automatic", async () => {
   await open();
-  await act(async () => pill("Checking model").click());
-  expect(options().map((option) => option.textContent)).toEqual([
-    "AutomaticA quick model from the AI account each bot uses", "Claude Quick", "Claude Big", "Hermes Quick", "Hermes Big",
-  ]);
-  await act(async () => options()[1]!.click());
-  await act(() => vi.waitFor(() => expect(pill("Checking model").textContent).toBe("Claude Quick")));
-  expect(sent).toEqual([{ permissions: { checkingModel: { instanceId: "claude", model: "quick" } } }]);
-  expect(page()).toContain("Claude checks for every bot.");
-  await pick("Checking model", "Automatic");
-  await act(() => vi.waitFor(() => expect(pill("Checking model").textContent).toBe("Automatic")));
+  await act(async () => checkingModel().click());
+  expect(tabs()).toEqual(["Starred", "Claude", "Hermes"]);
+  expect(menuRow("Automatic").getAttribute("aria-pressed")).toBe("true");
+  expect(menuRow("Automatic").textContent).toContain("A quick model from the AI account each bot uses");
+  await act(async () => tab("Hermes").click());
+  await act(async () => menuRow("Hermes Big").click());
+  await act(() => vi.waitFor(() => expect(checkingModel().textContent).toBe("Hermes Big")));
+  expect(sent).toEqual([{ permissions: { checkingModel: { instanceId: "hermes", model: "big" } } }]);
+  expect(page()).toContain("Hermes checks for every bot.");
+
+  await act(async () => checkingModel().click());
+  expect(menuRow("Hermes Big").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => menuRow("Automatic").click());
+  await act(() => vi.waitFor(() => expect(checkingModel().textContent).toBe("Automatic")));
   expect(sent.at(-1)).toEqual({ permissions: { checkingModel: null } });
 });
 

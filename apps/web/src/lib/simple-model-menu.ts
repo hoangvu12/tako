@@ -187,7 +187,16 @@ function heading(instance: InstanceInfo, listed: readonly InstanceInfo[]): Pick<
   return { label: account ? `${provider} · ${account}` : provider, provider, ...(account ? { account } : {}) };
 }
 
-function modelRow(instance: InstanceInfo, provider: string, all: readonly ModelChoice[], option: ModelChoice,
+function labelBesideLogo(instance: InstanceInfo, label: string): string {
+  return isFreeModel(instance) ? ownModelLabel(label) : shortModelLabel(label, providerName(instance));
+}
+
+export function modelNameBesideLogo(instance: InstanceInfo, model: string): string {
+  const option = instance.models.options.find((candidate) => candidate.id === model);
+  return option ? labelBesideLogo(instance, option.label) : model;
+}
+
+function modelRow(instance: InstanceInfo, all: readonly ModelChoice[], option: ModelChoice,
   selection: ModelSelection, starred: readonly string[]): MenuModelRow {
   const currentSelection = instance.instanceId === selection.instanceId ? selection : undefined;
   const star = starKey(instance.instanceId, option.nativeModel ?? option.id, option.variant);
@@ -195,7 +204,7 @@ function modelRow(instance: InstanceInfo, provider: string, all: readonly ModelC
     option,
     ...(option.nativeModel ? { model: option.nativeModel } : {}),
     ...(option.variant ? { variant: option.variant } : {}),
-    label: isFreeModel(instance) ? ownModelLabel(option.label) : shortModelLabel(option.label, provider),
+    label: labelBesideLogo(instance, option.label),
     ...(repeatedModelLabels(all).has(option.label) && option.provider ? { route: option.provider } : {}),
     current: currentSelection ? choiceIsSelected(option, currentSelection) : false,
     blocked: option.orgBlocked === true,
@@ -233,7 +242,7 @@ export function pickerGroups(input: PickerGroupsInput): PickerGroups {
       ...(input.refreshFailed === instance.instanceId ? { failed: true } : {}),
       ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: t(`model.simple.problem.${instance.modelsProblem}`, { name: provider }) } } : {}),
     };
-    const row = (option: ModelChoice) => modelRow(instance, provider, all, option, selection, starred);
+    const row = (option: ModelChoice) => modelRow(instance, all, option, selection, starred);
     const mixed = own.length > 0 && own.length < all.length;
     if (isFreeModel(instance)) {
       // Free model first, then the models the CLI marks free (`-free`) by name; its paid models answer 402 without a
@@ -272,7 +281,7 @@ export function pickerGroups(input: PickerGroupsInput): PickerGroups {
       const option = all.find((one) => starKey(instance.instanceId, one.nativeModel ?? one.id, one.variant) === key);
       if (option && !option.orgBlocked) {
         const provider = providerName(instance);
-        return [{ instance, provider, row: modelRow(instance, provider, all, option, selection, starred) }];
+        return [{ instance, provider, row: modelRow(instance, all, option, selection, starred) }];
       }
     }
     return [];
