@@ -13,7 +13,7 @@ export interface OpenTwiceProbe {
 export function selfContainedPageProbe(): void {
   const w = window as unknown as { __openTwice?: OpenTwiceProbe };
   if (w.__openTwice) return;
-  const CONTROL = "button,a[href],input,select,textarea,summary,[role=button],[role=link],[role=switch],[role=tab],[role=checkbox],[role=radio],[role=slider],[role=combobox],[role=menuitem],[role=option]";
+  const CONTROL = "button,a[href],input:not([aria-hidden=true]),select,textarea,summary,[role=button],[role=link],[role=switch],[role=tab],[role=checkbox],[role=radio],[role=slider],[role=combobox],[role=menuitem],[role=option]";
   const NOT_A_ROUNDING_PX = 1;
   interface Source { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }
   interface Watched { name: string; first: Box; last: Box; px: number; worst: Box; isLate: boolean }

@@ -667,7 +667,6 @@
   "composer.mention.aria": "किसी बॉट को टैग करें",
   "composer.mention.agent": "एजेंट",
   "composer.goal.soloAria": "पूरा होने तक काम करें",
-  "composer.goal.soloTitle": "पूरा होने तक काम करें — लक्ष्य पूरा होने तक बॉट काम करता रहता है",
   "composer.goal.chip": "लक्ष्य",
   "goalRun.coordinating": "{name} समन्वय कर रहा है",
   "goalRun.aria": "लक्ष्य: {status}",

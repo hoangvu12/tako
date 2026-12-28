@@ -1,5 +1,8 @@
 import { GitBranch, Wrench } from "@/icons";
-import { useStore, formatTime } from "@/state/store";
+import { formatTime } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
+import { useStoreRef } from "@/state/store-ref";
+import { Pressable } from "@/components/atoms/Pressable";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -12,8 +15,15 @@ import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 export const MIN_QUERY = 2;
 const EVERY_CHAT = { limit: 40, typingPauseMs: 250 };
 
+function HitFace({ botId }: { botId: SearchHit["botId"] }) {
+  const bot = useStorePart((state) => state.bots.find((one) => one.id === botId));
+  return bot
+    ? <BotAvatar bot={bot} state="idle" size={26} animated={false} />
+    : <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-raised text-[11px] text-ink-secondary">#</span>;
+}
+
 export function SearchResults({ query, onLanded }: { query: string; onLanded: () => void }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch } = useStoreRef();
   const q = query.trim();
   const { hits, missingDevices, isWaiting, whyFailed } = useMessageSearch(q.length < MIN_QUERY ? "" : q, EVERY_CHAT);
 
@@ -21,7 +31,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
 
   const land = async (hit: SearchHit) => {
     try {
-      await landOnSearchHit(hit, state, dispatch);
+      await landOnSearchHit(hit, state(), dispatch);
       onLanded();
     } catch (e) {
       dispatch({ type: "error", message: friendlyError(e) });
@@ -36,21 +46,16 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
       {whyFailed && <div role="alert" className="px-3 py-2 text-[13px] leading-[18px] text-danger">{t("search.unavailable")}</div>}
       {!isWaiting && !whyFailed && hits.length === 0 && !missingDevices.length && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
       {hits.map((hit) => {
-        const bot = hit.botId ? state.bots.find((b) => b.id === hit.botId) : undefined;
         const before = hit.snippet.slice(0, hit.matchStart);
         const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);
         const after = hit.snippet.slice(hit.matchStart + hit.matchLength);
         return (
-          <button
+          <Pressable
             key={`${hit.threadId}:${hit.messageId}`}
             onClick={() => void land(hit)}
             className="flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-raised/60"
           >
-            {bot ? (
-              <BotAvatar bot={bot} state="idle" size={26} animated={false} />
-            ) : (
-              <span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-raised text-[11px] text-ink-secondary">#</span>
-            )}
+            <HitFace botId={hit.botId} />
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-1.5 text-[12px] text-ink-secondary">
                 <span className="truncate font-medium text-ink">{hit.from ?? hit.name}</span>
@@ -68,7 +73,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
                 </span>
               )}
             </span>
-          </button>
+          </Pressable>
         );
       })}
       <MissingDevicesLine devices={missingDevices} className="px-3" />

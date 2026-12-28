@@ -3,9 +3,9 @@ import { computerCapableEngine } from "@/lib/remote-desktop";
 import { WEBHOOK_DEFAULT_MAX_PENDING_RUNS, WEBHOOK_MAX_PENDING_RUNS_LIMIT, webhookMaxPendingRunsInput, type WebhookTrigger } from "@/lib/webhooks";
 import { useStore, type Bot } from "@/state/store";
 import type { useAutomationActions } from "./actions";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { AddressLabel } from "./RoutineSettings";
-import { pillCls, Row, SavedField, selectCls, Surface } from "@/components/molecules/RoutineRows";
+import { pillCls, Row, SavedField, Surface } from "@/components/molecules/RoutineRows";
 import { useOptimisticPick, type RowSaves } from "./routine-saves";
 
 export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
@@ -32,12 +32,12 @@ export function WebhookSettings({ bot, webhook, saves, actions, onMoved }: {
         </button>
       </Row>
       <Row name="bot" label={t("automations.editor.app.who")} error={saves.errors.bot}>
-        <SelectPill aria-label={t("automations.editor.app.who")} value={webhook.botId} className={selectCls}
+        <Dropdown label={t("automations.editor.app.who")} value={webhook.botId}
           options={state.bots.filter((one) => !one.hidden).map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={(botId) => void saves.webhook("bot", webhook.id, { botId }).then((saved) => { if (saved) onMoved(botId); })} />
+          onValueChange={(botId) => void saves.webhook("bot", webhook.id, { botId }).then((saved) => { if (saved) onMoved(botId); })} />
       </Row>
       {startsRuns && <Row name="run-on" label={t("automations.editor.app.runOn")} error={saves.errors["run-on"]}>
-        <SelectPill aria-label={t("automations.editor.app.runOn")} value={runOn} className={selectCls} onChange={pickRunOn}
+        <Dropdown label={t("automations.editor.app.runOn")} value={runOn} onValueChange={pickRunOn}
           options={[{ value: "here", label: t("automations.editor.app.thisComputer") }, { value: "cloud", label: t("automations.editor.app.cloud"), disabled: !cloudReady && runOn !== "cloud" }]} />
       </Row>}
       <Row name="events" label={t("automations.editor.app.events")} hint={t("automations.editor.app.eventsHelp")} error={saves.errors.events}>

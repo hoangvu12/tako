@@ -2,8 +2,8 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import type { AppField } from "../../../../../../packages/shared/connected-apps";
-import { Select } from "@/components/atoms/Select";
-import { Switch } from "@/components/molecules/SettingsPrimitives";
+import { Dropdown } from "@/components/molecules/Dropdown";
+import { Switch } from "@/components/atoms/Switch";
 import { ActionRow, FormField, SubmitRow } from "./detail-kit";
 
 export type FieldValues = Record<string, unknown>;
@@ -94,10 +94,8 @@ export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, prob
               type={field.kind === "secret" ? "password" : "text"} inputMode={field.kind === "number" ? "decimal" : undefined}
               value={text} onChange={(event) => set(field.name, event.target.value)}>
               {field.kind === "choice" ? (given) => (
-                <Select {...common} {...given} value={text} onChange={(event) => set(field.name, event.target.value)}>
-                  <option value="">{t("connectApps.field.choose")}</option>
-                  {(field.choices ?? []).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-                </Select>
+                <Dropdown {...common} {...given} look="field" value={text} onValueChange={(value) => set(field.name, value)}
+                  options={[{ value: "", label: t("connectApps.field.choose") }, ...(field.choices ?? [])]} />
               ) : field.kind === "long-text" ? (given) => (
                 <textarea {...common} {...given} className="ca-input" rows={4} spellCheck={false} value={text} onChange={(event) => set(field.name, event.target.value)} />
               ) : undefined}
@@ -107,7 +105,7 @@ export function AppFieldsForm({ fields: asked, start, top, busyLabel, busy, prob
       </div>
       {fields.filter((field) => field.kind === "yes-no").map((field) => (
         <ActionRow key={field.name} name={field.label} hint={field.help && <span id={`${id}-${field.name}-help`}><HelpText text={field.help} /></span>}>
-          <Switch checked={typed[field.name] === true} aria-label={field.label} aria-describedby={field.help ? `${id}-${field.name}-help` : undefined} onClick={() => set(field.name, typed[field.name] !== true)} />
+          <Switch checked={typed[field.name] === true} aria-label={field.label} aria-describedby={field.help ? `${id}-${field.name}-help` : undefined} onCheckedChange={(on) => set(field.name, on)} />
         </ActionRow>
       ))}
       <SubmitRow problem={problem} busy={busy} busyHint={busyLabel} label={t("connectors.action.connect")} onCancel={onCancel} />

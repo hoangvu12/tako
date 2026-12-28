@@ -1084,7 +1084,6 @@
   "composer.mention.aria": "Упомянуть бота",
   "composer.mention.agent": "Агент",
   "composer.goal.soloAria": "Работать до завершения",
-  "composer.goal.soloTitle": "Работать до завершения — бот не остановится, пока цель не будет достигнута",
   "composer.goal.chip": "Цель",
   "goalRun.coordinating": "{name} координирует",
   "goalRun.aria": "Цель: {status}",

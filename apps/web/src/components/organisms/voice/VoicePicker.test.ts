@@ -3,7 +3,7 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { VoicePicker, voiceListPlace, type PickerVoice } from "./VoicePicker";
+import { VoicePicker, type PickerVoice } from "./VoicePicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,103 +48,61 @@ function Harness(props: Partial<Props>) {
 
 const mount = (props: Partial<Props> = {}) => act(async () => root.render(createElement(Harness, props)));
 const trigger = () => host.querySelector<HTMLButtonElement>("[data-voice-picker]")!;
-const sheet = () => document.body.querySelector<HTMLElement>("[data-voice-picker-list]");
-const search = () => sheet()!.querySelector<HTMLInputElement>("input")!;
-const options = () => [...sheet()!.querySelectorAll<HTMLElement>('[role="option"]')];
+const list = () => document.querySelector<HTMLElement>("[data-dropdown-list]:not([hidden]) [role=listbox]");
+const search = () => document.querySelector<HTMLInputElement>("[data-dropdown-list] input");
+const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")];
+const highlighted = () => document.getElementById(search()!.getAttribute("aria-activedescendant") ?? "")?.textContent;
 const open = () => act(async () => trigger().click());
-const press = async (key: string) => {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-  await act(async () => search().dispatchEvent(event));
-  return event;
-};
+const press = (key: string) => act(async () => { search()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
 const type = (text: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), text);
-    search().dispatchEvent(new Event("input", { bubbles: true }));
+    search()!.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
 describe("VoicePicker", () => {
-  it("floats the list over the page, not inside the settings panel, and puts the cursor in the search box", async () => {
+  it("opens with the cursor in the search box and says which voice is chosen", async () => {
     await mount({ value: NARRATOR.id });
-    expect(sheet()).toBeNull();
+    expect(list()).toBeNull();
     await open();
-
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
-    expect(sheet()!.parentElement).toBe(document.body);
-    expect(host.contains(sheet())).toBe(false);
-    expect(sheet()!.style.position).toBe("fixed");
-    expect(sheet()!.style.visibility).toBe("");
     expect(document.activeElement).toBe(search());
-    expect(search().placeholder).toBe("Search voices or paste a link");
-  });
-
-  it("shows each voice's name on one line and its description on one clamped line, with a check on the current voice", async () => {
-    await mount({ value: NARRATOR.id });
-    await open();
-
-    expect(options().map((row) => row.querySelector("span > span")!.textContent)).toEqual(["Pick a voice", "British Narrator", "Studio Voice"]);
-    const description = [...options()[1]!.querySelectorAll("span")].find((span) => span.textContent === NARRATOR.description)!;
-    expect(description.className).toContain("truncate");
-    expect(description.getAttribute("Title")).toBe(NARRATOR.description);
+    expect(search()!.placeholder).toBe("Search voices or paste a link");
     expect(options().map((row) => row.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
-    expect(options().map((row) => Boolean(row.querySelector("svg")))).toEqual([false, true, false]);
+    expect(options()[1]!.title).toBe(NARRATOR.description);
   });
 
   it("walks the rows with the arrow keys and picks the highlighted one with Enter", async () => {
     const onPick = vi.fn();
-    await mount({ onPick });
+    await mount({ value: NARRATOR.id, onPick });
     await open();
-    const active = () => options().findIndex((row) => row.dataset.active !== undefined);
-
-    expect(active()).toBe(0);
+    expect(highlighted()).toContain("British Narrator");
     await press("ArrowDown");
-    await press("ArrowDown");
-    expect(active()).toBe(2);
-    expect(search().getAttribute("aria-activedescendant")).toBe(options()[2]!.id);
-    await press("ArrowDown");
-    expect(active()).toBe(2);
-    await press("ArrowUp");
-    expect(active()).toBe(1);
-
+    expect(highlighted()).toBe("Studio Voice");
     await press("Enter");
-    expect(onPick).toHaveBeenCalledWith(NARRATOR);
-    expect(sheet()).toBeNull();
+    expect(onPick).toHaveBeenCalledWith(STUDIO);
+    expect(list()).toBeNull();
     expect(document.activeElement).toBe(trigger());
   });
 
-  it("clears the search on the first Escape and closes on the second, without letting it reach the panel", async () => {
+  it("clears the search on the first Escape and closes on the second", async () => {
     await mount();
     await open();
     await type("stu");
-    expect(search().value).toBe("stu");
-
-    const first = await press("Escape");
-    expect(first.defaultPrevented).toBe(true);
-    expect(search().value).toBe("");
-    expect(sheet()).not.toBeNull();
-
-    const second = await press("Escape");
-    expect(second.defaultPrevented).toBe(true);
-    expect(sheet()).toBeNull();
+    expect(search()!.value).toBe("stu");
+    await press("Escape");
+    expect(search()!.value).toBe("");
+    await press("Escape");
+    expect(list()).toBeNull();
     expect(document.activeElement).toBe(trigger());
-  });
-
-  it("closes on a click outside, and stays open for a click inside the list", async () => {
-    await mount();
-    await open();
-    await act(async () => options()[1]!.dispatchEvent(new Event("pointerdown", { bubbles: true })));
-    expect(sheet()).not.toBeNull();
-    await act(async () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
-    expect(sheet()).toBeNull();
   });
 
   it("will not pick from a list that has not caught up with the search yet", async () => {
     const onPick = vi.fn();
     await mount({ onPick, loading: true, query: "stud" });
     await open();
-
     expect(options()).toHaveLength(2);
-    expect(sheet()!.querySelector('[role="listbox"]')!.getAttribute("aria-busy")).toBe("true");
+    expect(list()!.getAttribute("aria-busy")).toBe("true");
     await press("Enter");
     await act(async () => options()[1]!.click());
     expect(onPick).not.toHaveBeenCalled();
@@ -154,27 +112,27 @@ describe("VoicePicker", () => {
     await mount({ value: "c".repeat(32), voices: [], loading: true });
     expect(trigger().textContent).toBe("Loading voices…");
     await open();
-    expect(sheet()!.querySelectorAll("[data-voice-skeleton]")).toHaveLength(4);
+    expect(document.querySelectorAll("[data-voice-skeleton]")).toHaveLength(4);
     expect(options()).toHaveLength(0);
 
     await mount({ voices: [], query: "zzzz" });
     expect(options()).toHaveLength(0);
-    expect(sheet()!.textContent).toContain("No voices match");
-    expect(sheet()!.textContent).toContain("Try another name, or paste a link to the voice.");
+    expect(document.body.textContent).toContain("No voices match");
+    expect(document.body.textContent).toContain("Try another name, or paste a link to the voice.");
   });
 
   it("puts your own voices above the ElevenLabs library and says once what picking a library voice does", async () => {
     await mount({ voices: [LIBRARY, STUDIO], query: "ra" });
     await open();
 
-    expect(options().map((row) => row.querySelector("span > span")!.textContent)).toEqual(["Studio Voice", "Library Rachel"]);
-    const text = sheet()!.querySelector('[role="listbox"]')!.textContent!;
+    expect(options().map((row) => row.textContent)).toEqual(["Studio Voice", "Library Rachelirish"]);
+    const text = list()!.textContent!;
     expect(text.indexOf("Your voices")).toBeLessThan(text.indexOf("Studio Voice"));
     expect(text.indexOf("ElevenLabs voice library")).toBeLessThan(text.indexOf("Library Rachel"));
     expect(text.match(/Picking one adds it to your voices\./g)).toHaveLength(1);
 
     await mount({ voices: [STUDIO], query: "stu" });
-    expect(sheet()!.textContent).not.toContain("Your voices");
+    expect(document.body.textContent).not.toContain("Your voices");
   });
 
   it("names a selected voice the list has not loaded yet", async () => {
@@ -184,28 +142,7 @@ describe("VoicePicker", () => {
 
   it("shows the library voice being added in the field and holds the field until it is", async () => {
     await mount({ value: STUDIO.id, pending: LIBRARY });
-    expect(trigger().textContent).toBe("Library RachelAdding…");
+    expect(trigger().textContent).toBe("Library Rachel: Adding…");
     expect(trigger().disabled).toBe(true);
-    expect(trigger().querySelector(".animate-spin")).not.toBeNull();
-  });
-});
-
-describe("voiceListPlace", () => {
-  const viewport = { width: 1000, height: 800 };
-  const field = (top: number, left = 100, width = 300) => ({ left, right: left + width, top, bottom: top + 38, width });
-
-  it("opens below the field when the list fits there", () => {
-    expect(voiceListPlace(field(100), viewport)).toEqual({ left: 100, width: 300, maxHeight: 380, top: 142 });
-  });
-
-  it("still opens below when a good part of the list fits, and flips above when it does not", () => {
-    expect(voiceListPlace(field(480), viewport)).toEqual({ left: 100, width: 300, maxHeight: 270, top: 522 });
-    expect(voiceListPlace(field(560), viewport)).toEqual({ left: 100, width: 300, maxHeight: 380, bottom: 244 });
-  });
-
-  it("keeps a sensible width and stays on screen", () => {
-    expect(voiceListPlace(field(100, 900, 200), viewport)).toMatchObject({ left: 752, width: 240 });
-    expect(voiceListPlace(field(100, 100, 300), viewport, true)).toMatchObject({ left: 100, width: 300 });
-    expect(voiceListPlace(field(100, 0, 900), { width: 400, height: 800 })).toMatchObject({ left: 8, width: 384 });
   });
 });

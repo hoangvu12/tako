@@ -15,7 +15,7 @@ import type { UsagePeriod } from "../../../../../../packages/shared/spend";
 import { AlertTriangle, Copy, FlaskConical, Trash2 } from "@/icons";
 import { useAutomationActions } from "./actions";
 import { rowCls } from "@/components/molecules/rows";
-import type { SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import type { MenuRow } from "@/components/molecules/Menu";
 import { RoutineSettings } from "./RoutineSettings";
 import { WebhookSettings } from "./WebhookSettings";
 import { pillCls, primaryPillCls, Surface } from "@/components/molecules/RoutineRows";
@@ -38,14 +38,14 @@ export function whenNext(automation: Automation): string {
 
 export const mayRunNow = (automation: Automation, actions: Actions): boolean => !actions.busy && !(automation.kind === "schedule" && runUnderway(automation));
 
-export function routineMenu({ automation, routine }: ShownRoutine, actions: Actions, onCopy: (id: string) => void, onDelete: () => void): SidebarMenuItem[] {
+export function routineMenu({ automation, routine }: ShownRoutine, actions: Actions, onCopy: (id: string) => void, onDelete: () => void): MenuRow[] {
   const disabled = Boolean(actions.busy);
   return [
     ...(routine ? [
-      { key: "test", label: t("automations.test"), title: t("automations.testHint"), icon: <FlaskConical size={14} aria-hidden="true" />, disabled, onSelect: () => void actions.test(automation) },
-      { key: "duplicate", label: t("automations.duplicate"), icon: <Copy size={14} aria-hidden="true" />, disabled, onSelect: () => void actions.duplicate(routine).then((copy) => { if (copy) onCopy(copy.id); }) },
+      { key: "test", label: t("automations.test"), title: t("automations.testHint"), icon: <FlaskConical size={16} />, disabled, onSelect: () => void actions.test(automation) },
+      { key: "duplicate", label: t("automations.duplicate"), icon: <Copy size={16} />, disabled, onSelect: () => void actions.duplicate(routine).then((copy) => { if (copy) onCopy(copy.id); }) },
     ] : []),
-    { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: Boolean(routine), disabled, onSelect: onDelete },
+    { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, startsGroup: Boolean(routine), danger: true, disabled, onSelect: onDelete },
   ];
 }
 

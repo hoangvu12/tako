@@ -1052,7 +1052,6 @@
   "composer.mention.aria": "Menziona un bot",
   "composer.mention.agent": "Agente",
   "composer.goal.soloAria": "Lavora fino alla fine",
-  "composer.goal.soloTitle": "Lavora fino alla fine — il bot continua a lavorare finché l'obiettivo non è completo",
   "composer.goal.chip": "Obiettivo",
   "goalRun.coordinating": "{name} coordina",
   "goalRun.aria": "Obiettivo: {status}",

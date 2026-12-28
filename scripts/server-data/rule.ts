@@ -98,7 +98,6 @@ export const REVIEWED: Readonly<Record<string, readonly string[]>> = {
     "apps/web/src/components/organisms/settings/ReplaceMainBot.tsx",
     "apps/web/src/components/organisms/message-cards/SecretRequestCard.tsx",
     "apps/web/src/components/organisms/message-cards/SetupOffer.tsx",
-    "apps/web/src/components/organisms/sidebar/Sidebar.tsx",
     "apps/web/src/components/organisms/sidebar/SidebarArchived.tsx",
     "apps/web/src/components/organisms/sidebar/SidebarBotMenu.tsx",
     "apps/web/src/components/organisms/message-cards/SuggestedRoutineCard.tsx",

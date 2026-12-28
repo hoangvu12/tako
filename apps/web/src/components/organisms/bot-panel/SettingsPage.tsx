@@ -17,7 +17,7 @@ import { radioArrows, CheckRow, PillRow } from "@/components/molecules/rows";
 import { BotConversations } from "./Conversations";
 import type { SheetPage } from "@/components/organisms/bot-panel/modals/panel-modal";
 import { Card, NavRow } from "@/components/molecules/ListRows";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { useSkillsLine } from "@/components/organisms/skills/use-skills";
 import { memoryCount } from "./MemoryLibrary";
 import { loadedLine } from "./loaded-line";
@@ -36,13 +36,10 @@ function useMemoryLine(bot: Bot): string | undefined {
   });
 }
 
-/** The bot's settings as Grok-style list rows: what it knows, then what it can reach, each row opening its page of the
- * bot's settings in Settings (its Bots page); then its rare actions. The Advanced tab draws it; the model lives on Details. */
 export function SettingsPage({ bot, derived, onOpen, more }: {
   bot: Bot;
   derived: Derived;
   onOpen?: (page: SheetPage) => void;
-  /** rows that join the rest under More settings */
   more?: ReactNode;
 }) {
   const { state, dispatch } = useStore();
@@ -59,14 +56,13 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   return (
     <div data-panel-settings className="contents">
       <Card label={t("botPanel.section.thisBot")} anchor="uses">
-        {/* grok's one-line rows: what it is on the left, its value on the right, as the Voice row is */}
         <NavRow data-panel-page="identity" title={t("botPanel.ui.botSettingsSectionsIdentity")} value={bot.title?.trim() || undefined} onClick={open("identity")} />
         <NavRow data-panel-page="instructions" title={t("botPanel.ui.botSettingsSimpleInstructions")} value={(bot.soul ?? "").trim() ? undefined : t("botPanel.none")} onClick={open("instructions")} />
         <NavRow data-panel-page="memory" title={t("botPanel.memoryRow")} value={memoryLine} onClick={open("memory")} />
         <NavRow data-panel-page="skills" title={t("botPanel.ui.botSettingsSimpleSkills")} value={skillsLine} onClick={open("skills")} />
         <PillRow row="threads-use" label={t("appSkills.threads.title")}>
-          <SelectPill data-panel-select="threads-use" aria-label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"}
-            options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onChange={(threadsUse) => derived.patch({ threadsUse })} />
+          <Dropdown data-panel-select="threads-use" label={t("appSkills.threads.title")} value={bot.threadsUse ?? "engine"}
+            options={THREADS_USE.map((value) => ({ value, label: t(THREADS_USE_WORDS[value]) }))} onValueChange={(threadsUse) => derived.patch({ threadsUse })} />
         </PillRow>
       </Card>
 
@@ -88,7 +84,6 @@ export function SettingsPage({ bot, derived, onOpen, more }: {
   );
 }
 
-/** Instructions on their own page: the bot's soul, saved as it is typed. */
 export function InstructionsPage({ bot, derived }: { bot: Bot; derived: Derived }) {
   return (
     <Card>
@@ -109,7 +104,6 @@ const LIMIT_MODE_TEXT = {
   free: { title: "botPanel.limitMode.free", hint: "botPanel.limitMode.freeHint" },
 } as const;
 
-/** "When the AI hits a limit": wait for the reset, ask, or the free model. */
 export function LimitModeCard({ bot, derived }: { bot: Bot; derived: Derived }) {
   const mode = bot.limitMode ?? "wait";
   return (

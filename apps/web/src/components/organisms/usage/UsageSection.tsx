@@ -16,7 +16,7 @@ import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
 import { DeviceSplit, likelyRowsInSplit, rowsInSplit } from "./DeviceSplit";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "@/components/molecules/ListRows";
 import { TraceView } from "./TraceView";
 import { modelName } from "@/lib/model-label";
@@ -205,9 +205,8 @@ export function UsageSection() {
       <RowsCard>
         <div className={cn(rowCls, "flex-wrap")}>
           <RowText title={t("usage.history.period")} />
-          <SettingsSelect data-settings-select="usage-period" value={period} onChange={(event) => { setPeriod(event.target.value as UsagePeriod); setOpen(null); }} aria-label={t("usage.history.period")}>
-            {USAGE_PERIODS.map((option) => <option key={option} value={option}>{t(PERIOD_LABEL_KEYS[option])}</option>)}
-          </SettingsSelect>
+          <Dropdown data-settings-select="usage-period" value={period} onValueChange={(next) => { setPeriod(next); setOpen(null); }} label={t("usage.history.period")}
+            options={USAGE_PERIODS.map((option) => ({ value: option, label: t(PERIOD_LABEL_KEYS[option]) }))} />
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
         </div>
       </RowsCard>

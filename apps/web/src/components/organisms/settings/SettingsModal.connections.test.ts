@@ -14,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 beforeEach(() => {
   fixture.config = undefined;
   vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { documentElement: { dataset: {} } });
+  vi.stubGlobal("document", { addEventListener() {}, documentElement: { dataset: {} } });
   setLocale("en");
 });
 

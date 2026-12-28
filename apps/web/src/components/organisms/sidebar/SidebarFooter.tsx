@@ -1,23 +1,24 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { setSidebarFooterSlot } from "@/lib/sidebar-footer-slot";
 
 import { useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
-import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
+import { useAutomationNeedingYou } from "./SidebarFooterNav";
+import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { SpotView, useSidebarSpot } from "./SidebarSpot";
 
-export function SidebarFooter({ rail, archived }: { rail: boolean; archived?: ArchivedBots }) {
+export const SidebarFooter = memo(function SidebarFooter({ rail }: { rail: boolean; locale: string }) {
   const place = useWorkspacePlace();
-  const simpleAccount = useSimpleAccount(place, archived);
+  const needsYou = useAutomationNeedingYou();
   const apps = useSidebarApps();
   const spot = useSidebarSpot();
   const [appsEngaged, setAppsEngaged] = useState(false);
   const placeError = (className: string) => place.error ? <p role="alert" className={cn("text-danger", className)}>{place.error}</p> : null;
   const account = (
     <div key="account" className={rail ? undefined : apps.connected ? "me-auto min-w-0" : "shrink-0"}>
-      <SidebarProfileMenu simple={simpleAccount} named={!rail && apps.connected} nameHidden={appsEngaged} />
+      <SidebarProfileMenu account={{ place, needsYou }} named={!rail && apps.connected} nameHidden={appsEngaged} />
     </div>
   );
   const connect = <ConnectAppsButton key="apps" circle={rail || apps.connected} apps={apps} {...(!rail && apps.connected ? { engaged: appsEngaged, onEngage: setAppsEngaged } : {})} />;
@@ -32,4 +33,4 @@ export function SidebarFooter({ rail, archived }: { rail: boolean; archived?: Ar
       {rail && placeError("absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[11px] shadow-lg")}
     </div>
   );
-}
+});

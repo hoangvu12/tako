@@ -8,7 +8,7 @@ if (!enabled) console.log("skipping the Designs tab: set TAKO_UI_E2E=1 to run it
 const PILL = "[data-chathead-pill]";
 const TAB = "[data-panel-tab=designs]";
 const NAME = `${CANVAS} [data-canvas-name]`;
-const SWITCHER = "[data-design-switcher]";
+const SWITCHER = "[role=menu][aria-label=Designs]";
 const [TRIPS, POSTER, PITCH] = [1, 2, 3];
 const MINUTE = 60_000;
 
@@ -47,7 +47,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
   const names = () => app.evaluate(`[...document.querySelectorAll("[data-design] > button > span:nth-child(2)")].map((one) => one.textContent)`);
   const text = (selector: string) => app.evaluate(`document.querySelector('${selector}')?.textContent ?? null`);
   const buttonSaying = async (words: string, within = "document") => {
-    await app.evaluate(`(() => { document.querySelector("[data-pressed-next]")?.removeAttribute("data-pressed-next"); [...${within}.querySelectorAll("button")].find((one) => one.textContent.trim() === ${JSON.stringify(words)}).setAttribute("data-pressed-next", ""); })()`);
+    await app.evaluate(`(() => { document.querySelector("[data-pressed-next]")?.removeAttribute("data-pressed-next"); [...${within}.querySelectorAll("button, [role=menuitem]")].find((one) => one.textContent.trim() === ${JSON.stringify(words)}).setAttribute("data-pressed-next", ""); })()`);
     await app.click("[data-pressed-next]");
   };
   const choose = async (number: number, action: "Rename" | "Delete") => {
@@ -221,14 +221,15 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await app.click(`${tile(TRIPS)} > button`);
     await onCanvas();
     await app.click(NAME);
-    await app.until(`document.activeElement?.matches("${SWITCHER} [aria-checked=true]")`, "the open menu");
+    await app.until(`document.activeElement?.closest("${SWITCHER}")`, "the open menu");
     expect(await text(`${SWITCHER} [aria-checked=true]`)).toContain("Weekend trips");
     await app.press("Escape");
     await app.until(`!document.querySelector("${SWITCHER}")`, "the closed menu");
     expect(await app.evaluate(`Boolean(document.querySelector('${CANVAS}'))`)).toBe(true);
 
     await app.click(NAME);
-    await app.until(`document.activeElement?.matches("${SWITCHER} [aria-checked=true]")`, "the open menu");
+    await app.until(`document.activeElement?.closest("${SWITCHER}")`, "the open menu");
+    await app.press("ArrowDown");
     await app.press("ArrowDown");
     await app.press("Enter");
     await expect.poll(() => text(NAME)).toBe("Opening night poster");

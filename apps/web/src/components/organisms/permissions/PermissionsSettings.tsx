@@ -1,14 +1,14 @@
 import { t } from "@/lib/i18n";
 import { canCheckSteps, modeOptions } from "@/lib/permission-settings";
 import { useStore } from "@/state/store";
-import { permissionModeOf, type PermissionMode } from "../../../../../../packages/shared/permissions";
+import { permissionModeOf } from "../../../../../../packages/shared/permissions";
 import { AdminOnly } from "@/components/organisms/settings/AdminOnly";
 import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { ModelOrAutomatic, useModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { ComputersGroup } from "./PermissionComputers";
 import { RuleLists } from "./PermissionRuleLists";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function PermissionsPane() {
   const { state } = useStore();
@@ -22,14 +22,14 @@ export function PermissionsPane() {
       <SettingsGroup label={t("permissionMode.group")} block="permissions">
         <SettingsRows>
           <SettingRow title={t("permissionMode.title")} subtitle={t(`permissionMode.${mode}.hint`)} message={message}>
-            <SettingsSelect
+            <Dropdown
               value={mode}
               disabled={saving}
-              aria-label={t("permissionMode.title")}
+              label={t("permissionMode.title")}
               data-settings-select="permission-mode"
-              menuClassName="w-[420px] max-w-[calc(100vw-16px)]"
+              listClassName="w-[420px] max-w-[calc(100vw-16px)]"
               options={modeOptions()}
-              onChange={(event) => void save({ permissions: { mode: event.target.value as PermissionMode } })}
+              onValueChange={(next) => void save({ permissions: { mode: next } })}
             />
           </SettingRow>
           <SettingRow

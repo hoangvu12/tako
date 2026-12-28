@@ -1,12 +1,10 @@
 :root {
   --ease-menu-in: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-bencho: cubic-bezier(0.22, 1, 0.36, 1);
-  --overlay-fast: 100ms;
   --shadow-popover: 0 10px 20px -3px rgb(28 28 28 / 0.1), 0 4px 6px -4px rgb(28 28 28 / 0.1);
   --shadow-modal: 0 20px 32px -5px rgb(28 28 28 / 0.1), 0 8px 12px -6px rgb(28 28 28 / 0.1);
   --shadow-inline: 0 4px 12px -1px rgb(28 28 28 / 0.08), 0 2px 4px -2px rgb(28 28 28 / 0.06);
 }
-/* a dark skin deepens the lift; body asks, since a style query reads the element's container, here <html> */
 @container style(--code-color-scheme: dark) {
   body {
     --shadow-popover: 0 10px 20px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.3);
@@ -26,65 +24,6 @@
 @keyframes overlay-fade-out {
   to { opacity: 0; }
 }
-
-/* anchored surfaces: a menu, listbox or popover grows out of its trigger; a non-modal dialog is a popover. They move on
-   transitions from a starting style, not keyframes: opened again while it closes, a menu turns back from where it is
-   instead of starting over from nothing. A running keyframe wins over a transition on the same property, so the
-   utilities' general pop is switched off here. */
-:is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)):is(.animate-pop-in, .animate-pop-out) {
-  animation: none;
-}
-:is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)).animate-pop-in {
-  transition: opacity calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-menu-in)), transform calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-menu-in));
-}
-@starting-style {
-  :is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)).animate-pop-in { opacity: 0; transform: translate3d(0, calc(var(--menu-shift, -4px)), 0) scale(0.97); }
-}
-:is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)).animate-pop-out {
-  opacity: 0;
-  transform: translate3d(0, calc(var(--menu-shift, -4px) / 2), 0) scale(0.98);
-  transition: opacity calc(80ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)), transform calc(80ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho));
-}
-[role="listbox"]:is([data-settings-listbox], [data-panel-listbox]).animate-pop-in { transition-duration: calc(180ms * var(--motion-scale, 1)); }
-[role="listbox"]:is([data-settings-listbox], [data-panel-listbox]).animate-pop-out { transition-duration: calc(120ms * var(--motion-scale, 1)); }
-[role="dialog"][data-model-picker-content].animate-pop-in { transition: opacity calc(160ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)), transform calc(160ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-@starting-style {
-  [role="dialog"][data-model-picker-content].animate-pop-in { opacity: 0; transform: scale(0.97); }
-}
-[role="dialog"][data-model-picker-content].animate-pop-out { transform: scale(0.99); transition: opacity calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)), transform calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-[role="menu"][data-sidebar-popover-menu].animate-pop-in { transition: opacity calc(150ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)), transform calc(150ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-[role="menu"][data-sidebar-popover-menu].animate-pop-out { transform: none; transition: opacity calc(100ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-:root [role="menu"][data-sidebar-popover-menu="split"].popover-surface { border: 0.5px solid color-mix(in srgb, var(--color-ink) 12%, transparent); }
-[role="menu"][data-sidebar-popover-menu="split"]:is(.animate-pop-in, .animate-pop-out) { transition: opacity calc(100ms * var(--motion-scale, 1)) cubic-bezier(.165, .84, .44, 1), transform calc(100ms * var(--motion-scale, 1)) cubic-bezier(.165, .84, .44, 1); }
-[role="menu"][data-sidebar-popover-menu="split"].animate-pop-out { transform: translate3d(0, calc(var(--menu-shift, 4px) / 2), 0) scale(0.98); }
-@starting-style {
-  [role="menu"][data-sidebar-popover-menu="split"].animate-pop-in { opacity: 0; transform: translate3d(0, calc(var(--menu-shift, 4px) / 2), 0) scale(0.98); }
-}
-@keyframes overlay-submenu-in { from { opacity: 0; transform: translate3d(var(--sub-shift, -4px), 0, 0); } }
-[role="menu"][data-sidebar-popover-submenu] { animation: overlay-submenu-in calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)); }
-@media (prefers-reduced-motion: reduce) {
-  [role="menu"][data-sidebar-popover-submenu] { animation: overlay-fade-in 120ms ease-out; }
-}
-:root[data-reduced-motion="true"] [role="menu"][data-sidebar-popover-submenu] { animation: overlay-fade-in 120ms ease-out; }
-[role="menu"][data-submenu-aiming] [role^="menuitem"]:not([aria-expanded="true"], [aria-checked="true"]):hover { background-color: transparent; }
-[role="menu"][data-submenu-aiming] [role^="menuitem"]:not([aria-expanded="true"], [aria-checked="true"]):hover::before { background-color: transparent; }
-@media (prefers-reduced-motion: reduce) {
-  :is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)):is(.animate-pop-in, .animate-pop-out) {
-    transform: none;
-    transition: opacity var(--overlay-fast) ease-out;
-  }
-  @starting-style {
-    :is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)).animate-pop-in { transform: none; }
-  }
-}
-:root[data-reduced-motion="true"] :is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)):is(.animate-pop-in, .animate-pop-out) {
-  transform: none;
-  transition: opacity var(--overlay-fast) ease-out;
-}
-@starting-style {
-  :root[data-reduced-motion="true"] :is([role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"], .ui-modal, .ui-dialog)).animate-pop-in { transform: none; }
-}
-:is([role="menu"], [role="listbox"]):is(.animate-pop-in, .animate-pop-out, .fixed):focus-visible { outline: none; }
 
 .link-preview {
   transition: opacity calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-menu-in)), transform calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-menu-in));
@@ -107,10 +46,10 @@
 @starting-style { :root[data-reduced-motion="true"] .link-preview[data-state="open"] { transform: none; } }
 
 @keyframes dialog-sheet-in { from { opacity: 0; transform: scale(0.96); } }
-:is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet):not(.popover-surface, .menu-surface) {
+:is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet) {
   animation: dialog-sheet-in calc(200ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho));
 }
-:is([role="alertdialog"], [aria-modal="true"], .ui-modal, .ui-dialog):not(.popover-surface, .menu-surface).animate-pop-out {
+:is([role="alertdialog"], [aria-modal="true"], .ui-modal, .ui-dialog).animate-pop-out {
   animation: overlay-fade-out calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) forwards;
 }
 [data-raw-dialog] { animation: none !important; }
@@ -121,8 +60,6 @@
 .ui-dialog-scrim[data-handoff]:not([data-leaving]),
 .ui-dialog-scrim[data-handoff]:not([data-leaving]) > .templates-sheet { animation: none !important; }
 .ca-scrim[data-handoff], .ca-scrim[data-handoff] > .ca-dialog { animation: none !important; }
-/* the page moves on a registered length placed at whole pixels, so its text is never resampled at a fractional
-   offset mid-slide */
 @property --wipe-x { syntax: "<length-percentage>"; inherits: false; initial-value: 0px; }
 @keyframes window-page-push-in { from { --wipe-x: calc(100% * var(--tako-inline-sign, 1)); } }
 @keyframes window-page-pop-in { from { opacity: 0; --wipe-x: calc(-30% * var(--tako-inline-sign, 1)); } }
@@ -136,8 +73,6 @@
   :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .ca-layout > :not(.ca-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
 }
 :root[data-reduced-motion="true"] :is(.templates-sheet[data-wipe-in] > :not(.settings-close), .ca-dialog[data-wipe-in] > .ca-layout > :not(.ca-close)) { translate: none; animation: overlay-fade-in 160ms ease-out both; }
-/* centred in an odd viewport, a window lands on a half pixel: sharp while still, soft while its page slides. Trimming
-   the dim's far edges by the odd pixel centres both windows on whole pixels at any window size. */
 @media (min-width: 640px) {
   .ca-scrim[data-connect-apps], .templates-scrim[data-handoff] {
     right: mod(100vw - min(900px, 100vw - 32px), 2px);
@@ -146,11 +81,11 @@
 }
 .ui-dialog-scrim[data-leaving] { pointer-events: none; animation: overlay-fade-out calc(120ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--ease-out-bencho)) forwards; }
 @media (prefers-reduced-motion: reduce) {
-  :is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet):not(.popover-surface, .menu-surface) {
+  :is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet) {
     animation: overlay-fade-in 160ms ease-out;
   }
 }
-:root[data-reduced-motion="true"] :is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet):not(.popover-surface, .menu-surface) {
+:root[data-reduced-motion="true"] :is([role="alertdialog"], [role="dialog"][aria-modal="true"], .ui-modal, .ui-dialog, .templates-sheet) {
   animation: overlay-fade-in 160ms ease-out;
 }
 
@@ -179,78 +114,6 @@
   background: var(--color-menu);
   color: var(--color-ink);
   box-shadow: var(--shadow-inline);
-}
-
-.ui-toast {
-  position: fixed;
-  bottom: 88px;
-  inset-inline-start: 50%;
-  z-index: 70;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(440px, 100vw - 32px);
-  padding: 9px 10px 9px 12px;
-  border-radius: 10px;
-  background: var(--color-menu);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-popover);
-  font-size: 13px;
-  line-height: 18px;
-  transform: translateX(-50%);
-}
-[dir="rtl"] .ui-toast { transform: translateX(50%); }
-[data-mobile-app]:where([data-skin="grok-dark"]) .ui-toast { background: color-mix(in srgb, var(--color-ink) 16%, var(--color-menu)); }
-.ui-toast-close {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.7;
-  cursor: pointer;
-}
-.ui-toast-close::before { content: ""; position: absolute; inset: -8px; }
-.ui-toast-close:hover:where(:not(html[data-mobile-app] *)) { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
-.ui-toast-close:focus-visible { opacity: 1; outline: 2px solid var(--color-focus); outline-offset: 1px; }
-
-.ui-tooltip {
-  position: fixed;
-  z-index: 2147483000;
-  max-width: 300px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--color-menu);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-inline);
-  font-size: 12px;
-  font-weight: 425;
-  line-height: 16px;
-  letter-spacing: normal;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-  pointer-events: none;
-  user-select: none;
-}
-.ui-tooltip[data-side="right"]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: calc(50% - 4px);
-  left: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 1px;
-  background: inherit;
-  transform: rotate(45deg);
 }
 
 :root:is([data-skin="grok"]) [data-settings-look] .glass-surface {

@@ -6,7 +6,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return { menus: [] as { ariaLabel: string; items: { key: string; disabled?: boolean; heading?: string; active?: boolean }[] }[], dispatch: vi.fn(), showToolCalls: false, platform: "other" };
+  return { dispatch: vi.fn(), showToolCalls: false, platform: "other" };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -16,18 +16,9 @@ vi.mock("@/state/store", async (importOriginal) => {
     dispatch: fixture.dispatch,
   }) };
 });
-// The real useCaptionChrome rides along: it only asks this module for the window chrome.
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: fixture.platform } }, ready: true }),
-}));
-// The trigger still renders, so the markup assertions in this file see the same header.
-vi.mock("@/components/molecules/SidebarPopoverMenu", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/molecules/SidebarPopoverMenu")>(),
-  SidebarPopoverMenu: (props: { ariaLabel: string; items: never[]; renderTrigger: (state: { open: boolean }) => unknown }) => {
-    fixture.menus.push({ ariaLabel: props.ariaLabel, items: props.items });
-    return props.renderTrigger({ open: false });
-  },
 }));
 vi.mock("@/components/organisms/model-picker/ModelPicker", () => ({ ModelPicker: () => createElement("span", { "data-test-model-control": true }) }));
 
@@ -45,7 +36,6 @@ const bot: Bot = {
 
 describe("the header's right side", () => {
   const header = (of: Bot = bot) => {
-    fixture.menus = [];
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: of }));
     return { markup, controls: markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("role=\"log\"")) };
   };
@@ -55,7 +45,6 @@ describe("the header's right side", () => {
     expect(controls).not.toContain("data-test-model-control");
     expect(controls).not.toContain('data-tour="computer"');
     expect(markup).not.toContain('data-testid="chat-more"');
-    expect(fixture.menus.find((menu) => menu.ariaLabel === "More")).toBeUndefined();
     expect(markup).toContain("data-chathead-pill");
   });
 
@@ -83,7 +72,6 @@ describe("the Simple header", () => {
       const simple = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
       const identity = simple.slice(simple.indexOf("data-chathead-identity"), simple.indexOf("data-chathead-controls"));
       const pill = identity.match(/<button[^>]*data-chathead-pill="true"[^>]*>([\s\S]*?)<\/button>/)!;
-      // a second conversation splits the pill in one group: the face and name, then a crumb that switches conversations
       const crumb = identity.match(/<button[^>]*data-chathead-crumb="true"[^>]*>([\s\S]*?)<\/button>/)!;
       expect(identity.replace(pill[0], "").replace(crumb[0], "").replace(/<span role="status"[^>]*>[^<]*<\/span>/, "")).not.toMatch(/<(button|a|span)[\s>]/);
       expect(pill[1]).toContain(">Pepper</span>");
@@ -91,7 +79,6 @@ describe("the Simple header", () => {
       expect(group[1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-composer", "border-[0.5px]", "border-transparent"]));
       expect(pill[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]"]));
       expect(crumb[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]", "pr-[13.5px]"]));
-      // Away from the bot's main conversation, the crumb names the one on screen.
       expect(crumb[1]).toContain("data-chathead-conversation");
       expect(simple).not.toContain('data-testid="chat-more"');
     }
@@ -161,8 +148,6 @@ describe("glass header", () => {
   });
 
   it("holds every row's positioned parts inside the transcript, so nothing in it can make the window scroll", () => {
-    // An absolutely positioned reply label with no positioned ancestor in the scroller is placed past
-    // the window, which then scrolls by script: an app frame's scrollIntoView lifts the whole app off the top.
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const transcript = markup.match(/class="(glass-scroller-content[^"]*)"[^>]*role="log"/)?.[1] ?? "";
     expect(transcript.split(" ")).toContain("relative");
@@ -277,7 +262,6 @@ describe("thread control placement", () => {
       ...bot,
       messages: [{ id: "mixed-script", role: "user", kind: "text", at: 1, text }],
     } }));
-    // unicode-bidi does not inherit, so the class must sit on the node holding the prose.
     expect(markup).toMatch(/<div class="chat-text[^"]*"[^>]*>(?:شغّل|שלום|مرحبا)/);
     expect(markup).not.toMatch(/class="[^"]*chat-text[^"\n]*bg-bubble-user/);
   });

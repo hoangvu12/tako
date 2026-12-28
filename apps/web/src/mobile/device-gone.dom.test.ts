@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { Toasts } from "@/components/molecules/Toasts";
 import { setLocale } from "@/lib/i18n";
 import { MobileApp } from "./MobileApp";
 import { PlatformContext, webPlatform } from "./platform";
@@ -42,12 +43,13 @@ beforeEach(async () => {
     : path.startsWith("/api/bots?") ? listed : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] }
     : path.startsWith("/api/instances") ? { instances: [] } : {})));
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(createElement(PlatformContext, { value: webPlatform() }, createElement(MobileApp))));
+  await act(async () => root.render(createElement(PlatformContext, { value: webPlatform() }, createElement(MobileApp), createElement(Toasts))));
   await settle();
   await send({ kind: "hello", resumed: false, cursor: "run:0" });
   await vi.waitFor(async () => { await settle(); expect(document.querySelectorAll("[data-flip-key]").length).toBeGreaterThan(1); });
 });
-afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+const dismissNotice = () => act(async () => document.querySelector<HTMLButtonElement>("[data-toast] [aria-label=Dismiss]")?.click());
+afterEach(async () => { await dismissNotice(); await settle(); await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 it("says why a bot's open chat closed when its device is gone", async () => {
   await open("Juniper");

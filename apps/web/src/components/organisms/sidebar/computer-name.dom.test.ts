@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vite-plus/test";
-import { useComputerName } from "./SidebarProfileMenu";
+import { useComputerName } from "./person-face";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 it("stops standing in with the computer's name once the profile has its own", async () => {

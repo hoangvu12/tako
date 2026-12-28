@@ -2,8 +2,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 type Resting = { el: HTMLElement; fill: string; ink: string };
 
-/** The round button at the end of the phone's bar is a different control from one moment to the next (Send, Stop, the
- * mic, the keep tick): each newcomer takes over the last one's fill and glyph colour and turns to its own together. */
 export function useSlotHandoff(on: boolean) {
   const actionsRef = useRef<HTMLDivElement>(null);
   const was = useRef<Resting | null>(null);
@@ -16,8 +14,8 @@ export function useSlotHandoff(on: boolean) {
   useLayoutEffect(() => {
     if (!on) return;
     const now = [...actionsRef.current?.querySelectorAll<HTMLElement>(":scope > button") ?? []];
-    // reading the slot forces style and layout of the whole page: only a changed set of buttons can hand it over
-    if (now.length === buttons.current.length && now.every((el, index) => el === buttons.current[index])) return;
+    const isSameSet = now.length === buttons.current.length && now.every((el, index) => el === buttons.current[index]);
+    if (isSameSet) return;
     buttons.current = now;
     const before = was.current;
     if (!before) {

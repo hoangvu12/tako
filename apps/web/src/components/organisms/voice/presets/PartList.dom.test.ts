@@ -10,7 +10,7 @@ import type { ConfigStatus } from "@/state/config-status";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { StoreProvider, useStore } from "@/state/store";
 import { SubPageContext } from "@/components/molecules/ListRows";
-import { voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
+import { voiceSubPage } from "../choose/VoicePages";
 import type { MixOnTheWire } from "./HearsRow";
 import { ListedPartRow } from "./PartList";
 import { downloadWhatItMisses, rememberItWasRemoved } from "./part-list";
@@ -139,7 +139,7 @@ async function openThePreset(saved: Mix = { hears: { from: "local" }, thinks: { 
 type Part = "hears" | "thinks" | "speaks";
 const partRow = (part: Part) => document.querySelector<HTMLElement>(`[data-voice-part="${part}"]`)!;
 const pill = (part: "hears" | "speaks" = "hears") => partRow(part).querySelector<HTMLButtonElement>("button[aria-haspopup='tree']")!;
-const list = () => document.querySelector<HTMLElement>("[role='tree']:not([inert])");
+const list = () => document.querySelector<HTMLElement>("[role='tree']:not([data-closed])");
 const rows = () => [...(list()?.querySelectorAll<HTMLElement>("[role='treeitem']") ?? [])];
 const row = (startsWith: string) => rows().find((one) => one.textContent!.startsWith(startsWith))!;
 const said = () => rows().map((one) => one.textContent);

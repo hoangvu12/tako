@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject, type SyntheticEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -12,6 +11,7 @@ import { useEngineLimits, useLimitCheck } from "@/state/server-data/usage-limits
 import { useOtherDevice } from "@/lib/other-device";
 import type { Routine } from "@/lib/routines";
 import { api, useStore } from "@/state/store";
+import { Popover } from "@/components/molecules/Popover";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -109,30 +109,23 @@ export function UsageRows({ limit }: { limit: EngineLimit }) {
 
 const HOVER_OPEN_MS = 250;
 const HOVER_CLOSE_MS = 150;
-const CARD_WIDTH = 272;
-const CARD_GAP = 8;
-const keep = (event: SyntheticEvent) => event.stopPropagation();
+const NO_TIP_OVER_THE_CARD = "";
+const keepFromTheButtonAround = (event: SyntheticEvent) => event.stopPropagation();
 
-function UsageCard({ limit, anchor, onEnter, onLeave }: { limit: EngineLimit; anchor: DOMRect; onEnter: () => void; onLeave: () => void }) {
-  const below = anchor.top < window.innerHeight / 2;
-  const style: CSSProperties = {
-    position: "fixed", width: CARD_WIDTH,
-    left: Math.max(CARD_GAP, Math.min(anchor.left + anchor.width / 2 - CARD_WIDTH / 2, window.innerWidth - CARD_WIDTH - CARD_GAP)),
-    ...(below ? { top: anchor.bottom + CARD_GAP } : { bottom: window.innerHeight - anchor.top + CARD_GAP }),
-  };
-  // A portal still bubbles React events to the model button it was opened from, which would open the model menu.
+function UsageCard({ limit, open, anchor, onEnter, onLeave, onClose }: { limit: EngineLimit; open: boolean; anchor: RefObject<HTMLElement | null>; onEnter: () => void; onLeave: () => void; onClose: () => void }) {
   return (
-    <div data-usage-card role="group" aria-label={limit.name} style={style} className="menu-surface z-[90] px-3 py-2.5"
-      onPointerEnter={onEnter} onPointerLeave={onLeave} onPointerDown={keep} onMouseDown={keep} onClick={keep} onKeyDown={keep}>
-      <UsageRows limit={limit} />
-    </div>
+    <Popover open={open} onClose={onClose} anchor={anchor} label={limit.name} role="group" side="top" align="center" initialFocus="none" data-usage-card="" className="w-[272px]">
+      <div className="px-3 py-2.5" onPointerEnter={onEnter} onPointerLeave={onLeave} onPointerDown={keepFromTheButtonAround} onMouseDown={keepFromTheButtonAround} onClick={keepFromTheButtonAround} onKeyDown={keepFromTheButtonAround}>
+        <UsageRows limit={limit} />
+      </div>
+    </Popover>
   );
 }
 
 export function UsageBars({ engine, hover = true, className }: { engine: string | undefined; hover?: boolean; className?: string }) {
   const limit = useEngineUsage(engine);
   const display = useUsageDisplay();
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [open, setOpen] = useState(false);
   const spot = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -144,16 +137,15 @@ export function UsageBars({ engine, hover = true, className }: { engine: string 
   };
   const enter = (event?: ReactPointerEvent) => {
     if (!hover || event?.pointerType === "touch" || spot.current?.closest("[aria-expanded=true]")) return;
-    later(() => setAnchor(spot.current?.getBoundingClientRect() ?? null), anchor ? 0 : HOVER_OPEN_MS);
+    later(() => setOpen(true), open ? 0 : HOVER_OPEN_MS);
   };
-  const leave = () => later(() => setAnchor(null), HOVER_CLOSE_MS);
+  const leave = () => later(() => setOpen(false), HOVER_CLOSE_MS);
   return (
-    // An empty title keeps the button's own tooltip from opening over the card.
-    <span ref={spot} title="" data-usage-bars={tone} data-usage-warn={tone === "fine" ? undefined : ""} className={cn("flex shrink-0 items-center", className)}
-      onPointerEnter={enter} onPointerLeave={leave} onPointerDown={() => later(() => setAnchor(null), 0)}>
+    <span ref={spot} title={NO_TIP_OVER_THE_CARD} data-usage-bars={tone} data-usage-warn={tone === "fine" ? undefined : ""} className={cn("flex shrink-0 items-center", className)}
+      onPointerEnter={enter} onPointerLeave={leave} onPointerDown={() => later(() => setOpen(false), 0)}>
       <UsageGlyph limit={limit} />
       <span className="sr-only">{limitLine(limit, Date.now(), ", ", display)}</span>
-      {anchor && createPortal(<UsageCard limit={limit} anchor={anchor} onEnter={() => enter()} onLeave={leave} />, document.body)}
+      {hover && <UsageCard limit={limit} open={open} anchor={spot} onEnter={() => enter()} onLeave={leave} onClose={() => setOpen(false)} />}
     </span>
   );
 }

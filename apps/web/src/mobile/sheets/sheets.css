@@ -49,7 +49,6 @@ html[data-mobile-app] { --m-sheet-page: color-mix(in srgb, var(--color-ink) 5%, 
 .tako-mobile [data-settings-card] > :is(ul, [role="status"]) > * { background-color: var(--color-menu); }
 .tako-mobile [data-settings-card] > :is(ul, [role="status"]) { display: flex; flex-direction: column; gap: 2px; }
 
-/* in dark, an app's logo sits on a light plate: most marks (GitHub's, Notion's) are drawn for a light ground */
 html[data-scheme="dark"] .tako-mobile [data-app-face] {
   background-color: #ececee;
   color: #3a3a3e;
@@ -93,10 +92,10 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
   line-height: 20px;
 }
 
-.tako-mobile .mobile-panel-sheet [data-select-pill],
-.tako-mobile [data-phone-bot-page] [data-select-pill],
+.tako-mobile .mobile-panel-sheet [data-dropdown],
+.tako-mobile [data-phone-bot-page] [data-dropdown],
 .tako-mobile [data-panel-row="voice"] [data-voice-open],
-.tako-mobile [data-settings-look="simple"] [data-settings-select]:not([data-segmented]) {
+.tako-mobile [data-settings-look="simple"] [data-dropdown] {
   height: auto;
   min-height: 28px;
   margin: 0;
@@ -209,8 +208,8 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 .tako-mobile [data-phone-voice-page] :is([data-settings-block="voice"], [data-settings-block="voice-services"], [data-settings-block="voice-calls"], [data-settings-block="voice-read-aloud"]) [data-row-hint]:not([data-voice-add] *) {
   display: none;
 }
-.tako-mobile [data-phone-voice-page] [data-settings-select] > [data-select-preview] { display: none; }
-.tako-mobile [data-phone-voice-page] [data-settings-select] > svg {
+.tako-mobile [data-phone-voice-page] [data-dropdown] > [data-select-preview] { display: none; }
+.tako-mobile [data-phone-voice-page] [data-dropdown] > svg {
   width: 18px;
   height: 18px;
   rotate: -90deg;

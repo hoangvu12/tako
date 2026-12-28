@@ -259,7 +259,7 @@ export function covered(el: Element, chat: Element): boolean {
   return Boolean(hit) && !chat.contains(hit);
 }
 
-const JUMP_COVER = '[role="menu"], [role="listbox"], [data-sidebar-popover-menu], [data-composer-menu], [data-call-popover], [data-glass-nav], [data-testid="message-actions"]';
+const JUMP_COVER = '[role="menu"], [role="listbox"], [data-glass-nav], [data-testid="message-actions"]';
 
 /** Covered by something outside the chat (a sheet, a dialog) or a floating menu/popover inside it. */
 export function jumpCovered(el: Element, chat: Element): boolean {

@@ -12,7 +12,7 @@ import { keyCheckView, type KeyCheckView } from "@/components/organisms/keys/key
 import { useServerKeyCheck } from "@/components/organisms/keys/key-save";
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { fieldRowCls, ItemRow, rowCls } from "@/components/molecules/ListRows";
-import { Select } from "@/components/atoms/Select";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { fieldLabelCls, RowIconButton } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { friendlyError } from "@/lib/plain-error";
@@ -23,25 +23,22 @@ export function modelIds(text: string): string[] {
 
 const INPUT = cn(KEY_FIELD, "font-sans");
 export const REPLY_WAIT_CHOICES = [5, 10, 20, 30, 60] as const;
-/** Google's Gemini API speaks the OpenAI protocol here; the key comes from Google AI Studio. */
 export const GEMINI_PRESET = { name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai" } as const;
 
 function ReplyWaitSelect({ server, disabled, onPick }: { server: InstanceInfo; disabled: boolean; onPick: (minutes: number | null) => void }) {
   return (
-    <Select
-      size="sm"
-      className="shrink-0"
-      value={server.replyWaitMinutes ?? ""}
-      onChange={(event) => onPick(event.target.value ? Number(event.target.value) : null)}
+    <Dropdown
+      value={String(server.replyWaitMinutes ?? "")}
+      onValueChange={(minutes) => onPick(minutes ? Number(minutes) : null)}
       disabled={disabled}
-      aria-label={t("apiInstances.replyWaitFor", { name: server.displayName })}
+      label={t("apiInstances.replyWaitFor", { name: server.displayName })}
       title={t("apiInstances.replyWaitHint")}
-    >
-      <option value="">{t("apiInstances.replyWaitDefault")}</option>
-      {[...new Set([...REPLY_WAIT_CHOICES, ...(server.replyWaitMinutes ? [server.replyWaitMinutes] : [])])].sort((a, b) => a - b).map((minutes) => (
-        <option key={minutes} value={minutes}>{t("apiInstances.replyWaitMinutes", { minutes: String(minutes) })}</option>
-      ))}
-    </Select>
+      options={[
+        { value: "", label: t("apiInstances.replyWaitDefault") },
+        ...[...new Set([...REPLY_WAIT_CHOICES, ...(server.replyWaitMinutes ? [server.replyWaitMinutes] : [])])].sort((a, b) => a - b)
+          .map((minutes) => ({ value: String(minutes), label: t("apiInstances.replyWaitMinutes", { minutes: String(minutes) }) })),
+      ]}
+    />
   );
 }
 

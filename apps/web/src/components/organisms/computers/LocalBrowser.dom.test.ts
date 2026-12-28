@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); delete document.documentElement.dataset.mobileApp; vi.useRealTimers(); });
 
-const q = <T extends HTMLElement = HTMLElement>(selector: string) => host.querySelector<T>(selector);
+const q = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector);
 const render = (props: Record<string, unknown> = {}, options: { onlyWhileOpen?: boolean; wide?: boolean } = {}) => act(async () => { root.render(createElement(LocalBrowserSection, { ...options, bot: { ...(BOT as object), ...props } as never })); });
 const taken = () => new Promise((resolve) => setTimeout(resolve));
 const message = (value: Record<string, unknown>) => act(async () => { f.surface!.onMessage(value); await taken(); });
@@ -258,7 +258,7 @@ describe("the compact browser in the Computer tab", () => {
     await click("[data-local-browser-action=close]");
     expect(q("[data-local-browser-confirm]")!.textContent).toBe("Close the browser? Nova’s tabs are saved.CancelClose");
     await click("[data-local-browser-action=close-cancel]");
-    expect(q("[data-local-browser-confirm]")).toBeNull();
+    await vi.waitFor(() => expect(q("[data-local-browser-confirm]")).toBeNull());
     expect(f.closes).toEqual([]);
 
     await click("[data-local-browser-action=close]");

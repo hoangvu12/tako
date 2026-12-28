@@ -15,7 +15,7 @@ export function WeeklyLimitLine({ onSeeUsage, error, clearError }: { onSeeUsage:
   useEffect(() => { if (refused) clearError?.(); }, [refused, clearError]);
   if (!limit) return null;
   return (
-    <div role="status" data-weekly-limit={limit.saver ? "saver" : "waiting"} className="mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[12px] bg-(--color-notice) px-3 py-2 text-[12px] leading-4 text-ink-secondary">
+    <div role="status" data-weekly-limit={limit.saver ? "saver" : "waiting"} className="mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[12px] bg-(--color-notice) px-3 py-2 text-small text-ink-secondary">
       <span className="whitespace-nowrap">{t("composer.limit.reached")}</span>
       <span aria-hidden="true">·</span>
       {limit.saver

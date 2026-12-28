@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openSettings } from "@/lib/open-settings";
 import { useStore, type Bot } from "@/state/store";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { anotherVoiceSpeaks, BotSpeed, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "./BotVoice";
 import { serviceName } from "./services";
 import { VoiceGrid } from "./VoiceGrid";
@@ -43,8 +43,8 @@ export function CallGear({ bot, link }: { bot: Bot; link: CallLink }) {
       <hr className="m-0 my-1 border-0 border-t border-edge" />
       <div className={LINE}>
         <span className="min-w-0 flex-1 text-ink-secondary">{t("voice.bot.language")}</span>
-        <SettingsSelect data-settings-select="call-language" aria-label={t("voice.bot.language")} value={voice.language} options={languageOptions()}
-          onChange={(event) => link.change({ language: event.target.value })} />
+        <Dropdown data-settings-select="call-language" label={t("voice.bot.language")} value={voice.language} options={languageOptions()}
+          onValueChange={(language) => link.change({ language })} />
       </div>
       <div className={LINE}>
         <span className="shrink-0 text-ink-secondary">{t("voice.settings.onTheLine")}</span>

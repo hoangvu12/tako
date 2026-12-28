@@ -43,7 +43,7 @@ it("keeps the first server's settings, with its reply wait, only for someone who
   expect(firstServer()).toBeNull();
   show({ openaiCompat: { url: "http://localhost:11434/v1" } });
   flushSync(() => firstServer()!.querySelector<HTMLButtonElement>("[data-key-add], [data-key-replace], [data-key-open]")!.click());
-  expect(document.querySelector('select[aria-label="How long to wait for Other (OpenAI-compatible) to reply"]')).not.toBeNull();
+  expect(document.querySelector('[role="combobox"][aria-label="How long to wait for Other (OpenAI-compatible) to reply"]')).not.toBeNull();
 });
 
 it("offers every kind of server in one place", async () => {

@@ -18,7 +18,7 @@ export function KeepAwakeGroup({ phones }: { phones: boolean }) {
   const save = (change: () => Promise<void>) => {
     setBusy(true);
     setFailed(false);
-    change().catch(() => setFailed(true)).finally(() => setBusy(false));
+    return change().catch(() => setFailed(true)).finally(() => setBusy(false));
   };
   const showsRoutines = routines && wake;
   const showsPhone = companion && phone;

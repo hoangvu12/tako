@@ -8,7 +8,7 @@ import { readMcpPaste, type McpPasteError } from "@/lib/mcp-paste";
 
 import { McpResultBudgetField, withResultBudget, type McpMessage } from "./McpResultBudgetField";
 import { McpSecretRows } from "./McpSecretRows";
-import { Select } from "@/components/atoms/Select";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { draftBody, draftFor, draftFromPaste, emptyDraft, isRemoteMcpListing, type McpDraft, type McpServerListing } from "./mcp-draft";
 
 export interface McpServerSubmission {
@@ -161,10 +161,8 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
                 </label>
                 <label className="block">
                   <span className={LABEL}>{t("mcp.field.type")}</span>
-                  <Select className="mt-1 w-full" value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.target.value === "sse" ? "sse" : "http" }))}>
-                    <option value="http">{t("mcp.type.http")}</option>
-                    <option value="sse">{t("mcp.type.sse")}</option>
-                  </Select>
+                  <Dropdown look="field" className="mt-1" label={t("mcp.field.type")} value={draft.type} onValueChange={(type) => setDraft((current) => ({ ...current, type }))}
+                    options={[{ value: "http", label: t("mcp.type.http") }, { value: "sse", label: t("mcp.type.sse") }]} />
                 </label>
                 <div className="sm:col-span-2">
                   <div className={cn(LABEL, "mb-1")}>{t("mcp.field.headerRows")}</div>
@@ -226,10 +224,8 @@ export function McpServerEditor({ server, fixKeys = false, taken, botChoices, bu
       {!keysOnly && choices.length > 0 && (
         <label data-mcp-bots className="mt-4 block sm:w-1/2 sm:pr-2">
           <span className={LABEL}>{t("mcp.field.bots")}</span>
-          <Select className="mt-1 w-full" value={onlyBot} onChange={(event) => setOnlyBot(event.target.value)}>
-            <option value="">{t("mcp.bots.every")}</option>
-            {choices.map((bot) => <option key={bot.id} value={bot.id}>{t("mcp.bots.only", { bot: bot.name })}</option>)}
-          </Select>
+          <Dropdown look="field" className="mt-1" label={t("mcp.field.bots")} value={onlyBot} onValueChange={setOnlyBot}
+            options={[{ value: "", label: t("mcp.bots.every") }, ...choices.map((bot) => ({ value: bot.id, label: t("mcp.bots.only", { bot: bot.name }) }))]} />
         </label>
       )}
       {error && <p role="alert" className="m-0 mt-3 px-2.5 text-[12px] leading-4 text-danger">{t(error.key, error.params)}</p>}

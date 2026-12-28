@@ -1,21 +1,21 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, Trash2, type GlyphIcon } from "@/icons";
+import { Trash2 } from "@/icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { rowCls, RowText, SwitchRow as ListSwitchRow } from "./ListRows";
-import { Toggle } from "@/components/atoms/Toggle";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { Switch, type SwitchProps } from "@/components/atoms/Switch";
 
 export {
   Card, CardLabel, CheckRow, ItemRow, LabelAction, NavRow, NoteRow, PanelEmpty, PanelSections, RowIcon, RowText, roundButtonCls, rowCls, sectionGapCls,
 } from "./ListRows";
 
-/** the panel's small row pill: 28px, an ink/6 wash, a hairline inset, ink/10 on hover */
 export const buttonCls =
   "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full bg-ink/6 px-2.5 text-[13px] leading-[18px] text-ink shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] enabled:hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50";
-/** a field with no fill and one quiet hairline that stays put on hover and focus */
 export const fieldCls =
   "h-7 min-w-0 flex-1 rounded-lg border-[0.5px] border-ink/12 bg-transparent px-2 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
 
@@ -28,8 +28,8 @@ const SWITCH_TONE: Partial<Record<TakoColor, { on: string; hover: string }>> = O
     }),
 );
 
-export function BotSwitch({ color, ...props }: Parameters<typeof Toggle>[0] & { color: TakoColor }) {
-  return <Toggle {...props} tone={SWITCH_TONE[color]} />;
+export function BotSwitch({ color, onClick, ...props }: Omit<SwitchProps, "tint" | "onCheckedChange" | "onClick"> & { color: TakoColor; onClick: () => void | Promise<unknown> }) {
+  return <Switch {...props} onCheckedChange={onClick} tint={SWITCH_TONE[color]} />;
 }
 
 export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitchRow>[0], "tone"> & { color: TakoColor }) {
@@ -53,7 +53,6 @@ export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel
   return <div {...rest} className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
 }
 
-/** Arrow keys move through a radiogroup's rows and pick the one they land on, as native radios do. */
 export function radioArrows(event: KeyboardEvent<HTMLElement>) {
   const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
   if (!step) return;
@@ -79,7 +78,6 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   onChange: (value: V) => void;
   label: string;
   attr: string;
-  /** Grok's tab pills instead of a filled track: 26px, the chosen one on a 6% ink wash. */
   compact?: boolean;
 }) {
   if (compact) {
@@ -128,44 +126,8 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   );
 }
 
-export function RowIconButton({ icon: Icon, label, onClick, disabled, ...rest }: {
-  icon: GlyphIcon;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  "data-panel-action"?: string;
-}) {
-  return (
-    <button
-      type="button"
-      {...rest}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/[0.56] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      <Icon size={14} aria-hidden="true" />
-    </button>
-  );
-}
-
-export function TrashButton(props: Omit<Parameters<typeof RowIconButton>[0], "icon">) {
-  return <RowIconButton icon={Trash2} {...props} />;
-}
-
-/** One small closed disclosure under a tab's everyday rows, for what a person rarely needs. Native details: Enter and
- * Space open it, and it stays put (no motion). */
-export function Disclosure({ label, children, ...rest }: { label: string; children: ReactNode; "data-panel-advanced"?: string }) {
-  return (
-    <details {...rest} className="group mt-3">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md px-1 py-0.5 text-[12px] leading-4 text-ink/[0.56] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-        <ChevronRight size={12} aria-hidden="true" className="group-open:rotate-90" />
-        {label}
-      </summary>
-      <div className="mt-2 flex flex-col gap-3">{children}</div>
-    </details>
-  );
+export function TrashButton({ label, ...rest }: { label: string; onClick: () => void; disabled?: boolean; "data-panel-action"?: string }) {
+  return <IconButton {...rest} label={label} size="tight"><Trash2 size={14} /></IconButton>;
 }
 
 export function MemoryReadError({ readAgain }: { readAgain: () => Promise<void> }) {
@@ -173,9 +135,7 @@ export function MemoryReadError({ readAgain }: { readAgain: () => Promise<void> 
   return (
     <div role="alert" className={rowCls}>
       <div className="min-w-0 flex-1 text-[13px] leading-[18px] tracking-[0.015em] text-warning">{t("botPanel.memories.readFailed")}</div>
-      <button type="button" className={buttonCls} disabled={trying} onClick={() => { setTrying(true); void readAgain().finally(() => setTrying(false)); }}>
-        {t("common.tryAgain")}
-      </button>
+      <Button size="row" busy={trying} onClick={() => { setTrying(true); void readAgain().finally(() => setTrying(false)); }}>{t("common.tryAgain")}</Button>
     </div>
   );
 }

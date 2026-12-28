@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy, Cpu, Download, Gauge, Monitor, MoreHorizontal, Search, UserRound } from "@/icons";
 import { currentTaskBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
@@ -13,13 +13,13 @@ import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { answeringModelName } from "@/lib/simple-model-menu";
 import { answeringModel } from "@/lib/thread-backup";
-import { ELEVATED_CONTROL, ELEVATED_HOVER, ELEVATED_OPEN } from "@/components/atoms/elevated";
+import { ELEVATED_CONTROL, ELEVATED_HOVER } from "@/components/atoms/elevated";
 import { ShortcutHint } from "@/components/atoms/ShortcutHint";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, menuGroups, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import { UsageBars } from "@/components/organisms/usage/EngineUsage";
 
-export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: SidebarMenuItem[]; on: boolean } {
+export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: MenuRow[]; on: boolean } {
   const bot = useMemo(() => currentTaskBot(profile), [profile]);
   const messages = useMemo(() => visibleMessages(bot), [bot]);
   const { state, dispatch } = useStore();
@@ -35,98 +35,58 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name });
   const selection = profile.modelSelection;
   const modelName = phoneHeader && selection ? answeringModelName(state.instances, answeringModel(profile, bot.threadId, selection)) : "";
-  const phoneItems: SidebarMenuItem[] = phoneHeader ? [
-    {
-      key: "profile",
-      label: t("chat.openProfile"),
-      icon: <UserRound size={16} />,
-      onSelect: () => dispatch({ type: "toggleSettings", open: true }),
-    },
-  ] : [];
-  const phoneScreen: SidebarMenuItem[] = phoneHeader ? [
-    {
-      key: "model",
-      label: t("chat.model"),
-      icon: <Cpu size={16} />,
-      value: modelName,
-      trailing: <UsageBars engine={selection?.instanceId} hover={false} />,
-      onSelect: () => openBotSettings(dispatch, "model"),
-    },
-    {
-      key: "computer",
-      label: t("chat.computer"),
-      icon: <Monitor size={16} />,
-      active: state.settingsOpen && state.botSettingsSection === "computer",
-      onSelect: () => dispatch({ type: "toggleComputer", open: true }),
-    },
-  ] : [];
-  const items: SidebarMenuItem[] = [
-    ...phoneItems,
-    {
-      key: "find",
-      label: t("chat.find"),
-      icon: <Search size={16} />,
-      active: findOpen,
-      trailing: <ShortcutHint id="find-conversation" />,
-      onSelect: () => requestChatFind(bot.threadId),
-    },
-    ...phoneScreen,
-    {
-      key: "copy",
-      heading: t("chat.export.heading"),
-      separatorBefore: true,
-      label: t("chat.export.copy"),
-      icon: <Copy size={16} />,
-      disabled: !hasMessages,
-      keepOpen: true,
-      trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
-      onSelect: () => { void copyText(transcript()).then((result) => setCopyStatus(result === "copied" ? "copied" : "failed")); },
-    },
-    {
-      key: "download",
-      label: t("chat.export.download"),
-      icon: <Download size={16} />,
-      disabled: !hasMessages,
-      onSelect: () => downloadMarkdownTranscript(transcriptFilename(bot.name), transcript()),
-    },
-    ...(usage ? [{
-      key: "usage",
-      label: t("chat.usage.menu"),
-      icon: <Gauge size={16} />,
-      separatorBefore: true,
-      trailing: <span title={usage.detail} data-testid="usage-chip" className="tabular-nums text-[12px] text-ink-secondary">{usage.short}</span>,
+  const items = menuGroups([
+    [
+      phoneHeader ? { key: "profile", label: t("chat.openProfile"), icon: <UserRound size={16} />, onSelect: () => dispatch({ type: "toggleSettings", open: true }) } : null,
+      { key: "find", label: t("chat.find"), icon: <Search size={16} />, current: findOpen, end: <ShortcutHint id="find-conversation" />, onSelect: () => requestChatFind(bot.threadId) },
+      phoneHeader ? {
+        key: "model", label: t("chat.model"), icon: <Cpu size={16} />,
+        end: <span className="flex items-center gap-1.5">{modelName}<UsageBars engine={selection?.instanceId} hover={false} /></span>,
+        onSelect: () => openBotSettings(dispatch, "model"),
+      } : null,
+      phoneHeader ? {
+        key: "computer", label: t("chat.computer"), icon: <Monitor size={16} />, current: state.settingsOpen && state.botSettingsSection === "computer",
+        onSelect: () => dispatch({ type: "toggleComputer", open: true }),
+      } : null,
+    ],
+    [
+      {
+        key: "copy", heading: t("chat.export.heading"), label: t("chat.export.copy"), icon: <Copy size={16} />, disabled: !hasMessages, keepsOpen: true,
+        end: copyStatus && <span role="status">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
+        onSelect: () => { void copyText(transcript()).then((result) => setCopyStatus(result === "copied" ? "copied" : "failed")); },
+      },
+      { key: "download", label: t("chat.export.download"), icon: <Download size={16} />, disabled: !hasMessages, onSelect: () => downloadMarkdownTranscript(transcriptFilename(bot.name), transcript()) },
+    ],
+    [usage && {
+      key: "usage", label: t("chat.usage.menu"), icon: <Gauge size={16} />,
+      end: <span title={usage.detail} data-testid="usage-chip">{usage.short}</span>,
       onSelect: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }),
-    } satisfies SidebarMenuItem] : []),
-  ];
+    }],
+  ]);
   return { items, on: findOpen };
 }
 
 function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolean }) {
   const { items, on } = useChatMoreItems(bot, phoneHeader);
   return (
-    <SidebarPopoverMenu
-      items={items}
-      ariaLabel={t("chat.more")}
-      triggerClassName="rounded-full"
-      triggerTitle={t("chat.more")}
-      renderTrigger={({ open }) => (
-        <span
-          data-testid="chat-more"
-          className={cn(
-            "flex size-8 items-center justify-center rounded-full",
-            ELEVATED_CONTROL, ELEVATED_HOVER, open && ELEVATED_OPEN,
-            "max-md:size-10 max-md:border max-md:border-transparent max-md:bg-card",
-            open || on ? "text-accent" : "text-ink",
-          )}
-        >
-          <MoreHorizontal size={16} />
-        </span>
-      )}
-    />
+    <Menu label={t("chat.more")} rows={items}>
+      <MenuTrigger
+        aria-label={t("chat.more")}
+        title={t("chat.more")}
+        data-testid="chat-more"
+        className={cn(
+          "flex size-8 items-center justify-center rounded-full aria-expanded:text-accent",
+          ELEVATED_CONTROL, ELEVATED_HOVER,
+          "max-md:size-10 max-md:border max-md:border-transparent max-md:bg-card",
+          on ? "text-accent" : "text-ink",
+        )}
+      >
+        <MoreHorizontal size={16} />
+      </MenuTrigger>
+    </Menu>
   );
 }
 
-export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }): JSX.Element {
-  // Keyed by thread so a "Copied" note never follows the panel into another conversation.
+export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }) {
   return <RoundChatMoreMenu key={bot.threadId} bot={bot} phoneHeader={phoneHeader} />;
 }

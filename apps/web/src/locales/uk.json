@@ -763,7 +763,6 @@
   "composer.mention.aria": "Тегнути бота",
   "composer.mention.agent": "Агент",
   "composer.goal.soloAria": "Працювати до кінця",
-  "composer.goal.soloTitle": "Працювати до кінця — бот працює, доки ціль не буде досягнута",
   "composer.goal.chip": "Ціль",
   "goalRun.coordinating": "{name} координує",
   "goalRun.aria": "Ціль: {status}",

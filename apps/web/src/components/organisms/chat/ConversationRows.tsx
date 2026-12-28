@@ -1,17 +1,15 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useState } from "react";
 import { Archive, Pencil, Star, Trash2 } from "@/icons";
 
 import { cn } from "@/lib/cn";
 import { conversationLabel, type BotConversation } from "@/lib/bot-conversations";
 import { t } from "@/lib/i18n";
 import { nextRename } from "@/lib/rename";
-import { useLongPress } from "@/mobile/ContextMenu";
+import { haptic } from "@/mobile/haptics";
 import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
-import { MENU_ITEM, MENU_SHEET } from "@/components/molecules/menu-recipe";
-import { useHeldMenuMotion } from "@/components/molecules/MenuMotion";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
-import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow"; import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
+import { createMenuController, MenuContextTrigger, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
+import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 
 interface ConversationRowsProps {
   botId: string;
@@ -25,8 +23,6 @@ interface ConversationRowsProps {
   childMenu?: SwitcherMenu;
 }
 
-const ROW_MENU_WIDTH = 220;
-
 export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConversation, "main" | "title">): Promise<boolean> {
   return ask({
     title: t("chat.conversations.deleteConfirm"),
@@ -38,95 +34,85 @@ export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConver
 
 export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain, onDelete, onRename, onArchive, childMenu }: ConversationRowsProps) {
   const now = useRelativeNow();
+  const [controller] = useState(() => createMenuController<string>());
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const conversationOf = (threadId: string) => conversations.find((conversation) => conversation.threadId === threadId);
+  const hasActions = ({ main }: BotConversation) => Boolean(onDelete || (!main && (onRename || onArchive)));
+  const actionsOf = (conversation: BotConversation) => menuGroups([[
+    onRename && !conversation.main ? { key: "rename", label: t("chat.conversations.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(conversation.threadId) } : null,
+    onArchive && !conversation.main ? { key: "archive", label: t("chat.conversations.archive"), icon: <Archive size={16} />, disabled: conversation.busy, onSelect: () => onArchive(conversation.threadId) } : null,
+    onDelete ? { key: "delete", label: t("chat.conversations.delete"), icon: <Trash2 size={16} />, danger: true, disabled: conversation.busy, onSelect: () => onDelete(conversation) } : null,
+  ]]);
   return (
-    <>
-      {conversations.map((conversation) => (
-        <Fragment key={conversation.threadId}><ConversationRow conversation={conversation} menu={kind === "menu"} now={now} onOpen={onOpen} onSetMain={onSetMain} onDelete={onDelete} onRename={onRename} onArchive={onArchive} />{(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}</Fragment>
+    <SharedMenu
+      controller={controller}
+      label={(threadId) => t("task.actions", { title: conversationLabel(conversationOf(threadId) ?? { main: false, title: "" }) })}
+      onShownFor={(threadId) => { if (threadId) haptic("hold"); }}
+      triggerArea={conversations.map((conversation) => (
+        <Fragment key={conversation.threadId}>
+          <ConversationRow conversation={conversation} menu={kind === "menu"} now={now} hasActions={hasActions(conversation)} isRenaming={renaming === conversation.threadId} onOpen={onOpen} onSetMain={onSetMain}
+            onRenamed={(title) => {
+              setRenaming(null);
+              if (title) onRename?.(conversation.threadId, title);
+            }} />
+          {(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}
+        </Fragment>
       ))}
-    </>
+    >
+      {(threadId) => {
+        const conversation = conversationOf(threadId);
+        return conversation && <MenuRows rows={actionsOf(conversation)} />;
+      }}
+    </SharedMenu>
   );
 }
 
-function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete, onRename, onArchive }: {
+function RenameField({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const [draft, setDraft] = useState(title);
+  const commit = () => onDone(nextRename(title, draft));
+  return (
+    <input
+      autoFocus
+      value={draft}
+      maxLength={80}
+      aria-label={t("chat.conversations.rename")}
+      data-conversation-rename=""
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") { event.preventDefault(); commit(); }
+        if (event.key === "Escape") { event.preventDefault(); onDone(null); }
+      }}
+      className="min-h-[34px] min-w-0 flex-1 rounded-[10px] bg-transparent py-1 pl-2 pr-1 text-[13px] leading-[18px] text-ink outline-none ring-2 ring-focus touch:min-h-11"
+    />
+  );
+}
+
+function ConversationRow({ conversation, menu, now, hasActions, isRenaming, onOpen, onSetMain, onRenamed }: {
   conversation: BotConversation;
   menu: boolean;
   now: number;
+  hasActions: boolean;
+  isRenaming: boolean;
   onOpen(threadId: string): void;
   onSetMain?: (threadId: string) => void;
-  onDelete?: (conversation: BotConversation) => void;
-  onRename?: (threadId: string, title: string) => void;
-  onArchive?: (threadId: string) => void;
+  onRenamed: (title: string | null) => void;
 }) {
-  const rowRef = useRef<HTMLDivElement>(null);
-  const openRef = useRef<HTMLButtonElement>(null);
-  const rowMenuRef = useRef<HTMLDivElement>(null);
-  const [rowMenu, setRowMenu] = useState<{ left: number; top: number } | null>(null);
-  const [draft, setDraft] = useState<string | null>(null);
-  const rename = !conversation.main ? onRename : undefined;
-  const archive = !conversation.main ? onArchive : undefined;
-  const hasMenu = Boolean(onDelete || rename || archive);
-  const rowMenuMotion = useHeldMenuMotion(rowMenu);
-  useCloseWhenOff(rowMenu !== null, () => setRowMenu(null));
   const label = conversationLabel(conversation);
   const stamped = stampClock(conversation.at, now);
   const ago = conversation.at > 0 ? threadUpdatedLabel(conversation.at, stamped ?? now) : "";
 
-  const openRowMenu = () => {
-    const rect = rowRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setRowMenu({ left: Math.max(8, Math.min(rect.right - ROW_MENU_WIDTH, window.innerWidth - ROW_MENU_WIDTH - 8)), top: rect.bottom + 4 });
-  };
-  useLongPress(openRef, openRowMenu, hasMenu);
-  const commitRename = () => {
-    if (draft === null) return;
-    const title = nextRename(conversation.title, draft);
-    setDraft(null);
-    if (title && rename) rename(conversation.threadId, title);
-  };
-
-  useEffect(() => {
-    if (!rowMenu) return;
-    rowMenuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rowMenuRef.current?.contains(event.target)) setRowMenu(null);
-    };
-    window.addEventListener("pointerdown", outside);
-    return () => window.removeEventListener("pointerdown", outside);
-  }, [rowMenu]);
-  useEffect(() => {
-    const el = rowMenuRef.current;
-    if (!rowMenu || !el) return;
-    const fits = window.innerHeight - el.offsetHeight - 8;
-    const above = (rowRef.current?.getBoundingClientRect().top ?? 0) - el.offsetHeight - 4;
-    if (rowMenu.top > fits) setRowMenu((current) => (current ? { ...current, top: Math.max(8, above) } : current));
-  }, [rowMenu]);
-
   return (
-    <div
-      ref={rowRef}
+    <MenuContextTrigger
+      payload={conversation.threadId}
+      disabled={!hasActions || isRenaming}
       role={menu ? "none" : "listitem"}
       data-conversation={conversation.threadId}
       data-conversation-main={conversation.main ? "" : undefined}
-      className={cn("group/conversation relative flex min-h-[34px] items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06]", (conversation.current || rowMenu) && "bg-ink/[0.05]")}
+      className={cn("group/conversation relative flex min-h-[34px] items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] data-open:bg-ink/[0.05]", conversation.current && "bg-ink/[0.05]")}
     >
-      {draft !== null ? (
-        <input
-          autoFocus
-          value={draft}
-          maxLength={80}
-          aria-label={t("chat.conversations.rename")}
-          data-conversation-rename=""
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commitRename}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === "Enter") { event.preventDefault(); commitRename(); }
-            if (event.key === "Escape") { event.preventDefault(); setDraft(null); }
-          }}
-          className="min-h-[34px] min-w-0 flex-1 rounded-[10px] bg-transparent py-1 pl-2 pr-1 text-[13px] leading-[18px] text-ink outline-none ring-2 ring-focus touch:min-h-11"
-        />
-      ) : <button
-        ref={openRef}
+      {isRenaming ? <RenameField title={conversation.title} onDone={onRenamed} /> : <button
         type="button"
         role={menu ? "menuitem" : undefined}
         aria-current={conversation.current ? "true" : undefined}
@@ -153,72 +139,11 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
           aria-label={t("sidebar.bot.simple.setMainThread")}
           title={t("sidebar.bot.simple.setMainThread")}
           onClick={() => onSetMain(conversation.threadId)}
-          className={/* taste-ok: the star's existing hover fade, kept as shipped */ "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100"}
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary opacity-0 transition-opacity duration-100 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus group-hover/conversation:opacity-100 touch:size-11 touch:opacity-100"
         >
           <Star size={13} aria-hidden="true" />
         </button>
       ) : <span className="size-7 shrink-0" aria-hidden="true" />}
-      {hasMenu && rowMenuMotion.shown && rowMenuMotion.value && createPortal(
-        <div
-          ref={rowMenuRef}
-          role="menu"
-          data-conversation-row-menu=""
-          aria-label={t("task.actions", { title: label })}
-          style={{ ...rowMenuMotion.value, width: ROW_MENU_WIDTH }}
-          className={cn("fixed z-50", MENU_SHEET, rowMenuMotion.className)}
-          {...rowMenuMotion.exitProps}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            setRowMenu(null);
-            openRef.current?.focus();
-          }}
-        >
-          {rename && <button
-            type="button"
-            role="menuitem"
-            data-conversation-rename-item=""
-            onClick={() => {
-              setRowMenu(null);
-              setDraft(conversation.title);
-            }}
-            className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover")}
-          >
-            <Pencil size={16} aria-hidden="true" />
-            {t("chat.conversations.rename")}
-          </button>}
-          {archive && <button
-            type="button"
-            role="menuitem"
-            data-conversation-archive=""
-            disabled={conversation.busy}
-            onClick={() => {
-              setRowMenu(null);
-              archive(conversation.threadId);
-            }}
-            className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover disabled:opacity-40")}
-          >
-            <Archive size={16} aria-hidden="true" />
-            {t("chat.conversations.archive")}
-          </button>}
-          {onDelete && <button
-            type="button"
-            role="menuitem"
-            data-conversation-delete=""
-            disabled={conversation.busy}
-            onClick={() => {
-              setRowMenu(null);
-              onDelete(conversation);
-            }}
-            className={cn(MENU_ITEM, "text-danger hover:bg-menu-hover disabled:opacity-40")}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-            {t("chat.conversations.delete")}
-          </button>}
-        </div>,
-        document.body,
-      )}
-    </div>
+    </MenuContextTrigger>
   );
 }

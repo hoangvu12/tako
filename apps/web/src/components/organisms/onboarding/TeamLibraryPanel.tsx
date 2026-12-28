@@ -125,7 +125,7 @@ export function TeamLibraryPanel({
       const dialog = dialogRef.current;
       const items = Array.from(
         dialog?.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          'button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       );
       if (!dialog || items.length === 0) return;

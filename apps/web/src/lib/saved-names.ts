@@ -112,8 +112,6 @@ export const SAVED_NAMES = {
   "tako-dev-tools": { own: "set in the browser's console by a developer" },
   "tako.kbtrace": { own: "set in the browser's console by a developer" },
 
-  "tako.pinnedCircles": { own: "an older sidebar's switch, only read since no page offers it" },
-  "tako.universalPins": { own: "an older sidebar's switch, only read since no page offers it" },
   "tako-installed": { own: "an older app's mark, read to tell a new install" },
   "tako-show-threads": { own: "an older app's switch, read to tell a new install" },
   "tako.sidebarToolsLayout": { own: "an older app's switch, only carried in backups" },

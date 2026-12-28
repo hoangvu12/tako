@@ -26,10 +26,6 @@ vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOri
   ...await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
-vi.mock("@/components/molecules/SidebarPopoverMenu", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/molecules/SidebarPopoverMenu")>(),
-  SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
-}));
 vi.mock("@/components/organisms/model-picker/ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof ModelPicker>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");

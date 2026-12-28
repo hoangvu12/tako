@@ -321,7 +321,7 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] [data-tour="comp
   opacity: .12;
   transition: background-size 400ms cubic-bezier(.05, .7, .1, 1), opacity 0ms;
 }
-html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] :active > [data-composer-plus] { scale: 1; }
+html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] [data-composer-plus]:active { scale: 1; }
 html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] [data-tour="composer"] :is([data-composer-reply], [data-composer-selection-quote]) button:not([role="menuitem"]) { position: relative; }
 html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] [data-tour="composer"] :is([data-composer-reply], [data-composer-selection-quote]) button:not([role="menuitem"])::before { content: ""; position: absolute; inset: -10px; }
 /* every other control's touch ripple (press.ts installRipple): a disc from the finger, painted over the control's own
@@ -543,12 +543,12 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
   transition: scale .2s var(--m-ease-release);
 }
 .tako-mobile [data-mobile-chat] [data-composer-plus] svg { width: 22px; height: 22px; }
-.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], :has(> [data-composer-plus])) {
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], [data-composer-plus]) {
   position: relative;
   width: 32px; height: 32px; min-width: 32px; min-height: 32px;
 }
 /* each control draws at 32 and answers the 44 round it */
-.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], :has(> [data-composer-plus]))::before {
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], [data-composer-plus])::before {
   content: "";
   position: absolute;
   inset: -6px;
@@ -558,7 +558,7 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
   .tako-mobile [data-mobile-chat] [data-composer-stop="slot"] .composer-stop-glyph { animation-name: composer-glyph-fade; }
   .tako-mobile [data-mobile-chat] [data-tour="composer"] { transition: none; }
 }
-.tako-mobile [data-mobile-chat] :active > [data-composer-plus] { scale: .9; transition-duration: .14s; }
+.tako-mobile [data-mobile-chat] [data-composer-plus]:active { scale: .9; transition-duration: .14s; }
 .tako-mobile [data-mobile-chat] [data-composer-actions] { gap: 8px; }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-voice-mic="busy"], [data-call-button="composer"]:not([data-call-active])) {
   background-color: transparent;
@@ -635,13 +635,7 @@ html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="com
   height: var(--glass-composer-h, auto) !important;
 }
 html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="composer"] textarea { visibility: visible; opacity: 0; caret-color: transparent; }
-html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="composer"] :is([role="menu"], [role="listbox"], [data-sidebar-popover-menu], [data-composer-menu], [data-call-popover]) { visibility: visible; }
-/* the + menu is its own surface over the chat: a tone off the chat's ground (deeper in a light skin, lifted in a dark
-   one) rather than the chat's own colour under a shadow */
-.tako-mobile [data-mobile-chat] [data-composer-menu] {
-  background-color: color-mix(in srgb, var(--color-ink) 8%, var(--color-app));
-  box-shadow: 0 6px 20px -8px rgb(0 0 0 / .18);
-}
+html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="composer"] [role="listbox"] { visibility: visible; }
 
 /* message text at the phone's body size, 17 on a 24 line, regular weight; the bot's bubble is a little roomier at the
    sides than the person's, and every bubble keeps one 20px radius, no tail */
@@ -665,12 +659,11 @@ html[data-native-glass-composer] .tako-mobile [data-mobile-chat] [data-tour="com
 .tako-mobile [data-mobile-chat] [data-chat-bubble] .chat-md code.ui-code-chip { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .tako-mobile [data-mobile-chat] [data-media-reactions] > [role="group"] { inset-inline-end: 0; }
 
-/* the shared desktop switch (a bot's own colour, 32 by 20) takes the phone's one switch: 51 by 31, ink when on */
 .tako-mobile [data-ui-toggle] { width: 51px; height: 31px; }
 .tako-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-ink); }
 .tako-mobile [data-ui-toggle][aria-checked="false"] { background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
 .tako-mobile [data-ui-toggle] > span { width: 27px; height: 27px; background-color: var(--color-app); }
-.tako-mobile [data-ui-toggle][aria-checked="true"] > span { translate: 20px 0; }
+.tako-mobile [data-ui-toggle][aria-checked="true"] > span { translate: calc(20px * var(--tako-inline-sign)) 0; }
 
 /* each message's time, beside it in the gutter the transcript uncovers when it is dragged to the left */
 .tako-mobile [data-mobile-chat] [data-message-row][data-time]::after {

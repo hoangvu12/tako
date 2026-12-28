@@ -5,16 +5,17 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { Loader2 } from "@/icons";
+import { Button } from "@/components/atoms/Button";
+import { Spinner } from "@/components/atoms/Spinner";
+import { TextField } from "@/components/atoms/TextField";
 import { ModalLayer } from "@/components/molecules/ModalLayer";
 import { useDialogKeys } from "@/components/molecules/GrokDialog";
-import { SIMPLE_BUTTONS, SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
+import { SIMPLE_CARD } from "@/components/molecules/SettingsPrimitives";
 import { compactBackdropStyle, compactSheetStyle } from "@/components/molecules/compact-settings-sheet";
 import "@/styles/settings.css";
 
 const HINT = "m-0 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
-/** the words the person types; main checks them again (apps/desktop/start-fresh.mjs CONFIRM_PHRASE) */
 export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
 
@@ -49,7 +50,7 @@ function stepHint(step: StartFreshStep) {
 
 function StepMark({ status }: { status: StartFreshStep["status"] }) {
   const label = t(`startFresh.status.${status}`);
-  if (status === "running") return <Loader2 size={16} aria-label={label} className="shrink-0 animate-spin text-ink/68" />;
+  if (status === "running") return <span className="flex shrink-0 text-ink/68"><Spinner size="icon" label={label} /></span>;
   if (status === "done") return <span role="img" aria-label={label} className="flex shrink-0 text-ink/68"><Icon name="check" size={16} /></span>;
   if (status === "failed") return <span role="img" aria-label={label} className="flex shrink-0 text-danger"><Icon name="exclamation-circle" size={16} /></span>;
   return <span role="img" aria-label={label} className="m-[4px] size-2 shrink-0 rounded-full bg-ink/20" />;
@@ -91,12 +92,12 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
     return () => { live = false; stop(); };
   }, [bridge]);
 
-  const act = async (work: () => Promise<StartFreshView>) => {
+  const act = (work: Promise<StartFreshView>) => {
     setAsking(true);
     setError("");
-    try { setView(await work()); }
-    catch (cause) { setError(t("startFresh.failed", { error: friendlyError(cause) })); }
-    finally { setAsking(false); }
+    void work
+      .then(setView, (cause: unknown) => setError(t("startFresh.failed", { error: friendlyError(cause) })))
+      .finally(() => setAsking(false));
   };
   const ready = startFreshTyped(typed);
 
@@ -121,7 +122,7 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
               <h2 id="start-fresh-title" className="settings-pane-title">{title}</h2>
             </header>
             <div className="settings-scroll">
-              <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ gap: 16, paddingBottom: 12 }}>
+              <div className="settings-pane" style={{ gap: 16, paddingBottom: 12 }}>
                 {phase === "idle" ? (
                   <>
                     <p id="start-fresh-warning" className="m-0 flex items-start gap-2 px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-danger">
@@ -139,12 +140,9 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
                     </div>
                     <label className="flex flex-col gap-1.5">
                       <span className="px-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}</span>
-                      <span className={SIMPLE_CARD}>
-                        <input data-autofocus data-start-fresh-input value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false}
-                          placeholder={START_FRESH_PHRASE} aria-label={t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}
-                          onKeyDown={(event) => { if (event.key === "Enter" && ready && !asking) void act(() => bridge.run(typed)); }}
-                          className="h-[34px] w-full rounded-lg border border-transparent bg-transparent px-2 text-[13px] leading-[18px] tracking-[0.015em] text-ink outline-none placeholder:text-ink-secondary" />
-                      </span>
+                      <TextField data-autofocus data-start-fresh-input value={typed} onValueChange={setTyped} autoComplete="off" spellCheck={false}
+                        placeholder={START_FRESH_PHRASE} aria-label={t("startFresh.typeLabel", { phrase: START_FRESH_PHRASE })}
+                        onEnter={() => { if (ready && !asking) act(bridge.run(typed)); }} />
                     </label>
                   </>
                 ) : (
@@ -157,27 +155,21 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
                 {error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
               </div>
             </div>
-            {phase !== "running" && <div className={cn("flex shrink-0 items-center justify-end gap-2 px-6 pb-5 pt-1", SIMPLE_BUTTONS)}>
+            {phase !== "running" && <div className="flex shrink-0 items-center justify-end gap-2 px-6 pb-5 pt-1">
               {phase === "idle" && (
                 <>
-                  <button type="button" onClick={onClose} disabled={asking} className="ui-button">{t("startFresh.cancel")}</button>
-                  <button type="button" data-start-fresh-confirm disabled={!ready || asking} onClick={() => void act(() => bridge.run(typed))} className="ui-button ui-button-danger">
-                    {asking && <Loader2 size={14} className="animate-spin" />}{t("startFresh.confirm")}
-                  </button>
+                  <Button disabled={asking} onClick={onClose}>{t("startFresh.cancel")}</Button>
+                  <Button look="danger" data-start-fresh-confirm disabled={!ready} busy={asking} onClick={() => act(bridge.run(typed))}>{t("startFresh.confirm")}</Button>
                 </>
               )}
               {phase === "partial" && (
                 <>
-                  <button type="button" data-start-fresh-finish disabled={asking} onClick={() => void act(() => bridge.finish())} className="ui-button">{t("startFresh.finishAnyway")}</button>
-                  <button type="button" data-start-fresh-retry disabled={asking} onClick={() => void act(() => bridge.retry())} className="ui-button ui-button-primary">
-                    {asking && <Loader2 size={14} className="animate-spin" />}{t("startFresh.retry")}
-                  </button>
+                  <Button data-start-fresh-finish disabled={asking} onClick={() => act(bridge.finish())}>{t("startFresh.finishAnyway")}</Button>
+                  <Button look="primary" data-start-fresh-retry busy={asking} onClick={() => act(bridge.retry())}>{t("startFresh.retry")}</Button>
                 </>
               )}
               {(phase === "done" || phase === "restarting") && (
-                <button type="button" data-start-fresh-restart data-autofocus disabled={asking || phase === "restarting"} onClick={() => void act(() => bridge.finish())} className="ui-button ui-button-primary">
-                  {phase === "restarting" && <Loader2 size={14} className="animate-spin" />}{phase === "restarting" ? t("startFresh.restarting") : t("startFresh.restart")}
-                </button>
+                <Button look="primary" data-start-fresh-restart data-autofocus busy={asking || phase === "restarting"} busyLabel={t("startFresh.restarting")} onClick={() => act(bridge.finish())}>{t("startFresh.restart")}</Button>
               )}
             </div>}
           </section>

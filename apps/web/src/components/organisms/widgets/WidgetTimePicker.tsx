@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Popover } from "@/components/molecules/Popover";
+import { popupRow } from "@/components/molecules/popup-look";
 import { Check, ChevronDown, Clock, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,10 +8,6 @@ import { widgetNumber, widgetString, type WidgetNode } from "../../../../../../p
 import { useWidgetField, WIDGET_BARE, WIDGET_FIELD, WIDGET_FIELD_ACTION } from "./WidgetControls";
 
 const DAY = 24 * 60;
-const ROW = 32;
-const LIST_PAD = 10;
-const LIST_MAX = ROW * 8 + LIST_PAD;
-const EDGE = 8;
 
 function minutesOf(time: string | undefined): number | undefined {
   const match = time ? /^(\d{1,2}):(\d{2})$/.exec(time) : null;
@@ -65,96 +61,64 @@ function seek(slots: string[], typed: string): number {
   });
 }
 
-interface Place {
-  left: number;
-  width: number;
-  maxHeight: number;
-  top?: number;
-  bottom?: number;
+const keepFocusOnTrigger = (event: MouseEvent) => event.preventDefault();
+const keepSpaceFromPressingAgain = (event: KeyboardEvent) => { if (event.key === " ") event.preventDefault(); };
+
+function TimeRows({ node, value, active, listId, onActive, onTake }: { node: WidgetNode; value: string; active: number; listId: string; onActive: (index: number) => void; onTake: (slot: string) => void }) {
+  const slots = widgetTimeSlots(node, value);
+  const chosen = value ? slots.indexOf(value) : -1;
+  const opened = useRef(false);
+  useEffect(() => {
+    document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: opened.current ? "nearest" : "center" });
+    opened.current = true;
+  }, [active, listId]);
+  return slots.map((slot, index) => (
+    <div
+      key={slot}
+      id={`${listId}-${index}`}
+      role="option"
+      aria-selected={index === chosen}
+      data-index={index}
+      data-value={slot}
+      data-highlighted={index === active ? "" : undefined}
+      onMouseMove={() => index !== active && onActive(index)}
+      onClick={() => onTake(slot)}
+      className={cn(popupRow(true), "tabular-nums")}
+    >
+      <span className="min-w-0 flex-1 truncate">{widgetTimeLabel(slot)}</span>
+      {index === chosen && <Check aria-hidden="true" size={12} className="shrink-0" />}
+    </div>
+  ));
 }
 
 export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boolean }) {
   const field = useWidgetField(node);
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [place, setPlace] = useState<Place>();
   const typed = useRef({ text: "", at: 0 });
   const value = widgetTime(field.text);
-  const slots = useMemo(() => widgetTimeSlots(node, value), [node, value]);
-  const chosen = value ? slots.indexOf(value) : -1;
-  const showing = open && !field.disabled && slots.length > 0;
-
-  useEffect(() => {
-    if (field.disabled) setOpen(false);
-  }, [field.disabled]);
-  useCloseWhenOff(open, () => setOpen(false));
+  const showing = open && !field.disabled;
 
   const show = (at?: number) => {
+    const slots = widgetTimeSlots(node, value);
     if (field.disabled || !slots.length) return;
+    const chosen = value ? slots.indexOf(value) : -1;
     setActive(at ?? (chosen >= 0 ? chosen : nearNow(slots)));
     setOpen(true);
   };
-  const take = (index: number) => {
-    const slot = slots[index];
+  const take = (slot: string | undefined) => {
     if (slot) field.set(slot);
     setOpen(false);
   };
-
-  useLayoutEffect(() => {
-    if (!showing) return;
-    const measure = (event?: Event) => {
-      if (event?.target instanceof Node && list.current?.contains(event.target)) return;
-      const box = trigger.current?.getBoundingClientRect();
-      if (!box) return;
-      const width = Math.min(Math.max(box.width, 168), window.innerWidth - EDGE * 2);
-      const want = Math.min(LIST_MAX, slots.length * ROW + LIST_PAD);
-      const below = window.innerHeight - box.bottom - EDGE - 4;
-      const above = box.top - EDGE - 4;
-      const down = below >= want || below >= above;
-      const rtl = getComputedStyle(trigger.current!).direction === "rtl";
-      const left = Math.max(EDGE, Math.min(rtl ? box.right - width : box.left, window.innerWidth - width - EDGE));
-      const maxHeight = Math.max(ROW * 3, Math.min(want, down ? below : above));
-      setPlace(down ? { left, width, maxHeight, top: box.bottom + 4 } : { left, width, maxHeight, bottom: window.innerHeight - box.top + 4 });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [showing, slots.length]);
-
-  useEffect(() => {
-    if (!showing) return;
-    const outside = (event: MouseEvent) => {
-      const target = event.target as Node | null;
-      if (target && !trigger.current?.contains(target) && !list.current?.contains(target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", outside);
-    return () => document.removeEventListener("mousedown", outside);
-  }, [showing]);
-
-  const opened = useRef(false);
-  useLayoutEffect(() => {
-    if (!showing || !place) {
-      opened.current = false;
-      return;
-    }
-    const row = list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`);
-    row?.scrollIntoView?.({ block: opened.current ? "nearest" : "center" });
-    opened.current = true;
-  }, [showing, place, active]);
 
   const jump = (key: string): boolean => {
     if (key.length !== 1 || !/[\d:apm.]/i.test(key)) return false;
     const now = Date.now();
     const text = (now - typed.current.at < 900 ? typed.current.text : "") + key;
     typed.current = { text, at: now };
-    const at = seek(slots, text);
+    const at = seek(widgetTimeSlots(node, value), text);
     if (at < 0) return true;
     if (showing) setActive(at);
     else show(at);
@@ -163,7 +127,6 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (field.disabled || event.ctrlKey || event.metaKey || (event.altKey && event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-    const last = slots.length - 1;
     const hour = Math.max(1, Math.round(60 / Math.max(1, widgetNumber(node, "step") ?? 15)));
     const step: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: hour, PageUp: -hour };
     if (!showing) {
@@ -173,14 +136,13 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
       } else if (jump(event.key)) event.preventDefault();
       return;
     }
+    const slots = widgetTimeSlots(node, value);
+    const last = slots.length - 1;
     if (event.key in step) setActive((at) => Math.min(last, Math.max(0, at + step[event.key]!)));
     else if (event.key === "Home") setActive(0);
     else if (event.key === "End") setActive(last);
-    else if (event.key === "Enter" || event.key === " ") take(active);
-    else if (event.key === "Escape") {
-      event.stopPropagation();
-      setOpen(false);
-    } else if (event.key === "Tab") {
+    else if (event.key === "Enter" || event.key === " ") take(slots[active]);
+    else if (event.key === "Tab") {
       setOpen(false);
       return;
     } else if (!jump(event.key)) return;
@@ -204,8 +166,7 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
         value={value}
         onClick={() => (showing ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
-        // Space is taken on keydown, so its keyup must not click the trigger again.
-        onKeyUp={(event) => event.key === " " && event.preventDefault()}
+        onKeyUp={keepSpaceFromPressingAgain}
         className={cn(
           bare ? WIDGET_BARE : WIDGET_FIELD, "relative flex items-center gap-2 text-start focus-visible:outline-none",
           bare ? "px-2" : "pe-8", showing && "bg-ink/[0.07]",
@@ -220,39 +181,20 @@ export function WidgetTimePicker({ node, bare }: { node: WidgetNode; bare: boole
           <X aria-hidden="true" size={14} />
         </button>
       )}
-      {showing && createPortal(
-        <div
-          ref={list}
-          id={listId}
-          role="listbox"
-          aria-label={t("widget.time.options", { label: control["aria-label"] })}
-          // preventDefault on mousedown keeps the focus on the trigger.
-          onMouseDown={(event) => event.preventDefault()}
-          style={{ position: "fixed", ...place, visibility: place ? undefined : "hidden" }}
-          className="popover-surface z-[70] animate-pop-in overflow-y-auto overscroll-contain rounded-xl border border-transparent bg-menu py-1 shadow-2xl shadow-black/50"
-        >
-          {slots.map((slot, index) => (
-            <div
-              key={slot}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === chosen}
-              data-index={index}
-              data-value={slot}
-              onMouseMove={() => index !== active && setActive(index)}
-              onClick={() => take(index)}
-              className={cn(
-                "flex h-8 cursor-pointer items-center gap-2 px-3 text-[14px] leading-5 tabular-nums text-ink",
-                index === active && "bg-raised", index === chosen && "font-medium",
-              )}
-            >
-              <span className="min-w-0 flex-1 truncate">{widgetTimeLabel(slot)}</span>
-              {index === chosen && <Check aria-hidden="true" size={14} className="shrink-0 text-ink" />}
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
+      <Popover
+        open={showing}
+        onClose={() => setOpen(false)}
+        anchor={trigger}
+        id={listId}
+        role="listbox"
+        label={t("widget.time.options", { label: control["aria-label"] })}
+        align="start"
+        initialFocus="none"
+        onMouseDown={keepFocusOnTrigger}
+        className="max-h-[min(270px,var(--available-height))] w-[max(168px,var(--anchor-width))] gap-0.5 overflow-y-auto overscroll-contain p-1.5"
+      >
+        <TimeRows node={node} value={value} active={active} listId={listId} onActive={setActive} onTake={take} />
+      </Popover>
     </span>
   );
 }

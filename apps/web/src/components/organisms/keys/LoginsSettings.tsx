@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { EmptyNote } from "@/components/molecules/TakoPicture";
 import { Loader2 } from "@/icons";
@@ -22,7 +22,8 @@ import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "@/components/mol
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { Select } from "@/components/atoms/Select";
+import { Dropdown } from "@/components/molecules/Dropdown";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { siteIconUrl } from "@/lib/site-icon";
@@ -48,30 +49,20 @@ function requestVault(kind: VaultRequest["kind"]) {
 
 export function VaultNewItem() {
   const spot = useSpot(t("settings.vault.newItem"));
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); } };
-    document.addEventListener("pointerdown", away, true);
-    document.addEventListener("keydown", key, true);
-    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", key, true); };
-  }, [open]);
-  const pick = (kind: VaultRequest["kind"]) => { setOpen(false); requestVault(kind); };
-  const item = "relative flex min-h-[30px] w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-start text-[13px] leading-[18px] text-ink before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] hover:before:bg-ink/[0.06] focus-visible:outline-none focus-visible:before:bg-ink/[0.06]";
   return (
-    <div ref={root} className="relative sm:-my-[3px]" data-vault-new="">
-      <button type="button" {...spot} aria-label={t("settings.vault.newItem")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-3 text-[13px] leading-[18px] text-app hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {t("settings.vault.newItem")}<Icon name="chevron-down" size={12} />
-      </button>
-      {open && (
-        <div role="menu" aria-label={t("settings.vault.newItem")} className="absolute end-0 top-[calc(100%+4px)] z-10 flex min-w-[200px] flex-col gap-0.5 rounded-2xl bg-menu py-1.5 shadow-(--shadow-popover)">
-          <button type="button" role="menuitem" aria-label={t("settings.logins.add")} className={item} onClick={() => pick("login")}><Icon name="key" size={16} className="relative" /><span className="relative">{t("settings.logins.add")}</span></button>
-          <button type="button" role="menuitem" aria-label={t("settings.logins.onePassword.title")} className={item} onClick={() => pick("onepassword")}><Icon name="vault" size={16} className="relative" /><span className="relative">{t("settings.logins.onePassword.title")}</span></button>
-        </div>
-      )}
+    <div className="sm:-my-[3px]" data-vault-new="">
+      <Menu
+        label={t("settings.vault.newItem")}
+        rows={[
+          { key: "login", label: t("settings.logins.add"), icon: <Icon name="key" size={16} />, onSelect: () => requestVault("login") },
+          { key: "onepassword", label: t("settings.logins.onePassword.title"), icon: <Icon name="vault" size={16} />, onSelect: () => requestVault("onepassword") },
+        ]}
+      >
+        <MenuTrigger {...spot} aria-label={t("settings.vault.newItem")}
+          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-3 text-[13px] leading-[18px] text-app hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          {t("settings.vault.newItem")}<Icon name="chevron-down" size={12} />
+        </MenuTrigger>
+      </Menu>
     </div>
   );
 }
@@ -373,9 +364,8 @@ function VaultCopyDialog({
       else setDone(t("settings.vault.copyDone", { count: String(result.kept.length), place }));
     } catch (cause) {
       setError(friendlyError(cause, t("settings.vault.copyNone")));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const row = "flex min-w-0 items-center gap-2 px-2.5 text-[13px] text-ink";
@@ -383,12 +373,10 @@ function VaultCopyDialog({
     <DialogPane.Provider value={false}>
       <GrokDialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
         <div className="flex flex-col gap-4" data-vault-copy-dialog="">
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
-            <Select variant="quiet" value={dest} onChange={(event) => setDest(event.target.value)} disabled={busy || !!done} data-vault-copy-dest="">
-              {places.map((place) => <option key={place.key} value={place.key}>{place.label}</option>)}
-            </Select>
-          </label>
+            <Dropdown look="field" label={t("settings.vault.copyWhere")} value={dest} options={places.map(({ key, label }) => ({ value: key, label }))} onValueChange={setDest} disabled={busy || !!done} data-vault-copy-dest="" />
+          </div>
           <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
             <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
             <div className={cn("flex flex-col gap-1.5", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
@@ -452,7 +440,7 @@ function VaultAccess({ vault, bots, botNames, disabled }: {
     setError(null);
     try { await grant(vault.id, value); setEditing(false); }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
-    finally { setBusy(false); }
+    setBusy(false);
   };
   return (
     <li className="flex flex-col" data-vault={vault.title}>
@@ -493,7 +481,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, openNonce }: 
     setError(null);
     try { await work(); if (kind === "connect") { setToken(""); setConnecting(false); } }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
-    finally { setBusy(null); }
+    setBusy(null);
   };
   const askToDisconnect = async () => {
     const sure = await askConfirm({

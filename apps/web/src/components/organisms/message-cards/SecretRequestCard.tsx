@@ -17,7 +17,7 @@ import { sealCardSecret, SealTrustError } from "@/lib/card-seal";
 import { sealPinOf } from "@/lib/sealed-send";
 import type { CardSealKey } from "../../../../../../packages/shared/saved-secrets";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { Toggle } from "@/components/atoms/Toggle";
+import { Switch } from "@/components/atoms/Switch";
 import { useSettleFold } from "./settle-fold";
 import { takeOfferedSecret, watchOfferedSecrets } from "@/lib/composer-secret";
 
@@ -86,7 +86,6 @@ function SecretRequestCardBody({
   const [savedLocally, setSavedLocally] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const email = secret.delivery === "email";
-  // a website login: fill_login types it into the site, so the bot never receives it
   const login = secret.delivery === "login";
   const backup = secret.delivery === "backup";
   const [again, setAgain] = useState("");
@@ -139,14 +138,13 @@ function SecretRequestCardBody({
     }
   };
 
-  // Kept behind the card on the server, never in Settings; saving it resumes the bot, and no product event names it.
   const saveCustom = async () => {
     if (saving || !value.trim()) return;
     setSaving(true);
     setLocalError(null);
     try {
-      // A password goes as typed: a mailbox's can begin or end with a space.
-      const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : email || backup ? value : value.trim();
+      const mayEndInSpaces = email || backup;
+      const typed = login ? JSON.stringify({ password: value, totp: totp.trim() }) : mayEndInSpaces ? value : value.trim();
       const keep = !email && !backup && remember;
       const send = async (key: CardSealKey) => {
         const sealed = await sealCardSecret(typed, key, { botId, threadId, messageId: message.id, requestKey: secret.requestKey, remember: keep }, sealPinOf(request));
@@ -294,7 +292,7 @@ function SecretRequestCardBody({
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-tertiary">
             {custom && !email && (
               <label className="inline-flex cursor-pointer items-center gap-2 text-ink-secondary pointer-coarse:min-h-11" data-secret-remember="">
-                <Toggle checked={remember} disabled={saving} onClick={() => setRemember((on) => !on)} />
+                <Switch checked={remember} disabled={saving} onCheckedChange={setRemember} />
                 {t("secretCard.saveToVault")}
               </label>
             )}

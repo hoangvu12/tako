@@ -9,7 +9,7 @@ vi.mock("@/components/organisms/app-frame/DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({}),
 }));
 
-import { ArchivedBotRow, archivedDeleteAllCopy } from "./Sidebar";
+import { ArchivedBotRow, archivedDeleteAllCopy } from "./ArchivedBotsPanel";
 
 const waffle = (): Bot => ({
   id: "waffle",

@@ -98,7 +98,8 @@ it.each(Object.keys(SETTINGS_SPOTS) as Array<keyof typeof SETTINGS_SPOTS>)("the 
   const [, next] = SETTINGS_SPOTS[id].steps as readonly LocaleKey[];
   if (!next) return;
   await act(async () => marked()!.closest("button")!.click());
-  expect(settings()!.textContent).toContain(en[next]);
+  const beside = document.querySelector("[role=menu]")?.textContent ?? "";
+  expect(settings()!.textContent + beside).toContain(en[next]);
 });
 
 it("names every row of a bot's settings as the bot's panel does", async () => {

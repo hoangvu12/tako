@@ -4,7 +4,7 @@ import { useStore, type Bot } from "@/state/store";
 import { TriangleAlert } from "@/icons";
 import { BOT_APPROVALS, botApprovalsOf, turnModeOf, type BotApprovals } from "../../../../../../packages/shared/permissions";
 import { rowCls, RowText } from "@/components/molecules/ListRows";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 const WORDS = { settings: "botPanel.approvals.settings", "read-only": "botPanel.approvals.readOnly" } as const;
 const UNCHECKED = { auto: "botPanel.approvals.uncheckedAuto", supervised: "botPanel.approvals.uncheckedSupervised", "read-only": "botPanel.approvals.uncheckedReadOnly" } as const;
@@ -28,8 +28,8 @@ export function ApprovalsRow({ bot, onChange }: { bot: Bot; onChange: (approvals
           </p>
         )}
       </div>
-      <SelectPill data-panel-select="approvals" aria-label={t("botPanel.approvals")} value={approvals}
-        options={BOT_APPROVALS.map((value) => ({ value, label: t(WORDS[value]) }))} onChange={onChange} />
+      <Dropdown data-panel-select="approvals" label={t("botPanel.approvals")} value={approvals}
+        options={BOT_APPROVALS.map((value) => ({ value, label: t(WORDS[value]) }))} onValueChange={onChange} />
     </div>
   );
 }

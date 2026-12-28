@@ -1,6 +1,5 @@
-// The composer's hidden file pickers. A phone or touch screen gets two more, so its + offers the photo library and the
-// camera beside Files (an idea from Threebot, MIT); a desktop keeps the one picker.
-import { useEffect, useRef, useState, type InputHTMLAttributes, type RefObject } from "react";
+// The photo library and the camera beside Files: an idea from Threebot (MIT).
+import { useEffect, useEffectEvent, useRef, useState, type InputHTMLAttributes, type RefObject } from "react";
 
 import { FILE_MAX_BYTES } from "@/lib/composer-attachments";
 import type { AttachNotice } from "@/lib/intake-files";
@@ -11,12 +10,13 @@ import { PHONE_LAYOUT, TOUCH_ONLY, useMediaQuery } from "@/lib/use-media-query";
 
 const TOUCH_ATTACH = `${PHONE_LAYOUT}, ${TOUCH_ONLY}`;
 
+const forgetPickSoTheSameFileCanBePickedAgain = (input: HTMLInputElement) => { input.value = ""; };
+
 export interface AttachChoices { photos: () => void; camera: () => void }
 
 export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) => void) {
-  const pick = useRef(onPick);
-  pick.current = onPick;
-  useEffect(() => onAttachToComposer((files) => pick.current(files)), []);
+  const takeOffered = useEffectEvent(onPick);
+  useEffect(() => onAttachToComposer((files) => takeOffered(files)), []);
   const native = nativeAttach();
   const files = useRef<HTMLInputElement>(null);
   const photos = useRef<HTMLInputElement>(null);
@@ -39,8 +39,7 @@ export function useComposerFilePickers(onPick: (files: ArrayLike<File> | null) =
       className="hidden"
       onChange={(event) => {
         onPick(event.target.files);
-        // reset so picking the same file again still fires onChange
-        event.target.value = "";
+        forgetPickSoTheSameFileCanBePickedAgain(event.target);
       }}
       {...props}
     />

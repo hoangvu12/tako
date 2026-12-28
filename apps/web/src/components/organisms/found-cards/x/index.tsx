@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { copyText, useCopyFeedback } from "@/lib/copy-text";
 import { activeLocale, t } from "@/lib/i18n";
 import type { XLinkBox, XPerson, XPhoto, XPost, XPostCounts, XProfile, XQuotedPost, XVerified } from "../../../../../../../packages/shared/cards/x";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { Photo } from "@/components/organisms/found-cards/frame/Photo";
 import { Box, CardRoot } from "@/components/organisms/found-cards/frame/Shell";
 import type { CardProps } from "@/components/organisms/found-cards/view";
@@ -57,12 +57,13 @@ function VerifiedMark({ verified, size }: { verified?: XVerified; size: number }
 
 function More({ url, className, iconSize }: { url: string; className: string; iconSize: number }) {
   return (
-    <SidebarPopoverMenu ariaLabel={t("chat.more")} placement="below" align="end" triggerClassName={cn(PRESSED, "relative flex shrink-0 items-center justify-center rounded-full touch:after:absolute touch:after:-inset-3", className)}
-      items={[
+    <Menu label={t("chat.more")}
+      rows={[
         { key: "open", label: t("cards.x.openOnX"), icon: <ExternalLink size={16} />, onSelect: () => open(url) },
         { key: "copy", label: t("cards.x.copyLink"), icon: <Copy size={16} />, onSelect: () => void copyText(url) },
-      ]}
-      renderTrigger={() => <Ellipsis size={iconSize} aria-hidden="true" />} />
+      ]}>
+      <MenuTrigger aria-label={t("chat.more")} className={cn(PRESSED, "relative flex shrink-0 items-center justify-center rounded-full touch:after:absolute touch:after:-inset-3", className)}><Ellipsis size={iconSize} aria-hidden="true" /></MenuTrigger>
+    </Menu>
   );
 }
 

@@ -1,25 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { useBotDocuments, useDocumentListSaves, useDocumentToSave, type DocumentListSaves } from "@/state/server-data/bot-documents";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { useLongPress } from "@/mobile/ContextMenu";
 import { useStore, type Bot } from "@/state/store";
 import { Download, Pencil, Trash2 } from "@/icons";
 import { Card, LabelAction, NoteRow, PanelEmpty } from "@/components/molecules/rows";
 import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
 import type { SimplePageId } from "@/components/organisms/bot-panel/page-registry";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
-import { anchoredMenuPosition, MenuRows, menuOrigin, nextMenuIndex, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuContextTrigger } from "@/components/molecules/Menu";
 import {
   documentShapeLine, documentsShownIn, downloadDocument, glyphName, setOpenDocument, type DocumentMeta,
 } from "./document-data";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
 
 const PREVIEW = 3;
 
@@ -41,13 +35,6 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
   const readWhole = useDocumentToSave(bot.id);
   const busy = saves.busy(doc.id);
   const error = notDownloaded || saves.failed(doc.id);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const openRef = useRef<HTMLButtonElement>(null);
-  useLongPress(openRef, () => setMenuOpen(true), mode === "idle");
-  const closeMenu = (refocus: boolean) => {
-    setMenuOpen(false);
-    if (refocus) openRef.current?.focus({ preventScroll: true });
-  };
   const rename = async () => {
     const title = name.trim();
     setNotDownloaded("");
@@ -100,107 +87,29 @@ function FileRow({ bot, doc, now, saves, onOpen }: {
 
   return (
     <div data-files-row={doc.id} className="relative min-w-0">
-      <button
-        ref={openRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => onOpen(doc)}
-        className={cn(rowCls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", menuOpen && "bg-ink/[0.06]")}
-      >
-        <span className="flex size-6 shrink-0 items-center justify-center"><FileKindIcon name={glyphName(doc.kind)} /></span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span dir="auto" data-tip-clipped={menuOpen ? "" : doc.title} className="truncate">{doc.title}</span>
-          <span className="truncate text-[12px] leading-4 text-ink-tertiary">{documentShapeLine(doc)} · {shortAge(doc.updatedAt, now)}</span>
-        </span>
-      </button>
-      <FileRowMenu
-        open={menuOpen}
-        anchorRef={openRef}
+      <Menu
         label={t("documents.menu", { title: doc.title })}
-        onClose={closeMenu}
-        items={[
-          { key: "rename", label: t("documents.rename"), icon: <Pencil size={14} aria-hidden="true" />, onSelect: () => setMode("rename") },
-          { key: "download", label: t("documents.download"), icon: <Download size={14} aria-hidden="true" />, onSelect: () => void download() },
-          { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: true, onSelect: () => setMode("delete") },
+        align="start"
+        rows={[
+          { key: "rename", label: t("documents.rename"), icon: <Pencil size={16} />, onSelect: () => setMode("rename") },
+          { key: "download", label: t("documents.download"), icon: <Download size={16} />, onSelect: () => void download() },
+          { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, startsGroup: true, danger: true, onSelect: () => setMode("delete") },
         ]}
-      />
+      >
+        <MenuContextTrigger
+          render={<button type="button" aria-haspopup="menu" />}
+          onClick={() => onOpen(doc)}
+          className={cn(rowCls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus data-open:bg-ink/[0.06]")}
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center"><FileKindIcon name={glyphName(doc.kind)} /></span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span dir="auto" data-tip-clipped={doc.title} className="truncate">{doc.title}</span>
+            <span className="truncate text-[12px] leading-4 text-ink-tertiary">{documentShapeLine(doc)} · {shortAge(doc.updatedAt, now)}</span>
+          </span>
+        </MenuContextTrigger>
+      </Menu>
       {error && <p role="alert" className="px-10 pb-1 text-[12px] text-danger">{error}</p>}
     </div>
-  );
-}
-
-const menuRows = (menu: HTMLElement | null) => (menu ? [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')] : []);
-
-function FileRowMenu({ open, anchorRef, label, items, onClose }: {
-  open: boolean;
-  anchorRef: RefObject<HTMLElement | null>;
-  label: string;
-  items: SidebarMenuItem[];
-  onClose: (refocus: boolean) => void;
-}) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const motion = useMenuMotion(open);
-  const [place, setPlace] = useState<{ left: number; top: number; origin: ReturnType<typeof menuOrigin> } | null>(null);
-  const insideRef = useRef({ contains: (target: unknown) => Boolean(menuRef.current?.contains(target as Node)) });
-  usePopoverDismiss(open, insideRef, () => onClose(true));
-  useCloseWhenOff(open, onClose);
-
-  useLayoutEffect(() => {
-    if (!motion.shown) { setPlace(null); return; }
-    const measure = () => {
-      const anchor = anchorRef.current, menu = menuRef.current;
-      if (!anchor || !menu) return;
-      const box = anchor.getBoundingClientRect(), size = { width: menu.offsetWidth, height: menu.offsetHeight };
-      const at = anchoredMenuPosition(box, size, { width: window.innerWidth, height: window.innerHeight }, getComputedStyle(anchor).direction === "rtl", "end");
-      setPlace({ ...at, origin: menuOrigin(box, at, size) });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [motion.shown, anchorRef]);
-
-  // a hidden sheet cannot take focus, so the first row waits until the menu is placed
-  const placed = place !== null;
-  useEffect(() => {
-    if (open && placed) menuRows(menuRef.current)[0]?.focus({ preventScroll: true });
-  }, [open, placed]);
-
-  if (!motion.shown) return null;
-  return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={label}
-      data-files-row-menu=""
-      {...motion.exitProps}
-      onKeyDown={(event) => {
-        const list = menuRows(event.currentTarget);
-        const next = nextMenuIndex(event.key, list.indexOf(document.activeElement as HTMLElement), list.length);
-        if (next != null) { event.preventDefault(); list[next]?.focus(); return; }
-        if (event.key === "Escape" || event.key === "Tab") {
-          event.preventDefault();
-          event.stopPropagation();
-          onClose(true);
-        }
-      }}
-      style={{ ...place?.origin, position: "fixed", left: place?.left ?? 0, top: place?.top ?? 0, minWidth: 200, width: "max-content", visibility: place ? undefined : "hidden" }}
-      className={cn(MENU_SHEET, "z-[60] overflow-hidden", motion.className)}
-    >
-      <MenuRows
-        grok
-        items={items}
-        onItem={(item) => {
-          onClose(true);
-          item.onSelect();
-        }}
-      />
-    </div>,
-    document.body,
   );
 }
 

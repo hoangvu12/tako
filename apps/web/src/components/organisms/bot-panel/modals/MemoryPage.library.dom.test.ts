@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { Toasts } from "@/components/molecules/Toasts";
 import { publishLiveFrame } from "@/lib/live-events";
 import type { LibraryFactView, LibraryView } from "@/lib/memory-library";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
@@ -111,7 +112,7 @@ function hold(): () => Promise<void> {
 }
 const render = async (over: Partial<Bot> = {}) => {
   const store = { state: { ...initialState, config: {} }, dispatch: vi.fn() } as never;
-  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot: { ...bot, ...over }, derived: {} as never }))); });
+  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot: { ...bot, ...over }, derived: {} as never }), createElement(Toasts))); });
   await settle();
 };
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((one) => one.textContent === name || one.getAttribute("aria-label") === name);

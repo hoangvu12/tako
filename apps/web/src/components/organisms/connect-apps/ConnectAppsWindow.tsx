@@ -29,12 +29,13 @@ import { useConnectAppsNav } from "./use-nav";
 import { useConnectAppsPhoneBar } from "./use-phone-bar";
 import { AppsRail, BesideConnected, EmptyList, formatCount, Group, SearchField, listedNames, UncheckedList } from "./window-parts";
 import { ScrollThumb } from "@/components/atoms/ScrollThumb";
+import { say } from "@/components/molecules/Toasts";
 import { WindowedRows } from "@/components/molecules/WindowedRows";
 import "./connect-apps.css";
 
 const NARROW = "(max-width: 639.98px)";
 const WINDOWED_ROWS_MIN = 40;
-const TOAST_MS = 5_000;
+const TOAST = "connect-apps";
 const isServersPage = (page: ConnectAppsPage) => page.kind === "detail" && (page.id === MCP_SERVERS_ID || page.id === CUSTOM_MCP);
 const isListed = (entry: AppEntry) => entry.kind !== "custom";
 
@@ -45,7 +46,6 @@ function listTitle(page: AppListPage, device?: string): string {
 }
 
 interface FrozenRowOrder { key: string; mine: string[]; rest: string[]; unknown: ReadonlySet<string> }
-interface Toast { kind: "success" | "error"; text: string }
 
 function useEscapeWhenFocusIsLost(onEscape: () => void) {
   useEffect(() => {
@@ -78,7 +78,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const apps = useApps({ forBot: page.kind === "detail" && page.forBot === true, open });
   const { entries, byId, ready, unchecked, connections, remote } = apps;
   const [query, setQuery] = useState("");
-  const [toast, setToast] = useState<Toast | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -120,20 +119,15 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     }
     if (!added) return;
     closeExternalPage();
-    setToast({ kind: "success", text: t("connectApps.added", { name: added.label }) });
+    say(t("connectApps.added", { name: added.label }), { kind: TOAST });
   }, [entries, apps, connections.state]);
   const settled = connections.flow?.step === "connected";
   useEffect(() => { if (settled) clearSettledSignIn(); }, [settled]);
   useEffect(() => {
     if (!remote.error) return;
-    setToast({ kind: "error", text: remote.error });
+    say(remote.error, { kind: TOAST, tone: "error" });
     remote.clearError();
   }, [remote]);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   useEffect(() => setQuery(""), [nonce]);
   const missingId = page.kind === "detail" && ready && !detail && !isServersPage(page) ? page.id : null;
@@ -216,7 +210,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       return;
     }
     if (event.key !== "Tab" || !dialog.current) return;
-    const focusable = [...dialog.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    const focusable = [...dialog.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
       .filter((element) => element.getClientRects().length > 0);
     if (!focusable.length) return;
     const first = focusable[0]!;
@@ -343,13 +337,6 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                 <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
               </div>
             </div>
-            {toast && (
-              <div className="ca-toast" role="status" aria-live="polite" data-kind={toast.kind}>
-                <Icon name={toast.kind === "success" ? "check" : "exclamation-circle"} size={14} />
-                <span>{toast.text}</span>
-                <button type="button" aria-label={t("connectApps.dismiss")} onClick={() => setToast(null)}><Icon name="close" size={12} /></button>
-              </div>
-            )}
           </div>
         </div>
       </div>

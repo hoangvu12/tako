@@ -59,6 +59,7 @@ function press(input: Element, init: KeyboardEventInit & { keyCode?: number } = 
   return event;
 }
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const sends = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => ["send", "editMessage"].includes(action.type));
 
 function expectSendKey(mode: SendKey, input: () => HTMLTextAreaElement, sent: () => number) {
@@ -112,11 +113,13 @@ describe.each(SEND_KEYS)("in %s mode", (mode) => {
     expect(sends().at(-1)).toEqual(expect.objectContaining({ type: "send", text: "third" }));
   });
 
-  it("editing a sent message submits on the same key", () => {
+  it("editing a sent message submits on the same key", async () => {
     render(createElement(ChatView, { bot: { ...bot, messages: [{ id: "ask", role: "user", kind: "text", at: 1, text: "Try the new model" }] } }));
     flushSync(() => host.querySelector<HTMLButtonElement>('[data-mid="ask"] button[aria-haspopup="menu"]')!.click());
-    const edit = [...host.querySelectorAll<HTMLButtonElement>('[data-mid="ask"] [role=menuitem]')].find((item) => (item.textContent ?? "").startsWith("Edit"))!;
+    await settle();
+    const edit = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => (item.textContent ?? "").startsWith("Edit"))!;
     flushSync(() => edit.click());
+    await settle();
     const editor = () => host.querySelector<HTMLTextAreaElement>("textarea:not([aria-label])")!;
     expect(editor().value).toBe("Try the new model");
     expectSendKey(mode, editor, () => sends().length);
@@ -131,7 +134,6 @@ describe("an input method in the composer's menus", () => {
     fixture.bots = [{ ...bot, id: "yamada", threadId: "yamada-thread", name: "山田" }];
     render(createElement(Composer, { bot }));
     type(textarea(), "@山田");
-    // a real input method opens a composition before its candidate keys arrive
     flushSync(() => textarea().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
     for (const init of ime) {
       for (const key of ["Enter", "tab", "ArrowDown"]) {

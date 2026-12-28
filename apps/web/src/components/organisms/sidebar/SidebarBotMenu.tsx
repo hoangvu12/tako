@@ -1,360 +1,148 @@
-import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { api, useStore, type Bot } from "@/state/store";
-import { cn } from "@/lib/cn";
+import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
-import { useHeldMenuMotion } from "@/components/molecules/MenuMotion";
-import { t } from "@/lib/i18n";
-import { copyText } from "@/lib/copy-text";
-import { BotDeleteMenuItem } from "./BotMenuDelete";
-import { HideDefaultBotItem } from "./DefaultBotControls";
-import { navigateThreadMenu } from "./BotProjects";
-import { OfflineInMenu, OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
-import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
-import { GROK_DANGER, GROK_DANGER_ICON, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, MENU_ITEM_SEPARATOR, MENU_SHEET } from "@/components/molecules/menu-recipe";
-export { GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL };
-import { submenuPosition } from "@/components/molecules/SidebarPopoverMenu";
-import { attachSubmenuAim, submenuBridgeBox, submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-intent";
+import { Spinner } from "@/components/atoms/Spinner";
+import { createMenuController, menuGroups, MenuRows, SharedMenu, type MenuRow } from "@/components/molecules/Menu";
+import { useAskDialog, type Ask } from "@/components/organisms/app-frame/AskConfirm";
+import { OfflineInMenu } from "@/components/organisms/app-frame/OfflineDevice";
 import { openBotSettingsPage } from "@/components/organisms/bot-panel/panel-link";
-import type { MenuState } from "./Sidebar";
-import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
-import { useMainBot } from "@/lib/main-bot";
-import { useAskDialog } from "@/components/organisms/app-frame/AskConfirm";
 import { moveBotToDevice, useMoveTargets } from "@/components/organisms/computers/BotDeviceMove";
+import { useNewDeviceThread } from "@/components/organisms/computers/DeviceMenu";
+import { copyText } from "@/lib/copy-text";
+import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
+import { t } from "@/lib/i18n";
+import { useMainBot } from "@/lib/main-bot";
 import { friendlyError } from "@/lib/plain-error";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { api, useStore, type Bot } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
+import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
+import { showDefaultBot } from "./DefaultBotControls";
+import { sameContent } from "./same";
 
-type Flyout = "move" | "device";
+export const botMenu = createMenuController<string>();
 
-export function GrokMenuIcon({ name, danger = false }: { name: IconName; danger?: boolean }) {
-  return (
-    <span aria-hidden="true" className={cn("flex size-[18px] shrink-0 items-center justify-center", danger ? GROK_DANGER_ICON : "text-ink/[0.66]")}>
-      <Icon name={name} size={14} />
-    </span>
-  );
-}
+const icon = (name: IconName) => <Icon name={name} size={16} />;
 
-export function BotContextMenu({
-  menu,
-  onClose,
-  onArchive,
-  onReplaceMain,
-  onDelete,
-  onRename,
-  onNewSection,
-}: {
-  menu: MenuState | null;
-  onClose: () => void;
+interface BotMenuActions {
   onArchive: (bot: Bot) => void;
   onReplaceMain?: () => void;
   onDelete: (bot: Bot) => void;
   onRename?: (botId: string) => void;
   onNewSection?: (botId: string) => void;
-}) {
-  const motion = useHeldMenuMotion(menu);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const moveRef = useRef<HTMLButtonElement>(null);
-  const deviceRef = useRef<HTMLButtonElement>(null);
-  const flyoutRef = useRef<HTMLDivElement>(null);
-  const bridgeRef = useRef<HTMLDivElement>(null);
-  const hoveredRow = useRef<Element | null>(null);
-  const [flyout, setFlyout] = useState<Flyout | null>(null);
-  const moreIntent = useRef<SubmenuIntent | null>(null);
-  moreIntent.current ??= submenuIntent({
-    open: (key) => setFlyout(key as Flyout),
-    close: () => setFlyout(null),
-    submenuBox: () => flyoutRef.current?.getBoundingClientRect() ?? null,
-    onAimingChange: attachSubmenuAim(() => moreIntent.current, {
-      menu: () => menuRef.current,
-      submenu: () => flyoutRef.current,
-      bridge: () => bridgeRef.current,
-    }),
-  });
-  const flyoutRow = (key: Flyout | null) => (key === "move" ? moveRef.current : key === "device" ? deviceRef.current : null);
-  const rowFlyout = (row: Element | null): Flyout | null => (!row ? null : row === moveRef.current ? "move" : row === deviceRef.current ? "device" : null);
-  const more = moreIntent.current;
-  const shown = motion.value;
+}
+
+function useSectionRow(bot: Bot, onNewSection: BotMenuActions["onNewSection"]): MenuRow | null {
   const { state, dispatch } = useStore();
-  const mainBot = useMainBot();
+  if (!useMayMoveBots()) return null;
+  const current = bot.section?.trim() ?? "";
+  const names = departmentNames(state);
+  if (!names.length && !current) return onNewSection ? { key: "move", label: t("sidebar.grok.moveToNewSection"), icon: icon("folder-plus"), onSelect: () => onNewSection(bot.id) } : null;
+  const section = (name: string): MenuRow => ({ key: `section:${name}`, label: name || t("sidebar.grok.unassigned"), icon: icon("folder"), checked: name === current, onSelect: () => moveBotsToSection(dispatch, [bot.id], name) });
+  return {
+    key: "move", label: t("sidebar.grok.moveTo"), icon: icon("folder"),
+    submenu: [
+      ...names.map(section),
+      section(""),
+      ...(onNewSection ? [{ key: "new-section", label: t("sidebar.grok.createSection"), icon: icon("folder-plus"), startsGroup: true, onSelect: () => onNewSection(bot.id) }] : []),
+    ],
+  };
+}
+
+function useDeviceRow(bot: Bot, ask: Ask): MenuRow | null {
+  const { dispatch } = useStore();
+  const devices = useMoveTargets(useMayMoveBots() ? bot : undefined);
+  if (!devices.length || bot.movedTo || bot.defaultBot) return null;
+  const askAlone: Ask = (question) => { botMenu.close(); return ask(question); };
+  return {
+    key: "device", label: t("sidebar.grok.moveToDevice"), icon: icon("device-desktop"),
+    submenu: devices.map((device) => ({
+      key: device.id, label: device.name, icon: icon("device-desktop"),
+      onSelect: () => moveBotToDevice(bot, device, askAlone).catch((error: unknown) => dispatch({ type: "error", message: friendlyError(error) })),
+    })),
+  };
+}
+
+function useLeaveRows(bot: Bot, { onArchive, onDelete, onReplaceMain }: Pick<BotMenuActions, "onArchive" | "onDelete" | "onReplaceMain">): (MenuRow | null | undefined)[] {
+  const { state, dispatch } = useStore();
+  const isMain = useMainBot()?.id === bot.id;
+  const isMember = useOwnerOrAdmin() === false;
+  const isLast = state.bots.filter((one) => !one.hidden).length <= 1;
+  const isDeleting = state.deletingBots[bot.id] === true;
+  const archive: MenuRow = {
+    key: "hide", label: t("sidebar.grok.hide"), icon: icon("eye-slash"), disabled: Boolean(bot.chiefOfStaff) || isLast,
+    title: bot.chiefOfStaff ? t("sidebar.bot.archiveBlockedChief") : isLast ? t("sidebar.bot.archiveBlockedLast") : undefined,
+    onSelect: () => onArchive(bot),
+  };
+  const remove: MenuRow = isDeleting
+    ? { key: "delete", label: t("sidebar.bot.deleteChecking"), title: t("sidebar.bot.deleteCheckingTitle"), icon: <Spinner />, danger: true, disabled: true }
+    : { key: "delete", label: t("sidebar.grok.delete"), icon: icon("trash"), danger: true, onSelect: () => onDelete(bot) };
+  return [
+    bot.defaultBot
+      ? { key: "hide", label: t("defaultBot.hide"), title: t("defaultBot.hideHint"), icon: icon("eye-slash"), onSelect: () => showDefaultBot(dispatch, bot, false) }
+      : !isMember && !isMain && archive,
+    isMember ? null : isMain ? onReplaceMain && { key: "replace", label: t("mainBot.replace"), icon: icon("arrows-swap"), onSelect: onReplaceMain } : remove,
+  ].map((row) => row || null);
+}
+
+const useBot = (botId: string | null) => useStorePart((state) => state.bots.find((one) => one.id === botId));
+
+function BotRows({ botId, ...menu }: BotMenuActions & { botId: string; ask: Ask }) {
+  const bot = useBot(botId);
+  return bot && <ShownBotRows bot={bot} {...menu} />;
+}
+
+function ShownBotRows({ bot, ask, onRename, ...actions }: BotMenuActions & { bot: Bot; ask: Ask }) {
+  const { dispatch } = useStore();
   const newOnDevice = useNewDeviceThread();
-  const admin = useOwnerOrAdmin();
-  const member = admin === false;
-  const mayMove = useMayMoveBots();
-  const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
-  const devices = useMoveTargets(menu && mayMove ? bot : undefined);
-  const [movingId, setMovingId] = useState<string | null>(null);
-  const [askMove, moveDialog] = useAskDialog(state.bots.find((one) => one.id === movingId));
-  const latestMenu = useRef(menu);
-  useLayoutEffect(() => { latestMenu.current = menu; }, [menu]);
-  const readInFlight = useRef(false);
-  const [readingBotId, setReadingBotId] = useState<string | null>(null);
-  const [readError, setReadError] = useState<{ botId: string; message: string } | null>(null);
-  useEffect(() => { setReadError(null); }, [menu?.botId]);
-  const readAll = async (owner: Bot) => {
-    if (readInFlight.current) return;
-    readInFlight.current = true;
-    setReadingBotId(owner.id);
-    setReadError(null);
-    const openedMenu = menu;
+  const isMember = useOwnerOrAdmin() === false;
+  const [readFailed, setReadFailed] = useState(false);
+  const read = async () => {
+    setReadFailed(false);
     try {
-      await markBotRead(owner, api, (updated) => dispatch({ type: "botPatched", bot: updated }));
-      if (latestMenu.current === openedMenu) onClose();
+      await markBotRead(bot, api, (updated) => dispatch({ type: "botPatched", bot: updated }));
     } catch (error) {
       console.warn("[mark read]", error);
-      setReadError({ botId: owner.id, message: t("sidebar.bot.markAllReadFailed") });
-    } finally {
-      readInFlight.current = false;
-      setReadingBotId(null);
+      setReadFailed(true);
+      throw error;
     }
   };
-  useLayoutEffect(() => {
-    const element = menuRef.current;
-    if (!element || !shown) return;
-    const place = () => {
-      const { width, height } = element.getBoundingClientRect();
-      element.style.top = `${Math.max(8, Math.min(shown.y, window.innerHeight - height - 8))}px`;
-      element.style.left = `${Math.max(8, Math.min(shown.x, window.innerWidth - width - 8))}px`;
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  });
-  useEffect(() => {
-    if (!menu) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    return () => { if (opener?.isConnected) opener.focus(); };
-  }, [menu]);
-  useEffect(() => {
-    if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (!(e.target instanceof Element) || !e.target.closest("[data-bot-menu]")) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", onClose);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [menu, onClose]);
-  useEffect(() => {
-    moreIntent.current?.reset();
-    hoveredRow.current = null;
-    setFlyout(null);
-  }, [menu]);
-  useEffect(() => () => moreIntent.current?.reset(), []);
-  useLayoutEffect(() => {
-    const sheetOut = flyoutRef.current, row = flyoutRow(flyout), sheet = menuRef.current;
-    if (!sheetOut || !row || !sheet) return;
-    const place = () => {
-      const sheetRect = sheet.getBoundingClientRect();
-      const rowRect = row.getBoundingClientRect();
-      const subSize = { width: sheetOut.offsetWidth, height: sheetOut.offsetHeight };
-      const rtl = getComputedStyle(sheet).direction === "rtl";
-      const pos = submenuPosition(sheetRect, rowRect, subSize, { width: window.innerWidth, height: window.innerHeight }, rtl);
-      sheetOut.style.left = `${pos.left}px`;
-      sheetOut.style.top = `${pos.top}px`;
-      const bridge = bridgeRef.current;
-      if (!bridge) return;
-      const box = submenuBridgeBox(sheetRect, rowRect, { left: pos.left, right: pos.left + subSize.width, top: pos.top, bottom: pos.top + subSize.height });
-      if (!box) {
-        bridge.style.display = "none";
-        return;
-      }
-      bridge.style.display = "";
-      bridge.style.left = `${box.left}px`;
-      bridge.style.top = `${box.top}px`;
-      bridge.style.width = `${box.width}px`;
-      bridge.style.height = `${box.height}px`;
-    };
-    place();
-    window.addEventListener("resize", place);
-    sheet.addEventListener("scroll", place);
-    return () => {
-      window.removeEventListener("resize", place);
-      sheet.removeEventListener("scroll", place);
-    };
-  });
-
-  if (!motion.shown || !bot || !shown) return moveDialog;
-  const deleting = state.deletingBots[bot.id] === true;
-  const visibleBotCount = state.bots.filter((candidate) => !candidate.hidden).length;
-  const archiveBlocked = Boolean(bot.chiefOfStaff) || visibleBotCount <= 1;
-  const archiveHint = bot.chiefOfStaff
-    ? t("sidebar.bot.archiveBlockedChief")
-    : visibleBotCount <= 1
-      ? t("sidebar.bot.archiveBlockedLast")
-      : undefined;
-  const divider = (key: string) => <div key={key} role="separator" className={MENU_ITEM_SEPARATOR} />;
-
-  const showFlyout = (key: Flyout, focus: boolean, point?: Point) => {
-    more.openNow(key, point);
-    if (focus) requestAnimationFrame(() => flyoutRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus());
-  };
-  const grokItem = (icon: IconName, label: string, onClick?: () => void, opts?: { disabled?: boolean; hint?: string; keepOpen?: boolean; checked?: boolean }) => (
-    <button
-      key={label}
-      type="button"
-      tabIndex={-1}
-      onMouseDown={(event) => event.preventDefault()}
-      role={opts?.checked === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={opts?.checked}
-      disabled={opts?.disabled}
-      onClick={() => {
-        onClick?.();
-        if (!opts?.keepOpen) onClose();
-      }}
-      title={opts?.hint}
-      className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink", opts?.disabled && "cursor-default opacity-40 hover:before:bg-transparent")}
-    >
-      <GrokMenuIcon name={icon} />
-      <span className={GROK_LABEL}>{label}</span>
-    </button>
-  );
-  const current = bot.section?.trim() ?? "";
-  const departments = departmentNames(state);
-  const moveItems = [
-    ...departments.map((name) => grokItem(name === current ? "check" : "folder", name, () => moveBotsToSection(dispatch, [bot.id], name), { checked: name === current })),
-    grokItem(current === "" ? "check" : "folder", t("sidebar.grok.unassigned"), () => moveBotsToSection(dispatch, [bot.id], ""), { checked: current === "" }),
-    ...(onNewSection ? [divider("move-new"), grokItem("folder-plus", t("sidebar.grok.createSection"), () => onNewSection(bot.id))] : []),
-  ];
-  const flyoutButton = (key: Flyout, ref: React.RefObject<HTMLButtonElement | null>, icon: IconName, label: string) => (
-    <button
-      key={key}
-      ref={ref}
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      onMouseDown={(event) => event.preventDefault()}
-      data-bot-menu-move={key === "move" ? "" : undefined}
-      aria-haspopup="menu"
-      aria-expanded={flyout === key}
-      onClick={(event) => {
-        if (flyout === key) { more.closeNow(); return; }
-        const point = event.detail !== 0 ? { x: event.clientX, y: event.clientY } : undefined;
-        showFlyout(key, event.detail === 0, point);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowRight") return;
-        event.preventDefault();
-        showFlyout(key, true);
-      }}
-      className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink", flyout === key && "before:bg-menu-hover")}
-    >
-      <GrokMenuIcon name={icon} />
-      <span className={cn("flex-1", GROK_LABEL)}>{label}</span>
-      <Icon name="chevron-right" size={14} className="ms-2 text-ink/[0.52] rtl:-scale-x-100" />
-    </button>
-  );
-  const moveTo = !mayMove ? null : departments.length || current
-    ? flyoutButton("move", moveRef, "folder", t("sidebar.grok.moveTo"))
-    : onNewSection ? grokItem("folder-plus", t("sidebar.grok.moveToNewSection"), () => onNewSection(bot.id)) : null;
-  const deviceItems = devices.map((device) => grokItem("device-desktop", device.name, () => {
-    setMovingId(bot.id);
-    void moveBotToDevice(bot, device, askMove).then(onClose, (error: unknown) => dispatch({ type: "error", message: friendlyError(error) }));
-  }, { keepOpen: true }));
-  const moveToDevice = mayMove && deviceItems.length && !bot.movedTo && !bot.defaultBot ? flyoutButton("device", deviceRef, "device-desktop", t("sidebar.grok.moveToDevice")) : null;
-  const rename = onRename && grokItem("pencil-square", t("sidebar.grok.renameBot"), () => onRename(bot.id));
-  const copyId = grokItem("copy", t("sidebar.copyConversationId"), () => { void copyText(bot.threadId); });
-  const settings = grokItem("gear", t("sidebar.grok.botSettings"), () => openBotSettingsPage(dispatch, bot.id));
-  const readState = readingBotId === bot.id || botUnreadThreadIds(bot).length > 0
-    ? grokItem("bell", t("sidebar.grok.markRead"), () => { void readAll(bot); }, { disabled: readingBotId !== null, keepOpen: true })
-    : grokItem("bell-dot", t("sidebar.grok.markUnread"), () => dispatch({ type: "markUnread", botId: bot.id }));
-  const isMain = bot.id === mainBot?.id;
-  const hide = bot.defaultBot
-    ? <HideDefaultBotItem key="hide" bot={bot} onDone={onClose} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "hover:bg-transparent")} labelClassName={GROK_LABEL} icon={<GrokMenuIcon name="eye-slash" />} />
-    : member || isMain ? null : grokItem("eye-slash", t("sidebar.grok.hide"), () => onArchive(bot), { disabled: archiveBlocked, hint: archiveHint });
-  const remove = member ? null : isMain ? onReplaceMain && grokItem("arrows-swap", t("mainBot.replace"), onReplaceMain) : <BotDeleteMenuItem key="delete" deleting={deleting} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink hover:bg-transparent")} labelClassName={cn(GROK_LABEL, GROK_DANGER)} icon={deleting ? undefined : <GrokMenuIcon name="trash" danger />} label={t("sidebar.grok.delete")} onClick={() => { onClose(); onDelete(bot); }} />;
-  const whileOnline = (key: string, items: ReactNode[]) => {
-    const shownItems = items.filter(Boolean);
-    return shownItems.length > 0 ? [<OffWhen key={key} off={bot.deviceOffline}>{shownItems}</OffWhen>] : [];
-  };
+  const online = (rows: (MenuRow | null | undefined)[]) => rows.map((row) => row && { ...row, disabled: row.disabled || bot.deviceOffline });
   const groups = [
-    [bot.deviceOffline && <OfflineInMenu key="offline" of={bot} />],
-    whileOnline("place", [grokItem(bot.pinned ? "pin-slash" : "pin", bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } })), moveTo, moveToDevice, readState]),
-    whileOnline("name", [rename, newOnDevice && !member ? grokItem("pencil-square", t("deviceMenu.newThread"), () => newOnDevice(bot.id)) : null]),
-    [copyId],
-    [settings],
-    whileOnline("remove", [hide, remove]),
-  ].map((group) => group.filter(Boolean)).filter((group) => group.length > 0);
-  return <>{moveDialog}{createPortal(
-    <div
-      ref={menuRef}
-      data-bot-menu
-      data-sidebar
-      role="menu"
-      aria-label={t("sidebar.bot.actions", { name: bot.name })}
-      onKeyDown={navigateThreadMenu}
-      onPointerOver={(event) => {
-        const row = event.target instanceof Element ? event.target.closest('[role^="menuitem"]') : null;
-        if (row === hoveredRow.current) return;
-        const left = rowFlyout(hoveredRow.current);
-        if (left) more.closePanelAndSelectNext(left);
-        hoveredRow.current = row;
-        if (!row) return;
-        const key = rowFlyout(row);
-        more.enterRow(key ?? "row", key !== null, { x: event.clientX, y: event.clientY });
-      }}
-      onPointerMove={(event) => more.move({ x: event.clientX, y: event.clientY }, flyoutRow(flyout)?.contains(event.target as Node) === true)}
-      onPointerLeave={(event) => {
-        const left = rowFlyout(hoveredRow.current);
-        if (left) more.closePanelAndSelectNext(left);
-        hoveredRow.current = null;
-        const to = event.relatedTarget;
-        if (to instanceof Node && (flyoutRef.current?.contains(to) || bridgeRef.current?.contains(to))) return;
-        more.leaveMenu({ x: event.clientX, y: event.clientY });
-      }}
-      style={{ top: shown.y, left: shown.x }}
-      className={cn("fixed z-40 origin-top-left rtl:origin-top-right max-h-[calc(100dvh-16px)] w-max min-w-[200px] max-w-[min(320px,calc(100vw-16px))] overflow-y-auto overscroll-contain", MENU_SHEET, motion.className)} {...motion.exitProps}
-    >
-      {groups.flatMap((group, index) => (index > 0 ? [divider(`group-${index}`), ...group] : group))}
-      {readError?.botId === bot.id && <p role="alert" className="px-2 py-1.5 text-[12px] text-danger">{readError.message}</p>}
-    </div>,
-    document.body,
-  )}{!bot.deviceOffline && (flyout === "move" || flyout === "device") && createPortal(
+    online([
+      { key: "pin", label: t(bot.pinned ? "sidebar.bot.unpin" : "sidebar.bot.pin"), icon: icon(bot.pinned ? "pin-slash" : "pin"), onSelect: () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }) },
+      useSectionRow(bot, actions.onNewSection),
+      useDeviceRow(bot, ask),
+      botUnreadThreadIds(bot).length > 0
+        ? { key: "read", label: t("sidebar.grok.markRead"), icon: icon("bell"), onSelect: read }
+        : { key: "read", label: t("sidebar.grok.markUnread"), icon: icon("bell-dot"), onSelect: () => dispatch({ type: "markUnread", botId: bot.id }) },
+    ]),
+    online([
+      onRename ? { key: "rename", label: t("sidebar.grok.renameBot"), icon: icon("pencil-square"), onSelect: () => onRename(bot.id) } : null,
+      newOnDevice && !isMember ? { key: "new-on-device", label: t("deviceMenu.newThread"), icon: icon("pencil-square"), onSelect: () => newOnDevice(bot.id) } : null,
+    ]),
+    [{ key: "copy", label: t("sidebar.copyConversationId"), icon: icon("copy"), onSelect: () => void copyText(bot.threadId) }],
+    [{ key: "settings", label: t("sidebar.grok.botSettings"), icon: icon("gear"), onSelect: () => openBotSettingsPage(dispatch, bot.id) }],
+    online(useLeaveRows(bot, actions)),
+  ];
+  return (
     <>
-      <div
-        ref={bridgeRef}
-        aria-hidden="true"
-        data-submenu-bridge=""
-        onPointerEnter={() => more.enterSubmenu()}
-        onPointerLeave={(event) => {
-          const to = event.relatedTarget;
-          if (!(to instanceof Node && (flyoutRef.current?.contains(to) || menuRef.current?.contains(to)))) more.leaveMenu();
-        }}
-        style={{ position: "fixed" }}
-        className="z-40"
-      />
-      <div
-        ref={flyoutRef}
-        data-bot-menu
-        data-bot-menu-flyout={flyout}
-        data-sidebar
-        role="menu"
-        aria-label={t(flyout === "move" ? "sidebar.grok.moveTo" : "sidebar.grok.moveToDevice")}
-        onPointerEnter={() => more.enterSubmenu()}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft" || event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            const row = flyoutRow(flyout);
-            more.closeNow();
-            row?.focus();
-            return;
-          }
-          navigateThreadMenu(event);
-        }}
-        style={{ top: shown.y, left: shown.x }}
-        className={cn("fixed z-40 max-h-[calc(100dvh-16px)] w-max min-w-[180px] max-w-[min(320px,calc(100vw-16px))] overflow-y-auto overscroll-contain", MENU_SHEET)}
-      >
-        {flyout === "move" ? moveItems : deviceItems}
-      </div>
-    </>,
-    document.body,
-  )}</>;
+      {bot.deviceOffline && <OfflineInMenu of={bot} />}
+      <MenuRows rows={menuGroups(groups)} />
+      {readFailed && <p role="alert" className="px-2 py-1.5 text-small text-danger">{t("sidebar.bot.markAllReadFailed")}</p>}
+    </>
+  );
+}
 
+export function BotMenu({ children, ...actions }: BotMenuActions & { children?: ReactNode }) {
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const [ask, question] = useAskDialog(useBot(shownFor));
+  const names = useStorePart((state) => state.bots.map(({ id, name }) => ({ id, name })), sameContent);
+  return (
+    <>
+      {question}
+      <SharedMenu controller={botMenu} triggerArea={children} onShow={setShownFor} label={(botId) => t("sidebar.bot.actions", { name: names.find((one) => one.id === botId)?.name ?? "" })}>
+        {(botId) => <BotRows key={botId} botId={botId} ask={ask} {...actions} />}
+      </SharedMenu>
+    </>
+  );
 }

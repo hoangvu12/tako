@@ -12,7 +12,7 @@ import { useStore } from "@/state/store";
 
 import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
-import { Switch } from "@/components/molecules/SettingsPrimitives";
+import { Switch } from "@/components/atoms/Switch";
 import { Card as RowsCard, ItemRow, LabelAction, NoteRow, pillCls, RowText, rowCls } from "@/components/molecules/ListRows";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
@@ -35,15 +35,11 @@ export interface ProbeResult {
   total?: number;
   error?: string;
   auth?: "required";
-  /** `keys`: the server refused the headers it was sent; `unreachable` and `timeout` may pass on a second try. */
   reason?: "keys" | "unreachable" | "timeout";
   status?: number;
-  /** This panel's own note: the test ran right after the server was saved, so a failure means it was saved but off. */
   saved?: boolean;
 }
 
-/** A passing test after a save switches the server on by itself. A click on its switch this soon after was aimed at the
- * Off the person saw, so it keeps the server on instead of switching it straight back off. */
 export const SWITCH_SETTLE_MS = 1_500;
 
 type ToolServerTest = (name: string, signal: AbortSignal) => Promise<ProbeResult>;
@@ -81,7 +77,6 @@ function failureReason(server: McpServerListing, result: ProbeResult): string {
   return t("mcp.check.keysRefused", { reason, names: new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(server.headerKeys) });
 }
 
-/** The test's answer, with what the server's tool count alone does to an AI that takes a limited number of tools. */
 export function connectedLabel(result: Pick<ProbeResult, "tools" | "total">): string {
   const count = Math.max(result.total ?? 0, result.tools?.length ?? 0);
   if (!count) return t("mcp.check.connectedNone");
@@ -96,12 +91,9 @@ const ownAuth = (server: OwnMcpServerRow): LocaleKey | undefined =>
   server.signedIn ? "mcp.auth.signedIn" : server.problem === "sign-in" ? "mcp.auth.needsSignIn" : undefined;
 
 export interface HostedCardsProps {
-  /** Whether this app's card shows now (search, filter, category view). A hidden card stays mounted. */
   shown(id: HostedMcpAppId): boolean;
 }
 
-/** `hostedCards`: render the one-click card of each hosted MCP app (one instance, one server load, one sign-in at a time)
- * instead of the server list. `hideHosted`: leave hosted apps' servers out of the list, since their cards show them. */
 export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false }: {
   hostedCards?: HostedCardsProps;
   hideHosted?: boolean;
@@ -127,12 +119,9 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const [callbackError, setCallbackError] = useState<string | null>(null);
   const [completingSignIn, setCompletingSignIn] = useState(false);
   const [fixingKeys, setFixingKeys] = useState(false);
-  /** Each server a passing test just switched on, and when. */
   const switchedOn = useRef<Record<string, number>>({});
   const tests = useRef(new Map<string, { controller: AbortController; switchesOn: boolean }>());
-  /** The servers being tested, each with whether a pass switches it on. */
   const [testing, setTesting] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  /** A failed card action belongs to that card alone: the cards share one instance, and `error` shows on every one. */
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing | OwnMcpServerRow) => !("source" in server) && isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
@@ -164,7 +153,6 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   };
 
   const syncTesting = () => setTesting(new Map([...tests.current].map(([name, test]) => [name, test.switchesOn])));
-  /** Runs one server's test, holding only that server's row; null when it was cancelled or the panel closed. */
   const runTest = async (name: string, switchesOn: boolean, work: (signal: AbortSignal) => Promise<ProbeResult>): Promise<ProbeResult | null> => {
     tests.current.get(name)?.controller.abort();
     const controller = new AbortController();
@@ -188,7 +176,6 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const cancelTest = (name: string) => tests.current.get(name)?.controller.abort();
   useEffect(() => () => { for (const test of tests.current.values()) test.controller.abort(); }, []);
 
-  /** Tests a server and turns it on when it answers; what it said stays on its row. `saved`: it was just saved. */
   const connect = async (name: string, saved = false): Promise<ProbeResult | null> => {
     let result = await runTest(name, true, async (signal) => {
       const tested = await toolsCheck(name, testServer, signal);
@@ -250,25 +237,33 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     if (!existing.runsOn) await connect(item.name, true);
   };
 
-  const toggle = async (server: McpServerListing) => {
+  const connectAndSignIn = async (server: McpServerListing) => {
+    setNotice(null);
+    const result = await connect(server.name);
+    if (result?.auth === "required" && mounted.current) await signIn(server);
+  };
+
+  const toggle = (server: McpServerListing) => {
     if (server.enabled && Date.now() - (switchedOn.current[server.name] ?? 0) < SWITCH_SETTLE_MS) {
       setNotice({ key: "mcp.switchedOnByTest", params: { name: server.name } });
       return;
     }
     if (!server.enabled && !server.runsOn) {
-      setNotice(null);
-      const result = await connect(server.name);
-      if (result?.auth === "required" && mounted.current) await signIn(server);
+      void connectAndSignIn(server);
       return;
     }
+    return switchTo(server, !server.enabled);
+  };
+
+  const switchTo = async (server: McpServerListing, enabled: boolean) => {
     setBusy(`toggle:${server.name}`);
     setError(null);
     try {
-      await saves.turn(server.name, !server.enabled);
+      await saves.turn(server.name, enabled);
       setNotice({
         key: "mcp.toggled",
         params: { name: server.name },
-        stateKey: server.enabled ? "mcp.state.off" : "mcp.state.on",
+        stateKey: enabled ? "mcp.state.on" : "mcp.state.off",
       });
     } catch (cause) {
       setError(friendlyError(cause));
@@ -567,7 +562,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
                   <Switch
                     checked={server.enabled}
                     disabled={locked}
-                    onClick={() => void toggle(server)}
+                    onCheckedChange={() => toggle(server)}
                     aria-label={t("mcp.toggleAria", { name: server.name, state: t(server.enabled ? "mcp.state.off" : "mcp.state.on") })}
                   />
                 </div>

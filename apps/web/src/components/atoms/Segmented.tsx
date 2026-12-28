@@ -17,7 +17,6 @@ export function Segmented<V extends string>({ value, options, onChange, disabled
   disabled?: boolean;
   className?: string;
   "aria-label": string;
-  "data-settings-select"?: string;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const plain = options.every((option) => typeof option.label === "string" && !option.disabled);

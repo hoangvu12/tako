@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Loader2 } from "@/icons";
 import { t } from "@/lib/i18n";
 import { useToolServerSaves } from "@/state/server-data/tool-servers";
-import { Switch } from "@/components/molecules/SettingsPrimitives";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Switch } from "@/components/atoms/Switch";
 import { friendlyError } from "@/lib/plain-error";
 
 export function McpAppsSwitch({ server, disabled }: {
@@ -18,13 +18,9 @@ export function McpAppsSwitch({ server, disabled }: {
   const toggle = async () => {
     setBusy(true);
     setError(null);
-    try {
-      await showApps(server.name, !on);
-    } catch (cause) {
-      setError(friendlyError(cause));
-    } finally {
-      setBusy(false);
-    }
+    await showApps(server.name, !on)
+      .catch((cause: unknown) => setError(friendlyError(cause)))
+      .finally(() => setBusy(false));
   };
   return (
     <div data-mcp-apps={server.name} className="mt-3 flex items-center gap-3 border-t border-transparent pt-3">
@@ -32,8 +28,8 @@ export function McpAppsSwitch({ server, disabled }: {
         <div className="text-[13px] font-medium text-ink">{t("mcp.apps.title")}</div>
         <div role={error ? "alert" : undefined} className={error ? "mt-0.5 text-[12px] text-danger" : "mt-0.5 text-[12px] text-ink-secondary"}>{error ?? t("mcp.apps.desc")}</div>
       </div>
-      {busy && <Loader2 aria-hidden="true" size={13} className="animate-spin text-ink-secondary" />}
-      <Switch checked={on} disabled={disabled || busy} onClick={() => void toggle()} aria-label={t("mcp.apps.toggleAria", { name: server.name })} className="disabled:opacity-40" />
+      {busy && <span className="flex text-ink-secondary"><Spinner /></span>}
+      <Switch checked={on} disabled={disabled} onCheckedChange={toggle} aria-label={t("mcp.apps.toggleAria", { name: server.name })} />
     </div>
   );
 }

@@ -1,9 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { ChevronDown, LoaderCircle, Pencil, Trash2 } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
+import { Popover } from "@/components/molecules/Popover";
 import type { PictureMarks } from "./PictureMarking";
 
 export const VIEWER_ROUND = "flex size-9 shrink-0 items-center justify-center rounded-full bg-composer text-ink inset-ring-[0.5px] inset-ring-ink/[0.08] transition-colors duration-[120ms] ease-out hover:bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_8%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:text-ink/35";
@@ -43,15 +42,7 @@ function EditList({ marks }: { marks: PictureMarks }) {
 export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; ready: boolean }) {
   const { edits, listed, setListed, sending } = marks;
   const group = useRef<HTMLDivElement>(null);
-  const menu = useMenuMotion(listed && !sending);
-  useEffect(() => {
-    if (!listed) return;
-    const close = (event: Event) => {
-      if (!(event.target instanceof Node && group.current?.contains(event.target))) setListed(false);
-    };
-    window.addEventListener("pointerdown", close, true);
-    return () => window.removeEventListener("pointerdown", close, true);
-  }, [listed, setListed]);
+  const editsButton = useRef<HTMLButtonElement>(null);
   if (edits.length === 0) {
     const label = t(marks.drawing ? "attach.markUp.done" : "attach.markUp");
     return (
@@ -62,7 +53,7 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
     );
   }
   return (
-    <div ref={group} className="relative">
+    <div ref={group}>
       <div className="flex h-9 overflow-hidden rounded-full text-[14px] font-medium leading-5">
         <button type="button" onClick={marks.send} aria-disabled={sending || !ready} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
           {sending
@@ -70,17 +61,16 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
             : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-current/[0.24] px-1.5 text-[12px] font-semibold tabular-nums">{edits.length}</span>}
           {t("chat.send")}
         </button>
-        <button type="button" onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
+        <button ref={editsButton} type="button" onClick={() => setListed(!listed && !sending)} aria-disabled={sending} aria-haspopup="dialog" aria-expanded={listed} aria-label={t("attach.markUp.edits")} title={t("attach.markUp.edits")}
           className={cn(SEND_PART, "w-[26px] justify-center rounded-e-full border-s-[0.5px] border-black/15 pe-0.5")}>
           <ChevronDown size={12} />
         </button>
       </div>
-      {menu.shown && (
-        <div role="group" aria-label={t("attach.markUp.edits")} data-viewer-scrolls="" {...menu.exitProps}
-          className={cn("absolute end-0 top-[calc(100%+4px)] z-[2] max-h-[60vh] w-max min-w-[min(260px,calc(100vw-112px))] max-w-[min(400px,calc(100vw-112px))] origin-top-right gap-0! overflow-y-auto text-[14px] leading-5 text-ink rtl:origin-top-left", MENU_SHEET, menu.className)}>
+      <Popover open={listed && !sending} onClose={(refocus) => { setListed(false); if (refocus) editsButton.current?.focus(); }} anchor={group} label={t("attach.markUp.edits")} initialFocus="content" data-picture-edits="">
+        <div className="flex max-h-[60vh] w-max min-w-[min(260px,calc(100vw-112px))] max-w-[min(400px,calc(100vw-112px))] flex-col overflow-y-auto p-1.5 text-[14px] leading-5 text-ink">
           <EditList marks={marks} />
         </div>
-      )}
+      </Popover>
     </div>
   );
 }

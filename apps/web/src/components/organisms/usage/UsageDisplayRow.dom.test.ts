@@ -64,7 +64,7 @@ afterEach(() => {
 describe("show usage as", () => {
   it("flips every figure and its meter between used and remaining, and remembers the choice", async () => {
     const page = await mount(engine(38, 12));
-    const radio = (value: string) => page.querySelector<HTMLButtonElement>(`[data-settings-select="usage-display"] [role="radio"][data-value="${value}"]`)!;
+    const radio = (value: string) => page.querySelector<HTMLButtonElement>(`[role="radiogroup"] [role="radio"][data-value="${value}"]`)!;
     const plan = () => page.querySelector("[data-usage-provider='claude']")!;
     const row = () => page.querySelector("[data-panel-row='usage']")!;
     const fill = () => row().querySelector<HTMLElement>("[data-usage-meter] > div")!.style.width;

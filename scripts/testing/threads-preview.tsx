@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
+import { Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { GROK_MOVE_NOTICE } from "../../apps/web/src/lib/notices";
 import { applySkinChoice, readSkinChoice } from "../../apps/web/src/lib/skins";
@@ -17,4 +18,4 @@ if (!new URLSearchParams(location.search).has("grokMovePopup")) localStorage.set
 applySkinChoice(readSkinChoice());
 applyFont(readFont());
 applyChatWidth(readChatWidth());
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<App><Toasts /></App>);

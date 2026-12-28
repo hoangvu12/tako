@@ -43,7 +43,7 @@ const MOONSHINE: OfferedModel = { id: "moonshine", name: "Moonshine", line: "eng
 
 const settle = () => act(async () => { for (let turn = 0; turn < 14; turn++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const press = async (target: Element) => { await act(async () => (target as HTMLElement).click()); await settle(); };
-const list = () => document.querySelector<HTMLElement>("[role='tree']:not([inert])");
+const list = () => document.querySelector<HTMLElement>("[role='tree']:not([data-closed])");
 const rows = () => [...list()!.querySelectorAll<HTMLElement>("[role='treeitem']")];
 const said = () => rows().map((one) => one.textContent);
 const row = (startsWith: string) => rows().find((one) => one.textContent!.startsWith(startsWith))!;

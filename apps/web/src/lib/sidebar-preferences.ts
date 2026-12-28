@@ -12,8 +12,6 @@ export const SIMPLE_SIDEBAR_WIDTH_KEY = "tako.sidebarWidth.simple";
 export const SIDEBAR_COLLAPSED_SECTIONS_KEY = "tako.sidebarCollapsedSections.v1";
 export const SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.v1";
 export const SIMPLE_SIDEBAR_SECTION_ORDER_KEY = "tako.sidebarSectionOrder.simple.v1";
-export const PINNED_CIRCLES_KEY = "tako.pinnedCircles";
-export const UNIVERSAL_PINS_KEY = "tako.universalPins";
 export const PINNED_CIRCLE_ORDER_KEY = "tako.pinnedCircleOrder.v1";
 
 /** What the sidebar's key keeps for the column of avatars. The values an older app kept there ("compact", "icons") open
@@ -125,26 +123,6 @@ export function saveSidebarWidth(width: number, storage?: Pick<SavedStorage, "se
   }
 }
 
-
-export function parsePinnedCircles(value: string | null): boolean {
-  return value === "true";
-}
-
-export function loadPinnedCircles(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    return parsePinnedCircles(target?.getItem(PINNED_CIRCLES_KEY) ?? null);
-  } catch {
-    return false;
-  }
-}
-
-const subscribePinnedCircles = subscribeStoredChoice(PINNED_CIRCLES_KEY);
-
-export function usePinnedCircles(): boolean {
-  return useSyncExternalStore(subscribePinnedCircles, loadPinnedCircles, () => false);
-}
-
 let sessionPinnedCircleOrder: string[] | undefined;
 const pinnedCircleOrderListeners = new Set<() => void>();
 
@@ -167,26 +145,6 @@ const currentPinnedCircleOrder = (): string[] => (sessionPinnedCircleOrder ??= l
 export function usePinnedCircleOrder(): string[] {
   return useSyncExternalStore(subscribePinnedCircleOrder, currentPinnedCircleOrder, currentPinnedCircleOrder);
 }
-
-export function parseUniversalPins(value: string | null): boolean {
-  return value === "true";
-}
-
-export function loadUniversalPins(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    return parseUniversalPins(target?.getItem(UNIVERSAL_PINS_KEY) ?? null);
-  } catch {
-    return false;
-  }
-}
-
-const subscribeUniversalPins = subscribeStoredChoice(UNIVERSAL_PINS_KEY);
-
-export function useUniversalPins(): boolean {
-  return useSyncExternalStore(subscribeUniversalPins, loadUniversalPins, () => false);
-}
-
 
 const stringListSchema = z.array(z.string().min(1).max(240));
 

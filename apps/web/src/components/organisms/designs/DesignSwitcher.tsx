@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { DesignSummary } from "../../../../../../packages/shared/design/design";
-import { Check, ChevronDown } from "@/icons";
-import { menuKeyDown } from "@/components/organisms/chat/ConversationSwitcher";
+import { ChevronDown } from "@/icons";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "@/components/atoms/elevated";
-import { MENU_ROW, MENU_SHEET } from "@/components/molecules/menu-recipe";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { useDesigns } from "@/state/server-data/designs";
 import { useStore } from "@/state/store";
 import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
@@ -15,75 +11,21 @@ export function DesignSwitcher({ tab, name }: { tab: TabOf<"design">; name: stri
   const { dispatch } = useStore();
   const designs = useDesigns(tab.botId).value ?? [];
   const shown = designs.find(({ id }) => id === tab.designId)?.name ?? name;
-  const canSwitch = designs.some(({ id }) => id !== tab.designId);
-  const [open, setOpen] = useState(false);
-  const around = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const close = useCallback((restoreFocus: boolean) => {
-    setOpen(false);
-    if (restoreFocus) button.current?.focus();
-  }, []);
-  const pick = ({ id, name, revision }: DesignSummary) => {
-    close(true);
-    if (id !== tab.designId) dispatch({ type: "openTab", tab: { ...tab, designId: id, name, look: { revision, screens: [], takesFocus: true } } });
-  };
-  if (!canSwitch) return null;
+  if (!designs.some(({ id }) => id !== tab.designId)) return null;
+  const rows = designs.map(({ id, name, revision }): MenuRow => ({
+    key: id, label: name, checked: id === tab.designId,
+    onSelect: () => dispatch({ type: "openTab", tab: { ...tab, designId: id, name, look: { revision, screens: [], takesFocus: true } } }),
+  }));
   return (
-    <div ref={around} className="pointer-events-auto relative flex min-w-0">
-      <button
-        ref={button}
-        type="button"
-        data-canvas-name
-        onClick={() => setOpen(!open)}
+    <Menu label={t("design.switcher.menu")} rows={rows} align="start" dense>
+      <MenuTrigger
+        data-canvas-name=""
         aria-label={t("design.switcher.open", { name: shown })}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className={cn("relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
+        className={cn("pointer-events-auto relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
       >
-        <span dir="auto" data-tip-clipped={open ? "" : shown} className="min-w-0 truncate">{shown}</span>
+        <span dir="auto" data-tip-clipped={shown} className="min-w-0 truncate">{shown}</span>
         <ChevronDown size={16} aria-hidden="true" className="absolute end-3 text-ink-secondary" />
-      </button>
-      <SwitcherMenu designs={designs} current={tab.designId} open={open} around={around} onClose={close} onPick={pick} />
-    </div>
-  );
-}
-
-function SwitcherMenu({ designs, current, open, around, onClose, onPick }: {
-  designs: DesignSummary[];
-  current: string;
-  open: boolean;
-  around: RefObject<HTMLElement | null>;
-  onClose: (restoreFocus: boolean) => void;
-  onPick: (design: DesignSummary) => void;
-}) {
-  const menu = useRef<HTMLDivElement>(null);
-  const motion = useMenuMotion(open);
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!(event.target instanceof Node) || !around.current?.contains(event.target)) onClose(false);
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    (menu.current?.querySelector<HTMLElement>("[aria-checked=true]") ?? menu.current?.querySelector<HTMLElement>("[role=menuitemradio]"))?.focus();
-    return () => window.removeEventListener("pointerdown", onPointerDown);
-  }, [open, around, onClose]);
-  if (!motion.shown) return null;
-  return (
-    <div
-      ref={menu}
-      role="menu"
-      data-design-switcher
-      aria-label={t("design.switcher.menu")}
-      onKeyDown={(event) => menuKeyDown(event, onClose)}
-      className={cn("absolute start-0 top-full mt-1.5 max-h-[min(380px,70dvh)] w-max min-w-[200px] max-w-[min(320px,calc(100vw-24px))] overflow-y-auto overscroll-contain", MENU_SHEET, motion.className)}
-      {...motion.exitProps}
-    >
-      {designs.map((design) => (
-        <button key={design.id} type="button" role="menuitemradio" aria-checked={design.id === current} onClick={() => onPick(design)} className={cn(MENU_ROW, "focus-visible:outline-none")}>
-          <span dir="auto" data-tip-clipped={design.name} className="min-w-0 flex-1 truncate">{design.name}</span>
-          <span className="flex w-3.5 shrink-0">{design.id === current && <Check size={14} aria-hidden="true" />}</span>
-        </button>
-      ))}
-    </div>
+      </MenuTrigger>
+    </Menu>
   );
 }

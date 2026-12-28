@@ -73,7 +73,7 @@ it("says why a voice couldn't be added, also when the list could not be fetched 
   });
   await show("elevenlabs");
   await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-label=\"Pepper's voice\"]")!.click(); });
-  const search = document.querySelector<HTMLInputElement>("input[type=search]")!;
+  const search = document.querySelector<HTMLInputElement>("[data-dropdown-list] input")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "rachel");
     search.dispatchEvent(new Event("input", { bubbles: true }));

@@ -3,6 +3,7 @@ import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { Toasts } from "@/components/molecules/Toasts";
 import { setLocale } from "@/lib/i18n";
 import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
@@ -264,7 +265,7 @@ describe("a model for all bots", () => {
       return bot ? createElement(OnBotDevice, { of: bot, children: createElement(ModelPicker, { bot, threadId: bot.threadId }) }) : null;
     }
     root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => root!.render(createElement(StoreProvider, null, createElement(Picker))));
+    await act(async () => root!.render(createElement(StoreProvider, null, createElement(Picker), createElement(Toasts))));
     await act(async () => { seen.store!.dispatch({ type: "instances", instances: [shared] }); });
     await hydrate(bots);
     await settle();

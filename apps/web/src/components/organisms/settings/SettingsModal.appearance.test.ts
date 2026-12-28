@@ -1,11 +1,10 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { SendKey } from "@/lib/send-key";
 import { locales } from "@/locales";
 import type { AppSettingsSection } from "@/state/store";
-import type { Switch } from "@/components/molecules/SettingsPrimitives";
 import { SettingsModal } from "./SettingsModal";
 import { themeOptions } from "./ThemeRow";
 
@@ -17,7 +16,6 @@ const fixture = vi.hoisted(() => ({
   setColorUserBubbles: vi.fn(),
   api: vi.fn(),
   dispatch: vi.fn(),
-  switches: [] as ComponentProps<typeof Switch>[],
 }));
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (original) => ({ ...await original<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }) }));
 
@@ -35,25 +33,13 @@ vi.mock("@/lib/user-bubble-preference", () => ({
   useColorUserBubbles: () => fixture.colorUserBubbles,
   setColorUserBubbles: fixture.setColorUserBubbles,
 }));
-vi.mock("@/components/molecules/SettingsPrimitives", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/components/molecules/SettingsPrimitives")>();
-  return {
-    ...original,
-    Switch: (props: ComponentProps<typeof Switch>) => {
-      fixture.switches.push(props);
-      return createElement(original.Switch, props);
-    },
-  };
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.section = "appearance";
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
-  fixture.switches = [];
   vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { documentElement: { dataset: {} } });
+  vi.stubGlobal("document", { addEventListener() {}, documentElement: { dataset: {} } });
   setLocale("en");
 });
 
@@ -64,8 +50,8 @@ afterEach(() => {
 
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
 
-const trigger = (html: string, label: string) => html.match(new RegExp(`role="combobox" aria-label="${label}"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
-  ?? html.match(new RegExp(`role="radiogroup" aria-label="${label}".*?role="radio" aria-checked="true"[^>]*>([^<]+)<`))?.[1];
+const trigger = (html: string, label: string) => html.match(new RegExp(`aria-label="${label}"[^>]*role="combobox"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
+  ?? html.match(new RegExp(`aria-label="${label}"[^>]*role="radiogroup".*?role="radio"[^>]*aria-checked="true"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1];
 
 describe("Settings → General → Appearance", () => {
   it("draws Grok's Appearance card: Theme, Accent and Language", () => {
@@ -98,7 +84,7 @@ describe("Settings → General → Appearance", () => {
   it("names every switch by the words its row shows, so voice control can say them", () => {
     fixture.section = "general";
     const html = render();
-    const names = fixture.switches.map((props) => props["aria-label"]!);
+    const names = html.match(/<button[^>]*role="switch"[^>]*>/g)!.map((button) => button.match(/aria-label="([^"]*)"/)![1]!);
     expect(names).toContain("Quick updates while working");
     expect(names.filter((name) => !html.includes(`>${name}<`))).toEqual([]);
   });

@@ -1,8 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { REACTIONS, reactorBotId, type Reaction } from "../../../../../../packages/shared/reactions";
 import { messageActionClass } from "./MessageActions";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import { Popover } from "@/components/molecules/Popover";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -65,54 +65,45 @@ function useReaction(threadId: string, message: Message) {
   return { mine, react };
 }
 
+interface ReactionChoice {
+  label: string;
+  emoji: Reaction;
+  mine: boolean;
+  pick: () => void;
+}
+
+const choicesOfButtons = new WeakMap<Element, () => readonly ReactionChoice[]>();
+export const reactionChoices = (button: Element): readonly ReactionChoice[] => choicesOfButtons.get(button)?.() ?? [];
+
+function walkChoices(event: KeyboardEvent<HTMLDivElement>) {
+  const choices = [...event.currentTarget.querySelectorAll("button")];
+  const index = choices.indexOf(document.activeElement as HTMLButtonElement);
+  const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+  const forward = rtl ? "ArrowLeft" : "ArrowRight";
+  const back = rtl ? "ArrowRight" : "ArrowLeft";
+  const next = event.key === forward ? index + 1 : event.key === back ? index - 1
+    : event.key === "Home" ? 0 : event.key === "End" ? choices.length - 1 : null;
+  if (next === null) return;
+  event.preventDefault();
+  choices[(next + choices.length) % choices.length]?.focus();
+}
+
 export function ReactAction({ threadId, message }: { threadId: string; message: Message }) {
   const { mine, react } = useReaction(threadId, message);
   const [open, setOpen] = useState(false);
-  const [end, setEnd] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-  const id = useId();
   const close = (refocus: boolean) => {
     setOpen(false);
     if (refocus) buttonRef.current?.focus({ preventScroll: true });
   };
-  usePopoverDismiss(open, rootRef, () => close(rootRef.current?.contains(document.activeElement) ?? false));
-
   useLayoutEffect(() => {
-    if (!open) return;
-    const box = rowRef.current?.getBoundingClientRect();
-    const button = buttonRef.current?.getBoundingClientRect();
-    if (box && button) setEnd(button.left + box.width > window.innerWidth - 8 && button.right - box.width >= 8);
-    const choices = [...(rowRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    (choices.find((choice) => choice.getAttribute("aria-pressed") === "true") ?? choices[0])?.focus({ preventScroll: true });
-  }, [open]);
-
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    const choices = [...(rowRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-    const index = choices.indexOf(document.activeElement as HTMLButtonElement);
-    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-    const forward = rtl ? "ArrowLeft" : "ArrowRight";
-    const back = rtl ? "ArrowRight" : "ArrowLeft";
-    const next = event.key === forward ? index + 1 : event.key === back ? index - 1
-      : event.key === "Home" ? 0 : event.key === "End" ? choices.length - 1 : null;
-    if (next === null || !choices.length) return;
-    event.preventDefault();
-    choices[(next + choices.length) % choices.length]?.focus();
-  };
+    if (!buttonRef.current) return;
+    choicesOfButtons.set(buttonRef.current, () => REACTIONS.map((emoji) => ({ emoji, label: labelOf(emoji), mine: mine === emoji, pick: () => react(emoji) })));
+  });
 
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onBlur={(event) => { if (!(event.relatedTarget instanceof Node && rootRef.current?.contains(event.relatedTarget))) setOpen(false); }}
-    >
+    <>
       <button
         ref={buttonRef}
         type="button"
@@ -120,44 +111,42 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
         aria-label={t("chat.react")}
         title={open ? undefined : t("chat.react")}
         aria-expanded={open}
-        aria-controls={open ? id : undefined}
         className={cn(messageActionClass, open && "bg-ink/[0.06]")}
       >
         <Icon name="smiley-happy" size={14} />
       </button>
-      {open && (
-        <div
-          ref={rowRef}
-          id={id}
-          role="toolbar"
-          aria-label={t("chat.reactions")}
-          onKeyDown={onKey}
-          className={cn(
-            "popover-surface animate-pop-in absolute top-full z-40 mt-1 flex origin-top-left items-center gap-1 rounded-full bg-menu p-1.5 shadow-(--shadow-popover)",
-            end ? "end-0" : "start-0",
-          )}
-        >
-          {REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              aria-pressed={mine === emoji}
-              aria-label={labelOf(emoji)}
-              onClick={() => {
-                react(emoji);
-                close(true);
-              }}
-              className={cn(
-                "flex size-8 items-center justify-center rounded-full text-[20px] leading-none hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                mine === emoji && "bg-ink/[0.08]",
-              )}
-            >
-              <span aria-hidden="true">{emoji}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      <Popover
+        open={open}
+        onClose={close}
+        anchor={buttonRef}
+        sheet={rowRef}
+        role="toolbar"
+        label={t("chat.reactions")}
+        align="start"
+        initialFocus={() => rowRef.current?.querySelector<HTMLElement>("[aria-pressed=true]") ?? rowRef.current?.querySelector<HTMLElement>("button") ?? null}
+        onKeyDown={walkChoices}
+        className="flex-row items-center gap-1 rounded-full! p-1.5"
+      >
+        {REACTIONS.map((emoji) => (
+          <button
+            key={emoji}
+            type="button"
+            aria-pressed={mine === emoji}
+            aria-label={labelOf(emoji)}
+            onClick={() => {
+              react(emoji);
+              close(true);
+            }}
+            className={cn(
+              "flex size-8 items-center justify-center rounded-full text-[20px] leading-none hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+              mine === emoji && "bg-ink/[0.08]",
+            )}
+          >
+            <span aria-hidden="true">{emoji}</span>
+          </button>
+        ))}
+      </Popover>
+    </>
   );
 }
 

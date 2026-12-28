@@ -31,7 +31,7 @@ export function BoxCallButton({ bot, fill, ink, plain, onCall }: {
       style={plain || onCall ? undefined : { backgroundColor: fill, color: ink }}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full disabled:cursor-default",
-        plain ? "size-8 text-ink-tertiary hover:text-ink disabled:text-ink/[0.26]" : "composer-press size-7 hover:brightness-[0.88] disabled:bg-ink/[0.08] disabled:text-ink/[0.26]",
+        plain ? "size-8 text-ink-tertiary hover:text-ink disabled:text-ink/[0.26]" : "composer-press size-7 hover:brightness-[0.88] disabled:bg-field disabled:text-ink/[0.26]",
       )}
     >
       {plain ? <AudioLines size={16} aria-hidden="true" /> : <Icon name="waveform" variant="filled" size={16} className="composer-glyph" />}

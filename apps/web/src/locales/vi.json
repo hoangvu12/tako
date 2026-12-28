@@ -1023,7 +1023,6 @@
   "composer.mention.aria": "Gắn thẻ bot",
   "composer.mention.agent": "Agent",
   "composer.goal.soloAria": "Làm đến khi xong",
-  "composer.goal.soloTitle": "Làm đến khi xong — bot tiếp tục làm việc cho đến khi hoàn thành mục tiêu",
   "composer.goal.chip": "Mục tiêu",
   "goalRun.coordinating": "{name} đang điều phối",
   "goalRun.aria": "Mục tiêu: {status}",

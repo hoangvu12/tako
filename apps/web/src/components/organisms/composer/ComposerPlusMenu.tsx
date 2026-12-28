@@ -1,49 +1,32 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef } from "react";
 import { Camera, Images, MousePointer2, Paperclip, Plus, Target, X } from "@/icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { systemMenu } from "@/lib/system-menu";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
-import { nextMenuIndex, SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import type { AttachChoices } from "./ComposerFilePickers";
 import { SIMPLE_CONTROL } from "./composer-simple";
 import { Icon } from "@/components/atoms/icons/Icon";
 
-const GOAL_FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-export function GoalToggle({ on, onToggle, compact = false }: { on: boolean; onToggle: () => void; compact?: boolean }) {
-  if (compact) {
-    const off = t("composer.goal.offSolo");
-    return (
-      <button
-        type="button"
-        data-goal-chip
-        aria-label={off}
-        title={off}
-        onClick={onToggle}
-        className={cn("group/goal flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.06] ps-2.5 pe-2 text-[13px] text-ink-secondary transition-colors hover:bg-ink/[0.11] hover:text-ink", GOAL_FOCUS)}
-      >
-        <Target size={14} aria-hidden="true" />
-        {t("composer.goal.soloAria")}
-        <X size={12} aria-hidden="true" className="text-ink-tertiary group-hover/goal:text-ink" />
-      </button>
-    );
-  }
+const PLUS = cn("flex shrink-0 items-center justify-center", FOCUS_RING, SIMPLE_CONTROL);
+const CIRCLE_PLUS = "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] hover:text-ink";
+
+export function GoalChip({ onTurnOff }: { onTurnOff: () => void }) {
+  const off = t("composer.goal.offSolo");
   return (
     <button
       type="button"
-      aria-pressed={on}
-      aria-label={t("composer.goal.soloAria")}
-      title={t("composer.goal.soloTitle")}
-      onClick={onToggle}
-      className={cn(
-        "flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] transition-colors",
-        on ? "bg-ink/[0.11] text-ink" : "bg-ink/[0.06] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink",
-        GOAL_FOCUS,
-      )}
+      data-goal-chip
+      aria-label={off}
+      title={off}
+      onClick={onTurnOff}
+      className={cn("group/goal flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-fill ps-2.5 pe-2 text-[13px] text-ink-secondary transition-colors hover:bg-fill-hover hover:text-ink", FOCUS_RING)}
     >
       <Target size={14} aria-hidden="true" />
-      {on ? "/goal" : t("composer.goal.chip")}
+      {t("composer.goal.soloAria")}
+      <X size={12} aria-hidden="true" className="text-ink-tertiary group-hover/goal:text-ink" />
     </button>
   );
 }
@@ -54,46 +37,30 @@ export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = fa
   attachChoices?: AttachChoices;
   circle?: boolean;
 }) {
-  const items: SidebarMenuItem[] = [
+  const items: MenuRow[] = [
     ...(attachChoices ? [
       { key: "attach:photos", label: t("composer.attach.photos"), icon: <Images size={16} />, onSelect: attachChoices.photos },
       { key: "attach:camera", label: t("composer.attach.camera"), icon: <Camera size={16} />, onSelect: attachChoices.camera },
-    ] satisfies SidebarMenuItem[] : []),
-    { key: "attach", label: t(attachChoices ? "composer.attach.files" : "composer.attachFiles"), icon: circle || attachChoices ? <Paperclip size={16} /> : <Icon name="paperclip" size={14} />, onSelect: onAttach },
+    ] : []),
+    { key: "attach", label: t(attachChoices ? "composer.attach.files" : "composer.attachFiles"), icon: circle || attachChoices ? <Paperclip size={16} /> : <Icon name="paperclip" size={16} />, onSelect: onAttach },
     ...(onPoint ? [{ key: "point", label: t("composer.pointAtScreen"), icon: <MousePointer2 size={16} />, onSelect: onPoint }] : []),
   ];
-  const trigger = (open: boolean) => circle ? (
-    <span
-      data-composer-plus
-      className={cn(
-        "flex size-8 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms]",
-        open ? "text-ink" : "hover:text-ink",
-      )}
-    >
-      <Plus size={22} aria-hidden="true" />
-    </span>
-  ) : (
-    <Icon name="plus" variant="filled" size={16} />
-  );
-  const plusClass = (open: boolean) => cn("flex shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", SIMPLE_CONTROL, open && "bg-ink/10 text-ink");
+  const native = circle ? systemMenu() : null;
+  if (native) return <NativePlusButton items={items} native={native} />;
+  const face = circle ? <Plus size={22} aria-hidden="true" /> : <Icon name="plus" variant="filled" size={16} />;
   if (!circle && items.length === 1) {
     return (
-      <button type="button" data-composer-plus onClick={onAttach} aria-label={t("composer.attachFiles")} className={plusClass(false)}>
-        {trigger(false)}
+      <button type="button" data-composer-plus onClick={onAttach} aria-label={t("composer.attachFiles")} className={PLUS}>
+        {face}
       </button>
     );
   }
-  if (!circle) return <ComposerMenu items={items} renderTrigger={trigger} triggerClass={plusClass} />;
-  const native = systemMenu();
-  if (native) return <NativePlusButton items={items} native={native}>{trigger(false)}</NativePlusButton>;
   return (
-    <SidebarPopoverMenu
-      items={items}
-      ariaLabel={t("composer.add")}
-      triggerTitle={t("composer.add")}
-      triggerClassName="flex shrink-0 rounded-full"
-      renderTrigger={({ open }) => trigger(open)}
-    />
+    <Menu wide={circle} label={t("composer.add")} rows={items} side="top" align="start">
+      <MenuTrigger data-composer-plus aria-label={t("composer.add")} title={t("composer.add")} className={circle ? cn(CIRCLE_PLUS, "aria-expanded:text-ink") : cn(PLUS, "aria-expanded:bg-fill-hover aria-expanded:text-ink")}>
+        {face}
+      </MenuTrigger>
+    </Menu>
   );
 }
 
@@ -103,20 +70,20 @@ const ATTACH_SYMBOL: Record<string, string> = {
   attach: "paperclip",
 };
 
-function NativePlusButton({ items, native, children }: {
-  items: SidebarMenuItem[];
+function NativePlusButton({ items, native }: {
+  items: MenuRow[];
   native: NonNullable<ReturnType<typeof systemMenu>>;
-  children: ReactNode;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
     <button
       ref={buttonRef}
       type="button"
+      data-composer-plus
       aria-haspopup="menu"
       aria-label={t("composer.add")}
       title={t("composer.add")}
-      className="flex shrink-0 rounded-full"
+      className={CIRCLE_PLUS}
       onClick={() => {
         const anchor = buttonRef.current?.getBoundingClientRect();
         if (!anchor) return;
@@ -126,99 +93,11 @@ function NativePlusButton({ items, native, children }: {
           symbol: ATTACH_SYMBOL[item.key],
           disabled: item.disabled,
         }))).then((key) => {
-          if (key !== null) items.find((item) => item.key === key)?.onSelect();
+          if (key !== null) items.find((item) => item.key === key)?.onSelect?.();
         });
       }}
     >
-      {children}
+      <Plus size={22} aria-hidden="true" />
     </button>
-  );
-}
-
-function ComposerMenu({ items, renderTrigger, triggerClass }: { items: SidebarMenuItem[]; renderTrigger: (open: boolean) => ReactNode; triggerClass: (open: boolean) => string }) {
-  const [open, setOpen] = useState(false);
-  const motion = useMenuMotion(open);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const close = (refocus: boolean) => {
-    setOpen(false);
-    if (refocus) triggerRef.current?.focus();
-  };
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-  const rows = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close(true);
-      return;
-    }
-    const list = rows();
-    const next = nextMenuIndex(event.key, list.indexOf(document.activeElement as HTMLButtonElement), list.length);
-    if (next === null) return;
-    event.preventDefault();
-    list[next]?.focus();
-  };
-  return (
-    <div ref={rootRef} className="relative flex shrink-0" onKeyDown={open ? onKeyDown : undefined}>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        aria-label={t("composer.add")}
-        title={open ? undefined : t("composer.add")}
-        data-composer-plus
-        onClick={(event) => {
-          const opening = !open;
-          setOpen(opening);
-          if (opening && event.detail === 0) requestAnimationFrame(() => rows()[0]?.focus());
-        }}
-        className={triggerClass(open)}
-      >
-        {renderTrigger(open)}
-      </button>
-      {motion.shown && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-label={t("composer.add")}
-          data-composer-menu
-          {...motion.exitProps}
-          className={cn(
-            "popover-surface absolute bottom-full start-0 z-40 mb-1 flex w-max min-w-[200px] max-w-[280px] origin-bottom-left flex-col gap-0.5 rounded-[16px] bg-menu p-1.5",
-            motion.className,
-          )}
-        >
-          {items.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              role="menuitem"
-              data-menu-key={item.key}
-              onClick={() => {
-                close(false);
-                item.onSelect();
-              }}
-              className="flex h-8 w-full items-center gap-1.5 rounded-[10px] px-2 text-start text-[14px] leading-5 tracking-[0.01em] text-ink transition-colors hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-none"
-            >
-              <span className="flex size-[18px] shrink-0 items-center justify-center text-ink/[0.66] [&_svg]:size-3.5 [&_svg]:stroke-[1.75]" aria-hidden="true">{item.icon}</span>
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

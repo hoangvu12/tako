@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useKeptAnswer, useKeptChoices, useKeptVersions } from "@/state/server-data/kept-values";
 import { rowCls, rowEndCls, RowMark } from "@/components/molecules/ListRows";
-import { rowButtonCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
 
 interface Kept { ids: readonly string[]; from: string; at: number; value?: string; ownKey?: boolean }
 
@@ -26,8 +26,8 @@ function KeptRow({ label, underMark, insideRow, ...kept }: Kept & { label?: stri
         {problem ?? [label, keptWords(kept)].filter(Boolean).join(" · ")}
       </span>
       <div className={cn(rowEndCls, insideRow && "gap-x-2!")}>
-        <button type="button" className={rowButtonCls} disabled={busy} aria-describedby={id} onClick={() => void answer(true)}>{t("kept.use")}</button>
-        <button type="button" className={rowButtonCls} disabled={busy} aria-describedby={id} onClick={() => void answer(false)}>{t("kept.remove")}</button>
+        <Button size="row" disabled={busy} aria-describedby={id} onClick={() => void answer(true)}>{t("kept.use")}</Button>
+        <Button size="row" disabled={busy} aria-describedby={id} onClick={() => void answer(false)}>{t("kept.remove")}</Button>
       </div>
     </div>
   );

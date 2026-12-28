@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode, type Ref } from "react";
 import { Check, ChevronRight, Copy, type GlyphIcon } from "@/icons";
 
 import { cn } from "@/lib/cn";
@@ -10,10 +10,12 @@ import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/c
 import { useNativeTrail } from "@/mobile/native-push";
 import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./GrokDialog";
-import { SelectPill, type SelectPillOption } from "@/components/atoms/SelectPill";
-import { Toggle } from "@/components/atoms/Toggle";
+import { Button } from "@/components/atoms/Button";
+import { IconButton } from "@/components/atoms/IconButton";
+import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } from "./GrokDialog";
+import { Switch } from "@/components/atoms/Switch";
+import { TextButton } from "@/components/atoms/TextButton";
+import { Dropdown, type DropdownOption } from "./Dropdown";
 import { EmptyNote, type TakoPictureProps } from "./TakoPicture";
 import { useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
 import { useSpot } from "@/components/organisms/settings/settings-spot";
@@ -26,7 +28,6 @@ const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondar
 const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
 export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
-/** The quiet 30px pill, and the ink one for the single action that commits. */
 export const pillCls = rowButtonCls;
 export const pillPrimaryCls = rowPrimaryCls;
 
@@ -45,11 +46,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
 }
 
 export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
-  return (
-    <button type="button" {...rest} onClick={onClick} className="relative -my-1 -me-1.5 shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
-      {children}
-    </button>
-  );
+  return <TextButton {...rest} onClick={onClick} className="-my-1 -me-1.5 max-w-none">{children}</TextButton>;
 }
 
 const InSections = createContext(false);
@@ -242,7 +239,7 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
   icon?: GlyphIcon;
   leading?: ReactNode;
   checked: boolean;
-  onChange: () => void;
+  onChange: () => void | Promise<unknown>;
   disabled?: boolean;
   tone?: { on: string; hover: string };
   label?: string;
@@ -257,14 +254,13 @@ export function SwitchRow({ title, hint, icon, leading, checked, onChange, disab
       {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} />
       {extra}
-      <Toggle
-        tone={tone}
+      <Switch
+        tint={tone}
         checked={checked}
         disabled={disabled}
         title={tooltip}
         aria-label={label ?? (typeof title === "string" ? title : undefined)}
-        onClick={onChange}
-        className="disabled:cursor-not-allowed"
+        onCheckedChange={onChange}
       />
     </div>
   );
@@ -275,7 +271,7 @@ export function SelectRow<V extends string>({ title, hint, leading, value, optio
   hint?: ReactNode;
   leading?: ReactNode;
   value: V;
-  options: readonly SelectPillOption<V>[];
+  options: readonly DropdownOption<V>[];
   onChange: (value: V) => void;
   disabled?: boolean;
   label?: string;
@@ -297,19 +293,16 @@ export function SelectRow<V extends string>({ title, hint, leading, value, optio
     >
       {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} />
-      <SelectPill
+      <Dropdown
+        look="bare"
         data-panel-select={rest["data-panel-select"]}
-        aria-label={label ?? (typeof title === "string" ? title : "")}
+        label={label ?? (typeof title === "string" ? title : "")}
         title={tooltip}
         value={value}
         options={options}
         disabled={disabled}
-        onChange={onChange}
-        className={cn(
-          "static my-0 mr-0 h-auto max-w-[50%] gap-1.5 rounded-none border-0 bg-transparent p-0 text-ink-secondary",
-          "hover:bg-transparent aria-expanded:bg-transparent focus-visible:ring-0 disabled:opacity-100",
-          "after:absolute after:inset-0 after:rounded-lg after:content-['']",
-        )}
+        onValueChange={onChange}
+        className="max-w-[50%] text-ink-secondary focus-visible:outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
       />
     </div>
   );
@@ -357,10 +350,9 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
         <div data-row-title="" className={titleCls}>{title}</div>
         <code data-copy-text="" className={cn("block font-mono text-[12px] leading-4 text-ink-secondary select-all", multiline ? "overflow-x-auto whitespace-pre" : "truncate")}>{text}</code>
       </div>
-      <button type="button" onClick={copy} aria-label={label} title={label}
-        className={cn("-me-[7.5px] flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink", focusCls)}>
-        {state === "copied" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-      </button>
+      <IconButton label={label} size="row" square onClick={copy} className="-me-[7.5px]">
+        {state === "copied" ? <Check size={14} /> : <Copy size={14} />}
+      </IconButton>
     </div>
   );
 }
@@ -445,20 +437,10 @@ export function WipeStack({ at, depth, group, layer }: { at: string; depth: numb
 
 export function BackButton({ onBack, label = t("common.back") }: { onBack: () => void; label?: string }) {
   return (
-    <button
-      type="button"
-      data-settings-back=""
-      onClick={onBack}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "-ms-[11px] me-px inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
-        "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
-      )}
-    >
+    <IconButton label={label} size="tight" square data-settings-back="" onClick={onBack} className="-ms-[11px] me-px">
       <Icon name="chevron-left" size={14} className="rtl:-scale-x-100 max-sm:in-[.settings-pane-header]:hidden" />
       <Icon name="arrow-left" size={22} className="hidden rtl:-scale-x-100 max-sm:in-[.settings-pane-header]:inline-flex" />
-    </button>
+    </IconButton>
   );
 }
 
@@ -588,7 +570,7 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
 
 type NativeForm = Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & { onSaved?: (values: Record<string, string>) => void };
 
-export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
   saveLabel?: string;
@@ -638,17 +620,17 @@ export function FormDialog({ title, description, saveLabel = t("common.save"), b
         width={width}
         onClose={onClose}
         nativeAction={{
-          label: onSave ? busy ? busyLabel : saveLabel : t("common.done"),
+          label: onSave ? (busy && busyLabel) || saveLabel : t("common.done"),
           role: onSave ? "confirm" : "done",
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
         }}
         alwaysOnFooter={onSave
-          ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
-          : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
-        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>
-          {busyLabel === saveLabel ? saveLabel : <SteadyLabel words={[saveLabel, busyLabel]}>{busy ? busyLabel : saveLabel}</SteadyLabel>}
-        </button>}
+          ? <Button onClick={onClose}>{cancelLabel ?? t("common.cancel")}</Button>
+          : <Button look="primary" type="submit" form={formId}>{t("common.done")}</Button>}
+        footer={onSave && (
+          <Button className="min-w-0 shrink" look="primary" type="submit" form={formId} disabled={!canSave} busy={busy} busyLabel={busyLabel}>{saveLabel}</Button>
+        )}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}
@@ -668,26 +650,26 @@ function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeFo
   onClose: () => void;
 }) {
   const offReason = useOffReason();
-  const latest = useRef({ nativeForm, onClose, offReason });
-  latest.current = { nativeForm, onClose, offReason };
+  const asked = useEffectEvent(() => ({ fields: nativeForm.fields, requireChange: nativeForm.requireChange }));
+  const submitted = useEffectEvent((values: Record<string, string>) => offReason ?? nativeForm.onSubmit?.(values));
+  const answered = useEffectEvent((saved: Record<string, string> | null) => {
+    if (saved) nativeForm.onSaved?.(saved);
+    onClose();
+  });
 
   useEffect(() => {
     const dialogs = systemDialogs();
     if (!dialogs) return;
     let alive = true;
-    const { fields, requireChange } = latest.current.nativeForm;
     void dialogs.form({
       title,
       description,
       saveLabel,
       cancelLabel,
-      fields,
-      requireChange,
-      onSubmit: (values) => latest.current.offReason ?? latest.current.nativeForm.onSubmit?.(values),
+      ...asked(),
+      onSubmit: (values) => submitted(values),
     }).then((result) => {
-      if (!alive) return;
-      if (result.saved) latest.current.nativeForm.onSaved?.(result.values);
-      latest.current.onClose();
+      if (alive) answered(result.saved ? result.values : null);
     });
     return () => {
       alive = false;

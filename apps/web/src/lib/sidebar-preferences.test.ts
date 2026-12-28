@@ -9,14 +9,10 @@ import {
   SIDEBAR_SECTION_ORDER_KEY,
   SIMPLE_SIDEBAR_WIDTH_KEY,
   clampSidebarWidth,
-  loadPinnedCircles,
   loadPinnedCircleOrder,
-  loadUniversalPins,
   loadCollapsedSections,
   loadSectionOrder,
   loadSidebarWidth,
-  parsePinnedCircles,
-  parseUniversalPins,
   parseSidebarDensity,
   saveCollapsedSections,
   setPinnedCircleOrder,
@@ -132,21 +128,6 @@ describe("sidebar section preferences", () => {
   });
 });
 
-describe("pinned circles preference", () => {
-  it("defaults off, reads only the exact flag, and survives blocked storage", () => {
-    expect(parsePinnedCircles("true")).toBe(true);
-    expect(parsePinnedCircles("false")).toBe(false);
-    expect(parsePinnedCircles("yes")).toBe(false);
-    expect(parsePinnedCircles("1")).toBe(false);
-    expect(parsePinnedCircles(null)).toBe(false);
-    expect(loadPinnedCircles({ getItem: () => "true" })).toBe(true);
-    expect(loadPinnedCircles({ getItem: () => "false" })).toBe(false);
-    expect(loadPinnedCircles({ getItem: () => "untrusted" })).toBe(false);
-    expect(loadPinnedCircles({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
-    expect(loadPinnedCircles(null)).toBe(false);
-  });
-});
-
 describe("pinned circle order", () => {
   it("keeps one deduplicated order, ignores a malformed list, and keeps the order for the session when storage is blocked", () => {
     const setItem = vi.fn();
@@ -158,19 +139,5 @@ describe("pinned circle order", () => {
     expect(() => setPinnedCircleOrder(["c", "b"], { setItem: () => { throw new Error("blocked"); } })).not.toThrow();
     function Probe() { return createElement("i", null, usePinnedCircleOrder().join(",")); }
     expect(renderToStaticMarkup(createElement(Probe))).toBe("<i>c,b</i>");
-  });
-});
-
-describe("universal pins preference", () => {
-  it("defaults off, reads only the exact flag, and survives blocked storage", () => {
-    expect(parseUniversalPins("true")).toBe(true);
-    expect(parseUniversalPins("false")).toBe(false);
-    expect(parseUniversalPins("yes")).toBe(false);
-    expect(parseUniversalPins(null)).toBe(false);
-    expect(loadUniversalPins({ getItem: () => "true" })).toBe(true);
-    expect(loadUniversalPins({ getItem: () => "false" })).toBe(false);
-    expect(loadUniversalPins({ getItem: () => "untrusted" })).toBe(false);
-    expect(loadUniversalPins({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
-    expect(loadUniversalPins(null)).toBe(false);
   });
 });

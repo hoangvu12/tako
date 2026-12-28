@@ -14,7 +14,7 @@ import { mayRunNow, RoutineBody, routineMenu, whenNext } from "./RoutineBody";
 import { pillCls } from "@/components/molecules/RoutineRows";
 import { useRoutineDraft } from "./routine-drafts";
 import { useShownRoutine, type ShownRoutine } from "./routine-saves";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { Gone } from "@/components/molecules/Gone";
 import { tabId, type TabOf } from "@/components/organisms/right-side/tab-kinds";
@@ -75,15 +75,14 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
         ) : (
           <>
             <div className="@max-[420px]:order-2">
-              <SidebarPopoverMenu
-                grok
-                placement="below"
-                align="end"
-                ariaLabel={t("mobile.routines.actions")}
-                triggerClassName="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />}
-                items={routineMenu(shown, actions, (routineId) => dispatch({ type: "openRoutine", routineId, botId: bot.id }), () => setDeleting(true))}
-              />
+              <Menu label={t("mobile.routines.actions")} rows={routineMenu(shown, actions, (routineId) => dispatch({ type: "openRoutine", routineId, botId: bot.id }), () => setDeleting(true))}>
+                <MenuTrigger
+                  aria-label={t("mobile.routines.actions")}
+                  className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <MoreHorizontal size={16} aria-hidden="true" />
+                </MenuTrigger>
+              </Menu>
             </div>
             <button type="button" data-routine-action="run" disabled={!mayRunNow(automation, actions)} onClick={() => void actions.runNow(automation)} className={cn(pillCls, "@max-[420px]:order-1")}>
               <SteadyLabel words={[t("automations.runNow"), t("automations.starting")]}>{t(actions.busy?.startsWith("run:") ? "automations.starting" : "automations.runNow")}</SteadyLabel>
@@ -91,9 +90,8 @@ function RoutinePage({ tab, bot, shown }: { tab: TabOf<"routine">; bot: Bot; sho
             <BotSwitch
               color={bot.color}
               checked={automation.enabled}
-              disabled={actions.busy?.startsWith("toggle:")}
               aria-label={t("automations.toggle", { name: title })}
-              onClick={() => void actions.toggle(automation)}
+              onClick={() => actions.toggle(automation)}
               className="ms-2 @max-[420px]:order-3 @max-[420px]:ms-auto"
             />
           </>

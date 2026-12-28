@@ -5,16 +5,9 @@ import { describe, expect, it, vi } from "vite-plus/test";
 vi.stubEnv("VITE_TAKO_DEV_TOOLS", "0");
 vi.mock("react-dom", async (importOriginal) => ({ ...await importOriginal<typeof import("react-dom")>(), createPortal: (children: unknown) => children }));
 
-import {
-  phoneMenuItems,
-  placeMenuItems,
-  profileInitials,
-  profileMenuItems,
-  accountLabel,
-  profileLabel,
-  grokProfileMenuItems,
-  ProfileFace,
-} from "./SidebarProfileMenu";
+import { ProfileFace, profileInitials, profileLabel } from "./person-face";
+import { grokProfileMenuItems, phoneMenuItems, placeMenuItems, profileMenuItems } from "./profile-menu-items";
+import { accountLabel } from "./SidebarProfileMenu";
 import { platformLabel } from "@/lib/app-links";
 import { profileForSession } from "@/lib/session";
 import {
@@ -79,7 +72,7 @@ describe("the phone entries", () => {
     const onConnect = vi.fn();
     return { list: phoneMenuItems({ entry: connectPhoneEntry(target, access), connected, onConnect }), onConnect };
   };
-  const shown = (...args: Parameters<typeof items>) => items(...args).list.map((item) => [item.label, item.subtitle ?? null]);
+  const shown = (...args: Parameters<typeof items>) => items(...args).list.map((item) => [item.label, item.note ?? null]);
 
   it("on this computer: one Connect your phone, never a second line for the cloud", () => {
     expect(shown("computer", null)).toEqual([["Connect your phone", "To this computer"]]);
@@ -93,14 +86,14 @@ describe("the phone entries", () => {
 
   it("the line opens the one dialog", () => {
     const { list, onConnect } = items("computer", null);
-    list[0]!.onSelect();
+    list[0]!.onSelect!();
     expect(onConnect).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("shows this computer's live phone on this computer's line only", () => {
-    expect(items("computer", null, true).list[0]!.trailing).toBeTruthy();
-    expect(items("computer", null, false).list[0]!.trailing).toBeUndefined();
-    expect(items("server", admin, true).list[0]!.trailing).toBeUndefined();
+    expect(items("computer", null, true).list[0]!.end).toBeTruthy();
+    expect(items("computer", null, false).list[0]!.end).toBeUndefined();
+    expect(items("server", admin, true).list[0]!.end).toBeUndefined();
   });
 });
 
@@ -133,7 +126,7 @@ describe("profileMenuItems", () => {
   it("lists usage, the phone, shortcuts, about, settings and the update in one group", () => {
     const items = build();
     expect(items.map((item) => item.key)).toEqual(["usage", "phone-app", "shortcuts", "about", "settings", "update"]);
-    expect(items.some((item) => item.separatorBefore)).toBe(false);
+    expect(items.some((item) => item.startsGroup)).toBe(false);
   });
 
   it("adds start fresh after about in a developer build, never over the chat", async () => {
@@ -149,7 +142,7 @@ describe("profileMenuItems", () => {
 
   it("opens the Usage page of Settings", () => {
     const onUsage = vi.fn();
-    build({ onUsage }).find((item) => item.key === "usage")!.onSelect();
+    build({ onUsage }).find((item) => item.key === "usage")!.onSelect!();
     expect(onUsage).toHaveBeenCalledOnce();
   });
 });
@@ -182,8 +175,8 @@ describe("Simple mode's account menu", () => {
     const here = place();
     const items = placeMenuItems(here);
     expect(items.map((item) => [item.key, item.label])).toEqual([["place", "This computer"]]);
-    expect(items[0]!.trailing).toBeTruthy();
-    items[0]!.onSelect();
+    expect(items[0]!.end).toBeTruthy();
+    items[0]!.onSelect!();
     expect(here.openMenu).toHaveBeenCalledTimes(1);
   });
 
@@ -198,16 +191,16 @@ describe("grok's profile menu", () => {
   it("leads with the automation the avatar's red dot is for, so the dot always has somewhere to go", () => {
     const onNeedsYou = vi.fn();
     const items = grokProfileMenuItems({ ...base, onNeedsYou });
-    expect(items[0]).toMatchObject({ key: "needs-you", label: "Automations need you", attention: true, attentionTone: "danger" });
-    expect(items[1]).toMatchObject({ key: "mobile", separatorBefore: true });
-    items[0]!.onSelect();
+    expect(items[0]).toMatchObject({ key: "needs-you", label: "Automations need you", dot: "danger" });
+    expect(items[1]).toMatchObject({ key: "mobile", startsGroup: true });
+    items[0]!.onSelect!();
     expect(onNeedsYou).toHaveBeenCalledOnce();
   });
 
   it("has no phone row while the phone app is hidden, and still sets the needs-you row apart", () => {
     const items = grokProfileMenuItems({ ...base, onGetApp: undefined, onNeedsYou: vi.fn() });
     expect(items.map((item) => item.key)).toEqual(["needs-you", "shortcuts", "about", "settings"]);
-    expect(items[1]).toMatchObject({ key: "shortcuts", separatorBefore: true });
+    expect(items[1]).toMatchObject({ key: "shortcuts", startsGroup: true });
   });
 
   it("ends with Settings, then the place this window is in, which opens the list of places", () => {
@@ -215,21 +208,21 @@ describe("grok's profile menu", () => {
     const places = placeMenuItems({ current: { local: true, name: "This computer" }, openMenu, switchable: true });
     const items = grokProfileMenuItems({ ...base, places });
     expect(items.map((item) => item.label).slice(-2)).toEqual(["Settings", "This computer"]);
-    expect(items.at(-1)).toMatchObject({ separatorBefore: true });
-    items.at(-1)!.onSelect();
+    expect(items.at(-1)).toMatchObject({ startsGroup: true });
+    items.at(-1)!.onSelect!();
     expect(openMenu).toHaveBeenCalledOnce();
   });
 
   it("keeps grok's own rows alone while nothing needs the person", () => {
     const items = grokProfileMenuItems(base);
     expect(items.map((item) => item.key)).toEqual(["mobile", "shortcuts", "about", "settings"]);
-    expect(items.some((item) => item.separatorBefore)).toBe(false);
+    expect(items.slice(1).some((item) => item.startsGroup)).toBe(false);
   });
 });
 
 describe("personFace", () => {
   it("draws the person's photo, else a head from the address or name; nothing for nobody", async () => {
-    const { personFace } = await import("./SidebarProfileMenu");
+    const { personFace } = await import("./person-face");
     expect(personFace({ email: "BOB@example.test" })).toEqual({ id: "bob@example.test" });
     expect(personFace({ name: "Bob", avatarUrl: "/bob.png" })).toEqual({ id: "Bob", avatarUrl: "/bob.png", avatar: "photo" });
     expect(personFace({})).toBeNull();

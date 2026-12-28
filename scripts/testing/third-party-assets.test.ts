@@ -38,11 +38,6 @@ const MARKERS: Array<[RegExp, string]> = [
   [/Grok Bot's own/i, "material taken from Grok Bot"],
 ];
 
-// files the mascot and look-and-feel rewrites are replacing; each entry goes once its file no longer matches
-const PENDING: Record<string, string> = {
-  "apps/web/src/lib/motion-presets.ts": "the look and feel rewrite",
-};
-
 const TEXT = /\.(ts|tsx|js|jsx|mjs|cjs|css|html|json|md|svg|yml|yaml|txt)$/;
 
 function files(): string[] {
@@ -68,17 +63,12 @@ describe("third-party assets stay out", () => {
 
   it("names none of the removed fonts, icon map or engine", () => {
     const hits: string[] = [];
-    for (const file of all.filter((name) => TEXT.test(name) && !PENDING[name] && !DETECTORS.includes(name))) {
+    for (const file of all.filter((name) => TEXT.test(name) && !DETECTORS.includes(name))) {
       const text = read(file).toString("utf8");
       for (const [marker, what] of MARKERS) if (marker.test(text)) hits.push(`${file}: ${what}`);
       // a name -> private-use codepoint table is an icon font's glyph map, whatever it is called
       if ((text.match(/:\s*0x[ef][0-9a-f]{3}\b/gi) ?? []).length > 20) hits.push(`${file}: an icon-font codepoint map`);
     }
     expect(hits).toEqual([]);
-  });
-
-  it("lists only pending files that still need their rewrite", () => {
-    const stale = Object.keys(PENDING).filter((file) => !existsSync(ROOT + file) || !MARKERS.some(([marker]) => marker.test(read(file).toString("utf8"))));
-    expect(stale).toEqual([]);
   });
 });

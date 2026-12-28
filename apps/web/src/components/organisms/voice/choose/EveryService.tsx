@@ -5,7 +5,7 @@ import { LONGEST_WORD_TO_KNOW, MOST_WORDS_TO_KNOW, type PauseStep, type VoiceSer
 import { X } from "@/icons";
 import { t } from "@/lib/i18n";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { secondLine } from "./ModelRow";
 import { serviceName, useVoiceSettings, type CallChoice, type ServiceId } from "./services";
@@ -104,12 +104,12 @@ export function ForEveryService({ services, callsUse }: { services: readonly Voi
     <SettingsGroup label={t("voice.every.title")} block="voice-every">
       <SettingsRows>
         <SettingRow title={t("settings.voice.language")} subtitle={secondLine(t("settings.voice.languageHint"))}>
-          <SettingsSelect data-settings-select="voice-language" aria-label={t("settings.voice.language")} value={voice?.language ?? "auto"}
-            options={languages} onChange={(event) => void save({ language: event.target.value })} />
+          <Dropdown data-settings-select="voice-language" label={t("settings.voice.language")} value={voice?.language ?? "auto"}
+            options={languages} onValueChange={(language) => void save({ language })} />
         </SettingRow>
         <SettingRow title={t("voice.every.pause")} subtitle={secondLine(withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause)))}>
-          <SettingsSelect data-settings-select="voice-pause" aria-label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
-            options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onChange={(event) => void save({ pause: event.target.value as PauseStep })} />
+          <Dropdown data-settings-select="voice-pause" label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
+            options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onValueChange={(pause) => void save({ pause })} />
         </SettingRow>
         <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => save({ words: next })} />
       </SettingsRows>

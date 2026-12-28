@@ -1,22 +1,22 @@
 import { memo, useEffect, useRef, useState, type Dispatch } from "react";
-import { createPortal } from "react-dom";
-import { Archive, ArchiveRestore, BellOff, Clock, Clock3, FolderInput, Link2, Link2Off, Loader2, MoreHorizontal, Pencil, Pin, PinOff, RefreshCw, Trash2 } from "@/icons";
+import { Archive, ArchiveRestore, Clock3, FolderInput, Link2, Link2Off, Loader2, MoreHorizontal, Pencil, Pin, PinOff, RefreshCw, Trash2 } from "@/icons";
 import type { Action, BotProject, Task } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
-import { useHeldMenuMotion } from "@/components/molecules/MenuMotion";
+import { BareField } from "@/components/atoms/BareField";
+import { Spinner } from "@/components/atoms/Spinner";
+import { Menu, MenuContextTrigger, menuGroups, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
+import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
 import { nextRename } from "@/lib/rename";
 import { threadRefUrl } from "@/lib/thread-refs";
 import { copyText } from "@/lib/copy-text";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
 import { threadLinkLabel } from "../../../../../../packages/shared/thread-link";
 import { isSnoozed, orderedThreadList } from "../../../../../../packages/shared/wire";
-import { Select } from "@/components/atoms/Select";
 import { WorkingTimer } from "@/components/atoms/tako/WorkingIndicator";
 import { localizedTaskTitle } from "@/lib/task-title";
+import { sameFields } from "./same";
 
 export { isSnoozed, orderedThreadList };
 
@@ -69,7 +69,6 @@ export function threadByline(task: Pick<Task, "openedBy" | "closedBy" | "archive
   return isSnoozed(task) ? t("task.snoozed") : threadOpenerLabel(task);
 }
 
-/** Present, not truthy: a thread stored with archivedAt: 0 is archived. */
 export const isArchived = (task: Pick<Task, "archivedAt">): boolean => task.archivedAt !== undefined;
 
 const nextSixPm = () => {
@@ -121,7 +120,6 @@ export function orderedSidebarThreads<T extends ThreadRowTask>(tasks: T[], activ
     .map((entry) => entry.task);
 }
 
-/** The store actions behind a bot's thread-row menu, for every list that draws that bot's threads. */
 export function threadRowActions(botId: string, dispatch: Dispatch<Action>, generatedTitles: boolean) {
   return {
     onRename: (task: { threadId: string }, title: string) => dispatch({ type: "renameTask", botId, threadId: task.threadId, title }),
@@ -152,31 +150,20 @@ type ThreadRowProps = {
   onPin?: (task: ThreadRowTask, pinned: boolean) => void;
   onSnooze?: (task: ThreadRowTask, snoozedUntil: number | null) => void;
   onLink?: (task: ThreadRowTask, link: string | null) => void;
-  /** The bot panel's taller row: `preview` (the conversation's last line) under the title, and how long a running turn
-   * has worked. */
   panel?: boolean;
   preview?: string;
-};
-
-const sameFields = <T extends object>(a: T, b: T): boolean => {
-  const keys = Object.keys(a) as (keyof T)[];
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 };
 
 const sameThreadRow = ({ task: previousTask, ...previous }: ThreadRowProps, { task, ...next }: ThreadRowProps): boolean =>
   sameFields(previousTask, task) && sameFields(previous, next);
 
 export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, current, folders, onSelect, onRename, onRegenerateTitle, onDelete, onMove, onArchive, onPin, onSnooze, onLink, activityLabel, now, panel = false, preview }: ThreadRowProps) {
-  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
-  const menuMotion = useHeldMenuMotion(menu);
-  useCloseWhenOff(menu !== null, () => setMenu(null));
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [deleting, setDeleting] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const displayTitle = localizedTaskTitle(task.title);
   const finishing = useRef(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
   const status = task.activity === "waiting-on-you" ? t("task.waiting") : isWaitingOnTeammate(task) ? waitLabel(task, "task.waitingOnTeammate") : isWorking(task) ? activityLabel ?? t("chat.activity.working") : task.queued ? t("task.queued") : null;
   const byline = threadByline(task);
@@ -186,18 +173,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
   const closed = Boolean(task.closedBy) && !status;
   const archived = isArchived(task);
   const snoozed = isSnoozed(task);
-  const contextMenu = (event: React.MouseEvent) => { event.preventDefault(); openMenu(event.clientX, event.clientY); };
-  const openMenu = (x: number, y: number) => setMenu({ left: Math.max(8, Math.min(x, window.innerWidth - 228)), top: Math.max(8, Math.min(y, window.innerHeight - 230)) });
-  const startRename = () => { finishing.current = false; setDraft(task.title); setRenaming(true); setMenu(null); };
+  const startRename = () => { finishing.current = false; setDraft(task.title); setRenaming(true); };
   const copyLink = () => {
-    setMenu(null);
     void copyText(threadRefUrl({ botId: ownerId, threadId: task.threadId }));
   };
-  const regenerateTitle = () => {
-    if (!onRegenerateTitle || regenerating) return;
+  const regenerateTitle = () => new Promise<void>((resolve, reject) => {
     setRegenerating(true);
-    onRegenerateTitle(task, (ok) => { setRegenerating(false); if (ok) setMenu(null); });
-  };
+    onRegenerateTitle?.(task, (ok) => { setRegenerating(false); if (ok) resolve(); else reject(new Error("title")); });
+  });
   const finishRename = (save: boolean) => {
     if (finishing.current) return;
     finishing.current = true;
@@ -205,29 +188,30 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
     setRenaming(false);
     if (title) onRename(task, title);
   };
-  useEffect(() => {
-    if (!menu) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    const outside = (event: MouseEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target) && !actionRef.current?.contains(event.target)) setMenu(null);
-    };
-    window.addEventListener("mousedown", outside);
-    return () => window.removeEventListener("mousedown", outside);
-  }, [menu]);
-  useEffect(() => {
-    if (!menu || !menuRef.current) return;
-    const keepOnScreen = () => {
-      const el = menuRef.current;
-      if (!el) return;
-      const top = Math.max(8, window.innerHeight - el.offsetHeight - 8);
-      setMenu((current) => (current && current.top > top ? { ...current, top } : current));
-    };
-    keepOnScreen();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(keepOnScreen);
-    observer?.observe(menuRef.current);
-    window.addEventListener("resize", keepOnScreen);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", keepOnScreen); };
-  }, [menu]);
+  const folder = folders?.find((one) => one.id === task.projectId);
+  const busy = isWorking(task);
+  const snoozeFor = (key: string, label: LocaleKey, at: number | (() => number)): MenuRow => ({ key, label: t(label), disabled: busy, onSelect: () => onSnooze?.(task, typeof at === "number" ? at : at()) });
+  const rows = menuGroups([
+    [
+      { key: "link", label: t("task.copyLink"), icon: <Link2 size={16} />, onSelect: copyLink },
+      { key: "rename", label: t("task.renameAria"), icon: <Pencil size={16} />, onSelect: startRename },
+      onRegenerateTitle && { key: "title", label: t(regenerating ? "task.regeneratingTitle" : "task.regenerateTitle"), icon: regenerating ? <Spinner size="icon" /> : <RefreshCw size={16} />, disabled: regenerating, onSelect: regenerateTitle },
+      onMove && folders?.length ? { key: "folder", label: t("folder.move"), icon: <FolderInput size={16} />, submenu: [
+        { key: "none", label: t("folder.none"), checked: !folder, onSelect: () => onMove(task, null) },
+        ...folders.map((one) => ({ key: one.id, label: `${one.emoji ? `${one.emoji} ` : ""}${one.name}`, checked: one === folder, onSelect: () => onMove(task, one.id) })),
+      ] } : null,
+      onPin && { key: "pin", label: t(task.pinned === true ? "sidebar.bot.unpin" : "sidebar.bot.pin"), icon: task.pinned === true ? <PinOff size={16} /> : <Pin size={16} />, onSelect: () => onPin(task, task.pinned !== true) },
+      onLink && task.link ? { key: "remove-link", label: t("task.removeLink"), icon: <Link2Off size={16} />, onSelect: () => onLink(task, null) } : null,
+      onArchive && { key: "archive", label: t(archived ? "task.unarchive" : "task.archive"), icon: archived ? <ArchiveRestore size={16} /> : <Archive size={16} />, disabled: busy, onSelect: () => onArchive(task, archived ? null : Date.now()) },
+    ],
+    onSnooze ? [
+      { ...snoozeFor("snooze", "task.snoozeUntilActivity", 0), heading: t("task.snooze") },
+      snoozeFor("tonight", "task.snoozeTonight", nextSixPm),
+      snoozeFor("tomorrow", "task.snoozeTomorrow", tomorrowNineAm),
+      snoozed ? { key: "stop-snoozing", label: t("task.stopSnoozing"), onSelect: () => onSnooze(task, null) } : null,
+    ] : [],
+    [{ key: "delete", label: t("task.deleteAria"), icon: <Trash2 size={16} />, danger: true, disabled: busy, onSelect: () => setDeleting(true) }],
+  ]);
   const heading = <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
     <span dir="auto" className={cn("min-w-0 flex-1 max-w-max truncate", task.unread && "font-semibold text-ink", (closed || archived || snoozed) && !current && "text-ink-tertiary")}>{displayTitle}</span>
     {byline && (
@@ -235,16 +219,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
     )}
   </span>;
   return <>
+    <Menu label={t("task.actions", { title: displayTitle })} rows={rows} align="start">
     <div className={cn("group/thread relative flex min-w-0 items-center rounded-md", current ? "bg-raised" : "hover:bg-raised/50", panel && cn("items-start rounded-[10px]", current ? "bg-ink/[0.07]" : "hover:bg-ink/[0.04]"))}>
-      {renaming ? <input autoFocus value={draft} maxLength={80} aria-label={t("task.renameAria")}
-        onFocus={(event) => event.currentTarget.select()} onChange={(event) => setDraft(event.target.value)} onBlur={() => finishRename(true)}
+      {renaming ? <BareField autoFocus value={draft} maxLength={80} aria-label={t("task.renameAria")}
+        onFocus={(event) => event.currentTarget.select()} onValueChange={setDraft} onBlur={() => finishRename(true)}
         onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); finishRename(true); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finishRename(false); } }}
-        dir="auto" className="m-1 min-w-0 flex-1 rounded border border-accent/50 bg-inset px-2 py-1 text-[13px] text-ink outline-none" /> : <button
-        type="button" data-sidebar-thread-row={task.threadId} aria-current={current ? "page" : undefined}
+        dir="auto" className="m-1 flex-1 rounded border border-accent/50 bg-inset px-2 py-1 text-[13px] touch:text-[13px]" /> : <MenuContextTrigger
+        render={<button type="button" />} data-sidebar-thread-row={task.threadId} aria-current={current ? "page" : undefined}
         title={[displayTitle, updatedStamp, status, closed ? t("task.closed") : null, archived ? t("task.archived") : null, snoozed ? t("task.snoozed") : null, task.unread ? t("task.unread") : null].filter(Boolean).join(" · ")}
-        onClick={() => onSelect(task)} onDoubleClick={startRename} onContextMenu={contextMenu}
-        onKeyDown={(event) => { if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) { event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); openMenu(rect.left, rect.bottom); } }}
-        className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-6 pr-1 text-left text-[13px] font-medium outline-none focus-visible:ring-1 focus-visible:ring-focus", "min-h-8 py-1.5", current ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink", panel && "rounded-[10px] py-2 pl-3 text-[14px]")}>
+        onClick={() => onSelect(task)} onDoubleClick={startRename}
+        className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-md pl-6 pr-1 text-left text-[13px] font-medium not-forced-colors:outline-none", "min-h-8 py-1.5", current ? "font-semibold text-ink" : "text-ink-secondary hover:text-ink", panel && "rounded-[10px] py-2 pl-3 text-[14px]")}>
         {panel ? <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           {heading}
           {preview && <span dir="auto" className="truncate text-[13px] font-normal text-ink-secondary">{preview}</span>}
@@ -252,47 +236,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow({ task, ownerId, 
             {t("chat.activity.working")}{task.turnStartedAt ? <><span aria-hidden="true">·</span><WorkingTimer since={task.turnStartedAt} /></> : null}
           </span>}
         </span> : heading}
-      </button>}
+      </MenuContextTrigger>}
       {task.link && <a href={task.link} target="_blank" rel="noreferrer" dir="ltr" title={task.link} aria-label={t("task.openLink", { link: threadLinkLabel(task.link) ?? task.link })}
-        className="shrink-0 rounded px-1 font-mono text-[11px] text-ink-secondary hover:bg-raised hover:text-ink outline-none focus-visible:ring-1 focus-visible:ring-focus [unicode-bidi:isolate]">{threadLinkLabel(task.link) ?? t("task.link")}</a>}
-      {!renaming && <span className={cn("flex shrink-0 items-center gap-2 px-1", panel && "pt-2.5")} onClick={() => onSelect(task)} onContextMenu={contextMenu}>
+        className="shrink-0 rounded px-1 font-mono text-[11px] text-ink-secondary hover:bg-raised hover:text-ink not-forced-colors:outline-none [unicode-bidi:isolate]">{threadLinkLabel(task.link) ?? t("task.link")}</a>}
+      {!renaming && <MenuContextTrigger render={<span />} className={cn("flex shrink-0 items-center gap-2 px-1", panel && "pt-2.5")} onClick={() => onSelect(task)}>
         {updatedLabel && <time dateTime={new Date(updatedAt).toISOString()} className="shrink-0 tabular-nums text-[10px] text-ink-secondary">{updatedLabel}</time>}
         {task.pinned === true && <Pin size={11} className="shrink-0 text-ink-secondary" aria-label={t("sidebar.bot.pin")} />}
         {task.activity === "waiting-on-you" ? <span className="shrink-0 text-[10px] font-medium text-warning">{t("task.waiting")}</span> : isWaitingOnTeammate(task) ? <Clock3 size={11} className="shrink-0 text-ink-secondary" aria-label={waitLabel(task, "task.waitingOnTeammate")} /> : isWorking(task) && !panel ? <Loader2 size={11} className="shrink-0 animate-spin text-success" aria-label={activityLabel ?? t("chat.activity.working")} /> : task.queued ? <span className="shrink-0 text-[10px] text-ink-secondary">{t("task.queued")}</span> : null}
         {task.unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unread")} />}
-      </span>}
-      <button ref={actionRef} type="button" aria-label={t("task.actions", { title: displayTitle })} aria-expanded={Boolean(menu)}
-        onClick={(event) => { if (menu) { setMenu(null); return; } const rect = event.currentTarget.getBoundingClientRect(); openMenu(rect.left, rect.bottom); }}
-        className={cn("mr-0.5 flex size-6 shrink-0 items-center justify-center rounded text-ink-secondary opacity-0 hover:bg-raised hover:text-ink focus-visible:opacity-100 group-hover/thread:opacity-100 max-md:opacity-70 touch:opacity-70", panel && "mt-1.5")}>
+      </MenuContextTrigger>}
+      <MenuTrigger ref={actionRef} aria-label={t("task.actions", { title: displayTitle })}
+        className={cn("mr-0.5 flex size-6 shrink-0 items-center justify-center rounded text-ink-secondary opacity-0 hover:bg-raised hover:text-ink focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/thread:opacity-100 max-md:opacity-70 touch:opacity-70", panel && "mt-1.5")}>
         <MoreHorizontal size={13} />
-      </button>
+      </MenuTrigger>
     </div>
-    {menuMotion.shown && menuMotion.value && createPortal(<div ref={menuRef} data-thread-overlay role="group" aria-label={t("task.actions", { title: displayTitle })} style={menuMotion.value}
-      className={cn("fixed z-50 max-h-[calc(100vh-16px)] w-[220px] overflow-y-auto", MENU_SHEET, menuMotion.className)} {...menuMotion.exitProps}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setMenu(null); actionRef.current?.focus(); } }}>
-      <button type="button" onClick={copyLink} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Link2 size={16} />{t("task.copyLink")}</button>
-      <button type="button" onClick={startRename} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Pencil size={16} />{t("task.renameAria")}</button>
-      {onRegenerateTitle && <button type="button" disabled={regenerating} aria-busy={regenerating} onClick={regenerateTitle} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40">{regenerating ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}{regenerating ? t("task.regeneratingTitle") : t("task.regenerateTitle")}</button>}
-      {onMove && Boolean(folders?.length) && <label className="block rounded-md px-2 py-1.5 text-[13px] text-ink"><span className="mb-1 flex items-center gap-2 text-ink-secondary"><FolderInput size={16} />{t("folder.move")}</span>
-        <Select size="sm" className="w-full" aria-label={t("folder.moveNamed", { title: task.title })} value={folders?.some((folder) => folder.id === task.projectId) ? task.projectId : ""}
-          onChange={(event) => { onMove(task, event.target.value || null); setMenu(null); }}>
-          <option value="">{t("folder.none")}</option>{folders?.map((folder) => <option key={folder.id} value={folder.id}>{folder.emoji ? `${folder.emoji} ` : ""}{folder.name}</option>)}
-        </Select>
-      </label>}
-      {onPin && <button type="button" onClick={() => { setMenu(null); onPin(task, task.pinned !== true); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover">{task.pinned === true ? <PinOff size={16} /> : <Pin size={16} />}{task.pinned === true ? t("sidebar.bot.unpin") : t("sidebar.bot.pin")}</button>}
-      {onLink && task.link && <button type="button" onClick={() => { setMenu(null); onLink(task, null); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><Link2Off size={16} />{t("task.removeLink")}</button>}
-      {onArchive && <button type="button" disabled={isWorking(task)} onClick={() => { setMenu(null); onArchive(task, isArchived(task) ? null : Date.now()); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40">{archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}{archived ? t("task.unarchive") : t("task.archive")}</button>}
-      {onSnooze && <div className="px-2 pt-1">
-        <span className="flex items-center gap-2 text-[12px] font-medium text-ink-secondary"><Clock size={16} />{t("task.snooze")}</span>
-        <div className="mt-0.5 flex flex-col">
-          {[{ label: t("task.snoozeUntilActivity"), at: 0 }, { label: t("task.snoozeTonight"), at: nextSixPm() }, { label: t("task.snoozeTomorrow"), at: tomorrowNineAm() }].map((preset) => (
-            <button key={preset.label} type="button" disabled={isWorking(task)} onClick={() => { setMenu(null); onSnooze(task, preset.at); }} className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40">{preset.label}</button>
-          ))}
-        </div>
-      </div>}
-      {onSnooze && snoozed && <button type="button" onClick={() => { setMenu(null); onSnooze(task, null); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover"><BellOff size={16} />{t("task.stopSnoozing")}</button>}
-      <button type="button" disabled={isWorking(task)} onClick={() => { setMenu(null); setDeleting(true); }} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-danger hover:bg-menu-hover disabled:opacity-40"><Trash2 size={16} />{t("task.deleteAria")}</button>
-    </div>, document.body)}
+    </Menu>
     <ConfirmDialog open={deleting} title={t("task.deleteConfirm")} body={t("confirm.threadDelete", { title: task.title })} confirmLabel={t("task.deleteAria")}
       onCancel={() => setDeleting(false)} onConfirm={() => { if (!isWorking(task)) onDelete(task); setDeleting(false); }} returnFocusRef={actionRef} />
   </>;

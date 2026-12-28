@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConnectAiDialog } from "../../apps/web/src/components/organisms/onboarding/ConnectAi";
-import { Toast } from "../../apps/web/src/components/molecules/Toast";
+import { Toast, Toasts } from "../../apps/web/src/components/molecules/Toasts";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
@@ -51,8 +51,8 @@ function Cards() {
   }, []);
   const update = APP_UPDATE[params.get("card") ?? ""];
   if (update && slot) return createPortal(<SidebarSpot bridge={update} />, slot);
-  if (params.get("card") === "toast-done") return <Toast text="Pepper is ready to use" action={{ label: "Undo", onClick: () => undefined }} timeoutMs={600_000} onDone={() => undefined} />;
-  if (params.get("card") === "toast-error") return <Toast tone="error" text="Couldn't save Pepper's name. Try again." timeoutMs={600_000} onDone={() => undefined} />;
+  if (params.get("card") === "toast-done") return <Toast kind="preview" text="Pepper is ready to use" action={{ label: "Undo", onPress: () => undefined }} onGone={() => undefined} />;
+  if (params.get("card") === "toast-error") return <Toast kind="preview" tone="error" text="Couldn't save Pepper's name. Try again." onGone={() => undefined} />;
   if (params.get("card") === "connect-ai" && dock) return createPortal(<ConnectAiDialog tested={null} onClose={() => undefined} />, dock);
   return null;
 }
@@ -74,4 +74,4 @@ if (localBrowser === "local-browser-open") setLocalBrowserFixture({ open: true, 
 if (localBrowser === "local-browser-closed") setLocalBrowserFixture({ open: false, closed: { at: Date.now() - 4 * 60_000, tabs: GALLERY_TABS.slice(0, 3) }, tabs: GALLERY_TABS });
 
 Object.assign(window, { __galleryAudit: auditLayout });
-createRoot(document.getElementById("root")!).render(<App><Probe /><Cards /></App>);
+createRoot(document.getElementById("root")!).render(<App><Probe /><Cards /><Toasts /></App>);

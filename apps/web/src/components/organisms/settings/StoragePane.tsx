@@ -15,6 +15,7 @@ import { useStore, type Bot } from "@/state/store";
 import { AdminOnly } from "./AdminOnly";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { BotAvatar } from "@/components/atoms/Avatar";
+import { Button } from "@/components/atoms/Button";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { DevicesHeard } from "@/components/organisms/computers/DevicesHeard";
 import { HeldPlaces } from "@/components/molecules/HeldPlaces";
@@ -22,6 +23,7 @@ import { Card as RowsCard, NoteRow, RowText, rowCls } from "@/components/molecul
 import { NotRefreshed } from "@/components/molecules/NotRefreshed";
 import { MissingDevicesRow } from "@/components/molecules/MissingDevicesLine";
 import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
+import { useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { EmptyNote } from "@/components/molecules/TakoPicture";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
@@ -104,7 +106,7 @@ function WhatGoes({ target }: { target: Target }) {
 }
 
 function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFilesChat; justMeasured: boolean; cleaning: boolean; error: string | undefined; onClean: () => void }) {
-  const when = localizedRelativeTime(chat.lastUsedAt, activeLocale());
+  const when = localizedRelativeTime(chat.lastUsedAt, activeLocale(), useRelativeNow());
   const title = chat.title ?? t("storage.chat.deleted");
   return (
     <li data-storage-chat={chat.chatId}>
@@ -115,7 +117,7 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
           <span className={actionSlotCls}>
             {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
               : chat.contents && (
-                <button type="button" className="ui-button" disabled={!justMeasured} onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
+                <Button size="row" disabled={!justMeasured} onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</Button>
               )}
           </span>
         </span>
@@ -123,6 +125,11 @@ function ChatRow({ chat, justMeasured, cleaning, error, onClean }: { chat: BotFi
       {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-[12px] leading-4 text-danger">{error}</p>}
     </li>
   );
+}
+
+function DeviceAndAge({ device, heardAt }: { device: string; heardAt: number | undefined }) {
+  useRelativeNow();
+  return heardAt === undefined ? t("storage.onDevice", { device }) : `${partAge(heardAt)} · ${device}`;
 }
 
 function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurrent: boolean; folders: ChatFolders; onClean: (target: Target) => void }) {
@@ -149,7 +156,7 @@ function BotRows({ bot, isCurrent, folders, onClean }: { bot: BotFiles; isCurren
           <span className={trailingCls}>
             <Size bytes={own.bytes} />
             <span className={actionSlotCls}>
-              {reveal && <button type="button" className="ui-button" onClick={() => reveal(own.path)} aria-label={bot.name ? t("storage.own.open", { bot: bot.name }) : undefined}>{t("settings.s2.open")}</button>}
+              {reveal && <Button size="row" onClick={() => reveal(own.path)} aria-label={bot.name ? t("storage.own.open", { bot: bot.name }) : undefined}>{t("settings.s2.open")}</Button>}
             </span>
           </span>
         </li>
@@ -187,8 +194,8 @@ function BotFilesPage() {
   const { state } = useStore();
   const files = useBotFiles(), report = files.value;
   const folders = useChatFolders();
-  const wasAskedOnThisVisit = useRef(false);
-  if (files.isNewest) wasAskedOnThisVisit.current = true;
+  const [wasAskedOnThisVisit, setWasAskedOnThisVisit] = useState(files.isNewest);
+  if (files.isNewest && !wasAskedOnThisVisit) setWasAskedOnThisVisit(true);
   const [open, setOpen] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ target: Target; open: boolean } | null>(null);
   const [freed, setFreed] = useState("");
@@ -237,7 +244,7 @@ function BotFilesPage() {
                 <span data-storage-total="" className="min-w-30 text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
                 <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring || asking ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
               </p>
-              {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</button>}
+              {reveal && report.bots.length > 0 && <Button size="row" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</Button>}
             </div>
           )}
           <ShareBar bots={bots} inkOf={inkOf} />
@@ -262,7 +269,7 @@ function BotFilesPage() {
                       <span className="min-w-0">
                         <span data-row-title="" className="block truncate">{one.name ?? t("storage.bot.removed")}</span>
                         {one.device && <span data-row-hint="" title={one.device.name} className="block truncate overflow-hidden! whitespace-nowrap! text-[12px] leading-4 text-ink-secondary">
-                          {one.partFrom === undefined ? t("storage.onDevice", { device: one.device.name }) : `${partAge(one.partFrom)} · ${one.device.name}`}
+                          <DeviceAndAge device={one.device.name} heardAt={one.partFrom} />
                         </span>}
                       </span>
                     </span>
@@ -276,7 +283,7 @@ function BotFilesPage() {
                   </button>
                   {expanded && (
                     <OffWhen off={state.bots.some((other) => other.deviceOffline && other.device?.id === one.device?.id)}>
-                      <BotRows bot={one} isCurrent={wasAskedOnThisVisit.current} folders={folders} onClean={(target) => setAsked({ target, open: true })} />
+                      <BotRows bot={one} isCurrent={wasAskedOnThisVisit} folders={folders} onClean={(target) => setAsked({ target, open: true })} />
                     </OffWhen>
                   )}
                 </li>

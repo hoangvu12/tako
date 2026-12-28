@@ -10,10 +10,8 @@ export function rowSurface(selected: boolean): string {
     : "bg-transparent [--row:var(--color-panel)] max-md:[--row:var(--color-app)] hover:bg-ink/[0.06] hover:[--row:color-mix(in_srgb,var(--color-panel),var(--color-ink)_6%)]";
 }
 
-export const WAITING_TONE = "bg-[#da830e]";
-
 const MARKS = {
-  waiting: { tone: WAITING_TONE, label: () => t("sidebar.preview.waiting"), testId: "waiting-dot" },
+  waiting: { tone: "bg-waiting", label: () => t("sidebar.preview.waiting"), testId: "waiting-dot" },
   working: { tone: "bg-success", label: () => t("chat.activity.working"), testId: "working-dot" },
   teammate: { tone: "bg-accent", label: () => t("sidebar.preview.waitingOnTeammate"), testId: "teammate-wait-dot" },
   queued: { tone: "bg-ink-secondary", label: () => t("task.queued"), testId: "queued-dot" },

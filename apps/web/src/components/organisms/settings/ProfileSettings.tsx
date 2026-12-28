@@ -11,14 +11,16 @@ import { askConfirm } from "@/components/molecules/ConfirmDialog";
 import { FormDialog, FormField } from "@/components/molecules/ListRows";
 import { FramedPicture, PhotoStep } from "@/components/molecules/PhotoStep";
 import { openProfilePhoto, storeProfilePhoto, UNTOUCHED_FRAMING, type ProfilePhoto } from "@/components/molecules/profile-photo";
-import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/SidebarProfileMenu";
-import { textAreaCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
+import { TextArea } from "@/components/atoms/TextArea";
+import { TextButton } from "@/components/atoms/TextButton";
+import { TextField } from "@/components/atoms/TextField";
 
 const ABOUT_ME_MAX = 24_000;
 const FACE_SIZE = 96;
 
 type Profile = NonNullable<ConfigStatus["profile"]>;
-type TextField = "name" | "email" | "aboutMe";
+type ProfileText = "name" | "email" | "aboutMe";
 
 function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
   saved: Partial<Profile> | undefined;
@@ -41,7 +43,7 @@ function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
         }} />
       </label>
       {(chosen || saved?.avatarUrl) && (
-        <button type="button" onClick={onRemove} className="relative h-6 cursor-pointer rounded-full px-2 before:absolute before:-inset-y-2.5 before:inset-x-0 text-[12px] leading-4 text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">{t("settings.profile.avatar.remove")}</button>
+        <TextButton size="small" onClick={onRemove}>{t("settings.profile.avatar.remove")}</TextButton>
       )}
       {problem && <p role="alert" className="m-0 text-center text-[12px] leading-4 text-danger">{t(problem)}</p>}
     </div>
@@ -63,7 +65,7 @@ export interface ProfileForm {
 export function useProfileForm(onClose: () => void): ProfileForm {
   const { state, dispatch } = useStore();
   const saved = state.config?.profile;
-  const [texts, setTexts] = useState<Partial<Record<TextField, string>>>({});
+  const [texts, setTexts] = useState<Partial<Record<ProfileText, string>>>({});
   const [photo, setPhoto] = useState<ProfilePhoto | "removed" | undefined>();
   const [adjusting, setAdjusting] = useState<ProfilePhoto | null>(null);
   const [photoProblem, setPhotoProblem] = useState<LocaleKey | null>(null);
@@ -78,8 +80,8 @@ export function useProfileForm(onClose: () => void): ProfileForm {
     return () => { for (const url of urls) URL.revokeObjectURL(url); };
   }, []);
 
-  const shown = (field: TextField) => texts[field] ?? saved?.[field] ?? "";
-  const edit = (field: TextField, value: string) => setTexts((current) => ({ ...current, [field]: value === (saved?.[field] ?? "") ? undefined : value }));
+  const shown = (field: ProfileText) => texts[field] ?? saved?.[field] ?? "";
+  const edit = (field: ProfileText, value: string) => setTexts((current) => ({ ...current, [field]: value === (saved?.[field] ?? "") ? undefined : value }));
   const typed = { name: texts.name?.trim(), email: texts.email?.trim().toLowerCase(), aboutMe: texts.aboutMe };
   const changed = photo !== undefined || (["name", "email", "aboutMe"] as const).some((field) => typed[field] !== undefined && typed[field] !== (saved?.[field] ?? ""));
   const emailOk = isProfileEmail(shown("email"));
@@ -129,8 +131,6 @@ export function useProfileForm(onClose: () => void): ProfileForm {
     };
   }
 
-  const phone = phoneApp();
-  const fieldCls = cn(textFieldCls, phone && "h-11 text-[16px]");
   const emailInvalid = emailLeft && !emailOk;
   return {
     title: t("settings.w6.group.aboutYou"),
@@ -139,24 +139,23 @@ export function useProfileForm(onClose: () => void): ProfileForm {
         <PhotoPicker saved={photo === "removed" ? { ...saved, avatarUrl: undefined } : saved} chosen={photo === "removed" ? undefined : photo}
           onPick={(file) => void pick(file)} onRemove={removePhoto} problem={photoProblem} />
         <FormField label={t("settings.profile.nameLabel")}>
-          <input type="text" autoComplete="name" maxLength={PROFILE_NAME_MAX} value={shown("name")} onChange={(event) => edit("name", event.target.value)} placeholder="Alex" className={fieldCls} />
+          <TextField autoComplete="name" maxLength={PROFILE_NAME_MAX} value={shown("name")} onValueChange={(name) => edit("name", name)} placeholder="Alex" />
         </FormField>
         <div className="flex flex-col gap-1">
           <FormField label={t("phone.signIn.email")}>
-            <input type="text" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={PROFILE_EMAIL_MAX} value={shown("email")}
-              onChange={(event) => edit("email", event.target.value)} onBlur={() => setEmailLeft(true)}
-              aria-invalid={emailInvalid || undefined} aria-describedby={emailInvalid ? emailErrorId : undefined} placeholder="you@example.com" className={fieldCls} />
+            <TextField inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={PROFILE_EMAIL_MAX} value={shown("email")}
+              onValueChange={(email) => edit("email", email)} onBlur={() => setEmailLeft(true)}
+              wrong={emailInvalid} aria-describedby={emailInvalid ? emailErrorId : undefined} placeholder="you@example.com" />
           </FormField>
           {emailInvalid && <p id={emailErrorId} role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("settings.profile.emailShape")}</p>}
         </div>
         <FormField label={t("settings.profile.forBots")}>
-          <textarea maxLength={ABOUT_ME_MAX} value={shown("aboutMe")} onChange={(event) => edit("aboutMe", event.target.value)} placeholder={t("settings.profile.forBots.example")}
-            className={cn(textAreaCls, "max-h-[240px] min-h-[118px] [field-sizing:content]", phone && "text-[16px] leading-[22px]")} />
+          <TextArea grows rows={6} maxRows={12} maxLength={ABOUT_ME_MAX} value={shown("aboutMe")} onValueChange={(aboutMe) => edit("aboutMe", aboutMe)} placeholder={t("settings.profile.forBots.example")} />
         </FormField>
       </div>
     ),
     error,
-    submitLabel: t(saving ? "settings.profile.saving" : "common.save"),
+    submitLabel: t("common.save"),
     canSubmit: changed && emailOk && !saving,
     saving,
     submit: () => void save(),
@@ -168,7 +167,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const form = useProfileForm(onClose);
   return (
-    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.saving ? t("common.save") : form.submitLabel} busyLabel={t("settings.profile.saving")} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
+    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.submitLabel} busyLabel={t("settings.profile.saving")} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
       {form.body}
     </FormDialog>
   );

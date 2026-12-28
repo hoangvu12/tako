@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { X, type GlyphIcon } from "@/icons";
 import { t } from "@/lib/i18n";
-import type { NoticeTone } from "@/components/atoms/Notice";
-import { Toast } from "./Toast";
 
 export function NoticeCard({ titleId, icon: Icon, title, onDismiss, notice, children }: {
   titleId: string; icon: GlyphIcon; title: string; onDismiss: () => void;
@@ -31,8 +29,3 @@ export function NotNowButton({ onClick }: { onClick: () => void }) {
 }
 
 const DISMISS = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/68 transition-[background-color,color] duration-[120ms] ease-[ease] hover:bg-ink/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
-
-export function NoticeToast({ text, onDone, tone, action }: { text: string; onDone: () => void; tone?: NoticeTone; action?: { label: string; onClick: () => void } }) {
-  return <Toast data-notice-toast="" text={text} onDone={onDone} tone={tone === "danger" || tone === "warning" ? "error" : "done"}
-    action={action && { label: action.label, onClick: () => { action.onClick(); onDone(); } }} />;
-}

@@ -54,7 +54,7 @@ async function regenerateOffers(): Promise<string[]> {
     if (!more) continue;
     flushSync(() => more.click());
     await settle();
-    if ([...row.querySelectorAll("[role=menuitem]")].some((item) => item.textContent === t("chat.regenerate"))) found.push(row.getAttribute("data-mid")!);
+    if ([...document.querySelectorAll("[role=menuitem]")].some((item) => item.textContent === t("chat.regenerate"))) found.push(row.getAttribute("data-mid")!);
     flushSync(() => more.click());
     await settle();
   }

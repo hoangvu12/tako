@@ -109,19 +109,17 @@ function OpenButton({ name, hint, tone, onOpen }: { name: string; hint: string; 
 
 function FollowUpRow({ item, color, onOpen }: { item: FollowUp; color: Bot["color"]; onOpen: () => void }) {
   const cancelFollowUp = useCancelFollowUp();
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = () => {
-    setBusy(true);
     setError(null);
-    cancelFollowUp(item).catch((cause: unknown) => setError(friendlyError(cause))).finally(() => setBusy(false));
+    return cancelFollowUp(item).catch((cause: unknown) => setError(friendlyError(cause)));
   };
   return (
     <div data-panel-follow-up={item.id} className="rounded-lg">
       <div className={openRowCls}>
         <OpenButton name={item.name} hint={followUpWhen(item)} onOpen={onOpen} />
         <OffWhileOffline>
-          <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} className="relative z-[1]" />
+          <BotSwitch color={color} checked aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} className="relative z-[1]" />
         </OffWhileOffline>
       </div>
       {error && <p role="alert" className="m-0 px-[var(--row-x,8px)] pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
@@ -162,8 +160,7 @@ function AutomationRow({ bot, automation, onOpen }: { bot: Bot; automation: Auto
             color={bot.color}
             checked={automation.enabled}
             aria-label={t(automation.enabled ? "botPanel.routine.pause" : "botPanel.routine.resume", { name, schedule: lowerFirst(when) })}
-            disabled={actions.busy === `toggle:${automation.id}`}
-            onClick={() => void actions.toggle(automation)}
+            onClick={() => actions.toggle(automation)}
             className="relative z-[1]"
           />
         </OffWhileOffline>

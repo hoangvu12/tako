@@ -10,7 +10,7 @@ const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping dictation in the whole app: set TAKO_UI_E2E=1 for isolated browser qualification");
 
 const MIC = "[data-voice-mic]";
-const TIP = "#app-title-tooltip";
+const TIP = "[role=tooltip]:popover-open";
 const VOICE_SETTINGS = "[data-settings-sheet] #settings-panel-voice";
 const LONGER_THAN_A_TIP_TAKES_TO_SHOW_MS = 900;
 const AWAY_FROM_THE_BOX = { x: 640, y: 300 };
@@ -110,7 +110,7 @@ const wayToSettings = (trouble: string) => `[data-dictation-trouble="${trouble}"
   }, 120_000);
 
   it("keeps the microphone's tip away after a press, until the mouse has left and come back", async () => {
-    const tip = () => tab.evaluate(`document.querySelector("${TIP}")?.textContent ?? null`);
+    const tip = () => tab.evaluate(`document.querySelector("${TIP}")?.ariaLabel ?? null`);
     const noTipWhileTheMouseRests = async (when: string) => {
       await expect.poll(tip, { message: `${when}: the tip leaves` }).toBeNull();
       await new Promise((done) => setTimeout(done, LONGER_THAN_A_TIP_TAKES_TO_SHOW_MS));

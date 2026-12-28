@@ -18,8 +18,8 @@ import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { SecretRequestCard } from "@/components/organisms/message-cards/SecretRequestCard";
 import { SignInRequestCard } from "@/components/organisms/message-cards/SignInRequestCard";
-import { BotContextMenu } from "@/components/organisms/sidebar/SidebarBotMenu";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { BotMenu, botMenu } from "@/components/organisms/sidebar/SidebarBotMenu";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { SidebarThreadRow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { VoicePicker } from "@/components/organisms/voice/VoicePicker";
 import { PanelHero } from "@/components/organisms/bot-panel/PanelHero";
@@ -30,7 +30,7 @@ import { useBotApps } from "@/components/organisms/connect-apps/useBotApps";
 import { RoutineTab } from "@/components/organisms/routines/RoutineTab";
 import { BotRoutines } from "@/components/organisms/routines/BotRoutines";
 import { StoragePane } from "@/components/organisms/settings/StoragePane";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { BatteryCard } from "@/components/organisms/usage/BatteryCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -45,6 +45,9 @@ const atlas = here("atlas", "Atlas"), sage = here("sage", "Sage"), moss = here("
 const away = { ...juniper, deviceOffline: true };
 const routine = { id: "r1", name: "Morning summary", prompt: "Summarize", target: "bot", botId: juniper.id, runOn: "here", enabled: true, durationMinutes: 30, createdAt: 1, updatedAt: 1,
   schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, nextRunAt: Date.now() + 3_600_000 } as Routine;
+
+const menuOfJuniper = createElement(BotMenu, { onArchive() {}, onDelete() {}, onRename() {} });
+const openJuniper = () => act(async () => { void botMenu.open({ payload: juniper.id, anchor: { x: 0, y: 0 } }); });
 
 let root: Root | undefined;
 let answers: Record<string, unknown>;
@@ -76,9 +79,10 @@ async function show(screen: ReactNode, state: Partial<AppState> = {}) {
   await settle();
 }
 const text = () => document.body.textContent ?? "";
-const button = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => (typeof name === "string" ? one.textContent?.trim() === name || one.getAttribute("aria-label") === name : name.test(one.textContent ?? "")))!;
-const usable = (one: Element) => !one.matches(":disabled") && !one.closest("fieldset:disabled");
+const button = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button, [role^=menuitem]")].find((one) => (typeof name === "string" ? one.textContent?.trim() === name || one.getAttribute("aria-label") === name : name.test(one.textContent ?? "")))!;
+const usable = (one: Element) => !one.matches(":disabled, [aria-disabled=true]") && !one.closest("fieldset:disabled");
 const click = async (one: HTMLElement) => { await act(async () => { if (usable(one)) one.click(); }); await settle(); };
+const isShown = (selector: string) => [...document.querySelectorAll(selector)].some((one) => !one.closest("[hidden]"));
 const press = (name: string | RegExp) => click(button(name));
 async function type(field: HTMLInputElement, value: string) {
   await act(async () => {
@@ -177,25 +181,25 @@ describe("what was open in a bot's screen when its device went offline", () => {
   });
 
   it("a menu closes", async () => {
-    const menu = createElement(SelectPill, { value: "a", label: "Voice", options: [{ value: "a", label: "First" }, { value: "b", label: "Second" }], onChange() {} } as unknown as Parameters<typeof SelectPill>[0]);
+    const menu = createElement(Dropdown, { value: "a", label: "Voice", options: [{ value: "a", label: "First" }, { value: "b", label: "Second" }], onValueChange() {} });
     await show(inScreen(juniper, menu));
     await click(document.querySelector<HTMLElement>("[aria-haspopup]")!);
-    expect(document.querySelector("[role=listbox]")).not.toBeNull();
+    expect(isShown("[role=listbox]")).toBe(true);
     await show(inScreen(away, menu));
-    await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=listbox]")).toBeNull(); });
+    await vi.waitFor(async () => { await settle(50); expect(isShown("[role=listbox]")).toBe(false); });
   });
 
   const thread = { threadId: "thread", title: "Plans", createdAt: 1 };
   it.each<[string, () => ReactNode, string]>([
-    ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[data-thread-overlay]"],
-    ["a … menu", () => createElement(SidebarPopoverMenu, { items: [{ key: "a", label: "Remove", onSelect() {} }], ariaLabel: "More", renderTrigger: () => "More" }), "[role=menu]"],
+    ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[role=menu]"],
+    ["a … menu", () => createElement(Menu, { label: "More", rows: [{ key: "a", label: "Remove", onSelect() {} }], children: createElement(MenuTrigger, null, "More") }), "[role=menu]"],
     ["a list of voices", () => createElement(VoicePicker, { value: "a", voices: [{ id: "a", label: "First" }, { id: "b", label: "Second" }], loading: false, query: "", onQuery() {}, onPick() {}, defaultLabel: "Default", ariaLabel: "Voice" }), "[role=listbox]"],
   ])("%s closes", async (_name, menu, opened) => {
     await show(inScreen(juniper, menu()));
     await click(document.querySelector<HTMLElement>("button[aria-expanded]")!);
-    expect(document.querySelector(opened)).not.toBeNull();
+    expect(isShown(opened)).toBe(true);
     await show(inScreen(away, menu()));
-    await vi.waitFor(async () => { await settle(50); expect(document.querySelector(opened)).toBeNull(); });
+    await vi.waitFor(async () => { await settle(50); expect(isShown(opened)).toBe(false); });
   });
 
   it("the avatar editor closes, and doesn't open until the device is back", async () => {
@@ -217,12 +221,12 @@ describe("what was open in a bot's screen when its device went offline", () => {
   });
 
   it("a bot's sidebar menu says why, and keeps only what works without its device", async () => {
-    const menu = createElement(BotContextMenu, { menu: { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"], onClose() {}, onArchive() {}, onDelete() {}, onRename() {} });
     const names = ["Pin", "Rename", "Delete", "Copy conversation ID", "Bot settings"];
-    const works = () => names.filter((name) => { const one = [...document.querySelectorAll("[data-bot-menu] button")].find((item) => item.textContent?.trim().startsWith(name)); return one && usable(one); });
-    await show(menu);
+    const works = () => names.filter((name) => { const one = [...document.querySelectorAll("[role=menuitem]")].find((item) => item.textContent?.trim().startsWith(name)); return one && usable(one); });
+    await show(menuOfJuniper);
+    await openJuniper();
     expect(works()).toEqual(names);
-    await show(menu, { bots: [atlas, away] });
+    await show(menuOfJuniper, { bots: [atlas, away] });
     expect(works()).toEqual(["Copy conversation ID", "Bot settings"]);
     expect(text()).toContain("laptop-c is offline");
   });
@@ -230,13 +234,13 @@ describe("what was open in a bot's screen when its device went offline", () => {
   it("a bot's move can't be confirmed, even after its menu closed", async () => {
     answers["GET /api/devices"] = { devices: [{ ...SERVER, online: true, self: false }] };
     answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }), { status: 409 });
-    const menu = (open: boolean) => createElement(BotContextMenu, { menu: open ? { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"] : null, onClose() {}, onArchive() {}, onDelete() {} });
-    await show(menu(true));
+    await show(menuOfJuniper);
+    await openJuniper();
     await press("Move to device");
     await press("server-a");
-    await show(menu(false));
+    await act(async () => { botMenu.close(); });
     expect(usable(button("Move bot"))).toBe(true);
-    await show(menu(false), { bots: [atlas, away] });
+    await show(menuOfJuniper, { bots: [atlas, away] });
     expect(usable(button("Move bot"))).toBe(false);
     expect(text()).toContain("laptop-c is offline");
   });
@@ -244,11 +248,11 @@ describe("what was open in a bot's screen when its device went offline", () => {
   it("a refused move is said where the person sees it after the menu closed", async () => {
     answers["GET /api/devices"] = { devices: [{ ...SERVER, online: true, self: false }] };
     answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }), { status: 409 });
-    const menu = (open: boolean) => createElement(BotContextMenu, { menu: open ? { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"] : null, onClose() {}, onArchive() {}, onDelete() {} });
-    await show(menu(true));
+    await show(menuOfJuniper);
+    await openJuniper();
     await press("Move to device");
     await press("server-a");
-    await show(menu(false));
+    await act(async () => { botMenu.close(); });
     answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "Juniper is answering." }), { status: 409 });
     await press("Move bot");
     expect(dispatched).toContainEqual({ type: "error", message: "Juniper is answering." });

@@ -1,7 +1,5 @@
-import { useId, useRef, type ComponentProps, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useOptimisticSwitch } from "@/components/atoms/optimistic-switch";
-import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 import { ChevronRight } from "@/icons";
 import { Icon, type IconName } from "@/components/atoms/icons/Icon";
 import { KeptChoices } from "@/components/organisms/settings/KeptRows";
@@ -16,51 +14,6 @@ export const SIMPLE_BUTTONS = cn(
   "[&_.ui-button-primary]:bg-ink [&_.ui-button-primary]:text-app [&_.ui-button-primary:enabled:hover]:bg-ink/85",
   "[&_.ui-button-danger]:bg-[#e72e3b] [&_.ui-button-danger]:text-white [&_.ui-button-danger:enabled:hover]:bg-[#c82532]",
 );
-
-export function Switch({
-  checked: owned,
-  className,
-  disabled: ownedDisabled,
-  onClick: ownedClick,
-  ...props
-}: Omit<ComponentProps<"button">, "children" | "role" | "aria-checked"> & { checked: boolean }) {
-  const { checked, disabled, busy, onClick } = useOptimisticSwitch(owned, ownedDisabled, ownedClick);
-  const room = useRef<HTMLButtonElement>(null);
-  const system = useSystemControl(room, { kind: "switch", on: checked, disabled, label: props["aria-label"] }, (on) => { if (on !== checked) room.current?.click(); });
-  return (
-    <button
-      {...props}
-      ref={room}
-      style={system ? { ...props.style, ...SYSTEM_SWITCH_ROOM } : props.style}
-      disabled={disabled}
-      aria-busy={busy || undefined}
-      onClick={onClick}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      data-ui-toggle=""
-      className={cn(
-        "group/switch relative cursor-pointer h-6 w-11 shrink-0 rounded-full transition-colors enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
-        "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1.5 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']",
-        "in-data-[settings-look=simple]:h-5 in-data-[settings-look=simple]:w-8 in-data-[settings-look=simple]:transition-[background-color] in-data-[settings-look=simple]:duration-[120ms] in-data-[settings-look=simple]:ease-[ease] in-data-[settings-look=simple]:enabled:hover:brightness-100",
-        "in-data-[settings-look=simple]:shadow-none in-data-[settings-look=simple]:outline-none in-data-[settings-look=simple]:focus-visible:outline-2 in-data-[settings-look=simple]:focus-visible:outline-offset-1 in-data-[settings-look=simple]:focus-visible:outline-focus",
-        checked
-          ? "bg-accent in-data-[settings-look=simple]:bg-(--settings-switch-on) in-data-[settings-look=simple]:enabled:hover:bg-accent"
-          : "bg-control in-data-[settings-look=simple]:bg-(--settings-switch-off) in-data-[settings-look=simple]:enabled:hover:bg-(--settings-switch-off-hover)",
-        className,
-      )}
-    >
-      <span
-        className={cn(
-          "absolute left-[3px] top-[3px] h-[18px] w-[18px] rounded-full bg-white",
-          "[transition:translate_450ms_var(--tako-ease-thumb),scale_160ms_var(--tako-ease-out)] group-active/switch:scale-x-[1.11] group-active/switch:scale-y-[0.9] motion-reduce:transition-none motion-reduce:group-active/switch:scale-100",
-          "in-data-[settings-look=simple]:left-0.5 in-data-[settings-look=simple]:top-0.5 in-data-[settings-look=simple]:size-4 in-data-[settings-look=simple]:shadow-[0_1px_3px_0_rgb(28_28_28/0.12)]",
-          checked ? "origin-right translate-x-[18px] in-data-[settings-look=simple]:translate-x-3" : "origin-left",
-        )}
-      />
-    </button>
-  );
-}
 
 export function Card({ subtitle }: { subtitle: string }) {
   return (
@@ -147,7 +100,6 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
   );
 }
 
-/** The line that opens a Settings page, in line with the labels of the groups under it. */
 export function PageIntro({ children }: { children: ReactNode }) {
   return <p className="m-0 px-3.5 max-sm:px-4 text-pretty text-[13px] leading-[18px] text-ink-secondary">{children}</p>;
 }

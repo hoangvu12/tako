@@ -1,7 +1,5 @@
 import type { Bot, Message } from "@/state/store";
 import { useTurnLive, type LiveStatus, type TurnLive } from "@/state/turn-status";
-import { t } from "@/lib/i18n";
-import { turnNowPhrases } from "@/lib/live-activity";
 import { friendlyNowPhrases, plainWord, startsAnywhere } from "@/lib/friendly-activity";
 
 export function workingThreadId(bot: Pick<Bot, "threadId" | "tasks">): string {
@@ -15,13 +13,6 @@ const statusLabel = (live: TurnLive): string | undefined => live.label?.trim() |
 export function useWorkingLabel(bot: Pick<Bot, "threadId" | "tasks">, working: boolean): string | undefined {
   const live = useTurnLive(working ? workingThreadId(bot) : null);
   return working ? statusLabel(live) : undefined;
-}
-
-export function SidebarWorkingStep({ bot, last }: { bot: Pick<Bot, "threadId" | "tasks">; last?: Message }) {
-  const threadId = workingThreadId(bot);
-  const live = useTurnLive(threadId);
-  const phrase = statusLabel(live) ?? turnNowPhrases(live.status, threadId === bot.threadId ? last : undefined)?.phrases[0];
-  return <span dir="auto" data-sidebar-working-phrase="" className="truncate">{phrase ?? t("chat.activity.thinking")}</span>;
 }
 
 export const SIDEBAR_WORD_MAX = 21;

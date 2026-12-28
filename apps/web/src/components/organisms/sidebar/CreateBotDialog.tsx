@@ -109,7 +109,7 @@ function CreateBotForm({ section, onClose }: { section?: string; onClose: () => 
       if (!root) return;
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); leave(); return; }
       if (event.key !== "Tab") return;
-      const controls = [...root.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])")];
+      const controls = [...root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled], [tabindex="-1"])')];
       const first = controls[0], last = controls.at(-1);
       if (!first || !last) return;
       if (!root.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); return; }

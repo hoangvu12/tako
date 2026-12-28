@@ -1,5 +1,5 @@
 import { cn } from "@/lib/cn";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type MouseEvent, type RefObject, type TextareaHTMLAttributes } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject, type TextareaHTMLAttributes } from "react";
 import { openExternalLink } from "@/lib/app-links";
 import { type MentionPeer } from "@/lib/mentions";
 import { MentionText } from "@/components/organisms/chat/MentionText";
@@ -8,9 +8,7 @@ const TEXT_LAYOUT = ["font-family", "font-weight", "font-style", "font-stretch",
   "letter-spacing", "word-spacing", "text-indent", "tab-size", "padding-top", "padding-right", "padding-bottom", "padding-left"] as const;
 const ZOOMED_TEXT_LAYOUT = ["font-size", "line-height"] as const;
 
-/** Android WebView's WebSettings.setTextZoom scales font-size and line-height even under text-size-adjust: none, so
- * copying getComputedStyle(input) onto the mirror applies the system font scale a second time. Adjust the written
- * value when the mirror's computed length drifts from the field's so both render at the same metrics. */
+/** Android WebView's WebSettings.setTextZoom scales a written font-size and line-height again, even under text-size-adjust: none. */
 function syncZoomedLength(
   mirror: HTMLDivElement,
   mirrorStyle: CSSStyleDeclaration,
@@ -31,9 +29,8 @@ function syncZoomedLength(
     const actual = Number.parseFloat(mirrorStyle.getPropertyValue(property));
     const next = Math.abs(actual - target);
     if (next <= 0.05) return;
-    // Chromium reports a running transition's start value until the next frame, so a computed length that a correction
-    // did not bring closer is not this write's result; scaling by it runs the text to 0px or thousands of px
-    if (!(actual > 0) || next > drift / 2) {
+    const didNotConverge = !(actual > 0) || next > drift / 2;
+    if (didNotConverge) {
       mirror.style.setProperty(property, value);
       return;
     }
@@ -43,14 +40,13 @@ function syncZoomedLength(
   }
 }
 
-/** React 19 copies a controlled textarea's value into its defaultValue on every change, which replaces the textarea's
- * text child; Chromium 158 answers that child change with a :has() restyle of the subtree the field sits
- * in, the whole chat on each key. Reporting the live value as the default leaves React nothing to copy. */
+/** React 19.2 copies the value into defaultValue on every change, and Chromium 158 answers that with a :has() restyle of the whole chat. */
 export function keepDefaultValueInPlace(input: HTMLTextAreaElement): void {
   Object.defineProperty(input, "defaultValue", { configurable: true, get: () => input.value, set: () => {} });
 }
 
-export function MentionTextarea({ inputRef, peers, wrapperClassName, command, unsettledWords, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+export function MentionTextarea({ inputRef, peers, wrapperClassName, command, unsettledWords, onWrite, ...props }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange"> & {
+  onWrite: (input: HTMLTextAreaElement, inputType?: string) => void;
   unsettledWords?: { start: number; end: number } | null;
   command?: { end: number; color: string; hint: string | null };
   wrapperClassName?: string;
@@ -77,20 +73,17 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, un
     if (input) keepDefaultValueInPlace(input);
   }, [inputRef]);
   useEffect(() => setHoverStart(null), [props.value]);
-  const shown = useRef({ value: props.value, onChange: props.onChange });
-  shown.current = { value: props.value, onChange: props.onChange };
+  const catchUp = useEffectEvent((event: Event) => {
+    const input = inputRef.current;
+    if (input && event.target === input && input.value !== String(props.value ?? "")) onWrite(input);
+  });
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
-    // React 19 reads an input event after a write through the field's value setter (a dictation app, an extension) as
-    // no change, so the text sat unseen under the mirror; on the document, this runs after React has taken in the rest.
-    const catchUp = (event: Event) => {
-      const { value, onChange } = shown.current;
-      if (event.target === input && input.value !== String(value ?? "")) onChange?.({ target: input, currentTarget: input } as ChangeEvent<HTMLTextAreaElement>);
-    };
-    const doc = input.ownerDocument;
-    doc.addEventListener("input", catchUp);
-    return () => doc.removeEventListener("input", catchUp);
+    // React 19.2 takes an input event after a write through the field's value setter (a dictation app, an extension) for no change.
+    const doc = input.ownerDocument, onInput = (event: Event) => catchUp(event);
+    doc.addEventListener("input", onInput);
+    return () => doc.removeEventListener("input", onInput);
   }, [inputRef]);
   const sync = useCallback(() => {
     const input = inputRef.current;
@@ -123,10 +116,11 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, un
   useLayoutEffect(() => {
     let width = inputRef.current?.clientWidth;
     const observer = new ResizeObserver(() => {
-      // Observe width only, so setting the measured height cannot create a resize loop.
-      const nextWidth = inputRef.current?.clientWidth;
-      if (nextWidth !== width) { width = nextWidth; resize(); }
-      else sync();
+      const before = width;
+      width = inputRef.current?.clientWidth;
+      const onlyHeightChanged = width === before;
+      if (onlyHeightChanged) sync();
+      else resize();
     });
     if (inputRef.current) observer.observe(inputRef.current);
     const onTextScale = () => resize();
@@ -142,6 +136,7 @@ export function MentionTextarea({ inputRef, peers, wrapperClassName, command, un
       {command?.hint && <span className="slash-hint">{command.hint}</span>}{"\n"}
     </div>
     <textarea {...props} ref={setInput}
+      onChange={(event) => onWrite(event.target, (event.nativeEvent as InputEvent).inputType)}
       style={hoverStart === null ? props.style : { ...props.style, cursor: "pointer" }}
       onScroll={(event) => { sync(); setHoverStart(null); props.onScroll?.(event); }}
       onMouseMove={(event) => { setHoverStart(linkAt(event.clientX, event.clientY)?.start ?? null); props.onMouseMove?.(event); }}

@@ -7,15 +7,17 @@ import { contrastRatio, mixSrgb, toneForSurface } from "./color-contrast";
 import { TAKO_COLORS, TAKO_COLOR_NAMES } from "./mascot";
 import { SKIN_IDS } from "./skins";
 
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
+const styles = (file: string) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", file), "utf8");
+const css = styles("styles.css");
+const tokens = styles("styles/tokens.css");
 
 function declarations(body: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
 }
 
 function skin(id: string): Record<string, string> {
-  const theme = declarations(css.match(/@theme\s*\{([^}]*)\}/)?.[1] ?? "");
-  const blocks = [...css.matchAll(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`, "g"))];
+  const theme = declarations(tokens.match(/@theme\s*\{([^}]*)\}/)?.[1] ?? "");
+  const blocks = [...tokens.matchAll(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`, "g"))];
   return blocks.reduce((acc, match) => ({ ...acc, ...declarations(match[1] ?? "") }), theme);
 }
 

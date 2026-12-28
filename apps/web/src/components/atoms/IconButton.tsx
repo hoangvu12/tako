@@ -1,0 +1,44 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { BusyButton, type BusyButtonProps } from "./BusyButton";
+import { Spinner } from "./Spinner";
+import { NOT_INTO_A_NEIGHBOUR } from "./touch-area";
+
+const LOOKS = {
+  quiet: "text-ink-secondary ready:hover:bg-fill ready:hover:text-ink keyboard:text-ink ready:active:bg-fill-hover aria-expanded:bg-fill aria-expanded:text-ink aria-pressed:bg-fill aria-pressed:text-ink off:text-ink-off",
+  filled: "bg-fill text-ink ready:hover:bg-fill-hover ready:active:bg-fill-pressed aria-expanded:bg-fill-hover aria-pressed:bg-fill-pressed off:text-ink-off",
+  floating: "border-[0.5px] border-edge bg-composer text-ink ready:hover:bg-linear-to-b ready:hover:from-fill ready:hover:to-fill aria-expanded:bg-linear-to-b aria-expanded:from-fill aria-expanded:to-fill off:text-ink-off",
+  primary: "[--focus-tint:var(--color-focus-on-primary)] bg-primary text-primary-ink ready:hover:bg-primary-hover off:bg-fill-pressed off:text-ink-off",
+} as const;
+
+const SIZES = { tight: "size-6", row: "size-7", window: "size-8", card: "size-9", large: "size-10" } as const;
+
+export type IconButtonLook = keyof typeof LOOKS;
+export type IconButtonSize = keyof typeof SIZES;
+
+export type IconButtonProps = Omit<BusyButtonProps, "aria-label" | "aria-pressed"> & {
+  label: string;
+  look?: IconButtonLook;
+  size?: IconButtonSize;
+  pressed?: boolean;
+  children: ReactNode;
+} & ({ square?: false } | { square: true; size: "tight" | "row" });
+
+export function IconButton({ label, title = label, look = "quiet", size = "window", square = false, pressed, children, className, ...button }: IconButtonProps) {
+  return (
+    <BusyButton
+      {...button}
+      aria-label={label}
+      title={title}
+      aria-pressed={pressed}
+      data-button-look={look}
+      className={cn(
+        "tako-press relative inline-flex shrink-0 items-center justify-center not-forced-colors:outline-none forced-colors:border forced-colors:aria-pressed:border-3",
+        "touch:before:absolute touch:before:inset-[calc((100%-44px)/2)] touch:before:content-['']", NOT_INTO_A_NEIGHBOUR,
+        LOOKS[look], SIZES[size], square ? "rounded-square" : "rounded-full", className,
+      )}
+    >
+      {(busy) => busy ? <Spinner size={size === "tight" ? "text" : "icon"} /> : <span aria-hidden="true" className="inline-flex">{children}</span>}
+    </BusyButton>
+  );
+}

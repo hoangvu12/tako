@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BotContextMenu } from "../../apps/web/src/components/organisms/sidebar/SidebarBotMenu";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "../../apps/web/src/components/molecules/SidebarPopoverMenu";
+import { BotMenu, botMenu } from "../../apps/web/src/components/organisms/sidebar/SidebarBotMenu";
+import { Menu, MenuTrigger, type MenuRow } from "../../apps/web/src/components/molecules/Menu";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import { BotEditorStore, initialState, type Bot } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";
+import "../../apps/web/src/styles/overlays.css";
 
 const rawFetch = window.fetch.bind(window);
 window.fetch = (input, init) => {
@@ -16,9 +16,9 @@ window.fetch = (input, init) => {
 };
 
 const noop = () => {};
-const items: SidebarMenuItem[] = [
+const rows: MenuRow[] = [
   { key: "usage", label: "Usage", onSelect: noop },
-  { key: "support", label: "Support", onSelect: noop, submenu: [
+  { key: "support", label: "Support", submenu: [
     { key: "help", label: "Help center", onSelect: noop },
     { key: "keys", label: "Keyboard shortcuts", onSelect: noop },
     { key: "feedback", label: "Send feedback", onSelect: noop },
@@ -50,31 +50,16 @@ const storeState = {
 };
 
 function Preview() {
-  const [botMenu, setBotMenu] = useState<{ botId: string; x: number; y: number } | null>(null);
   return (
     <BotEditorStore value={{ state: storeState, dispatch: noop, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }}>
       <div style={{ position: "fixed", left: 24, bottom: 24 }}>
-        <SidebarPopoverMenu items={items} ariaLabel="Account" renderTrigger={() => <span>Account</span>} />
+        <Menu rows={rows} label="Account" side="top" align="start"><MenuTrigger>Account</MenuTrigger></Menu>
       </div>
       <div data-right-popover="" style={{ position: "fixed", right: 24, bottom: 24 }}>
-        <SidebarPopoverMenu grok align="end" items={items} ariaLabel="Right account" renderTrigger={() => <span>Right account</span>} />
+        <Menu rows={rows} label="Right account"><MenuTrigger>Right account</MenuTrigger></Menu>
       </div>
-      <button
-        type="button"
-        data-open-bot-menu=""
-        style={{ position: "fixed", left: 320, top: 24 }}
-        onClick={() => setBotMenu({ botId: sampleBot.id, x: 320, y: 64 })}
-      >
-        Bot menu
-      </button>
-      <BotContextMenu
-        menu={botMenu}
-        onClose={() => setBotMenu(null)}
-        onArchive={noop}
-        onDelete={noop}
-        onRename={noop}
-        onNewSection={noop}
-      />
+      <button type="button" data-open-bot-menu="" style={{ position: "fixed", left: 320, top: 24 }} onClick={() => void botMenu.open({ payload: sampleBot.id, anchor: { x: 320, y: 64 } })}>Bot menu</button>
+      <BotMenu onArchive={noop} onDelete={noop} onRename={noop} onNewSection={noop} />
     </BotEditorStore>
   );
 }

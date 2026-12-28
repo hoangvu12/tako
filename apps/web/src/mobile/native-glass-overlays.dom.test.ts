@@ -2,7 +2,7 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { Toast } from "@/components/molecules/Toast";
+import { say, Toasts } from "@/components/molecules/Toasts";
 import type { GlassBridge, GlassEvent } from "./native-glass";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
 
@@ -60,11 +60,12 @@ function mount(node: ReactNode, platform: MobilePlatform) {
 
 describe("native Liquid Glass overlays", () => {
 
-  it("routes Toast with Undo action and dismiss events through the native Liquid Glass pill", () => {
+  it("routes Toast with Undo action and dismiss events through the native Liquid Glass pill", async () => {
     const { platform, pill, emit } = makeGlass();
     const onUndo = vi.fn();
     const onDone = vi.fn();
-    mount(createElement(Toast, { text: "Message deleted", action: { label: "Undo", onClick: onUndo }, onDone }), platform);
+    mount(createElement(Toasts), platform);
+    await act(async () => say("Message deleted", { action: { label: "Undo", onPress: () => { onUndo(); return new Promise(() => {}); } }, onGone: onDone }));
 
     const lastCall = pill.mock.calls.at(-1);
     expect(lastCall?.[0]).toBe("bottom");
@@ -73,10 +74,10 @@ describe("native Liquid Glass overlays", () => {
     expect(spec.actionLabel).toBe("Undo");
     expect(spec.dismissible).toBe(true);
 
-    act(() => { emit({ type: "pillTap", slot: "bottom", id: spec.id, kind: "action" }); });
+    await act(async () => { emit({ type: "pillTap", slot: "bottom", id: spec.id, kind: "action" }); });
     expect(onUndo).toHaveBeenCalledTimes(1);
 
-    act(() => { emit({ type: "pillTap", slot: "bottom", id: spec.id, kind: "dismiss" }); });
+    await act(async () => { emit({ type: "pillTap", slot: "bottom", id: spec.id, kind: "dismiss" }); });
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 

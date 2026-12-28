@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
-import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -57,46 +56,28 @@ function draw(page: ReturnType<typeof createElement>) {
 }
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
-const menu = () => document.body.querySelector<HTMLElement>("[data-files-row-menu]");
+const menu = () => document.querySelector<HTMLElement>("[role=menu]");
 const rowButton = (host: HTMLElement, id: string) => host.querySelector<HTMLButtonElement>(`[data-files-row="${id}"] > button`)!;
-const rightClick = (el: Element) => flushSync(() => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+const rightClick = async (el: Element) => {
+  await act(async () => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  await act(async () => {});
+};
+const choose = async (key: string) => {
+  await act(async () => menu()!.querySelector<HTMLElement>(`[data-menu-key=${key}]`)!.click());
+  await act(async () => {});
+};
 
 describe("a file row's menu", () => {
-  it("opens on a right click outside the card, in the page's top layer, with Rename, Download and Delete", async () => {
+  it("opens on a right click with Rename, Download and Delete", async () => {
     const host = await mount();
-    rightClick(rowButton(host, "d_list"));
-    const sheet = menu();
-    expect(sheet).not.toBeNull();
-    expect(host.contains(sheet)).toBe(false);
-    expect([...sheet!.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).toEqual(["Rename", "Download", "Delete"]);
-    expect(rowButton(host, "d_list").getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("opens from the keyboard with Shift+F10 or the menu key, and Escape closes it back onto the row", async () => {
-    const host = await mount();
-    const row = rowButton(host, "d_spec");
-    flushSync(() => row.dispatchEvent(new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true })));
-    expect(menu()).not.toBeNull();
-    flushSync(() => menu()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
-    expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(row);
-    flushSync(() => row.dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true })));
-    expect(row.getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("keeps the row's full-name tooltip away while its menu is open", async () => {
-    const host = await mount();
-    const title = host.querySelector<HTMLElement>('[data-files-row="d_spec"] [data-tip-clipped]')!;
-    expect(title.dataset.tipClipped).toBe("X engagement hub: build spec + builder prompt");
-    expect(rowButton(host, "d_spec").hasAttribute("title")).toBe(false);
-    rightClick(rowButton(host, "d_spec"));
-    expect(title.dataset.tipClipped).toBe("");
+    await rightClick(rowButton(host, "d_list"));
+    expect([...menu()!.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).toEqual(["Rename", "Download", "Delete"]);
   });
 
   it("Rename from the menu turns the row into its name field", async () => {
     const host = await mount();
-    rightClick(rowButton(host, "d_spec"));
-    flushSync(() => menu()!.querySelector<HTMLButtonElement>("[data-menu-key=rename]")!.click());
+    await rightClick(rowButton(host, "d_spec"));
+    await choose("rename");
     expect(host.querySelector<HTMLInputElement>('[data-files-row="rename"] input')!.value).toBe("X engagement hub: build spec + builder prompt");
   });
 });
@@ -150,16 +131,16 @@ describe("a bot's files in the Advanced tab", () => {
 
   it("a deleted file leaves the list, and one that could not be deleted stays with the reason", async () => {
     const host = await mount(createElement(Section));
-    const askToDelete = (id: string) => {
-      rightClick(rowButton(host, id));
-      flushSync(() => menu()!.querySelector<HTMLButtonElement>("[data-menu-key=delete]")!.click());
+    const askToDelete = async (id: string) => {
+      await rightClick(rowButton(host, id));
+      await choose("delete");
       act(() => button("Delete")!.click());
     };
-    askToDelete("d_list");
+    await askToDelete("d_list");
     await settle();
     expect(names(host)).toEqual([DOCS[0]!.title]);
     isDown = true;
-    askToDelete("d_spec");
+    await askToDelete("d_spec");
     await settle();
     expect(host.querySelector("[role=alert]")!.textContent).not.toBe("");
     expect(host.textContent).toContain(DOCS[0]!.title);

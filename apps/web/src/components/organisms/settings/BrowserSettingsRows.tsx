@@ -1,37 +1,12 @@
-import { useState } from "react";
-
 import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled, builtInBrowserOffered } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { useStore, type ConfigStatus } from "@/state/store";
+import { useStore } from "@/state/store";
 import { useDeviceApi } from "@/lib/other-device";
 import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
-import { SettingRow, SettingsGroup, SettingsRows, Switch } from "@/components/molecules/SettingsPrimitives";
-import { friendlyError } from "@/lib/plain-error";
-
-function useConfigSave() {
-  const api = useDeviceApi();
-  const { dispatch } = useStore();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const save = async (patch: Record<string, unknown>) => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
-      dispatch({ type: "configStatus", config });
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.experimental.error")));
-    } finally {
-      setSaving(false);
-    }
-  };
-  return { saving, error, save };
-}
+import { Switch } from "@/components/atoms/Switch";
+import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
+import { useConfigSave } from "./AppSettingsRows";
 
 function BuiltInBrowserRow() {
   const { state } = useStore();
@@ -40,7 +15,7 @@ function BuiltInBrowserRow() {
   const desktopBrowser = browserAvailable(state.config);
   const browserInstallable = state.config?.browserEngine?.installable === true;
   const browserBlockedOnWindows = capabilities.host.platform === "win32" && !desktopBrowser && !browserInstallable;
-  const { saving, error, save } = useConfigSave();
+  const { save, message } = useConfigSave("settings.experimental.error", useDeviceApi());
 
   return (
     <SettingRow
@@ -52,14 +27,13 @@ function BuiltInBrowserRow() {
           : state.config?.browserEngine?.kind === "unavailable" && browserInstallable
             ? t("settings.w6a.browser.notInstalled")
             : browserUnavailableReason(state.config)}
-    message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+      message={message}
     >
       <Switch
-          checked={browser}
-          aria-label={t("settings.experimental.browserAria")}
-          disabled={saving || (!browser && !desktopBrowser && !browserInstallable)}
-          onClick={() => void save({ features: { browser: !browser } })}
-          className="disabled:opacity-50"
+        checked={browser}
+        aria-label={t("settings.experimental.browserAria")}
+        disabled={!browser && !desktopBrowser && !browserInstallable}
+        onCheckedChange={(on) => save({ features: { browser: on } })}
       />
     </SettingRow>
   );
@@ -71,21 +45,19 @@ export function ServerSitesRow() {
   const { state } = useStore();
   const owner = useOwnerOrAdmin();
   const on = state.config?.browserEngine?.serverSites;
-  const { saving, error, save } = useConfigSave();
+  const { save, message } = useConfigSave("settings.experimental.error", useDeviceApi());
   if (on === undefined || owner !== true || !builtInBrowserEnabled(state.config)) return null;
 
   return (
     <SettingRow
       title={t("settings.browser.serverSites")}
       subtitle={t("settings.w6a.browser.serverSitesDetail")}
-      message={error ? <p role="alert" className="text-danger">{error}</p> : null}
+      message={message}
     >
       <Switch
         checked={on}
         aria-label={t("settings.browser.serverSites")}
-        disabled={saving}
-        onClick={() => void save({ browserEngine: { egress: { localNetwork: !on } } })}
-        className="disabled:opacity-50"
+        onCheckedChange={(localNetwork) => save({ browserEngine: { egress: { localNetwork } } })}
       />
     </SettingRow>
   );

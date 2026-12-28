@@ -76,7 +76,7 @@ describe("rects", () => {
     const jump = document.createElement("button");
     const icon = document.createElement("span");
     const menu = document.createElement("div");
-    menu.setAttribute("data-composer-menu", "");
+    menu.setAttribute("role", "menu");
     const item = document.createElement("button");
     menu.appendChild(item);
     jump.appendChild(icon);
@@ -734,7 +734,7 @@ describe("useNativeGlass", () => {
 
     // a composer menu covering the jump button hands it back to the page immediately without hiding the composer
     const menu = document.createElement("div");
-    menu.setAttribute("data-composer-menu", "");
+    menu.setAttribute("role", "menu");
     $("chat").appendChild(menu);
     document.elementFromPoint = (_x, y) => (y >= 700 && y <= 758 ? menu : y > 758 ? $("field") : $("title"));
     runFrame();

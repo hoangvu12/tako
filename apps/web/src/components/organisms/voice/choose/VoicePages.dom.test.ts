@@ -175,16 +175,16 @@ async function pickToThink(model: string): Promise<void> {
   await press(document.querySelector(`[data-thinks-own-model="${model}"]`)!);
 }
 const says = (row: Element) => row.querySelector("[data-row-hint]")?.textContent ?? "";
+const openList = (name: string) => document.getElementById(select(name).getAttribute("aria-controls")!)!;
 const liveRows = () => select("voice-model-answering").closest("[data-voice-live-rows]")!;
 const saysOfThinking = (rows: Element) => says(rows.querySelector('[data-voice-part="thinks"]')!);
-const openList = () => document.querySelector<HTMLElement>('[role="listbox"]:not([inert])')!;
 const press = async (target: Element) => { await act(async () => (target as HTMLElement).click()); await settle(); };
 
 async function listOf(name: string): Promise<{ headings: string[]; options: HTMLElement[] }> {
   await press(select(name));
   return {
-    headings: [...openList().querySelectorAll("[data-select-heading]")].map((heading) => [...heading.children].map((part) => part.textContent).join(" | ")),
-    options: [...openList().querySelectorAll<HTMLElement>('[role="option"]')],
+    headings: [...openList(name).querySelectorAll("[data-select-heading]")].map((heading) => [...heading.children].map((part) => part.textContent).join(" | ")),
+    options: [...openList(name).querySelectorAll<HTMLElement>('[role="option"]')],
   };
 }
 

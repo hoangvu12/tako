@@ -17,7 +17,7 @@ function rule(selector: string): Record<string, string> {
 
 describe("control scale", () => {
   it("keeps every step on skin tokens", () => {
-    for (const selector of [".ui-button-md", ".ui-button-sm", ".ui-button-primary", ".ui-pill", ".ui-chip", ".ui-code-chip", ".ui-menu-row"]) {
+    for (const selector of [".ui-button-md", ".ui-button-sm", ".ui-button-primary", ".ui-pill", ".ui-chip", ".ui-code-chip"]) {
       expect(Object.values(rule(selector)).join(" "), selector).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     }
   });

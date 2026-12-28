@@ -43,7 +43,12 @@ async function show() {
   await act(async () => root.render(createElement(ComputersGroup)));
   await settle();
 }
-const rows = () => [...document.querySelectorAll<HTMLElement>("[data-setting-row]")].map((row) => row.textContent);
+const seen = (row: Element) => {
+  const shown = row.cloneNode(true) as Element;
+  shown.querySelectorAll("textarea").forEach((hidden) => hidden.remove());
+  return shown.textContent;
+};
+const rows = () => [...document.querySelectorAll("[data-setting-row]")].map(seen);
 const pill = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=combobox]")].find((one) => one.getAttribute("aria-label") === name);
 const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")];
 const pick = async (name: string, choice: string) => {

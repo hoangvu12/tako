@@ -10,7 +10,7 @@ import { AboutDialog, aboutVersionLines } from "./AboutDialog";
 
 function about(page: object): string {
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { body: {} });
+  vi.stubGlobal("document", { addEventListener() {}, body: {} });
   return renderToStaticMarkup(createElement(AboutDialog, { open: true, onClose: () => {} }));
 }
 
@@ -24,8 +24,8 @@ describe("about", () => {
     const html = about({ location: { host: "bots.example.test" } });
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-label="Close"');
-    expect(html).toContain(">Copy version info</button>");
-    expect(html).not.toContain(">Close</button>");
+    expect(html).toContain(">Copy version info<");
+    expect(html).not.toContain(">Close<");
   });
 
   it("says source-available, never open source or Apache, and links the license and the bundled notices", () => {

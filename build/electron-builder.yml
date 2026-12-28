@@ -64,6 +64,8 @@ extraResources:
   # The names and descriptions of connectable apps and their actions come from Activepieces (MIT).
   - from: third_party/activepieces/LICENSE
     to: licenses/activepieces-LICENSE.txt
+  - from: third_party/ui-sdk/LICENSE
+    to: licenses/ui-sdk-LICENSE.txt
   # The 1Password SDK and its WebAssembly core (MIT; saved logins from
   # 1Password, staged in the native-modules folder). Neither npm package
   # carries its license text, so the upstream file travels here.

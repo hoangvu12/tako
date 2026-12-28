@@ -1096,7 +1096,6 @@
   "composer.mention.aria": "ボットをメンション",
   "composer.mention.agent": "エージェント",
   "composer.goal.soloAria": "終わるまで続ける",
-  "composer.goal.soloTitle": "終わるまで続ける — 目標を達成するまでボットが作業を続けます",
   "composer.goal.chip": "目標",
   "goalRun.coordinating": "{name} が調整中",
   "goalRun.aria": "目標: {status}",

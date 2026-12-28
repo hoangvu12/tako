@@ -18,9 +18,9 @@ type Setup = "plain" | "departments";
 const VIEWS: Array<{ name: string; setup: Setup; act?: string; ready?: string; skins?: string[]; wide?: true }> = [
   { name: "rest-simple", setup: "plain", skins: ["daylight", "midnight"] },
   { name: "departments-simple", setup: "departments", skins: ["daylight", "midnight"] },
-  { name: "menu-simple", setup: "departments", act: "menu('Inbox')", ready: "[data-bot-menu]" },
-  { name: "menu-move-simple", setup: "departments", act: "menu('Inbox'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']", skins: ["daylight", "midnight"] },
-  { name: "menu-move-member-simple", setup: "departments", act: "menu('Writer'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']" },
+  { name: "menu-simple", setup: "departments", act: "menu('Inbox')", ready: "[role=menu]" },
+  { name: "menu-move-simple", setup: "departments", act: "menu('Inbox'); await pause(300); item('Move to').click()", ready: "[data-submenu=move]", skins: ["daylight", "midnight"] },
+  { name: "menu-move-member-simple", setup: "departments", act: "menu('Writer'); await pause(300); item('Move to').click()", ready: "[data-submenu=move]" },
   { name: "rename-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Rename').click()", ready: "[data-section-name-field]" },
   { name: "delete-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Delete').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
 ];

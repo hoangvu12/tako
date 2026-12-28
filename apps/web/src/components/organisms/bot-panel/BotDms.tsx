@@ -5,8 +5,8 @@ import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { ChildThreads, type SwitcherMenu } from "@/components/organisms/chat/ChildThreads";
 import { Card } from "@/components/molecules/ListRows";
-import { MENU_LABEL } from "@/components/molecules/menu-recipe";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
+import { HEADING } from "@/components/molecules/popup-look";
 
 const FACE = 16;
 
@@ -44,7 +44,7 @@ export function BotDmRows({ bot, menu }: { bot: Bot; menu?: SwitcherMenu }) {
   if (!dms.length) return null;
   return (
     <div role="group" data-bot-dms="" aria-label={t("chats.withBots")} className="flex flex-col gap-0.5">
-      {menu && <div className={MENU_LABEL}>{t("chats.withBots")}</div>}
+      {menu && <div className={HEADING}>{t("chats.withBots")}</div>}
       {dms.map((dm) => <BotDmRow key={dm.withBot.botId} bot={bot} dm={dm} now={now} menu={menu} />)}
     </div>
   );

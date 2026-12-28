@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { readInboxLine } from "@/state/inbox";
 import { ChatMarkdown } from "@/components/organisms/chat/ChatMarkdown";
 import { InboxSender } from "./InboxLine";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { threadUpdatedLabel } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { InboxAnswer } from "./InboxAnswer";
 import { answerKindOf, headlineOf, singleQuestion } from "./inbox-answer";
@@ -45,7 +45,7 @@ export function InboxReading({ row, now, position, onStep }: {
   const headline = headlineOf(row);
   const words = ownWords(row);
   const said = (saidBefore ?? []).filter((message) => message.text?.trim() !== words?.trim());
-  const menu: SidebarMenuItem[] = [
+  const menu: MenuRow[] = [
     { key: "open", label: t("inbox.action.openInChat"), icon: <ExternalLink size={16} />, onSelect: () => openInChat(row) },
     ...(row.tab === "info" ? [{ key: "done", label: t("common.done"), icon: <Check size={16} />, onSelect: () => run(row, "done") }] : []),
     ...(askOf(row) === "question" ? [{ key: "close", label: t("inbox.action.closeQuestion"), icon: <X size={16} />, onSelect: () => answer(row, closeResponse(row)) }] : []),
@@ -66,10 +66,9 @@ export function InboxReading({ row, now, position, onStep }: {
         <button type="button" onClick={() => onStep(1)} disabled={!position || position.index >= position.count - 1} aria-label={t("inbox.action.next")} title={t("inbox.action.next")} className={NAV_BUTTON}>
           <ChevronDown size={16} aria-hidden="true" />
         </button>
-        {menu.length > 0 && (
-          <SidebarPopoverMenu items={menu} ariaLabel={t("inbox.action.more")} placement="below" align="end" triggerClassName="rounded-md" triggerTitle={t("inbox.action.more")}
-            renderTrigger={() => <span className={NAV_BUTTON}><MoreHorizontal size={16} aria-hidden="true" /></span>} />
-        )}
+        <Menu label={t("inbox.action.more")} rows={menu}>
+          <MenuTrigger aria-label={t("inbox.action.more")} title={t("inbox.action.more")} className={NAV_BUTTON}><MoreHorizontal size={16} aria-hidden="true" /></MenuTrigger>
+        </Menu>
       </header>
       <nav aria-label={t("inbox.breadcrumb")} className="flex min-w-0 items-center gap-1 border-b border-transparent px-3.5 pb-2 text-[12px] text-ink-tertiary">
         <button type="button" data-inbox-action="open" onClick={() => openInChat(row)} title={t("inbox.action.openInChat")}

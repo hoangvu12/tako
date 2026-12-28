@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { SKIN_IDS } from "./skins";
 
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
-const css = readFileSync(join(src, "styles.css"), "utf8");
+const css = readFileSync(join(src, "styles/tokens.css"), "utf8");
 
 function declarations(body: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));

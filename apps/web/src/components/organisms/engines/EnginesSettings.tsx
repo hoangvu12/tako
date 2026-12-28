@@ -16,7 +16,7 @@ import { AccountsCard, AddAccount, accountGroupOf, type AccountGroup } from "./E
 import { DEVICE_SIGN_IN_COPY, deviceSignInProvider } from "./DeviceSignIn";
 import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { Select } from "@/components/atoms/Select";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "@/components/molecules/ListRows";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
@@ -96,21 +96,19 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       onClose={onClose}
     >
       <FormField label={t("settings.s2.engine.detected")}>
-        <Select
-          className="w-full font-mono"
+        <Dropdown
+          look="field"
+          className="font-mono"
+          listClassName="font-mono max-w-[min(460px,calc(100vw-16px))]"
           value={manual.trim() ? "" : selected}
-          onChange={(e) => {
-            setPicked(e.target.value);
+          options={[{ value: "", label: t("engines.selectBinary") }, ...(candidates ?? []).map((path) => ({ value: path, label: path, title: path }))]}
+          onValueChange={(path) => {
+            setPicked(path);
             setManual("");
           }}
-          aria-label={t("engines.detectedAria", { name: instance.displayName })}
+          label={t("engines.detectedAria", { name: instance.displayName })}
           disabled={busy || !candidates?.length}
-        >
-          <option value="">{t("engines.selectBinary")}</option>
-          {candidates?.map((p) => (
-            <option key={p} value={p}>{p}</option>
-          ))}
-        </Select>
+        />
       </FormField>
       <FormField label={t("settings.s2.engine.binaryPath")}>
         <input

@@ -8,7 +8,7 @@ import { useStarredModels } from "@/lib/starred-models";
 import { phoneApp } from "@/lib/store-app";
 import { SheetPush } from "@/mobile/SheetPush";
 import { useStore, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
+import { useCloseWhenOff } from "@/components/atoms/off";
 import { ModelPickerFace, type ModelPickerFaceProps, type PickerOwnRow } from "./ModelPickerFace";
 import { PickerPopover, usePickerKeys } from "./PickerPopover";
 
@@ -39,7 +39,6 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const ownRef = useRef<HTMLButtonElement>(null);
   const triggerRef = buttonRef ?? ownRef;
-  const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const phone = phoneApp();
   const { starred, toggle: toggleStarred } = useStarredModels();
@@ -127,7 +126,7 @@ export function ModelChooser({ bot, current, offers, ownRows, aiHeading, thinkin
           <div data-model-picker-content="" data-presented="" onKeyDown={onSheetKey} className="flex min-h-0 flex-1 flex-col">{face}</div>
         </SheetPush>
       ) : (
-        <PickerPopover open={open} anchor={triggerRef} menuRef={menuRef} id={menuId} label={menuLabel} query={query} onQuery={setQuery} onClose={close}>
+        <PickerPopover open={open} anchor={triggerRef} id={menuId} label={menuLabel} query={query} onQuery={setQuery} onClose={close}>
           {face}
         </PickerPopover>
       )}

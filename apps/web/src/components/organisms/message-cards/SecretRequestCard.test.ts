@@ -24,8 +24,7 @@ import { SecretRequestCard } from "./SecretRequestCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A self-hosted server refuses an API key or token sent in the clear from the app: the card seals it, as Settings does. */
-const answerByPath = (answers: Record<string, unknown>) => fixture.api.mockImplementation(async (path: string) =>
+const answerWithASealKeyAnd = (answers: Record<string, unknown>) => fixture.api.mockImplementation(async (path: string) =>
   path === "/api/seal-key" ? { sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } } : answers[path] ?? { ok: true });
 const callTo = (path: string) => fixture.api.mock.calls.find((call) => call[0] === path);
 
@@ -171,7 +170,7 @@ describe("saving a key", () => {
   });
 
   it("saves a 1Password token through Logins, then resumes the bot", async () => {
-    answerByPath({ "/api/logins/1password": { onePassword: { connected: true } } });
+    answerWithASealKeyAnd({ "/api/logins/1password": { onePassword: { connected: true } } });
     await submit("onePasswordToken", "ops_ZZtestSECRET0123456789");
     expect(callTo("/api/logins/1password")).toEqual(["/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-onepassword.connect-" } }) }]);
     expect(fixture.api.mock.calls.at(-1)![0]).toBe("/api/bots/bot-1/secret-cards/secret-card/provided");
@@ -180,21 +179,21 @@ describe("saving a key", () => {
   });
 
   it("saves an xAI key from chat sealed", async () => {
-    answerByPath({ "/api/config": { xai: { configured: true } } });
+    answerWithASealKeyAnd({ "/api/config": { xai: { configured: true } } });
     await submit("xaiApiKey", "xai-ZZtestSECRET0123456789");
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ xai: {}, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-xai.key" }, sealedPaths: ["xai.key"] }) }]);
     expect(JSON.stringify(fixture.api.mock.calls)).not.toContain("ZZtestSECRET");
   });
 
   it("sends an OpenCode key sealed, so a self-hosted server viewed from the app takes it", async () => {
-    answerByPath({ "/api/config": { opencodeGo: { configured: true } } });
+    answerWithASealKeyAnd({ "/api/config": { opencodeGo: { configured: true } } });
     await submit("opencodeGoApiKey", "oc-ZZtestSECRET0123456789");
     expect(callTo("/api/config")![1]).toEqual({ method: "PUT", body: JSON.stringify({ opencodeGo: {}, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-opencodeGo.apiKey" }, sealedPaths: ["opencodeGo.apiKey"] }) });
     expect(fixture.api.mock.calls.at(-1)![0]).toBe("/api/bots/bot-1/secret-cards/secret-card/provided");
   });
 
   it("saves an Anthropic key where Settings does, keeping Claude sign-ins", async () => {
-    answerByPath({ "/api/config": { anthropic: { configured: true } } });
+    answerWithASealKeyAnd({ "/api/config": { anthropic: { configured: true } } });
     await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: false }, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-anthropic.key" }, sealedPaths: ["anthropic.key"] }) }]);
   });
@@ -293,8 +292,7 @@ describe("SecretRequestCard custom secrets", () => {
     expect(ref).toContain("Private. Your bot never sees it.");
     expect(ref).not.toContain("one-use reference");
     expect(ref).toContain('data-secret-remember=""');
-    expect(ref).toMatch(/role="switch" aria-checked="true"/u);
-    expect(ref).not.toContain('type="checkbox"');
+    expect(ref.match(/<button[^>]*role="switch"[^>]*>/u)![0]).toContain('aria-checked="true"');
     expect(ref).toContain("Save to vault");
   });
 

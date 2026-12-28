@@ -174,9 +174,9 @@ it("replaces everything only after the checked file and the typed word, then say
   expect(button("Replace everything here", dialog).disabled).toBe(true);
   await type(dialog.querySelector<HTMLInputElement>("input")!, "REPLACE");
   await press("Replace everything here", dialog);
+  expect(localStorage.getItem(WORKSPACE_RESTORE_MARKER), "kept before the answer, so drafts come back when the answer is lost").toBe("stage");
   await answer("restore", { restartRequired: true, restoreId: "stage" });
   expect(asksFor("restore")[0]!.body).toEqual({ id: "stage", confirmation: "REPLACE" });
-  expect(localStorage.getItem(WORKSPACE_RESTORE_MARKER)).toBe("stage");
   await see(() => expect(text()).toContain("Fully quit Tako"));
   await answer("status", { busy: true, pendingRestore: true });
   await leave();

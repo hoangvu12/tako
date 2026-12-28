@@ -3,12 +3,11 @@ import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { t } from "@/lib/i18n";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";
-import type { ComputerMay } from "../../../../../../packages/shared/computer-use";
 import type { WireDevice } from "../../../../../../packages/shared/device-link";
 import { LabelAction, pillCls } from "@/components/molecules/ListRows";
 import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function ComputersGroup() {
   const listed = useDevices();
@@ -35,13 +34,13 @@ function ComputerRow({ device }: { device: WireDevice }) {
   return (
     <SettingRow icon="display" narrowIcon title={device.name} subtitle={state}>
       {view?.may && (
-        <SettingsSelect
+        <Dropdown
           value={view.may}
-          aria-label={device.name}
+          label={device.name}
           data-settings-select={`computer:${device.id}`}
-          menuClassName="w-[320px] max-w-[calc(100vw-16px)]"
+          listClassName="w-[320px] max-w-[calc(100vw-16px)]"
           options={computerMayOptions()}
-          onChange={(event) => void change(event.target.value as ComputerMay)}
+          onValueChange={(may) => void change(may)}
         />
       )}
       {!view && failed && <button type="button" className={pillCls} onClick={again}>{t("common.tryAgain")}</button>}

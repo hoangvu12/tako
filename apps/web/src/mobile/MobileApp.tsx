@@ -2,12 +2,12 @@ import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
-import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
+import { openBot, openBotThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { useWarmChatImages } from "@/components/organisms/attachments/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/organisms/chat/ThreadRefs";
 import { FailedAnswerToast } from "@/components/organisms/message-cards/FailedAnswerToast";
-import { Toast } from "@/components/molecules/Toast";
+import { say } from "@/components/molecules/Toasts";
 import { DesktopCapabilitiesProvider } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/organisms/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/organisms/connect-apps/open";
@@ -55,7 +55,6 @@ import { PanelDetailsTab } from "@/components/organisms/bot-panel/PanelShell";
 
 const SHEET_WARM_MS = 600;
 const GONE_MS = 20_000;
-/** While the live stream is down the open chat is read again this often, so a reply still shows without a reopen. */
 export const STREAM_DOWN_READ_MS = 4000;
 
 type Entrance = NonNullable<ComponentProps<typeof NavStack>["entrance"]>;
@@ -68,7 +67,6 @@ function Shell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const place = useContext(ActiveConnection);
   const [kept] = useState(() => launchOpening(platform) ? null : readOpenChat(place));
-  // the chat open when the app closed draws in the first frame when the saved list already has it
   const [chat, setChat] = useState<{ id: string; entrance: Entrance } | null>(() => kept && restoredChat(kept, state) === kept ? { id: kept, entrance: "instant" } : null);
   const chatId = chat?.id ?? null;
   const split = useSplitView();
@@ -88,7 +86,6 @@ function Shell() {
   const startTurnActivity = useTurnActivities(platform, state);
   const shownChat = useRef(chatId);
   shownChat.current = chatId;
-  // notifications are asked for when they mean something: once a message is on its way and its reply will follow
   useChatHaptics(state, chatId, useCallback(() => {
     if (platform.native) void registerPushForConnection(platform, { prompt: true });
     const bot = latest.current.bots.find((one) => one.id === shownChat.current);
@@ -100,11 +97,8 @@ function Shell() {
   const latest = useRef(state);
   latest.current = state;
 
-  // the status bar's clock and battery follow the look, when it is changed in Settings and when the system's changes
   const skin = useSyncExternalStore(subscribeSkin, readSkinChoice, () => "system");
   useEffect(() => {
-    // an open sheet steps the page back onto a dark ground, so the clock turns light over it
-    // (the system's sheet dims the page itself and the status bar follows it)
     const apply = () => platform.setStatusBar?.((sheetOpen && !platform.chrome) || document.documentElement.dataset.skin === THEME_SKINS.dark ? "light" : "dark");
     apply();
     const system = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -115,14 +109,12 @@ function Shell() {
 
   useEffect(() => platform.setAppearance?.(skin === THEME_SKINS.dark ? "dark" : skin === THEME_SKINS.light ? "light" : "system"), [platform, skin]);
 
-  // with the list in front, the chat last opened is not being read: its replies stay unread and still notify
   useEffect(() => { setChatCovered(chatId === null); return () => setChatCovered(false); }, [chatId]);
   useEffect(() => {
     const stops = [platform.onPause?.(() => setAppAway(true)), platform.onResume?.(() => setAppAway(false))];
     setAppSaysAway(Boolean(stops[0] && stops[1]));
     return () => { for (const stop of stops) stop?.(); setAppAway(false); setAppSaysAway(false); };
   }, [platform]);
-  // the conversation on screen never pushes or shows a banner here; pushes already seen leave Notification Center
   const viewingThread = chatId ? visibleNotificationThread(state) : null;
   useEffect(() => { setPresenceThread(viewingThread); return () => setPresenceThread(null); }, [viewingThread]);
   useSeenNotifications(platform, state.notifications, viewingThread);
@@ -189,8 +181,6 @@ function Shell() {
     setSheetOpen(true);
   }, [state.computerTabRequest, state.settingsOpen, state.selectedId, state.signInFocus]);
 
-  // a shared card that opens the computer app's settings (connect an AI, add a key) has nothing to open on a phone: it
-  // says where that lives instead of doing nothing
   const [desktopOnly, setDesktopOnly] = useState(false);
   useEffect(() => {
     if (!state.appSettingsOpen) return;
@@ -224,7 +214,6 @@ function Shell() {
     wasSheetOpen.current = sheetOpen;
   }, [sheetOpen]);
 
-  // a notification or a link opens its chat at once, and in place of the one a reload would bring back
   const openTarget = useCallback((target: MobileOpenTarget) => {
     const id = target.botId;
     const elsewhere = id ? placeForTarget(target.environmentId, saved.current.connections, place) : null;
@@ -250,7 +239,6 @@ function Shell() {
   useEffect(() => platform.onAppUrl?.((url) => {
     const target = parseMobileOpenLink(url);
     if (target) { openTarget(target); return true; }
-    // the desktop's own chat links open the same chat here
     const bot = parseBotRefUrl(url);
     const thread = parseThreadRefUrl(url);
     if (!bot && !thread) return false;
@@ -265,11 +253,9 @@ function Shell() {
     if (target.threadId && !placeForTarget(target.environmentId, saved.current.connections, place)) prefetchChat(target.threadId);
   }), [platform, place]);
   const tapWaiting = usePhoneActions(platform, state, dispatch, openTarget, { place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo });
-  // a reload comes back to the chat that was open, opened with no slide once the snapshot shows it is still here
   useEffect(() => {
     const id = restoring.current;
     if (!id) return;
-    // a tap that opened the app waits for its own chat: the one the app was left on never shows in its place
     if (tapWaiting() || launchOpening(platform)) { restoring.current = null; return; }
     const restored = restoredChat(id, latest.current);
     if (restored === "wait") return;
@@ -280,7 +266,6 @@ function Shell() {
 
   useShortcuts({ platform, state, dispatch, place, connections: places.connections, loaded: places.loaded, switchTo: places.switchTo, openChat });
 
-  // registered once, so a layer that opens later (a full screen computer, adding a place) is asked before it
   const openChatId = useRef(chatId);
   openChatId.current = chatId;
   const back = useRef(() => {
@@ -300,7 +285,6 @@ function Shell() {
     return () => platform.backGesture?.(listener, false);
   }, [platform, backSlidesPage]);
 
-  // a resumed app reads the chat on screen, as a refocused desktop window does
   useEffect(() => platform.onResume?.(() => { if (chatId) dispatch({ type: "select", id: chatId }); }), [platform, chatId, dispatch]);
   const streamDown = state.hydrated === true && state.connected === false;
   useEffect(() => {
@@ -309,16 +293,12 @@ function Shell() {
     return () => clearInterval(read);
   }, [chatId, streamDown]);
 
-  // the bot's sheet is a tap away from an open chat: its first tab's code and the usage it shows load once the chat has
-  // landed, so the tap only has to draw it
   useEffect(() => {
     if (!chatId) return;
     const warm = setTimeout(() => { void PanelDetailsTab.preload().catch(() => {}); }, SHEET_WARM_MS);
     return () => clearTimeout(warm);
   }, [chatId]);
 
-  // folding or unfolding keeps the chat on screen, drawn in its new place with no slide; the inner screen opens on the
-  // chat last open, or the newest one, so its right side is never empty
   const wasSplit = useRef(split);
   useEffect(() => {
     if (wasSplit.current === split) return;
@@ -337,11 +317,12 @@ function Shell() {
   }, [split, chatId, state.hydrated, state.bots, place, openChat]);
 
   const bot = chatId ? state.bots.find((b) => b.id === chatId) : undefined;
-  const [lost, setLost] = useState<LostRow | null>(null);
-  const sayWhyClosed = useCallback((id: string) => setLost(latest.current.lostRows[id] ?? null), []);
+  const sayWhyClosed = useCallback((id: string) => {
+    const lost = latest.current.lostRows[id];
+    if (lost) say(t("otherDevice.gone", lost), { kind: "device-gone", tone: "error", ms: GONE_MS });
+  }, []);
   useEffect(() => { if (chatId && state.hydrated && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, bot, sayWhyClosed]);
 
-  // the native chrome stays with a chat until its page has slid away, so the page never draws its own on the way out
   const [glassHeld, setGlassHeld] = useState(false);
   if (bot && !glassHeld) setGlassHeld(true);
   const pageSettled = useCallback((shown: boolean) => { if (!shown) setGlassHeld(false); releasePressed(); }, []);
@@ -404,7 +385,6 @@ function Shell() {
         />,
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
-      {lost && <Toast text={t("otherDevice.gone", lost)} tone="error" timeoutMs={GONE_MS} onDone={() => setLost(null)} data-notice-toast="device-gone" />}
       <FailedAnswerToast onOpen={(place) => { closeSheet(); openTarget(place); }} />
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />

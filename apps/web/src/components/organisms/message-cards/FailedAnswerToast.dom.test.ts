@@ -10,6 +10,7 @@ import { StoreProvider, useStore, type Action, type AppState, type BotAnnounceme
 import type { InboxRow } from "../../../../../../packages/shared/inbox";
 import { ConnectorCard } from "./ConnectorCard";
 import { FailedAnswerToast, type FailedAnswerPlace } from "./FailedAnswerToast";
+import { Toasts } from "@/components/molecules/Toasts";
 import { InboxPanel } from "@/components/organisms/inbox/InboxPanel";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { OptionCard } from "./OptionCard";
@@ -101,7 +102,7 @@ function Chat({ of, ask }: { of: string; ask: Ask }) {
 function Screen({ chat, onOpen }: { chat?: { of: string; ask: Ask }; onOpen?(place: FailedAnswerPlace): void }) {
   ({ state, dispatch } = useStore());
   if (!state.bots.length) return null;
-  return createElement("div", {}, createElement("div", { "data-screen": "" }, chat ? createElement(Chat, chat) : inboxOpen() && createElement(InboxPanel)), createElement(FailedAnswerToast, { onOpen }));
+  return createElement("div", {}, createElement("div", { "data-screen": "" }, chat ? createElement(Chat, chat) : inboxOpen() && createElement(InboxPanel)), createElement(FailedAnswerToast, { onOpen }), createElement(Toasts));
 }
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const show = async (props: Parameters<typeof Screen>[0] = {}) => {
@@ -116,8 +117,8 @@ const inbox = async (first: Partial<InboxRow>, second = first) => {
 };
 const sent = async (path: RegExp) => { await settle(); expect(held.map((one) => one.path)).toEqual([expect.stringMatching(path)]); };
 const fails = async () => { for (const one of held.splice(0)) one.fail(); await settle(); };
-const notice = () => document.querySelector("[data-notice-toast]:not([data-exit-ghost])");
-const told = () => notice()?.querySelector("[data-toast-text]")?.textContent;
+const notice = () => document.querySelector("[data-toast]:not([data-ending-style])");
+const told = () => document.getElementById(notice()?.getAttribute("aria-labelledby") ?? "")?.textContent;
 const dismiss = () => act(async () => { notice()!.querySelector<HTMLElement>("[aria-label=Dismiss]")!.click(); });
 const saidOnce = () => expect([...document.querySelectorAll("[data-screen] [role=alert]")].length + Number(state.error !== null && state.error !== undefined)).toBe(1);
 

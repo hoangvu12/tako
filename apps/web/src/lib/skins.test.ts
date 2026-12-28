@@ -4,10 +4,9 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { SKINS, SKIN_IDS, SKIN_SCHEME, PRIOR_INSTALL_SKIN } from "./skins";
 
-const css = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../styles.css"),
-  "utf8",
-);
+const css = ["../styles/tokens.css", "../styles.css"]
+  .map((file) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), "utf8"))
+  .join("\n");
 
 const blocks = new Set(
   [...css.matchAll(/\[data-skin="([a-z-]+)"\]/g)].map(([, id]) => id),
@@ -52,7 +51,7 @@ describe("skins", () => {
         .filter(([, selector]) => dark.every((id) => selector.includes(`[data-skin="${id}"]`)))
         .map(([, , body]) => `${file}: ${body.trim().split("\n")[0]}`));
     // the menu's tokens sit on the skin's own element, wherever in the page it is, which the root's scheme cannot say
-    expect(listed).toEqual(["styles.css: --radius-menu: 12px;"]);
+    expect(listed).toEqual(["styles/tokens.css: --radius-menu: 12px;"]);
   });
 
   it("describes each skin exactly once", () => {

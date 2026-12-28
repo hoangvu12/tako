@@ -25,19 +25,16 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
       await evaluate("document.querySelector('[data-settings-sheet] [data-sheet-row=selection]').click(); true");
       await expect.poll(() => evaluate("Boolean(document.querySelector('button[aria-label=\"Tool selection\"]'))")).toBe(true);
     };
-    // All tools saves at once, Custom shows the lists to fill and save.
     const mode = async (value: "all" | "custom") => {
       await evaluate(`(() => {
         const pill = document.querySelector('button[aria-label="Tool selection"]');
         if (!pill || pill.disabled) throw new Error('Selection is unavailable');
         pill.click(); return true;
       })()`);
-      await expect.poll(() => evaluate("Boolean(document.querySelector('[role=listbox][aria-label=\"Tool selection\"]'))")).toBe(true);
-      await evaluate(`[...document.querySelectorAll('[role=listbox][aria-label="Tool selection"] [role=option]')].find(option => option.textContent.trim() === ${JSON.stringify(value === "all" ? "All tools" : "Custom")}).click(); true`);
+      await expect.poll(() => evaluate("Boolean(document.querySelector('[data-dropdown-list]'))")).toBe(true);
+      await evaluate(`[...document.querySelectorAll('[data-dropdown-list] [role=option]')].find(option => option.textContent.trim() === ${JSON.stringify(value === "all" ? "All tools" : "Custom")}).click(); true`);
     };
     const fill = async (name: string, text: string) => {
-      // Use the native setter for a deterministic React change, as in the
-      // existing UI tests; saving still uses the real button and API.
       await evaluate(`(() => {
         const input = document.querySelector('textarea[aria-label=' + ${JSON.stringify(JSON.stringify(name))} + ']');
         if (!input || input.disabled) throw new Error('Selection field unavailable: ' + ${JSON.stringify(name)} + ', proposed ' + ${JSON.stringify(text)} + ', status ' + document.querySelector('[role=status]')?.textContent);
@@ -45,7 +42,6 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
         input.dispatchEvent(new Event('input', { bubbles: true })); return true;
       })()`);
     };
-    // the settings sheet stays over the page until closed: Escape steps back out of its pages, then closes it
     const closeSheet = async () => {
       for (let step = 0; step < 4 && await evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"); step++) {
         await ui("press", "--keys", "Escape");
@@ -121,7 +117,6 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
         } return fetch(input, init);
       }; return true;
     })()`);
-    // in a window too narrow to dock it, the bot's panel dims the chat behind it: a person closes it to reach the header
     await closeBotPanel(ui);
     await click("Duplicate selected bot");
     await expect.poll(() => evaluate("window.scopeAtCreation")).toEqual({ allow: ["native:*"], deny: [] });

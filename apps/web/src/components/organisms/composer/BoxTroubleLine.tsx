@@ -6,7 +6,7 @@ import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../../pack
 import { OpenVoiceSettings } from "@/components/organisms/voice/OpenVoiceSettings";
 import { languageNamerIn } from "@/components/organisms/voice/presets/hearing-languages";
 
-const FIX = "shrink-0 rounded text-[13px] leading-[18px] text-accent-text hover:underline";
+const FIX = "shrink-0 rounded text-label text-accent-text hover:underline";
 
 const SERVICE_NAMES: Partial<Record<DictationServiceId, { name: string }>> = VOICE_COMPANIES;
 
@@ -37,7 +37,7 @@ export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { pr
   const phoneSettings = problem.why === "mic-refused" && Boolean(phoneVoice()?.openSettings);
   return (
     <div role="alert" data-dictation-trouble={problem.why} onClick={(event) => { if ((event.target as Element).closest("[data-open-voice-settings]")) onLeave(); }}
-      className="flex items-center justify-between gap-x-3 px-2 pb-[9px] text-[13px] leading-[18px] text-danger">
+      className="flex items-center justify-between gap-x-3 px-2 pb-[9px] text-label text-danger">
       <span dir="auto" className="min-w-0">{words(problem)}</span>
       {fix && <OpenVoiceSettings labelKey={fix} className={FIX} service={problem.refusedModel?.service ?? (problem.why === "no-key" || (problem.why === "refused" && phoneApp()) ? problem.service : undefined)} />}
       {phoneSettings && <button type="button" data-dictation-fix="settings" className={FIX} onClick={() => void phoneVoice()?.openSettings?.()}>{t("settings.voice.mic.openSettings")}</button>}

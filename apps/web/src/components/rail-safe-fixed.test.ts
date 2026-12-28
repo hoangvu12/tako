@@ -17,7 +17,7 @@ function* sources(dir: string): Generator<string> {
 }
 
 // placed by a translate taken from getBoundingClientRect, which is already past the rail: its left-0 is the origin
-const MEASURED = new Set(["components/organisms/sidebar/SidebarBotDrag.tsx: pointer-events-none fixed left-0 top-0 z-[60] h-0.5 rounded-full bg-accent"]);
+const MEASURED = new Set(["components/organisms/sidebar/sidebar-bot-lift.ts: pointer-events-none fixed left-0 top-0 z-[60] h-0.5 rounded-full bg-accent"]);
 
 const pinnedLeft = (classes: string) => /(^|\s)fixed(\s|$)/.test(classes)
   && /(^|\s)(left-(\d|\[)|inset-x-\d|start-\d)/.test(classes) && !/(^|\s)left-1\/2(\s|$)/.test(classes);

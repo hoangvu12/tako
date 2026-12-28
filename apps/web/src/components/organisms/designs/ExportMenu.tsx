@@ -1,5 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import type { RefObject } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { exportDesign, type ShownExport } from "@/state/server-data/design-exports";
@@ -7,8 +6,7 @@ import { inWrittenOrder } from "../../../../../../packages/shared/design/canvas-
 import type { Design } from "../../../../../../packages/shared/design/design";
 import { DESIGN_EXPORT_FORMATS, DESIGN_EXPORT_SCALES, isPictureFormat, type DesignExportFormat, type DesignExportScale } from "../../../../../../packages/shared/design/export";
 import { pillCls, pillPrimaryCls, rowCls, RowText, SelectRow } from "@/components/molecules/ListRows";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
-import type { MenuMotion } from "@/components/molecules/MenuMotion";
+import { Popover } from "@/components/molecules/Popover";
 import { Reveal } from "@/components/molecules/ConnectMotion";
 import { Segmented } from "@/components/atoms/Segmented";
 
@@ -22,25 +20,16 @@ export const FADES = "transition-opacity duration-150 ease-out motion-reduce:tra
 
 export const exportingWords = ({ done, of }: { done: number; of: number }) => (of > 1 ? t("design.export.progress", { done, of }) : t("design.export.working"));
 
-export function ExportMenu({ botId, design, choice, onChoice, shown, open, motion, button, onClose }: {
+export function ExportMenu({ botId, design, choice, onChoice, shown, open, button, onClose }: {
   botId: string;
   design: Design;
   choice: ExportChoice;
   onChoice: (choice: ExportChoice) => void;
   shown: ShownExport | null;
   open: boolean;
-  motion: MenuMotion;
   button: RefObject<HTMLElement | null>;
   onClose: (restoreFocus: boolean) => void;
 }) {
-  const menu = useRef<HTMLDivElement>(null);
-  const inside = useRef({
-    contains: (target: unknown) => target instanceof Element
-      && (Boolean(menu.current?.contains(target) || button.current?.contains(target)) || target.closest("[data-panel-listbox]") !== null),
-  });
-  usePopoverDismiss(open, inside, () => onClose(false));
-  useEffect(() => { if (open) menu.current?.focus({ preventScroll: true }); }, [open]);
-
   const { screens, nodes } = design;
   const names = inWrittenOrder(design).map((id) => ({ value: id, label: nodes[id]?.name ?? t("design.pick.screen") }));
   const options = screens.length > 1 ? [{ value: ALL_SCREENS, label: t("design.export.all", { count: screens.length }) }, ...names] : names;
@@ -54,16 +43,7 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
   });
 
   return (
-    <div
-      ref={menu}
-      role="dialog"
-      data-canvas-export-menu
-      aria-label={t("design.export.open")}
-      tabIndex={-1}
-      onMouseDown={(event) => event.stopPropagation()}
-      className={cn("absolute end-0 top-full mt-1.5 w-[308px] max-w-[calc(100vw-24px)] origin-top-right outline-none rtl:origin-top-left", MENU_SHEET, motion.className)}
-      {...motion.exitProps}
-    >
+    <Popover open={open} onClose={onClose} anchor={button} label={t("design.export.open")} initialFocus="content" data-canvas-export-menu="" className="w-[308px] max-w-[calc(100vw-24px)] gap-0.5 p-1.5">
       <div inert={isWorking} className={cn("flex flex-col gap-0.5", FADES, isWorking && "opacity-50")}>
         <SelectRow title={t("design.export.screens")} value={screen} options={options} onChange={(next) => onChoice({ ...choice, screen: next })} />
         <SelectRow title={t("design.export.format")} value={choice.format} options={FORMATS} onChange={(format) => onChoice({ ...choice, format })} />
@@ -87,6 +67,6 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
           {isWorking ? t("common.cancel") : hasFailed ? t("common.tryAgain") : t("design.export.start")}
         </button>
       </div>
-    </div>
+    </Popover>
   );
 }

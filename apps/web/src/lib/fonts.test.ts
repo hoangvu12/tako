@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DEFAULT_FONT, FONT_IDS, applyFont, readFont } from "./fonts";
 
 const css = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../styles.css"),
+  join(dirname(fileURLToPath(import.meta.url)), "../styles/tokens.css"),
   "utf8",
 );
 

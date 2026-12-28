@@ -1,11 +1,12 @@
 import { Loader2 } from "@/icons";
 import { t } from "@/lib/i18n";
 import { useSavedListWaking } from "@/lib/app-loading";
-import { backgroundSyncing, type AppState } from "@/state/store";
+import { backgroundSyncing } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
 
-export function SidebarSyncing({ state }: { state: Pick<AppState, "hydrated" | "sync" | "source"> }) {
-  const waking = useSavedListWaking(state.source === "saved");
-  const syncing = backgroundSyncing(state);
+export function SidebarSyncing() {
+  const waking = useSavedListWaking(useStorePart((state) => state.source === "saved"));
+  const syncing = useStorePart(backgroundSyncing);
   if (!waking && !syncing) return null;
   return <span data-sidebar-status="" title={waking ? t("app.loading.waking") : undefined} className="flex h-4 min-w-0 flex-wrap items-center justify-end gap-y-2 overflow-hidden">
     {syncing && <Loader2 size={12} data-sidebar-syncing className="my-0.5 shrink-0 animate-spin text-ink-tertiary motion-reduce:animate-none" aria-label={waking ? undefined : t("sidebar.syncing")} aria-hidden={waking || undefined} />}

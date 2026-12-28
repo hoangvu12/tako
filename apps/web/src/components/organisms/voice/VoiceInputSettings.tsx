@@ -17,13 +17,12 @@ import { SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { ModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
 import { OpenSystemSettings } from "@/components/organisms/permissions/OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { READ_ALOUD_SERVICES } from "./VoiceSettings";
 import { IdleRow, VoiceHome, voiceSubPage } from "@/components/organisms/voice/choose/VoicePages";
 
 const canTidy = (instance: InstanceInfo): boolean => instance.capabilities?.backgroundText !== false;
 
-/** "default": the platform has no permission to read (Windows), and dictation listens on the default microphone. */
 export type MicState = "granted" | "denied" | "prompt" | "default" | "unknown";
 
 export function micStateFrom(raw: string | undefined): MicState {
@@ -34,15 +33,12 @@ export function micStateFrom(raw: string | undefined): MicState {
   return "unknown";
 }
 
-/** The device voice runs on, read again when the desktop's capabilities arrive and when the phone registers itself. */
 function useVoiceDevice(): VoiceDevice {
   useDesktopCapabilities();
   useSyncExternalStore(onPhoneVoice, phoneVoice, () => null);
   return currentVoiceDevice();
 }
 
-/** The microphone's permission on this device, read again when the window comes back to the front. Null where the
- * platform cannot tell. */
 let micStateSeenLast: MicState | null = null;
 function readMicState(seen: (state: MicState) => void, changes?: (status: PermissionStatus) => void): void {
   const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
@@ -103,7 +99,6 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   );
 }
 
-/** Three seconds through the engine in use, the words it heard shown under the row. Runs only when pressed. */
 function TestRow({ prefs, device, serverListens }: { prefs: VoicePrefs; device: VoiceDevice; serverListens: boolean }) {
   const [listening, setListening] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: ReactNode } | null>(null);
@@ -162,7 +157,7 @@ function CleanupRows({ prefs }: { prefs: VoicePrefs }) {
         title={t("settings.voice.cleanup")}
         hint={t("settings.voice.cleanupHint")}
         checked={on}
-        onChange={() => setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
+        onChange={() => void setVoicePrefs((current) => ({ cleanup: { ...current.cleanup, on: !current.cleanup.on } }))}
       />
       {on && (isAnyAiReady ? (
         <SettingRow title={t("settings.voice.cleanupModel")}>
@@ -200,12 +195,12 @@ function ReadAloudRows() {
       <SwitchRow data-panel-row="voice-notes" title={t("voice.notes")} hint={t("voice.settings.read.notesHint")} checked={notes} disabled={!bots.length}
         onChange={() => forAll({ voiceNotes: !notes })} />
       <SettingRow title={t("voice.settings.read.with")}>
-        <SettingsSelect
+        <Dropdown
           data-settings-select="voice-read-with"
-          aria-label={t("voice.settings.read.with")}
+          label={t("voice.settings.read.with")}
           value={service ?? ""}
           options={service && services.some((option) => option.value === service) ? services : [{ value: service ?? "", label: service === "system" ? t("voice.macBuiltIn") : t("voice.use.none"), disabled: true }, ...services]}
-          onChange={(event) => void putConfig({ tts: { provider: event.target.value } }).then((config) => dispatch({ type: "configStatus", config }))}
+          onValueChange={(provider) => void putConfig({ tts: { provider } }).then((config) => dispatch({ type: "configStatus", config }))}
         />
       </SettingRow>
     </>

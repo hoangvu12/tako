@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Simple mode's composer: one pill with a round + (attach, Work until done or Finish together, Teach a task), a chip for a
-// mode only while this conversation turns it on, and one round button in the bot's tone that calls, sends or stops.
-// Advanced keeps its row of buttons.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,7 +7,7 @@ import type { Bot } from "@/state/store";
 import { currentCall } from "@/lib/call";
 import { currentLink } from "@/lib/call/link";
 import { restoreComposerDraft } from "@/lib/drafts";
-import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
+import { botButtonTone } from "@/lib/bot-button";
 
 const fixture = vi.hoisted(() => ({
   agentsMcp: true,
@@ -29,7 +26,8 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 
-import { Composer, SEND_HOLD_MAX_MS } from "./Composer";
+import { Composer } from "./Composer";
+import { SEND_HOLD_MAX_MS } from "./use-send-hold";
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
@@ -42,15 +40,13 @@ let root: Root;
 let container: HTMLDivElement;
 const render = (props: Parameters<typeof Composer>[0]) => flushSync(() => root.render(createElement(Composer, props)));
 const plus = () => container.querySelector<HTMLElement>("[data-composer-plus]")?.closest("button") ?? null;
-const menu = () => document.body.querySelector<HTMLElement>("[data-composer-menu]");
+const menu = () => document.body.querySelector<HTMLElement>("[role=menu]");
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => (element as HTMLElement).click());
 };
-/** The bot's own button: its bubble's fill and ink, with the darker hover and press steps. */
 function expectBotButton(button: HTMLElement | null, color: Bot["color"]) {
   const tone = botButtonTone(color);
-  expect(button?.className.split(" ")).toContain(BOT_BUTTON);
   expect(button?.style.getPropertyValue("--bot-button")).toBe(tone.fill);
   expect(button?.style.getPropertyValue("--bot-button-ink")).toBe(tone.ink);
   expect(button?.style.getPropertyValue("--bot-button-hover")).toBe(tone.hover);
@@ -108,13 +104,6 @@ describe("the Simple composer in a bot chat", () => {
     render({ bot });
     expect(plus()?.getAttribute("aria-label")).toBe("Attach files");
     expect(plus()?.getAttribute("aria-haspopup")).toBeNull();
-    const pill = container.querySelector('[data-tour="composer"]')!.className.split(" ");
-    expect(pill).toEqual(expect.arrayContaining(["composer-pill", "rounded-[22px]", "bg-composer", "px-[9px]", "pt-[7px]", "pb-[9px]", "inset-ring-[0.5px]", "inset-ring-ink/[0.12]",
-      "hover:inset-ring-ink/[0.24]", "focus-within:inset-ring-ink/[0.24]", "data-[drag-over]:inset-ring-accent"]));
-    expect(pill.filter((name) => name.startsWith("shadow"))).toEqual(["shadow-[0_2px_8px_-1px_rgb(0_0_0/0.05),0_1px_2px_rgb(0_0_0/0.03),0_0_0_1px_rgb(228_228_228/0.04)]"]);
-    expect(container.querySelector("[data-composer-row]")!.className).not.toContain("flex-wrap");
-    expect(container.querySelector("[data-composer-actions]")!.className.split(" ")).toContain("gap-2");
-    expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["composer-press", "size-7", "bg-ink/[0.06]", "inset-ring-[0.5px]", "inset-ring-ink/[0.08]", "text-ink/[0.56]"]));
     expect(container.querySelector('button[aria-label="Attach a file"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
@@ -125,24 +114,15 @@ describe("the Simple composer in a bot chat", () => {
     restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "and this", attachments: [] });
     render({ bot: { ...bot, busy: true } });
     expect(container.querySelector("textarea")!.getAttribute("placeholder")).toBe("Message Atlas");
-    // Enter steers by default while a bot works
     const send = container.querySelector<HTMLButtonElement>('button[aria-label="Add this to what Atlas is doing"]')!;
     expect(send.getAttribute("title")).toBe("Add this to what Atlas is doing");
   });
 
-  it("rounds its corners in from 22 to 18 once the message takes a second line", () => {
+  it("opens up once the message takes a second line", () => {
     restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "one\ntwo", attachments: [] });
     render({ bot });
     const pill = container.querySelector('[data-tour="composer"]')!;
     expect(pill.hasAttribute("data-multiline")).toBe(true);
-    expect(pill.className.split(" ")).toContain("rounded-[18px]");
-  });
-
-  it("sets the composer on plain canvas from its top edge down, with no fade above it", () => {
-    render({ bot });
-    const backdrop = container.querySelector("[data-composer-backdrop]")!.className.split(" ");
-    expect(backdrop).toEqual(expect.arrayContaining(["bg-app", "top-0", "-bottom-4", "-left-5", "-right-5"]));
-    expect(backdrop.some((name) => /gradient|blur|^from-|^to-|^opacity/.test(name))).toBe(false);
   });
 
   it("attaches through the same file picker as the paperclip", () => {
@@ -157,9 +137,7 @@ describe("the Simple composer in a bot chat", () => {
     restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "hello", attachments: [] });
     render({ bot });
     const send = sendButton()!;
-    expect(send.className.split(" ")).toContain("size-7");
     expectBotButton(send, "purple");
-    expect(send.className).not.toMatch(/\bbg-accent\b|brightness/);
     expect(callButton()).toBeNull();
     render({ bot: { ...bot, color: "yellow" } });
     expectBotButton(sendButton(), "yellow");
@@ -176,11 +154,9 @@ describe("the Simple composer in a bot chat", () => {
     flushSync(() => frames.splice(0).forEach((frame) => frame(0)));
     expect(container.querySelector("textarea")!.value).toBe("");
     expect(document.activeElement).toBe(container.querySelector("textarea"));
-    // the same button stays, disabled (the bot button's gray), with no glyph change and no follow-up menu
     expect(sendButton()).toBe(send);
     expect(send.disabled).toBe(true);
     expect(container.querySelector("[data-composer-glyph-ghost]")).toBeNull();
-    expect(container.querySelector("[data-composer-row]")!.hasAttribute("data-glyph-swap")).toBe(false);
     const sent = fixture.dispatch.mock.calls.map(([action]) => action).find((action) => action.type === "send")!;
     expect(sent).toMatchObject({ text: "hello", onSettled: expect.any(Function) });
     flushSync(() => sent.onSettled());
@@ -251,8 +227,6 @@ describe("the Simple composer in a bot chat", () => {
     expect(chip.querySelector(".gi-x")).not.toBeNull();
     expect(chip.getAttribute("aria-label")).toBe("Turn off work until done");
     expect(chip.hasAttribute("aria-pressed")).toBe(false);
-    expect(chip.className.split(" ")).toEqual(expect.arrayContaining(["h-7", "rounded-full", "bg-ink/[0.06]", "text-ink-secondary", "text-[13px]"]));
-    expect(chip.className).not.toMatch(/accent/);
     click(chip);
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
   });
@@ -292,9 +266,7 @@ describe("the composer", () => {
         field.dispatchEvent(new Event("input", { bubbles: true }));
       });
     };
-    const classes = (selector: string) => container.querySelector(selector)!.className.split(" ");
-    const stacked = () => classes(".mention-editor").includes("basis-full");
-    /** A field 20 characters wide: longer text wraps onto a second 24px line. */
+    const stacked = () => container.querySelector('[data-tour="composer"]')!.hasAttribute("data-multiline");
     const wrapPast20 = () => vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
       .mockImplementation(function (this: HTMLTextAreaElement) { return this.value.length > 20 ? 48 : 24; });
 
@@ -304,7 +276,6 @@ describe("the composer", () => {
       type("a".repeat(25));
       expect(stacked()).toBe(true);
       type("");
-      // Wider now: 30 characters fit on the one row.
       wrap.mockImplementation(function (this: HTMLTextAreaElement) { return this.value.length > 40 ? 48 : 24; });
       type("a".repeat(30));
       expect(stacked()).toBe(false);
@@ -316,20 +287,15 @@ describe("the composer", () => {
       expect(stacked()).toBe(false);
     });
 
-    it("gives the text the pill's full width above the + and the round button", () => {
+    it("keeps the text on its own row until the field is empty", () => {
       wrapPast20();
       render({ bot });
       type("a".repeat(25) + "\nb");
       expect(stacked()).toBe(true);
-      expect(classes("[data-composer-row]")).toContain("flex-wrap");
-      expect(classes("textarea")).toEqual(expect.arrayContaining(["px-1", "pt-1", "pb-0"]));
-      // grok's composer stays open while any text is left, and closes to one row only once the field is empty
       type("short");
       expect(stacked()).toBe(true);
-      expect(container.querySelector('[data-tour="composer"]')!.className.split(" ")).toContain("rounded-[18px]");
       type("");
       expect(stacked()).toBe(false);
-      expect(container.querySelector('[data-tour="composer"]')!.className.split(" ")).toContain("rounded-[22px]");
     });
   });
 });

@@ -7,7 +7,7 @@ import { useStore, type Bot } from "@/state/store";
 import { Card, NoteRow } from "@/components/molecules/ListRows";
 import { OffReason, OffWhileOffline } from "@/components/organisms/app-frame/OfflineDevice";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 type OtherDevice = NonNullable<Bot["device"]>;
 
@@ -17,13 +17,13 @@ export function SettingsDevicePicker({ picked, onPick }: { picked: OtherDevice |
   if (!here || devices.length < 2) return null;
   return (
     <div data-settings-header-actions="" className="-my-[3px]">
-      <SettingsSelect
-        aria-label={t("deviceMenu.device")}
+      <Dropdown
+        label={t("deviceMenu.device")}
         data-settings-select="device"
         value={picked?.id ?? here.id}
         options={devices.map(({ id, name, online }) => ({ value: id, label: online ? name : t("otherDevice.offline.row", { device: name }), disabled: !online }))}
-        onChange={({ target }) => {
-          const { id, name } = devices.find((device) => device.id === target.value)!;
+        onValueChange={(picked) => {
+          const { id, name } = devices.find((device) => device.id === picked)!;
           onPick(id === here.id ? undefined : { id, name });
         }}
       />

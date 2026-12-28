@@ -309,7 +309,7 @@ The checks are `apps/server/step-summary.test.ts` (the words and their redaction
 for every engine, the sign of life, the output's last lines),
 `apps/web/src/components/organisms/chat/TurnPresence.test.ts`,
 `apps/web/src/components/organisms/chat/ChatView.live-status.test.ts` (the line and the card) and
-`apps/web/src/components/organisms/sidebar/Sidebar.simple-mode.test.ts` (the sidebar row).
+`apps/web/src/components/organisms/sidebar/SidebarBotRow.dom.test.ts` (the sidebar row).
 
 ## Small lines and the conversation of two bots
 

@@ -27,7 +27,7 @@ beforeEach(() => {
     removeItem: (key: string) => { values.delete(key); },
   });
   vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("document", { documentElement: { dataset: {} as Record<string, string> } });
+  vi.stubGlobal("document", { documentElement: { dataset: {} as Record<string, string> }, addEventListener: () => {} });
   vi.stubGlobal("matchMedia", (query: string) => ({
     get matches() { return query === "(prefers-color-scheme: dark)" && os.dark; },
     addEventListener: (_type: string, listener: () => void) => { os.listeners.add(listener); },
@@ -113,6 +113,6 @@ describe("default skin", () => {
     await boot();
     const { ThemeRow } = await import("@/components/organisms/settings/ThemeRow");
     const theme = renderToStaticMarkup(createElement(ThemeRow));
-    expect(theme.match(/role="combobox" aria-label="Theme"[^>]*>(?:<[^>]+>)*([^<]+)</)?.[1]).toBe("Follow system");
+    expect(theme.match(/aria-label="Theme"[^>]*role="combobox"[^>]*>(?:<[^>]+>)*([^<]+)</)?.[1]).toBe("Follow system");
   });
 });

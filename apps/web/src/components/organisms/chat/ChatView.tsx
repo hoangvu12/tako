@@ -3,8 +3,8 @@ import { useBotPanel } from "@/hooks/use-bot-panel";
 import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneApp } from "@/lib/store-app";
-import { ThreadLinkContext } from "./ThreadLinkMenu";
-import { ChatBusyContext } from "./MessageActions";
+import { ThreadLinkMenu } from "./ThreadLinkMenu";
+import { ChatBusy } from "./MessageActions";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { useCaptionChrome } from "@/components/organisms/app-frame/DesktopCapabilities";
 import { api, currentTaskBot, shownTranscript, useStore, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
@@ -469,7 +469,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
     />
   );
   return (
-    <ThreadLinkContext value={threadLink}>
+    <ThreadLinkMenu thread={threadLink}>
     <PictureMarking bot={bot} canWrite={canWrite && !bot.awaitingThreadSnapshot}>
     <main ref={root} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
@@ -553,7 +553,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
             <div ref={topSentinelRef} className="h-2 w-full pointer-events-none" aria-hidden="true" />
           ) : null}
           {(windowedMessages.length === 0 || (latestVisibleIndex === -1 && hiddenCount === 0 && !hasMore)) && !bot.busy && !transcriptPending && !greetingWritten && <EmptyChat bot={bot} />}
-          <ComputerCardContext value={work}><ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusyContext value={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={messages} transcript={scrollRef}>
+          <ComputerCardContext value={work}><ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusy busy={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={messages} transcript={scrollRef}>
             <MessagesList
               messages={paintedMessages}
               transcript={messages}
@@ -575,7 +575,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
               {...cardPlace}
               workingLineAnchorId={presenceUnderBubble && presenceShown ? lastShownRow?.id ?? null : null}
             />
-          </ConversationImageViewer></FoldedNoticesContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider></ComputerCardContext>
+          </ConversationImageViewer></FoldedNoticesContext></ChatBusy></LiveToolsContext></ChatRowsContext.Provider></ComputerCardContext>
           {laterCount > 0 && (
             // clear of the jump-to-latest button, which floats over the transcript's last 40px while this shows
             <div className="mb-10 flex justify-center">
@@ -648,6 +648,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
 
     </main>
     </PictureMarking>
-    </ThreadLinkContext>
+    </ThreadLinkMenu>
   );
 }

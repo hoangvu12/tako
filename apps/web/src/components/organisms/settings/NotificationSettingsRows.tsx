@@ -9,8 +9,9 @@ import {
 import { requestNotificationPermission } from "@/lib/notify";
 import { chooseSound, chosenSound, play, UI_SOUND_NAMES, type UiSoundName } from "@/lib/ui-sounds";
 import type { LocaleKey } from "@/locales";
-import { SettingRow, Switch } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Switch } from "@/components/atoms/Switch";
+import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 export function NotificationRows() {
   const [permission, setPermission] = useNotificationPermission();
@@ -44,7 +45,6 @@ function useNotificationPermission() {
   return [permission, setPermission] as const;
 }
 
-/** A browser shows nothing until it is asked from a click. */
 export function DeviceNotificationsRow({ permission, onPermission }: { permission: NotificationPermission; onPermission: (next: NotificationPermission) => void }) {
   const enabled = useFinishedNotifications();
   if (typeof Notification === "undefined") return null;
@@ -68,7 +68,7 @@ export function DeviceNotificationsRow({ permission, onPermission }: { permissio
         checked={permission === "granted" && enabled}
         disabled={blocked}
         aria-label={t("settings.deviceNotifications.title")}
-        onClick={() => void toggle()}
+        onCheckedChange={() => void toggle()}
       />
     </SettingRow>
   );
@@ -89,13 +89,13 @@ function NotificationSoundRow({ silenced }: { silenced: boolean }) {
   const [sound, setSound] = useState<UiSoundName>(chosenSound);
   return (
     <SettingRow icon="volume" title={t("settings.notificationSound.title")} subtitle={silenced ? t("settings.notificationSound.needsNotifications") : undefined}>
-      <SettingsSelect
+      <Dropdown
         value={enabled ? sound : NO_SOUND}
         disabled={silenced}
-        aria-label={t("settings.notificationSound.title")}
+        label={t("settings.notificationSound.title")}
         options={[{ value: NO_SOUND, label: t("settings.notificationSound.none") }, ...UI_SOUND_NAMES.map((name) => ({ value: name, label: t(SOUND_LABELS[name]) }))]}
-        onChange={(event) => {
-          const name = UI_SOUND_NAMES.find((candidate) => candidate === event.target.value);
+        onValueChange={(picked) => {
+          const name = UI_SOUND_NAMES.find((candidate) => candidate === picked);
           setNotificationSounds(name !== undefined);
           if (!name) return;
           chooseSound(name);

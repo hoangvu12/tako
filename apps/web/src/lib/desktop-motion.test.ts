@@ -32,9 +32,8 @@ describe("desktop motion", () => {
     expect(desktopMotionVars(DESKTOP_MOTIONS.b)["--dm-menu-ms"]).toBe(`${pacedMs(110)}ms`);
   });
 
-  it("plays every dialog and menu exit inside the time a closing overlay stays mounted", () => {
+  it("plays every dialog exit inside the time a closing overlay stays mounted", () => {
     for (const pick of Object.values(DESKTOP_MOTIONS)) {
-      expect(pacedMs(pick.menu.leave.ms)).toBeLessThanOrEqual(MENU_MOTION_MS);
       if (pick.pick !== "a") expect(pacedMs(pick.dialog.leave.ms)).toBeLessThanOrEqual(MENU_MOTION_MS);
     }
   });

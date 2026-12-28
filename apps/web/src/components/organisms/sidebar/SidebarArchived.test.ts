@@ -28,7 +28,7 @@ const store = (children: ReturnType<typeof createElement>) => createElement(BotE
   value: { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
   children,
 });
-const draw = () => flushSync(() => root.render(store(createElement(SidebarArchivedSection, { bots: state.bots }))));
+const draw = () => flushSync(() => root.render(store(createElement(SidebarArchivedSection, { locale: "en" }))));
 const header = () => document.querySelector<HTMLButtonElement>('[data-section="Archived"] button')!;
 
 beforeEach(() => {
@@ -69,8 +69,8 @@ describe("the sidebar's Archived section", () => {
     expect(String(fetch.mock.calls[0]![0])).toContain("/api/bots/old");
     const row = document.querySelector('[data-sidebar-archived-row="gone"] [role="button"]')!;
     flushSync(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 })));
-    const item = document.querySelector<HTMLButtonElement>("[data-sidebar-unarchive-item]")!;
-    expect(item.textContent).toContain("Unarchive");
+    const item = document.querySelector<HTMLElement>("[role=menuitem]")!;
+    expect(item.textContent).toBe("Unarchive");
     flushSync(() => item.click());
     await expect.poll(() => state.bots.find((entry) => entry.id === "gone")!.hidden).toBe(false);
   });

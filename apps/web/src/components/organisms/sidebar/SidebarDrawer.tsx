@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { animate, motion, motionValue, type PanInfo } from "motion/react";
 
 import { DRAWER } from "@/lib/motion-presets";
@@ -10,20 +10,28 @@ function startSign(element: Element | null): 1 | -1 {
   return element && getComputedStyle(element).direction === "rtl" ? -1 : 1;
 }
 
+function takeWidthAtOnce(element: HTMLElement) {
+  element.style.transition = "none";
+  element.getBoundingClientRect();
+  element.style.transition = "";
+}
+
 export function usePhoneDrawer({ phone, open, onClose, ref }: {
   phone: boolean;
   open: boolean;
   onClose: () => void;
   ref: RefObject<HTMLElement | null>;
 }) {
-  const x = useRef(motionValue(0)).current;
-  const scrim = useRef(motionValue(0)).current;
+  const [x] = useState(() => motionValue(0));
+  const [scrim] = useState(() => motionValue(0));
   const dragged = useRef(false);
   const width = () => ref.current?.offsetWidth || window.innerWidth;
   const sign = () => startSign(ref.current);
   const reduce = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true || document.documentElement.dataset.reducedMotion === "true";
 
   useEffect(() => x.on("change", (value) => scrim.set(Math.max(0, Math.min(1, 1 + (value * sign()) / width())) * 0.34)), []);
+
+  useLayoutEffect(() => { if (ref.current) takeWidthAtOnce(ref.current); }, [phone]);
 
   const placed = useRef(false);
   useLayoutEffect(() => {
@@ -41,7 +49,7 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
     return () => window.removeEventListener("resize", park);
   }, [phone, open]);
 
-  if (!phone) return { props: null, scrim: null, guardClick: undefined };
+  if (!phone) return { props: { style: { x }, drag: false as const }, scrim: null, guardClick: undefined };
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     const travel = -info.offset.x * sign();
@@ -71,7 +79,7 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
         aria-hidden
         data-drawer-scrim=""
         style={{ opacity: scrim }}
-        className="pointer-events-none fixed inset-0 z-[39] bg-[rgb(23_24_26)]"
+        className="pointer-events-none fixed inset-0 z-[39] bg-scrim-drawer"
       />
     ),
     guardClick: (event: ReactMouseEvent) => {
@@ -83,11 +91,10 @@ export function usePhoneDrawer({ phone, open, onClose, ref }: {
 }
 
 export function useEdgeSwipeOpen(enabled: boolean, onOpen: () => void) {
-  const latest = useRef(onOpen);
-  latest.current = onOpen;
+  const openDrawer = useEffectEvent(onOpen);
   useEffect(() => {
     if (!enabled) return;
-    // touch events, not pointer events: the browser claims a horizontal pan and cancels the pointer before it travels
+    // The browser takes over a pan and cancels its pointer events: https://developer.mozilla.org/en-US/docs/Web/API/Element/pointercancel_event
     let start: { x: number; y: number; id: number } | null = null;
     const down = (event: TouchEvent) => {
       const touch = event.changedTouches[0];
@@ -104,7 +111,7 @@ export function useEdgeSwipeOpen(enabled: boolean, onOpen: () => void) {
       const dx = (touch.clientX - start.x) * (rtl ? -1 : 1);
       const dy = Math.abs(touch.clientY - start.y);
       if (dy > Math.abs(dx)) { start = null; return; }
-      if (dx >= OPEN_PX) { start = null; latest.current(); }
+      if (dx >= OPEN_PX) { start = null; openDrawer(); }
     };
     const end = () => { start = null; };
     window.addEventListener("touchstart", down, { passive: true });

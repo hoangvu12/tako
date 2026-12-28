@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Counted through the leaf each row draws, which is not memoized here, so it renders exactly when its row does.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -92,19 +91,17 @@ async function menuOf(mid: string) {
   const more = document.querySelector<HTMLButtonElement>(`[data-mid="${mid}"] button[aria-haspopup="menu"]`);
   if (!more) return [];
   await act(async () => more.click());
-  const items = [...document.querySelectorAll<HTMLButtonElement>(`[data-mid="${mid}"] [role=menuitem]`)].map((item) => {
-    const describedBy = item.getAttribute("aria-describedby");
-    const note = (describedBy && document.getElementById(describedBy)?.textContent) || "";
-    return { label: (item.textContent ?? "").replace(note, ""), title: item.title, disabled: item.disabled, note };
-  });
+  await act(async () => {});
+  const items = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].map((item) => ({ words: item.textContent ?? "", title: item.title, disabled: item.getAttribute("aria-disabled") === "true" }));
   await act(async () => more.click());
+  await act(async () => {});
   return items;
 }
 async function menusWith(label: string) {
-  const found: { mid: string; title: string; disabled: boolean; note: string }[] = [];
+  const found: { mid: string; title: string; disabled: boolean; words: string }[] = [];
   for (const row of document.querySelectorAll("[data-mid]")) {
     const mid = row.getAttribute("data-mid")!;
-    for (const item of await menuOf(mid)) if (item.label === label) found.push({ mid, title: item.title, disabled: item.disabled, note: item.note });
+    for (const item of await menuOf(mid)) if (item.words.startsWith(label)) found.push({ mid, ...item });
   }
   return found;
 }
@@ -181,10 +178,10 @@ describe("chat transcript rows", () => {
   });
 
   it("says why an off Read this aloud is off under its name, until the server has a voice", async () => {
-    const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.title}${item.disabled ? ` (off: ${item.note})` : item.note}`);
+    const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.words}${item.disabled ? " (off)" : ""}`);
     const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => rowRendersAfter((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
     await withTts({ configured: false, ready: false, provider: "elevenlabs", voice: "" });
-    const off = `${t("chat.speak.needsKey")} (off: ${t("chat.speak.needsKey")})`;
+    const off = `${t("chat.speak.read")}${t("chat.speak.needsKey")} (off)`;
     expect(await speak()).toEqual([off, off]);
     await withTts({ configured: true, ready: true, provider: "elevenlabs", voice: "voice-1" });
     expect(await speak()).toEqual([t("chat.speak.read"), t("chat.speak.read")]);

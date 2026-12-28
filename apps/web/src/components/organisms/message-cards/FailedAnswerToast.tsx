@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { dismissFailedAnswer, useFailedAnswers, type FailedAnswer } from "@/state/failed-answers";
 import { openInbox } from "@/state/inbox";
 import { openThread, useStore } from "@/state/store";
-import { Toast } from "@/components/molecules/Toast";
+import { Toast } from "@/components/molecules/Toasts";
 
 export interface FailedAnswerPlace { botId?: string; threadId: string; messageId: string }
 
@@ -21,6 +21,6 @@ export function FailedAnswerToast({ onOpen }: { onOpen?(place: FailedAnswerPlace
     if (onOpen) return onOpen({ botId: bot?.id ?? failed.botId, threadId, messageId });
     if (openThread(dispatch, { botId: bot?.id ?? failed.botId ?? "", threadId }, state)) dispatch({ type: "focusMessage", threadId, messageId });
   };
-  return <Toast key={`${threadId}:${messageId}`} data-notice-toast="answer-failed" tone="error" text={name ? t("ask.notReceived", { name }) : t("ask.error")}
-    action={{ label: t("ask.answerAgain"), onClick: () => open(failed) }} onDone={() => dismissFailedAnswer(failed)} />;
+  return <Toast kind={`answer-failed:${threadId}:${messageId}`} tone="error" text={name ? t("ask.notReceived", { name }) : t("ask.error")}
+    action={{ label: t("ask.answerAgain"), onPress: () => open(failed) }} onGone={() => dismissFailedAnswer(failed)} />;
 }

@@ -1,5 +1,6 @@
 import { defineConfig, mergeConfig } from "vite-plus";
 import web from "./apps/web/vite.config.ts";
+import { PARTS, REACHES_UP, UI_SDK_IMPORTS, UPWARD_IMPORTS } from "./scripts/design-system/rule.ts";
 import { DATA_LAYER, LAYER_INSIDES, NOT_MOVED, RAW_GLOBALS, RAW_IMPORTS, RAW_PROPERTIES, REVIEWED } from "./scripts/server-data/rule.ts";
 
 const PAGE_CODE = ["apps/web/src/**", "apps/mobile/src/**"];
@@ -38,12 +39,12 @@ export default mergeConfig(web, defineConfig({
       {
         files: PAGE_CODE,
         excludeFiles: [...PAGE_TESTS, ...TALKS_TO_THE_PHONE],
-        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES] }] },
+        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, UI_SDK_IMPORTS] }] },
       },
       {
         files: [DATA_LAYER],
         excludeFiles: PAGE_TESTS,
-        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports] }] },
+        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, UI_SDK_IMPORTS] }] },
       },
       {
         files: PAGE_CODE,
@@ -51,8 +52,17 @@ export default mergeConfig(web, defineConfig({
         rules: {
           "no-restricted-globals": ["error", ...savedGlobals, ...RAW_GLOBALS],
           "no-restricted-properties": ["error", ...savedProperties, ...RAW_PROPERTIES],
-          "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, ...RAW_IMPORTS] }],
+          "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, UI_SDK_IMPORTS, ...RAW_IMPORTS] }],
         },
+      },
+      {
+        files: [...REACHES_UP],
+        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, ...RAW_IMPORTS] }] },
+      },
+      {
+        files: PARTS,
+        excludeFiles: [...PAGE_TESTS, ...REACHES_UP],
+        rules: { "no-restricted-imports": ["error", { patterns: [phoneImports, LAYER_INSIDES, UPWARD_IMPORTS, ...RAW_IMPORTS] }] },
       },
     ],
   },

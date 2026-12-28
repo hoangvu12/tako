@@ -7,7 +7,7 @@ import { accountForBotWithoutPick, REPLACED_BY_EMAIL, workingAccountsOldestFirst
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { ConnectWay, type ConnectTarget } from "./AppConnect";
 import { Pill } from "./AppRow";
 import { AccountMark, AccountRow, ActionRow, AddRow, Note } from "./detail-kit";
@@ -62,12 +62,12 @@ function BotAccountRows({ service, accounts, bots, use }: { service: string; acc
         return (
           <ActionRow key={bot.id} data-account-bot={bot.id} mark={<span className="ca-face"><BotAvatar bot={bot} size={24} animated={false} /></span>} name={bot.name}
             hint={lost ? t("connectApps.botsUse.gone") : undefined} tone={lost ? "danger" : undefined}>
-            <SelectPill value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} aria-label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onChange={(id) => use.pick(bot, id)} />
+            <Dropdown value={lost || unheard ? "" : use.usedBy(bot) ?? ""} placeholder={t(unheard ? "settings.devices.offline" : "connectApps.botsUse.pick")} options={options} disabled={bot.deviceOffline} label={t("connectApps.botsUse.aria", { bot: bot.name, service })} onValueChange={(id) => use.pick(bot, id)} />
           </ActionRow>
         );
       })}
       <ActionRow data-account-new-bots="" mark={<span className="ca-face" data-new="" aria-hidden="true"><Icon name="plus" size={12} /></span>} name={t("connectApps.botsUse.new")}>
-        <SelectPill value={use.usual} options={options} aria-label={t("connectApps.botsUse.newAria", { service })} onChange={use.setForNewBots} />
+        <Dropdown value={use.usual} options={options} label={t("connectApps.botsUse.newAria", { service })} onValueChange={use.setForNewBots} />
       </ActionRow>
       <MissingDevicesLine devices={use.missingDevices} />
     </Group>

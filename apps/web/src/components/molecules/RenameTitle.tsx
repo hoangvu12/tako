@@ -1,9 +1,43 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 
+import { BareField } from "@/components/atoms/BareField";
 import { nextRename } from "@/lib/rename";
 import { cn } from "@/lib/cn";
 import { BOT_PROFILE_LIMITS } from "../../../../../packages/shared/bot-profile";
+
+export function RenameField({ value, onEnd, className }: {
+  value: string;
+  onEnd: (renamedTo: string | null) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <BareField
+      autoFocus
+      value={draft}
+      maxLength={BOT_PROFILE_LIMITS.name}
+      aria-label={t("rename.aria")}
+      onFocus={(event) => event.currentTarget.select()}
+      onValueChange={setDraft}
+      onBlur={() => onEnd(nextRename(value, draft))}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          onEnd(nextRename(value, draft));
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onEnd(null);
+        }
+      }}
+      className={className}
+    />
+  );
+}
 
 export function RenameTitle({
   value,
@@ -21,12 +55,7 @@ export function RenameTitle({
   inputClassName?: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
   const handledRequest = useRef(editRequest);
-
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
 
   const setMode = (next: boolean) => {
     setEditing(next);
@@ -37,49 +66,19 @@ export function RenameTitle({
     if (editRequest === handledRequest.current) return;
     handledRequest.current = editRequest;
     if (editRequest === 0) return;
-    setDraft(value);
     setMode(true);
   }, [editRequest]);
 
-  const finish = (save: boolean) => {
-    const next = save ? nextRename(value, draft) : null;
-    setMode(false);
-    if (next) onCommit(next);
-    else setDraft(value);
-  };
-
   if (editing) {
-    return (
-      <input
-        autoFocus
-        value={draft}
-        maxLength={BOT_PROFILE_LIMITS.name}
-        aria-label={t("rename.aria")}
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => finish(true)}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            event.stopPropagation();
-            finish(true);
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            finish(false);
-          }
-        }}
-        className={cn("min-w-0 bg-transparent text-ink focus:outline-none", inputClassName)}
-      />
-    );
+    return <RenameField value={value} className={inputClassName} onEnd={(renamedTo) => {
+      setMode(false);
+      if (renamedTo) onCommit(renamedTo);
+    }} />;
   }
 
   const startRename = (event: { preventDefault(): void; stopPropagation(): void }) => {
     event.preventDefault();
     event.stopPropagation();
-    setDraft(value);
     setMode(true);
   };
 

@@ -5,6 +5,8 @@ import { isCounted, sizeProblem } from "./file-size-limits.mjs";
 const LOCALES = "apps/web/src/locales";
 const HASHES = `${LOCALES}/source-hashes.json`;
 const NOT_MOVED = "scripts/server-data/not-moved.json";
+const REACHES_UP = "scripts/design-system/reaches-up.json";
+const HAND_WRITTEN = "scripts/testing/hand-written-controls.json";
 const EXEMPT = "scripts/server-data/rule.ts";
 const options = { encoding: "utf8", maxBuffer: 1 << 28 };
 const git = (...args) => execFileSync("git", args, options);
@@ -55,6 +57,20 @@ function movedBack(readBase, read, oldNameOf) {
     .map((file) => `${NOT_MOVED}: ${file} was not on the list of reads; it reads and writes through apps/web/src/state/server-data/`);
 }
 
+function newlyReachingUp(readBase, read, oldNameOf) {
+  const [before, after] = [readBase, read].map((from) => JSON.parse(from(REACHES_UP)).parts);
+  return after
+    .filter((file) => !before.includes(oldNameOf(file)))
+    .map((file) => `${REACHES_UP}: ${file} was not on the list; an atom or molecule takes plain values and imports no organism and no page state`);
+}
+
+function moreHandWritten(readBase, read) {
+  const totalOf = (from, kind) => Object.values(JSON.parse(from(HAND_WRITTEN))).reduce((sum, counts) => sum + (counts[kind] ?? 0), 0);
+  return ["control", "popup"]
+    .filter((kind) => totalOf(read, kind) > totalOf(readBase, kind))
+    .map((kind) => `${HAND_WRITTEN}: the list of hand-written ${kind}s only gets shorter; use a part from docs/design-system.md`);
+}
+
 function onlyFirstCommit(commit) {
   const first = git("rev-list", "--max-parents=0", commit).trim().split("\n");
   return first.length === 1 ? first[0] : undefined;
@@ -66,6 +82,7 @@ export function problemsOf(main, commit) {
   const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, commit).split("\0").filter(Boolean);
   const reader = (rev) => (file) => git("show", `${rev}:${file}`);
   const read = reader(commit);
+  const changedSinceMain = (file) => changed.includes(file) && spawnSync("git", ["cat-file", "-e", `${base}:${file}`]).status === 0;
   fetchContentsAtOnce(base, commit);
   const problems = leftoverMarkers(base, commit);
   if (problems.length > 0) return problems;
@@ -73,6 +90,8 @@ export function problemsOf(main, commit) {
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
     ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read, oldNames(base, commit)) : []),
+    ...(changedSinceMain(REACHES_UP) ? newlyReachingUp(reader(base), read, oldNames(base, commit)) : []),
+    ...(changedSinceMain(HAND_WRITTEN) ? moreHandWritten(reader(base), read) : []),
     ...(changed.includes(HASHES) ? earlyHashes(reader(base), read) : []),
   ];
 }

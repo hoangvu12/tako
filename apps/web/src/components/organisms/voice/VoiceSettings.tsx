@@ -14,10 +14,11 @@ import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
 import { VoicePicker, type PickerVoice } from "./VoicePicker";
-import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS, Switch } from "@/components/molecules/SettingsPrimitives";
+import { Switch } from "@/components/atoms/Switch";
+import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { KeysLink } from "@/components/organisms/keys/KeysLink";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -221,11 +222,11 @@ export function VoiceSettings({
             title={t("voice.engine")}
             subtitle={provider === "system" ? t("voice.nativeHint") : undefined}
           >
-            <SettingsSelect
+            <Dropdown
               value={provider}
               disabled={switching}
-              onChange={(e) => setProvider(e.target.value as ProviderChoice)}
-              aria-label={t("voice.engine")}
+              onValueChange={(next) => setProvider(next as ProviderChoice)}
+              label={t("voice.engine")}
               options={providerOptions}
             />
           </SettingRow>
@@ -261,11 +262,11 @@ export function VoiceSettings({
 
           {provider === "fish" && (
             <SettingRow title={t("voice.fish.model")} subtitle={t("voice.fish.modelHint")}>
-              <SettingsSelect
+              <Dropdown
                 value={tts.fishModel ?? "s2.1-pro"}
-                onChange={(e) => saveFishModel(e.target.value as FishModel)}
+                onValueChange={(model) => saveFishModel(model)}
                 disabled={savingFishModel}
-                aria-label={t("voice.fish.model")}
+                label={t("voice.fish.model")}
                 options={FISH_MODELS.map((option) => ({ value: option.value, label: t(option.label) }))}
               />
             </SettingRow>
@@ -321,15 +322,15 @@ export function VoiceSettings({
 
           {provider === "gemini" && (
             <SettingRow title={t("voice.gemini.model")}>
-              <SettingsSelect
+              <Dropdown
                 value={tts.model || "gemini-3.8-flash-lite-tts"}
-                aria-label={t("voice.gemini.model")}
+                label={t("voice.gemini.model")}
                 options={[
                   { value: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 Flash-Lite TTS" },
                   { value: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS" },
                 ]}
-                onChange={(event) => {
-                  void saveConfig({ tts: { model: event.target.value } })
+                onValueChange={(model) => {
+                  void saveConfig({ tts: { model } })
                     .catch((error: unknown) => setError(friendlyError(error)));
                 }}
               />
@@ -361,10 +362,10 @@ export function VoiceSettings({
                     ariaLabel={`${bot.name}'s voice`}
                   />
                 ) : (
-                  <SettingsSelect
+                  <Dropdown
                     value={selectedVoice}
-                    onChange={(e) => chooseVoice(e.target.value)}
-                    aria-label={`${bot.name}'s voice`}
+                    onValueChange={(voice) => chooseVoice(voice)}
+                    label={`${bot.name}'s voice`}
                     data-settings-select="voice"
                     options={[
                       {
@@ -406,14 +407,14 @@ export function VoiceSettings({
             <Switch
               checked={Boolean(bot.speakReplies)}
               aria-label={t("voice.readReplies")}
-              onClick={() => onPatch({ speakReplies: !bot.speakReplies })}
+              onCheckedChange={(speakReplies) => onPatch({ speakReplies })}
             />
           </SettingRow>
           <SettingRow title={t("voice.notes")} subtitle={t("voice.notesHelp")}>
             <Switch
               checked={bot.voiceNotes !== false}
               aria-label={t("voice.notes")}
-              onClick={() => onPatch({ voiceNotes: bot.voiceNotes === false })}
+              onCheckedChange={(voiceNotes) => onPatch({ voiceNotes })}
             />
           </SettingRow>
         </SettingsRows>

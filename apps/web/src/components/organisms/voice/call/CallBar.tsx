@@ -82,7 +82,7 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
   useEffect(() => {
     if (!anyOpen) return;
     const outside = ({ target }: PointerEvent) => {
-      if (target instanceof Element && !root.current?.contains(target) && !target.closest("[role=listbox]")) setOpen((was) => ({ ...was, gear: false }));
+      if (target instanceof Element && !root.current?.contains(target) && !target.closest("[role=listbox], [popover]")) setOpen((was) => ({ ...was, gear: false }));
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;

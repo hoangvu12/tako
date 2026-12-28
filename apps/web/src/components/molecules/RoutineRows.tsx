@@ -9,11 +9,6 @@ import { TimeField } from "./RoutineForm";
 
 export const pillCls = "tako-press inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.08] px-3 text-[13px] font-medium leading-[18px] text-ink enabled:hover:bg-ink/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[15px]";
 export const primaryPillCls = cn(pillCls, "bg-ink text-app enabled:hover:bg-ink/90");
-export const selectCls = cn(
-  "my-0 mr-0 h-7 max-w-[240px] gap-1.5 rounded-full border-0 bg-ink/[0.08] py-0 pl-3 pr-2 font-medium tracking-normal hover:bg-ink/[0.12] aria-expanded:bg-ink/[0.12]",
-  "[&_svg]:-translate-y-px in-[.tako-mobile]:[&_svg]:translate-y-0",
-  "in-[.tako-mobile]:bg-transparent in-[.tako-mobile]:px-0 in-[.tako-mobile]:text-[15px] in-[.tako-mobile]:font-normal in-[.tako-mobile]:text-ink-secondary",
-);
 const rowFieldCls = cn(fieldCls, "flex-none tabular-nums in-[.tako-mobile]:h-9 in-[.tako-mobile]:text-[16px]");
 const noteCls = "m-0 text-pretty text-[12px] leading-4 in-[.tako-mobile]:text-[14px] in-[.tako-mobile]:leading-5";
 

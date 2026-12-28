@@ -160,7 +160,7 @@ it("Always on shows at once and goes back with the reason when the device refuse
   await until(() => button("Always on"));
   const release = hold();
   await press("Always on");
-  expect(isOn("Always on")).toBe(true);
+  await until(() => isOn("Always on"));
   refused = true;
   release();
   await says("Couldn't save: Laptop didn't answer.");

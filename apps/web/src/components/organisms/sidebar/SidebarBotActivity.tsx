@@ -1,3 +1,4 @@
+import { Pressable } from "@/components/atoms/Pressable";
 import { BellDot, CircleAlert, Clock3, Loader2, type GlyphIcon } from "@/icons";
 import type { Bot, Task } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -58,7 +59,7 @@ export function AttentionThreadRows({ entries, onJump, inset = false }: { entrie
     {attentionByOwner(entries).map((entry) => {
       const { Icon, colorClass, label: status } = attentionRowStatus(entry.task);
       const label = `${entry.botName} · ${status}`;
-      return <button key={entry.botId} type="button" aria-label={label} title={label}
+      return <Pressable key={entry.botId} aria-label={label} title={label}
         onClick={() => onJump(entry)}
         className={cn("flex w-full items-center gap-2.5 text-left text-[13px] text-ink hover:bg-menu-hover", inset ? "rounded-md px-2 py-1.5" : "px-3.5 py-2")}>
         <Icon size={inset ? 16 : 15} aria-hidden="true" className={cn("shrink-0", colorClass)} />
@@ -66,7 +67,7 @@ export function AttentionThreadRows({ entries, onJump, inset = false }: { entrie
           <span className="block truncate">{entry.botName}</span>
           <span className="block truncate text-[11px] text-ink-secondary">{status}</span>
         </span>
-      </button>;
+      </Pressable>;
     })}
   </>;
 }

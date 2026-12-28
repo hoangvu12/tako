@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import type { WirePreset } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceServiceStatus } from "../../../../../../../packages/shared/voice-services";
-import { ChevronRight } from "@/icons";
+import { ChevronRight } from "@/icons/index";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
@@ -10,13 +10,13 @@ import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { rowCls, RowText, useSubPage, type SubPage } from "@/components/molecules/ListRows";
 import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
-import { DictationHears } from "@/components/organisms/voice/presets/DictationHears";
-import { PresetList } from "@/components/organisms/voice/presets/PresetList";
-import { PresetPage } from "@/components/organisms/voice/presets/PresetPage";
-import { VOICE_FILES, VoiceFilesOnThisComputer, VoiceFilesPage } from "@/components/organisms/voice/presets/VoiceFiles";
-import { serviceOf } from "@/components/organisms/voice/presets/presets";
+import { DictationHears } from "../presets/DictationHears";
+import { PresetList } from "../presets/PresetList";
+import { PresetPage } from "../presets/PresetPage";
+import { VOICE_FILES, VoiceFilesOnThisComputer, VoiceFilesPage } from "../presets/VoiceFiles";
+import { serviceOf } from "../presets/presets";
 import { ForEveryService } from "./EveryService";
 import { Done, KeyGroup, PageHead, QUIET_NOTE, TAKO_AGENT_NAME, whyNot } from "./ServiceGroups";
 import { ServiceTile } from "./ServiceLogo";
@@ -45,7 +45,6 @@ function ServiceRow({ id, hint, value, onOpen }: { id: ServiceId; hint: string; 
     </button>
   );
 }
-
 
 export function VoiceHome({ children }: { children: ReactNode }) {
   const { open } = useSubPage();
@@ -150,9 +149,9 @@ export function IdleRow() {
   const minutes = IDLE_MINUTES.includes(voice.idleMinutes as (typeof IDLE_MINUTES)[number]) ? IDLE_MINUTES : [...IDLE_MINUTES, voice.idleMinutes].sort((one, two) => one - two);
   return (
     <SettingRow title={t("voice.settings.idle")}>
-      <SettingsSelect data-settings-select="voice-idle" aria-label={t("voice.settings.idle")} value={String(voice.idleMinutes)}
+      <Dropdown data-settings-select="voice-idle" label={t("voice.settings.idle")} value={String(voice.idleMinutes)}
         options={minutes.map((count) => ({ value: String(count), label: t(count === 1 ? "voice.settings.idle.minute" : "voice.settings.idle.minutes", { count: String(count) }) }))}
-        onChange={(event) => void save({ idleMinutes: Number(event.target.value) })} />
+        onValueChange={(minutes) => void save({ idleMinutes: Number(minutes) })} />
     </SettingRow>
   );
 }

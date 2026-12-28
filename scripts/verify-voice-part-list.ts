@@ -109,7 +109,7 @@ try {
     const row = (id: string) => `[data-voice-part-list-row=${JSON.stringify(id)}]`;
     const SEEN = `JSON.stringify((() => {
       const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-      const list = document.querySelector("[data-voice-part-list-open]:not([inert])");
+      const list = document.querySelector("[data-voice-part-list-open]:not([data-closed])");
       const rows = list ? [...list.querySelectorAll("[data-voice-part-list-row]")] : [];
       const said = list ? [...list.querySelectorAll("*")].filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())) : [];
       return {

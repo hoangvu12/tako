@@ -38,7 +38,7 @@ beforeEach(() => {
   fixture.advanced = true;
   fixture.windowChrome = undefined;
   fixture.hostLabel = undefined;
-  vi.stubGlobal("window", { innerWidth: 1280, location: { protocol: "http:", search: "" } });
+  vi.stubGlobal("window", { innerWidth: 1280, addEventListener: () => {}, location: { protocol: "http:", search: "" } });
   setLocale("en");
 });
 
@@ -63,6 +63,7 @@ describe("sidebar header", () => {
 describe("sidebar top row", () => {
   const desktop = () => vi.stubGlobal("window", {
     innerWidth: 1280,
+    addEventListener: () => {},
     location: { protocol: "http:", search: "" },
     takoDesktop: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
   });

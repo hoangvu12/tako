@@ -18,7 +18,7 @@ it("draws its words in the field's own type and padding, so the caret stays at t
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   const show = (className: string) => act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], className, value: "asdasdasdasjashdjas", onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], className, value: "asdasdasdasjashdjas", onWrite: () => {} }));
   });
   const mirror = () => document.querySelector<HTMLElement>(".mention-editor-mirror")!.style;
   await show("dock");
@@ -33,7 +33,7 @@ it("sits over the field where the wrapper pads it, so the typed words start wher
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   await act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], wrapperClassName: "px-1.5", value: "hey", onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], wrapperClassName: "px-1.5", value: "hey", onWrite: () => {} }));
   });
   const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!.style;
   expect([mirror.left, mirror.right]).toEqual(["6px", "auto"]);
@@ -45,7 +45,7 @@ it("takes each typed key without rewriting the field's text child (each rewrite 
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   const show = (value: string) => act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], value, onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], value, onWrite: () => {} }));
   });
   await show("");
   const field = inputRef.current!;
@@ -68,7 +68,7 @@ it("shows text another program writes through the field's value setter, and hand
   const changes: string[] = [];
   function Field() {
     const [value, setValue] = useState("");
-    return createElement(MentionTextarea, { inputRef, peers: [], value, onChange: (event) => { changes.push(event.target.value); setValue(event.target.value); } });
+    return createElement(MentionTextarea, { inputRef, peers: [], value, onWrite: (input) => { changes.push(input.value); setValue(input.value); } });
   }
   await act(async () => root.render(createElement(Field)));
   const field = inputRef.current!;
@@ -116,12 +116,11 @@ function stubZoomedComputedStyle(metrics: { zoom: number; fontSize: string; line
 }
 
 it("undoes WebView text zoom on the mirror so it matches the field without rewriting it on scroll", async () => {
-  // Android WebView's setTextZoom scales inline font-size and line-height even under text-size-adjust: none.
   stubZoomedComputedStyle({ zoom: 1.3, fontSize: "20.8px", lineHeight: "31.2px" });
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   await act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onWrite: () => {} }));
   });
   const input = inputRef.current!;
   const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!;
@@ -145,7 +144,7 @@ it("copies non-numeric lengths like normal line-height onto the mirror without N
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   await act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onWrite: () => {} }));
   });
   const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!;
   expect([mirror.style.fontSize, mirror.style.lineHeight]).toEqual(["16px", "normal"]);
@@ -160,7 +159,7 @@ it("re-syncs the field height and mirror size on tako:text-scale, and stops list
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   const inputRef = createRef<HTMLTextAreaElement>();
   await act(async () => {
-    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onChange: () => {} }));
+    root.render(createElement(MentionTextarea, { inputRef, peers: [], value: "hello", onWrite: () => {} }));
   });
   const input = inputRef.current!;
   const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!;
@@ -222,10 +221,9 @@ it("keeps mirror font metrics stable across remounts, typing and paste when comp
   const inputRef = createRef<HTMLTextAreaElement>();
   const renderStep = async (key: string, value: string) => {
     await act(async () => {
-      root.render(createElement(MentionTextarea, { key, inputRef, peers: [], value, onChange: () => {} }));
+      root.render(createElement(MentionTextarea, { key, inputRef, peers: [], value, onWrite: () => {} }));
     });
     const mirror = document.querySelector<HTMLElement>(".mention-editor-mirror")!;
-    // Simulate a 0.01ms CSS transition finishing between keystrokes.
     settledFontSize = mirror.style.fontSize || settledFontSize;
     settledLineHeight = mirror.style.lineHeight || settledLineHeight;
     expect([mirror.style.fontSize, mirror.style.lineHeight]).toEqual(["14px", "20px"]);
@@ -236,7 +234,6 @@ it("keeps mirror font metrics stable across remounts, typing and paste when comp
   await renderStep("bot-1", "ывапро pasted short");
   await renderStep("bot-1", "ывапро pasted short\nline 2\nline 3");
   await renderStep("bot-1", "");
-  // Remount for a switched bot (fresh mirror starts at inherited 16px / 24px).
   settledFontSize = "16px";
   settledLineHeight = "24px";
   await renderStep("bot-2", "");

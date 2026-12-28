@@ -1,25 +1,27 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
+import { memo, useState } from "react";
 
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { botActivityAt } from "@/lib/sidebar-layout";
-import { shortAgo } from "@/ambient/mood";
-import { api, openBot, useStore, visibleMessages, type Bot } from "@/state/store";
+import { api, openBot, visibleMessages, type Bot } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
+import { useStoreRef } from "@/state/store-ref";
+import type { StoreRef } from "@/state/store-ref-context";
 
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { navigateThreadMenu } from "./BotProjects";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { useHeldMenuMotion } from "@/components/molecules/MenuMotion";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
+import { createMenuController, MenuContextTrigger, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import { botPreview } from "./sidebar-preview";
-import { GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { rowSurface } from "./SidebarRowMarkers";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
-import { SIMPLE_ROW_FOCUS } from "@/components/atoms/SidebarSimpleTop";
-import { useRelativeNow } from "./SidebarThreadRow";
+import { sameContent } from "./same";
+import { useBotRow, type BotRow } from "./use-bot-row";
+import { useShortAgo } from "./use-short-ago";
 import { savedHere } from "@/lib/saved";
+
+const archivedMenu = createMenuController<string>();
 
 export const ARCHIVED_OPEN_KEY = "tako.sidebarArchivedOpen";
 
@@ -42,31 +44,29 @@ export function archivedSidebarBots(bots: readonly Bot[]): Bot[] {
   return bots.filter((bot) => bot.hidden && !bot.movedTo);
 }
 
-export function useUnarchiveBot() {
-  const { dispatch } = useStore();
-  return async (bot: Pick<Bot, "id">) => {
-    try {
-      const response = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) });
-      dispatch({ type: "botPatched", bot: response.bot });
-    } catch (cause) {
-      dispatch({ type: "error", message: friendlyError(cause) });
-    }
-  };
+async function unarchive({ dispatch }: StoreRef, botId: string) {
+  try {
+    const response = await api(`/api/bots/${botId}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) });
+    dispatch({ type: "botPatched", bot: response.bot });
+  } catch (cause) {
+    dispatch({ type: "error", message: friendlyError(cause) });
+  }
 }
 
-function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
-  bot: Bot;
-  selected: boolean;
-  ago: string;
-  onMenu: (menu: { botId: string; x: number; y: number }) => void;
-  onUnarchive: () => void;
-}) {
-  const { state, dispatch } = useStore();
-  const preview = botPreview(bot, visibleMessages(bot), state.instances);
-  const unarchiveLabel = t("sidebar.archived.unarchiveBot", { name: bot.name });
+const ArchivedRow = memo(function ArchivedRow({ botId }: { botId: string; locale: string }) {
+  const row = useBotRow(botId);
+  return row && <ShownArchivedRow row={row} />;
+});
+
+function ShownArchivedRow({ row: { bot, engine, selected } }: { row: BotRow }) {
+  const store = useStoreRef();
+  const { dispatch } = store;
+  const ago = useShortAgo(botActivityAt(bot));
+  const preview = botPreview(bot, visibleMessages(bot), engine ? [engine] : []);
   return (
     <div className="group relative" data-sidebar-archived-row={bot.id}>
-      <div
+      <MenuContextTrigger
+        payload={bot.id}
         role="button"
         tabIndex={0}
         aria-label={t("sidebar.archived.rowAria", { name: bot.name })}
@@ -77,17 +77,9 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             openBot(dispatch, bot);
-          } else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
-            event.preventDefault();
-            const rect = event.currentTarget.getBoundingClientRect();
-            onMenu({ botId: bot.id, x: rect.left + 40, y: rect.top + rect.height / 2 });
           }
         }}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          onMenu({ botId: bot.id, x: event.clientX, y: event.clientY + 4 });
-        }}
-        className={cn("flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left md:h-[58px]", SIMPLE_ROW_FOCUS, rowSurface(selected))}
+        className={cn("flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left md:h-[58px] not-forced-colors:outline-none", rowSurface(selected))}
       >
         <span className="flex shrink-0 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
           <BotAvatar bot={bot} size={40} animated={false} />
@@ -99,58 +91,33 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
           </span>
           {preview && <span dir="auto" className="truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{preview}</span>}
         </div>
-      </div>
-      <button
-        type="button"
-        data-sidebar-unarchive={bot.id}
-        aria-label={unarchiveLabel}
-        title={unarchiveLabel}
-        onClick={onUnarchive}
-        className="pointer-events-none absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary opacity-0 transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-hover:pointer-events-auto group-hover:opacity-100 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100 touch:pointer-events-auto touch:opacity-70"
-      >
-        <Icon name="arrow-u-up-left" size={15} />
-      </button>
+      </MenuContextTrigger>
+      <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 opacity-0 transition-opacity duration-[180ms] ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-seen:pointer-events-auto focus-within:opacity-100 group-focus-seen:opacity-100 touch:pointer-events-auto touch:opacity-70">
+        <IconButton square size="row" label={t("sidebar.archived.unarchiveBot", { name: bot.name })} data-sidebar-unarchive={bot.id} onClick={() => void unarchive(store, bot.id)}>
+          <Icon name="arrow-u-up-left" size={15} />
+        </IconButton>
+      </span>
     </div>
   );
 }
 
-export function SidebarArchivedSection({ bots }: { bots: readonly Bot[] }) {
-  const { state } = useStore();
+export function SidebarArchivedSection({ locale }: { locale: string }) {
+  const store = useStoreRef();
   const [open, setOpen] = useState(loadOpen);
-  const [menu, setMenu] = useState<{ botId: string; x: number; y: number } | null>(null);
-  const motion = useHeldMenuMotion(menu);
-  const unarchive = useUnarchiveBot();
-  const now = useRelativeNow();
-  const archived = archivedSidebarBots(bots);
+  const archived = useStorePart((state) => archivedSidebarBots(state.bots).map(({ id, name }) => ({ id, name })), sameContent);
   if (archived.length === 0) return null;
   const toggle = () => setOpen((was) => { saveOpen(!was); return !was; });
-  const shown = motion.value;
-  const close = () => setMenu(null);
   return (
     <div data-sidebar-section-id="builtin:archived" className="flex flex-col gap-1">
-      <SidebarSectionHeader name={t("sidebar.archived.section")} line count={archived.length} collapsed={!open} onToggle={toggle} reorderable={false} dragging={false} />
-      {open && archived.map((bot) => (
-        <ArchivedRow key={bot.id} bot={bot} selected={state.activeView === "chat" && state.selectedId === bot.id} ago={shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now"))}
-          onMenu={setMenu} onUnarchive={() => void unarchive(bot)} />
-      ))}
-      {motion.shown && shown && createPortal(
-        <div className={cn("fixed inset-0 z-40", motion.closing && "pointer-events-none")} onMouseDown={close} onContextMenu={(event) => { event.preventDefault(); close(); }}>
-          <div role="menu" aria-label={archived.find((bot) => bot.id === shown.botId)?.name ?? t("sidebar.archived.section")}
-            style={{ left: Math.max(8, Math.min(shown.x, window.innerWidth - 188)), top: Math.max(8, Math.min(shown.y, window.innerHeight - 60)) }}
-            className={cn("absolute w-[180px] text-ink", MENU_SHEET, motion.className)} {...motion.exitProps}
-            onMouseDown={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); close(); return; }
-              navigateThreadMenu(event);
-            }}>
-            <button type="button" role="menuitem" autoFocus data-sidebar-unarchive-item=""
-              onClick={() => { close(); void unarchive({ id: shown.botId }); }}
-              className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink")}>
-              <GrokMenuIcon name="arrow-u-up-left" /><span className={GROK_LABEL}>{t("sidebar.archived.unarchive")}</span>
-            </button>
-          </div>
-        </div>,
-        document.body,
+      <SidebarSectionHeader id="builtin:archived" name={t("sidebar.archived.section")} count={archived.length} collapsed={!open} onToggle={toggle} locale={locale} />
+      {open && (
+        <SharedMenu
+          controller={archivedMenu}
+          label={(botId) => archived.find((bot) => bot.id === botId)?.name ?? t("sidebar.archived.section")}
+          triggerArea={archived.map(({ id }) => <ArchivedRow key={id} botId={id} locale={locale} />)}
+        >
+          {(botId) => <MenuRows rows={[{ key: "unarchive", label: t("sidebar.archived.unarchive"), icon: <Icon name="arrow-u-up-left" size={16} />, onSelect: () => unarchive(store, botId) }]} />}
+        </SharedMenu>
       )}
     </div>
   );

@@ -96,6 +96,8 @@
     "@resvg/resvg-js": "2.6.2",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-virtual": "^3.14.13",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "canvaskit-wasm": "0.42.0",

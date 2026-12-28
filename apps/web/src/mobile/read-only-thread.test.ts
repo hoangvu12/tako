@@ -6,7 +6,7 @@ import { PlatformContext, type MobilePlatform } from "./platform";
 
 vi.hoisted(() => {
   vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "android" } } });
+  vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "android" } }, addEventListener() {} });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 });
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -11,7 +11,7 @@ import { FileKindIcon } from "@/components/atoms/icons/FileKindIcon";
 import { shortAge } from "@/components/organisms/bot-panel/LibraryTab";
 import { LabelAction } from "@/components/molecules/rows";
 import { htmlPreviewDocument } from "@/components/organisms/attachments/HtmlFilePreview";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { parseSheet, sheetCsv } from "../../../../../../packages/shared/documents";
 import { documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
 import { documentEdits, type Draft } from "./document-edits";
@@ -134,9 +134,8 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
   const doc = edit?.doc ?? value, draft = edit?.draft ?? null;
 
   const title = doc?.title;
-  const said = useRef(onTitle);
-  said.current = onTitle;
-  useEffect(() => { if (title) said.current?.(title); }, [title]);
+  const say = useEffectEvent((read: string) => onTitle?.(read));
+  useEffect(() => { if (title) say(title); }, [title]);
 
   const dirty = edit !== null && draftText(edit.draft) !== draftText(draftOf(edit.doc));
   useEffect(() => {
@@ -152,11 +151,11 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
-    try { await work(); }
-    catch (reason) {
+    await work().catch((reason: unknown) => {
       const stale = reason instanceof ApiError && reason.status === 409;
       setError({ text: stale ? t("documents.error.stale", { name: bot.name }) : friendlyError(reason, t("documents.error.save")), stale });
-    } finally { setBusy(false); }
+    });
+    setBusy(false);
   };
   const save = () => run(async () => {
     if (dirty) await saves.write(draftText(edit.draft), edit.doc.version);
@@ -182,14 +181,15 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
 
   const editing = draft !== null;
   const author = doc.by === "person" ? t("documents.byYou") : t("documents.byBot", { name: bot.name });
-  const menu = [
-    { key: "rename", label: t("documents.rename"), icon: <Pencil size={14} aria-hidden="true" />, onSelect: () => { setName(doc.title); setMode("rename"); } },
-    { key: "download", label: t("documents.download"), icon: <Download size={14} aria-hidden="true" />, onSelect: () => void downloadDocument(doc).catch((reason) => setError({ text: friendlyError(reason, t("documents.error.load")) })) },
-    ...(doc.versions.length
-      ? [{ key: "restore", label: t("documents.restore"), icon: <History size={14} aria-hidden="true" />, onSelect: () => void restore() }]
-      : []),
-    { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: true, onSelect: () => setMode("delete") },
-  ];
+  const offline = bot.deviceOffline;
+  const menu = menuGroups([
+    [
+      offline ? null : { key: "rename", label: t("documents.rename"), icon: <Pencil size={16} />, onSelect: () => { setName(doc.title); setMode("rename"); } },
+      { key: "download", label: t("documents.download"), icon: <Download size={16} />, onSelect: () => void downloadDocument(doc).catch((reason) => setError({ text: friendlyError(reason, t("documents.error.load")) })) },
+      offline || !doc.versions.length ? null : { key: "restore", label: t("documents.restore"), icon: <History size={16} />, onSelect: () => void restore() },
+    ],
+    [offline ? null : { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, danger: true, onSelect: () => setMode("delete") }],
+  ]);
 
   return (
     <div data-document-page={doc.kind} className="flex min-w-0 flex-1 flex-col gap-3">
@@ -224,22 +224,16 @@ function OpenDocument({ bot, id, name: knownName, keepEditsFor, onTitle }: Opene
           {editing ? (
             <>
               <button type="button" disabled={busy} onClick={leaveEdit} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
-              <button type="button" data-document-save="" disabled={busy || !dirty || bot.deviceOffline} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
+              <button type="button" data-document-save="" disabled={busy || !dirty || offline} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
             </>
           ) : (
             <>
-              <button type="button" data-document-edit="" disabled={bot.deviceOffline} onClick={() => setEdit({ doc, draft: draftOf(doc) })} className={quietPill}>
+              <button type="button" data-document-edit="" disabled={offline} onClick={() => setEdit({ doc, draft: draftOf(doc) })} className={quietPill}>
                 <EditLabel />
               </button>
-              <SidebarPopoverMenu
-                grok
-                placement="below"
-                align="end"
-                ariaLabel={t("documents.menu", { title: doc.title })}
-                triggerClassName={menuButtonCls}
-                renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />}
-                items={bot.deviceOffline ? menu.filter(({ key }) => key === "download") : menu}
-              />
+              <Menu label={t("documents.menu", { title: doc.title })} rows={menu}>
+                <MenuTrigger aria-label={t("documents.menu", { title: doc.title })} className={menuButtonCls}><MoreHorizontal size={16} aria-hidden="true" /></MenuTrigger>
+              </Menu>
             </>
           )}
         </div>

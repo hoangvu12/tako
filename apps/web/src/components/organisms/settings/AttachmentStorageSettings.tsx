@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAttachmentStorage, useClearAttachments } from "@/state/server-data/storage";
+import { Button } from "@/components/atoms/Button";
 import { NotRefreshed } from "@/components/molecules/NotRefreshed";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
@@ -20,17 +21,12 @@ export function AttachmentStorageSettings() {
 
   const clear = async () => {
     setResult(null);
-    try {
-      const body = await clearAll();
-      const cleared = t("settings.attachments.cleared", { count: body.removed, freed: size(body.freedBytes) });
-      setResult(body.failed > 0
-        ? { kind: "error", message: `${cleared} ${t("settings.attachments.failed", { count: body.failed })}` }
+    await clearAll().then(({ removed, freedBytes, failed }) => {
+      const cleared = t("settings.attachments.cleared", { count: removed, freed: size(freedBytes) });
+      setResult(failed > 0
+        ? { kind: "error", message: `${cleared} ${t("settings.attachments.failed", { count: failed })}` }
         : { kind: "success", message: cleared });
-    } catch (error) {
-      setResult({ kind: "error", message: friendlyError(error) });
-    } finally {
-      setConfirming(false);
-    }
+    }, (error: unknown) => setResult({ kind: "error", message: friendlyError(error) })).finally(() => setConfirming(false));
   };
 
   return (
@@ -44,11 +40,9 @@ export function AttachmentStorageSettings() {
       <div className="flex flex-wrap items-center gap-2">
         <NotRefreshed of={storage} />
         {confirming ? <>
-          <button type="button" onClick={() => setConfirming(false)} disabled={isClearing} className="ui-button">{t("settings.attachments.cancel")}</button>
-          <button type="button" onClick={() => void clear()} disabled={isClearing} className="ui-button ui-button-danger">
-            {isClearing ? t("settings.attachments.clearing") : t("settings.attachments.confirm")}
-          </button>
-        </> : <button type="button" disabled={!usage} onClick={() => { setResult(null); setConfirming(true); }} className="ui-button">{t("settings.attachments.clear")}</button>}
+          <Button size="row" disabled={isClearing} onClick={() => setConfirming(false)}>{t("settings.attachments.cancel")}</Button>
+          <Button size="row" look="danger" busy={isClearing} busyLabel={t("settings.attachments.clearing")} onClick={() => void clear()}>{t("settings.attachments.confirm")}</Button>
+        </> : <Button size="row" disabled={!usage} onClick={() => { setResult(null); setConfirming(true); }}>{t("settings.attachments.clear")}</Button>}
       </div>
     </SettingRow>
   );

@@ -12,7 +12,8 @@ import { closesOnBack } from "@/mobile/Sheet";
 import { mdDangerCls, mdPrimaryCls, mdSecondaryCls, rowHintCls } from "./GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
 import type { Bot } from "@/state/store";
-import { useOff, useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
+import { useOff } from "@/components/atoms/off";
+import { useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -150,7 +151,6 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   useEffect(() => (phone && open ? closesOnBack(() => { if (!pendingRef.current) cancelAction.current(); }) : undefined), [phone, open]);
   if ((!open && !opened) || typeof document === "undefined" || !document.body) return null;
   const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
-  // A transformed ancestor becomes the containing block of a fixed element, and the sidebar is transformed on a phone.
   return createPortal(
     <AnimatePresence onExitComplete={() => { setOpened(false); if (phone) void flushSystemControls(); else wakeSystemControls(); props.onClosed?.(); }}>
       {open && (

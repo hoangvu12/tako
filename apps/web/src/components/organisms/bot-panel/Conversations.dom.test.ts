@@ -74,6 +74,14 @@ const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
 };
+const menuFor = (title: string) => {
+  click(host.querySelector(`[aria-label="Actions for ${title}"]`));
+  return vi.waitFor(() => {
+    const items = [...document.querySelectorAll(`[role=menu][aria-label="Actions for ${title}"] [role=menuitem]`)];
+    expect(items).not.toHaveLength(0);
+    return items;
+  });
+};
 const more = () => host.querySelector("[data-conversations-more]");
 const type = (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -315,18 +323,15 @@ describe("a bot's conversations in its panel", () => {
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "newTask", botId: "research" }]]);
   });
 
-  it("pins, archives, renames and deletes through the thread menu the sidebar uses", () => {
+  it("pins, archives, renames and deletes through the thread menu the sidebar uses", async () => {
     render(research());
-    const menuFor = (title: string) => {
-      click(host.querySelector(`[aria-label="Actions for ${title}"]`));
-      return [...document.querySelector(`[data-thread-overlay][aria-label="Actions for ${title}"]`)!.querySelectorAll("button")];
-    };
-    const items = menuFor("Translate the launch post");
-    expect(items.map((button) => button.textContent)).toEqual(expect.arrayContaining(["Copy link", "Rename thread", "Pin", "Archive", "Delete thread"]));
-    click(items.find((button) => button.textContent === "Pin")!);
+    const items = await menuFor("Translate the launch post");
+    expect(items.map((item) => item.textContent)).toEqual(expect.arrayContaining(["Copy link", "Rename thread", "Pin", "Archive", "Delete thread"]));
+    click(items.find((item) => item.textContent === "Pin")!);
+    await vi.waitFor(() => expect(document.querySelector("[role=menu]")).toBeNull());
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "updateTask", botId: "research", threadId: "launch", patch: { pinned: true } }]]);
     fixture.dispatch.mockReset();
-    click(menuFor("Translate the launch post").find((button) => button.textContent === "Archive")!);
+    click((await menuFor("Translate the launch post")).find((item) => item.textContent === "Archive")!);
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "updateTask", botId: "research", threadId: "launch", patch: { archivedAt: expect.any(Number) } }]]);
   });
 
@@ -359,7 +364,7 @@ describe("a bot's conversations in its panel", () => {
     expect(host.querySelector("[data-conversations-archived]")!.textContent).toBe("Archived (1)");
   });
 
-  it("lists archived conversations under Archived (N), where they can be unarchived", () => {
+  it("lists archived conversations under Archived (N), where they can be unarchived", async () => {
     render(research({ tasks: tasks.map((task) => task.threadId === "launch" || task.threadId === "deck" ? { ...task, archivedAt: now - 1000 } : task) }));
     expect(listed()).toEqual(["hiring", "who", "pricing"]);
     const archivedToggle = host.querySelector("[data-conversations-archived]")!;
@@ -367,10 +372,7 @@ describe("a bot's conversations in its panel", () => {
     expect(archivedToggle.getAttribute("aria-expanded")).toBe("false");
     click(archivedToggle);
     expect(listed()).toEqual(["hiring", "who", "pricing", "launch", "deck"]);
-    click(host.querySelector('[aria-label="Actions for Summarise the board deck"]'));
-    const unarchive = [...document.querySelector('[data-thread-overlay][aria-label="Actions for Summarise the board deck"]')!.querySelectorAll("button")]
-      .find((button) => button.textContent === "Unarchive")!;
-    click(unarchive);
+    click((await menuFor("Summarise the board deck")).find((item) => item.textContent === "Unarchive")!);
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "updateTask", botId: "research", threadId: "deck", patch: { archivedAt: null } }]]);
   });
 });

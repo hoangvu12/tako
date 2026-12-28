@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
 
 import { VOICE_LANGUAGES } from "../../../../../../../packages/shared/voice-chat";
 import type { SpeedChoice, Voice } from "../../../../../../../packages/shared/voice-services";
 import type { VoiceListId, VoicesInUse } from "../../../../../../../packages/shared/wire";
-import { ChevronDown } from "@/icons";
+import { Popover } from "@/components/molecules/Popover";
+import { roomBelow } from "@/components/molecules/popup";
+import { ChevronDown } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
@@ -17,7 +18,6 @@ import { gridHeight, VoiceGrid } from "./VoiceGrid";
 
 export interface OwnVoice {
   offered: readonly HeardVoice[];
-  /** Absent while the ElevenLabs agent's own voice speaks. */
   inUse?: HeardVoice;
   pickIsGone: boolean;
   patchFor(voice: Voice): Required<Pick<Bot, "voices">>;
@@ -99,59 +99,38 @@ export function BotSpeed({ bot, voice, onChange, className }: { bot: Bot; voice:
   return <SpeedSlider choice={speeds} speed={voice.speed} color={botColor(bot)} label={t("voice.bot.speed")} onChange={onChange} className={className} />;
 }
 
-const LIST_GAP = 4;
 const LIST_PADDING = 12;
-const WINDOW_EDGE = 8;
+const MOST_ROWS = 10;
 const FEWEST_ROWS_SHOWN = 3;
+const NAMES_FIT_THREE_COLUMNS_FROM = 420;
 
 const ROWS_IN_ROW = 4;
 const NEXT_ROW_PEEK = 28;
 
-const NAMES_FIT_THREE_COLUMNS_FROM = 420;
-
-interface ListPlace { top: number; left: number; width: number; columns: 2 | 3; gridHeight: number }
-
 export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice: Voice) => void }) {
-  const [place, setPlace] = useState<ListPlace | "in-row" | null>(null);
+  const [open, setOpen] = useState(false);
+  const [card, setCard] = useState<{ columns: 2 | 3; height: number }>({ columns: 3, height: 0 });
+  const row = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
   const { phaseOf, press } = useVoiceSample();
   const { inUse, offered } = own;
   const phase = inUse && phaseOf(inUse);
-  const open = place !== null;
   const inRow = phoneApp();
-  const grid = (columns: 2 | 3, height: number) => <VoiceGrid voices={offered} value={inUse?.id} columns={columns} height={height} onPick={(next) => { onPick(next); setPlace(null); opener.current!.focus({ preventScroll: true }); }} />;
-  const layOverRowsBelow = () => {
-    const card = opener.current!.closest("[data-panel-card-surface]")!.getBoundingClientRect();
-    const top = opener.current!.closest("[data-panel-row]")!.getBoundingClientRect().bottom + LIST_GAP;
-    const roomBelow = window.innerHeight - top - WINDOW_EDGE - 2 * LIST_PADDING;
-    const columns = card.width < NAMES_FIT_THREE_COLUMNS_FROM ? 2 : 3;
-    setPlace({ top, left: card.left, width: card.width, columns, gridHeight: Math.min(gridHeight(offered.length, columns, 10), Math.max(gridHeight(offered.length, columns, FEWEST_ROWS_SHOWN), roomBelow)) });
+  const close = (refocus: boolean) => {
+    setOpen(false);
+    if (refocus) opener.current?.focus({ preventScroll: true });
   };
-  const floating = open && place !== "in-row";
-  useEffect(() => {
-    if (!floating) return;
-    const close = () => setPlace(null);
-    const closeWhenOutside = (event: Event) => {
-      const target = event.target as Node;
-      if (!list.current?.contains(target) && !opener.current?.contains(target)) close();
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      close();
-    };
-    document.addEventListener("pointerdown", closeWhenOutside, true);
-    document.addEventListener("scroll", closeWhenOutside, true);
-    document.addEventListener("keydown", closeOnEscape, true);
-    window.addEventListener("resize", close);
-    return () => {
-      document.removeEventListener("pointerdown", closeWhenOutside, true);
-      document.removeEventListener("scroll", closeWhenOutside, true);
-      document.removeEventListener("keydown", closeOnEscape, true);
-      window.removeEventListener("resize", close);
-    };
-  }, [floating]);
+  const pick = (voice: Voice) => {
+    onPick(voice);
+    close(true);
+  };
+  const openOrClose = () => {
+    row.current = opener.current!.closest<HTMLElement>("[data-panel-row]")!;
+    const columns = row.current.offsetWidth < NAMES_FIT_THREE_COLUMNS_FROM ? 2 : 3;
+    const heightOf = (rows: number) => gridHeight(offered.length, columns, rows);
+    setCard({ columns, height: Math.min(heightOf(MOST_ROWS), Math.max(heightOf(FEWEST_ROWS_SHOWN), roomBelow(row.current) - 2 * LIST_PADDING)) });
+    setOpen(!open);
+  };
   return (
     <>
       <span className="flex shrink-0 items-center gap-2">
@@ -162,19 +141,19 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
             {t("voice.bot.hear")}
           </button>
         )}
-        <button ref={opener} type="button" data-voice-open="" aria-expanded={open} onClick={() => (open ? setPlace(null) : inRow ? setPlace("in-row") : layOverRowsBelow())}
+        <button ref={opener} type="button" data-voice-open="" aria-expanded={open} onClick={openOrClose}
           className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-ink/8 ps-3 pe-2.5 text-[13px] leading-[18px] text-ink outline-none hover:bg-ink/12 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-expanded:bg-ink/16">
           {inUse?.name ?? t("voice.pick")}<ChevronDown size={12} aria-hidden="true" className={cn("text-ink-secondary", open && "rotate-180")} />
         </button>
       </span>
-      {place === "in-row" && <div data-voice-panel="" className="basis-full pt-1.5">{grid(2, gridHeight(offered.length, 2, ROWS_IN_ROW) + (offered.length > 2 * ROWS_IN_ROW ? NEXT_ROW_PEEK : 0))}</div>}
-      {place && place !== "in-row" && createPortal(
-        <div ref={list} data-voice-panel="" style={{ top: place.top, left: place.left, width: place.width, padding: LIST_PADDING }}
-          className="fixed z-[2147482000] rounded-2xl border-[0.5px] border-edge bg-menu shadow-(--shadow-popover)">
-          {grid(place.columns, place.gridHeight)}
-        </div>,
-        document.body,
+      {inRow && open && (
+        <div data-voice-panel="" className="basis-full pt-1.5">
+          <VoiceGrid voices={offered} value={inUse?.id} columns={2} height={gridHeight(offered.length, 2, ROWS_IN_ROW) + (offered.length > 2 * ROWS_IN_ROW ? NEXT_ROW_PEEK : 0)} onPick={pick} />
+        </div>
       )}
+      <Popover open={open && !inRow} onClose={close} anchor={row} label={t("voice.bot.voice")} data-voice-panel="" initialFocus="[aria-checked=true]" className="w-(--anchor-width) p-3">
+        <VoiceGrid voices={offered} value={inUse?.id} columns={card.columns} height={card.height} onPick={pick} />
+      </Popover>
     </>
   );
 }

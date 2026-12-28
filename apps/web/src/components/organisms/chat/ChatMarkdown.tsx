@@ -40,11 +40,13 @@ import { friendlyError } from "@/lib/plain-error";
 
 const mermaidCache = new Map<string, string>();
 const MERMAID_CACHE_MAX = 50;
-// mermaid.render() needs an id no earlier call used, failed calls included (they can leave an orphan element).
-let mermaidRenderId = 0;
+let mermaidIdsUsedEvenByFailedRenders = 0;
 const mermaidKey = (scheme: "dark" | "light", code: string) => `${scheme}:${codeHash(code)}`;
 
 const WINDOWS_PATH = /^[a-zA-Z]:[\\/]/;
+const FILE_URL_WINDOWS_DRIVE = /^\/[a-z]:[\\/]/i;
+const isProtocolRelativeWebUrl = (href: string) => href.startsWith("//");
+const restorePercentEncodedBackslashes = (url: string) => (/^[a-zA-Z]:%5C/i.test(url) ? url.replace(/%5C/gi, "\\") : url);
 const absolutePath = (value: string): string | null => {
   if (value.startsWith("/") || WINDOWS_PATH.test(value)) return value;
   return null;
@@ -58,15 +60,13 @@ export const localFilePath = (href?: string): string | null => {
       if (url.username || url.password || url.port || url.search || url.hash) return null;
       const path = decodeURIComponent(url.pathname);
       if (url.hostname && url.hostname !== "localhost") return `//${url.hostname}${path}`;
-      // WHATWG file URLs spell a Windows drive as /C:/ on every host; a raw /C:/… Markdown target is a POSIX path.
-      return /^\/[a-z]:[\\/]/i.test(path) ? path.slice(1) : absolutePath(path);
+      return FILE_URL_WINDOWS_DRIVE.test(path) ? path.slice(1) : absolutePath(path);
     } catch {
       return null;
     }
   }
   if (href.startsWith("\\\\")) return href;
-  // //host/path is a protocol-relative web URL in Markdown; UNC paths come as backslashes or file://server/share.
-  if (href.startsWith("//")) return null;
+  if (isProtocolRelativeWebUrl(href)) return null;
   const absolute = absolutePath(href);
   if (absolute) return absolute;
   if (href.startsWith("#") || /^[a-z][a-z\d+.-]*:/i.test(href)) return null;
@@ -75,9 +75,7 @@ export const localFilePath = (href?: string): string | null => {
 
 export function chatUrlTransform(value: string, key = "href"): string {
   if (looksLikeThreadRefUrl(value) || isPlaceUrl(value)) return value;
-  // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
-  // for the server's single decode.
-  const url = /^[a-zA-Z]:%5C/i.test(value) ? value.replace(/%5C/gi, "\\") : value;
+  const url = restorePercentEncodedBackslashes(value);
   if (/^file:\/\//i.test(url) || WINDOWS_PATH.test(url) || url.startsWith("\\\\")) {
     return localFilePath(url) ? url : "";
   }
@@ -85,8 +83,7 @@ export function chatUrlTransform(value: string, key = "href"): string {
   return defaultUrlTransform(value);
 }
 
-/** Must parse link destinations exactly as the server's message-file parser does. */
-function remarkWindowsPathDestinations(this: { data(): object }) {
+function remarkWindowsPathDestinationsAsTheServerDoes(this: { data(): object }) {
   const data = this.data() as { fromMarkdownExtensions?: unknown[] };
   (data.fromMarkdownExtensions ??= []).push(windowsPathDestinations);
 }
@@ -95,9 +92,8 @@ const gfmParseData: {
   micromarkExtensions?: MarkdownParseOptions["extensions"];
   fromMarkdownExtensions?: MarkdownParseOptions["mdastExtensions"];
 } = {};
-// A spoiler is "~~text~~" only: a lone "~" in a range such as "77~82" must not hide what follows it.
-const GFM_OPTIONS = { singleTilde: false };
-remarkGfm.call({ data: () => gfmParseData }, GFM_OPTIONS);
+const SPOILERS_NEED_TWO_TILDES = { singleTilde: false };
+remarkGfm.call({ data: () => gfmParseData }, SPOILERS_NEED_TWO_TILDES);
 const normalizationParseOptions: MarkdownParseOptions = {
   extensions: gfmParseData.micromarkExtensions,
   mdastExtensions: [...(gfmParseData.fromMarkdownExtensions ?? []), windowsPathDestinations],
@@ -175,9 +171,6 @@ function remarkImageRuns() {
   };
 }
 
-// Not dir="auto": that algorithm skips descendants carrying their own dir, so a blockquote or table of per-block
-// directions falls back to LTR. JS regexes cannot match Bidi_Class, so these are the blocks Unicode reserves for
-// right-to-left letters.
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 export function textDirection(value: string): "rtl" | "ltr" {
@@ -243,7 +236,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
   const [skinEpoch, setSkinEpoch] = useState(0);
   const [svg, setSvg] = useState<string | null>(() =>
     mermaidCache.get(mermaidKey(mermaidScheme(typeof document === "undefined" ? null : document.documentElement), code)) ?? null);
-  const markup = useMemo(() => (svg ? { __html: svg } : null), [svg]);
+  const strictMermaidMarkup = useMemo(() => (svg ? { __html: svg } : null), [svg]);
   const [error, setError] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -267,7 +260,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
     let alive = true;
     import("mermaid")
       .then((module) => {
-        mermaidRenderId += 1;
+        mermaidIdsUsedEvenByFailedRenders += 1;
         module.default.initialize({
           startOnLoad: false,
           securityLevel: "strict",
@@ -275,7 +268,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
           theme: scheme === "light" ? "default" : "dark",
           fontFamily: MERMAID_FONT,
         });
-        return module.default.render(`tako-mermaid-${mermaidRenderId}`, code);
+        return module.default.render(`tako-mermaid-${mermaidIdsUsedEvenByFailedRenders}`, code);
       })
       .then((out) => {
         if (!alive) return;
@@ -310,7 +303,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
         {t("chat.markdown.diagramFailed")} {error}
       </p>
     )}
-    {markup && <div className="overflow-x-auto p-3 [&_svg]:!max-w-full" dangerouslySetInnerHTML={markup} />}
+    {strictMermaidMarkup && <div className="overflow-x-auto p-3 [&_svg]:!max-w-full" dangerouslySetInnerHTML={strictMermaidMarkup} />}
     {waiting && <div className="p-3"><div data-mermaid-reserved style={{ width: `min(100%, ${reserved.w}px)`, aspectRatio: `${reserved.w} / ${reserved.h}` }} /></div>}
     {(showSource || (!svg && !waiting) || error) && (
       <pre className="overflow-x-auto px-3 py-2 text-[13px] leading-5 text-ink-secondary">{code}</pre>
@@ -319,8 +312,8 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
   return (
     <div ref={frame} dir="ltr" className="group/code relative my-2.5 overflow-hidden rounded-lg bg-ink/[0.04]">
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copySource")} expand={expand} items={[
-        { key: "source", label: t(showSource ? "code.hideSource" : "code.showSource"), icon: <WrapText size={14} aria-hidden="true" />, active: showSource, onSelect: () => setShowSource((shown) => !shown) },
-        { key: "about", label: t("code.mermaid"), disabled: true, separatorBefore: true, onSelect: () => {} },
+        { key: "source", label: t(showSource ? "code.hideSource" : "code.showSource"), icon: <WrapText size={16} />, current: showSource, onSelect: () => setShowSource((shown) => !shown) },
+        { key: "about", label: t("code.mermaid"), disabled: true, startsGroup: true },
       ]} />
       {diagram}
       {viewer}
@@ -330,7 +323,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
 
 // Security: no href at all, since an <a href="file://…"> reaches setWindowOpenHandler on a middle or modifier click,
 // which calls shell.openExternal without main's containment check.
-function LocalFileLink({ filePath, name, children, message }: { filePath: string; name?: string; children?: ReactNode; message?: MessageAttachmentContext }) {
+function LocalFileButtonWithoutHref({ filePath, name, children, message }: { filePath: string; name?: string; children?: ReactNode; message?: MessageAttachmentContext }) {
   const save = useLocalFileSave(filePath, name, message);
   const preview = useFilePreview(filePath, name ?? fileName(filePath), message);
   if (!message) {
@@ -431,11 +424,7 @@ const MARKDOWN_IMAGE = "![";
 
 const CURRENCY_DOLLAR = /(?<![$\p{L}\p{N}])(?:R|US|AU|A|CA|C|NZ|HK|SG|S|MX|NT|BZ|Z)\$(?=[ \t\u00a0]?\d)/gu;
 
-/**
- * Pandoc's rule: an opening `$` is followed by non-space, a closing `$` is preceded by non-space and not followed by a
- * digit, and the pair stays inside one paragraph.
- */
-function escapeLiteralDollars(text: string): string {
+function escapeDollarsPandocReadsAsText(text: string): string {
   const display: string[] = [];
   const hidden = text
     .replace(/\$\$[\s\S]*?\$\$/g, (math) => `\u0000TAKO_MATH_${display.push(math) - 1}\u0000`)
@@ -493,12 +482,12 @@ export function normalizeMathDelimiters(text: string, imageOffsets?: Map<number,
   for (const { start, end } of spans.sort((a, b) => b.start - a.start)) {
     text = text.slice(0, start) + protect(text.slice(start, end), start) + text.slice(end);
   }
+  const putFencesOnTheirOwnLines = (_match: string, math: string) => `$$\n${math}\n$$`;
   let normalized = text
-    .replace(/\\\[([\s\S]*?)\\\]/g, (_match, math: string) => `$$\n${math}\n$$`)
+    .replace(/\\\[([\s\S]*?)\\\]/g, putFencesOnTheirOwnLines)
     .replace(/\\\(([\s\S]*?)\\\)/g, (_match, math: string) => `$${math.trim()}$`)
-    // remark-math treats flow math as a block only when the fences occupy their own lines.
-    .replace(/\$\$[ \t]*([^\n][\s\S]*?)[ \t]*\$\$/g, (_match, math: string) => `$$\n${math}\n$$`);
-  normalized = escapeLiteralDollars(normalized);
+    .replace(/\$\$[ \t]*([^\n][\s\S]*?)[ \t]*\$\$/g, putFencesOnTheirOwnLines);
+  normalized = escapeDollarsPandocReadsAsText(normalized);
   let shift = 0;
   // oxlint-disable-next-line no-control-regex -- restore opaque code and image sentinels
   normalized = normalized.replace(/\u0000TAKO_CODE_(\d+)\u0000/g, (token, index: string, at: number) => {
@@ -570,10 +559,6 @@ function normalizedSourceHasMath(source: string): boolean {
   return false;
 }
 
-/**
- * The renderers are defined once: react-markdown makes each one an element type, so a fresh function per render would
- * remount the whole message. Per-message values reach them through this context.
- */
 interface MessageScope {
   message?: MessageAttachmentContext;
   sourceStart: number;
@@ -664,10 +649,9 @@ export function bareUrlLabel(href: string, children: ReactNode): ReactNode {
 }
 
 function MarkdownLink({ href, children, ...rest }: { href?: string; children?: ReactNode }) {
-  // SAFETY: react-markdown hands hast data-* attributes through as string props
   const props = rest as Record<string, unknown>;
   const { threads, currentBotId, message, delivered } = useContext(MessageScopeContext);
-  const linkMenu = useThreadLinkMenu(href);
+  const openLinkMenu = useThreadLinkMenu(href);
   if (!href) return <span className="break-words">{children}</span>;
   if (isPlaceUrl(href)) {
     const link = parsePlaceUrl(href);
@@ -680,7 +664,7 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const localPath = localFilePath(href);
   if (localPath) {
     const copy = delivered && Object.hasOwn(delivered, fileName(localPath)) ? delivered[fileName(localPath)] : undefined;
-    return <LocalFileLink filePath={copy ?? localPath} name={copy ? fileName(localPath) : undefined} message={message}>{children}</LocalFileLink>;
+    return <LocalFileButtonWithoutHref filePath={copy ?? localPath} name={copy ? fileName(localPath) : undefined} message={message}>{children}</LocalFileButtonWithoutHref>;
   }
   if (!/^https?:\/\//i.test(href)) {
     return (
@@ -691,16 +675,13 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   }
   const chip = githubRefFromProps(props, href);
   const github = chip ?? parsePullRequestUrl(href);
-  if (github) return <>{linkMenu.menu}<GithubLink address={github} ownWords={!chip} href={href} message={message} onContextMenu={linkMenu.onContextMenu}>{children}</GithubLink></>;
+  if (github) return <GithubLink address={github} ownWords={!chip} href={href} message={message} onContextMenu={openLinkMenu}>{children}</GithubLink>;
   return (
     <LinkHoverCard href={href}>
       {(hoverAnchor) => (
-        <>
-          {linkMenu.menu}
-          <a {...hoverAnchor} onContextMenu={linkMenu.onContextMenu ?? hoverAnchor.onContextMenu} href={href} target="_blank" rel="noreferrer" dir="auto" className="chat-link link-pill">
-            <LinkWithFavicon href={href}>{bareUrlLabel(href, children)}</LinkWithFavicon>
-          </a>
-        </>
+        <a {...hoverAnchor} onContextMenu={openLinkMenu ?? hoverAnchor.onContextMenu} href={href} target="_blank" rel="noreferrer" dir="auto" className="chat-link link-pill">
+          <LinkWithFavicon href={href}>{bareUrlLabel(href, children)}</LinkWithFavicon>
+        </a>
       )}
     </LinkHoverCard>
   );
@@ -712,7 +693,7 @@ function MarkdownMention({ name, children }: { name: string; children: ReactNode
   return bot?.color ? <MentionChip bot={{ ...bot, color: bot.color }} /> : children;
 }
 
-const MARKDOWN_COMPONENTS: Components = {
+const STABLE_MARKDOWN_COMPONENTS: Components = {
   pre: MarkdownCode,
   img: MarkdownImage,
   div(props) {
@@ -726,7 +707,6 @@ const MARKDOWN_COMPONENTS: Components = {
     );
   },
   span(props) {
-    // SAFETY: react-markdown hands hast data-* attributes through as string props
     const link = threadLinkFromProps(props as Record<string, unknown>);
     if (link) return <ThreadLink target={link.target} ambiguous={link.ambiguous}>{props.children}</ThreadLink>;
     const { node: _node, children, ...rest } = props;
@@ -789,7 +769,7 @@ const MARKDOWN_COMPONENTS: Components = {
 const MAY_LINK_THREAD = /#[^\s#]|tako/i;
 const NO_THREAD_REFS: ThreadRefsValue = { threads: [] };
 
-const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkWindowsPathDestinations, unwrapLinkedImages, remarkSoftBreaks, remarkImageRuns, remarkGithubRefs];
+const BASE_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, SPOILERS_NEED_TWO_TILDES], remarkMath, remarkWindowsPathDestinationsAsTheServerDoes, unwrapLinkedImages, remarkSoftBreaks, remarkImageRuns, remarkGithubRefs];
 const NO_REHYPE_PLUGINS: NonNullable<MarkdownOptions["rehypePlugins"]> = [];
 let katexPlugins: { plugin: KatexPlugin; list: NonNullable<MarkdownOptions["rehypePlugins"]> } | null = null;
 const rehypePluginsFor = (math: KatexPlugin | null) => {
@@ -816,7 +796,7 @@ const threadListId = (threads: object) => {
   return id;
 };
 
-const COPY_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, GFM_OPTIONS], remarkMath, remarkSoftBreaks];
+const COPY_REMARK_PLUGINS: NonNullable<MarkdownOptions["remarkPlugins"]> = [[remarkGfm, SPOILERS_NEED_TWO_TILDES], remarkMath, remarkSoftBreaks];
 
 export function plainMarkdownElements(text: string): ReactNode {
   return Markdown({ children: normalizeMessageMarkdown(text).source, remarkPlugins: COPY_REMARK_PLUGINS, urlTransform: defaultUrlTransform });
@@ -832,7 +812,6 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
   mentionPeers?: readonly MentionPeer[]; mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
 }) {
-  // use() may be called conditionally: only a message that can hold a thread link subscribes to the thread list.
   const { threads, currentBotId } = MAY_LINK_THREAD.test(text) ? use(ThreadRefsContext) : NO_THREAD_REFS;
   const { source, imageOffsets } = normalizeMessageMarkdown(text);
   const needsMath = normalizedSourceHasMath(source);
@@ -855,15 +834,14 @@ function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = 
   const mathPlugin = needsMath && katexReady ? katexPlugin : null;
   const mentions = source.includes("@"), linksThreads = threads.length > 0;
   const variant = `${mathPlugin ? "math" : ""}\u0003${mentions ? `${peerSignature(mentionPeers)}\u0001${mentionPerson?.profileName ?? ""}` : ""}\u0003${linksThreads ? `${threadListId(threads)}\u0001${currentBotId ?? ""}` : ""}`;
-  // Markdown is a plain function of its options (no hooks), so its elements can be kept and drawn again.
-  const draw = () => {
+  const drawWithoutHooks = () => {
     const remarkPlugins = [...BASE_REMARK_PLUGINS];
     if (mentions) remarkPlugins.push([remarkMentions, { peers: mentionPeers, person: mentionPerson }]);
     if (linksThreads) remarkPlugins.push(remarkThreadRefs(threads, currentBotId));
     const rehypePlugins = rehypePluginsFor(mathPlugin);
-    return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: MARKDOWN_COMPONENTS });
+    return Markdown({ children: source, remarkPlugins, rehypePlugins, urlTransform: chatUrlTransform, components: STABLE_MARKDOWN_COMPONENTS });
   };
-  const markdown = markdownCache.render(text, variant, draw);
+  const markdown = markdownCache.render(text, variant, drawWithoutHooks);
   return (
     <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
       <MessageImageViewer>

@@ -270,7 +270,7 @@ describe("What to tell me about", () => {
     return one;
   };
   const part = (name: string) => [...document.querySelectorAll("section")].find((one) => (one.getAttribute("aria-label") ?? one.querySelector("h3")?.textContent) === name)!.textContent!;
-  const fields = () => [...document.querySelectorAll("input")].map((one) => one.getAttribute("aria-label") ?? document.getElementById(one.getAttribute("aria-labelledby")!)?.textContent);
+  const fields = () => [...document.querySelectorAll("input:not([aria-hidden=true])")].map((one) => one.getAttribute("aria-label") ?? document.getElementById(one.getAttribute("aria-labelledby")!)?.textContent);
   const quietHoursOn = () => document.querySelector("[role=switch][aria-label='Quiet hours']")!.getAttribute("aria-checked") === "true";
   const openTellMe = async (tellMe: ProactivePrefs) => {
     answer = tellMe;

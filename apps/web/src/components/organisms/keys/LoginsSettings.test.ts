@@ -33,6 +33,11 @@ async function open(...logins: LoginSummary[]) {
   show(VaultNewItem, VaultPane);
   await until(() => control(/^All/) && !document.querySelector("[aria-busy=true]"));
 }
+const startNew = async (item: string) => {
+  await press("New item");
+  const row = await until(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((one) => one.textContent === item));
+  flushSync(() => row.click());
+};
 const typeIn = async (name: string, text: string) => type(await field(name), text);
 const pick = (input: HTMLInputElement) => flushSync(() => input.click());
 const choice = (kind: "radio" | "checkbox", words: string) => until(() => [...document.querySelectorAll("label")].find((label) => label.textContent === words)?.querySelector<HTMLInputElement>(`input[type=${kind}]`));
@@ -59,8 +64,7 @@ describe("the vault in Settings", () => {
   it("adds a login for the bots chosen, and keeps nothing it was typed once saved", async () => {
     await open();
     expect(onScreen()).toContain("No logins or secrets yet");
-    await press("New item");
-    await press("Add login");
+    await startNew("Add login");
     await typeIn("site", "crm.example.org");
     await typeIn("username", "team");
     await typeIn("password", "fake-typed-pass");
@@ -74,8 +78,7 @@ describe("the vault in Settings", () => {
 
   it("keeps a new login to its exact address when asked", async () => {
     await open();
-    await press("New item");
-    await press("Add login");
+    await startNew("Add login");
     await typeIn("site", "acme.okta.com");
     await typeIn("password", "fake-tenant-pass");
     const exact = await choice("checkbox", "Only on this exact address, not elsewhere on its site");
@@ -136,8 +139,7 @@ describe("the vault in Settings", () => {
   it("connects 1Password with a masked token it then forgets, lists its logins read-only, and disconnects", async () => {
     vault.onePasswordLogins = [VAULT_LOGIN];
     await open();
-    await press("New item");
-    await press("1Password");
+    await startNew("1Password");
     const token = await field("onePasswordToken");
     expect(token.type).toBe("password");
     type(token, "ops_fake-typed-token");
@@ -169,23 +171,20 @@ describe("the vault in Settings", () => {
   it("New item, 1Password shows the connected 1Password", async () => {
     Object.assign(vault, { onePassword: ON, onePasswordLogins: [VAULT_LOGIN], logins: [SHARED_LOGIN] });
     await open();
-    await press("New item");
-    await press("1Password");
+    await startNew("1Password");
     await until(() => row("vault-user") && !row("example.org"));
   });
 
   it("says why 1Password refused a token, and forgets both once closed", async () => {
     await open();
     vault.refused["POST /api/logins/1password"] = "1Password did not accept the token.";
-    await press("New item");
-    await press("1Password");
+    await startNew("1Password");
     await typeIn("onePasswordToken", "ops_fake-wrong");
     await press("Connect 1Password");
     await says("1Password did not accept the token.");
     await press("Cancel");
     await until(() => !document.querySelector("[role=dialog]"));
-    await press("New item");
-    await press("1Password");
+    await startNew("1Password");
     expect((await field("onePasswordToken")).value).toBe("");
     expect(onScreen()).not.toContain("1Password did not accept the token.");
   });

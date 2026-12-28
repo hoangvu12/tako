@@ -466,9 +466,9 @@ function PhoneCard({ phone, thisComputer, removing, onRemove }: {
       </ItemRow>
       {pairedHere && thisComputer && <>
         <SwitchRow icon={Laptop} title={t("settings.w6.phone.computerView")} label={t("remote.devices.viewAria", { name })} checked={pairedHere.cloudDesktopAccess} disabled={busy}
-          onChange={() => void thisComputer.act((companion) => companion.cloudDesktop(pairedHere.id, !pairedHere.cloudDesktopAccess))} />
+          onChange={() => thisComputer.act((companion) => companion.cloudDesktop(pairedHere.id, !pairedHere.cloudDesktopAccess))} />
         <SwitchRow icon={Globe} title={t("settings.w6.phone.browserControl")} label={t("remote.devices.browserAria", { name })} checked={pairedHere.browserControlAccess === true} disabled={busy}
-          onChange={() => void thisComputer.act((companion) => companion.browserControl(pairedHere.id, !pairedHere.browserControlAccess))} />
+          onChange={() => thisComputer.act((companion) => companion.browserControl(pairedHere.id, !pairedHere.browserControlAccess))} />
       </>}
     </SettingsRows>
   );

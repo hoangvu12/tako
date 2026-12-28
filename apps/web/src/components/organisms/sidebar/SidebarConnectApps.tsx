@@ -5,11 +5,12 @@ import { t } from "@/lib/i18n";
 
 import { useAppCards } from "@/components/organisms/connect-apps/useBotApps";
 import { connectedAppIds, useConnectedApps } from "@/state/server-data/connected-apps";
+import { Pressable } from "@/components/atoms/Pressable";
 import type { AppCard, TileArt } from "@/components/atoms/icons/ServiceIcon";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import notionMark from "@/assets/notion-mark.svg";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { GROK_FOCUS, GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
+import { GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
 import { ConnectAppsHost, openConnectApps, preloadConnectApps, useConnectApps } from "@/components/organisms/connect-apps";
 
 export type AppFace = Pick<AppCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image">;
@@ -28,7 +29,6 @@ const MORE_APPS: readonly AppFace[] = [
 ];
 
 export const APP_FACES = 3;
-/** Grok folds its footer pill to the grid button once this many apps are connected (its min_connected_apps). */
 export const FOLD_AT = 4;
 
 export function appFaces(connected: readonly string[], cards: ReadonlyMap<string, AppFace>): AppFace[] {
@@ -79,8 +79,7 @@ export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, on
   const logos = circle && onEngage ? faces : [];
   return (
     <>
-    <button
-      type="button"
+    <Pressable
       data-tour="nav-apps"
       data-sidebar-nav="apps"
       aria-pressed={circle ? undefined : open}
@@ -92,7 +91,7 @@ export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, on
       onClick={() => openConnectApps()}
       className={circle ? cn(SIMPLE_TOP_BUTTON, "group/apps h-10 min-w-10 w-auto shrink text-[14px] font-medium leading-5 text-ink transition-[flex-grow,padding] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
         engaged ? cn("grow basis-auto", logos.length ? "ps-3 pe-[9px]" : "ps-4 pe-3") : "grow-0 basis-10 px-2")
-        : cn("group/apps flex h-9 min-w-0 flex-1 items-center justify-center rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-[13px] font-medium leading-5 tracking-[0.01em] text-ink", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT, GROK_FOCUS)}
+        : cn("group/apps flex h-9 min-w-0 flex-1 items-center justify-center rounded-full border border-ink/[0.08] bg-composer ps-3.5 text-[13px] font-medium leading-5 tracking-[0.01em] text-ink", faces.length ? "pe-3" : "pe-4", GROK_HOVER_TINT)}
     >
       {circle ? <>
         <span aria-hidden="true" data-connect-apps-icon="" className={cn("flex h-5 shrink-0 items-center justify-center overflow-hidden transition-[max-width,opacity] duration-300 ease-[cubic-bezier(.2,0,0,1)] motion-reduce:transition-none",
@@ -109,7 +108,7 @@ export function ConnectAppsButton({ circle, apps: { faces }, engaged = false, on
           {faces.map((face, index) => <AppFaceIcon key={face.slug} face={face} className={cn(index > 0 && "-ms-[6px]")} />)}
         </span>
       </>}
-    </button>
+    </Pressable>
     <ConnectAppsHost />
     </>
   );

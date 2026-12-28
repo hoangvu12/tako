@@ -13,7 +13,8 @@ import { optimisticMessageId } from "@/state/optimistic-id";
 import { useStore, type Bot } from "@/state/store";
 import { sentFollowUp } from "../../../../../../packages/shared/follow-up";
 import { isExternalImageSource } from "@/components/organisms/attachments/AttachmentPreview";
-import { useKeyGate } from "@/components/organisms/composer/ComposerKeyWarning";
+import { KeyGateWarning } from "@/components/organisms/composer/ComposerKeyWarning";
+import { useKeyGate } from "@/components/organisms/composer/use-key-gate";
 import type { ViewerImage } from "@/components/organisms/attachments/MessageImages";
 
 interface Viewer {
@@ -140,7 +141,7 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
     draw((now) => now.marks.filter(isNoted).reduce((drawn, { id, note: words }) => writeNote(drawn, id, rewrite(words)), now));
   const notes = drawing.marks.filter(isNoted).map(({ note: words }) => words);
   const gate = useKeyGate({
-    text: notes.join("\n"), clearOnChange: JSON.stringify([key, notes]), messages: chat?.bot.messages, botName: chat?.bot.name ?? "", bots: chat ? [chat.bot.id] : [],
+    words: { read: () => JSON.stringify([key, notes]), whole: () => notes.join("\n"), subscribe: () => () => {} }, messages: chat?.bot.messages, botName: chat?.bot.name ?? "", bots: chat ? [chat.bot.id] : [],
     removeFromDraft: (secret) => {
       rewriteNotes((words) => words.includes(secret) ? withoutKey(words, secret) : words);
       viewer.close();
@@ -212,6 +213,6 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
     place, write, closeNote, submitNote, remove, takesKey,
     openNote: (mark) => { setListed(false); setNote({ image, id: mark.id, before: mark.note }); },
     clear: () => { setListed(false); closeNote(); draw(() => EMPTY_DRAWING); },
-    send, keyDialogOpen: gate.dialogOpen, warning: gate.warning(send),
+    send, keyDialogOpen: gate.dialogOpen, warning: <KeyGateWarning gate={gate} onSend={send} />,
   };
 }

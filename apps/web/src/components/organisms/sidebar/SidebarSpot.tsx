@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 
 import type { AppUpdateBridge, AppUpdateState } from "../../../../../desktop/app-update.mjs";
 import { AlertTriangle, Download, RotateCw } from "@/icons";
+import { Pressable } from "@/components/atoms/Pressable";
 import { SIMPLE_TOP_BUTTON } from "@/components/atoms/SidebarSimpleTop";
 import { UpdatedDialog } from "@/components/organisms/app-frame/UpdatedDialog";
 import { RELEASES_PAGE } from "../../../../../../packages/shared/release-notes";
@@ -132,8 +133,7 @@ function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () =>
   const downloads = "percent" in spot;
   const percent = downloads ? spot.percent : null;
   return (
-    <button
-      type="button"
+    <Pressable
       data-sidebar-spot="update"
       data-app-update-state={spot.kind}
       aria-label={round ? title : undefined}
@@ -154,6 +154,6 @@ function UpdateButton({ spot, act, round, className }: { spot: Shown; act: () =>
         </svg>
         : <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-accent transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${percent / 100})` }} />)}
       {round && wantsPress && !restarting && <span aria-hidden="true" className="absolute right-px top-px size-2.5 rounded-full bg-accent ring-2 ring-panel" />}
-    </button>
+    </Pressable>
   );
 }

@@ -9,7 +9,7 @@ import { ENGINES_WITH_SKILL_SWITCH, usesEngineSkills } from "../../../../../../p
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow, OpenRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
-import { Toggle } from "@/components/atoms/Toggle";
+import { Switch } from "@/components/atoms/Switch";
 import { FailureOr, UntilLoaded, SkillHint, Waiting } from "./parts";
 import { SkillPage } from "./SkillPage";
 
@@ -61,7 +61,7 @@ function OwnSkillRow({ skill, saves }: { skill: BotSkill; saves: SkillSaves }) {
   const { open } = useSubPage();
   return (
     <OpenRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<FailureOr of={skill} saves={saves}><SkillHint of={skill} /></FailureOr>} onOpen={() => open(skill.name, skill.name)}>
-      <Toggle checked={skill.enabled} disabled={saves.busy(skill.name) || skill.waiting === "read"} aria-label={t("appSkills.useNamed", { name: skill.name })} onClick={() => void saves.switchTo(skill.name, !skill.enabled)} />
+      <Switch checked={skill.enabled} disabled={saves.busy(skill.name) || skill.waiting === "read"} aria-label={t("appSkills.useNamed", { name: skill.name })} onCheckedChange={(on) => void saves.switchTo(skill.name, on)} />
     </OpenRow>
   );
 }
@@ -85,7 +85,7 @@ function AddSkillLink({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   }
 
   return (
-    <FormDialog data-panel-modal="skill-link" title={t("appSkills.link.title")} saveLabel={adding ? t("appSkills.link.adding") : t("common.add")} canSave={Boolean(source.trim())} busy={adding}
+    <FormDialog data-panel-modal="skill-link" title={t("appSkills.link.title")} saveLabel={t("common.add")} busyLabel={t("appSkills.link.adding")} canSave={Boolean(source.trim())} busy={adding}
       error={error} onSave={save} onClose={onClose}>
       <FormField label={t("appSkills.link.label")}>
         <input data-autofocus value={source} placeholder={t("appSkills.link.placeholder")} onChange={(event) => { setSource(event.target.value); setError(null); }} className={textFieldCls} />

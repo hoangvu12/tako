@@ -9,8 +9,8 @@ import { useEventChoices } from "@/state/server-data/routines";
 import type { RoutineAppEvent, RoutineStarts } from "../../../../../../packages/shared/routines";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
-import { SelectPill } from "@/components/atoms/SelectPill";
-import { pillCls, Row, selectCls } from "@/components/molecules/RoutineRows";
+import { Dropdown } from "@/components/molecules/Dropdown";
+import { pillCls, Row } from "@/components/molecules/RoutineRows";
 import type { RowSaves } from "./routine-saves";
 
 const STARTS: Record<RoutineStarts, LocaleKey> = {
@@ -74,7 +74,7 @@ function Setting({ routine, event, setting, saves }: { routine: Routine; event: 
   return (
     <Row name={row} label={label} error={saves.errors[row]}>
       <span className="contents" onPointerEnter={look} onFocus={look}>
-        <SelectPill aria-label={label} value={value} className={selectCls} onChange={pick}
+        <Dropdown label={label} value={value} onValueChange={pick}
           options={[...new Set([value, ...(choices ?? []).map((one) => one.label)])].map((one) => ({ value: one, label: one }))} />
       </span>
     </Row>

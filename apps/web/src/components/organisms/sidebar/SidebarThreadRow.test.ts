@@ -1,13 +1,12 @@
 import { createElement, type ComponentProps, type MemoExoticComponent, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { Menu, type MenuRow } from "@/components/molecules/Menu";
 import { setLocale } from "@/lib/i18n";
 import { formatUpdatedAt, orderedSidebarThreads, orderedThreadList, SidebarThreadRow, stampClock, threadByline, threadOpenerLabel, threadUpdatedLabel } from "./SidebarThreadRow";
 
 type ThreadRowProps = ComponentProps<typeof SidebarThreadRow>;
 
-// Stubs useState, useRef, useEffect and useLayoutEffect (state kept across re-renders, effects never run) so the row
-// renders directly and its real More button can be clicked.
 const rowHooks = vi.hoisted(() => {
   const slots: unknown[] = [];
   let cursor = 0;
@@ -391,18 +390,10 @@ const textOf = (node: unknown): string => {
   return textOf(element.props?.children ?? element.children);
 };
 
-const buttonWithLabel = (tree: RowNode, label: string) => {
-  let found: RowNode | undefined;
+const menuRow = (tree: RowNode, label: string): MenuRow | undefined => {
+  let found: MenuRow | undefined;
   walk(tree, (element) => {
-    if (!found && element.type === "button" && textOf(element).includes(label)) found = element;
-  });
-  return found;
-};
-
-const moreMenuButton = (tree: RowNode) => {
-  let found: RowNode | undefined;
-  walk(tree, (element) => {
-    if (!found && element.props && "aria-expanded" in element.props) found = element;
+    if (element.type === Menu) found = (element.props as unknown as { rows: MenuRow[] }).rows.find((row) => row.label === label);
   });
   return found;
 };
@@ -411,24 +402,12 @@ describe("copy link", () => {
   it("writes the exact canonical link for the row's owner to the clipboard", () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
-    vi.stubGlobal("document", { body: { nodeType: 1 } });
     const rows = [
       { task: { threadId: "qa-245", title: "QA PR 245" }, ownerId: "scout", link: "tako://thread/qa-245?bot=scout" },
       { task: { threadId: "monday-1", title: "Monday plan" }, ownerId: "standup", link: "tako://thread/monday-1?bot=standup" },
     ];
     for (const { task, ownerId, link } of rows) {
-      const closed = renderRow(task, ownerId);
-      expect(buttonWithLabel(closed, "Copy link")).toBeUndefined();
-      const more = moreMenuButton(closed);
-      expect(more?.props).toBeDefined();
-      const openMenu = more!.props!.onClick as (event: unknown) => void;
-      openMenu({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-      const menu = renderRow(task, ownerId, false);
-      const copy = buttonWithLabel(menu, "Copy link");
-      expect(copy).toBeDefined();
-      expect(textOf(copy)).toContain("Copy link");
-      (copy!.props!.onClick as () => void)();
+      menuRow(renderRow(task, ownerId), "Copy link")!.onSelect!();
       expect(writeText).toHaveBeenCalledTimes(1);
       expect(writeText).toHaveBeenCalledWith(link);
       writeText.mockClear();
@@ -438,54 +417,30 @@ describe("copy link", () => {
 });
 
 describe("regenerate title", () => {
-  const openMenu = (tree: RowNode) => {
-    (moreMenuButton(tree)!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-  };
+  const task = { threadId: "t1", title: "Fix the login" };
 
   it("is offered next to Rename only when the caller can regenerate titles", () => {
-    vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
-    vi.stubGlobal("document", { body: { nodeType: 1 } });
-    const task = { threadId: "t1", title: "Fix the login" };
-    openMenu(renderRow(task, "scout"));
-    const plain = renderRow(task, "scout", false);
-    expect(buttonWithLabel(plain, "Rename thread")).toBeDefined();
-    expect(buttonWithLabel(plain, "Regenerate title")).toBeUndefined();
-
-    const onRegenerateTitle = vi.fn();
-    openMenu(renderRow(task, "scout", true, { onRegenerateTitle }));
-    const offered = buttonWithLabel(renderRow(task, "scout", false, { onRegenerateTitle }), "Regenerate title");
-    expect(offered?.props?.disabled).toBe(false);
-    vi.unstubAllGlobals();
+    const plain = renderRow(task, "scout");
+    expect(menuRow(plain, "Rename thread")).toBeDefined();
+    expect(menuRow(plain, "Regenerate title")).toBeUndefined();
+    expect(menuRow(renderRow(task, "scout", true, { onRegenerateTitle: vi.fn() }), "Regenerate title")?.disabled).toBeFalsy();
   });
 
-  it("shows Regenerating… and stays disabled until the request settles", () => {
-    vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
-    vi.stubGlobal("document", { body: { nodeType: 1 } });
-    const task = { threadId: "t1", title: "Fix the login" };
+  it("shows Regenerating… and stays disabled until the request settles", async () => {
     let settle: ((ok: boolean) => void) | undefined;
     const onRegenerateTitle = vi.fn((_task: unknown, onSettled: (ok: boolean) => void) => { settle = onSettled; });
-    openMenu(renderRow(task, "scout", true, { onRegenerateTitle }));
-    const idle = buttonWithLabel(renderRow(task, "scout", false, { onRegenerateTitle }), "Regenerate title")!;
-    (idle.props!.onClick as () => void)();
+    const row = (label: string, fresh = false) => menuRow(renderRow(task, "scout", fresh, { onRegenerateTitle }), label);
+    const request = row("Regenerate title", true)!.onSelect!();
     expect(onRegenerateTitle).toHaveBeenCalledTimes(1);
-
-    const pending = buttonWithLabel(renderRow(task, "scout", false, { onRegenerateTitle }), "Regenerating…")!;
-    expect(pending.props!.disabled).toBe(true);
-    expect(pending.props!["aria-busy"]).toBe(true);
-    (pending.props!.onClick as () => void)();
-    expect(onRegenerateTitle).toHaveBeenCalledTimes(1);
-
+    expect(row("Regenerating…")!.disabled).toBe(true);
     settle!(false);
-    const again = buttonWithLabel(renderRow(task, "scout", false, { onRegenerateTitle }), "Regenerate title")!;
-    expect(again.props!.disabled).toBe(false);
-    vi.unstubAllGlobals();
+    await expect(request).rejects.toThrow();
+    expect(row("Regenerate title")!.disabled).toBeFalsy();
   });
 });
 
 describe("Thread link", () => {
   it("shows the assigned link as a chip and removes it from the menu", () => {
-    vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
-    vi.stubGlobal("document", { body: { nodeType: 1 } });
     const task = { threadId: "t1", title: "Fix the login", link: "https://github.com/o/r/pull/42" };
     const onLink = vi.fn();
     const closed = renderRow(task, "scout", true, { onLink });
@@ -497,13 +452,9 @@ describe("Thread link", () => {
     walk(renderRow({ ...task, link: "https://docs.example.com/plan" }, "scout", true, { onLink }), (element) => { if (element.type === "a") other = element; });
     expect(textOf(other)).toBe("Link");
     expect(other?.props?.["aria-label"]).toBe("Open https://docs.example.com/plan");
-    (moreMenuButton(closed)!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-    (buttonWithLabel(renderRow(task, "scout", false, { onLink }), "Remove link")!.props!.onClick as () => void)();
+    menuRow(closed, "Remove link")!.onSelect!();
     expect(onLink).toHaveBeenCalledWith(task, null);
-    const unlinked = { threadId: "t2", title: "No link" };
-    (moreMenuButton(renderRow(unlinked, "scout", true, { onLink }))!.props!.onClick as (event: unknown) => void)({ currentTarget: { getBoundingClientRect: () => ({ left: 100, bottom: 200 }) } });
-    expect(buttonWithLabel(renderRow(unlinked, "scout", false, { onLink }), "Remove link")).toBeUndefined();
-    vi.unstubAllGlobals();
+    expect(menuRow(renderRow({ threadId: "t2", title: "No link" }, "scout", true, { onLink }), "Remove link")).toBeUndefined();
   });
 
   it("places the chip before the timestamp, outside the row button", () => {

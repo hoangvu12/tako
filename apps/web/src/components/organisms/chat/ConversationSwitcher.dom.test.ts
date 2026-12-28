@@ -46,48 +46,54 @@ const many = [...one, ...["Lisbon trip", "Heater email", "Ramen spots", "Cover l
 const type = (input: HTMLInputElement, value: string) => typeInto(input, value);
 const show = (node: ReturnType<typeof createElement>) => flushSync(() => root.render(node));
 const pill = (of: Bot) => createElement(ChatHeadPill, { bot: of, avatar: { state: "idle", motion: "none", motionKey: 0, animated: false } as never, onToggle: vi.fn() });
-const click = (element: Element | null) => flushSync(() => (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const click = async (element: Element | null) => {
+  flushSync(() => (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await settle();
+};
+const openSwitcher = () => click(host.querySelector("[data-chathead-crumb]"));
+const switcher = () => document.querySelector("[data-conversation-switcher]");
 
 describe("a bot's conversations", () => {
-  it("lists the main one first, then the rest newest first, never a routine run or an archived one", () => {
+  it("lists the main one first, then the rest newest first, never a routine run or an archived one", async () => {
     expect(botConversations(bot("main", two)).map((entry) => entry.threadId)).toEqual(["main", "fresh", "older"]);
   });
 
-  it("leaves the header exactly as it was for a bot with one conversation", () => {
+  it("leaves the header exactly as it was for a bot with one conversation", async () => {
     show(pill(bot("main", one)));
-    expect(host.querySelector("[data-chathead-crumb]")).toBeNull();
-    expect(host.querySelector("[data-chathead-conversation]")).toBeNull();
-    expect(host.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelector("[data-chathead-crumb]")).toBeNull();
+    expect(document.querySelector("[data-chathead-conversation]")).toBeNull();
+    expect(document.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("names the main chat in the crumb once the bot has another conversation", () => {
+  it("names the main chat in the crumb once the bot has another conversation", async () => {
     show(pill(bot("main", two)));
-    expect(host.querySelector("[data-chathead-conversation]")!.textContent).toBe("Main chat");
+    expect(document.querySelector("[data-chathead-conversation]")!.textContent).toBe("Main chat");
   });
 
-  it("names a side conversation by its title, and an untitled one as a conversation", () => {
+  it("names a side conversation by its title, and an untitled one as a conversation", async () => {
     show(pill(bot("older", two)));
-    expect(host.querySelector("[data-chathead-conversation]")!.textContent).toBe("Quarter numbers");
+    expect(document.querySelector("[data-chathead-conversation]")!.textContent).toBe("Quarter numbers");
     show(pill(bot("fresh", two)));
-    expect(host.querySelector("[data-chathead-conversation]")!.textContent).toBe("New conversation");
+    expect(document.querySelector("[data-chathead-conversation]")!.textContent).toBe("New conversation");
   });
 
-  it("opens a switcher from the crumb with main first and New conversation last, and switches on a click", () => {
+  it("opens a switcher from the crumb with main first and New conversation last, and switches on a click", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    const menu = host.querySelector("[data-conversation-switcher]")!;
+    await openSwitcher();
+    const menu = switcher()!;
     expect([...menu.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["main", "fresh", "older"]);
     expect(menu.querySelector("[data-conversation=main] time")!.textContent).toBe("5 min ago");
     const items = [...menu.querySelectorAll("[role=menuitem]")];
     expect(items.at(-1)!.textContent).toBe("New conversation");
-    click(menu.querySelector("[data-conversation=older] [data-conversation-open]"));
+    await click(menu.querySelector("[data-conversation=older] [data-conversation-open]"));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "older" });
   });
 
-  it("leaves Home and End to the search field, and Up from it goes to the last row", () => {
+  it("leaves Home and End to the search field, and Up from it goes to the last row", async () => {
     show(pill(bot("main", many)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    const search = host.querySelector<HTMLInputElement>("[data-conversation-search]")!;
+    await openSwitcher();
+    const search = document.querySelector<HTMLInputElement>("[data-conversation-search]")!;
     const press = (key: string) => {
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       flushSync(() => search.dispatchEvent(event));
@@ -99,100 +105,103 @@ describe("a bot's conversations", () => {
       expect(document.activeElement).toBe(search);
     }
     press("ArrowUp");
-    expect(document.activeElement).toBe([...host.querySelectorAll("[data-conversation-switcher] [role^=menuitem]")].at(-1));
+    expect(document.activeElement).toBe([...document.querySelectorAll("[data-conversation-switcher] [role^=menuitem]")].at(-1));
   });
 
-  it("starts a new conversation from the bottom of the switcher", () => {
+  it("starts a new conversation from the bottom of the switcher", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    click(host.querySelector("[data-conversation-new]"));
+    await openSwitcher();
+    await click(document.querySelector("[data-conversation-new]"));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "newTask", botId: "pepper" });
   });
 
-  it("makes a conversation main from its row, and offers that only on rows that are not main", () => {
+  it("makes a conversation main from its row, and offers that only on rows that are not main", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    expect(host.querySelector("[data-conversation=main] [data-conversation-set-main]")).toBeNull();
-    click(host.querySelector("[data-conversation=older] [data-conversation-set-main]"));
+    await openSwitcher();
+    expect(document.querySelector("[data-conversation=main] [data-conversation-set-main]")).toBeNull();
+    await click(document.querySelector("[data-conversation=older] [data-conversation-set-main]"));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "pepper", patch: { mainThreadChoice: "older" } });
   });
 
-  it("doesn't offer to make a group's chat the main one", () => {
+  it("doesn't offer to make a group's chat the main one", async () => {
     show(pill(bot("main", [...two, task("club", "Book club", 2, { chatGroup: { app: "telegram", chatId: "-100200" } })])));
-    click(host.querySelector("[data-chathead-crumb]"));
-    expect(host.querySelector("[data-conversation=club] [data-conversation-open]")).not.toBeNull();
-    expect(host.querySelector("[data-conversation=club] [data-conversation-set-main]")).toBeNull();
-    expect(host.querySelector("[data-conversation=older] [data-conversation-set-main]")).not.toBeNull();
+    await openSwitcher();
+    expect(document.querySelector("[data-conversation=club] [data-conversation-open]")).not.toBeNull();
+    expect(document.querySelector("[data-conversation=club] [data-conversation-set-main]")).toBeNull();
+    expect(document.querySelector("[data-conversation=older] [data-conversation-set-main]")).not.toBeNull();
   });
 
-  it("offers no search for a few conversations, and a title search once there are many", () => {
+  it("offers no search for a few conversations, and a title search once there are many", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    expect(host.querySelector("[data-conversation-search]")).toBeNull();
+    await openSwitcher();
+    expect(document.querySelector("[data-conversation-search]")).toBeNull();
     show(pill(bot("main", many)));
-    const search = host.querySelector<HTMLInputElement>("[data-conversation-search]")!;
+    const search = document.querySelector<HTMLInputElement>("[data-conversation-search]")!;
     type(search, "heater");
-    expect([...host.querySelectorAll("[data-conversation-switcher] [data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["side1"]);
+    expect([...document.querySelectorAll("[data-conversation-switcher] [data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["side1"]);
     flushSync(() => search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "side1" });
     show(pill(bot("main", many)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    type(host.querySelector<HTMLInputElement>("[data-conversation-search]")!, "nothing like it");
-    expect(host.querySelector("[data-conversation-switcher]")!.textContent).toContain("Nothing matches");
+    await openSwitcher();
+    type(document.querySelector<HTMLInputElement>("[data-conversation-search]")!, "nothing like it");
+    expect(switcher()!.textContent).toContain("Nothing matches");
   });
 
-  it("closes on Escape", () => {
+  it("closes on Escape", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    const menu = host.querySelector("[data-conversation-switcher]")!;
-    flushSync(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector("[aria-expanded=true][data-chathead-crumb]")).toBeNull();
+    await openSwitcher();
+    flushSync(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    await settle();
+    expect(document.querySelector("[aria-expanded=true][data-chathead-crumb]")).toBeNull();
   });
 });
 
 describe("the bot panel's conversations", () => {
-  it("shows nothing for a bot with one conversation", () => {
+  it("shows nothing for a bot with one conversation", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", one) }));
-    expect(host.querySelector("[data-panel-card]")).toBeNull();
+    expect(document.querySelector("[data-panel-card]")).toBeNull();
   });
 
-  it("lists the same rows once there are two", () => {
+  it("lists the same rows once there are two", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", two) }));
-    expect([...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["main", "fresh", "older"]);
-    click(host.querySelector("[data-conversation=fresh] [data-conversation-open]"));
+    expect([...document.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["main", "fresh", "older"]);
+    await click(document.querySelector("[data-conversation=fresh] [data-conversation-open]"));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "fresh" });
   });
 
-  it("searches a long list by title", () => {
+  it("searches a long list by title", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", many) }));
-    type(host.querySelector<HTMLInputElement>("[data-conversations-query]")!, "ramen");
-    expect([...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["side2"]);
-    const field = host.querySelector<HTMLInputElement>("[data-conversations-query]")!;
+    type(document.querySelector<HTMLInputElement>("[data-conversations-query]")!, "ramen");
+    expect([...document.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"))).toEqual(["side2"]);
+    const field = document.querySelector<HTMLInputElement>("[data-conversations-query]")!;
     flushSync(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "pepper", threadId: "side2" });
   });
 });
 
 describe("deleting a conversation", () => {
-  const rowMenu = () => document.body.querySelector("[data-conversation-row-menu]");
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-  const hold = (row: Element | null) => flushSync(() => row!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+  const rowMenu = () => document.querySelector('[role=menu][aria-label^="Actions for"]');
+  const rowAction = (key: string) => rowMenu()!.querySelector(`[data-menu-key="${key}"]`);
+  const hold = async (row: Element | null) => {
+    flushSync(() => row!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 })));
+    await settle();
+  };
 
-  it("shows no ⋯ on any row; the row's menu opens on a right click or a hold", () => {
+  it("shows no ⋯ on any row; the row's menu opens on a right click or a hold", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    hold(host.querySelector("[data-conversation-switcher] [data-conversation=older] [data-conversation-open]"));
+    await openSwitcher();
+    await hold(document.querySelector("[data-conversation-switcher] [data-conversation=older] [data-conversation-open]"));
     expect(rowMenu()).not.toBeNull();
   });
 
   it("opens a menu on a right click whose Delete asks first, then deletes and closes the switcher", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    hold(host.querySelector("[data-conversation=older] [data-conversation-open]"));
-    const remove = rowMenu()!.querySelector<HTMLButtonElement>("[data-conversation-delete]")!;
+    await openSwitcher();
+    await hold(document.querySelector("[data-conversation=older] [data-conversation-open]"));
+    const remove = rowAction("delete")!;
     expect(remove.textContent).toBe("Delete conversation");
-    click(remove);
-    expect(host.querySelector("[aria-expanded=true][data-chathead-crumb]")).toBeNull();
+    await click(remove);
+    expect(document.querySelector("[aria-expanded=true][data-chathead-crumb]")).toBeNull();
     expect(fixture.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete conversation?", confirmLabel: "Delete conversation", tone: "danger" }));
     await settle();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "deleteTask", botId: "pepper", threadId: "older" });
@@ -201,63 +210,64 @@ describe("deleting a conversation", () => {
   it("deletes nothing when the person cancels, and offers the main chat too", async () => {
     fixture.confirm.mockResolvedValue(false);
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    hold(host.querySelector("[data-conversation=main] [data-conversation-open]"));
-    click(rowMenu()!.querySelector("[data-conversation-delete]"));
+    await openSwitcher();
+    await hold(document.querySelector("[data-conversation=main] [data-conversation-open]"));
+    await click(rowAction("delete"));
     expect(String(fixture.confirm.mock.calls[0]![0].body)).toContain("Main chat");
     await settle();
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "deleteTask" }));
   });
 
-  it("opens the same menu on a hold or a right click of the row, and keeps Delete off a conversation still working", () => {
+  it("opens the same menu on a hold or a right click of the row, and keeps Delete off a conversation still working", async () => {
     show(pill(bot("main", [...two.filter((entry) => entry.threadId !== "older"), task("older", "Quarter numbers", 90, { side: true, busy: true })])));
-    click(host.querySelector("[data-chathead-crumb]"));
-    flushSync(() => host.querySelector("[data-conversation=older] [data-conversation-open]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
-    expect(rowMenu()!.querySelector<HTMLButtonElement>("[data-conversation-delete]")!.disabled).toBe(true);
+    await openSwitcher();
+    await hold(document.querySelector("[data-conversation=older] [data-conversation-open]"));
+    expect(rowAction("delete")!.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("deletes from the bot panel's rows the same way", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", two) }));
-    hold(host.querySelector("[data-conversation=fresh] [data-conversation-open]"));
-    click(rowMenu()!.querySelector("[data-conversation-delete]"));
+    await hold(document.querySelector("[data-conversation=fresh] [data-conversation-open]"));
+    await click(rowAction("delete"));
     await settle();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "deleteTask", botId: "pepper", threadId: "fresh" });
   });
 
-  it("never lists a routine run's conversation, even while it is open, in the panel or the header switcher", () => {
-    const listed = () => [...host.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"));
+  it("never lists a routine run's conversation, even while it is open, in the panel or the header switcher", async () => {
+    const listed = () => [...document.querySelectorAll("[data-conversation]")].map((row) => row.getAttribute("data-conversation"));
     show(createElement(ConversationsCard, { bot: bot("run", two) }));
     expect(listed()).not.toContain("run");
     expect(listed()).not.toContain("apart");
     show(pill(bot("run", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
+    await openSwitcher();
     expect(listed()).not.toContain("run");
   });
 
-  it("renames a side conversation from the header switcher too, keeping the switcher open on the new name", () => {
+  it("renames a side conversation from the header switcher too, keeping the switcher open on the new name", async () => {
     show(pill(bot("main", two)));
-    click(host.querySelector("[data-chathead-crumb]"));
-    hold(host.querySelector("[data-conversation-switcher] [data-conversation=older] [data-conversation-open]"));
-    click([...document.querySelectorAll("[data-conversation-row-menu] [data-conversation-rename-item]")].at(-1)!);
-    const field = host.querySelector<HTMLInputElement>("[data-conversation-switcher] [data-conversation=older] [data-conversation-rename]")!;
+    await openSwitcher();
+    await hold(document.querySelector("[data-conversation-switcher] [data-conversation=older] [data-conversation-open]"));
+    await click(rowAction("rename"));
+    const field = document.querySelector<HTMLInputElement>("[data-conversation-switcher] [data-conversation=older] [data-conversation-rename]")!;
     type(field, "Q3 numbers");
     flushSync(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "renameTask", botId: "pepper", threadId: "older", title: "Q3 numbers" });
-    expect(host.querySelector("[data-conversation-switcher]")).not.toBeNull();
-    hold(host.querySelector("[data-conversation-switcher] [data-conversation=main] [data-conversation-open]"));
-    expect([...document.querySelectorAll("[data-conversation-row-menu]")].at(-1)!.querySelector("[data-conversation-rename-item]")).toBeNull();
+    expect(switcher()).not.toBeNull();
+    await hold(document.querySelector("[data-conversation-switcher] [data-conversation=main] [data-conversation-open]"));
+    expect(rowMenu()).not.toBeNull();
+    expect(rowAction("rename")).toBeNull();
   });
 
-  it("keeps a rename unsent when the person presses Escape or leaves the name as it was", () => {
+  it("keeps a rename unsent when the person presses Escape or leaves the name as it was", async () => {
     show(createElement(ConversationsCard, { bot: bot("main", two) }));
-    hold(host.querySelector("[data-conversation=older] [data-conversation-open]"));
-    click(rowMenu()!.querySelector("[data-conversation-rename-item]"));
-    const field = host.querySelector<HTMLInputElement>("[data-conversation-rename]")!;
+    await hold(document.querySelector("[data-conversation=older] [data-conversation-open]"));
+    await click(rowAction("rename"));
+    const field = document.querySelector<HTMLInputElement>("[data-conversation-rename]")!;
     type(field, "Something else");
     flushSync(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    hold(host.querySelector("[data-conversation=older] [data-conversation-open]"));
-    click(rowMenu()!.querySelector("[data-conversation-rename-item]"));
-    flushSync(() => host.querySelector<HTMLInputElement>("[data-conversation-rename]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await hold(document.querySelector("[data-conversation=older] [data-conversation-open]"));
+    await click(rowAction("rename"));
+    flushSync(() => document.querySelector<HTMLInputElement>("[data-conversation-rename]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "renameTask" }));
   });
 });

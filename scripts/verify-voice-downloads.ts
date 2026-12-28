@@ -128,7 +128,7 @@ try {
       })(),
       presets: [...document.querySelectorAll("[data-voice-preset]")].map((row) => row.textContent),
       heads: [...document.querySelectorAll("[data-settings-group-head]")].map((head) => head.textContent),
-      list: [...document.querySelectorAll("[data-voice-part-list-open]:not([inert]) [data-voice-part-list-row]")].map((row) => row.textContent),
+      list: [...document.querySelectorAll("[data-voice-part-list-open]:not([data-closed]) [data-voice-part-list-row]")].map((row) => row.textContent),
       files: [...document.querySelectorAll("[data-voice-file]")].map((file) => file.textContent),
       total: document.querySelector("[data-voice-files-total]")?.textContent ?? null,
       filesCardStartsAt: (() => { const card = document.querySelector('[data-settings-block="voice-files"] [data-settings-rows]'); return card ? Math.round((card.getBoundingClientRect().top + scrollY) * 2) / 2 : null; })(),

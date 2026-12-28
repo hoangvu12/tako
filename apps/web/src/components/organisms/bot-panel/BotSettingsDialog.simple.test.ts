@@ -24,7 +24,6 @@ const fixture = vi.hoisted(() => {
     derived: {} as Record<string, unknown>,
   };
 });
-// the server renderer has no DOM for motion's projection: render the panel's views as plain swaps
 vi.mock("motion/react", async (importOriginal) => ({ ...await importOriginal<typeof import("motion/react")>(), useReducedMotion: () => true }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -47,7 +46,6 @@ vi.mock("@/lib/app-links", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/app-links")>()),
   openExternalLink: (url: string) => fixture.openExternal(url),
 }));
-// The server renderer cannot portal; the dialog's props are what these tests read.
 vi.mock("@/components/molecules/ConfirmDialog", () => ({ ConfirmDialog: () => null, askConfirm: async () => true }));
 vi.mock("./useBotSettingsDerived", () => ({ useBotSettingsDerived: () => fixture.derived }));
 vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => {
@@ -273,7 +271,7 @@ describe("the bot panel in Simple mode", () => {
     expect(settingsPage(makeBot()).html).toMatch(/data-panel-page="skills".*data-panel-select="threads-use"[^>]*>.*?>AI apps(?:'|&#x27;) skills</);
     const chosen = settingsPage(makeBot({ threadsUse: "bot" }));
     expect(chosen.html).toMatch(/data-panel-select="threads-use"[^>]*>.*?>This bot(?:'|&#x27;)s skills</);
-    (find(chosen, "data-panel-select", "threads-use").props.onChange as (value: string) => void)("engine");
+    (find(chosen, "data-panel-select", "threads-use").props.onValueChange as (value: string) => void)("engine");
     expect(patch).toHaveBeenLastCalledWith({ threadsUse: "engine" });
   });
 
@@ -516,7 +514,6 @@ describe("the Bot settings page", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const pages = [...rendered.html.matchAll(/data-panel-page="(\w+)"/g)].map((match) => match[1]);
     expect(pages).toEqual(["identity", "instructions", "memory", "skills", "tools", "permissions", "folder", "backups"]);
-    expect(rendered.html).not.toContain('data-panel-advanced="settings"');
     for (const page of pages) {
       click(find(rendered, "data-panel-page", page));
       expect(onOpen).toHaveBeenLastCalledWith(page);
@@ -705,7 +702,9 @@ describe("the drill-in pages", () => {
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
     const rendered = body("routines");
     expect(ofType(rendered, BotRoutines)!.props).toMatchObject({ label: false });
-    expect(rendered.html).toMatch(/aria-label="Pause Morning brief, every weekday at 9 AM"[^>]*role="switch" aria-checked="true"/);
+    const pause = rendered.html.match(/<button[^>]*aria-label="Pause Morning brief, every weekday at 9 AM"[^>]*>/)![0];
+    expect(pause).toContain('role="switch"');
+    expect(pause).toContain('aria-checked="true"');
   });
 
   it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {

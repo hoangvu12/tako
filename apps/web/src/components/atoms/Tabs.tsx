@@ -1,0 +1,75 @@
+import { createContext, use, useRef, type CSSProperties, type ReactNode } from "react";
+import { Tabs as TabsPart, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { cn } from "@/lib/cn";
+import { useSystemSegments } from "@/lib/system-segments";
+import { FRONT_EDGE_LEADS, slidingFill } from "./sliding-fill";
+
+interface Chosen {
+  value: string;
+  choose: (value: string) => void;
+}
+
+const ChosenTab = createContext<Chosen | null>(null);
+
+export function Tabs<V extends string>({ value, onValueChange, children, className }: {
+  value: V;
+  onValueChange: (value: V) => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  const choose = (next: string | null) => {
+    if (next !== null && next !== value) onValueChange(next as V);
+  };
+  return (
+    <TabsPart value={value} onValueChange={choose} className={className}>
+      <ChosenTab value={{ value, choose }}>{children}</ChosenTab>
+    </TabsPart>
+  );
+}
+
+export function TabList({ tabs, label, className }: {
+  tabs: readonly { value: string; label: ReactNode; disabled?: boolean }[];
+  label: string;
+  className?: string;
+}) {
+  const room = useRef<HTMLDivElement>(null);
+  const chosen = use(ChosenTab);
+  if (!chosen) throw new Error("TabList belongs inside Tabs");
+  const at = Math.max(0, tabs.findIndex((tab) => tab.value === chosen.value));
+  const phoneCanDraw = tabs.every((tab) => typeof tab.label === "string" && !tab.disabled);
+  const drawnByPhone = useSystemSegments(room, { options: tabs, value: chosen.value, plain: phoneCanDraw, selected: at, label }, chosen.choose);
+
+  if (drawnByPhone) {
+    return <div ref={room} aria-hidden="true" data-segmented-room="" className={cn("h-9 max-w-full", className)} style={{ width: tabs.length * 120 }} />;
+  }
+  return (
+    <TabsList
+      ref={room}
+      aria-label={label}
+      data-segmented=""
+      style={{ "--seg-count": tabs.length, "--seg-index": at } as CSSProperties}
+      className={cn("relative isolate flex min-w-0 gap-0.5", className)}
+    >
+      <TabsIndicator
+        data-tab-fill=""
+        data-segmented-pill=""
+        style={slidingFill("active-tab")}
+        className={cn("-z-10 rounded-full bg-fill forced-colors:border", FRONT_EDGE_LEADS)}
+      />
+      {tabs.map((tab) => (
+        <TabsTab
+          key={tab.value}
+          value={tab.value}
+          disabled={tab.disabled}
+          className="tako-press relative h-[26px] min-w-0 rounded-full px-2 text-label text-ink-secondary not-forced-colors:outline-none ready:hover:text-ink keyboard:text-ink aria-selected:text-ink off:text-ink-off touch:h-9 touch:px-3 touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-1 touch:before:content-['']"
+        >
+          <span className="block truncate">{tab.label}</span>
+        </TabsTab>
+      ))}
+    </TabsList>
+  );
+}
+
+export function TabPanel({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
+  return <TabsPanel value={value} className={cn("not-forced-colors:outline-none", className)}>{children}</TabsPanel>;
+}

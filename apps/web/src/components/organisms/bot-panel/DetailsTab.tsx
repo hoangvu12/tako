@@ -3,7 +3,7 @@ import { useContext, useState } from "react";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "@/components/organisms/routines/BotRoutines";
 import { CheckInRow } from "@/components/organisms/check-in/CheckInRow";
@@ -19,8 +19,8 @@ import { UsageMeterRow } from "@/components/organisms/usage/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
-import { anotherVoiceSpeaks, BotSpeed, BotVoicePicker, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "@/components/organisms/voice/choose/BotVoice";
-import { useVoiceSample } from "@/components/organisms/voice/choose/voice-sample";
+import { anotherVoiceSpeaks, BotSpeed, BotVoicePicker, languageOptions, ReadVoicesAgain, useBotVoice, voiceHint } from "../voice/choose/BotVoice";
+import { useVoiceSample } from "../voice/choose/voice-sample";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../../../packages/shared/messengers";
 import { openBotSettings } from "@/lib/open-settings";
 import { wakeSystemControls } from "@/lib/system-control";
@@ -35,10 +35,6 @@ import { stateLine } from "./chat-app-state";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** Grok's Voice chat card: Voice, Speed and Language as ghost select pills. Voice is the bot's speaking voice; speed and
- * language are kept per bot on this device. */
-/** The bot's model as it was on Bot settings: the Model row with the provider's mark, then its plan's usage when the
- * engine reports one. No heading over it: its first row already says Model. */
 export function ModelCard({ bot }: { bot: Bot }) {
   useThreadBackup(bot, bot.threadId);
   const engine = answeringModel(bot, bot.threadId, bot.modelSelection).instanceId;
@@ -56,7 +52,6 @@ export function ModelCard({ bot }: { bot: Bot }) {
   );
 }
 
-/** The conversation's backup beside its model: its bot's, No backup, or one of its own. */
 function ConversationBackupRow({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
@@ -106,13 +101,12 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
         </div>
       )}
       <PillRow row="language" label={t("botPanel.voice.language")} hint={t("voice.bot.languageHint")} className={cn(!rowHidesTheHint && BUTTONS_BESIDE_THE_NAME_AT_PHONE_WIDTH)}>
-        <SelectPill
+        <Dropdown
           data-panel-select="language"
-          aria-label={t("botPanel.voice.language")}
+          label={t("botPanel.voice.language")}
           value={bot.voiceLanguage ?? "auto"}
-          className="mr-0 h-7 gap-1.5 rounded-full border-0 bg-ink/8 pl-3 pr-2.5 hover:bg-ink/12 aria-expanded:bg-ink/16"
           options={languageOptions()}
-          onChange={(language: string) => patch({ voiceLanguage: language })}
+          onValueChange={(language) => patch({ voiceLanguage: language })}
         />
       </PillRow>
     </Card>
@@ -158,8 +152,6 @@ export function ChannelsCard({ bot }: { bot: Bot }) {
   );
 }
 
-/** Grok's Details tab (routines or the line saying what one is, then Voice chat), with the few native rows Grok has no
- * home for: the bot's conversations, Work until done, its model and how much it asks first. */
 export function DetailsTab({ bot }: {
   bot: Bot;
   derived: Derived;

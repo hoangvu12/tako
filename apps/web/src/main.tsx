@@ -33,7 +33,6 @@ import "./styles/desktop-motion.css";
 watchKeysForElsewhere();
 watchStaleChunks();
 
-// Before first paint.
 applySkinChoice(readSkinChoice());
 applyFont(readFont());
 applyChatWidth(readChatWidth());
@@ -42,10 +41,10 @@ applyDesktopMotion(document.documentElement);
 watchFocusNav();
 watchComposerFocus();
 
-// The app is its own chunk, so these pages don't parse it. Everywhere else its fetch starts now, alongside the session
-// read, instead of after it. A failed fetch renders as a throw, so PageBoundary offers a reload.
 if (!PAGES_WITHOUT_THE_APP.has(location.pathname)) startBootReads();
-const loadApp = () => import("./App").catch((error: unknown) => ({ default: (): never => { throw error; } }));
+const loadApp = () => Promise.all([import("./App"), import("./components/molecules/Toasts")])
+  .then(([{ default: App }, { Toasts }]) => ({ default: () => <><App /><Toasts /></> }))
+  .catch((error: unknown) => ({ default: (): never => { throw error; } }));
 const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
 
 async function chooseRoot(): Promise<React.ReactNode> {
@@ -73,7 +72,6 @@ async function chooseRoot(): Promise<React.ReactNode> {
   return <App />;
 }
 
-/** The mascot apps/web/src/switch-hold.ts painted goes in the commit that brings the page, before it paints. */
 function SwitchHoldGone() {
   useLayoutEffect(() => { document.getElementById(HOLD_ID)?.remove(); }, []);
   return null;

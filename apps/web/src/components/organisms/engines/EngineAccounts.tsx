@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { KeyRound, Loader2, MoreHorizontal, Plus } from "@/icons";
 import { useStore, type InstanceInfo } from "@/state/store";
@@ -12,8 +12,7 @@ import { DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
 import { ChatGptPlanStatus } from "./ChatGptPlanStatus";
 import { EngineCard } from "./EngineLibrary";
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
-import { MENU_SHEET } from "@/components/molecules/menu-recipe";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
+import { Menu, menuGroups, MenuTrigger } from "@/components/molecules/Menu";
 import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from "@/components/molecules/ListRows";
 import { textFieldCls } from "@/components/molecules/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
@@ -57,28 +56,11 @@ export function accountInUse(
 function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
   const api = useDeviceApi();
   const { state, dispatch } = useStore();
-  const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"signOut" | "remove" | null>(null);
-  const menu = useMenuMotion(open);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const { signOut: canSignOut, remove: canRemove } = accountActions(group, instance);
   const inUse = accountInUse(instance, state.bots, state.config?.defaultModelSelection);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); } };
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [open]);
 
   const run = async (action: "signOut" | "remove") => {
     setConfirm(null);
@@ -90,31 +72,28 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
       dispatch({ type: "instances", instances });
     } catch (cause) {
       setError(friendlyError(cause));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
-  const item = "ui-menu-row w-full text-left disabled:cursor-not-allowed disabled:opacity-50";
+  const label = t("accounts.menu", { name: instance.displayName });
+  const rows = menuGroups([[
+    { key: "rename", heading: canRemove && inUse ? inUse : undefined, label: t("accounts.rename"), onSelect: onRename },
+    canSignOut ? { key: "sign-out", label: t("accounts.signOut"), onSelect: () => setConfirm("signOut") } : null,
+  ]]);
   return (
-    <div ref={menuRef} className="relative flex items-center gap-1">
+    <div className="relative flex items-center gap-1">
       {canRemove && <button type="button" disabled={busy || inUse !== null} onClick={() => setConfirm("remove")}
         title={inUse ?? undefined}
         className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50">
         {t("accounts.remove")}
       </button>}
-      <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} aria-haspopup="menu" aria-expanded={open}
-        aria-label={t("accounts.menu", { name: instance.displayName })}
-        className="-me-2 flex size-8 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <MoreHorizontal size={16} />}
-      </button>
-      {menu.shown && (
-        <div role="menu" {...menu.exitProps} className={cn("absolute right-0 top-full z-40 mt-1 w-[220px] origin-top-right overflow-hidden text-[13px]", MENU_SHEET, menu.className)}>
-          <button type="button" role="menuitem" className={cn(item, "text-ink")} onClick={() => { setOpen(false); onRename(); }}>{t("accounts.rename")}</button>
-          {canSignOut && <button type="button" role="menuitem" className={cn(item, "text-ink")} onClick={() => { setOpen(false); setConfirm("signOut"); }}>{t("accounts.signOut")}</button>}
-          {canRemove && inUse && <p className="px-3 pb-1 pt-0.5 text-[11px] leading-snug text-ink-secondary">{inUse}</p>}
-        </div>
-      )}
+      <Menu label={label} rows={rows}>
+        <MenuTrigger disabled={busy} aria-label={label}
+          className="-me-2 flex size-8 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <MoreHorizontal size={16} />}
+        </MenuTrigger>
+      </Menu>
       {error && <p role="alert" className="absolute right-0 top-full z-30 mt-1 w-[260px] rounded-lg bg-card p-2 text-[12px] text-danger shadow-lg">{error}</p>}
       <ConfirmDialog
         open={confirm === "signOut"}
@@ -156,9 +135,8 @@ function RenameForm({ instance, onDone }: { instance: InstanceInfo; onDone: () =
       onDone();
     } catch (cause) {
       setError(friendlyError(cause));
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
   return (
     <FormDialog data-panel-modal="rename-account" title={t("accounts.rename")} busy={saving} canSave={Boolean(name.trim())}
@@ -251,9 +229,8 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
       onAdded(created.instanceId, added?.displayName ?? displayName);
     } catch (cause) {
       setError(friendlyError(cause));
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
 
   return (

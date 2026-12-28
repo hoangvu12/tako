@@ -5,7 +5,7 @@ import { useDeviceApi } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
-import { Switch } from "@/components/molecules/SettingsPrimitives";
+import { Switch } from "@/components/atoms/Switch";
 import { fieldLabelCls } from "@/components/molecules/GrokDialog";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { KEY_FIELD, KEY_TEXT } from "./KeyRow";
@@ -109,18 +109,14 @@ export function OpenCodeProviderKeys() {
 export function AnthropicEveryClaudeBot() {
   const api = useDeviceApi();
   const { state, dispatch } = useStore();
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!state.config?.anthropic?.configured) return null;
   const on = state.config.anthropic.everyClaudeBot === true;
   const toggle = () => {
-    if (saving) return;
-    setSaving(true);
     setError(null);
-    api("/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: !on } }) })
+    return api("/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: !on } }) })
       .then((status: ConfigStatus) => dispatch({ type: "configStatus", config: status }))
-      .catch((e: unknown) => setError(friendlyError(e)))
-      .finally(() => setSaving(false));
+      .catch((e: unknown) => setError(friendlyError(e)));
   };
   return (
     <div data-anthropic-every-claude-bot className="flex flex-col gap-1.5">
@@ -129,7 +125,7 @@ export function AnthropicEveryClaudeBot() {
           <div className="text-[13px] leading-[18px] text-ink">{t("keys.anthropic.everyBot")}</div>
           <div className="text-[12px] leading-4 text-ink-secondary">{on ? t("keys.anthropic.everyBotOn") : t("keys.anthropic.everyBotOff")}</div>
         </div>
-        <Switch checked={on} disabled={saving} onClick={toggle} aria-label={t("keys.anthropic.everyBot")} />
+        <Switch checked={on} onCheckedChange={toggle} aria-label={t("keys.anthropic.everyBot")} />
       </div>
       {on && (
         <p className="flex gap-1.5 px-2.5 text-[12px] leading-4 text-warning">

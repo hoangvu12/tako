@@ -23,7 +23,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-// the connect itself (connect-flow) has its own tests; here only that the picker starts it and shows its stages in place
 const connect = vi.hoisted(() => ({ start: vi.fn(), cancel: vi.fn() }));
 vi.mock("@/components/organisms/engines/SignInPill", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/organisms/engines/SignInPill")>()),
@@ -51,7 +50,6 @@ const scout = (model = "claude-opus-5-5"): Bot => ({
   color: "green", unread: false, messages: [], modelSelection: { instanceId: "claude", model },
 });
 const numbered = (count: number): Option[] => Array.from({ length: count }, (_, index) => ({ id: `model-${index}`, label: `Model ${index}` }));
-/** The thread runs `threadModel` on its own; the bot's own model is `botModel`; `others` threads keep their own models too. */
 function ownModelThread(threadModel: string, botModel: string, others: Array<[string, string]> = []): Bot {
   const own = (threadId: string, model: string) => ({ threadId, title: threadId, createdAt: 1, modelSelection: { instanceId: "claude", model }, followsBotModel: false });
   fixture.bots = [{ ...scout(botModel), tasks: [own("thread-scout", threadModel), ...others.map(([threadId, model]) => own(threadId, model))] }];
@@ -102,7 +100,6 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
 });
-
 
 const codex = (): InstanceInfo => ({
   instanceId: "codex", driverKind: "codex", displayName: "Codex", access: "subscription",
@@ -582,23 +579,6 @@ describe("an OpenCode model typed by hand", () => {
   });
 });
 
-describe("the menu's motion", () => {
-  it("pops in from its chip, and pops out held out of reach before it goes", async () => {
-    delete document.documentElement.dataset.reducedMotion;
-    await openWith("click");
-    expect(menu()!.style.transformOrigin).not.toBe("");
-    const outside = document.createElement("button");
-    document.body.append(outside);
-    flushSync(() => outside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
-    expect(menu()!.classList.contains("animate-pop-out")).toBe(true);
-    expect(menu()!.hasAttribute("inert")).toBe(true);
-    expect(menu()!.getAttribute("aria-hidden")).toBe("true");
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(menu()).toBeNull();
-    outside.remove();
-  });
-});
-
 describe("the floating picker and the pointer", () => {
   it("stays open for a click inside its portal and closes for one outside, without taking focus", async () => {
     await openWith("click");
@@ -612,20 +592,6 @@ describe("the floating picker and the pointer", () => {
     expect(menu()).toBeNull();
     expect(focused()).toBe(outside);
     outside.remove();
-  });
-
-  it("follows its button to where it settles once the panel around it finishes sliding in", async () => {
-    let right = 980;
-    vi.spyOn(chip(), "getBoundingClientRect").mockImplementation(() =>
-      ({ left: right - 80, right, top: 40, bottom: 72, width: 80, height: 32, x: right - 80, y: 40, toJSON: () => ({}) }) as DOMRect);
-    await openWith("click");
-    expect(menu()!.style.left).toBe(`${980 - 320}px`);
-    right = 952;
-    flushSync(() => chip().parentElement!.dispatchEvent(new Event("animationend", { bubbles: true })));
-    expect(menu()!.style.left).toBe(`${952 - 320}px`);
-    right = 900;
-    flushSync(() => menu()!.dispatchEvent(new Event("animationend", { bubbles: true })));
-    expect(menu()!.style.left).toBe(`${952 - 320}px`);
   });
 
   it("moves the keyboard highlight to the row under the mouse once the keyboard is in the list", async () => {

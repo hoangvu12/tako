@@ -7,10 +7,10 @@ import { t } from "@/lib/i18n";
 import { collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 import { Card as RowsCard, CardLabel, FormDialog, FormField, ItemRow, NavRow, NoteRow, rowCls } from "@/components/molecules/ListRows";
 import { NotRefreshed } from "@/components/molecules/NotRefreshed";
-import { textFieldCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
+import { TextField } from "@/components/atoms/TextField";
 import { LoadFailedRow } from "@/components/molecules/LoadFailedRow";
 import { WorkspaceBackupRestartNotice } from "./WorkspaceBackupRecovery";
-import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
 import { savedHere } from "@/lib/saved";
@@ -51,6 +51,7 @@ export function WorkspaceBackupSettings() {
   const lock = useRef(false);
   const alive = useRef(true);
   const importRun = useRef(0);
+  const filePicker = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportPassword, setExportPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -73,9 +74,9 @@ export function WorkspaceBackupSettings() {
     lock.current = true;
     setBusy(operation);
     setError(null);
-    try { await work(); }
-    catch (cause) { if (alive.current && wanted()) setError(friendlyError(cause)); }
-    finally { lock.current = false; if (alive.current) setBusy(null); }
+    await work()
+      .catch((cause: unknown) => { if (alive.current && wanted()) setError(friendlyError(cause)); })
+      .finally(() => { lock.current = false; if (alive.current) setBusy(null); });
   };
 
   const exportBackup = () => perform("export", async () => {
@@ -111,8 +112,6 @@ export function WorkspaceBackupSettings() {
 
   const restoreBackup = () => perform("restore", async () => {
     if (!preview || confirmation !== "REPLACE") return;
-    // The stage ID is the restore ID: persist it before the request so a lost response still lets this browser recover
-    // its drafts at boot.
     if (!elsewhere) savedHere().setItem(WORKSPACE_RESTORE_MARKER, preview.id);
     try {
       await restore(preview.id);
@@ -127,22 +126,18 @@ export function WorkspaceBackupSettings() {
 
   const disabled = busy !== null || !isFree;
   const exportReady = validPassword(exportPassword) && exportPassword === confirmPassword;
-  // closing the import dialog drops the chosen file, its upload and any validated stage
   const closeImport = () => { importRun.current += 1; setFile(null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); };
   return <>
     {status.value?.pendingRestore ? <RowsCard data-settings-block="workspace-backup"><div className="px-2 py-1.5 text-[13px] leading-[18px]"><WorkspaceBackupRestartNotice /></div></RowsCard> : <>
       <RowsCard data-settings-block="workspace-backup">
         <ItemRow title={t("settings.w6c.backup.exportTitle")} hint={t("settings.w6c.backup.exportHint")}>
-          <button type="button" className="ui-button" disabled={disabled} onClick={() => { setError(null); setExportOpen(true); }}>{t("backup.export")}</button>
+          <Button size="row" disabled={disabled} onClick={() => { setError(null); setExportOpen(true); }}>{t("backup.export")}</Button>
         </ItemRow>
         {download && <NavRow external title={t("backup.downloadAgain", { filename: download.filename })} onClick={() => save(download)} />}
         <ItemRow title={t("backup.import")} hint={t("settings.s2.backup.importHint")}>
-          {/* the native picker, drawn as the row's pill */}
-          <label className={cn("ui-button cursor-pointer", disabled && "pointer-events-none opacity-45")}>
-            {t("settings.s2.backup.chooseFile")}
-            <input type="file" accept=".takobackup" disabled={disabled} className="sr-only"
-              onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} />
-          </label>
+          <Button size="row" disabled={disabled} onClick={() => filePicker.current?.click()}>{t("settings.s2.backup.chooseFile")}</Button>
+          <input ref={filePicker} type="file" accept=".takobackup" hidden disabled={disabled}
+            onChange={(event) => { setFile(event.target.files?.[0] ?? null); setUploadedId(null); setPreview(null); setConfirmation(""); setImportPassword(""); setError(null); }} />
         </ItemRow>
         {status.value?.busy && busy === null && <NoteRow>{t("backup.serverBusy")}</NoteRow>}
         {status.failed && (status.value ? <div className={rowCls}><NotRefreshed of={status} /></div>
@@ -153,17 +148,17 @@ export function WorkspaceBackupSettings() {
         saveLabel={t("settings.w6c.backup.exportTitle")} busyLabel={t("backup.exporting")} canSave={isFree && exportReady} busy={busy !== null} error={error ?? undefined}
         onSave={exportBackup} onClose={() => { setExportOpen(false); setExportPassword(""); setConfirmPassword(""); }}>
         <FormField label={t("backup.exportPassword")}>
-          <input type="password" autoFocus autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} placeholder={t("settings.w6c.backup.passwordPlaceholder")} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className={textFieldCls} />
+          <TextField type="password" autoFocus autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} placeholder={t("settings.w6c.backup.passwordPlaceholder")} value={exportPassword} onValueChange={setExportPassword} />
         </FormField>
         <FormField label={t("backup.confirmPassword")}>
-          <input type="password" autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={textFieldCls} />
+          <TextField type="password" autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} value={confirmPassword} onValueChange={setConfirmPassword} />
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{file && !preview && <FormDialog key="backup-import" data-panel-modal="backup-import" title={t("backup.import")} description={file.name}
         saveLabel={t("backup.validate")} busyLabel={t("backup.validating")} canSave={isFree && Boolean(importPassword)} busy={busy !== null} error={error ?? undefined}
         onSave={previewBackup} onClose={closeImport}>
         <FormField label={t("backup.importPassword")}>
-          <input type="password" autoFocus autoComplete="off" maxLength={1024} required disabled={disabled} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className={textFieldCls} />
+          <TextField type="password" autoFocus autoComplete="off" maxLength={1024} required disabled={disabled} value={importPassword} onValueChange={setImportPassword} />
         </FormField>
       </FormDialog>}</AnimatePresence>
       <AnimatePresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")} width={460}
@@ -172,7 +167,7 @@ export function WorkspaceBackupSettings() {
         <WorkspaceBackupSummaryView summary={preview.summary} />
         <NoteRow tone="danger">{t("backup.trustWarning")}</NoteRow>
         <FormField label={t("backup.confirmReplace")}>
-          <input value={confirmation} autoComplete="off" spellCheck={false} disabled={disabled} onChange={(event) => setConfirmation(event.target.value)} className={textFieldCls} />
+          <TextField value={confirmation} autoComplete="off" spellCheck={false} disabled={disabled} onValueChange={setConfirmation} />
         </FormField>
       </FormDialog>}</AnimatePresence>
     </>}

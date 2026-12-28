@@ -16,10 +16,8 @@ import { buttonCls, Card, ColRow, RowIcon, RowText, TrashButton } from "@/compon
 
 export type Backup = NonNullable<Bot["fallback"]>[number];
 
-/** As many as the server keeps for one bot. */
 export const MAX_BACKUPS = 5;
 
-/** One model of one account: a bot's backups may share an account, never a model. */
 export const modelKey = (instanceId: string, model: string) => `${instanceId}\u0000${model}`;
 
 export function backupLevelName(backup: Backup, instance: InstanceInfo | undefined): string | undefined {
@@ -72,8 +70,6 @@ export function BackupChooser({ bot, current, exclude, ownRows, onPick, ...butto
 
 const MOVE_BUTTON = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/[0.56] hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-0";
 
-/** A bot's backups in the order they are tried. Set to Automatic it shows the order the server uses; moving, changing or
- * removing one saves that list as the bot's own. */
 export function BackupAis({ bot, onChange }: { bot: Bot; onChange: (fallback: Backup[]) => void }) {
   const { state } = useStore();
   const automatic = bot.fallback === undefined;

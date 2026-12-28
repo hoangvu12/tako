@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { phoneBridge } from "@/lib/phone-bridge";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 
 const highlightCache = new Map<string, string>();
 export const HIGHLIGHT_CACHE_MAX = 200;
@@ -141,7 +141,7 @@ export function CodePlate({ copied, onCopy, copyLabel, items, small = false, exp
   copied: "idle" | "copied" | "failed";
   onCopy: () => void;
   copyLabel: string;
-  items: SidebarMenuItem[];
+  items: MenuRow[];
   expand?: { label: string; onClick: () => void };
   small?: boolean;
 }) {
@@ -160,8 +160,11 @@ export function CodePlate({ copied, onCopy, copyLabel, items, small = false, exp
             : <Icon name="copy" size={icon} />}
       </button>
       {copied !== "idle" && <span role="status" className="sr-only">{copied === "failed" ? t("common.copyFailed") : t("code.copiedTitle")}</span>}
-      {items.length > 0 && <SidebarPopoverMenu items={items} ariaLabel={t("chat.more")} placement="below" triggerClassName="rounded-[6px]" triggerTitle={t("chat.more")}
-        renderTrigger={() => <span className={button}><Icon name="dots-3-horizontal" size={icon} /></span>} />}
+      {items.length > 0 && (
+        <Menu label={t("chat.more")} rows={items}>
+          <MenuTrigger aria-label={t("chat.more")} title={t("chat.more")} className={button}><Icon name="dots-3-horizontal" size={icon} /></MenuTrigger>
+        </Menu>
+      )}
     </div>
   );
 }
@@ -188,8 +191,8 @@ export function useHighlightedCode(code: string, lang: string): { __html: string
       alive = false;
     };
   }, [code, lang, highlightable]);
-  // React compares dangerouslySetInnerHTML by identity: a fresh object each render rebuilds the highlighted DOM.
-  return useMemo(() => (html ? { __html: html } : null), [html]);
+  const sameObjectWhileSameHtml = useMemo(() => (html ? { __html: html } : null), [html]);
+  return sameObjectWhileSameHtml;
 }
 
 export function codeLanguageLabel(lang: string): string {
@@ -208,7 +211,7 @@ const LANGUAGE_NAMES: Record<GrammarFile, string> = {
 };
 
 export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
-  const markup = useHighlightedCode(code, lang);
+  const shikiEscapedMarkup = useHighlightedCode(code, lang);
   const { state: copied, copy } = useCopyFeedback(code);
   const phone = phoneBridge();
 
@@ -220,12 +223,12 @@ export function CodeBlock({ code, lang, initialWrap = false }: CodeBlockProps) {
       {phone && label && <span data-code-label className="pointer-events-none absolute start-3 top-2.5 text-[12px] leading-4 font-medium text-ink-tertiary">{label}</span>}
       <CodePlate copied={copied} onCopy={copy} copyLabel={t("code.copyTitle")} small={Boolean(lang.trim())} items={[]}
         expand={open && { label: t("code.open"), onClick: open }} />
-      {markup ? (
+      {shikiEscapedMarkup ? (
         <div
           className={cn("text-[13px] [&_pre]:!bg-transparent [&_pre]:m-0 leading-5 [&_pre]:px-3 [&_pre]:py-2", initialWrap
             ? "whitespace-pre-wrap break-words overflow-x-hidden [&_pre]:!whitespace-pre-wrap [&_pre]:!break-words [&_code]:!whitespace-pre-wrap [&_code]:!break-words"
             : "overflow-x-auto")}
-          dangerouslySetInnerHTML={markup}
+          dangerouslySetInnerHTML={shikiEscapedMarkup}
         />
       ) : (
         <pre className={cn("text-[13px] leading-5 px-3 py-2 text-ink-secondary", initialWrap ? "whitespace-pre-wrap break-words overflow-x-hidden" : "overflow-x-auto")}>

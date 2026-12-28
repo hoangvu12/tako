@@ -184,7 +184,9 @@ export function KeyRow({
   const [draft, setDraft] = useState("");
   const [replacing, setReplacing] = useState(false);
   const [dialog, setDialog] = useState(false);
-  const [busy, setBusy] = useState<"saving" | "checking" | "removing" | null>(null);
+  const [busy, setBusy] = useState<"checking before saving" | "saving" | "checking" | "removing" | null>(null);
+  const isSaving = busy === "checking before saving" || busy === "saving";
+  const isChecking = busy === "checking before saving" || busy === "checking";
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<string | null>(null);
@@ -235,7 +237,7 @@ export function KeyRow({
 
   const status: KeyStatus = busy === "saving" ? { tone: "busy", text: t("keys.row.saving") }
     : busy === "removing" ? { tone: "busy", text: t("keys.row.removing") }
-      : busy === "checking" ? { tone: "busy", text: t("common.checking") }
+      : isChecking ? { tone: "busy", text: t("common.checking") }
         : (failure || checkedBad) && (saved.configured || !fieldShown) ? { tone: "bad", text: t("keys.row.didntWork") }
           : saved.configured ? { tone: "ok", text: target.test || target.verifiedOnSave || works ? t("keys.connected") : t("common.saved") }
             : null;
@@ -295,7 +297,7 @@ export function KeyRow({
     let checked: KeyCheckAnswer | null = null;
     try {
       if (providerTest && !confirmed) {
-        setBusy("checking");
+        setBusy("checking before saving");
         const answer = await checkKey(providerTest, { key: value }, api);
         if (mine !== generation.current) return;
         checked = answer.answer;
@@ -581,8 +583,8 @@ export function KeyRow({
             data-panel-modal="key"
             title={label}
             description={t(row.purposeKey)}
-            canSave={Boolean(draft.trim())}
-            busy={busy !== null}
+            canSave={Boolean(draft.trim()) && (busy === null || isSaving)}
+            busy={isSaving}
             onSave={() => save(draft)}
             onClose={closeDialog}
             cancelLabel={children ? t("common.done") : undefined}
@@ -594,7 +596,7 @@ export function KeyRow({
                   <span className="min-w-0 truncate font-mono text-[12px]" aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
                   {target.test && (
                     <button type="button" data-key-check className="ms-auto shrink-0 cursor-pointer text-ink-secondary transition-colors hover:text-ink disabled:opacity-50" disabled={busy !== null} onClick={() => void recheck()}>
-                      {busy === "checking" ? t("common.checking") : t("common.checkAgain")}
+                      {isChecking ? t("common.checking") : t("common.checkAgain")}
                     </button>
                   )}
                 </div>

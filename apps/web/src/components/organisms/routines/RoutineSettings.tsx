@@ -21,9 +21,9 @@ import type { useAutomationActions } from "./actions";
 import { CodeBlock } from "@/components/organisms/chat/CodeBlock";
 import { appLogo } from "@/components/organisms/connect-apps/logos";
 import { ServiceTile } from "@/components/atoms/icons/ServiceIcon";
-import { SelectPill } from "@/components/atoms/SelectPill";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { EventLabel, EventRows } from "./EventRows";
-import { ExpandRow, pillCls, Row, SavedDate, SavedField, SavedTime, selectCls, Surface } from "@/components/molecules/RoutineRows";
+import { ExpandRow, pillCls, Row, SavedDate, SavedField, SavedTime, Surface } from "@/components/molecules/RoutineRows";
 
 const PRESETS: readonly Exclude<WhenPreset, "keep">[] = ["daily", "weekdays", "weekly", "hourly", "once"];
 const PROBE_KINDS = ["page", "feed", "price"] as const;
@@ -59,20 +59,20 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
   return (
     <Surface data-routine-card="settings">
       <Row name="runs" label={t("routines.page.runs")} error={hasClockTime(when) && !event ? undefined : saves.errors.when}>
-        <SelectPill data-panel-select="routine-when" aria-label={t("routines.page.runs")} value={event ? "event" : when.preset} className={selectCls}
+        <Dropdown data-panel-select="routine-when" label={t("routines.page.runs")} value={event ? "event" : when.preset}
           options={[
             ...(event ? [{ value: "event" as const, label: <EventLabel event={event} /> }] : []),
             ...(!event && when.preset === "keep" ? [{ value: "keep" as const, label: upperFirst(plainWhen(withoutHours(routine.schedule))) }] : []),
             ...PRESETS.map((preset) => ({ value: preset, label: t(`routines.inline.preset.${preset}`) })),
           ]}
-          onChange={(preset) => { if (preset !== "event") changeWhen({ preset }); }} />
+          onValueChange={(preset) => { if (preset !== "event") changeWhen({ preset }); }} />
       </Row>
       {event && <EventRows routine={routine} event={event} saves={saves} />}
       {!event && hasClockTime(when) && (
         <Row name="time" label={t("routines.inline.time")} error={saves.errors.when} stacks>
           {when.preset === "weekly" && (
-            <SelectPill aria-label={t("routines.inline.day")} value={String(when.day)} className={selectCls}
-              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day, "long") }))} onChange={(day) => changeWhen({ day: Number(day) })} />
+            <Dropdown label={t("routines.inline.day")} value={String(when.day)}
+              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day, "long") }))} onValueChange={(day) => changeWhen({ day: Number(day) })} />
           )}
           {onlyOnce && <SavedDate label={t("routines.inline.date")} value={when.date} onSave={(date) => changeWhen({ date })} />}
           <SavedTime key={when.time} value={when.time} onSave={(time) => (time ? changeWhen({ time }) : saves.fail("when", t("routines.inline.error.time")))} />
@@ -116,14 +116,14 @@ function OnlyBetween({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   const starts = HALF_HOURS.filter((time) => time < (hours?.end ?? "23:30"));
   return (
     <Row name="hours" label={t("routines.hours.between")} error={saves.errors.hours} stacks={hours !== null}>
-      <SelectPill aria-label={t(hours ? "routines.hours.start" : "routines.hours.between")} disabled={!schedule} value={hours?.start ?? ALL_DAY} className={selectCls}
+      <Dropdown label={t(hours ? "routines.hours.start" : "routines.hours.between")} disabled={!schedule} value={hours?.start ?? ALL_DAY}
         options={[{ value: ALL_DAY, label: t("routines.hours.anyTime") }, ...times(starts, hours?.start)]}
-        onChange={(start) => pick(start === ALL_DAY ? null : { start, end: hours?.end ?? (start < LATEST_START ? LATEST_START : "23:30") })} />
+        onValueChange={(start) => pick(start === ALL_DAY ? null : { start, end: hours?.end ?? (start < LATEST_START ? LATEST_START : "23:30") })} />
       {hours && (
         <>
           <span>{lowerFirst(t("routines.hours.to"))}</span>
-          <SelectPill aria-label={t("routines.hours.end")} value={hours.end} className={selectCls}
-            options={times(HALF_HOURS.filter((time) => time > hours.start), hours.end)} onChange={(end) => pick({ ...hours, end })} />
+          <Dropdown label={t("routines.hours.end")} value={hours.end}
+            options={times(HALF_HOURS.filter((time) => time > hours.start), hours.end)} onValueChange={(end) => pick({ ...hours, end })} />
         </>
       )}
     </Row>
@@ -172,13 +172,13 @@ function ChecksFirst({ routine, saves }: { routine: Routine; saves: RowSaves }) 
   return (
     <ExpandRow name="checks" label={t("routines.probe.first")} value={looksAt.join(", ") || t("routines.probe.nothing")}>
       <Row name="probe" label={t("routines.probe.kind")} hint={t("routines.probe.hint")} error={saves.errors.checks}>
-        <SelectPill aria-label={t("routines.probe.kind")} value={kind} className={selectCls}
+        <Dropdown label={t("routines.probe.kind")} value={kind}
           options={[
             { value: "none", label: t("routines.probe.nothing") },
             ...(probe?.kind === "script" ? [{ value: "script" as const, label: probeLine(probe) }] : []),
             ...PROBE_KINDS.map((one) => ({ value: one, label: t(`routines.probe.kind.${one}`) })),
           ]}
-          onChange={pick} />
+          onValueChange={pick} />
       </Row>
       {kind !== "none" && kind !== "script" && (
         <Row name="probe-url" label={t("routines.address.term")}>
@@ -218,8 +218,8 @@ function More({ bot, routine, saves, when }: { bot: Bot; routine: Routine; saves
     <>
       {ownsModels(routine) && (
         <>
-          <Row name="ai" label={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} className={selectCls} /></Row>
-          <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
+          <Row name="ai" label={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} /></Row>
+          <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} /></Row>
         </>
       )}
       <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={capUnknown ? t("common.loadFailed") : saves.errors.cap ?? cap.error}>

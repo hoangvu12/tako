@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { IconButton } from "@/components/atoms/IconButton";
 import { Clock, CornerDownRight, Pencil, Trash2 } from "@/icons";
 
 import type { SteerQueueReason } from "../../../../../../packages/shared/wire";
@@ -99,43 +100,20 @@ export function QueuedComposerMessages({
             />
             <QueuedLabel label={label} />
             {item === steerable[0] && onSteer && (
-              <button
-                type="button"
-                onClick={onSteer}
-                disabled={steering}
-                aria-label={steering ? t("composer.queued.steeringAria") : steerDescription}
-                title={steerDescription}
-                className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-[13px] font-medium text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait disabled:opacity-60"
-              >
-                <CornerDownRight
-                  size={13}
-                  strokeWidth={2}
-                  className={steering ? "animate-pulse" : undefined}
-                  aria-hidden="true"
-                />
+              <button type="button" disabled={steering} aria-label={steering ? t("composer.queued.steeringAria") : steerDescription} title={steerDescription} onClick={onSteer}
+                className="flex h-7 shrink-0 items-center gap-1 rounded-lg px-2 text-label font-medium text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait disabled:opacity-60">
+                <CornerDownRight size={13} strokeWidth={2} className={steering ? "animate-pulse" : undefined} aria-hidden="true" />
                 {steerLabel}
               </button>
             )}
             {onEdit && (
-              <button
-                type="button"
-                onClick={() => onEdit(item.queueId)}
-                aria-label={t("composer.queued.editAria", { index: index + 1, count: items.length })}
-                title={t("composer.queued.editTitle")}
-                className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus"
-              >
-                <Pencil size={14} aria-hidden="true" />
-              </button>
+              <IconButton size="row" square label={t("composer.queued.editAria", { index: index + 1, count: items.length })} title={t("composer.queued.editTitle")} onClick={() => onEdit(item.queueId)}>
+                <Pencil size={14} />
+              </IconButton>
             )}
-            <button
-              type="button"
-              onClick={() => onCancel(item.queueId)}
-              aria-label={t("composer.queued.deleteAria", { index: index + 1, count: items.length })}
-              title={t("composer.queued.deleteTitle")}
-              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-raised-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <Trash2 size={14} aria-hidden="true" />
-            </button>
+            <IconButton size="row" square label={t("composer.queued.deleteAria", { index: index + 1, count: items.length })} title={t("composer.queued.deleteTitle")} onClick={() => onCancel(item.queueId)}>
+              <Trash2 size={14} />
+            </IconButton>
           </li>;
         })}
       </ul>

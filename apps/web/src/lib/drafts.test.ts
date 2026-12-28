@@ -30,7 +30,8 @@ import {
   setDraftAttachments,
   setDraftChannelMode,
   useComposerChannelMode,
-  useDraft,
+  useDraftAttachments,
+  editDraft,
 } from "./drafts";
 import { composeMessage } from "./composer-attachments";
 
@@ -91,7 +92,7 @@ describe("channel draft delivery mode", () => {
     expect(persisted).toEqual({ sendId: sent.sendId, requestText });
     store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted }));
     expect(restoredRequestText("bot:restarted:task")).toBe(requestText);
-    markDraftEdited(draftId);
+    editDraft(draftId, "Fix that");
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(restoredRequestText(draftId) ?? changedView).toBe(changedView);
   });
@@ -513,15 +514,14 @@ describe("saving typed drafts", () => {
 
   function mountDraft(id: string) {
     effects.length = 0;
-    let setText: (next: string) => void = () => {};
     function Draft() {
-      [, setText] = useDraft(id);
+      useDraftAttachments(id);
       return null;
     }
     renderToStaticMarkup(createElement(Draft));
     const cleanups = effects.map((effect) => effect());
     return {
-      type: (text: string) => setText(text),
+      type: (text: string) => editDraft(id, text),
       unmount: () => { for (const cleanup of cleanups) if (typeof cleanup === "function") cleanup(); },
     };
   }

@@ -52,7 +52,6 @@ export function ComposerResizeEdge({ shellRef, inputRef, onResizing }: {
         event.preventDefault();
         const pointerId = event.pointerId;
         event.currentTarget.setPointerCapture(pointerId);
-        // the window hears the pointer: the composer re-renders as it grows, which can drop a pointer capture
         const move = (moved: PointerEvent) => {
           const current = drag.current;
           if (!current || moved.pointerId !== pointerId) return;

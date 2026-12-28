@@ -129,7 +129,7 @@ describe("TimePicker", () => {
     key(trigger, "1");
     expect(active(trigger)).toBe("11:00");
     key(trigger, "Escape");
-    expect(options()).toHaveLength(0);
+    await vi.waitFor(() => expect(options()).toHaveLength(0));
     expect(trigger.value).toBe("09:00");
     await act(async () => { button("Save")!.click(); });
     expect(sent()).toEqual({ at: "09:00" });
@@ -143,8 +143,8 @@ describe("TimePicker", () => {
     act(() => options().find((option) => option.dataset.value === "14:00")!.click());
     expect(trigger.value).toBe("14:00");
     act(() => trigger.click());
-    act(() => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-    expect(options()).toHaveLength(0);
+    act(() => { for (const type of ["pointerdown", "mousedown", "mouseup", "click"]) document.body.dispatchEvent(new MouseEvent(type, { bubbles: true })); });
+    await vi.waitFor(() => expect(options()).toHaveLength(0));
     act(() => find<HTMLButtonElement>(`button[aria-label="${t("widget.clear", { label: "At" })}"]`)!.click());
     expect(trigger.value).toBe("");
     await act(async () => { button("Save")!.click(); });

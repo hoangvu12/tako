@@ -21,10 +21,11 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
     await send("Page.navigate", { url: ui.previewUrl });
     await until(`document.querySelector('button[aria-haspopup="menu"]')`);
 
+    const accountMenu = '[role="menu"][aria-label$="ccount"]';
     const mouse = (x: number, y: number) => send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     const box = (selector: string) => evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`) as Promise<{ left: number; right: number; top: number; bottom: number; x: number; y: number }>;
-    const subOpen = () => evaluate(`Boolean(document.querySelector('[data-sidebar-popover-submenu]'))`) as Promise<boolean>;
-    const row = (key: string) => `[data-sidebar-popover-menu] [data-menu-key="${key}"]`;
+    const subOpen = () => evaluate(`Boolean(document.querySelector('[data-submenu="support"]'))`) as Promise<boolean>;
+    const row = (key: string) => `${accountMenu} [data-menu-key="${key}"]`;
     const walk = async (from: { x: number; y: number }, to: { x: number; y: number }, steps = 14, pause = 20) => {
       for (let step = 1; step <= steps; step++) {
         await mouse(from.x + ((to.x - from.x) * step) / steps, from.y + ((to.y - from.y) * step) / steps);
@@ -45,18 +46,18 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
       return box(shown);
     };
     const enterSupport = async (trigger: string, side: "left" | "right") => {
-      const support = await reopen("[data-sidebar-popover-menu]", trigger, row("support"));
+      const support = await reopen(accountMenu, trigger, row("support"));
       const from = { x: side === "left" ? support.left + 30 : support.right - 30, y: support.y };
       await walk({ x: side === "left" ? support.left - 40 : support.right + 20, y: support.y }, from, 4);
-      await until(`document.querySelector('[data-sidebar-popover-submenu]')`);
+      await until(`document.querySelector('[data-submenu="support"]')`);
       await delay(250);
       return { from };
     };
     const openSupport = () => enterSupport('button[aria-haspopup="menu"]', "left");
 
     let { from } = await openSupport();
-    const sub = await box("[data-sidebar-popover-submenu]");
-    const target = await box(`[data-sidebar-popover-submenu] [data-menu-key="export"]`);
+    const sub = await box('[data-submenu="support"]');
+    const target = await box(`[data-submenu="support"] [data-menu-key="export"]`);
     await walk(from, { x: sub.left + 20, y: target.y }, 24, 40);
     await delay(500);
     expect(await subOpen(), "a diagonal path across Settings keeps the submenu").toBe(true);
@@ -64,8 +65,8 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
     expect(target.y, "the path really passed the Settings row's height").toBeGreaterThan(settings.top);
 
     ({ from } = await openSupport());
-    const menu = await box("[data-sidebar-popover-menu]");
-    const gapSub = await box("[data-sidebar-popover-submenu]");
+    const menu = await box(accountMenu);
+    const gapSub = await box('[data-submenu="support"]');
     const gapX = (menu.right + gapSub.left) / 2;
     await walk(from, { x: gapX, y: from.y }, 8);
     await delay(500);
@@ -82,10 +83,10 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
 
     const openRightSupport = () => enterSupport('[data-right-popover] button[aria-haspopup="menu"]', "right");
     const rightStart = (await openRightSupport()).from;
-    const rightMenu = await box("[data-sidebar-popover-menu]");
-    const leftSub = await box("[data-sidebar-popover-submenu]");
+    const rightMenu = await box(accountMenu);
+    const leftSub = await box('[data-submenu="support"]');
     expect(leftSub.right, "submenu flipped to the left side of the right-edge menu").toBeLessThan(rightMenu.left);
-    const about = await box(`[data-sidebar-popover-submenu] [data-menu-key="about"]`);
+    const about = await box(`[data-submenu="support"] [data-menu-key="about"]`);
     await walk(rightStart, { x: leftSub.right - 25, y: about.y }, 18, 25);
     await delay(400);
     expect(await subOpen(), "diagonal glide down-left across Settings keeps flipped submenu open").toBe(true);
@@ -95,19 +96,19 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
     await delay(500);
     expect(await subOpen(), "resting in the left-side gap keeps flipped submenu open").toBe(true);
     const rightStart3 = (await openRightSupport()).from;
-    const helpCenter = await box(`[data-sidebar-popover-submenu] [data-menu-key="help"]`);
+    const helpCenter = await box(`[data-submenu="support"] [data-menu-key="help"]`);
     await walk(rightStart3, { x: leftSub.right - 25, y: helpCenter.y }, 14, 25);
     await delay(300);
     expect(await subOpen(), "diagonal glide up-left keeps clamped submenu open").toBe(true);
 
-    const botMenu = () => `[data-bot-menu][aria-label="Actions for Scout"]`;
-    const moveOpen = () => evaluate(`Boolean(document.querySelector('[data-bot-menu-flyout="move"]'))`) as Promise<boolean>;
+    const botMenu = () => `[role="menu"][aria-label="Actions for Scout"]`;
+    const moveOpen = () => evaluate(`Boolean(document.querySelector('[data-submenu="move"]'))`) as Promise<boolean>;
     const botRowBox = (label: string) => evaluate(`(() => {
-      const b = [...document.querySelectorAll('[data-bot-menu] [role^="menuitem"]')].find((node) => node.textContent?.includes(${JSON.stringify(label)})).getBoundingClientRect();
+      const b = [...document.querySelectorAll('[role^="menuitem"]')].find((node) => node.textContent?.includes(${JSON.stringify(label)})).getBoundingClientRect();
       return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, x: b.left + b.width / 2, y: b.top + b.height / 2 };
     })()`) as Promise<{ left: number; right: number; top: number; bottom: number; x: number; y: number }>;
     const openMove = async (byClick = false) => {
-      const move = await reopen(botMenu(), "[data-open-bot-menu]", "[data-bot-menu-move]");
+      const move = await reopen(botMenu(), "[data-open-bot-menu]", '[data-menu-key="move"]');
       const start = { x: move.left + 40, y: move.y };
       if (byClick) {
         await mouse(start.x, start.y);
@@ -115,24 +116,25 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
       } else {
         await walk({ x: move.left - 30, y: move.y }, start, 4);
       }
-      await until(`document.querySelector('[data-bot-menu-flyout="move"]')`);
+      await until(`document.querySelector('[data-submenu="move"]')`);
       await delay(150);
       return { move, from: start };
     };
 
     let botFrom = (await openMove(false)).from;
-    const flyoutBox = await box('[data-bot-menu-flyout="move"]');
+    const flyoutBox = await box('[data-submenu="move"]');
     const createSection = await botRowBox("Create section");
     const markUnread = await botRowBox("Mark as unread");
     const renameBot = await botRowBox("Rename bot");
     expect(createSection.y, "path crosses Mark as unread's height").toBeGreaterThan(markUnread.top);
     const midPoint = { x: (botFrom.x + flyoutBox.left) / 2, y: (botFrom.y + createSection.y) / 2 };
     await walk(botFrom, midPoint, 10, 20);
-    expect(await evaluate(`document.querySelector(${JSON.stringify(botMenu())}).hasAttribute("data-submenu-aiming")`), "aiming suppresses sibling hover while crossing").toBe(true);
+    const lit = () => evaluate(`[...document.querySelectorAll('[data-highlighted]')].map((node) => node.dataset.menuKey).join()`);
+    expect(await lit(), "no row on the way lights up while crossing").toBe("move");
     await walk(midPoint, { x: flyoutBox.left + 30, y: createSection.y }, 10, 20);
     await delay(400);
     expect(await moveOpen(), "diagonal path across Mark as unread and Rename bot keeps Move to open").toBe(true);
-    expect(await evaluate(`document.querySelector(${JSON.stringify(botMenu())}).hasAttribute("data-submenu-aiming")`), "aiming clears once inside the submenu").toBe(false);
+    expect(await lit(), "the row under the mouse lights up once inside the submenu").toContain("new-section");
 
     await walk({ x: flyoutBox.left + 30, y: createSection.y }, { x: renameBot.x, y: renameBot.y }, 8, 20);
     await delay(100);
@@ -173,6 +175,24 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
     await walk(botFrom, { x: botFrom.x, y: renameBot.y }, 10, 20);
     await delay(200);
     expect(await moveOpen(), "straight down onto sibling rows closes Move to").toBe(false);
+
+    await evaluate(`document.addEventListener("pointermove", (event) => { window.lastMoveAt = event.timeStamp; }, true)`);
+    const moveOpenAfterResting = (ms: number) => evaluate(`new Promise((resolve) => setTimeout(() => resolve(Boolean(document.querySelector('[data-submenu="move"]'))), window.lastMoveAt + ${ms} - performance.now()))`) as Promise<boolean>;
+    for (const pause of [60, 280]) {
+      botFrom = (await openMove(false)).from;
+      const halfway = { x: (botFrom.x + flyoutBox.left) / 2, y: (botFrom.y + createSection.y) / 2 };
+      await walk(botFrom, halfway, 8, 15);
+      expect(await moveOpenAfterResting(pause), `a rest of ${pause} ms on the way keeps Move to open`).toBe(true);
+      await walk(halfway, { x: flyoutBox.left + 30, y: createSection.y }, 8, 15);
+      await delay(300);
+      expect(await moveOpen(), `and it is still open on arrival after ${pause} ms`).toBe(true);
+    }
+
+    botFrom = (await openMove(false)).from;
+    const stopped = { x: (botFrom.x + flyoutBox.left) / 2, y: (botFrom.y + createSection.y) / 2 };
+    await walk(botFrom, stopped, 8, 15);
+    await until(`!document.querySelector('[data-submenu="move"]')`);
+    expect(await lit(), "a mouse that stays there gets the row under it").not.toBe("move");
   } finally {
     page?.close();
     await ui?.close();

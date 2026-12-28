@@ -15,12 +15,12 @@ import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
 import { copyText } from "@/lib/copy-text";
 import { useDialogKeys } from "@/components/molecules/GrokDialog";
-import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS } from "@/components/molecules/SettingsPrimitives";
+import { Button } from "@/components/atoms/Button";
+import { SettingRow, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import "@/styles/settings.css";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { ChevronRight } from "@/icons";
 import { ScrimMotion, SheetMotion, useDialogMotion } from "@/components/molecules/SheetMotion";
-import { cn } from "@/lib/cn";
 
 export function aboutVersionLines({ app, bundle, platform, server }: {
   app?: { version: string } | null;
@@ -68,13 +68,11 @@ function AboutSheet({ onClose }: { onClose: () => void }) {
             <h2 id="about-dialog-title" className="settings-pane-title">{productName()}</h2>
           </div>
           <div className="settings-scroll">
-            <div className={cn("settings-pane", SIMPLE_BUTTONS)} style={{ paddingBottom: 20 }}>
+            <div className="settings-pane" style={{ paddingBottom: 20 }}>
               <SettingsGroup footnote={t("about.license")}>
                 <SettingsRows>
                   <SettingRow title={version ?? ""} icon={<img src="/app-icon.svg" alt="" width={24} height={24} className="size-6" />}>
-                    <button type="button" data-autofocus onClick={copy} className="ui-button">
-                      {copied ? t("about.copied") : t("about.copyVersion")}
-                    </button>
+                    <Button size="row" data-autofocus onClick={copy}>{copied ? t("about.copied") : t("about.copyVersion")}</Button>
                   </SettingRow>
                   {connected && <SettingRow title={connected}>{null}</SettingRow>}
                 </SettingsRows>

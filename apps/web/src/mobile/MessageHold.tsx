@@ -6,21 +6,14 @@ import { phoneBridge } from "@/lib/phone-bridge";
 import { inAppLink } from "./viewers/ViewerHost";
 import { ContextMenu, HOLD_MS, holdSink, MOVE_CANCEL, type ContextAction, type ContextReaction } from "./ContextMenu";
 import { haptic } from "./haptics";
+import { menuOfBar } from "@/components/organisms/chat/MessageActions";
+import { reactionChoices } from "@/components/organisms/chat/Reactions";
 
 const BUBBLE = "[data-mobile-chat] [data-message-row] [data-chat-bubble]";
 
 type Held = { bubble: HTMLElement; rect: DOMRect; radius: string; end: boolean; actions: ContextAction[]; reactions: ContextReaction[] };
 
-/** React commits a click's state on a microtask; a few turns are enough, a frame at most. */
-async function settle<T>(read: () => T | null): Promise<T | null> {
-  for (let i = 0; i < 4; i++) {
-    await Promise.resolve();
-    const value = read();
-    if (value) return value;
-  }
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  return read();
-}
+const ICON_BOX = "flex size-[18px] items-center justify-center [&>svg]:size-[18px]";
 
 const iconOf = (button: Element): Node | null => button.querySelector("svg")?.cloneNode(true) ?? null;
 
@@ -31,69 +24,33 @@ function Icon({ node }: { node: Node | null }) {
     if (!el || !node) return;
     el.replaceChildren(node.cloneNode(true));
   }, [node]);
-  return <span ref={ref} className="flex size-[18px] items-center justify-center [&>svg]:size-[18px]" />;
+  return <span ref={ref} className={ICON_BOX} />;
 }
 
-export async function readMessageActions(row: HTMLElement): Promise<{ actions: ContextAction[]; reactions: ContextReaction[] }> {
-  const bar = row.querySelector<HTMLElement>("[data-testid='message-actions']");
+const barOf = (row: HTMLElement) => row.querySelector<HTMLElement>("[data-testid='message-actions']");
+const buttonsOf = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > div > button")];
+
+function readMessageActions(row: HTMLElement): { actions: ContextAction[]; reactions: ContextReaction[] } {
+  const bar = barOf(row);
   if (!bar) return { actions: [], reactions: [] };
-  const hide = <R,>(run: () => Promise<R>) => async () => {
-    const active = document.activeElement;
-    bar.style.visibility = "hidden";
-    try {
-      return await run();
-    } finally {
-      if (document.activeElement instanceof HTMLElement && bar.contains(document.activeElement) && document.activeElement !== active) {
-        document.activeElement.blur();
-      }
-      bar.style.visibility = "";
-    }
-  };
-  const buttons = [...bar.querySelectorAll<HTMLButtonElement>(":scope > button, :scope > div > button")];
-  const react = buttons.find((button) => button.getAttribute("aria-label") === t("chat.react"));
-  const more = buttons.find((button) => button.getAttribute("aria-label") === t("chat.messageActions"));
   const actions: ContextAction[] = [];
   const reactions: ContextReaction[] = [];
-  for (const button of buttons) {
-    if (button === react || button === more) continue;
+  for (const button of buttonsOf(bar)) {
+    const choices = reactionChoices(button);
+    reactions.push(...choices.map(({ label, emoji, mine }) => ({ key: label, label, glyph: emoji, selected: mine })));
     const label = button.getAttribute("aria-label");
-    if (!label) continue;
-    const icon = iconOf(button);
-    actions.push({ key: `bar:${label}`, label, icon: <Icon node={icon} />, onSelect: () => button.click() });
+    if (choices.length || !label || button.getAttribute("aria-haspopup") === "menu") continue;
+    actions.push({ key: `bar:${label}`, label, icon: <Icon node={iconOf(button)} />, onSelect: () => button.click() });
   }
-  await hide(async () => {
-    if (more) {
-      more.click();
-      const items = await settle(() => { const found = [...bar.querySelectorAll<HTMLButtonElement>("[role='menuitem']")]; return found.length ? found : null; });
-      for (const [index, item] of (items ?? []).entries()) {
-        const label = item.textContent?.trim() ?? "";
-        if (!label) continue;
-        const icon = iconOf(item);
-        actions.push({
-          key: `menu:${index}:${label}`,
-          label,
-          disabled: item.disabled,
-          icon: <Icon node={icon} />,
-          onSelect: () => void hide(async () => {
-            more.click();
-            const again = await settle(() => [...bar.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find((one) => one.textContent?.trim() === label) ?? null);
-            again?.click();
-          })(),
-        });
-      }
-      if (items) more.click();
-    }
-    if (react) {
-      react.click();
-      const choices = await settle(() => { const found = [...bar.querySelectorAll<HTMLButtonElement>("[role='toolbar'] button")]; return found.length ? found : null; });
-      for (const choice of choices ?? []) {
-        const label = choice.getAttribute("aria-label") ?? "";
-        reactions.push({ key: label, label, glyph: choice.textContent?.trim() ?? "", selected: choice.getAttribute("aria-pressed") === "true" });
-      }
-      if (choices) react.click();
-    }
-    await settle(() => true);
-  })();
+  for (const { key, label, note, icon, disabled } of menuOfBar(bar)) {
+    actions.push({
+      key: `menu:${key}`,
+      label: typeof note === "string" ? `${label} · ${note}` : label,
+      disabled,
+      icon: <span className={ICON_BOX}>{icon}</span>,
+      onSelect: () => menuOfBar(bar).find((now) => now.key === key && !now.disabled)?.onSelect?.(),
+    });
+  }
   const copy = actions.findIndex((action) => action.label === t("chat.copyMessage")) + 1;
   actions.splice(copy || actions.length, 0, ...textActions(row));
   return { actions, reactions };
@@ -125,15 +82,9 @@ export function linkActions(url: string): ContextAction[] {
   return actions;
 }
 
-export function pickReaction(row: HTMLElement, label: string): void {
-  const bar = row.querySelector<HTMLElement>("[data-testid='message-actions']");
-  const react = bar && [...bar.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === t("chat.react"));
-  if (!bar || !react) return;
-  bar.style.visibility = "hidden";
-  react.click();
-  void settle(() => [...bar.querySelectorAll<HTMLButtonElement>("[role='toolbar'] button")].find((one) => one.getAttribute("aria-label") === label) ?? null)
-    .then((choice) => { choice?.click(); })
-    .finally(() => { bar.style.visibility = ""; });
+function pickReaction(row: HTMLElement, label: string): void {
+  const bar = barOf(row);
+  if (bar) buttonsOf(bar).flatMap(reactionChoices).find((choice) => choice.label === label)?.pick();
 }
 
 export function heldBubble(target: EventTarget | null): { bubble: HTMLElement; row: HTMLElement } | null {
@@ -184,7 +135,7 @@ export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null
       start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
       sink = holdSink(bubble);
       sink(true);
-      timer = window.setTimeout(async () => {
+      timer = window.setTimeout(() => {
         timer = 0;
         fired = true;
         sink?.(null);
@@ -192,7 +143,7 @@ export function MessageHold({ rootRef }: { rootRef: RefObject<HTMLElement | null
         row.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" }));
         haptic("hold");
         const rect = bubble.getBoundingClientRect();
-        const { actions, reactions } = link ? { actions: linkActions(link), reactions: [] } : await readMessageActions(row);
+        const { actions, reactions } = link ? { actions: linkActions(link), reactions: [] } : readMessageActions(row);
         if (!actions.length && !reactions.length) return;
         setHeld({ bubble, rect, radius: getComputedStyle(bubble).borderRadius, end: row.classList.contains("items-end"), actions, reactions });
         setOpen(true);

@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { Voice } from "../../../../../../../packages/shared/voice-services";
-import { Check } from "@/icons";
+import { Check } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { moveBetweenRadios } from "./radio-keys";
@@ -26,7 +26,7 @@ export function VoiceGrid({ voices, value, columns, height, onPick }: {
   const cut = rows * (ROW + GAP) - GAP > height;
   const someHaveSamples = voices.some(canBeHeard);
   const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const row = Math.floor(voices.findIndex(({ id }) => id === value) / columns);
     const fitsWithoutScrolling = (row + 1) * (ROW + GAP) - GAP <= height;
     if (!fitsWithoutScrolling) list.current!.scrollTop = (row - ROWS_ABOVE_THE_PICKED) * (ROW + GAP);

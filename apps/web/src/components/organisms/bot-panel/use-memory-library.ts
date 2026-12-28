@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { sayWithUndo } from "@/components/molecules/Toasts";
 import { t } from "@/lib/i18n";
 import type { LibraryFactView, MemoryPlace } from "@/lib/memory-library";
 import { friendlyError } from "@/lib/plain-error";
@@ -12,7 +13,6 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled">) {
   const saves = useMemorySaves(bot.id);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [forgotten, setForgotten] = useState<{ id: number; restore: () => Promise<void> } | null>(null);
 
   const act = async (change: () => Promise<unknown>): Promise<boolean> => {
     setWorking(true);
@@ -30,7 +30,7 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled">) {
 
   const forget = (fact: LibraryFactView) => act(async () => {
     const { undo } = await saves.forget(fact.id);
-    setForgotten((last) => ({ id: (last?.id ?? 0) + 1, restore: () => saves.undoForget(undo) }));
+    sayWithUndo({ kind: "memory-forgotten", text: t("botPanel.memories.forgotten"), failedText: t("botPanel.memories.undoFailed"), undo: () => saves.undoForget(undo) });
   });
 
   return {
@@ -45,8 +45,6 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled">) {
     forgetMany: (ids: readonly string[]) => act(() => saves.forgetMany(ids)),
     add: (place: MemoryPlace, fact: string) => act(() => saves.add(place, fact)),
     change: (fact: LibraryFactView, text: string) => act(() => saves.change(fact.id, text)),
-    forgotten,
-    settleForgotten: () => setForgotten(null),
   };
 }
 

@@ -15,9 +15,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     const viewport = async (width: number) => {
       await agentBrowser(browser.binary, sessionEnv(browser), ["set", "viewport", String(width), "900"]);
       await expect.poll(() => evaluate("innerWidth")).toBe(width);
-      // A phone's sidebar slides off the page; until it has, it covers the header.
       if (width < 768) await expect.poll(() => evaluate("document.querySelector('[data-sidebar]').getBoundingClientRect().right")).toBeLessThanOrEqual(0);
-      // The composer resizes with a short motion; measure it at rest.
       await stillFrames(ui);
     };
     await ui("type", "--name", "Message Pepper", "--text", "Check the fixture usage");
@@ -33,13 +31,11 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     await expect.poll(async () => (await read()).result?.title, { timeout: 15_000 }).toContain("Last message: 10 uncached input · 2 cached input · 5 output");
     const chip = (await read()).result;
     expect(chip.text).toContain("$0.01");
-    // Header actions stay usable in the consolidated menu, including a
-    // denied clipboard. Only this disposable browser's clipboard is stubbed.
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('fixture denial'); } }); true`);
     await ui("click", "--name", "Copy as Markdown");
     await expect.poll(() => evaluate("document.querySelector('[role=menu] [role=status]')?.textContent")).toBe("Couldn't copy. Use download instead.");
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async text => { window.copiedTranscript = text; } }); true`);
-    await evaluate(`document.querySelector('[role=menu] button:has([role=status])').click(); true`);
+    await evaluate(`document.querySelector('[role=menuitem]:has([role=status])').click(); true`);
     await expect.poll(() => evaluate("document.querySelector('[role=menu] [role=status]')?.textContent")).toBe("Copied");
     expect(await evaluate("window.copiedTranscript")).toContain("Check the fixture usage");
     await ui("press", "--keys", "Escape");
@@ -74,7 +70,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
       if (phone) await ui("press", "--keys", "Escape");
     }
 
-    // Usage in that menu opens Settings at Usage.
     await viewport(390);
     await ui("click", "--name", "More");
     const snapshot = await ui("snapshot", "--interactive");
@@ -97,7 +92,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
   try {
     launched = await startUi([], { launchMs: 600_000 });
     const { info, ui, evaluate } = launched;
-    const menuOpen = () => evaluate("Boolean(document.querySelector('[data-panel-share-menu]'))");
+    const menuOpen = () => evaluate("Boolean(document.querySelector('[role=menu]'))");
     await ui("type", "--name", "Message Pepper", "--text", "Check the fixture usage");
     await ui("press", "--keys", "Enter");
     await ui("wait-settle", "--timeout", "60");
@@ -108,10 +103,10 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
       await stillFrames(ui);
       await openPanelMenu(ui, "Pepper");
       const layout = await evaluate(`(() => {
-        const r = document.querySelector('[data-panel-share-menu]').getBoundingClientRect();
+        const r = document.querySelector('[role=menu]').getBoundingClientRect();
         return { viewport: innerWidth, scroll: document.documentElement.scrollWidth, menu: { left: r.left, right: r.right, top: r.top, bottom: r.bottom },
-          items: [...document.querySelectorAll('[data-panel-share-menu] [role=menuitem]')].map(item => item.dataset.panelShareItem),
-          usage: document.querySelector('[data-panel-share-item=usage] [data-testid=usage-chip]')?.textContent ?? null };
+          items: [...document.querySelectorAll('[role=menu] [role=menuitem]')].map(item => item.dataset.menuKey),
+          usage: document.querySelector('[data-menu-key=usage] [data-testid=usage-chip]')?.textContent ?? null };
       })()`);
       expect(layout.scroll).toBeLessThanOrEqual(width);
       expect(layout.menu.left).toBeGreaterThanOrEqual(0);
@@ -127,19 +122,17 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     await expect.poll(() => evaluate("innerWidth")).toBe(1100);
     await stillFrames(ui);
 
-    // Copy chat keeps the menu open and says what happened, a denied clipboard included.
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('fixture denial'); } }); true`);
     await openPanelMenu(ui, "Pepper");
     await clickByName(ui, /^Copy chat/, "menuitem");
-    await expect.poll(() => evaluate("document.querySelector('[data-panel-share-menu] [role=status]')?.textContent")).toBe("Couldn't copy. Use download instead.");
+    await expect.poll(() => evaluate("document.querySelector('[role=menu] [role=status]')?.textContent")).toBe("Couldn't copy. Use download instead.");
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async text => { window.copiedTranscript = text; } }); true`);
-    await evaluate("document.querySelector('[data-panel-share-item=copy]').click(); true");
-    await expect.poll(() => evaluate("document.querySelector('[data-panel-share-menu] [role=status]')?.textContent")).toBe("Copied");
+    await evaluate("document.querySelector('[data-menu-key=copy]').click(); true");
+    await expect.poll(() => evaluate("document.querySelector('[role=menu] [role=status]')?.textContent")).toBe("Copied");
     expect(await evaluate("window.copiedTranscript")).toContain("Check the fixture usage");
     await ui("press", "--keys", "Escape");
     await expect.poll(menuOpen).toBe(false);
 
-    // Usage opens Settings at Usage.
     await openPanelMenu(ui, "Pepper");
     await clickByName(ui, /^Usage/, "menuitem");
     await expect.poll(async () => (await ui("snapshot")).snapshot as string, { timeout: 10_000 }).toContain('dialog "Settings"');

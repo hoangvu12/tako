@@ -750,7 +750,7 @@ try {
       const select = (name: string) => `[data-settings-select="${name}"]`;
       const selectSays = (name: string): Promise<string | null> => page.evaluate(`document.querySelector(${JSON.stringify(select(name))})?.textContent ?? null`);
       const rowSays = (title: string): Promise<string | null> => page.evaluate(`[...document.querySelectorAll("[data-setting-row]")].find((row) => row.getClientRects().length && row.querySelector("[data-row-title]").textContent === ${JSON.stringify(title)})?.querySelector("[data-row-hint]")?.textContent ?? null`);
-      const OPTION = '[role="listbox"]:not([inert]) [role="option"]';
+      const OPTION = '[data-dropdown-list]:not([data-closed]) [role="listbox"] [role="option"]';
       const callWith = async (callService: string) => { await api("PATCH", "/api/voice/settings", { callService }); await toVoice(); };
       const pick = async (name: string, label: string) => { await point(select(name)); await point(OPTION, label); await delay(500); };
       const typed = async (text: string) => { await page.send("Input.insertText", { text }); await delay(250); };
@@ -763,7 +763,7 @@ try {
         await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
         await key("Backspace", 8);
       };
-      const LIST = `(() => { const list = document.querySelector('[role="listbox"]:not([inert])'); const edge = list.getBoundingClientRect();
+      const LIST = `(() => { const list = document.querySelector('[data-dropdown-list]:not([data-closed]) [role="listbox"]'); const edge = list.getBoundingClientRect();
         return { list: box(list), longerThanItShows: list.scrollHeight > list.clientHeight, scrollbar: getComputedStyle(list).scrollbarWidth, searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length,
           headings: [...list.querySelectorAll("[data-select-heading]")].map((heading) => ({ says: [...heading.children].map((part) => part.textContent).join(" | "), fromTheListsBottom: edge.bottom - heading.getBoundingClientRect().bottom })),
           options: [...list.querySelectorAll('[role="option"]')].map((option) => ({ says: option.textContent, ticked: option.getAttribute("aria-selected") === "true" })) }; })()`;
@@ -777,7 +777,7 @@ try {
       await point(select("voice-model-answering"));
       said.deepgramAnsweringList = await measure(LIST);
       await look("deepgram, answering list open", "options-02-deepgram-answering-list-open");
-      await page.evaluate(`document.querySelector('[role="listbox"]:not([inert])').scrollTop = 99999`);
+      await page.evaluate(`document.querySelector('[data-dropdown-list]:not([data-closed]) [role="listbox"]').scrollTop = 99999`);
       await delay(400);
       said.deepgramAnsweringListAtItsEnd = await measure(LIST);
       await save("options-02b-deepgram-answering-list-at-its-end");

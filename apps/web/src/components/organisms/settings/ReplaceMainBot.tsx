@@ -8,7 +8,8 @@ import { api, useStore, type Bot } from "@/state/store";
 import type { MainBotChoice } from "../../../../../../packages/shared/check-in";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { GrokDialog, listCardCls, mdPrimaryCls, mdSecondaryCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
+import { Button } from "@/components/atoms/Button";
+import { GrokDialog, listCardCls, rowHintCls, rowTitleCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
 
 const ROW_HEIGHT = 40;
@@ -63,8 +64,8 @@ function ChooseMainBot({ onClose }: { onClose: () => void }) {
       data-panel-modal="replace-main-bot"
       footer={<>
         {failed && <p role="alert" className="m-0 me-auto ps-2.5 text-[13px] leading-[18px] text-danger">{t("mainBot.failed")}</p>}
-        <button type="button" className={mdSecondaryCls} onClick={onClose}>{t("common.cancel")}</button>
-        <button type="button" className={mdPrimaryCls} disabled={!choice || saving} onClick={() => void confirm()}>{t("mainBot.confirm")}</button>
+        <Button onClick={onClose}>{t("common.cancel")}</Button>
+        <Button look="primary" disabled={!choice} busy={saving} onClick={() => void confirm()}>{t("mainBot.confirm")}</Button>
       </>}
     >
       <SearchField value={query} onChange={setQuery} label={t("sidebar.grok.search")} autoFocus className="mb-2" />

@@ -51,8 +51,9 @@ import { UsageGraph } from "@/components/organisms/usage/UsageGraph";
 import { ProfileDialog } from "./ProfileSettings";
 import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "@/components/molecules/ListRows";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
-import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "@/components/organisms/sidebar/SidebarProfileMenu";
+import { SegmentedControl } from "@/components/atoms/SegmentedControl";
+import { personFace, ProfileFace, profileInitials } from "@/components/organisms/sidebar/person-face";
+import { useServerUpdateItem } from "@/components/organisms/sidebar/use-server-update-item";
 import { PointSettingsRows } from "./PointSettingsRows";
 import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
@@ -102,12 +103,11 @@ export function AccentRow() {
   const bot = useColorUserBubbles();
   return (
     <SettingRow icon="palette" title={t("settings.accent.title")} subtitle={tOptional("settings.docs.accent.hint")}>
-      <SettingsSelect
-        variant="segmented"
+      <SegmentedControl
         value={bot ? "bot" : "neutral"}
-        aria-label={t("settings.accent.title")}
+        label={t("settings.accent.title")}
         options={[{ value: "bot", label: t("settings.accent.bot") }, { value: "neutral", label: t("settings.accent.neutral") }]}
-        onChange={(event) => setColorUserBubbles(event.target.value === "bot")}
+        onValueChange={(accent) => setColorUserBubbles(accent === "bot")}
       />
     </SettingRow>
   );
@@ -229,7 +229,7 @@ const versionTitle = () => `${productName()} ${appVersion()}`;
 
 function ServerUpdatesRow() {
   const entry = useServerUpdateItem({ isOwnPage: true });
-  const status = entry.phase === "idle" ? undefined : [entry.label, entry.item.subtitle].filter(Boolean).join(" ");
+  const status = entry.phase === "idle" ? undefined : [entry.label, entry.detail].filter(Boolean).join(" ");
   const action = entry.phase === "available" ? t("settings.simple.updates.seeRelease")
     : entry.phase === "reload" ? t("settings.simple.updates.reload") : t("settings.updates.check");
   const other = showsOtherServer();

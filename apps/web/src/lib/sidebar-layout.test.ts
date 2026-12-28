@@ -12,7 +12,6 @@ import {
   moveSection,
   orderedSidebarSections,
   partitionSidebarBots,
-  pinnedCircleThreadListVisible,
   placeSection,
   sidebarConnectorPreview,
   sidebarLayoutInteractive,
@@ -110,14 +109,6 @@ describe("sidebar virtual sections", () => {
     const unpinned = partitionSidebarBots(bots.map((bot) => bot.id === "main-chief" ? { ...bot, pinned: false } : bot));
     expect(unpinned.unsectionedChief?.id).toBe("main-chief");
     expect(unpinned.pinnedBots.map((bot) => bot.id)).toEqual(["work-chief", "plain-pinned"]);
-  });
-
-  it("shows pinned-circle thread rows only while the circle grid is showing", () => {
-    expect(pinnedCircleThreadListVisible(true, "comfortable", 1)).toBe(true);
-    expect(pinnedCircleThreadListVisible(true, "comfortable", 2)).toBe(true);
-    expect(pinnedCircleThreadListVisible(false, "comfortable", 1)).toBe(false);
-    expect(pinnedCircleThreadListVisible(true, "icons", 1)).toBe(false);
-    expect(pinnedCircleThreadListVisible(true, "comfortable", 0)).toBe(false);
   });
 
   it("forces a filtered view open, and filtered and icon-only views non-reorderable", () => {

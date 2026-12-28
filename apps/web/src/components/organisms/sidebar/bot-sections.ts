@@ -32,3 +32,8 @@ export async function renameDepartment(dispatch: Dispatch<Action>, from: string,
   const { sections } = await api(`/api/sidebar-sections?section=${encodeURIComponent(from)}`, { method: "PATCH", body: JSON.stringify({ name: to }) });
   dispatch({ type: "sections", sections });
 }
+
+export async function deleteDepartment(dispatch: Dispatch<Action>, section: string): Promise<void> {
+  const { sections } = await api(`/api/sidebar-sections?section=${encodeURIComponent(section)}`, { method: "DELETE" });
+  dispatch({ type: "sectionDeleted", section, sections });
+}

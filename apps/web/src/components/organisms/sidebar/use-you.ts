@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { profileForSession, readSessionState, type SessionState } from "@/lib/session";
-import { useStore } from "@/state/store";
-import { personFace, profileInitials, type PersonFace } from "./SidebarProfileMenu";
+import { useStorePart } from "@/state/store-part";
+import { personFace, profileInitials, type PersonFace } from "./person-face";
 
 type You = { initials: string; avatarUrl?: string; face?: PersonFace };
 
@@ -10,7 +10,7 @@ let knownSession: SessionState | null = null;
 let knownComputer: string | null | undefined;
 
 export function useYou(): You | null {
-  const { state } = useStore();
+  const savedProfile = useStorePart((state) => state.config?.profile);
   const [session, setSession] = useState<SessionState | null>(knownSession);
   const [computer, setComputer] = useState<string | null | undefined>(knownComputer);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function useYou(): You | null {
     });
     return () => { active = false; };
   }, []);
-  const profile = profileForSession(state.config?.profile, session);
+  const profile = profileForSession(savedProfile, session);
   const nameless = !profile?.name?.trim() && !profile?.email?.trim();
   useEffect(() => {
     const bridge = window.takoDesktop?.desktopProfile;

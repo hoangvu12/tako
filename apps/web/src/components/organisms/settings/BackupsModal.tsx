@@ -11,7 +11,7 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { InstanceProviderMark } from "@/components/atoms/icons/ProviderIcons";
 import type { useBotSettingsDerived } from "@/components/organisms/bot-panel/useBotSettingsDerived";
 import { Card, NavRow, NoteRow, rowCls, RowMark, SheetPane } from "@/components/molecules/ListRows";
-import { RowIconButton } from "@/components/molecules/GrokDialog";
+import { IconButton } from "@/components/atoms/IconButton";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "@/components/organisms/bot-panel/BackupAis";
 import { LimitModeCard } from "@/components/organisms/bot-panel/SettingsPage";
 
@@ -19,7 +19,6 @@ const addRowCls = cn(rowCls, "w-full cursor-pointer text-left outline-none hover
 const nameCls = "min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
-/** The bot's backup AIs as an ordered list under its own: change one, move it up or down, remove it, add another. */
 export function BackupsModal({ bot, derived }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
@@ -93,19 +92,22 @@ export function BackupsModal({ bot, derived }: {
                   <span className="relative flex shrink-0 items-center">
                     {chain.length > 1 && (
                       <>
-                        <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
-                        <RowIconButton icon="arrow-down" data-modal-action="backup-down" label={t("botPanel.backups.moveDown", { model: name })} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)} />
+                        <IconButton size="row" square data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)}><Icon name="arrow-up" size={14} /></IconButton>
+                        <IconButton size="row" square data-modal-action="backup-down" label={t("botPanel.backups.moveDown", { model: name })} disabled={index === chain.length - 1} onClick={() => move(index, index + 1)}><Icon name="arrow-down" size={14} /></IconButton>
                       </>
                     )}
-                    <RowIconButton
-                      icon="trash"
+                    <IconButton
+                      size="row"
+                      square
                       data-modal-action="backup-remove"
                       label={t("botPanel.backups.remove", { model: name })}
                       onClick={() => {
                         onChange(chain.filter((_, at) => at !== index));
                         addRef.current?.focus({ preventScroll: true });
                       }}
-                    />
+                    >
+                      <Icon name="trash" size={14} />
+                    </IconButton>
                   </span>
                   <span aria-hidden="true" className="-me-0.5 flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                 </li>

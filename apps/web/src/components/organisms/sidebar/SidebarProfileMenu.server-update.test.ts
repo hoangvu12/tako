@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { ServerUpdateCheck } from "@/lib/server-update";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { useServerUpdateItem } from "./SidebarProfileMenu";
+import { useServerUpdateItem } from "./use-server-update-item";
 
 const MINUTE_MS = 60_000;
 const npmServer: ServerUpdateCheck = {
@@ -26,8 +26,8 @@ async function open(page: object = {}, isOwnPage = false) {
   await later(0);
 }
 const close = () => act(async () => root.unmount());
-const press = () => act(async () => { entry.item.onSelect?.(); await vi.advanceTimersByTimeAsync(0); });
-const row = () => ({ label: entry.item.label, subtitle: entry.item.subtitle, attention: entry.item.attention });
+const press = () => act(async () => { entry.item.onSelect(); await vi.advanceTimersByTimeAsync(0); });
+const row = () => ({ label: entry.item.label, note: entry.detail, dot: entry.item.dot });
 async function checkedRow(page: object) {
   await open(page);
   await press();
@@ -59,8 +59,8 @@ it("in the app on another server, says the update is that server's, for whoever 
   const workspaces = { state: vi.fn(async () => ({ local: false, name: "Office Mac", origin: "https://bots.example.test" })) };
   expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: false }, workspaces } })).toEqual({
     label: "Office Mac can update to 0.1.127",
-    subtitle: "Whoever runs that server updates it with: tako update, then restarts it",
-    attention: true,
+    note: "Whoever runs that server updates it with: tako update, then restarts it",
+    dot: "accent",
   });
 });
 
@@ -73,14 +73,13 @@ it("names the server by its address until the app says its saved name", async ()
 it("keeps today's row in a browser on that server and in the app on this computer", async () => {
   const today = {
     label: "Version 0.1.127 available (release notes)",
-    subtitle: "Update with: tako update, then restart the app",
-    attention: true,
+    note: "Update with: tako update, then restart the app",
+    dot: "accent",
   };
   expect(await checkedRow({})).toEqual(today);
   expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } } })).toEqual(today);
 });
 
-// a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on tako.example, its own updater holds it back
 const heldDesktop: ServerUpdateCheck = { current: "0.2.32", install: "desktop", latest: "0.2.33", available: true, releaseUrl: "https://tako.example/download" };
 
 it("in a mac app that installs its own updates, checks through that updater and never points at the download page", async () => {
@@ -90,14 +89,14 @@ it("in a mac app that installs its own updates, checks through that updater and 
   expect(appUpdate.download).toHaveBeenCalledOnce();
   expect(timesAsked).toBe(0);
   expect(row.label).toBe("You're up to date");
-  expect(row.subtitle ?? "").not.toMatch(/tako\.example/);
+  expect(row.note ?? "").not.toMatch(/tako\.example/);
 });
 
 it("leaves a found update to the app's own updater rather than a download link", async () => {
   answer = heldDesktop;
   const appUpdate = { state: vi.fn(async () => ({ ready: "0.2.33", available: "0.2.33", manual: null, mode: "self" })), download: vi.fn(async () => "0.2.33"), onState: () => () => {}, restart: vi.fn() };
   const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
-  expect(row).toEqual({ label: "Check for updates", subtitle: undefined, attention: false });
+  expect(row).toEqual({ label: "Check for updates", note: undefined, dot: undefined });
 });
 
 it("keeps the server's download link where the app can't install its own update (a .deb)", async () => {
@@ -105,7 +104,7 @@ it("keeps the server's download link where the app can't install its own update 
   const appUpdate = { state: vi.fn(async () => ({ ready: null, mode: "notice" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
   const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
   expect(appUpdate.download).not.toHaveBeenCalled();
-  expect(row.subtitle).toBe("Download it from tako.example/download");
+  expect(row.note).toBe("Download it from tako.example/download");
 });
 
 it("says it is up to date for three seconds, then offers to check again", async () => {
@@ -134,7 +133,7 @@ it("says a check failed, and finds the update on the next try", async () => {
   answer = "unreachable";
   await open();
   await press();
-  expect(row()).toMatchObject({ label: "Couldn't check for updates. Try again.", attention: true });
+  expect(row()).toMatchObject({ label: "Couldn't check for updates. Try again.", dot: "danger" });
   answer = npmServer;
   await press();
   expect(row().label).toBe("Version 0.1.127 available (release notes)");

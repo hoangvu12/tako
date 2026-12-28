@@ -16,6 +16,7 @@ type ChannelMode = "chat" | "goal";
 type DraftRestore = { text: string; attachments: Attachment[]; channelMode?: ChannelMode };
 type DraftRestoreListener = (draft: DraftRestore) => void;
 const restoreListeners = new Map<string, Set<DraftRestoreListener>>();
+const textListeners = new Map<string, Set<() => void>>();
 const channelModeListeners = new Map<string, Set<() => void>>();
 const attachmentPendingCounts = new Map<string, number>();
 const attachmentPendingListeners = new Map<string, Set<() => void>>();
@@ -93,6 +94,35 @@ export function getDraft(store: Store, id: string): string {
 export function setDraft(store: Store, id: string, text: string): void {
   memoryFor(store, textDraftsByStore, fallbackTextDrafts).set(id, text);
   if (store) saveDraftLater(store, id);
+}
+
+export function draftText(id: string): string {
+  return getDraft(savedHereIfAllowed(), id);
+}
+
+export function editDraft(id: string, text: string): void {
+  markDraftEdited(id);
+  setDraft(savedHereIfAllowed(), id, text);
+  tellDraftText(id);
+}
+
+export function clearSentDraft(id: string): void {
+  setDraft(savedHereIfAllowed(), id, "");
+  tellDraftText(id);
+}
+
+export function onDraftText(id: string, listener: () => void): () => void {
+  const listeners = textListeners.get(id) ?? new Set<() => void>();
+  listeners.add(listener);
+  textListeners.set(id, listeners);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && textListeners.get(id) === listeners) textListeners.delete(id);
+  };
+}
+
+function tellDraftText(id: string): void {
+  for (const listener of Array.from(textListeners.get(id) ?? [])) listener();
 }
 
 const SAVE_DELAY_MS = 500;
@@ -355,6 +385,7 @@ export function restoreComposerDraft(id: string, draft: DraftRestore): void {
   setDraft(store, id, draft.text);
   setDraftAttachments(store, id, draft.attachments);
   setDraftChannelMode(store, id, draft.channelMode ?? "chat");
+  tellDraftText(id);
   for (const listener of restoreListeners.get(id) ?? []) listener(draft);
 }
 
@@ -581,60 +612,37 @@ export function useComposerChannelMode(id: string): [ChannelMode, (next: SetStat
   return [mode, set];
 }
 
-export function useDraft(id: string, legacyId?: string): [string, (next: string) => void] {
-  const store = savedHereIfAllowed();
-  const [text, setText] = useState(() => {
-    const current = getDraft(store, id);
-    if (current || !legacyId) return current;
-    const legacy = getDraft(store, legacyId);
-    if (!legacy) return "";
-    setDraft(store, id, legacy);
-    setDraft(store, legacyId, "");
-    return legacy;
-  });
-  const set = useCallback(
-    (next: string) => {
-      setText(next);
-      setDraft(store, id, next);
-    },
-    [store, id],
-  );
-  useEffect(() => {
-    const unsubscribe = subscribeToDraftRestores(id, (draft) => setText(draft.text));
-    // A rejected request may have restored storage between this mount's init and its listener attaching.
-    setText(getDraft(store, id));
-    return () => {
-      unsubscribe();
-      saveDrafts();
-    };
-  }, [id, store]);
-  return [text, set];
+export function useDraftPart<Part extends string | number | boolean | null>(id: string, partOf: (text: string) => Part): Part {
+  const subscribe = useCallback((listener: () => void) => onDraftText(id, listener), [id]);
+  const part = () => partOf(draftText(id));
+  return useSyncExternalStore(subscribe, part, part);
 }
 
-export function useComposerDraft(
-  id: string,
-  legacyId?: string,
-): [
-  string,
-  (next: string) => void,
-  Attachment[],
-  (next: SetStateAction<Attachment[]>) => void,
-] {
+function moveOldDraft(store: Store, oldId: string, id: string): void {
+  const text = getDraft(store, oldId), attachments = getDraftAttachments(store, oldId);
+  if (text && !getDraft(store, id)) {
+    setDraft(store, id, text);
+    setDraft(store, oldId, "");
+  }
+  if (attachments.length > 0 && getDraftAttachments(store, id).length === 0) {
+    setDraftAttachments(store, id, attachments);
+    setDraftAttachments(store, oldId, []);
+  }
+}
+
+export function useDraftAttachments(id: string, oldId?: string): [Attachment[], (next: SetStateAction<Attachment[]>) => void] {
   const store = savedHereIfAllowed();
-  const [text, setText] = useDraft(id, legacyId);
   const [attachments, setAttachmentState] = useState(() => {
-    const current = getDraftAttachments(store, id);
-    if (current.length > 0 || !legacyId) return current;
-    const legacy = getDraftAttachments(store, legacyId);
-    if (legacy.length === 0) return [];
-    setDraftAttachments(store, id, legacy);
-    setDraftAttachments(store, legacyId, []);
-    return legacy;
+    if (oldId) moveOldDraft(store, oldId, id);
+    return getDraftAttachments(store, id);
   });
   useEffect(() => {
     const unsubscribe = subscribeToDraftRestores(id, (draft) => setAttachmentState(draft.attachments));
     setAttachmentState(getDraftAttachments(store, id));
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      saveDrafts();
+    };
   }, [id, store]);
   const setAttachments = useCallback(
     (next: SetStateAction<Attachment[]>) => {
@@ -652,5 +660,5 @@ export function useComposerDraft(
     },
     [store, id],
   );
-  return [text, setText, attachments, setAttachments];
+  return [attachments, setAttachments];
 }

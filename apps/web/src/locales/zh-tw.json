@@ -1049,7 +1049,6 @@
   "composer.attach.tooLarge": "{name} 超過 {mb} MB。",
   "composer.attach.unsupported": "無法附加 {names}。請選擇支援的圖片、文件或音訊檔。",
   "composer.goal.soloAria": "做到完成",
-  "composer.goal.soloTitle": "做到完成——機器人會持續工作，直到目標達成",
   "composer.goal.chip": "目標",
   "goalRun.coordinating": "{name} 正在協調",
   "goalRun.aria": "目標：{status}",

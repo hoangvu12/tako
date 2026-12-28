@@ -1073,7 +1073,6 @@
   "composer.mention.aria": "Oznacz bota",
   "composer.mention.agent": "Agent",
   "composer.goal.soloAria": "Pracuj do skutku",
-  "composer.goal.soloTitle": "Pracuj do skutku — bot pracuje, aż cel zostanie osiągnięty",
   "composer.goal.chip": "Cel",
   "goalRun.coordinating": "{name} koordynuje",
   "goalRun.aria": "Cel: {status}",

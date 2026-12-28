@@ -13,9 +13,9 @@ import { useYou } from "@/components/organisms/sidebar/use-you";
 import { UserFace } from "@/components/atoms/UserAvatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/organisms/sidebar/sidebar-preview";
 import { SidebarWorkingWord } from "@/components/organisms/sidebar/SidebarWorkingStep";
-import { FadedWhenOffline, WAITING_TONE } from "@/components/organisms/sidebar/SidebarRowMarkers";
+import { FadedWhenOffline } from "@/components/organisms/sidebar/SidebarRowMarkers";
 import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
-import { botRowDropClass, useSidebarBotDrag } from "@/components/organisms/sidebar/SidebarBotDrag";
+import { botRowDropClass, useSidebarBotDrag } from "@/components/organisms/sidebar/use-sidebar-bot-drag";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "@/components/organisms/sidebar/bot-sections";
 import { busyOnRow } from "@/lib/bot-row";
 import { botShowsUnread } from "@/lib/bot-unread";
@@ -118,16 +118,12 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const shownFolders = folders.map((folder) => folder.name);
   const folderDrag = useFolderDrag({ enabled: reordering, names: shownFolders, onOrder: folderOrder.save });
   const folding = useCollapsedFolders();
-  const quiet = useCallback(() => {}, []);
-  const botDrag = useSidebarBotDrag({ dispatch, announce: quiet, onNamed: quiet, onRenamed: quiet, onError: quiet, onCancelled: quiet });
-  const botsOf = (list: readonly Entry[]) => list.map((entry) => entry.bot);
-  const drops = botDrag.arrange({ enabled: reordering, main: botsOf(loose), sectioned: folders.flatMap((folder) => botsOf(folder.entries)), departments: shownFolders, bots: state.bots, taken: shownFolders });
-  const dropZone = (sectionId: string) => ({ "data-sidebar-section-id": sectionId, ...(reordering && drops.list(sectionId) !== undefined ? { "data-bot-drop-list": drops.list(sectionId) } : {}) });
-  const dragRow = (entry: Entry) => {
-    if (!reordering) return {};
-    const { botDrag: drag, botDragging } = drops.row(entry.id);
-    return drag ? { "data-bot-reorder-row": entry.id, ...drag.row(entry.id), className: botRowDropClass(botDragging) } : {};
-  };
+  const idsOf = (list: readonly Entry[]) => list.map((entry) => entry.id);
+  const botDrag = useSidebarBotDrag({ enabled: reordering, lists: new Map([["", idsOf(loose)], ...folders.map((folder): [string, string[]] => [folder.name, idsOf(folder.entries)])]) });
+  const dropZone = (sectionId: string, list: string) => ({ "data-sidebar-section-id": sectionId, ...(botDrag.movable ? { "data-bot-drop-list": list } : {}) });
+  const dragRow = (entry: Entry) => botDrag.isListed(entry.id)
+    ? { "data-bot-reorder-row": entry.id, ...botDrag.drag.row(entry.id), className: botRowDropClass(botDrag.lifted === entry.id) }
+    : {};
   useListFlip(listRef, `${pinned.length}|${folders.map((folder) => `${folder.name}:${folding.collapsed(folder.name) ? "-" : folder.entries.map((entry) => entry.id).join(",")}`).join("|")}|${loose.map((entry) => entry.id).join(",")}`);
   const shown = dataShown(state);
   const waking = useSavedListWaking(state.source === "saved");
@@ -211,7 +207,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                   {folders.map((folder) => {
                     const open = reordering || !folding.collapsed(folder.name);
                     return (
-                      <section key={`folder:${folder.name}`} data-home-folder={folder.name} {...dropZone(userSectionId(folder.name))}
+                      <section key={`folder:${folder.name}`} data-home-folder={folder.name} {...dropZone(userSectionId(folder.name), folder.name)}
                         className={cn(folderDrag.lifted === folder.name && "relative z-20 rounded-[18px] bg-composer shadow-(--shadow-popover)")}>
                         {reordering ? (
                           <h2 data-home-folder-handle={folder.name} data-no-swipe="" {...folderDrag.heading(folder.name)}
@@ -241,7 +237,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
                   })}
                   {loose.length > 0 && (pinned.length > 0 || folders.length > 0) && <h2 className="px-5 pb-1 pt-3 text-[15px] text-ink-secondary">{t("mobile.home.chats")}</h2>}
                   {loose.length > 0 && (
-                    <section {...dropZone(BOTS_SECTION_ID)}>
+                    <section {...dropZone(BOTS_SECTION_ID, "")}>
                       <ul role="list" aria-label={t("mobile.home.chats")} className="px-2">
                         {loose.map((entry) => (
                           <li key={entry.id} data-flip-key={entry.id} {...dragRow(entry)}>
@@ -340,7 +336,7 @@ function PinnedTileFace({ bot }: { bot: Bot }) {
             <Star size={12} fill="currentColor" strokeWidth={0} />
           </span>
         )}
-        {(waiting || unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("absolute right-0.5 top-0.5 size-3 rounded-full ring-[3px] ring-app", waiting ? WAITING_TONE : "bg-ink")} />}
+        {(waiting || unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("absolute right-0.5 top-0.5 size-3 rounded-full ring-[3px] ring-app", waiting ? "bg-waiting" : "bg-ink")} />}
       </span>
       <span className={cn("line-clamp-2 w-full break-words text-center text-[13px] leading-4", unread ? "font-semibold text-ink" : "font-medium text-ink-secondary")}>{bot.name}</span>
     </span>
@@ -391,7 +387,7 @@ function RowFace({ entry }: { entry: Entry }) {
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
           {(callClock || entry.at > 0) && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{callClock ?? listTime(entry.at)}</span>}
-          {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? WAITING_TONE : "bg-ink")} />}
+          {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? "bg-waiting" : "bg-ink")} />}
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>

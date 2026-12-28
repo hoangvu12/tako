@@ -1023,7 +1023,6 @@
   "composer.mention.aria": "Bir botu etiketle",
   "composer.mention.agent": "Ajan",
   "composer.goal.soloAria": "Bitene kadar çalış",
-  "composer.goal.soloTitle": "Bitene kadar çalış — bot hedef tamamlanana kadar çalışmaya devam eder",
   "composer.goal.chip": "Hedef",
   "goalRun.coordinating": "{name} koordine ediyor",
   "goalRun.aria": "Hedef: {status}",

@@ -350,18 +350,7 @@
 .ca-pill[data-tone="quiet"]:enabled:hover { background: var(--ca-hover); color: var(--color-ink); }
 .ca-pill:disabled { cursor: default; opacity: 0.45; }
 
-.ca-dialog .ca-row [data-select-pill] {
-  width: 208px;
-  max-width: none;
-  height: 28px;
-  margin: 0;
-  gap: 6px;
-  padding: 0 8px 0 12px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--ca-control);
-}
-.ca-dialog .ca-row [data-select-pill]:is(:enabled:hover, [aria-expanded="true"]) { background: color-mix(in srgb, var(--color-ink) 6%, var(--ca-control)); }
+.ca-dialog .ca-row [data-dropdown] { width: 208px; }
 
 .ca-window { position: relative; overflow-anchor: none; }
 .ca-window > div { position: absolute; inset-inline: 0; top: 0; will-change: transform; }
@@ -483,37 +472,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
   user-select: all;
 }
 
-.ca-toast {
-  position: absolute;
-  inset-inline: 24px;
-  bottom: 16px;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--color-menu);
-  box-shadow: var(--shadow-popover);
-}
-.ca-toast > :nth-child(2) { flex: 1 1 auto; min-width: 0; }
-.ca-toast[data-kind="error"] > :first-child { color: var(--color-danger); }
-.ca-toast > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin: -3px;
-  padding: 0;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--color-ink-secondary);
-  cursor: pointer;
-}
-.ca-toast > button:hover { color: var(--color-ink); }
-
 .ca-loading { margin: 0; padding: 64px 0; color: var(--color-ink-secondary); text-align: center; }
 .ca-servers { padding-top: 4px; }
 .ca-servers > .ca-group { margin-block: 0 24px; }
@@ -567,7 +525,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-face { width: 28px; height: 28px; margin-inline: 6px; }
 .ca-dialog[data-compact] .ca-pill { height: 36px; padding-inline: 16px; border-radius: 18px; font-size: 15px; }
 .ca-dialog[data-compact] .ca-pill[data-tone="quiet"] { padding-inline: 8px; }
-.ca-dialog[data-compact] .ca-row [data-select-pill] { width: max(132px, calc(100% - 172px)); height: 36px; border-radius: 18px; font-size: 15px; }
+.ca-dialog[data-compact] .ca-row [data-dropdown] { width: max(132px, calc(100% - 172px)); height: 36px; font-size: 15px; }
 .ca-dialog[data-compact] .ca-hero { padding: 8px 16px 0; }
 .ca-dialog[data-compact] .ca-hero h2 { font-size: 18px; line-height: 24px; }
 .ca-dialog[data-compact] .ca-input { min-height: 40px; }
@@ -577,7 +535,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-dialog[data-compact] .ca-servers :is([data-settings-heading], [data-row-hint], [data-settings-footnote]) { font-size: 14px; line-height: 20px; }
 .ca-dialog[data-compact] .ca-servers .ui-button { height: 36px; font-size: 15px; }
 
-/* phone sheet / pushed-page presentation: fills its sheet container seamlessly */
 .tako-mobile :is([data-phone-pushed-page], .mobile-sheet) .ca-scrim {
   position: relative;
   inset: auto;

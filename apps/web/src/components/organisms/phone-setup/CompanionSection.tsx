@@ -7,7 +7,9 @@ import {
 } from "./PhoneSetupFlow";
 import { ConnectionDetail } from "./ConnectionDetail";
 import { MobilePairingCard } from "./MobilePairingCard";
-import { SettingRow, SettingsRows, Switch } from "@/components/molecules/SettingsPrimitives";
+import { Button } from "@/components/atoms/Button";
+import { Switch } from "@/components/atoms/Switch";
+import { SettingRow, SettingsRows } from "@/components/molecules/SettingsPrimitives";
 import { NavRow, NoteRow, useSubPage } from "@/components/molecules/ListRows";
 import { PHONE_ADVANCED_PAGE } from "@/components/organisms/settings/settings-page-ids";
 import { SlidersHorizontal } from "@/icons";
@@ -92,32 +94,20 @@ export function CompanionSection() {
               checked={state.enabled}
               aria-label={t("remote.title")}
               disabled={c.busy}
-              onClick={() => void c.act((companion) => (state.enabled ? companion.stop() : companion.start()))}
+              onCheckedChange={(on) => c.act((companion) => (on ? companion.start() : companion.stop()))}
             />
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.tailscale")} subtitle={<span aria-live="polite">{tailscaleStatus.title}</span>}>
             {tailscaleStatus.ready ? (
-              <button
-                type="button"
-                disabled={c.busy}
-                onClick={() => pair(c.useTailscale)}
-                className="ui-button"
-              >
-                {t("settings.w6.phone.pair")}
-              </button>
+              <Button size="row" disabled={c.busy} onClick={() => pair(c.useTailscale)}>{t("settings.w6.phone.pair")}</Button>
             ) : (
-              <button
-                type="button"
-                disabled={c.busy}
-                onClick={c.refreshTailscale}
-                className="ui-button"
-              >
-                {c.busy ? t("common.checking") : state.enabled ? t("remote.checkAgain") : t("settings.w6.phone.check")}
-              </button>
+              <Button size="row" busy={c.busy} busyLabel={t("common.checking")} onClick={c.refreshTailscale}>
+                {state.enabled ? t("remote.checkAgain") : t("settings.w6.phone.check")}
+              </Button>
             )}
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.wifi")}>
-            <button type="button" disabled={c.busy} onClick={() => pair(c.useLocal)} className="ui-button">{t("settings.w6.phone.pair")}</button>
+            <Button size="row" disabled={c.busy} onClick={() => pair(c.useLocal)}>{t("settings.w6.phone.pair")}</Button>
           </SettingRow>
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}

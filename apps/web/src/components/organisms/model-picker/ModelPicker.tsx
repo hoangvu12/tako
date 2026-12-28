@@ -19,7 +19,7 @@ import { keepsItsOwnLogin, needsCli, needsSignIn } from "@/lib/engine-needs";
 import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { offersLocalModels, probeLocalModels } from "@/components/organisms/engines/local-model-probe";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
+import { useCloseWhenOff } from "@/components/atoms/off";
 import { StoreRefContext } from "@/state/store-ref-context";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
@@ -28,7 +28,7 @@ import { PickerPopover, usePickerKeys } from "./PickerPopover";
 import { effortLabel, type PickerFast, type PickerThinking } from "./PickerThinking";
 import { aiTiles, type AiTileId } from "@/components/organisms/onboarding/funnel";
 import { ConnectAiDialog } from "@/components/organisms/onboarding/ConnectAi";
-import { Toast } from "@/components/molecules/Toast";
+import { say, type ToastTone } from "@/components/molecules/Toasts";
 import { starKey, useStarredModels } from "@/lib/starred-models";
 import { useAiOrder } from "@/lib/ai-order";
 import { noteRecentModels, useRecentModels } from "@/lib/recent-models";
@@ -53,6 +53,7 @@ function modelProvider(instance: InstanceInfo | undefined, model: string): strin
 export const variantLabel = (option: ModelVariantOption, driverKind?: string): string =>
   option.id === "default" && driverKind === "opencodeGo" ? t("model.variant.openCodeDefault") : option.label;
 
+const sayHere = (text: string, tone?: ToastTone) => say(text, { kind: "model", tone });
 
 export function ModelPicker({
   bot,
@@ -102,7 +103,6 @@ export function ModelPicker({
     return () => runForAll.current?.abort();
   }, [bot.id, bot.deviceOffline]);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
-  const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
   const [disconnecting, setDisconnecting] = useState<{ instance: InstanceInfo; provider: string; busy?: boolean } | null>(null);
   const [changedBotModel, setChangedBotModel] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -206,7 +206,7 @@ export function ModelPicker({
     }
     close(true);
     dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: false, selection: profile.modelSelection, ...(working ? { nextTurn: true } : {}) });
-    if (working) setToast({ text: t("model.picker.nextMessage", { model: botModelName }), tone: "done" });
+    if (working) sayHere(t("model.picker.nextMessage", { model: botModelName }));
   };
 
   const saveAsBotModel = ({ bot: one, threadId: thread, selection: next }: BotSave) => new Promise<SaveAnswer>((onSettled) => {
@@ -230,11 +230,11 @@ export function ModelPicker({
     setWaitingStarKey(null);
     if (outcome.result === "stopped") {
       if (!outcome.text) return;
-      setToast({ text: outcome.text, tone: "error" });
+      sayHere(outcome.text, "error");
       return done("asked");
     }
     if (run.signal.aborted && !outcome.allSaved) dispatch({ type: "error", message: outcome.text });
-    else setToast({ text: outcome.text, tone: outcome.anySaved ? "done" : "error" });
+    else sayHere(outcome.text, outcome.anySaved ? "done" : "error");
     if (!run.signal.aborted) done(outcome.anySaved ? "applied" : "asked");
   };
 
@@ -244,8 +244,8 @@ export function ModelPicker({
     if (variant !== undefined) nextSelection.variant = variant;
     dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: updatesBotDefault, selection: nextSelection, ...(working ? { nextTurn: true } : {}) });
     if (updatesBotDefault && threadId) setChangedBotModel(true);
-    if (toastText) setToast({ text: toastText, tone: "done" });
-    else if (working) setToast({ text: t("model.picker.nextMessage", { model: modelName(instance, model, variant) }), tone: "done" });
+    if (toastText) sayHere(toastText);
+    else if (working) sayHere(t("model.picker.nextMessage", { model: modelName(instance, model, variant) }));
     done("applied");
   };
 
@@ -266,10 +266,10 @@ export function ModelPicker({
     const tile = aiTiles(state.instances, engineReady).find((one) => one.id === tileId);
     const instance = tile?.candidates.find(engineReady);
     if (!tile || !instance) return;
-    if (working) return setToast({ text: t("model.picker.connectedName", { name: tile.label }), tone: "done" });
+    if (working) return sayHere(t("model.picker.connectedName", { name: tile.label }));
     const options = instance.models.options;
     const model = (options.find((option) => option.id === instance.models.default) ?? options.find((option) => !option.custom) ?? options[0])?.id;
-    if (!model) return setToast({ text: t("model.picker.connectedName", { name: tile.label }), tone: "done" });
+    if (!model) return sayHere(t("model.picker.connectedName", { name: tile.label }));
     commit(instance, model, undefined, offersScope ? to : "bot", () => {}, t("model.picker.nowUses", { name: profile.name, model: modelName(instance, model) }));
   };
 
@@ -280,7 +280,7 @@ export function ModelPicker({
     if (offersScope && scope === "all" && !backup) {
       const name = `${modelName(active, selection.model)} · ${effort ? effortLabel(effort) : t("model.effort.default")}`;
       void levelForEveryBot({ selection: effort ? { ...model, effort } : model, name, opened: { botId: bot.id, threadId: threadId ?? bot.threadId } }, latestBots.current(), saveAsBotModel)
-        .then(({ text, anySaved }) => setToast({ text, tone: anySaved ? "done" : "error" }));
+        .then(({ text, anySaved }) => sayHere(text, anySaved ? "done" : "error"));
       return;
     }
     dispatch({ type: "setModel", botId: bot.id, threadId, ...(threadId && savesLevelToBot ? { updateBotDefault: true } : {}),
@@ -485,10 +485,9 @@ export function ModelPicker({
       {menu}
       {sheetMenu}
       {handoff && <ConnectAiDialog tested={null} opened={handoff.tile} onClose={() => setHandoff(null)} onConnected={connected} />}
-      {toast && <Toast text={toast.text} tone={toast.tone} onDone={() => setToast(null)} data-notice-toast="model" />}
       {!contained && changedBotModel && !open && ownModelThreads > 0 && (
         <div data-thread-models-notice role="status"
-          className="menu-surface absolute right-0 top-full z-30 mt-1 flex w-max max-w-[min(300px,calc(100vw-2rem))] items-center gap-2 py-1.5 pl-3 pr-1.5 text-[13px] leading-[18px]">
+          className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[min(300px,calc(100vw-2rem))] items-center gap-2 rounded-(--radius-menu) bg-menu py-1.5 pl-3 pr-1.5 text-[13px] leading-[18px] shadow-(--menu-shadow)">
           <ThreadModelsLine bot={profile} />
           <button type="button" aria-label={t("common.close")} onClick={() => setChangedBotModel(false)}
             className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
@@ -510,9 +509,9 @@ export function ModelPicker({
           setDisconnecting({ ...disconnecting, busy: true });
           void request(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: true }) })
             .then(() => {
-              setToast({ text: t("model.picker.disconnected", { name: provider }), tone: "done" });
+              sayHere(t("model.picker.disconnected", { name: provider }));
               return refreshInstances().catch(() => {});
-            }, (cause: unknown) => setToast({ text: friendlyError(cause), tone: "error" }))
+            }, (cause: unknown) => sayHere(friendlyError(cause), "error"))
             .finally(() => setDisconnecting(null));
         }}
       />

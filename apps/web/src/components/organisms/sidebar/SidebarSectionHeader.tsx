@@ -1,63 +1,51 @@
 import { MoreHorizontal } from "@/icons";
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
+import { BareField } from "@/components/atoms/BareField";
+import { Pressable } from "@/components/atoms/Pressable";
 import { Icon } from "@/components/atoms/icons/Icon";
-import { GROK_FOCUS } from "@/components/atoms/SidebarSimpleTop";
 import { t } from "@/lib/i18n";
 import {
   sidebarAttentionLabel,
   type SidebarSectionAttention,
 } from "@/lib/sidebar-attention";
-import type { SectionNaming } from "./SidebarBotDrag";
+import { createMenuController, MenuContextTrigger, MenuTrigger } from "@/components/molecules/Menu";
+import type { SectionNaming } from "./use-section-naming";
+
+export const sectionMenu = createMenuController<string>();
 
 const LINE_BOX = "flex h-[30px] min-w-0 flex-1 items-center gap-1.5 rounded-[6px] px-2 pb-1.5 pt-2 text-[13px] leading-[18px]";
 
-export function SidebarSectionHeader({
-  name,
-  collapsed,
-  attention,
-  onToggle,
-  reorderable: canReorder,
-  dragging,
-  onDragStart,
-  onDragEnd,
-  onMove,
-  onContextMenu,
-  onMenu,
-  menuOpen = false,
-  count,
-  naming,
-  dropInto = false,
-}: {
+export interface SectionHeaderProps {
+  locale: string;
+  id: string;
   name: string;
-  collapsed: boolean;
-  attention?: SidebarSectionAttention;
-  onToggle?: () => void;
-  reorderable: boolean;
-  dragging: boolean;
-  onDragStart?: (event: DragEvent<HTMLElement>) => void;
-  onDragEnd?: () => void;
-  onMove?: (direction: -1 | 1) => void;
-  onContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
-  line?: boolean;
-  onMenu?: (button: HTMLButtonElement) => void;
-  menuOpen?: boolean;
+  collapsed?: boolean;
   count?: number;
-  naming?: SectionNaming;
+  attention?: SidebarSectionAttention | null;
+  hasMenu?: boolean;
+  reorderable?: boolean;
+  dragging?: boolean;
   dropInto?: boolean;
-}) {
+  naming?: SectionNaming;
+  onToggle?: (id: string) => void;
+  onMove?: (id: string, direction: -1 | 1) => void;
+  onDragStart?: (id: string, event: DragEvent<HTMLElement>) => void;
+  onDragEnd?: () => void;
+}
+
+export const SidebarSectionHeader = memo(function SidebarSectionHeader({
+  id, name, collapsed = false, count, attention, hasMenu = false, reorderable: canReorder = false, dragging = false, dropInto = false, naming,
+  onToggle, onMove, onDragStart, onDragEnd,
+}: SectionHeaderProps) {
   const reorderable = canReorder && !naming;
   const attentionLabel = attention ? sidebarAttentionLabel(attention) : "";
   const onHeaderKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!reorderable || !event.altKey) return;
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      onMove?.(-1);
-    } else if (event.key === "ArrowDown") {
-      event.preventDefault();
-      onMove?.(1);
-    }
+    const step = !reorderable || !event.altKey ? null : event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : null;
+    if (!step) return;
+    event.preventDefault();
+    onMove?.(id, step);
   };
   const dropMark = dropInto ? "bg-ink/[0.06]" : undefined;
 
@@ -70,30 +58,31 @@ export function SidebarSectionHeader({
     </span>
   );
   return (
-    <div
+    <MenuContextTrigger
+      controller={sectionMenu}
+      payload={id}
+      disabled={!hasMenu || Boolean(naming) || dragging}
       data-section={name}
       data-sidebar-section-line=""
       data-section-drop={dropInto ? "" : undefined}
-      tabIndex={onContextMenu ? -1 : undefined}
-      onContextMenu={naming ? undefined : onContextMenu}
+      tabIndex={hasMenu ? -1 : undefined}
       draggable={reorderable || undefined}
-      onDragStart={reorderable ? onDragStart : undefined}
+      onDragStart={reorderable ? (event) => onDragStart?.(id, event) : undefined}
       onDragEnd={reorderable ? onDragEnd : undefined}
       className={cn("group/section relative flex h-[30px] shrink-0 items-stretch rounded-[6px]", dragging && "opacity-40", dropMark)}
     >
       {naming ? <div className={LINE_BOX}><SectionNameField {...naming} /></div> : onToggle ? (
-        <button
-          type="button"
-          onClick={onToggle}
+        <Pressable
+          onClick={() => onToggle(id)}
           onKeyDown={onHeaderKeyDown}
           aria-expanded={!collapsed}
           aria-keyshortcuts={reorderable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-          className={cn(LINE_BOX, "text-left hover:bg-ink/[0.06] active:bg-ink/[0.06]", GROK_FOCUS, reorderable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
+          className={cn(LINE_BOX, "text-left hover:bg-ink/[0.06] active:bg-ink/[0.06]", reorderable && "cursor-grab active:cursor-grabbing")}
         >
           <span className="min-w-0 flex-1 truncate text-[12px] leading-4 tracking-[0.015em] text-ink-secondary">{name}</span>
           {collapsed && <SectionAttention attention={attention} label={attentionLabel} />}
           {tail}
-        </button>
+        </Pressable>
       ) : (
         <div className={LINE_BOX}>
           <span className="min-w-0 flex-1 truncate text-[12px] leading-4 tracking-[0.015em] text-ink-secondary">{name}</span>
@@ -101,22 +90,20 @@ export function SidebarSectionHeader({
           {tail}
         </div>
       )}
-      {onMenu && !naming && (
-        <button
-          type="button"
+      {hasMenu && !naming && (
+        <MenuTrigger
+          controller={sectionMenu}
+          payload={id}
           aria-label={t("sidebar.bot.actions", { name })}
           title={t("sidebar.bot.actions", { name })}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          onClick={(event) => onMenu(event.currentTarget)}
-          className="absolute inset-y-0 right-1 my-auto flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded-[5px] bg-[color-mix(in_srgb,var(--color-raised)_75%,var(--color-panel))] pointer-events-none text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus section-focus-seen:pointer-events-auto section-focus-seen:opacity-100 touch:pointer-events-auto touch:static touch:bg-transparent touch:opacity-100"
+          className="absolute inset-y-0 right-1 my-auto flex h-[18px] w-[22px] shrink-0 items-center justify-center rounded-[5px] bg-[color-mix(in_srgb,var(--color-raised)_75%,var(--color-panel))] pointer-events-none text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 section-focus-seen:pointer-events-auto section-focus-seen:opacity-100 touch:pointer-events-auto touch:static touch:bg-transparent touch:opacity-100"
         >
           <MoreHorizontal size={15} aria-hidden="true" />
-        </button>
+        </MenuTrigger>
       )}
-    </div>
+    </MenuContextTrigger>
   );
-}
+});
 
 function SectionNameField({ value, label, onCommit, onCancel }: SectionNaming) {
   const [draft, setDraft] = useState(value);
@@ -133,13 +120,13 @@ function SectionNameField({ value, label, onCommit, onCancel }: SectionNaming) {
     else onCancel();
   };
   return (
-    <input
+    <BareField
       ref={field}
       data-section-name-field=""
       value={draft}
       maxLength={60}
       aria-label={label}
-      onChange={(event) => setDraft(event.target.value)}
+      onValueChange={setDraft}
       onBlur={() => settle(true)}
       onKeyDown={(event) => {
         if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -151,12 +138,12 @@ function SectionNameField({ value, label, onCommit, onCancel }: SectionNaming) {
           settle(false);
         }
       }}
-      className="h-4 min-w-0 flex-1 bg-transparent p-0 text-[12px] leading-4 tracking-[0.015em] text-ink-secondary outline-none"
+      className="h-4 flex-1 p-0 text-[12px] leading-4 tracking-[0.015em] text-ink-secondary touch:text-[12px]"
     />
   );
 }
 
-function SectionAttention({ attention, label }: { attention?: SidebarSectionAttention; label: string }) {
+function SectionAttention({ attention, label }: { attention?: SidebarSectionAttention | null; label: string }) {
   return (
     <>
       {attention && attention.waiting > 0 && (

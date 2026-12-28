@@ -38,14 +38,14 @@ function dismissedExpiries(): Record<string, ExpiryKey> {
 }
 
 export function resendNoticeShows(input: {
-  task: Pick<Task, "cacheExpiresAt" | "usage"> | undefined; claude: boolean; busy: boolean; draft: string; now: number; dismissedFor: ExpiryKey | undefined;
+  task: Pick<Task, "cacheExpiresAt" | "usage"> | undefined; claude: boolean; busy: boolean; isCommand: boolean; now: number; dismissedFor: ExpiryKey | undefined;
 }): boolean {
   const expiry = input.task?.cacheExpiresAt;
-  if (!input.claude || input.busy || (expiry !== undefined && expiry > input.now) || input.draft.startsWith("/")) return false;
+  if (!input.claude || input.busy || (expiry !== undefined && expiry > input.now) || input.isCommand) return false;
   return (input.task?.usage?.context?.tokens ?? 0) >= IDLE_COMPACT_MIN_TOKENS && input.dismissedFor !== (expiry ?? "unknown");
 }
 
-export function useResendNotice(task: Task | undefined, claude: boolean, busy: boolean, draft: string): { tokens: number; dismiss: () => void } | null {
+export function useResendNotice(task: Task | undefined, claude: boolean, busy: boolean, isCommand: boolean): { tokens: number; dismiss: () => void } | null {
   const threadId = task?.threadId;
   const expiry = task?.cacheExpiresAt;
   const [, recheck] = useReducer((count: number) => count + 1, 0);
@@ -55,7 +55,7 @@ export function useResendNotice(task: Task | undefined, claude: boolean, busy: b
     const timer = setTimeout(recheck, expiry - Date.now() + 250);
     return () => clearTimeout(timer);
   }, [expiry]);
-  if (!threadId || !resendNoticeShows({ task, claude, busy, draft, now: Date.now(), dismissedFor: dismissed[threadId] })) return null;
+  if (!threadId || !resendNoticeShows({ task, claude, busy, isCommand, now: Date.now(), dismissedFor: dismissed[threadId] })) return null;
   return {
     tokens: task.usage!.context!.tokens!,
     dismiss: () => {

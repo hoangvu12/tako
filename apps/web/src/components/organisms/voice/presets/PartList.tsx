@@ -1,8 +1,7 @@
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { WirePreset } from "../../../../../../../packages/shared/voice-presets";
-import { Check, HardDrive, Monitor, Phone, Smartphone } from "@/icons";
+import { Check, HardDrive, Monitor, Phone, Smartphone } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
@@ -12,12 +11,12 @@ import { useStore } from "@/state/store";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { rowCls, rowEndCls, RowText, useSubPage } from "@/components/molecules/ListRows";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
-import { secondLine, Warning } from "@/components/organisms/voice/choose/ModelRow";
-import { ServiceLogo } from "@/components/organisms/voice/choose/ServiceLogo";
-import { cancelDownload, downloadedSoFar, downloadModel, downloadSize, serviceName, useModelsOnThisComputer, type ModelOnThisComputer, type ServiceId } from "@/components/organisms/voice/choose/services";
-import { servicePage } from "@/components/organisms/voice/choose/VoicePages";
+import { Popover } from "@/components/molecules/Popover";
+import { POPUP_EDGE, POPUP_GAP } from "@/components/molecules/popup";
+import { secondLine, Warning } from "../choose/ModelRow";
+import { ServiceLogo } from "../choose/ServiceLogo";
+import { cancelDownload, downloadedSoFar, downloadModel, downloadSize, serviceName, useModelsOnThisComputer, type ModelOnThisComputer, type ServiceId } from "../choose/services";
+import { servicePage } from "../choose/VoicePages";
 import { languagesIn } from "./hearing-languages";
 import type { MixOnTheWire } from "./HearsRow";
 import {
@@ -27,11 +26,9 @@ import {
 } from "./part-list";
 import { BUTTON_BESIDE_A_PILL, CalmUntilInUse, DownloadsWithThePagesOwnButton, PartRow, PartSize, partTitle, type AddKey } from "./PartRow";
 
-const GAP = 4;
-const WINDOW_EDGE = 8;
 const PHONE_WIDTH = 640;
 const TALLEST = 460;
-const WIDTH = 440;
+const ROOM_FOR_A_FEW_ROWS = 220;
 const ROWS_IN_VIEW_WHEN_ONE_OPENS = 3;
 const SAME_AS_CALLS = "same-as-calls";
 const THIS_PHONE = "this-phone";
@@ -141,7 +138,47 @@ function RowBody({ row, reading }: { row: ListedRow; reading: boolean }) {
 }
 
 const LIST_EDGE = 6;
-interface Place { top?: number; bottom?: number; right: number; up: boolean; maxHeight: number }
+const GOES_ON_BELOW_PX = 4;
+
+function placeInsideItsWindow(anchor: Element): { side: "top" | "bottom"; maxHeight: number } {
+  const box = anchor.getBoundingClientRect();
+  const settings = anchor.closest('[role="dialog"]')?.getBoundingClientRect();
+  const below = Math.min(window.innerHeight, settings?.bottom ?? Infinity) - box.bottom - POPUP_GAP - POPUP_EDGE;
+  const above = box.top - Math.max(0, settings?.top ?? 0) - POPUP_GAP - POPUP_EDGE;
+  const side = below < ROOM_FOR_A_FEW_ROWS && above > below ? "top" : "bottom";
+  return { side, maxHeight: Math.min(TALLEST, side === "top" ? above : below) };
+}
+
+function RowsInView({ rows, active, domId, children }: { rows: readonly ListedRow[]; active: string | null; domId: (rowId: string) => string; children: ReactNode }) {
+  const end = useRef<HTMLDivElement>(null);
+  const [goesOnBelow, setGoesOnBelow] = useState(false);
+  const opener = rows.find((row) => idOf(row) === active && isOpen(row));
+  const itsRows = opener ? rows.filter((row) => row !== opener && isWithin(row, idOf(opener))) : [];
+  const lastToShow = itsRows[Math.min(ROWS_IN_VIEW_WHEN_ONE_OPENS, itsRows.length) - 1];
+  const toShow = [lastToShow && domId(idOf(lastToShow)), active === null ? undefined : domId(active)].filter((one) => one !== undefined).join(" ");
+  useEffect(() => {
+    const list = end.current!.parentElement!;
+    for (const id of toShow.split(" ").filter(Boolean)) {
+      const row = document.getElementById(id);
+      if (!row) continue;
+      const box = list.getBoundingClientRect();
+      const above = row.previousElementSibling, heading = above?.hasAttribute("data-voice-part-list-heading") ? above : row;
+      const hiddenAbove = box.top - heading.getBoundingClientRect().top, hiddenBelow = row.getBoundingClientRect().bottom - box.bottom;
+      if (hiddenAbove > 0) list.scrollTop -= hiddenAbove + LIST_EDGE;
+      else if (hiddenBelow > 0) list.scrollTop += hiddenBelow + LIST_EDGE;
+    }
+    const seeWhetherItGoesOn = () => setGoesOnBelow(list.scrollHeight - list.scrollTop - list.clientHeight > GOES_ON_BELOW_PX);
+    seeWhetherItGoesOn();
+    list.addEventListener("scroll", seeWhetherItGoesOn, { passive: true });
+    return () => list.removeEventListener("scroll", seeWhetherItGoesOn);
+  }, [toShow, rows.length]);
+  return (
+    <>
+      {children}
+      <div ref={end} aria-hidden="true" className={cn(FADE_OVER_ITS_LAST_ROW, !goesOnBelow && "hidden")} />
+    </>
+  );
+}
 const NOTHING_READ: ReadFromServices = { models: {}, unread: [] };
 
 export interface FollowsCalls { picked: boolean; hears: string | undefined; onPick(): void }
@@ -165,12 +202,10 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
   const [read, setRead] = useState(NOTHING_READ);
   const [reading, setReading] = useState<ServiceId | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [place, setPlace] = useState<Place | null>(null);
-  const [goesOnBelow, setGoesOnBelow] = useState(false);
+  const [place, setPlace] = useState<ReturnType<typeof placeInsideItsWindow>>({ side: "bottom", maxHeight: TALLEST });
   const trigger = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const anchor = useRef<Element>(null);
   const id = useId();
-  const motion = useMenuMotion(open);
 
   const files = useModelsOnThisComputer(), here = { files, locale: activeLocale(), canDownload: languageFiles !== undefined };
   const { onComputer, services } = rowsOf(offers, picked, unfolded, read, here);
@@ -185,12 +220,13 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
     setOpen(false);
     if (refocus) trigger.current?.focus({ preventScroll: true });
   };
-  useCloseWhenOff(open, close);
   const show = () => {
     setUnfolded(ALL_FOLDED);
     const closed = rowsOf(offers, picked, ALL_FOLDED, read, here);
     const first = [...closed.onComputer, ...closed.services].find(isPickedHere) ?? (followsCalls ? undefined : closed.onComputer[0] ?? closed.services[0]);
     setActiveId(thisPhone?.picked ? THIS_PHONE : first ? idOf(first) : followsCalls ? SAME_AS_CALLS : null);
+    anchor.current = (window.innerWidth < PHONE_WIDTH ? trigger.current!.closest("[data-setting-row]") : null) ?? trigger.current!;
+    setPlace(placeInsideItsWindow(anchor.current));
     setOpen(true);
   };
 
@@ -264,54 +300,6 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
     </div>
   );
 
-  useLayoutEffect(() => {
-    if (!open) { if (!motion.shown) setPlace(null); return; }
-    if (!trigger.current) return;
-    const button = trigger.current.getBoundingClientRect(), row = window.innerWidth < PHONE_WIDTH ? trigger.current.closest("[data-setting-row]")?.getBoundingClientRect() : undefined;
-    const box = { top: Math.min(button.top, row?.top ?? button.top), bottom: Math.max(button.bottom, row?.bottom ?? button.bottom), right: button.right };
-    const settings = trigger.current.closest('[role="dialog"]')?.getBoundingClientRect();
-    const lowest = Math.min(window.innerHeight, settings?.bottom ?? Infinity), highest = Math.max(0, settings?.top ?? 0);
-    const below = lowest - WINDOW_EDGE - box.bottom - GAP, above = box.top - GAP - WINDOW_EDGE - highest;
-    const up = below < 220 && above > below;
-    const right = Math.max(WINDOW_EDGE, Math.min(window.innerWidth - box.right, window.innerWidth - WINDOW_EDGE - Math.min(WIDTH, window.innerWidth - 2 * WINDOW_EDGE)));
-    setPlace({ right, up, maxHeight: Math.min(TALLEST, up ? above : below), ...(up ? { bottom: window.innerHeight - box.top + GAP } : { top: box.bottom + GAP }) });
-  }, [open, motion.shown]);
-
-  const placed = place !== null;
-  const seeWhetherItGoesOn = () => { const el = list.current; if (el) setGoesOnBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 4); };
-  useEffect(() => { if (open && placed) list.current?.focus({ preventScroll: true }); }, [open, placed]);
-  useLayoutEffect(() => {
-    if (!open || !placed) return;
-    const inView = (rowId: string | null | undefined) => {
-      const row = rowId ? document.getElementById(`${id}-${rowId}`) : null, box = list.current?.getBoundingClientRect();
-      if (!row || !box) return;
-      const above = row.previousElementSibling, heading = above?.hasAttribute("data-voice-part-list-heading") ? above : row;
-      const hiddenAbove = box.top - heading.getBoundingClientRect().top, hiddenBelow = row.getBoundingClientRect().bottom - box.bottom;
-      if (hiddenAbove > 0) list.current!.scrollTop -= hiddenAbove + LIST_EDGE;
-      else if (hiddenBelow > 0) list.current!.scrollTop += hiddenBelow + LIST_EDGE;
-    };
-    const opener = rows.find((row) => idOf(row) === activeId && isOpen(row));
-    const itsRows = opener ? rows.filter((row) => row !== opener && isWithin(row, idOf(opener))) : [];
-    const lastToShow = itsRows[Math.min(ROWS_IN_VIEW_WHEN_ONE_OPENS, itsRows.length) - 1];
-    inView(lastToShow && idOf(lastToShow));
-    inView(activeId);
-    seeWhetherItGoesOn();
-  }, [open, placed, activeId, unfolded, id, rows.length]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!list.current?.contains(target) && !trigger.current?.contains(target)) close(false);
-    };
-    const dismiss = () => close(false);
-    document.addEventListener("pointerdown", away, true);
-    window.addEventListener("resize", dismiss);
-    return () => {
-      document.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("resize", dismiss);
-    };
-  }, [open]);
-
   const moveTo = (index: number) => { const next = ids[(index + ids.length) % ids.length]; if (next !== undefined) setActiveId(next); };
   const onKeyDown = (event: KeyboardEvent) => {
     const row = rows.find((one) => idOf(one) === activeId);
@@ -367,19 +355,16 @@ export function PartList({ part, title, offers, picked, mark, value, followsCall
         <span className="min-w-0 flex-1 truncate text-start">{value}</span>
         <Icon name="chevron-down" size={10} className="shrink-0 text-ink/[0.66] transition-[rotate] duration-150 ease-out group-aria-expanded:rotate-180 group-aria-expanded:text-ink motion-reduce:transition-none" />
       </button>
-      {motion.shown && place && createPortal(
-        <div ref={list} {...motion.exitProps} id={`${id}-list`} role="tree" tabIndex={-1} aria-label={title}
-          aria-activedescendant={active >= 0 ? domId(ids[active]!) : undefined} data-voice-part-list-open={part} onKeyDown={onKeyDown} onScroll={seeWhetherItGoesOn}
-          style={{ top: place.top, bottom: place.bottom, right: place.right, width: `min(${WIDTH}px, calc(100vw - ${2 * WINDOW_EDGE}px))`, maxHeight: place.maxHeight, transformOrigin: place.up ? "right bottom" : "right top" }}
-          className={cn(motion.className, COLUMNS, "fixed z-[2147482000] content-start gap-y-0.5 overflow-y-auto rounded-2xl bg-menu px-3.5 py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}>
+      <Popover open={open} onClose={close} anchor={anchor} alsoInside={trigger} label={title} role="tree" id={`${id}-list`} side={place.side} style={{ maxHeight: place.maxHeight }}
+        aria-activedescendant={active >= 0 ? domId(ids[active]!) : undefined} data-voice-part-list-open={part} initialFocus="content" onKeyDown={onKeyDown}
+        className={cn(COLUMNS, "w-[440px] max-w-[calc(100vw-16px)] content-start gap-y-0.5 overflow-y-auto rounded-2xl px-3.5 py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink [scrollbar-width:none]")}>
+        <RowsInView rows={rows} active={activeId} domId={domId}>
           {followsCalls && besideTheList(SAME_AS_CALLS, followsCallsNow, follow, <Phone size={14} aria-hidden="true" />, t("voice.dictation.sameAsCalls"), followsCalls.hears)}
           {thisPhone && besideTheList(THIS_PHONE, thisPhone.picked, hearOnThisPhone, <Smartphone size={14} aria-hidden="true" />, t("mobile.settings.phone"), t("dictation.thisPhone.hint"))}
           {group("on-computer", t("voice.local.name"), onComputer)}
           {group("services", t("voice.settings.services"), services)}
-          {goesOnBelow && <div aria-hidden className={FADE_OVER_ITS_LAST_ROW} />}
-        </div>,
-        document.body,
-      )}
+        </RowsInView>
+      </Popover>
     </>
   );
 }

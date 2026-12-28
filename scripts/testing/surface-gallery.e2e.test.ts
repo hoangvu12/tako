@@ -88,7 +88,7 @@ const click = (selector: string, nth = 0) => ({ run: CLICK(selector, nth), ready
 const context = (selector: string, nth = 0) => ({ run: CONTEXT(selector, nth), ready: selector });
 const typing = (text: string) => ({ run: TYPE(text), ready: "textarea[aria-label]" });
 const SELECT = `{ type: "select", id: window.__surfaceGallery.botId }`;
-const POPOVER = `[role=menu], [role=listbox], [role=dialog]:not([aria-modal=true]), .popover-surface, .menu-surface, [data-mention-menu], [data-slash-menu]`;
+const POPOVER = `[role=menu], [role=listbox], [role=dialog]:not([aria-modal=true]), .popover-surface, .menu-surface, .tako-popup`;
 const SMALL: Record<string, { open: string | null; run?: string; ready?: string; hover?: string; query?: string; scope?: string }> = {
   "bot-actions": { open: SELECT, ...click("[data-bot-actions]", 1), scope: POPOVER },
   "bot-context": { open: SELECT, ...context("[data-sidebar-bot-row]", 1), scope: POPOVER },
@@ -97,6 +97,7 @@ const SMALL: Record<string, { open: string | null; run?: string; ready?: string;
   "slash-menu": { open: SELECT, ...typing("/"), scope: POPOVER },
   "reaction-picker": { open: SELECT, ...click('[aria-label="Add reaction"]'), scope: POPOVER },
   "message-actions": { open: SELECT, ...click('[aria-label="Message actions"]'), scope: POPOVER },
+  "context-ring": { open: SELECT, hover: "[data-context-ring]", scope: POPOVER },
   "account-menu": { open: SELECT, ...click('[data-sidebar-footer] button'), scope: POPOVER },
   "sidebar-search": { open: SELECT, ...click("[data-sidebar-search-toggle]"), scope: "#root" },
   "panel-share": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-share]"), scope: POPOVER },
@@ -105,7 +106,7 @@ const SMALL: Record<string, { open: string | null; run?: string; ready?: string;
   "panel-rename": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-rename]"), scope: "#root" },
   "panel-avatar": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-avatar]"), scope: "#root" },
   "settings-select": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select="theme"]'), scope: POPOVER },
-  "settings-sending": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select][aria-label="Sending while a bot works"]'), scope: POPOVER },
+  "settings-sending": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[aria-label="Sending while a bot works"]'), scope: POPOVER },
   "tooltip-mic": { open: SELECT, hover: "[data-voice-mic]", scope: ".ui-tooltip" },
   "toast-done": { open: SELECT, query: "card=toast-done", scope: ".ui-toast" },
   "toast-error": { open: SELECT, query: "card=toast-error", scope: ".ui-toast" },

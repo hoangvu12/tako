@@ -1,20 +1,20 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useId, useLayoutEffect, useState, type FormEvent } from "react";
 import { AnimatePresence } from "motion/react";
+import { Button } from "@/components/atoms/Button";
+import { TextField } from "@/components/atoms/TextField";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
-import { keyIn, keyInSend, maskKey, offerToSecretCard, openSecretCard, storeInVault, suggestedName, withVaultRef, type KeyInSend } from "@/lib/composer-secret";
-import { pastedTextFile } from "@/lib/composer-attachments";
-import type { Message } from "@/state/store";
-import { vaultRef, vaultSecretName } from "../../../../../../packages/shared/vault-ref";
+import { maskKey } from "@/lib/composer-secret";
+import { vaultSecretName } from "../../../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../../../packages/shared/follow-up";
 import { CARD_ACTION, ChatErrorCard } from "@/components/organisms/chat/ChatErrorBanner";
 import { FormField } from "@/components/molecules/ListRows";
-import { fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "@/components/molecules/GrokDialog";
+import { fieldLabelCls, GrokDialog } from "@/components/molecules/GrokDialog";
+import type { KeyGate } from "./use-key-gate";
 
-export function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway, onDismiss }: {
+function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway, onDismiss }: {
   botName: string;
   cardLabel: string;
   onKeepOut: () => void;
@@ -39,7 +39,7 @@ export function ComposerKeyWarning({ botName, cardLabel, onKeepOut, onSendAnyway
   );
 }
 
-export function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore, onAsIs, onClose }: {
+function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, onStore, onAsIs, onClose }: {
   botName: string;
   keyValue: string;
   name: string;
@@ -75,124 +75,42 @@ export function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, 
       width={420}
       onClose={onClose}
       footer={<div className="flex w-full flex-wrap items-center justify-end gap-2">
-        <span role="alert" data-vault-key-error="" className="basis-full text-end text-[12px] leading-4 text-danger empty:hidden">{error}</span>
-        <button type="button" data-vault-key-as-is="" disabled={storing} onClick={onAsIs} className={mdSecondaryCls}>{asIsLabel}</button>
-        <button type="submit" form={formId} data-vault-key-store="" disabled={storing} className={mdPrimaryCls}>
-          {storing ? t("composer.vault.storing") : t("composer.vault.store")}
-        </button>
+        <span role="alert" data-vault-key-error="" className="basis-full text-end text-small text-danger empty:hidden">{error}</span>
+        <Button data-vault-key-as-is="" disabled={storing} onClick={onAsIs}>{asIsLabel}</Button>
+        <Button look="primary" type="submit" form={formId} data-vault-key-store="" disabled={storing}>{t(storing ? "composer.vault.storing" : "composer.vault.store")}</Button>
       </div>}
     >
       <form id={formId} onSubmit={(event) => void store(event)} className="flex flex-col gap-3 pb-2">
         <div className="flex flex-col gap-1">
           <span className={fieldLabelCls}>{t("composer.vault.key")}</span>
-          <span dir="ltr" data-vault-key-masked="" className="px-3 font-mono text-[13px] leading-[18px] text-ink">{maskKey(keyValue)}</span>
+          <span dir="ltr" data-vault-key-masked="" className="px-3 font-mono text-label text-ink">{maskKey(keyValue)}</span>
         </div>
         <FormField label={t("composer.vault.name")}>
-          <input data-autofocus="" data-vault-key-name="" value={name} maxLength={80} spellCheck={false} autoComplete="off" disabled={storing}
-            aria-invalid={nameWrong || undefined} aria-describedby={nameWrong ? ruleId : undefined}
-            onChange={(event) => { setName(event.target.value); setNameWrong(false); }} className={textFieldCls} />
+          <TextField data-autofocus="" data-vault-key-name="" value={name} maxLength={80} spellCheck={false} autoComplete="off" disabled={storing}
+            wrong={nameWrong} aria-describedby={nameWrong ? ruleId : undefined} onValueChange={(next) => { setName(next); setNameWrong(false); }} />
         </FormField>
-        {nameWrong && <p id={ruleId} role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("composer.vault.nameRule")}</p>}
+        {nameWrong && <p id={ruleId} role="alert" className="m-0 px-2.5 text-small text-danger">{t("composer.vault.nameRule")}</p>}
       </form>
     </GrokDialog>
   );
 }
 
-type Held = KeyInSend & { at: string; followUp: FollowUp | undefined; pasted?: { text: string; start: number; end: number } };
-
-export function useKeyGate({ text, clearOnChange, messages, botName, bots, removeFromDraft, replaceInDraft, landPaste, focus }: {
-  text: string;
-  clearOnChange: string;
-  messages: readonly Message[] | undefined;
-  botName: string;
-  bots: readonly string[];
-  removeFromDraft: (key: string) => void;
-  replaceInDraft: (key: string, replacement: string) => void;
-  landPaste: (pasted: string, start: number, end: number) => void;
-  focus: () => void;
-}) {
-  const [holding, setHeld] = useState<Held | null>(null);
-  const held = holding?.at === clearOnChange ? holding : null;
-  const asking = useRef<Held | null>(null);
-  useLayoutEffect(() => {
-    asking.current = held;
-    return () => { asking.current = null; };
-  }, [held]);
-  const [resend, setResend] = useState<{ followUp: FollowUp | undefined } | null>(null);
-  const passing = useRef(false);
-  const sendsAsIs = useRef(new Set<string>());
-  const sendNow = useRef<(followUp: FollowUp | undefined) => void>(() => {});
+export function KeyGateWarning({ gate, onSend }: { gate: KeyGate; onSend: (followUp: FollowUp | undefined) => void }) {
+  const { held, card, botName, resend } = gate;
   useLayoutEffect(() => {
     if (!resend) return;
-    setResend(null);
-    sendNow.current(resend.followUp);
+    gate.resent();
+    onSend(resend.followUp);
   }, [resend]);
-
-  const holds = (body: string, followUp: FollowUp | undefined): boolean => {
-    const key = passing.current ? null : keyInSend(body, messages, sendsAsIs.current);
-    setHeld(key && { ...key, at: clearOnChange, followUp });
-    return key !== null;
-  };
-  const holdsPaste = (value: string, start: number, end: number): boolean => {
-    const checkedOnSend = openSecretCard(messages) && !pastedTextFile(value);
-    const key = checkedOnSend ? null : keyIn(value, sendsAsIs.current);
-    if (key) setHeld({ key, cardId: null, at: clearOnChange, followUp: undefined, pasted: { text: value, start, end } });
-    return key !== null;
-  };
-  const sendAsIs = (send: (followUp: FollowUp | undefined) => void, followUp: FollowUp | undefined) => {
-    passing.current = true;
-    try { send(followUp); } finally { passing.current = false; }
-  };
-
-  const card = held?.cardId ? messages?.find((message) => message.id === held.cardId)?.secret?.label : undefined;
-  const dismiss = () => { setHeld(null); focus(); };
-
-  const warning = (send: (followUp: FollowUp | undefined) => void): ReactNode => {
-    sendNow.current = send;
-    return <>
-      {held && card && (
-        <ComposerKeyWarning
-          botName={botName}
-          cardLabel={card}
-          onKeepOut={() => {
-            setHeld(null);
-            offerToSecretCard(held.cardId!, held.key);
-            removeFromDraft(held.key);
-          }}
-          onSendAnyway={() => sendAsIs(send, held.followUp)}
-          onDismiss={dismiss}
-        />
+  return <>
+    {held && card && (
+      <ComposerKeyWarning botName={botName} cardLabel={card} onKeepOut={() => gate.keepOut(held)} onSendAnyway={() => gate.sendAsIs(onSend, held.followUp)} onDismiss={gate.dismiss} />
+    )}
+    <AnimatePresence>
+      {held && !held.cardId && (
+        <VaultKeyDialog key="vault-key" botName={botName} keyValue={held.key} name={held.suggestedName} asIsLabel={t(held.pasted ? "composer.vault.pasteAsIs" : "composer.vault.sendAsIs")}
+          onStore={(name) => gate.storeAndSend(held, name)} onAsIs={() => gate.goAsIs(held, onSend)} onClose={gate.dismiss} />
       )}
-      <AnimatePresence>
-        {held && !held.cardId && (
-          <VaultKeyDialog
-            key="vault-key"
-            botName={botName}
-            keyValue={held.key}
-            name={suggestedName(held.key, text)}
-            asIsLabel={t(held.pasted ? "composer.vault.pasteAsIs" : "composer.vault.sendAsIs")}
-            onStore={async (name) => {
-              await storeInVault(name, held.key, bots);
-              if (asking.current !== held) return;
-              flushSync(() => {
-                setHeld(null);
-                if (held.pasted) landPaste(withVaultRef(held.pasted.text, held.key, name), held.pasted.start, held.pasted.end);
-                else replaceInDraft(held.key, vaultRef(name));
-                setResend({ followUp: held.followUp });
-              });
-            }}
-            onAsIs={() => {
-              setHeld(null);
-              if (!held.pasted) { sendAsIs(send, held.followUp); return; }
-              sendsAsIs.current.add(held.key);
-              landPaste(held.pasted.text, held.pasted.start, held.pasted.end);
-              focus();
-            }}
-            onClose={dismiss}
-          />
-        )}
-      </AnimatePresence>
-    </>;
-  };
-  return { holds, holdsPaste, warning, dialogOpen: Boolean(held && !held.cardId), dismissCard: held && card ? dismiss : null };
+    </AnimatePresence>
+  </>;
 }

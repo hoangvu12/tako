@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import { MESSAGE_ROW, MessageActions } from "./MessageActions";
+import { ChatBusy, MESSAGE_ROW, MessageActions } from "./MessageActions";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -13,19 +13,24 @@ const body = () => host.querySelector<HTMLElement>("p")!;
 const tray = () => host.querySelector<HTMLElement>('[data-testid="message-actions"]')!;
 const shown = () => tray().dataset.shown === "true";
 const more = () => tray().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-const items = () => [...host.querySelectorAll<HTMLButtonElement>("[role=menuitem]")];
+const items = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
 
 const pointer = (type: string, target: Element, pointerType: string) =>
   act(async () => {
     target.dispatchEvent(new PointerEvent(type, { bubbles: type !== "pointerenter" && type !== "pointerleave", pointerType }));
   });
 
+async function pressed(target: HTMLElement) {
+  await act(async () => target.click());
+  await act(async () => {});
+}
+
 let picked: string[] = [];
 
 async function render(forceOpen = false) {
   await act(async () => {
     root.render(
-      createElement("div", { [MESSAGE_ROW]: "" },
+      createElement(ChatBusy, { busy: false }, createElement("div", { [MESSAGE_ROW]: "" },
         createElement("p", null, "an answer"),
         createElement(MessageActions, {
           side: "bot",
@@ -36,7 +41,7 @@ async function render(forceOpen = false) {
           ],
           children: createElement("button", { type: "button" }, "copy"),
         }),
-      ),
+      )),
     );
   });
 }
@@ -104,19 +109,19 @@ describe("message actions row", () => {
     await render();
     await pointer("pointerenter", row(), "mouse");
     expect(items()).toHaveLength(0);
-    await act(async () => more().click());
+    await pressed(more());
     expect(more().getAttribute("aria-expanded")).toBe("true");
     expect(items().map((item) => item.textContent)).toEqual(["Pin message", "Show raw markdown"]);
     await pointer("pointerleave", row(), "mouse");
     expect(shown()).toBe(true);
-    await act(async () => items()[0]!.click());
+    await pressed(items()[0]!);
     expect(picked).toEqual(["pin"]);
     expect(items()).toHaveLength(0);
   });
 
   it("closes the menu on Escape", async () => {
     await render();
-    await act(async () => more().click());
+    await pressed(more());
     expect(items()).toHaveLength(2);
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

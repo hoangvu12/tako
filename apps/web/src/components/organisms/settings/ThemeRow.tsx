@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { t, tOptional } from "@/lib/i18n";
 import { SKINS, THEME_SKINS, applySkinChoice, readSkinChoice, subscribeSkin, type SkinChoice } from "@/lib/skins";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 
 const THEMES = [
   { choice: "system", label: "settings.simple.theme.system" },
@@ -47,13 +47,13 @@ export function ThemeRow() {
   const choice = useSkinChoice();
   return (
     <SettingRow icon="moon" title={t("settings.theme.title")} subtitle={tOptional("settings.docs.theme.hint")}>
-      <SettingsSelect
+      <Dropdown
         data-settings-select="theme"
         value={choice}
-        aria-label={t("settings.theme.title")}
+        label={t("settings.theme.title")}
         options={themeOptions()}
-        onChange={(event) => {
-          const next = [...THEMES.map((theme) => theme.choice), ...LOOKS.map((skin) => skin.id)].find((value) => value === event.target.value);
+        onValueChange={(picked) => {
+          const next = [...THEMES.map((theme) => theme.choice), ...LOOKS.map((skin) => skin.id)].find((value) => value === picked);
           if (next) applySkinChoice(next);
         }}
       />

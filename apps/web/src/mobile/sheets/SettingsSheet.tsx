@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, ZoomIn } from "../../icons";
-import { cn } from "@/lib/cn";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
+import { createMenuController, MenuRows, MenuTrigger, SharedMenu } from "@/components/molecules/Menu";
 import { useYou } from "@/components/organisms/sidebar/use-you";
 import { UserFace } from "@/components/atoms/UserAvatar";
 import { t } from "@/lib/i18n";
@@ -310,6 +308,8 @@ const DOT: Record<PlaceStatus, string> = {
 const ROW = "flex min-h-[52px] w-full items-center gap-4 px-4 py-2 text-left";
 const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-1 text-left";
 
+type PlaceMenu = ReturnType<typeof createMenuController<Place>>;
+
 function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }: {
   places: Place[] | null;
   expected: number;
@@ -319,7 +319,8 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
   onRemove: (place: Place) => void;
 }) {
   const reduced = useReducedMotion();
-  const drawnAtOnce = useRef(places !== null);
+  const [drawnAtOnce] = useState(places !== null);
+  const [menu] = useState(() => createMenuController<Place>());
   if (!places) return (
     <div role="status" aria-label={t("mobile.settings.placesLoading")}>
       {Array.from({ length: Math.max(expected, 1) }, (_, index) => (
@@ -331,154 +332,48 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
     </div>
   );
   return (
-    <motion.ul initial={drawnAtOnce.current ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : dur.base, ease: ease.out }}>
-      {places.map((place) => (
-        <li key={place.id} className="flex min-h-[52px] items-center">
-          <PlaceRow
-            place={place}
-            working={opening === place.id}
-            disabled={Boolean(opening)}
-            onChoose={() => onChoose(place)}
-            onRename={() => onRename(place)}
-            onRemove={() => onRemove(place)}
-          />
-        </li>
-      ))}
-    </motion.ul>
-  );
-}
-
-const STATUS_LABEL = { online: "mobile.settings.placeOnline", offline: "mobile.settings.placeOffline" } as const;
-const PLACE_MENU_W = 220;
-const PLACE_MENU_H = 108;
-const PLACE_MENU_MARGIN = 12;
-const PLACE_MENU_GAP = 6;
-
-function PlaceMenuButton({ place, disabled, onRename, onRemove }: { place: Place; disabled: boolean; onRename: () => void; onRemove: () => void }) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number; above: boolean } | null>(null);
-  const menuMotion = useMenuMotion(open);
-  const label = t("mobile.settings.placeActions", { name: place.name });
-
-  const close = useCallback((refocus = false) => {
-    setOpen(false);
-    if (refocus) triggerRef.current?.focus();
-  }, []);
-
-  const show = () => {
-    if (disabled) return;
-    haptic("tap");
-    setOpen((was) => !was);
-  };
-
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const box = triggerRef.current.getBoundingClientRect();
-    const left = Math.min(Math.max(PLACE_MENU_MARGIN, box.right - PLACE_MENU_W), window.innerWidth - PLACE_MENU_W - PLACE_MENU_MARGIN);
-    const below = box.bottom + PLACE_MENU_GAP;
-    const aboveTop = box.top - PLACE_MENU_GAP - PLACE_MENU_H;
-    const above = below + PLACE_MENU_H > window.innerHeight - PLACE_MENU_MARGIN && aboveTop >= PLACE_MENU_MARGIN;
-    setCoords({ top: above ? aboveTop : Math.min(below, window.innerHeight - PLACE_MENU_H - PLACE_MENU_MARGIN), left, above });
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']:not(:disabled)")?.focus({ preventScroll: true });
-    const dismiss = () => close(false);
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); } };
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("resize", dismiss);
-    window.addEventListener("scroll", dismiss, true);
-    const unback = closesOnBack(() => close(false));
-    return () => {
-      window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("resize", dismiss);
-      window.removeEventListener("scroll", dismiss, true);
-      unback();
-    };
-  }, [open, coords, close]);
-
-  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Tab") { event.preventDefault(); close(true); return; }
-    const rows = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']:not(:disabled)") ?? [])];
-    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === "ArrowDown" ? (at + 1) % rows.length
-      : event.key === "ArrowUp" ? (at - 1 + rows.length) % rows.length
-      : event.key === "Home" ? 0
-      : event.key === "End" ? rows.length - 1
-      : null;
-    if (next === null || rows.length === 0) return;
-    event.preventDefault();
-    rows[next]?.focus();
-  };
-
-  return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        data-place-menu=""
-        data-no-press=""
-        disabled={disabled}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={show}
-        className="mobile-press -ml-1 mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary disabled:opacity-40"
-      >
-        <MoreHorizontal size={18} aria-hidden />
-      </button>
-      {menuMotion.shown && coords && createPortal(
-        <div className={cn("tako-mobile-overlay fixed inset-0 z-[75]", menuMotion.closing && "pointer-events-none")}>
-          <div aria-hidden className="absolute inset-0" onClick={() => close(false)} />
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-label={label}
-            data-place-menu-popover=""
-            {...menuMotion.exitProps}
-            onKeyDown={onMenuKey}
-            className={cn(menuMotion.className, "absolute overflow-hidden rounded-[16px] bg-menu py-1.5 shadow-[0_12px_40px_-8px_rgb(10_10_12/0.30)]")}
-            style={{ left: coords.left, top: coords.top, width: PLACE_MENU_W, transformOrigin: `right ${coords.above ? "bottom" : "top"}` }}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              data-place-menu-item="rename"
-              onClick={() => { haptic("pick"); close(false); onRename(); }}
-              className="mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] text-ink"
-            >
-              <span className="min-w-0 flex-1 truncate">{t("mobile.settings.renamePlace")}</span>
-              <Pencil size={16} aria-hidden className="shrink-0 opacity-80" />
-            </button>
-            <div role="separator" className="mx-3 my-1 h-px bg-ink/[0.08]" />
-            <button
-              type="button"
-              role="menuitem"
-              data-place-menu-item="remove"
-              onClick={() => { haptic("pick"); close(false); onRemove(); }}
-              className="mobile-row flex h-[46px] w-full items-center gap-3 px-4 text-left text-[16px] text-danger"
-            >
-              <span className="min-w-0 flex-1 truncate">{t("mobile.settings.removePlace")}</span>
-              <Trash2 size={16} aria-hidden className="shrink-0 opacity-80" />
-            </button>
-          </div>
-        </div>,
-        document.querySelector(".tako-mobile") ?? document.body,
-      )}
+      <motion.ul initial={drawnAtOnce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : dur.base, ease: ease.out }}>
+        {places.map((place) => (
+          <li key={place.id} className="flex min-h-[52px] items-center">
+            <PlaceRow
+              place={place}
+              working={opening === place.id}
+              disabled={Boolean(opening)}
+              onChoose={() => onChoose(place)}
+              menu={menu}
+            />
+          </li>
+        ))}
+      </motion.ul>
+      <SharedMenu controller={menu} label={menuLabel} align="end">
+        {(place) => <PlaceActions onBack={menu.close} onRename={() => onRename(place)} onRemove={() => onRemove(place)} />}
+      </SharedMenu>
     </>
   );
 }
 
-function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
+const STATUS_LABEL = { online: "mobile.settings.placeOnline", offline: "mobile.settings.placeOffline" } as const;
+const menuLabel = ({ name }: Place) => t("mobile.settings.placeActions", { name });
+
+function PlaceActions({ onBack, onRename, onRemove }: { onBack: () => void; onRename: () => void; onRemove: () => void }) {
+  useEffect(() => closesOnBack(onBack), [onBack]);
+  return (
+    <MenuRows
+      rows={[
+        { key: "rename", label: t("mobile.settings.renamePlace"), icon: <Pencil size={16} />, onSelect: () => { haptic("pick"); onRename(); } },
+        { key: "remove", label: t("mobile.settings.removePlace"), icon: <Trash2 size={16} />, startsGroup: true, danger: true, onSelect: () => { haptic("pick"); onRemove(); } },
+      ]}
+    />
+  );
+}
+
+function PlaceRow({ place, working, disabled, onChoose, menu }: {
   place: Place;
   working: boolean;
   disabled: boolean;
   onChoose: () => void;
-  onRename: () => void;
-  onRemove: () => void;
+  menu: PlaceMenu;
 }) {
   const content = <>
     <span aria-hidden data-place-status={place.status ?? ""} className="flex size-6 shrink-0 items-center justify-center">
@@ -492,7 +387,17 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
       {place.active
         ? <div data-testid="mobile-place" aria-current="true" className={ROW_WITH_MENU}>{content}</div>
         : <button type="button" data-testid="mobile-place" disabled={disabled} aria-busy={working || undefined} onClick={onChoose} className={`mobile-row ${ROW_WITH_MENU} disabled:opacity-100`}>{content}</button>}
-      <PlaceMenuButton place={place} disabled={disabled} onRename={onRename} onRemove={onRemove} />
+      <MenuTrigger
+        controller={menu}
+        payload={place}
+        data-no-press=""
+        disabled={disabled}
+        aria-label={menuLabel(place)}
+        onClick={() => haptic("tap")}
+        className="mobile-press -ml-1 mr-0.5 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary disabled:opacity-40"
+      >
+        <MoreHorizontal size={18} aria-hidden />
+      </MenuTrigger>
     </>
   );
 }

@@ -19,7 +19,6 @@ vi.mock("react", async (original) => {
   };
 });
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: fixture.api }));
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts)
 vi.mock("@/lib/sealed-send", () => ({ sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null) }));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -29,7 +28,7 @@ const instance = (instanceId: string, displayName: string, extra: Record<string,
   snapshot: { state: "available" }, models: { default: "m", options: [] }, ...extra,
 }) as unknown as store.InstanceInfo;
 
-type Props = { children?: ReactNode; value?: unknown; onChange?: (event: { target: { value: string } }) => void; onClick?: () => void; onPick?: unknown; "aria-label"?: string };
+type Props = { children?: ReactNode; value?: unknown; onChange?: (event: { target: { value: string } }) => void; onClick?: () => void; onPick?: unknown; "aria-label"?: string; label?: string; options?: unknown; onValueChange?: (value: string) => void };
 const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
   Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -146,11 +145,11 @@ describe("how long a server may take to reply", () => {
     fixture.api.mockResolvedValue({ instances: [] });
     const select = waitSelect();
     expect(select.props.value).toBe("");
-    select.props.onChange!({ target: { value: "20" } });
+    select.props.onValueChange!("20");
     await Promise.resolve();
     expect(fixture.api).toHaveBeenLastCalledWith("/api/instances/openai-compat-1", { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: 20 }) });
     fixture.values = [];
-    waitSelect(20).props.onChange!({ target: { value: "" } });
+    waitSelect(20).props.onValueChange!("");
     await Promise.resolve();
     expect(fixture.api).toHaveBeenLastCalledWith("/api/instances/openai-compat-1", { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: null }) });
   });
@@ -160,9 +159,9 @@ describe("how long a server may take to reply", () => {
     fixture.api.mockReset();
     fixture.api.mockResolvedValue({ instances: [] });
     const select = builtInSelect("http://localhost:11434/v1")!;
-    expect(select.props["aria-label"]).toBe("How long to wait for Other (OpenAI-compatible) to reply");
-    expect(JSON.stringify(select.props.children)).toContain("Wait 30 min");
-    select.props.onChange!({ target: { value: "30" } });
+    expect(select.props.label).toBe("How long to wait for Other (OpenAI-compatible) to reply");
+    expect(JSON.stringify(select.props.options)).toContain("Wait 30 min");
+    select.props.onValueChange!("30");
     await Promise.resolve();
     expect(fixture.api).toHaveBeenLastCalledWith("/api/instances/openaiCompat", { method: "PATCH", body: JSON.stringify({ replyWaitMinutes: 30 }) });
     fixture.values = [];
@@ -171,7 +170,7 @@ describe("how long a server may take to reply", () => {
 
   it("shows a saved wait that is not one of the usual choices", () => {
     fixture.values = [];
-    const html = JSON.stringify(waitSelect(45).props.children);
+    const html = JSON.stringify(waitSelect(45).props.options);
     expect(html).toContain("Wait 45 min");
   });
 });

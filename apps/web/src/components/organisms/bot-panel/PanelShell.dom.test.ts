@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The Simple bot panel in a real DOM, where effects run and focus moves: named links, Escape and focus, and the chat
-// header's pill that opens it.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -55,7 +53,6 @@ const { BotPanel, PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelCompute
 await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelDesignsTab.preload(), PanelAvatarEditor.preload()]);
 const { openBotSettings } = await import("./panel-link");
 const { pendingPanelModal, takePanelModalRequest } = await import("@/components/organisms/bot-panel/modals/panel-modal");
-/** The dialog a link asked the Advanced tab to open, cleared as it is read. */
 const asked = () => {
   const request = pendingPanelModal();
   if (request) takePanelModalRequest(request);
@@ -79,10 +76,8 @@ const scrolledTo = () => {
   scrolled = [];
   return card;
 };
-// The panel sits inside BotSettingsDialog's <aside role="dialog">, as it does in the app.
 const render = (linkedSection: BotSettingsSection | null, computerRequest = 0) =>
   flushSync(() => root.render(createElement("aside", { role: "dialog" }, createElement(BotPanel, { bot, derived, linkedSection, computerRequest, onClose }))));
-// Passive effects and the renders they schedule.
 const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
@@ -98,10 +93,9 @@ const press = (element: Element | null, key: string) => {
   flushSync(() => element.dispatchEvent(event));
   return event;
 };
-const menu = () => document.querySelector("[data-panel-share-menu]");
+const menu = () => document.querySelector("[role=menu]");
 const shareOpen = () => moreButton()?.getAttribute("aria-expanded") === "true";
 const moreButton = () => host.querySelector("[data-panel-share]")?.closest("button") ?? null;
-// What BotSettingsDialog's window listener would do with the key: close the whole panel.
 const dialogCloses = vi.fn();
 const onWindowKey = (event: KeyboardEvent) => {
   if (event.key === "Escape" && !event.defaultPrevented) dialogCloses();
@@ -112,7 +106,6 @@ beforeEach(() => {
   onClose.mockReset();
   dialogCloses.mockReset();
   window.addEventListener("keydown", onWindowKey);
-  // Menus close at once instead of animating out.
   document.documentElement.dataset.reducedMotion = "true";
   delete document.documentElement.dataset.mobileApp;
   scrolled = [];
@@ -125,7 +118,6 @@ afterEach(() => {
   window.removeEventListener("keydown", onWindowKey);
   flushSync(() => root.unmount());
   host.remove();
-  // A link without a page lands where its section does, so no test sees another's page.
   openBotSettings(vi.fn(), "overview");
 });
 
@@ -271,12 +263,12 @@ describe("the panel's top", () => {
     expect(top[0]!.getAttribute("title")).toBe("Share");
     for (const button of [moreButton()!, top[1]!]) expect(button.querySelector("span, svg, i")).not.toBeNull();
     click(moreButton());
-    const rows = () => [...menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    expect(rows().map((row) => row.getAttribute("data-panel-share-item"))).toEqual(["copy", "download"]);
-    // an empty chat has nothing to copy or download yet
-    expect(rows().filter((row) => row.disabled).map((row) => row.getAttribute("data-panel-share-item"))).toEqual(["copy", "download"]);
+    await settle();
+    const anEmptyChatsRows = [...menu()!.querySelectorAll('[role="menuitem"]')].map((row) => [row.getAttribute("data-menu-key"), row.getAttribute("aria-disabled")]);
+    expect(anEmptyChatsRows).toEqual([["copy", "true"], ["download", "true"]]);
     expect(menu()!.querySelectorAll('[role="separator"]')).toHaveLength(0);
     click(moreButton());
+    await settle();
     expect(shareOpen()).toBe(false);
     click(top[1]!);
     expect(onClose).toHaveBeenCalledOnce();
@@ -324,7 +316,6 @@ describe("the chat header's pill", () => {
     const { header, onToggle, done } = pill();
     try {
       const button = header.querySelector<HTMLButtonElement>("[data-chathead-pill]")!;
-      // the hover chevron is an icon-font glyph, so read the name itself
       expect(button.querySelector('span[dir="auto"]')?.textContent).toBe("Scout");
       expect(button.getAttribute("aria-label")).toBe("Open Scout's profile");
       expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -387,7 +378,6 @@ describe("Escape in the bot panel", () => {
     expect(event.defaultPrevented).toBe(true);
     expect([tab(), page()]).toEqual(["details", null]);
     expect(dialogCloses).not.toHaveBeenCalled();
-    // On a tab, Escape is the dialog's: it closes the panel.
     press(host.querySelector('[data-panel-tab="details"]'), "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
@@ -430,7 +420,6 @@ describe("focus around the hero", () => {
     click(host.querySelector("[data-panel-scrim]"));
     expect(card()).toBeNull();
     expect(document.activeElement).toBe(avatar());
-    // Focus is back where Escape is heard: the next one is the dialog's.
     press(document.activeElement, "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });

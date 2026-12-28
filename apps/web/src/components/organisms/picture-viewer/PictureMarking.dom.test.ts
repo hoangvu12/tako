@@ -115,7 +115,7 @@ beforeEach(() => {
   }));
   vi.stubGlobal("Path2D", class { roundRect() {} });
   vi.stubGlobal("createImageBitmap", async () => ({ width: 400, height: 300 }));
-  Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
+  Object.defineProperty(document, "fonts", { configurable: true, value: Object.assign(new EventTarget(), { load: async () => [] }) });
   Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, value: true });
   const strokes = Object.fromEntries(["drawImage", "save", "restore", "stroke", "fill", "setLineDash", "fillText"].map((name) => [name, () => {}]));
   const pen = { ...strokes, measureText: () => ({ actualBoundingBoxAscent: 9 }) };
@@ -320,7 +320,7 @@ describe("sending a marked picture", () => {
     await uploadStarts();
     await answerUpload(refused());
     await act(async () => button("Edits")!.click());
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[data-media-viewer] button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === label)!.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === label)!.click());
     await markUp("something new");
     await show({ image: null });
     expect(document.body.textContent).not.toContain("Your marks are still on it.");

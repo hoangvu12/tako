@@ -164,7 +164,7 @@ describe("the composer on the phone", () => {
     tile.innerHTML = "<button type=button>x</button>";
     dock.append(tile);
     expect(phone(tile.querySelector("button")!, "min-width")).toBe("0");
-    expect(phone(dock.querySelector("[data-tour=composer] button")!, "min-width")).toBe("44px");
+    expect(phone(dock.querySelector("[data-composer-plus]")!, "min-width")).toBe("32px");
     tile.remove();
   });
 

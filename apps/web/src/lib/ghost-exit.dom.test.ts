@@ -1,12 +1,6 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { Toast } from "@/components/molecules/Toast";
-import { DESKTOP_MOTION } from "./desktop-motion";
 import { playGhostExit } from "./ghost-exit";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let finish: () => void = () => {};
 beforeEach(() => {
@@ -42,17 +36,4 @@ it("draws nothing into a host that has left the page", () => {
   playGhostExit(document.createElement("div"), host, play);
   expect(play).not.toHaveBeenCalled();
   expect(host.children).toHaveLength(0);
-});
-
-it("leaves only an inert copy of a closed toast, and only at a pick with a toast motion", () => {
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
-  act(() => root.render(createElement(Toast, { text: "Archived travel", onDone: () => {} })));
-  expect(document.querySelectorAll(".ui-toast")).toHaveLength(1);
-  act(() => root.unmount());
-  const left = [...document.querySelectorAll<HTMLElement>(".ui-toast")];
-  expect(left).toHaveLength(DESKTOP_MOTION.toast ? 1 : 0);
-  for (const ghost of left) {
-    expect(ghost.inert).toBe(true);
-    expect(ghost.getAttribute("aria-hidden")).toBe("true");
-  }
 });

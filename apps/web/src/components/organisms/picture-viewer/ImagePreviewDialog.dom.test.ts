@@ -233,7 +233,7 @@ describe("the desktop image viewer", () => {
     await open(pictures);
     const picture = await load("a.png", 300, 200);
     await act(async () => { picture.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
-    await act(async () => document.querySelector<HTMLButtonElement>("[role=group] button:last-child")!.click());
+    await act(async () => document.querySelector<HTMLElement>("[data-menu-key=copy-path]")!.click());
     await settle();
     expect(copyStatus()).toBe("Couldn't copy the path.");
   });
@@ -244,9 +244,9 @@ describe("the desktop image viewer", () => {
     await open(pictures);
     const picture = await load("a.png", 300, 200);
     await act(async () => { picture.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 })); });
-    const menu = () => [...document.querySelectorAll("[role=group] button")].map((item) => item.textContent);
+    const menu = () => [...document.querySelectorAll("[role=menuitem]")].map((item) => item.textContent);
     expect(menu()).toEqual(["Copy image", "Copy path"]);
-    await act(async () => document.querySelector<HTMLButtonElement>("[role=group] button:last-child")!.click());
+    await act(async () => document.querySelector<HTMLElement>("[data-menu-key=copy-path]")!.click());
     await settle();
     expect(texts).toEqual(["/files/a.png"]);
     expect(menu()).toEqual([]);

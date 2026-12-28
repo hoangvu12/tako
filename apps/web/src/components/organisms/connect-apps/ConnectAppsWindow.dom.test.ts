@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Toasts } from "@/components/molecules/Toasts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppActionListing, AppListing, AppSignIn, ConnectedAccount } from "../../../../../../packages/shared/connected-apps";
@@ -172,7 +173,7 @@ const open = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   await draw(page);
 };
 const draw = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
-  await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
+  await act(async () => { root.render(createElement(Fragment, null, createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() }), createElement(Toasts))); });
   await flush();
 };
 const connectedAppsChanged = () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "connected-apps" });
@@ -499,7 +500,7 @@ describe("signing in to an app", () => {
     await flush();
     expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/sign-ins/h1", body: { code: "c0de" } });
     expect(dialog().querySelector("[data-app-page='asana'] [data-account='acc_asana']")?.textContent).toContain("Work");
-    expect(dialog().textContent).toContain("Added Asana");
+    expect(document.querySelector("[data-toast]")?.textContent).toContain("Added Asana");
     expect(popup.closed).toBe(true);
   });
 

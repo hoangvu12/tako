@@ -211,7 +211,7 @@ export function SettingsModal() {
       }
       if (event.key !== "Tab" || !dialog) return;
       const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
+        dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled], [tabindex="-1"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
       ).filter((element) => element.checkVisibility());
       if (focusable.length === 0) { event.preventDefault(); dialog.focus(); return; }
       const first = focusable[0]!;

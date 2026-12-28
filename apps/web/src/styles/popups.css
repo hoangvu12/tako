@@ -1,0 +1,135 @@
+@keyframes popup-fade-in { from { opacity: 0; } }
+@keyframes popup-grow-in { from { transform: scale(var(--popup-from)); } }
+@keyframes popup-slide-in { from { transform: translate3d(var(--popup-slide), 0, 0); } }
+
+.tako-popup {
+  --focus-tint: transparent;
+  --popup-in: var(--dm-menu-ms, calc(120ms * var(--motion-scale, 1)));
+  --popup-out: var(--dm-menu-out-ms, calc(80ms * var(--motion-scale, 1)));
+  --popup-from: var(--dm-menu-scale, 0.97);
+  --popup-slide: -4px;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-menu);
+  outline: none;
+  background-color: var(--color-menu);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-popover);
+  transform-origin: var(--transform-origin);
+  transition: opacity var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), transform var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
+}
+.tako-popup > * { --focus-tint: initial; }
+:root:is([data-skin="midnight"], [data-skin="grok-dark"]) .tako-popup { box-shadow: none; }
+.tako-popup[data-open] {
+  animation: popup-fade-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out)), popup-grow-in var(--popup-in) var(--motion-ease-out, var(--tako-ease-out));
+}
+.tako-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(var(--dm-menu-out-scale, 0.98));
+  transition-duration: var(--popup-out);
+  pointer-events: none;
+}
+.tako-popup[data-nested][data-side="left"] { --popup-slide: 4px; }
+.tako-popup[data-nested][data-open] { animation-name: popup-fade-in, popup-slide-in; }
+.tako-popup[data-nested][data-ending-style] { transform: none; transition-duration: 0ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tako-popup { transform: none !important; animation-name: popup-fade-in !important; }
+}
+:root[data-reduced-motion="true"] .tako-popup { transform: none !important; animation-name: popup-fade-in !important; }
+
+.tako-tip {
+  --popup-from: 0.92;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  max-width: 300px;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: var(--transform-origin);
+  transition: opacity 100ms var(--tako-ease-out);
+}
+.tako-tip[data-open]:not([data-at-once]) { animation: popup-fade-in 150ms var(--tako-ease-out), popup-grow-in 150ms var(--tako-ease-out); }
+.tako-tip[data-ending-style] { opacity: 0; }
+.tako-tip-words {
+  display: block;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 425;
+  line-height: 16px;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ui-tooltip {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--color-menu);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-inline);
+}
+.ui-tooltip > [data-exit-ghost] { position: absolute; inset: 0; }
+.tako-tip[data-side="right"] .ui-tooltip::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - 4px);
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+@keyframes toast-in { from { opacity: 0; translate: 0 var(--dm-toast-y, 0); scale: var(--dm-toast-scale, 1); } }
+.tako-toasts {
+  position: fixed;
+  inset: auto;
+  bottom: 88px;
+  inset-inline-start: 50%;
+  width: min(440px, 100vw - 32px);
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  translate: -50% 0;
+}
+[dir="rtl"] .tako-toasts { translate: 50% 0; }
+.tako-toasts > ol { display: grid; align-items: end; margin: 0; padding: 0; list-style: none; }
+.ui-toast {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 10px;
+  background: var(--color-menu);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-popover);
+  font-size: 13px;
+  line-height: 18px;
+  translate: var(--toast-swipe-x, 0px) var(--toast-swipe-y, 0px);
+  animation: toast-in var(--dm-toast-ms, 0ms) var(--dm-toast-ease, ease);
+  transition: opacity 200ms var(--tako-ease-out), translate 200ms var(--tako-ease-out);
+  outline: none;
+}
+.ui-toast:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.ui-toast[data-swiping] { transition: none; }
+.ui-toast[data-ending-style] { opacity: 0; translate: var(--toast-swipe-x, 0px) calc(var(--toast-swipe-y, 0px) + var(--dm-toast-y, 8px)); pointer-events: none; }
+[data-mobile-app] .ui-toast { transition-duration: 130ms; }
+[data-mobile-app]:where([data-skin="grok-dark"]) .ui-toast { background: color-mix(in srgb, var(--color-ink) 16%, var(--color-menu)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tako-tip[data-open]:not([data-at-once]), .ui-toast { animation-name: popup-fade-in; }
+  .ui-toast[data-ending-style] { translate: none; }
+}
+:root[data-reduced-motion="true"] :is(.tako-tip[data-open]:not([data-at-once]), .ui-toast) { animation-name: popup-fade-in; }
+:root[data-reduced-motion="true"] .ui-toast[data-ending-style] { translate: none; }

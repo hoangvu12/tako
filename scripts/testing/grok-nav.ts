@@ -3,7 +3,6 @@ import { expect } from "vite-plus/test";
 type Ui = (verb: string, ...args: string[]) => Promise<Record<string, any>>;
 type Ref = { name: string; role: string };
 
-/** Menus and dialogs slide in; a click mid-motion lands where the target was a frame ago, so wait for still frames. */
 export async function settled(ui: Ui): Promise<void> {
   await ui("eval", "--js", `new Promise((done) => {
     const until = performance.now() + 2000;
@@ -25,8 +24,6 @@ export async function clickByName(ui: Ui, name: string | RegExp, role?: string, 
   await ui("click", "--ref", `@${matches[0]![0]}`);
 }
 
-/** The ref of the one `role "name"` inside the snapshot node whose line contains `container` (e.g. `dialog "Ben"`):
- * the sidebar keeps a button of the same name beside a dialog's own. */
 export async function refWithin(ui: Ui, container: string, name: string, role = "button", timeout = 10_000): Promise<string> {
   let refs: string[] = [];
   await expect.poll(async () => {
@@ -54,13 +51,11 @@ export async function dismissNotices(ui: Ui): Promise<void> {
   }
 }
 
-/** You > Settings, then a pane of its rail: General, Permissions, Models, Advanced... */
 export async function openSettings(ui: Ui, pane?: string): Promise<void> {
   await dismissNotices(ui);
   await clickByName(ui, "You", "button");
   await clickByName(ui, "Settings", "menuitem");
   if (!pane) return;
-  // the rail's own item: a bot panel open under Settings can hold a row of the same name
   const item = `[...document.querySelectorAll('[data-settings-sheet] .settings-nav-item')].find((entry) => entry.querySelector('span')?.textContent.trim() === ${JSON.stringify(pane)})`;
   await expect.poll(async () => (await ui("eval", "--js", `Boolean(${item})`)).result, { timeout: 10_000, message: `rail item ${pane}` }).toBe(true);
   await settled(ui);
@@ -78,7 +73,6 @@ export async function openTeamMap(ui: Ui): Promise<void> {
   await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.querySelector('[data-team-canvas]'))")).result, { timeout: 10_000 }).toBe(true);
 }
 
-/** Connect apps > Bot templates: the Templates library with its Explore, Import, From a folder and Share tabs. */
 export async function openTemplates(ui: Ui): Promise<void> {
   await dismissNotices(ui);
   await clickByName(ui, "Connect apps", "button");
@@ -86,14 +80,12 @@ export async function openTemplates(ui: Ui): Promise<void> {
   await expect.poll(async () => (await ui("snapshot")).snapshot as string, { timeout: 20_000 }).toContain('dialog "Templates"');
 }
 
-/** The bot's panel: the chat header's pill opens it, unless it is open already. */
 export async function openBotPanel(ui: Ui, botName: string): Promise<void> {
   await dismissNotices(ui);
   if ((await ui("eval", "--js", "Boolean(document.getElementById('bot-panel'))")).result !== true) await clickByName(ui, `Open ${botName}'s profile`, "button");
   await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.getElementById('bot-panel'))")).result, { timeout: 10_000 }).toBe(true);
 }
 
-/** The bot's settings page now open on Settings' Bots pane ("tools", "permissions", "identity"...), or null. */
 export const BOT_PAGE = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out]) [data-bot-page]')?.dataset.botPage ?? null";
 
 export async function openBotSheet(ui: Ui, botName: string, page: string): Promise<void> {
@@ -106,7 +98,6 @@ export async function openBotSheet(ui: Ui, botName: string, page: string): Promi
   await expect.poll(async () => (await ui("eval", "--js", BOT_PAGE)).result, { timeout: 10_000 }).toBe(page);
 }
 
-/** Settings closed, and the bot's panel with it. */
 export async function closeBotPanel(ui: Ui): Promise<void> {
   if ((await ui("eval", "--js", "Boolean(document.querySelector('[data-settings-sheet]'))")).result === true) {
     await ui("eval", "--js", "document.querySelector('[data-settings-sheet] .settings-close').click(); true");
@@ -118,15 +109,13 @@ export async function closeBotPanel(ui: Ui): Promise<void> {
   }
 }
 
-/** The panel's Share menu, which also holds this chat's copy, download, usage, Activity and Inspector. */
 export async function openPanelMenu(ui: Ui, botName: string): Promise<void> {
   await openBotPanel(ui, botName);
   await clickByName(ui, "Share and more", "button");
-  await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.querySelector('[data-panel-share-menu]'))")).result, { timeout: 10_000 }).toBe(true);
+  await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.querySelector('[role=menu]'))")).result, { timeout: 10_000 }).toBe(true);
   await settled(ui);
 }
 
-/** Another of the bot's settings pages: back out of the one open, then that row. */
 export async function sheetPage(ui: Ui, page: string): Promise<void> {
   const live = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out])')";
   for (let step = 0; step < 4; step++) {

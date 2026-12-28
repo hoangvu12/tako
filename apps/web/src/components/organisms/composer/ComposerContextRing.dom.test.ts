@@ -19,7 +19,10 @@ const said = () => card()?.textContent ?? "";
 const engine = (event: { type: "thread.token-usage.updated"; contextTokens: number } | { type: "context.compaction"; phase: "ended"; tokensAfter?: number }) =>
   act(async () => noteContextEvent({ eventId: "e", provider: "claude", threadId: "t1", createdAt: "", input: 0, output: 0, ...event } as RuntimeEvent));
 const name = () => ring().getAttribute("aria-label");
-const focusRing = () => act(async () => ring().focus());
+const focusRing = async () => {
+  await act(async () => ring().focus());
+  await act(async () => {});
+};
 
 beforeEach(() => { root = createRoot(document.body.appendChild(document.createElement("div"))); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; document.body.replaceChildren(); forgetLiveContexts(); vi.useRealTimers(); });

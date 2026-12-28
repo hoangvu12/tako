@@ -36,7 +36,7 @@ describe("Compact when idle", () => {
 describe("the notice that the next message resends the whole context", () => {
   const usage = (tokens: number): Task["usage"] => ({ input: 0, output: 0, costUsd: null, turns: 1, context: { tokens, window: 1_000_000 } });
   const cold = task({ cacheExpiresAt: 1_000, usage: usage(240_000) });
-  const shows = (patch: Partial<Parameters<typeof resendNoticeShows>[0]> = {}) => resendNoticeShows({ task: cold, claude: true, busy: false, draft: "", now: 2_000, dismissedFor: undefined, ...patch });
+  const shows = (patch: Partial<Parameters<typeof resendNoticeShows>[0]> = {}) => resendNoticeShows({ task: cold, claude: true, busy: false, isCommand: false, now: 2_000, dismissedFor: undefined, ...patch });
 
   it("shows once a large Claude chat's prompt cache has expired, or when its expiry is not known", () => {
     expect(shows()).toBe(true);
@@ -48,8 +48,7 @@ describe("the notice that the next message resends the whole context", () => {
     expect(shows({ claude: false })).toBe(false);
     expect(shows({ task: task({ cacheExpiresAt: 1_000, usage: usage(199_999) }) })).toBe(false);
     expect(shows({ busy: true })).toBe(false);
-    expect(shows({ draft: "/compact keep the plan" })).toBe(false);
-    expect(shows({ draft: "carry on" })).toBe(true);
+    expect(shows({ isCommand: true })).toBe(false);
   });
 
   it("stays dismissed for the expiry it was dismissed at and returns on a new one", () => {

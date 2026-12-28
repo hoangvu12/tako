@@ -235,12 +235,15 @@ describe("Adding an MCP server from one paste box", () => {
 });
 
 describe("Keeping a server to one bot", () => {
-  const choose = async (botId: string) => {
-    const select = host.querySelector<HTMLSelectElement>("[data-mcp-bots] select")!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, botId);
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+  const picker = () => host.querySelector<HTMLButtonElement>('[data-mcp-bots] [role="combobox"]')!;
+  const open = async () => {
+    await act(async () => picker().click());
+    await settle();
+    return [...document.getElementById(picker().getAttribute("aria-controls")!)!.querySelectorAll<HTMLElement>('[role="option"]')];
+  };
+  const choose = async (name: string) => {
+    const option = (await open()).find((one) => one.textContent === name)!;
+    await act(async () => option.click());
     await settle();
   };
 
@@ -248,8 +251,9 @@ describe("Keeping a server to one bot", () => {
     fixture.bots = [{ id: "frost", name: "Frost Context" }, { id: "lead", name: "Frost Lead" }, { id: "ghost", name: "Ghost", hidden: true }];
     await click("Add MCP server");
     await type("textarea[aria-label='Server link or setup command']", "https://mcp.example.com/mcp");
-    expect([...host.querySelectorAll("[data-mcp-bots] option")].map((option) => option.textContent)).toEqual(["Every bot", "Only Frost Context", "Only Frost Lead"]);
-    await choose("frost");
+    expect((await open()).map((option) => option.textContent)).toEqual(["Every bot", "Only Frost Context", "Only Frost Lead"]);
+    await act(async () => picker().click());
+    await choose("Only Frost Context");
     await click("Add");
 
     expect(calls("POST", "/api/mcp/servers")[0]?.body).toMatchObject({ url: "https://mcp.example.com/mcp", bot: "frost" });
@@ -258,14 +262,14 @@ describe("Keeping a server to one bot", () => {
     const name = String(fixture.servers[0]!.name);
     await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label='Edit ${name}']`)!.click());
     await settle();
-    expect(host.querySelector<HTMLSelectElement>("[data-mcp-bots] select")!.value).toBe("frost");
+    expect(picker().textContent).toBe("Only Frost Context");
     await click("Save");
     expect(calls("PUT", `/api/mcp/servers/${name}`)[0]?.body, "an edit that leaves the choice alone sends none").not.toHaveProperty("bot");
     expect(host.querySelector("[data-mcp-own-bot]")?.textContent).toContain("Only for Frost Context");
 
     await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label='Edit ${name}']`)!.click());
     await settle();
-    await choose("");
+    await choose("Every bot");
     await click("Save");
     expect(calls("PUT", `/api/mcp/servers/${name}`)[1]?.body).toMatchObject({ bot: null });
     expect(host.querySelector("[data-mcp-own-bot]")).toBeNull();

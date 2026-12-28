@@ -62,14 +62,6 @@ export function sidebarSectionCollapsed(
   return query.trim().length === 0 && collapsedIds.includes(id);
 }
 
-export function pinnedCircleThreadListVisible(
-  circles: boolean,
-  density: SidebarDensityMode,
-  pinnedCount: number,
-): boolean {
-  return circles && density !== "icons" && pinnedCount > 0;
-}
-
 export function partitionSidebarBots<T extends SidebarBot>(
   bots: T[],
 ) {

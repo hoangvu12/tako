@@ -11,13 +11,12 @@ import { imeComposing } from "@/lib/send-key";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
 import { Icon } from "@/components/atoms/icons/Icon";
 import { clampView, fitScale, pannable, wheelGesture, zoomAbout, zoomStep, type View } from "./image-zoom";
-import { MENU_ITEM, MENU_SHEET } from "@/components/molecules/menu-recipe";
+import { createMenuController, menuGroups, MenuRows, SharedMenu } from "@/components/molecules/Menu";
 import type { ViewerImage } from "@/components/organisms/attachments/MessageImages";
 import { PictureMarkActions, VIEWER_ROUND } from "./PictureMarkActions";
 import { PictureMarkLayer } from "./PictureMarkLayer";
 import { usePictureMarks } from "./PictureMarking";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "@/components/molecules/SheetMotion";
-import { TOAST_MS } from "@/components/molecules/Toast";
 import { ViewerStrip } from "./ViewerStrip";
 
 type PreviewKeyAction = "close" | "previous" | "next" | "zoomIn" | "zoomOut" | "fit" | "actual" | "copy" | null;
@@ -71,8 +70,9 @@ async function copyImage(src: string): Promise<boolean> {
 }
 
 const TOOLBAR_BUTTON = "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-35";
-const MENU_ROW = `${MENU_ITEM} text-ink hover:bg-menu-hover [&>svg]:text-ink-secondary`;
+const isInItsPopups = (target: EventTarget | null) => target instanceof Element && target.closest("[role=menu], [data-picture-edits]") !== null;
 const CONTROLS_REST_MS = 1600;
+const FAILURE_SHOWN_MS = 5_000;
 const FIT_MARGIN = 64;
 const PICTURE_CORNER = 8;
 const STRIP_BAND = 80;
@@ -120,7 +120,6 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const pictureRef = useRef<HTMLImageElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const reduced = useMotionReduced();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
   const [failedSource, setFailedSource] = useState<string | null>(null);
@@ -129,7 +128,8 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
   const [chosen, setChosen] = useState<View | null>(null);
   const [smooth, setSmooth] = useState(false);
   const [resting, setResting] = useState(false);
-  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
+  const [pictureMenu] = useState(() => createMenuController<ViewerImage>());
+  const [menuOpen, setMenuOpen] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; centreOffset: Point; samples: { at: number; x: number; y: number }[] } | null>(null);
   const glide = useRef<number | null>(null);
@@ -220,7 +220,6 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
     setFailedSource(null);
     setSmooth(false);
     setChosen(null);
-    setMenu(null);
   };
   const latestGo = useRef(go);
   latestGo.current = go;
@@ -289,10 +288,9 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
   const say = (key: FeedbackKey, failed: boolean) => {
     setFeedback({ key, failed });
     clearTimeout(feedbackTimer.current);
-    feedbackTimer.current = setTimeout(() => setFeedback(null), failed ? TOAST_MS : COPY_FEEDBACK_MS);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), failed ? FAILURE_SHOWN_MS : COPY_FEEDBACK_MS);
   };
   const report = async (copying: Promise<boolean>, done: FeedbackKey, refused: FeedbackKey) => {
-    setMenu(null);
     const run = ++copyRun.current;
     const ok = await copying;
     if (run === copyRun.current) say(ok ? done : refused, !ok);
@@ -318,14 +316,7 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
 
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   onKey.current = (event) => {
-    if (behindKeyDialog.current) return;
-    if (menu && event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setMenu(null);
-      dialogRef.current?.focus();
-      return;
-    }
+    if (behindKeyDialog.current || isInItsPopups(event.target)) return;
     if (marks?.takesKey(event)) {
       event.preventDefault();
       event.stopPropagation();
@@ -376,7 +367,7 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
     const key = (event: KeyboardEvent) => onKey.current(event);
     const keepFocus = (event: FocusEvent) => {
       const dialog = dialogRef.current;
-      if (dialog && !behindKeyDialog.current && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
+      if (dialog && !behindKeyDialog.current && !isInItsPopups(event.target) && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
     };
     window.addEventListener("keydown", key, true);
     document.addEventListener("focusin", keepFocus);
@@ -413,16 +404,6 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
     return () => element.removeEventListener("wheel", wheel);
   }, []);
 
-  useEffect(() => {
-    if (!menu) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    const close = (event: Event) => {
-      if (!(event.target instanceof Node && menuRef.current?.contains(event.target))) setMenu(null);
-    };
-    window.addEventListener("pointerdown", close, true);
-    return () => window.removeEventListener("pointerdown", close, true);
-  }, [menu]);
-
   const startGlide = (velocity: Point) => {
     let speed = velocity;
     let last = performance.now();
@@ -451,14 +432,16 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
     setAttempt((value) => value + 1);
   };
   const closeFromBackdrop = (event: React.MouseEvent) => {
-    if (event.target !== event.currentTarget) return;
-    if (menu) setMenu(null);
-    else if (!marks?.drawing) onClose();
+    if (event.target === event.currentTarget && !marks?.drawing) onClose();
   };
   const openMenu = (event: React.MouseEvent) => {
     event.preventDefault();
     wake();
-    setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
+    setMenuOpen(true);
+    void pictureMenu.open({ payload: current, anchor: { x: event.clientX, y: event.clientY } }).then(() => {
+      setMenuOpen(false);
+      dialogRef.current?.focus();
+    });
   };
   const zooming = smooth && !reduced ? "200ms cubic-bezier(0.23, 1, 0.32, 1)" : null;
   const placed: React.CSSProperties | undefined = natural && {
@@ -469,7 +452,7 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
     transition: zooming ? `transform ${zooming}, border-radius ${zooming}` : "none",
   };
   const percent = `${Math.round(view.scale * 100)}%`;
-  const controlsHidden = resting && !menu && !feedback;
+  const controlsHidden = resting && !menuOpen && !feedback;
 
   return createPortal(
     <ScrimMotion
@@ -647,18 +630,12 @@ function PreviewDialog({ items, initialIndex, onShow, onClose }: Pick<PreviewDia
           <div className="max-w-[90vw]"><ViewerStrip images={items} index={index} onPick={pick} /></div>
         </div>
       )}
-      {menu && (
-        <div ref={menuRef} role="group" aria-label={current.name} style={menu} className={cn("fixed z-[2] w-[200px]", MENU_SHEET)}>
-          <button type="button" onClick={() => void copy()} className={MENU_ROW}>
-            <Copy size={16} />{t("attach.copyImage")}
-          </button>
-          {current.path && (
-            <button type="button" onClick={() => void copyPath(current.path!)} className={MENU_ROW}>
-              <Link size={16} />{t("attach.copyPath")}
-            </button>
-          )}
-        </div>
-      )}
+      <SharedMenu controller={pictureMenu} label={({ name }) => name}>
+        {({ path }) => <MenuRows rows={menuGroups([[
+          { key: "copy-image", label: t("attach.copyImage"), icon: <Copy size={16} />, onSelect: () => void copy() },
+          path ? { key: "copy-path", label: t("attach.copyPath"), icon: <Link size={16} />, onSelect: () => void copyPath(path) } : null,
+        ]])} />}
+      </SharedMenu>
     </ScrimMotion>,
     document.body,
   );

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot, Message } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { takeOfferedSecret } from "@/lib/composer-secret";
+import { setFollowUpDefault } from "@/lib/follow-up";
 import { setLocale } from "@/lib/i18n";
 import { ApiError } from "@/state/api";
 
@@ -55,8 +56,8 @@ describe("a key typed into the composer", () => {
   let root: Root;
   let container: HTMLDivElement;
 
-  const mount = (messages: Message[]) => {
-    fixture.bot = { ...base, messages };
+  const mount = (messages: Message[], busy = false) => {
+    fixture.bot = { ...base, messages, busy };
     flushSync(() => root.render(createElement(Composer, { bot: fixture.bot })));
   };
   const fill = (text: string) => {
@@ -162,6 +163,19 @@ describe("a key typed into the composer", () => {
 
   describe("with no Secrets card waiting", () => {
     afterEach(() => { fixture.vault = []; fixture.refuse = null; fixture.saving = null; });
+
+    it.each([["while it works", true], ["and the bot starts only while the key is stored", false]])("a pasted key put in the vault waits for the bot when messages wait, %s", async (_, isBusyAtFirst) => {
+      setFollowUpDefault("queue");
+      try {
+        mount([], isBusyAtFirst);
+        fill("use ");
+        paste(VAULT_KEY);
+        press("[data-vault-key-store]");
+        mount([], true);
+        await settle();
+        expect(sends()).toEqual([expect.objectContaining({ followUp: "queue" })]);
+      } finally { setFollowUpDefault("steer"); }
+    });
 
     it("a pasted key opens That looks like a key with the key masked and a suggested name, and lands nowhere yet", () => {
       mount([]);

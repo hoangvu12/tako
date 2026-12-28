@@ -13,7 +13,7 @@ import { Ellipsis, Pencil, Trash2 } from "@/icons";
 import { buttonCls, Card, NoteRow, PanelEmpty } from "@/components/molecules/rows";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "@/components/atoms/elevated";
 import { kindOf } from "@/components/organisms/right-side/tab-kinds";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { threadUpdatedLabel, useRelativeNow } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { useMotionReduced } from "@/components/molecules/SheetMotion";
 import { CardPicture } from "./CardPicture";
@@ -115,17 +115,20 @@ const Tile = memo(function Tile({ botId, design, when, onOpen, onRename, onDelet
         <span className="max-w-full truncate px-0.5 text-[13px] leading-[18px] text-ink-secondary">{when}</span>
       </button>
       <div className="absolute end-1.5 top-1.5 opacity-0 transition-opacity duration-[120ms] focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
-        <SidebarPopoverMenu
-          grok
-          align="end"
-          ariaLabel={t("design.list.menu", { name: design.name })}
-          triggerClassName={cn("flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-9", ELEVATED_FLOAT, ELEVATED_HOVER)}
-          renderTrigger={() => <Ellipsis size={14} aria-hidden="true" />}
-          items={[
-            { key: "rename", label: t("design.list.rename"), icon: <Pencil size={14} aria-hidden="true" />, onSelect: () => onRename(design) },
-            { key: "delete", label: t("common.delete"), icon: <Trash2 size={14} aria-hidden="true" />, separatorBefore: true, onSelect: () => onDelete(design) },
+        <Menu
+          label={t("design.list.menu", { name: design.name })}
+          rows={[
+            { key: "rename", label: t("design.list.rename"), icon: <Pencil size={16} />, onSelect: () => onRename(design) },
+            { key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, startsGroup: true, danger: true, onSelect: () => onDelete(design) },
           ]}
-        />
+        >
+          <MenuTrigger
+            aria-label={t("design.list.menu", { name: design.name })}
+            className={cn("flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:size-9", ELEVATED_FLOAT, ELEVATED_HOVER)}
+          >
+            <Ellipsis size={14} aria-hidden="true" />
+          </MenuTrigger>
+        </Menu>
       </div>
     </>
   );

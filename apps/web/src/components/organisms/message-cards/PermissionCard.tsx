@@ -8,12 +8,12 @@ import { allowTitle, pickAlways, useAlwaysPicked } from "@/lib/permission-card";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
-import { Check, ChevronDown, Clock, ShieldCheck, TriangleAlert } from "@/icons";
+import { ChevronDown, Clock, ShieldCheck, TriangleAlert } from "@/icons";
 import type { AllowAll } from "./AllowAllMenu";
 import { barFor } from "./AnsweredBar";
 import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardTertiary } from "./AskCard";
 import type { Pending } from "./PendingApproval";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 
 export function PausedByRule({ rule }: { rule: string }) {
   const [before, after] = t("permCard.pausedBy", { rule: "\u0000" }).split("\u0000");
@@ -112,15 +112,14 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
     });
   };
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
-  const tick = <Check size={16} aria-hidden="true" className="shrink-0" />;
-  const ways: SidebarMenuItem[] = [
+  const ways: MenuRow[] = [
     ...(offer ? [
-      { key: "once", label: t("approval.action.allowOnce"), subtitle: t("permCard.once.hint"), checked: !always, trailing: always ? undefined : tick, onSelect: () => pickAlways(pending.requestId, false) },
-      { key: "always", label: t("approval.action.alwaysAllow"), subtitle: t("permCard.always.hint"), checked: always, trailing: always ? tick : undefined, onSelect: () => pickAlways(pending.requestId, true) },
+      { key: "once", label: t("approval.action.allowOnce"), note: t("permCard.once.hint"), checked: !always, onSelect: () => pickAlways(pending.requestId, false) },
+      { key: "always", label: t("approval.action.alwaysAllow"), note: t("permCard.always.hint"), checked: always, onSelect: () => pickAlways(pending.requestId, true) },
     ] : []),
-    ...(pending.allowTask && !card.stoppedBy ? [{ key: "task", label: t("approval.action.allowTask"), subtitle: t("approval.action.allowTaskHint"), onSelect: () => decide("allow", { always: true }) }] : []),
-    ...(pending.allowSession && !card.stoppedBy ? [{ key: "session", label: t("approval.action.alwaysAllowSession"), subtitle: t("approval.action.alwaysAllowSessionHint"), onSelect: () => decide("allow", { always: true }) }] : []),
-    ...(allowAll && !ownRule ? [{ key: "allow-all", label: t("approval.allowAll.action"), subtitle: allowAllNames(allowAll.covers), onSelect: () => allowAll.run(allowAll.covers) }] : []),
+    ...(pending.allowTask && !card.stoppedBy ? [{ key: "task", label: t("approval.action.allowTask"), note: t("approval.action.allowTaskHint"), onSelect: () => decide("allow", { always: true }) }] : []),
+    ...(pending.allowSession && !card.stoppedBy ? [{ key: "session", label: t("approval.action.alwaysAllowSession"), note: t("approval.action.alwaysAllowSessionHint"), onSelect: () => decide("allow", { always: true }) }] : []),
+    ...(allowAll && !ownRule ? [{ key: "allow-all", label: t("approval.allowAll.action"), note: allowAllNames(allowAll.covers), onSelect: () => allowAll.run(allowAll.covers) }] : []),
   ];
   const menu = ways.length > 0;
   const allow = cardPrimary(CARD_BUTTON_MD);
@@ -135,8 +134,9 @@ export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, a
           {offer && !always ? t("approval.action.allowOnce") : t("permCard.allow")}
         </button>
         {menu && (
-          <SidebarPopoverMenu align="above-end" ariaLabel={t("approval.allowAll.more")} items={ways}
-            triggerClassName={cn(allow, ARROW)} renderTrigger={() => <ChevronDown size={12} aria-hidden="true" />} />
+          <Menu label={t("approval.allowAll.more")} rows={ways} side="top" wide>
+            <MenuTrigger aria-label={t("approval.allowAll.more")} className={cn(allow, ARROW)}><ChevronDown size={12} aria-hidden="true" /></MenuTrigger>
+          </Menu>
         )}
       </span>
     </span>

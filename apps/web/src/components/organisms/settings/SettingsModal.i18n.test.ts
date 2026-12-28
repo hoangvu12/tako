@@ -8,7 +8,7 @@ import { StoreProvider } from "@/state/store";
 
 beforeAll(() => {
   (globalThis as { window?: unknown }).window ??= {};
-  (globalThis as { document?: unknown }).document ??= { documentElement: { dataset: {} } };
+  (globalThis as { document?: unknown }).document ??= { addEventListener() {}, documentElement: { dataset: {} } };
 });
 
 async function renderSettings(): Promise<string> {

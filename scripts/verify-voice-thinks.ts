@@ -379,7 +379,7 @@ try {
     const leaves = await add("Calls that leave ElevenLabs", { hears: { from: "elevenlabs" }, thinks: { by: "service", service: "elevenlabs" }, speaks: { from: "elevenlabs" } });
     await open(leaves);
     await mouse('[data-voice-part-list="speaks"]');
-    const SPEAKS_ROWS = "[data-voice-part-list-open]:not([inert]) [data-voice-part-list-row]";
+    const SPEAKS_ROWS = "[data-voice-part-list-open]:not([data-closed]) [data-voice-part-list-row]";
     const offeredToSpeak: string[] = await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(SPEAKS_ROWS)})].map((el) => el.textContent.trim())`);
     const onThisComputer = offeredToSpeak.find((says) => says.includes("Kokoro"));
     if (!onThisComputer) throw new Error(`the Speaks list offers ${JSON.stringify(offeredToSpeak)}`);

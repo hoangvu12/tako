@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 
 import type { SavedModelUse, VoiceModel, VoiceModels, VoiceServiceId } from "../../../../../../../packages/shared/voice-services";
-import { TriangleAlert } from "@/icons";
+import { TriangleAlert } from "@/icons/index";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { SettingRow } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect, type SettingsSelectOption } from "@/components/atoms/SettingsSelect";
+import { Dropdown, type DropdownOption } from "@/components/molecules/Dropdown";
 import { useModels, useModelsReadAgain, useVoiceSettings } from "./services";
 
 const ONE_MODEL_HEARS_AND_SPEAKS = { deepgram: false, elevenlabs: false, gemini: true, openai: true, xai: true } as const satisfies Record<VoiceServiceId, boolean>;
@@ -47,7 +47,7 @@ function rowWith({ models, recommended, picked, dropped, trouble }: Listed, save
   return { models: listed ? models : [...models, { id: saved, name: saved }], inUse: saved, dropped: null };
 }
 
-function optionsOf(models: readonly VoiceModel[], recommended: string): SettingsSelectOption[] {
+function optionsOf(models: readonly VoiceModel[], recommended: string): DropdownOption[] {
   const groups = [...new Set(models.flatMap((model) => (model.price ? [model.price.group] : [])))];
   const place = (model: VoiceModel) => (model.price ? groups.indexOf(model.price.group) : groups.length);
   const grouped = groups.length ? [...models].sort((one, two) => place(one) - place(two)) : models;
@@ -91,8 +91,8 @@ export function ModelRow({ id, use, title: titleOnThePage, mark, row }: { id: Vo
     ...(warning ? { warning } : {}),
     children: <>
       {list.trouble && <button type="button" data-voice-models-again="" className="ui-button ui-button-pill shrink-0" disabled={reading} aria-busy={reading || undefined} onClick={() => void readAgain()}>{t("common.tryAgain")}</button>}
-      <SettingsSelect data-settings-select={`voice-model-${use}`} aria-label={title} value={inUse} options={mark ? optionsOf(models, list.recommended).map((option) => ({ ...option, preview: mark })) : optionsOf(models, list.recommended)} reportsSamePick={dropped !== null}
-        className={list.trouble ? "opacity-50" : undefined} onChange={(event) => void save({ models: { [id]: { [use]: event.target.value === list.recommended ? null : event.target.value } } })} />
+      <Dropdown data-settings-select={`voice-model-${use}`} label={title} value={inUse} options={mark ? optionsOf(models, list.recommended).map((option) => ({ ...option, preview: mark })) : optionsOf(models, list.recommended)} reportsSamePick={dropped !== null}
+        className={list.trouble ? "opacity-50" : undefined} onValueChange={(model) => void save({ models: { [id]: { [use]: model === list.recommended ? null : model } } })} />
     </>,
   });
 }

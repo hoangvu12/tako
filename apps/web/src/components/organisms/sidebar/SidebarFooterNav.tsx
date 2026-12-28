@@ -1,7 +1,7 @@
-import { useMemo } from "react";
-
 import { automationsFrom, hasUnseenProblemRun, type AutomationKind } from "@/lib/automations";
-import { useStore } from "@/state/store";
+import type { AppState } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
+import { sameContent } from "./same";
 
 export interface AutomationNeedingYou {
   kind: AutomationKind;
@@ -9,10 +9,11 @@ export interface AutomationNeedingYou {
   botId: string;
 }
 
-export function useAutomationNeedingYou(): AutomationNeedingYou | null {
-  const { state } = useStore();
-  const found = useMemo(() => automationsFrom({
-    routines: state.routines, webhooks: state.webhooks, runs: state.routineRuns, bots: state.bots,
-  }).find((automation) => hasUnseenProblemRun([automation])), [state.routines, state.webhooks, state.routineRuns, state.bots]);
+function automationNeedingYou({ routines, webhooks, routineRuns: runs, bots }: AppState): AutomationNeedingYou | null {
+  const found = automationsFrom({ routines, webhooks, runs, bots }).find((automation) => hasUnseenProblemRun([automation]));
   return found ? { kind: found.kind, id: found.id, botId: found.botId } : null;
+}
+
+export function useAutomationNeedingYou(): AutomationNeedingYou | null {
+  return useStorePart(automationNeedingYou, sameContent);
 }

@@ -95,6 +95,10 @@ afterEach(() => {
   host.remove();
 });
 
+const moreButtons = () => [...host.querySelectorAll<HTMLButtonElement>("button[aria-label^='More options for']")];
+const menuRow = (key: string) => document.querySelector<HTMLElement>(`[role=menuitem][data-menu-key=${key}]`)!;
+const tick = () => act(async () => {});
+
 describe("Settings Computers row 3-dots menu", () => {
   it("opens the popover menu and renames a linked computer on the phone", async () => {
     const mac = record("mac", "MacBook-Pro-Karol-3.local");
@@ -103,15 +107,14 @@ describe("Settings Computers row 3-dots menu", () => {
     await mountSettings();
     expect(host.querySelector("[data-testid='mobile-place']")?.textContent).toContain("MacBook-Pro-Karol-3.local");
 
-    const trigger = host.querySelector<HTMLButtonElement>("[data-place-menu]")!;
-    expect(trigger).not.toBeNull();
+    const trigger = moreButtons()[0]!;
     expect(trigger.getAttribute("aria-label")).toBe("More options for MacBook-Pro-Karol-3.local");
 
     await act(async () => { trigger.click(); });
-    const renameItem = document.querySelector<HTMLButtonElement>("[data-place-menu-item='rename']")!;
-    expect(renameItem).not.toBeNull();
+    await tick();
+    const renameItem = menuRow("rename");
     expect(renameItem.textContent).toContain("Rename");
-    expect(document.querySelector<HTMLButtonElement>("[data-place-menu-item='remove']")?.textContent).toContain("Remove connection");
+    expect(menuRow("remove").textContent).toContain("Remove connection");
 
     await act(async () => { renameItem.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
@@ -139,11 +142,12 @@ describe("Settings Computers row 3-dots menu", () => {
     const oldBox = record("old", "Old Linux Box");
     makePlatform([mac, oldBox], "mac");
     await mountSettings();
-    const buttons = [...host.querySelectorAll<HTMLButtonElement>("[data-place-menu]")];
+    const buttons = moreButtons();
     expect(buttons).toHaveLength(2);
 
     await act(async () => { buttons[1]!.click(); });
-    const removeItem = document.querySelector<HTMLButtonElement>("[data-place-menu-item='remove']")!;
+    await tick();
+    const removeItem = menuRow("remove");
     await act(async () => { removeItem.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
@@ -162,16 +166,18 @@ describe("Settings Computers row 3-dots menu", () => {
     makePlatform([mac], "mac");
 
     await mountSettings();
-    const button = host.querySelector<HTMLButtonElement>("[data-place-menu]")!;
+    const button = moreButtons()[0]!;
     await act(async () => { button.click(); });
+    await tick();
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await act(async () => { document.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(button.getAttribute("aria-expanded")).toBe("false");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
-    expect(document.querySelector("[data-place-menu-popover]")).toBeNull();
+    expect(document.querySelector("[role=menu]")).toBeNull();
 
     await act(async () => { button.click(); });
-    await act(async () => { document.querySelector<HTMLButtonElement>("[data-place-menu-item='rename']")!.click(); });
+    await tick();
+    await act(async () => { menuRow("rename").click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
 
     await act(async () => { host.querySelector<HTMLButtonElement>("button[aria-label='Clear name']")!.click(); });
@@ -180,6 +186,4 @@ describe("Settings Computers row 3-dots menu", () => {
     expect(input.value).toBe("");
     expect(save.disabled).toBe(true);
   });
-
-
 });

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CircleCheck } from "../../icons";
-import { Toast } from "@/components/molecules/Toast";
+import { say, takeToastBack } from "@/components/molecules/Toasts";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useFinishedNotifications } from "@/lib/notification-preferences";
-import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing, type PushTestResult } from "../connection/push";
+import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush, usePushDelivering, usePushPairing } from "../connection/push";
 import { haptic } from "../haptics";
 import { usePlatform, type CameraPermission as Permission, type MobilePlatform } from "../platform";
 import { SettingsRow, SettingsSwitch } from "./SettingsRow";
+
+const TEST_MESSAGE = "push-test";
 
 const lastPermission = new WeakMap<MobilePlatform, Permission>();
 
@@ -26,7 +28,7 @@ export function NotificationSettings() {
   const finished = useFinishedNotifications();
   const [finishedFailed, setFinishedFailed] = useState(false);
   const [savingFinished, setSavingFinished] = useState(false);
-  const [test, setTest] = useState<PushTestResult | "sending" | null>(null);
+  const [test, setTest] = useState<"sending" | "sent" | null>(null);
   const check = useCallback(() => {
     void platform.pushPermission?.().then((answer) => {
       const previous = lastPermission.get(platform);
@@ -74,8 +76,11 @@ export function NotificationSettings() {
   };
   const sendTest = async () => {
     haptic("pick");
+    takeToastBack(TEST_MESSAGE);
     setTest("sending");
-    setTest(await sendTestPush(platform));
+    const result = await sendTestPush(platform);
+    setTest(result === "sent" ? "sent" : null);
+    if (result !== "sent") say(t(`mobile.settings.push.test.${result}`), { kind: TEST_MESSAGE, tone: "error", ms: 10_000 });
   };
 
   if (pairing === "not-paired") return <NotPairedCard platform={platform} />;
@@ -94,8 +99,7 @@ export function NotificationSettings() {
         </span>}
         onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
       {finishedFailed && <p role="alert" className="sr-only">{t("mobile.settings.finishedFailed")}</p>}
-      <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} value={(test === "sending" || test === "sent") && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
-      {test && test !== "sending" && test !== "sent" && <Toast tone="error" timeoutMs={10_000} text={t(`mobile.settings.push.test.${test}`)} onDone={() => setTest(null)} />}
+      <SettingsRow icon={<Bell />} label={t("mobile.settings.push.test")} value={test && <span role="status">{t(`mobile.settings.push.test.${test}`)}</span>} onClick={test === "sending" ? undefined : () => { void sendTest(); }} chevron={false} />
     </>}
   </>;
 }

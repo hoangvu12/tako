@@ -1160,7 +1160,6 @@
   "composer.pointAtScreen": "화면 가리키기",
   "composer.add": "추가",
   "composer.goal.soloAria": "끝날 때까지 일하기",
-  "composer.goal.soloTitle": "끝날 때까지 일하기 — 목표를 달성할 때까지 봇이 계속 일해요",
   "composer.goal.offSolo": "끝날 때까지 일하기 끄기",
   "composer.goal.chip": "목표",
   "goalRun.coordinating": "{name} 조율 중",

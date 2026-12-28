@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { DictationServiceId, RefusedModel } from "../../../../../packages/shared/voice-services";
+import { draftText, onDraftText } from "../drafts";
 import { cleanTranscript } from "../voice-input/cleanup";
 import { voicePrefs } from "../voice-input/prefs";
 import { openTake, type DictationTake, type DictationTrouble, type OpenTake } from "./link";
@@ -35,9 +36,8 @@ interface Session {
   lastWords: ReturnType<typeof setTimeout> | null;
 }
 
-export function useDictation({ draftId, text, service, thisDevice, blocked, selection, onText }: {
+export function useDictation({ draftId, service, thisDevice, blocked, selection, onText }: {
   draftId: string;
-  text: string;
   service: DictationServiceId | null;
   thisDevice: OpenTake | null;
   blocked: boolean;
@@ -51,23 +51,20 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
   const [heard] = useState(() => new Set<(level: number) => void>());
   const session = useRef<Session | null>(null);
   const tidy = useRef<AbortController | null>(null);
-  const draft = useRef({ id: draftId, text });
-  draft.current = { id: draftId, text };
-  const latest = useRef({ service, thisDevice, selection, onText });
-  latest.current = { service, thisDevice, selection, onText };
+  const latest = useRef({ draftId, service, thisDevice, selection, onText });
+  useLayoutEffect(() => { latest.current = { draftId, service, thisDevice, selection, onText }; });
 
   const write = useCallback((s: Session, settled: string, faint: string) => {
-    if (draft.current.id !== s.draftId) return;
-    if (draft.current.text !== s.lastWrittenDraft) {
-      s.place = { before: draft.current.text, after: "" };
-      s.draftWithoutWords = draft.current.text;
+    const draft = draftText(s.draftId);
+    if (draft !== s.lastWrittenDraft) {
+      s.place = { before: draft, after: "" };
+      s.draftWithoutWords = draft;
       s.skip = s.said;
     }
     const words = wordsAfter(s.skip, settled, faint);
     const next = draftWith(s.place, words.settled, words.loose);
     s.said = words.length;
     s.lastWrittenDraft = next.text;
-    draft.current.text = next.text;
     setLoose(next.loose);
     latest.current.onText(next.text, next.caret);
   }, []);
@@ -85,7 +82,7 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     const abort = new AbortController();
     tidy.current = abort;
     void cleanTranscript(said, prefs, undefined, abort.signal).then((clean) => {
-      if (abort.signal.aborted || clean === said || draft.current.id !== s.draftId || draft.current.text !== s.lastWrittenDraft) return;
+      if (abort.signal.aborted || clean === said || draftText(s.draftId) !== s.lastWrittenDraft) return;
       const next = draftWith(s.place, clean, "");
       latest.current.onText(next.text, next.caret);
     });
@@ -100,8 +97,7 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
   }, [leave]);
 
   const takeWordsOut = useCallback((s: Session) => {
-    if (draft.current.id !== s.draftId || draft.current.text !== s.lastWrittenDraft || s.lastWrittenDraft === s.draftWithoutWords) return;
-    draft.current.text = s.draftWithoutWords;
+    if (draftText(s.draftId) !== s.lastWrittenDraft || s.lastWrittenDraft === s.draftWithoutWords) return;
     latest.current.onText(s.draftWithoutWords, s.place.before.length);
   }, []);
 
@@ -132,16 +128,16 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
   }, [cancel, giveUpUnlessMoreComes, stop]);
 
   const begin = useCallback((onThisDevice = false) => {
-    const { service: uses, thisDevice: here, selection: where } = latest.current;
+    const { draftId: id, service: uses, thisDevice: here, selection: where } = latest.current;
     tidy.current?.abort();
     const open = uses && !onThisDevice ? openTake : here;
-    if (!open) return setProblem({ why: "nothing-set-up", over: draft.current.text });
+    const draftBefore = draftText(id);
+    if (!open) return setProblem({ why: "nothing-set-up", over: draftBefore });
     setProblem(null);
     setPhase("starting");
     const { start, end } = where();
-    const draftBefore = draft.current.text;
     const s: Session = {
-      draftId: draft.current.id, draftWithoutWords: draftBefore, place: placeAt(draftBefore, start, end), lastWrittenDraft: draftBefore, said: 0, skip: 0, startedAt: 0, limit: null, lastWords: null,
+      draftId: id, draftWithoutWords: draftBefore, place: placeAt(draftBefore, start, end), lastWrittenDraft: draftBefore, said: 0, skip: 0, startedAt: 0, limit: null, lastWords: null,
       take: open({
         microphoneLive: () => {
           if (session.current !== s) return;
@@ -166,7 +162,7 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
           if (session.current !== s) return;
           leave(s);
           if (reason?.missingLanguage) takeWordsOut(s);
-          setProblem({ why, over: draft.current.text, service: uses ?? undefined, refusedModel: reason?.refusedModel, missingLanguage: reason?.missingLanguage, cannotRunHere: reason?.cannotRunHere });
+          setProblem({ why, over: draftText(s.draftId), service: uses ?? undefined, refusedModel: reason?.refusedModel, missingLanguage: reason?.missingLanguage, cannotRunHere: reason?.cannotRunHere });
         },
       }),
     };
@@ -181,14 +177,14 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
     if (!session.current && !blocked) begin(true);
   }, [begin, blocked]);
 
+  useEffect(() => { if (blocked && session.current) stop(); }, [blocked, stop]);
+  useLayoutEffect(() => stop, [draftId, stop]);
   useEffect(() => {
-    const s = session.current;
-    if (s && (blocked || s.draftId !== draftId)) stop();
-  }, [blocked, draftId, stop]);
-  useEffect(() => stop, [stop]);
-  useEffect(() => {
-    if (problem && problem.over !== text) setProblem(null);
-  }, [problem, text]);
+    if (!problem) return;
+    const clearOnceDraftChanged = () => { if (draftText(draftId) !== problem.over) setProblem(null); };
+    clearOnceDraftChanged();
+    return onDraftText(draftId, clearOnceDraftChanged);
+  }, [problem, draftId]);
 
   const levels = useCallback<Levels>((hear) => {
     heard.add(hear);

@@ -1,18 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo, Task } from "@/state/store";
-import type { SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
 
-const fixture = vi.hoisted(() => {
-  vi.stubGlobal("window", {});
-  return {
-    menus: [] as { ariaLabel: string; items: SidebarMenuItem[]; }[],
-    dispatch: vi.fn(),
-    find: vi.fn(),
-    instances: [] as InstanceInfo[],
-  };
-});
+const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), find: vi.fn(), instances: [] as InstanceInfo[] }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: { ...original.initialState, instances: fixture.instances }, dispatch: fixture.dispatch }) };
@@ -21,17 +13,8 @@ vi.mock("@/lib/chat-find", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/chat-find")>(),
   requestChatFind: fixture.find,
 }));
-vi.mock("@/components/molecules/SidebarPopoverMenu", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/molecules/SidebarPopoverMenu")>(),
-  SidebarPopoverMenu: (props: { ariaLabel: string; items: SidebarMenuItem[]; renderTrigger: (state: { open: boolean }) => React.ReactNode }) => {
-    const trigger = props.renderTrigger({ open: false });
-    fixture.menus.push(props);
-    return trigger;
-  },
-}));
 
 const { ChatMoreMenu } = await import("./ChatMoreMenu");
-afterAll(() => vi.unstubAllGlobals());
 
 const task = (threadId: string, title: string, at: number, extra: Partial<Task> = {}): Task => ({
   threadId, title, createdAt: at, busy: false, activity: "idle", ...extra,
@@ -49,41 +32,46 @@ const bot: Bot = {
   ],
 };
 
-function menuOf(element: ReturnType<typeof createElement>) {
-  fixture.menus = [];
-  renderToStaticMarkup(element);
-  return fixture.menus.at(-1)!;
+let host: HTMLDivElement;
+let root: Root;
+async function rowsOf(of: Bot, phoneHeader = false) {
+  await act(async () => root.render(createElement(ChatMoreMenu, { bot: of, phoneHeader })));
+  await act(async () => host.querySelector("button")!.click());
+  await act(async () => {});
+  return [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
 }
-const keys = (items: SidebarMenuItem[]) => items.map((item) => item.key);
 
 beforeEach(() => {
   fixture.dispatch.mockClear();
   fixture.find.mockClear();
+  fixture.instances = [];
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
 });
 
 describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
-  it("offers no thread items and no developer inspector, everything unlocked", () => {
-    const menu = menuOf(createElement(ChatMoreMenu, { bot }));
-    expect(keys(menu.items)).toEqual(["find", "copy", "download"]);
-    for (const item of menu.items) {
-      expect(item.disabled, item.key).toBeFalsy();
-    }
+  it("offers no thread items and no developer inspector, everything unlocked", async () => {
+    const rows = await rowsOf(bot);
+    expect(rows.map((row) => row.dataset.menuKey)).toEqual(["find", "copy", "download"]);
+    expect(rows.filter((row) => row.getAttribute("aria-disabled") === "true")).toEqual([]);
   });
 
-  it("opens the chat's find bar for the thread on screen", () => {
-    const menu = menuOf(createElement(ChatMoreMenu, { bot }));
-    menu.items.find((item) => item.key === "find")!.onSelect();
+  it("opens the chat's find bar for the thread on screen", async () => {
+    const [find] = await rowsOf(bot);
+    await act(async () => find!.click());
     expect(fixture.find).toHaveBeenCalledWith("side");
   });
 
-  it("shows Usage when the thread has some", () => {
+  it("shows Usage when the thread has some", async () => {
     const withUsage: Bot = { ...bot, tasks: bot.tasks!.map((entry) => entry.threadId === "side"
       ? { ...entry, usage: { input: 1200, output: 300, costUsd: null, turns: 2 } }
       : entry) };
-    const menu = menuOf(createElement(ChatMoreMenu, { bot: withUsage }));
-    const usage = menu.items.find((item) => item.key === "usage");
-    expect(usage?.disabled).toBeFalsy();
-    expect(usage?.heading).toBeUndefined();
+    expect((await rowsOf(withUsage)).map((row) => row.dataset.menuKey)).toContain("usage");
   });
 });
 
@@ -98,21 +86,25 @@ describe("the phone header's Model row", () => {
     snapshot: { state: "available", authenticated: false },
     models: { default: "gpt-5.6-sol", options: [{ id: "gpt-5.6-sol", label: "GPT-5.6 Sol" }] },
   };
-  const modelRow = (selection: Bot["modelSelection"]) => menuOf(createElement(ChatMoreMenu, { bot: { ...bot, modelSelection: selection }, phoneHeader: true }))
-    .items.find((item) => item.key === "model")?.value;
-  afterAll(() => { fixture.instances = []; });
+  const modelRow = async (instances: InstanceInfo[], modelSelection: Bot["modelSelection"]) => {
+    fixture.instances = instances;
+    return (await rowsOf({ ...bot, modelSelection }, true)).find((row) => row.dataset.menuKey === "model")!.textContent;
+  };
+  const chatgpt = { instanceId: "codex", model: "gpt-5.6-sol" };
 
-  it("says Free model when the free backup answers", () => {
-    fixture.instances = [free, codex];
-    expect(modelRow({ instanceId: "opencode", model: "opencode/beam-free" })).toBe("Free model");
+  it("says Free model when the free backup answers", async () => {
+    expect(await modelRow([free, codex], { instanceId: "opencode", model: "opencode/beam-free" })).toContain("Free model");
   });
 
-  it("names the model of a program that only reads signed out, and never a ChatGPT model when the app holds that sign-in or ChatGPT isn't there", () => {
-    fixture.instances = [free, codex];
-    expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("GPT-5.6 Sol");
-    fixture.instances = [free, { ...codex, snapshot: { ...codex.snapshot, chatgptPlan: true } }];
-    expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Sign-in required");
-    fixture.instances = [free];
-    expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Unavailable");
+  it("names the model of a program that only reads signed out", async () => {
+    expect(await modelRow([free, codex], chatgpt)).toContain("GPT-5.6 Sol");
+  });
+
+  it("asks for a sign-in instead of naming a ChatGPT model when the app holds that sign-in", async () => {
+    expect(await modelRow([free, { ...codex, snapshot: { ...codex.snapshot, chatgptPlan: true } }], chatgpt)).toContain("Sign-in required");
+  });
+
+  it("says Unavailable when ChatGPT isn't there", async () => {
+    expect(await modelRow([free], chatgpt)).toContain("Unavailable");
   });
 });

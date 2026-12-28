@@ -3,10 +3,6 @@ import { motionReduced } from "@/lib/ghost-exit";
 import { glideColumns, joinColumnGlide } from "@/components/organisms/app-frame/column-glide";
 import { copyOf, EASE_OUT, GLIDE_MS, LEFTOVER_FADE_MS, morphLayer, opacityOf, type GlidePart } from "@/components/organisms/app-frame/glide";
 
-/** A bot that moves up on activity slides to its new place, and the rows it passes slide a slot to make room (FLIP over
- * 300ms on the out curve, the layout spring's feel with no bounce). Only lists that order themselves move this way:
- * a draggable list keeps the order it was given, and a drop or a keyboard move lands where it is put. Rows share a
- * height in a list, so a row's old place is where the row now at its old index sits. Searching changes rows at once. */
 export function useActivityReorder(root: RefObject<HTMLElement | null>, enabled: boolean) {
   const last = useRef<Map<Element, string[]>>(new Map());
   useLayoutEffect(() => {
@@ -29,11 +25,11 @@ export function useActivityReorder(root: RefObject<HTMLElement | null>, enabled:
       if (!was || was.length !== ids.length || was.join("\n") === ids.join("\n") || ids.some((id) => !was.includes(id))) continue;
       const boxes = ids.map((id) => list.querySelector<HTMLElement>(`[data-sidebar-bot-row="${CSS.escape(id)}"]`)?.parentElement ?? null);
       if (boxes.some((box) => !box || typeof box.animate !== "function")) continue;
-      const tops = boxes.map((box) => box!.offsetTop);
+      const slotTops = boxes.map((box) => box!.offsetTop);
       ids.forEach((id, index) => {
         const from = was.indexOf(id);
         if (from === index) return;
-        const dy = tops[from]! - tops[index]!;
+        const dy = slotTops[from]! - slotTops[index]!;
         boxes[index]!.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 300, easing: EASE_OUT });
       });
     }

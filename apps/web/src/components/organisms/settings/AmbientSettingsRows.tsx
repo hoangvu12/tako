@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/state/store";
 import { activeLocale, t } from "@/lib/i18n";
 import { BotAvatar } from "@/components/atoms/Avatar";
-import { SettingRow, Switch } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Switch } from "@/components/atoms/Switch";
+import { SettingRow } from "@/components/molecules/SettingsPrimitives";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { ISLAND_SIZES, notchOf } from "../../../../../desktop/ambient-geometry.mjs";
 import { MOOD_EMOJI, moodOf } from "@/ambient/mood";
 import { ambientSnapshot } from "@/ambient/summary";
@@ -13,8 +14,8 @@ import type { AmbientPrefs } from "@/ambient/types";
 type Size = AmbientPrefs["size"];
 const SIZES: Size[] = ["small", "medium", "large"];
 const DISPLAYS: AmbientPrefs["display"][] = ["active", "built-in", "main"];
-/** A 14 inch MacBook Pro at its default scale: the notch the previews draw. */
-const SAMPLE_NOTCH = notchOf({ internal: true, bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } }, "darwin")!;
+const MACBOOK_PRO_14 = { internal: true, bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } };
+const SAMPLE_NOTCH = notchOf(MACBOOK_PRO_14, "darwin")!;
 const PREVIEW_SCALE = 0.72;
 
 export function AmbientRows() {
@@ -38,35 +39,33 @@ export function AmbientRows() {
   return (
     <>
       {island && <SettingRow icon="laptop" title={t("settings.ambient.island.title")} subtitle={t("settings.ambient.island.subtitle")} message={problem}>
-        <Switch checked={state.island} aria-label={t("settings.ambient.island.title")} onClick={() => change({ island: !state.island })} />
+        <Switch checked={state.island} aria-label={t("settings.ambient.island.title")} onCheckedChange={(on) => change({ island: on })} />
       </SettingRow>}
       {island && state.island && (
         <>
           <SettingRow title={t("settings.ambient.size.title")} subtitle={t("settings.ambient.size.subtitle")}>
-            <SettingsSelect
+            <Dropdown
               data-settings-select="island-size"
               value={state.size}
-              aria-label={t("settings.ambient.size.title")}
+              label={t("settings.ambient.size.title")}
               options={SIZES.map((size) => ({ value: size, label: t(`settings.ambient.size.${size}`) }))}
-              // SAFETY: the options are SIZES, so the value is always one of them.
-              onChange={(event) => change({ size: event.target.value as Size })}
+              onValueChange={(size) => change({ size })}
             />
           </SettingRow>
           <IslandPreviews size={state.size} />
         </>
       )}
       <SettingRow icon="sparkle" title={t("settings.ambient.dock.title")} subtitle={t("settings.ambient.dock.subtitle")} message={island ? null : problem}>
-        <Switch checked={state.dock} aria-label={t("settings.ambient.dock.title")} onClick={() => change({ dock: !state.dock })} />
+        <Switch checked={state.dock} aria-label={t("settings.ambient.dock.title")} onCheckedChange={(on) => change({ dock: on })} />
       </SettingRow>
       {(state.island || state.dock) && state.displays.length > 1 && (
         <SettingRow title={t("settings.ambient.display.title")} subtitle={t(island ? "settings.ambient.display.subtitle" : "settings.ambient.display.dock")}>
-          <SettingsSelect
+          <Dropdown
             data-settings-select="ambient-display"
             value={state.display === "built-in" && !builtInScreen ? "main" : state.display}
-            aria-label={t("settings.ambient.display.title")}
+            label={t("settings.ambient.display.title")}
             options={DISPLAYS.filter((display) => display !== "built-in" || builtInScreen).map((display) => ({ value: display, label: t(`settings.ambient.display.${display}`) }))}
-            // SAFETY: the options are DISPLAYS.
-            onChange={(event) => change({ display: event.target.value as AmbientPrefs["display"] })}
+            onValueChange={(display) => change({ display })}
           />
         </SettingRow>
       )}

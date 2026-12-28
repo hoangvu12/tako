@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, Fragment, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { Toasts } from "@/components/molecules/Toasts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
-import { ArchivedBotsPanel, Sidebar } from "./Sidebar";
+import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
+import { Sidebar } from "./Sidebar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,17 +68,17 @@ afterEach(() => {
 describe("with threads hidden", () => {
   it("opens the next bot after archiving the one on screen, and the archived one again on Undo", async () => {
     state = { ...initialState, connected: true, hydrated: true, bots: [left("scout"), left("atlas")], selectedId: "scout", activeView: "chat" };
-    view = () => createElement(Sidebar, { beside: 300, open: true, onClose: () => {} });
+    view = () => createElement(Fragment, null, createElement(Sidebar, { beside: 300, open: true, onClose: () => {} }), createElement(Toasts));
     draw();
 
     const row = document.querySelector<HTMLElement>('[data-sidebar-bot-row="scout"]')!;
     await act(async () => { row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 40 })); });
-    await click(button("Archive", await shown("[data-bot-menu]")));
+    await click(button("Archive", await shown('[role=menu]')));
     await click(button("Archive", await shown('[role="alertdialog"]')));
     expect(opened()).toEqual(["atlas", "atlas-main"]);
     expect(patches).toEqual([{ id: "scout", body: { hidden: true } }]);
 
-    await click(button("Undo", await shown('[role="status"]')));
+    await click(button("Undo", await shown("[data-toast]")));
     expect(opened()).toEqual(["scout", "scout-main"]);
     expect(state.bots.find((bot) => bot.id === "scout")!.hidden).toBe(false);
   });

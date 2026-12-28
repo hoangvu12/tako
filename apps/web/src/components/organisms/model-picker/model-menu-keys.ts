@@ -1,9 +1,19 @@
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText, type Typeahead } from "@/lib/menu-keys";
-import { nextMenuIndex } from "@/components/molecules/SidebarPopoverMenu";
 
 const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]";
 const FORWARD_ROWS = "[data-picker-own-sign-in], [data-picker-connect], [data-picker-more]";
+
+function nextMenuIndex(key: string, current: number, count: number): number | null {
+  if (count === 0) return null;
+  switch (key) {
+    case "ArrowDown": return (current + 1) % count;
+    case "ArrowUp": return current < 0 ? count - 1 : (current - 1 + count) % count;
+    case "Home": return 0;
+    case "End": return count - 1;
+    default: return null;
+  }
+}
 
 export function modelMenuKey(event: ReactKeyboardEvent<HTMLElement>, { query, typed, close }: {
   query: string;

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Globe, Keyboard, Loader2, Lock, Maximize, Plus, RotateCw, X } from "@/icons";
 
 import { readableAddress } from "@/lib/browser-address";
@@ -7,10 +7,10 @@ import { t } from "@/lib/i18n";
 import { blankPage, pageTitle, siteOf, tabLetter } from "@/lib/local-browser";
 import { siteIconUrl } from "@/lib/site-icon";
 import { systemDialogs } from "@/lib/system-dialog";
-import { popoverClosesOnKey, popoverClosesOnPointer } from "@/hooks/use-popover-dismiss";
 import type { Bot } from "@/state/store";
 import { BotAvatar } from "@/components/atoms/Avatar";
 import { confirmCancelCls, mdPrimaryCls } from "@/components/molecules/GrokDialog";
+import { Popover } from "@/components/molecules/Popover";
 
 export interface BrowserNav {
   url: string;
@@ -26,14 +26,12 @@ export interface StripTab {
   active: boolean;
 }
 
-/** The frame around the browser: the tabs and the toolbar sit in it, the page is cut from the composer's surface. */
 export const FRAME_TONE = "bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 const ICON_BUTTON = cn("flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-ink-secondary transition-[background-color,color] duration-[120ms] ease-[ease]",
   "enabled:hover:bg-ink/6 enabled:hover:text-ink disabled:cursor-default disabled:opacity-40", FOCUS);
 const SLIDE = "cubic-bezier(0.2, 0, 0, 1)";
 
-/** Every tab is as wide as the next, so the shown tab's highlight only slides. */
 export const TAB_WIDTH = { narrow: 84, wide: 160 } as const;
 export const TAB_GAP = 2;
 
@@ -57,7 +55,6 @@ export function SiteMark({ title, url }: { title: string; url: string }) {
   );
 }
 
-/** Tabs that moved slide from where they were; a tab that just opened grows in. Transform and opacity only. */
 function useTabMotion(box: RefObject<HTMLDivElement | null>, order: string) {
   const lefts = useRef<Map<string, number> | null>(null);
   useLayoutEffect(() => {
@@ -77,10 +74,6 @@ function useTabMotion(box: RefObject<HTMLDivElement | null>, order: string) {
   }, [box, order]);
 }
 
-/**
- * The bot's tabs, each its site's icon and a short title, the shown one raised in the panel's tone. The strip scrolls
- * sideways (a wheel's up and down scrolls it too), fades at an edge with more beyond, and keeps the shown tab in view.
- */
 export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, onNew }: {
   bot: Pick<Bot, "name">; tabs: readonly StripTab[]; selected: string | null; wide: boolean; ready: boolean;
   onSelect: (tab: StripTab) => void; onClose: (tab: StripTab) => void; onNew: () => void;
@@ -104,7 +97,6 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
     return () => { strip.removeEventListener("scroll", edges); watch.disconnect(); };
   }, [tabs.length, width]);
 
-  // only the strip scrolls, never the panel around it
   useEffect(() => {
     const strip = box.current;
     const tab = index < 0 ? null : strip?.querySelector<HTMLElement>(`[data-local-browser-tab-item="${CSS.escape(selected ?? "")}"]`);
@@ -155,13 +147,11 @@ export function TabStrip({ bot, tabs, selected, wide, ready, onSelect, onClose, 
   );
 }
 
-/** An address as it reads at rest: no scheme, no lone trailing slash. */
 export function addressText(url: string): string {
   if (blankPage(url)) return "";
   return readableAddress(url).replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "");
 }
 
-/** Back, forward, reload and the address of the shown tab; Enter goes to what was typed. */
 export const BrowserToolbar = forwardRef<HTMLInputElement, {
   nav: BrowserNav; ready: boolean; onHistory: (delta: -1 | 1) => void; onReload: () => void; onAddress: (text: string) => void;
 }>(function BrowserToolbar({ nav, ready, onHistory, onReload, onAddress }, ref) {
@@ -226,26 +216,11 @@ export function BrowserHeader({ bot, words, closing, ready = true, onExpand, onC
 
 function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; onClose: () => void }) {
   const [asking, setAsking] = useState(false);
-  const root = useRef<HTMLDivElement | null>(null);
-  const cancel = useRef<HTMLButtonElement | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const title = useId();
-  useEffect(() => {
-    if (!asking) return;
-    cancel.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (!popoverClosesOnKey(event)) return;
-      // the confirm closes first; the wide panel's Escape waits for the next press
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setAsking(false);
-      trigger.current?.focus();
-    };
-    const onDown = (event: PointerEvent) => { if (popoverClosesOnPointer(event.target, root.current)) setAsking(false); };
-    window.addEventListener("keydown", onKey, true);
-    window.addEventListener("pointerdown", onDown);
-    return () => { window.removeEventListener("keydown", onKey, true); window.removeEventListener("pointerdown", onDown); };
-  }, [asking]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = (refocus: boolean) => {
+    setAsking(false);
+    if (refocus) trigger.current?.focus();
+  };
   const askClose = () => {
     const dialogs = systemDialogs();
     if (dialogs) {
@@ -260,29 +235,25 @@ function CloseBrowser({ bot, closing, onClose }: { bot: Bot; closing: boolean; o
     setAsking((on) => !on);
   };
   return (
-    <div ref={root} className="relative">
+    <>
       <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
         disabled={closing} onClick={askClose} className={ICON_BUTTON}>
         {closing ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <X size={16} aria-hidden="true" />}
       </button>
-      {asking && (
-        <div role="dialog" aria-labelledby={title} data-local-browser-confirm=""
-          className="absolute right-0 top-full z-30 mt-1 w-[248px] origin-top-right rounded-[14px] bg-menu p-3 text-ink shadow-[var(--shadow-popover)] transition-[opacity,transform] duration-150 ease-out starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100">
-          <p id={title} className="m-0 text-[13px] leading-[18px]">
-            <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
-            <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
-          </p>
-          <div className="mt-3 flex justify-end gap-2">
-            <button ref={cancel} type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => { setAsking(false); trigger.current?.focus(); }}>{t("localBrowser.cancel")}</button>
-            <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
-          </div>
+      <Popover open={asking} onClose={close} anchor={trigger} label={t("localBrowser.closeAsk")} initialFocus="[data-local-browser-action=close-cancel]" data-local-browser-confirm="" className="w-[248px] p-3">
+        <p className="m-0 text-[13px] leading-[18px]">
+          <span className="font-medium">{t("localBrowser.closeAsk")}</span>{" "}
+          <span className="text-ink-secondary">{t("localBrowser.closeBody", { name: bot.name })}</span>
+        </p>
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" data-local-browser-action="close-cancel" className={confirmCancelCls} onClick={() => close(true)}>{t("localBrowser.cancel")}</button>
+          <button type="button" data-local-browser-action="close-confirm" className={mdPrimaryCls} onClick={() => { setAsking(false); onClose(); }}>{t("localBrowser.closeConfirm")}</button>
         </div>
-      )}
-    </div>
+      </Popover>
+    </>
   );
 }
 
-/** The gray pill a closed browser leaves: the sidebar spot's size and type, in the browser frame's own tone. */
 export const StartPill = forwardRef<HTMLButtonElement, { onStart: () => void }>(function StartPill({ onStart }, ref) {
   return (
     <button ref={ref} type="button" data-local-browser-action="start" onClick={onStart}

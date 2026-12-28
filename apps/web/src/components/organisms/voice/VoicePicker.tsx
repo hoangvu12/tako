@@ -1,13 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Check, ChevronDown, Loader2, Search } from "@/icons";
+import { useState } from "react";
 
+import { Dropdown, type DropdownOption } from "@/components/molecules/Dropdown";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { useMenuMotion } from "@/components/molecules/MenuMotion";
-import { isRtl } from "@/components/molecules/SidebarPopoverMenu";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
 
 export interface PickerVoice {
   id: string;
@@ -16,60 +10,41 @@ export interface PickerVoice {
   publicOwnerId?: string;
 }
 
-const EDGE = 8;
-const GAP = 4;
-const MIN_WIDTH = 240;
-const MAX_HEIGHT = 380;
-const MIN_HEIGHT = 160;
-const ROOM_BELOW = 260;
-const SKELETON_ROWS = 4;
+const DEFAULT = "default";
+const SKELETON_ROWS = ["first", "second", "third", "fourth"];
 
-type Box = { left: number; right: number; top: number; bottom: number; width: number };
-type Size = { width: number; height: number };
-
-export interface VoiceListPlace {
-  left: number;
-  width: number;
-  maxHeight: number;
-  top?: number;
-  bottom?: number;
+function VoiceSkeleton() {
+  return (
+    <span role="status" aria-label={t("voice.loading")} className="block text-start">
+      {SKELETON_ROWS.map((row) => (
+        <span key={row} data-voice-skeleton="" className="block animate-pulse py-2">
+          <span className="block h-3.5 w-2/5 rounded bg-raised" />
+          <span className="mt-1.5 block h-3 w-4/5 rounded bg-raised/70" />
+        </span>
+      ))}
+    </span>
+  );
 }
 
-export function voiceListPlace(anchor: Box, viewport: Size, rtl = false): VoiceListPlace {
-  const width = Math.min(Math.max(anchor.width, MIN_WIDTH), viewport.width - EDGE * 2);
-  const left = Math.max(EDGE, Math.min(rtl ? anchor.right - width : anchor.left, viewport.width - width - EDGE));
-  const below = viewport.height - anchor.bottom - GAP - EDGE;
-  const above = anchor.top - GAP - EDGE;
-  const down = below >= ROOM_BELOW || below >= above;
-  const maxHeight = Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, down ? below : above));
-  return down
-    ? { left, width, maxHeight, top: anchor.bottom + GAP }
-    : { left, width, maxHeight, bottom: viewport.height - anchor.top + GAP };
-}
+const NoVoiceMatches = () => (
+  <>
+    {t("voice.noMatches")}
+    <span className="mt-0.5 block text-small text-ink-secondary">{t("voice.noMatchesHint")}</span>
+  </>
+);
 
-export function voiceRows(voices: PickerVoice[], defaultLabel: string, searching: boolean) {
-  const mine = voices.filter((voice) => !voice.publicOwnerId);
+function voiceOptions(voices: readonly PickerVoice[], defaultLabel: string, { searching, loading }: { searching: boolean; loading: boolean }): DropdownOption[] {
+  const own = voices.filter((voice) => !voice.publicOwnerId);
   const library = voices.filter((voice) => voice.publicOwnerId);
-  const mineStart = searching ? 0 : 1;
-  const grouped = library.length > 0;
-  return {
-    rows: [...(searching ? [] : [{ id: "", label: defaultLabel }]), ...mine, ...library],
-    mineStart: grouped && mine.length > 0 ? mineStart : -1,
-    libraryStart: grouped ? mineStart + mine.length : -1,
-  };
+  const option = (voice: PickerVoice): DropdownOption => ({ value: voice.id, label: voice.label, hint: voice.description, title: voice.description, disabled: loading });
+  return [
+    ...(searching ? [] : [{ value: DEFAULT, label: defaultLabel, disabled: loading }]),
+    ...own.map((voice, at) => ({ ...option(voice), ...(at === 0 && library.length > 0 && { startsGroup: { label: t("voice.yourVoices") } }) })),
+    ...library.map((voice, at) => ({ ...option(voice), ...(at === 0 && { startsGroup: { label: t("voice.library"), hint: t("voice.libraryHint") } }) })),
+  ];
 }
 
-export function VoicePicker({
-  value,
-  voices,
-  loading,
-  query,
-  onQuery,
-  onPick,
-  defaultLabel,
-  ariaLabel,
-  pending,
-}: {
+export function VoicePicker({ value, voices, loading, query, onQuery, onPick, defaultLabel, ariaLabel, pending }: {
   value: string;
   voices: PickerVoice[];
   loading: boolean;
@@ -80,255 +55,24 @@ export function VoicePicker({
   ariaLabel: string;
   pending?: PickerVoice;
 }) {
-  const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<VoiceListPlace | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const motion = useMenuMotion(open);
-  const listId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const lastSelected = useRef<PickerVoice | undefined>(undefined);
-
+  const [lastSelected, setLastSelected] = useState<PickerVoice>();
   const listed = voices.find((voice) => voice.id === value);
-  if (listed) lastSelected.current = listed;
-  const selected = listed ?? (lastSelected.current?.id === value ? lastSelected.current : undefined);
+  if (listed && listed !== lastSelected) setLastSelected(listed);
+  const known = lastSelected?.id === value ? lastSelected.label : undefined;
   const searching = query.trim() !== "";
-  const { rows, mineStart, libraryStart } = voiceRows(voices, defaultLabel, searching);
-  const held = activeId === null ? -1 : rows.findIndex((voice) => voice.id === activeId);
-  const active = held >= 0 ? held : searching ? 0 : Math.max(0, rows.findIndex((voice) => voice.id === value));
-  const skeleton = loading && voices.length === 0;
-  const empty = !loading && searching && voices.length === 0;
-
-  const show = () => {
-    setActiveId(null);
-    setOpen(true);
-  };
-  const close = (refocus = false) => {
-    setOpen(false);
-    onQuery("");
-    if (refocus) triggerRef.current?.focus();
-  };
-  useCloseWhenOff(open, close);
-  const pick = (voice: PickerVoice | undefined) => {
-    if (!voice || loading) return;
-    onPick(voice);
-    close(true);
-  };
-
-  const inside = useRef({
-    contains: (target: unknown) => [rootRef.current, sheetRef.current].some((node) => node?.contains(target as Node)),
-  });
-  usePopoverDismiss(open, inside, () => close());
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const measure = (event?: Event) => {
-      if (event?.target instanceof Node && sheetRef.current?.contains(event.target)) return;
-      const trigger = triggerRef.current;
-      if (!trigger) return;
-      setPlace(voiceListPlace(trigger.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, isRtl(trigger)));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [open]);
-
-  // A hidden sheet cannot take focus: the search box takes it once the sheet is placed.
-  const placed = place !== null;
-  useEffect(() => {
-    if (open && placed) inputRef.current?.focus();
-  }, [open, placed]);
-
-  useLayoutEffect(() => {
-    if (!open || !placed) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
-  }, [open, placed, active]);
-
-  const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    const last = rows.length - 1;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (last < 0) return;
-      setActiveId(rows[Math.min(last, Math.max(0, active + (event.key === "ArrowDown" ? 1 : -1)))]!.id);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      pick(rows[active]);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (query) onQuery("");
-      else close(true);
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      close(true);
-    }
-  };
-
-  const heading = (text: string, hint?: string) => (
-    <div role="presentation" className="px-2.5 pb-1 pt-2">
-      <div className="text-[12px] font-medium leading-4 text-ink-secondary">{text}</div>
-      {hint && <div className="mt-0.5 text-[11px] leading-4 text-ink-tertiary">{hint}</div>}
-    </div>
-  );
-
-  let body: ReactNode;
-  if (skeleton) {
-    body = (
-      <div role="status" aria-label={t("voice.loading")}>
-        {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-          <div key={row} data-voice-skeleton className="animate-pulse px-2.5 py-2">
-            <span className="block h-3.5 w-2/5 rounded bg-raised" />
-            <span className="mt-1.5 block h-3 w-4/5 rounded bg-raised/70" />
-          </div>
-        ))}
-      </div>
-    );
-  } else if (empty) {
-    body = (
-      <div role="status" className="px-3 py-6 text-center">
-        <div className="text-[13px] text-ink">{t("voice.noMatches")}</div>
-        <div className="mt-0.5 text-[12px] text-ink-secondary">{t("voice.noMatchesHint")}</div>
-      </div>
-    );
-  } else {
-    body = rows.map((voice, index) => {
-      const current = voice.id === value;
-      return (
-        <div key={voice.id || "default"}>
-          {index === mineStart && heading(t("voice.yourVoices"))}
-          {index === libraryStart && index > 0 && <div role="separator" className="mx-2.5 my-1 h-px bg-hairline/50" />}
-          {index === libraryStart && heading(t("voice.library"), t("voice.libraryHint"))}
-          <div
-            id={`${listId}-${index}`}
-            role="option"
-            aria-selected={current}
-            aria-disabled={loading || undefined}
-            data-index={index}
-            data-active={index === active || undefined}
-            onMouseMove={() => index !== active && setActiveId(voice.id)}
-            onClick={() => pick(voice)}
-            className={cn(
-              "flex items-center gap-2 rounded-lg px-2.5 py-1.5",
-              loading ? "cursor-default" : "cursor-pointer",
-              index === active && "bg-raised",
-            )}
-          >
-            <span className="min-w-0 flex-1">
-              <span className={cn("block truncate text-[13px] leading-5 text-ink", current && "font-medium")}>{voice.label}</span>
-              {voice.description && (
-                <span title={voice.description} className="block truncate text-[12px] leading-4 text-ink-secondary">
-                  {voice.description}
-                </span>
-              )}
-            </span>
-            {current && <Check size={14} aria-hidden className="shrink-0 text-accent" />}
-          </div>
-        </div>
-      );
-    });
-  }
-
-  const sheet = motion.shown && (
-    <div
-      ref={sheetRef}
-      id={`${listId}-sheet`}
-      data-voice-picker-list
-      {...motion.exitProps}
-      style={{ position: "fixed", ...place, visibility: place ? undefined : "hidden" }}
-      className={cn(
-        "popover-surface z-[70] flex flex-col overflow-hidden rounded-xl border border-transparent bg-menu shadow-2xl shadow-black/50",
-        motion.className,
-      )}
-    >
-      <div className="shrink-0 p-1.5">
-        <div className="flex items-center gap-2 rounded-lg border border-transparent bg-inset px-2.5 py-1.5 focus-within:border-focus">
-          {loading ? (
-            <Loader2 size={13} aria-hidden className="shrink-0 animate-spin text-ink-secondary" />
-          ) : (
-            <Search size={13} aria-hidden className="shrink-0 text-ink-secondary" />
-          )}
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={!skeleton && !empty && rows[active] ? `${listId}-${active}` : undefined}
-            value={query}
-            onChange={(event) => {
-              setActiveId(null);
-              onQuery(event.target.value);
-            }}
-            onKeyDown={onSearchKey}
-            placeholder={t("voice.search")}
-            aria-label={t("voice.search")}
-            autoComplete="off"
-            spellCheck={false}
-            className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-        </div>
-      </div>
-      <div
-        ref={listRef}
-        id={listId}
-        role="listbox"
-        aria-label={ariaLabel}
-        aria-busy={loading || undefined}
-        onMouseDown={(event) => event.preventDefault()}
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5 transition-opacity",
-          loading && !skeleton && "opacity-60",
-        )}
-      >
-        {body}
-      </div>
-    </div>
-  );
+  const firstLoad = loading && voices.length === 0;
 
   return (
-    <div ref={rootRef} className="min-w-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        data-voice-picker
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-owns={open ? `${listId}-sheet` : undefined}
-        aria-busy={Boolean(pending)}
-        disabled={Boolean(pending)}
-        onClick={() => (open ? close() : show())}
-        onKeyDown={(event) => {
-          if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-          event.preventDefault();
-          show();
-        }}
-        className={cn(
-          "inline-flex h-7 max-w-[240px] min-w-0 cursor-pointer items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pl-3 pr-2 text-start text-[13px] leading-[18px] tracking-[-0.08px] text-ink",
-          "[transition:color_100ms_ease,background-color_100ms_ease] hover:bg-ink/[0.09] aria-expanded:bg-ink/[0.09]",
-          "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default",
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate">
-          {pending?.label ?? selected?.label ?? (loading ? t("voice.loading") : value ? t("voice.current") : defaultLabel)}
-        </span>
-        {pending && <span className="shrink-0 text-[12px] text-ink-secondary">{t("voice.adding")}</span>}
-        {pending ? (
-          <Loader2 size={14} aria-hidden className="shrink-0 animate-spin text-ink-secondary" />
-        ) : (
-          <ChevronDown size={10} aria-hidden className={cn("shrink-0 text-ink/[0.66] transition-transform", open && "rotate-180")} />
-        )}
-      </button>
-      {sheet ? createPortal(sheet, document.body) : null}
-    </div>
+    <Dropdown
+      data-voice-picker=""
+      label={ariaLabel}
+      value={value || DEFAULT}
+      options={firstLoad ? [] : voiceOptions(voices, defaultLabel, { searching, loading })}
+      unlistedLabel={known ?? (loading ? t("voice.loading") : value ? t("voice.current") : defaultLabel)}
+      waitingFor={pending && `${pending.label}: ${t("voice.adding")}`}
+      search={{ query, onQuery, label: t("voice.search"), loading, empty: firstLoad ? <VoiceSkeleton /> : <NoVoiceMatches /> }}
+      onValueChange={(id) => onPick(voices.find((voice) => voice.id === id) ?? { id: "", label: defaultLabel })}
+      listClassName="[&_[data-select-hint]]:truncate [&_[data-select-hint]]:text-small"
+    />
   );
 }

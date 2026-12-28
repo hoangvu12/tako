@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { Off, useOff } from "@/components/atoms/off";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
@@ -28,10 +29,6 @@ export function OfflineInMenu({ of }: { of: Pick<Bot, "device"> }) {
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);
 export const asksPerson = (message: Pick<Message, "kind">) => ASKS.has(message.kind);
 
-const Off = createContext<boolean | null>(null);
-export const useOff = () => useContext(Off) === true;
-
-/** Chrome drops the focus of a control that is turned off, and Escape would then go to the screen under the dialog. */
 function useFocusStaysInDialog(off: boolean) {
   const controls = useRef<HTMLFieldSetElement>(null);
   useLayoutEffect(() => {
@@ -52,7 +49,6 @@ export function OffWhen({ off, className, children }: { off: boolean | undefined
   );
 }
 
-/** A disabled fieldset does not reach what React draws in a portal, so a dialog opened from inside `OffWhen` wraps its controls in this. */
 export function StaysOff({ children }: { children: ReactNode }) {
   const off = useContext(Off);
   const controls = useFocusStaysInDialog(off === true);
@@ -67,11 +63,6 @@ export function useOffReason(): string | null {
 export function OffReason() {
   const reason = useOffReason();
   return reason && <p role="status" className="m-0 mb-3 px-2.5 text-[13px] leading-[18px] text-ink-secondary">{reason}</p>;
-}
-
-export function useCloseWhenOff(open: boolean, close: (refocus: boolean) => void): void {
-  const off = useOff();
-  useEffect(() => { if (off && open) close(false); }, [off, open, close]);
 }
 
 export function OffWhileOffline({ children }: { children: ReactNode }) {

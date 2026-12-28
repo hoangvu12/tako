@@ -8,7 +8,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { createSignInCode, usePublicAddress, useSignedInBrowsers, useSignOut, type SignedInBrowser, type SignInCode } from "@/state/server-data/signed-in-browsers";
 import { lastSeen, minutesLeft } from "@/lib/pairing-time";
 import { PageIntro } from "@/components/molecules/SettingsPrimitives";
-import { SettingsSelect } from "@/components/atoms/SettingsSelect";
+import { Dropdown } from "@/components/molecules/Dropdown";
 import { Card as RowsCard, ItemRow } from "@/components/molecules/ListRows";
 import { ListNotRefreshed, UntilListed } from "@/components/molecules/UntilListed";
 import { friendlyError } from "@/lib/plain-error";
@@ -93,9 +93,9 @@ export function ServerPairingCard() {
           {error ? <p role="alert" className="m-0 text-[13px] leading-[18px] text-danger">{error}</p> : null}
         </div>
         <ItemRow icon={Shield} title={t("settings.s2.pairing.access")} hint={t("settings.elsewhere.accessHint")}>
-          <SettingsSelect data-settings-select="pairing-scope" value={scope} aria-label={t("settings.s2.pairing.access")}
+          <Dropdown data-settings-select="pairing-scope" value={scope} label={t("settings.s2.pairing.access")}
             options={[{ value: "admin", label: t("remote.serverPairing.scope.admin") }, { value: "client", label: t("remote.serverPairing.scope.client") }]}
-            onChange={(event) => setScope(event.target.value === "client" ? "client" : "admin")} />
+            onValueChange={setScope} />
         </ItemRow>
       </RowsCard>
       {(devices.length > 0 || listed.failed) && (

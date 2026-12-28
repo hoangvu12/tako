@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 
 import { useAutomationActions } from "@/components/organisms/routines/actions";
 import { BotSwitch } from "@/components/molecules/rows";
@@ -11,7 +11,7 @@ import { Surface } from "@/components/molecules/RoutineRows";
 import { useShownRoutine, type ShownRoutine } from "@/components/organisms/routines/routine-saves";
 import { tabId } from "@/components/organisms/right-side/tab-kinds";
 import { rowCls } from "@/components/molecules/ListRows";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger, type MenuRow } from "@/components/molecules/Menu";
 import { SteadyLabel } from "@/components/atoms/SteadyLabel";
 import { automationSentence } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
@@ -33,9 +33,8 @@ interface PageProps {
 export function RoutinePage(props: PageProps) {
   const { state } = useStore();
   const shown = useShownRoutine(props.id);
-  const last = useRef<ShownRoutine | null>(null);
-  if (shown) last.current = shown;
-  const drawn = shown ?? last.current;
+  const [drawn, setDrawn] = useState(shown);
+  if (shown && shown !== drawn) setDrawn(shown);
   const bot = state.bots.find((one) => one.id === drawn?.automation.botId);
   if (!drawn || !bot) return null;
   return <OnBotDevice of={bot}><Page {...props} key={drawn.automation.id} open={shown !== null} shown={drawn} bot={bot} /></OnBotDevice>;
@@ -56,8 +55,8 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
     closeSheetForChat?.(bot);
     dispatch({ type: "switchTask", botId: bot.id, threadId: botOpensTo(bot) });
   };
-  const items: SidebarMenuItem[] = [
-    ...(closeSheetForChat ? [{ key: "chat", label: t("mobile.routines.results"), icon: <MessageSquare size={16} aria-hidden="true" />, onSelect: openChat }] : []),
+  const rows: MenuRow[] = [
+    ...(closeSheetForChat ? [{ key: "chat", label: t("mobile.routines.results"), icon: <MessageSquare size={16} />, onSelect: openChat }] : []),
     ...routineMenu(shown, actions, onOpenCopy, () => void askDelete()),
   ];
   const error = actions.addressError ? undefined : actions.error;
@@ -70,14 +69,9 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
       flush
       childrenHandleOffline
       webBarActions={!offline && (
-        <SidebarPopoverMenu
-          items={items}
-          ariaLabel={t("mobile.routines.actions")}
-          placement="below"
-          align="end"
-          triggerClassName="rounded-full"
-          renderTrigger={() => <span className="mobile-press flex size-11 items-center justify-center rounded-full bg-menu text-ink"><MoreHorizontal size={20} /></span>}
-        />
+        <Menu label={t("mobile.routines.actions")} rows={rows}>
+          <MenuTrigger aria-label={t("mobile.routines.actions")} className="mobile-press flex size-11 items-center justify-center rounded-full bg-menu text-ink"><MoreHorizontal size={20} aria-hidden="true" /></MenuTrigger>
+        </Menu>
       )}
     >
       <OffWhen off={offline} className="flex min-h-0 flex-1 flex-col">
@@ -86,7 +80,7 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
           <Surface className="mt-1">
             <div className={rowCls}>
               <span role={error ? "alert" : undefined} className={cn("min-w-0 flex-1 text-[16px] leading-[22px]", error ? "text-danger" : "text-ink")}>{error || whenNext(automation)}</span>
-              <BotSwitch color={bot.color} checked={automation.enabled} disabled={actions.busy?.startsWith("toggle:")} aria-label={t("automations.toggle", { name: title })} onClick={() => void actions.toggle(automation)} />
+              <BotSwitch color={bot.color} checked={automation.enabled} aria-label={t("automations.toggle", { name: title })} onClick={() => actions.toggle(automation)} />
             </div>
           </Surface>
           <RoutineBody bot={bot} shown={shown} draft={draft} actions={actions} onMoved={onClose} onOpenRun={closeSheetForChat && (() => closeSheetForChat(bot))} />

@@ -17,7 +17,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 
 import { COPY_FEEDBACK_MS } from "@/lib/copy-text";
 import { useChatMoreItems } from "./ChatMoreMenu";
-import type { SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+import type { MenuRow } from "@/components/molecules/Menu";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,7 +27,7 @@ const pepper: Bot = {
   messages: [{ id: "m1", role: "assistant", text: "Your train leaves at 9.", createdAt: new Date().toISOString() }],
 } as unknown as Bot;
 
-let latest: SidebarMenuItem[] = [];
+let latest: MenuRow[] = [];
 function Probe() {
   latest = useChatMoreItems(pepper).items;
   return null;
@@ -43,8 +43,8 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); });
 
 const copyStatus = () => {
-  const trailing = latest.find((item) => item.key === "copy")?.trailing;
-  return trailing ? renderToStaticMarkup(trailing as never) : "";
+  const end = latest.find((item) => item.key === "copy")?.end;
+  return end ? renderToStaticMarkup(end as never) : "";
 };
 
 it("Copied shows after copying the conversation, then clears like every other copy in the app", async () => {

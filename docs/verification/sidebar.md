@@ -19,8 +19,9 @@ The preview mounts the actual Sidebar and StoreProvider. Verify:
    remaining bots are unchanged and keyboard focus remains in the sidebar.
 
 Verified on 2026-09-05 against the isolated renderer. Static regression coverage
-in `apps/web/src/components/organisms/sidebar/SidebarBotListItem.test.ts` checks dialog semantics/copy,
-chief labels, role badges, and working/waiting indicators. The interaction checks
+in `apps/web/src/components/organisms/sidebar/Sidebar.sections.dom.test.ts`
+and `apps/web/src/components/organisms/sidebar/SidebarBotRow.dom.test.ts` checks dialog semantics/copy,
+the main bot's mark, and working/waiting indicators. The interaction checks
 above are manual browser verification, not assertions made by those unit tests.
 This fixture covers the sidebar confirmation and bot-row result only; it does
 not exercise Settings > Computers deletion or provider completion polling.
@@ -48,9 +49,8 @@ Open only the printed `previewUrl`:
 
 `apps/web/src/lib/bot-read.test.ts` covers legacy state, all folders/unfiled/archived
 threads, work and approval preservation, ordered requests for 250 threads,
-partial failure/retry and new-thread arrivals. `apps/web/src/components/organisms/sidebar/SidebarBotRead.test.ts` mounts
-the actual menu to check progress, duplicate-click protection, error recovery,
-Portuguese copy, hidden thread trees and a menu reopened during a read.
+partial failure/retry and new-thread arrivals. `apps/web/src/components/organisms/sidebar/SidebarBotMenu.dom.test.ts` opens
+the actual menu and checks that it marks everything read, and offers unread once nothing is.
 Folder reads use the same request helper and retain their existing tests.
 
 Verified on 2026-10-09 in the isolated renderer: 14 unread threads became
@@ -65,7 +65,7 @@ were not exercised by this browser check.
 Run the isolated server lifecycle fixture:
 
 ```sh
-pnpm exec vp test run apps/server/team-lifecycle.e2e.test.ts apps/web/src/components/organisms/sidebar/SidebarSectionHeader.test.ts --maxWorkers=1
+pnpm exec vp test run apps/server/team-lifecycle.e2e.test.ts apps/web/src/components/organisms/sidebar/SidebarSectionHeader.dom.test.ts --maxWorkers=1
 ```
 
 The API fixture checks retaining conversations and archived state when a
@@ -121,8 +121,8 @@ the page's own drag events, and exits.
    same way.
 
 `apps/web/src/lib/sidebar-bot-drop.test.ts` covers where a drop lands,
-`apps/web/src/components/organisms/sidebar/Sidebar.departments.test.ts` the sidebar's wiring, and
-`apps/web/src/components/organisms/sidebar/SidebarSectionHeader.naming.dom.test.ts` the name field. The
+`apps/web/src/components/organisms/sidebar/Sidebar.sections.dom.test.ts` the sidebar's wiring, and
+`apps/web/src/components/organisms/sidebar/SidebarSectionHeader.dom.test.ts` the name field. The
 headless pictures cannot prove the operating system's own drag image or a drag
 between two windows.
 

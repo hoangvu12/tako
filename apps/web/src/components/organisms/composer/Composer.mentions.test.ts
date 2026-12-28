@@ -71,6 +71,19 @@ const sent = () => fixture.dispatch.mock.calls.map(([action]) => action).filter(
 describe("a chat's @ list", () => {
   beforeEach(() => flushSync(() => root.render(createElement(Composer, { bot: scout }))));
 
+  it("starts at the first row each time it opens or its search changes", () => {
+    const marked = () => options().findIndex((one) => one.getAttribute("aria-selected") === "true");
+    const down = () => flushSync(() => input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
+    for (const between of ["", "@Qu"]) {
+      type(draft, "@");
+      down();
+      expect(marked()).toBe(1);
+      type(draft, between);
+      type(draft, "@");
+      expect(marked()).toBe(0);
+    }
+  });
+
   it("shows each Quill by its role, and sends the picked one's id", () => {
     type(draft, "@Qu");
     expect(options().map((one) => one.textContent)).toEqual([expect.stringContaining("Analyst"), expect.stringContaining("Chief of staff")]);

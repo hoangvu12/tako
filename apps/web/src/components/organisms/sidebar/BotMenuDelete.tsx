@@ -1,33 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { Loader2 } from "@/icons";
-import { cn } from "@/lib/cn";
+import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { chunkIds, isIdle, summarizeDelete, type DeleteResponse } from "@/lib/bulk-select";
 import { friendlyError } from "@/lib/plain-error";
 import { api, currentTaskBot, useStore, type Action, type Bot, type BotAnnouncement } from "@/state/store";
 import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
 import { apartThread } from "../../../../../../packages/shared/wire";
-
-export function BotDeleteMenuItem({ deleting, onClick, className, icon, label, labelClassName }: { deleting: boolean; onClick: () => void; className: string; icon?: ReactNode; label: string; labelClassName?: string }) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={deleting}
-      aria-busy={deleting || undefined}
-      onClick={onClick}
-      title={deleting ? t("sidebar.bot.deleteCheckingTitle") : undefined}
-      className={cn(
-        "text-danger",
-        deleting ? "cursor-default opacity-40" : "hover:bg-menu-hover",
-        className,
-      )}
-    >
-      {deleting ? <Loader2 size={16} className="animate-spin" /> : icon}
-      <span className={labelClassName}>{deleting ? t("sidebar.bot.deleteChecking") : label}</span>
-    </button>
-  );
-}
 
 export function allThreadRows(bot: Bot) {
   return (bot.tasks ?? []).filter((task) => !apartThread(task)).map((task) => {

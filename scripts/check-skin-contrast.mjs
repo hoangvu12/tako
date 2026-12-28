@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Measures every text/surface pair of the skins in apps/web/src/styles.css, parsed from
+// Measures every text/surface pair of the skins in apps/web/src/styles/tokens.css, parsed from
 // the CSS itself. Run it after touching a palette:
 //
 //   pnpm check:contrast
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const css = readFileSync(join(root, "apps/web/src/styles.css"), "utf8");
+const css = readFileSync(join(root, "apps/web/src/styles/tokens.css"), "utf8");
 
 function declarations(body) {
   const tokens = {};
@@ -149,6 +149,7 @@ const PAIRS = [
   ["--color-bubble-user-ink", "--color-bubble-user", 4.5],
   ["--color-accent-ink", "--color-accent", 4.5],
   ["--color-danger-ink", "--color-danger", 4.5],
+  ["--color-primary-ink", "--color-primary", 4.5],
   ["--color-success-ink", "--color-success", 4.5],
   ["--color-accent-text", "--color-app", 4.5],
   ["--color-accent-text", "--color-panel", 4.5],

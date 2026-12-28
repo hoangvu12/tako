@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { motionReduced } from "@/lib/ghost-exit";
 
-/** The longest overlay exit in styles/overlays.css: a dialog's 150ms (a menu is gone after 50ms). */
 export const MENU_MOTION_MS = 150;
 
 export interface MenuMotion {

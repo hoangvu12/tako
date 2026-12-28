@@ -5,7 +5,7 @@ import { MentionTextarea } from "./MentionTextarea";
 
 it.each(["auto", "rtl", "ltr"])("shares the %s direction between the native input and its mirror", (dir) => {
   const html = renderToStaticMarkup(createElement(MentionTextarea, {
-    inputRef: createRef<HTMLTextAreaElement>(), dir, readOnly: true,
+    inputRef: createRef<HTMLTextAreaElement>(), dir, onWrite: () => {},
     value: "مرحبا @Atlas\nEnglish @Atlas\nשלום @Atlas",
     peers: [{ name: "Atlas", color: "blue" }],
   }));

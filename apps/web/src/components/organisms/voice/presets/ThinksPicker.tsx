@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 
 import type { PartsServiceId, Thinks, ThinksOffer, ThinksPick } from "../../../../../../../packages/shared/voice-presets";
 import type { VoiceModels } from "../../../../../../../packages/shared/voice-services";
-import { Check, Loader2, Zap } from "@/icons";
+import { Check, Loader2, Zap } from "@/icons/index";
 import { useAiOrder } from "@/lib/ai-order";
 import { cn } from "@/lib/cn";
 import { configuredModelInstances, signInRefusedHere } from "@/lib/engine-rail";
@@ -18,17 +18,17 @@ import { phoneApp } from "@/lib/store-app";
 import { SheetPush } from "@/mobile/SheetPush";
 import { useOfferedParts } from "@/state/server-data/voice";
 import { useStore, type InstanceInfo } from "@/state/store";
-import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, SIMPLE_MENU_ROW } from "@/components/molecules/menu-recipe";
 import { effortLevelsFor, variantChoices } from "@/components/organisms/model-picker/model-picker-reasoning";
-import { ModelPickerFace } from "@/components/organisms/model-picker/ModelPickerFace";
+import { roomBelow } from "@/components/molecules/popup";
+import { MENU_GUTTER, MENU_LABEL, MENU_NOTE, ModelPickerFace, SIMPLE_MENU_ROW } from "@/components/organisms/model-picker/ModelPickerFace";
 import { PICKER_PILL, PickerPillChevron } from "@/components/organisms/model-picker/PickerPill";
 import { PickerPopover, usePickerKeys } from "@/components/organisms/model-picker/PickerPopover";
 import { effortLabel, type PickerFast, type PickerThinking } from "@/components/organisms/model-picker/PickerThinking";
-import { useCloseWhenOff } from "@/components/organisms/app-frame/OfflineDevice";
+import { useCloseWhenOff } from "@/components/atoms/off";
 import { InstanceProviderMark, ProviderMark } from "@/components/atoms/icons/ProviderIcons";
-import { ServiceLogo } from "@/components/organisms/voice/choose/ServiceLogo";
-import { Warning } from "@/components/organisms/voice/choose/ModelRow";
-import { serviceName, useModels, useModelsReadAgain } from "@/components/organisms/voice/choose/services";
+import { ServiceLogo } from "../choose/ServiceLogo";
+import { Warning } from "../choose/ModelRow";
+import { serviceName, useModels, useModelsReadAgain } from "../choose/services";
 
 const NOTHING_PICKED = { instanceId: "", model: "" };
 const NOTHING_PROBED: ReadonlySet<string> = new Set();
@@ -113,13 +113,13 @@ export function ThinksPicker(props: Props) {
 function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, own, leavesWithAnotherAi, onPick }: Props & { own: ItsOwnModels | null }) {
   const { state, dispatch, refreshInstances, refreshModels } = useStore();
   const [open, setOpen] = useState(false);
+  const [maxHeight, setMaxHeight] = useState<number>();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const [refreshFailed, setRefreshFailed] = useState<string | null>(null);
   const offers = useOfferedParts().value?.thinks ?? NOTHING_OFFERED;
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const phone = phoneApp();
   const { starred, toggle: toggleStar } = useStarredModels();
@@ -133,6 +133,8 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
   useCloseWhenOff(open, close);
   const onSheetKey = usePickerKeys({ query, onQuery: setQuery, close: () => close(true) });
   const openMenu = () => {
+    const below = roomBelow(triggerRef.current!);
+    setMaxHeight(below < ROOM_FOR_A_FEW_MODELS ? undefined : below);
     setQuery("");
     setOpen(true);
     setLoading(true);
@@ -253,7 +255,7 @@ function Picker({ thinks, answersUnpicked, pickHere, isBeingTried, name, label, 
           <div data-model-picker-content="" data-presented="" onKeyDown={onSheetKey} className="flex min-h-0 flex-1 flex-col">{content}</div>
         </SheetPush>
       ) : (
-        <PickerPopover open={open} anchor={triggerRef} opensBelowFrom={ROOM_FOR_A_FEW_MODELS} menuRef={menuRef} id={menuId} label={t("model.choose")} query={query} onQuery={setQuery} onClose={close}>
+        <PickerPopover open={open} anchor={triggerRef} maxHeight={maxHeight} id={menuId} label={t("model.choose")} query={query} onQuery={setQuery} onClose={close}>
           {content}
         </PickerPopover>
       )}

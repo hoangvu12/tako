@@ -12,6 +12,7 @@ vi.mock("@/state/store", async (original) => {
 });
 const { setLocale } = await import("@/lib/i18n");
 const { ReactAction, ReactionChips } = await import("./Reactions");
+const { MessageActions } = await import("./MessageActions");
 
 const ASKED: Message = { id: "m1", at: 1, role: "bot", kind: "text", text: "Shall I send it?" };
 
@@ -22,12 +23,15 @@ async function render(element: ReturnType<typeof createElement>) {
   await act(async () => root.render(element));
 }
 const button = () => host.querySelector<HTMLButtonElement>('button[aria-label="Add reaction"]')!;
-const toolbar = () => host.querySelector<HTMLElement>('[role="toolbar"]');
+const toolbar = () => document.querySelector<HTMLElement>('[role="toolbar"]');
 const choices = () => [...(toolbar()?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
 const key = (target: Element, name: string) => act(async () => {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
+  target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 });
-const click = (target: HTMLElement) => act(async () => { target.click(); });
+const click = async (target: HTMLElement) => {
+  await act(async () => { target.click(); });
+  await act(async () => {});
+};
 const patched = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "messagePatched");
 
 beforeEach(() => {
@@ -80,6 +84,15 @@ describe("the react button on a bot's message", () => {
     expect(toolbar()).toBeNull();
     expect(document.activeElement).toBe(button());
     expect(fixture.api).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape inside a message's row of buttons too", async () => {
+    await render(createElement(MessageActions, { side: "bot", children: createElement(ReactAction, { threadId: "t1", message: ASKED }) }));
+    await act(async () => button().focus());
+    await click(button());
+    await key(choices()[0]!, "Escape");
+    expect(toolbar()).toBeNull();
+    expect(document.activeElement).toBe(button());
   });
 
   it("closes when focus moves on to something else", async () => {

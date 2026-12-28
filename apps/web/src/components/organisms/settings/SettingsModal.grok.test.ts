@@ -71,8 +71,8 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(markers(html)).toEqual([]);
     expect(html).toContain('data-panel-page="import"');
     expect(markers(open("import"))).toEqual(["import"]);
-    for (const label of ["Theme", "Language"]) expect(html).toContain(`role="combobox" aria-label="${label}`);
-    expect(html).toContain('role="radiogroup" aria-label="Your message color"');
+    for (const label of ["Theme", "Language"]) expect(html).toMatch(new RegExp(`aria-label="${label}"[^>]*role="combobox"`));
+    expect(html).toMatch(/aria-label="Your message color"[^>]*role="radiogroup"/);
     expect(html).toContain('aria-label="Notification sound"');
     expect(html).toContain("Chime B");
     expect(html, "advanced mode lives on its own tab").not.toContain('aria-label="Advanced mode"');

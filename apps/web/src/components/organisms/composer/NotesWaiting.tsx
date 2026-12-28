@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CircleAlert, X } from "@/icons";
 import type { LocaleKey } from "@/locales";
 import { localSetupImport } from "@/lib/setup-import";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { myDefaultBot } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
+import { IconButton } from "@/components/atoms/IconButton";
 import { ELEVATED_FLOAT } from "@/components/atoms/elevated";
 
 export type NotesSay = (line: string, state: "working" | "done" | "failed") => void;
@@ -35,7 +36,7 @@ export function useNotesFromDownloads() {
   const { state, dispatch } = useStore();
   const firstBotId = myDefaultBot(state.bots)?.id ?? null;
   const context = useRef({ bots: state.bots, aboutMe: "", firstBotId, dispatch });
-  context.current = { bots: state.bots, aboutMe: state.config?.profile?.aboutMe ?? "", firstBotId, dispatch };
+  useLayoutEffect(() => { context.current = { bots: state.bots, aboutMe: state.config?.profile?.aboutMe ?? "", firstBotId, dispatch }; });
   const local = Boolean(state.config) && localSetupImport();
   useEffect(() => {
     if (!local) return;
@@ -70,8 +71,8 @@ export function useNotesReminder() {
 
 const GOT: Record<NotesVia, LocaleKey> = { downloads: "composer.notes.got.downloads", drop: "composer.notes.got.drop", paste: "composer.notes.got.paste" };
 
-const cardClass = cn("mb-2 flex items-center gap-2 rounded-[14px] py-1.5 pe-1.5 ps-3 text-[13px] leading-[18px] text-ink-secondary", ELEVATED_FLOAT);
-const xClass = "grid size-7 shrink-0 place-items-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
+const cardClass = cn("mb-2 flex items-center gap-2 rounded-window py-1.5 pe-1.5 ps-3 text-label text-ink-secondary", ELEVATED_FLOAT);
+const wordsButton = "shrink-0 rounded-full px-2 py-1 text-ink transition-colors hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 
 export function NotesWaitingLine({ botId }: { botId: string | undefined }) {
   const { state, dispatch } = useStore();
@@ -94,9 +95,7 @@ export function NotesWaitingLine({ botId }: { botId: string | undefined }) {
           ? <CircleAlert size={14} aria-hidden="true" className="shrink-0" />
           : <span aria-hidden="true" className="funnel-wait inline-block size-1.5 shrink-0 rounded-full bg-ink/60" />}
         <span className="min-w-0 flex-1 text-pretty">{arrival.failed ?? t(GOT[arrival.via])}</span>
-        <button type="button" data-notes-dismiss="" onClick={dismissArrival} aria-label={t("composer.notes.dismiss")} title={t("composer.notes.dismiss")} className={xClass}>
-          <X size={14} aria-hidden="true" />
-        </button>
+        <IconButton size="row" data-notes-dismiss="" label={t("composer.notes.dismiss")} onClick={dismissArrival}><X size={14} /></IconButton>
       </div>
     );
   }
@@ -105,13 +104,8 @@ export function NotesWaitingLine({ botId }: { botId: string | undefined }) {
     return (
       <div data-notes-offer="" role="status" aria-live="polite" className={cardClass}>
         <span className="min-w-0 flex-1 text-pretty">{notesOfferLine(offered)}</span>
-        <button type="button" data-notes-bring="" onClick={bring}
-          className="shrink-0 rounded-full px-2 py-1 text-ink transition-colors hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-          {t("composer.notes.offerBring")}
-        </button>
-        <button type="button" data-notes-dismiss="" onClick={dismissNotesOffer} aria-label={t("composer.notes.offerDismiss")} title={t("composer.notes.offerDismiss")} className={xClass}>
-          <X size={14} aria-hidden="true" />
-        </button>
+        <button type="button" data-notes-bring="" onClick={bring} className={wordsButton}>{t("composer.notes.offerBring")}</button>
+        <IconButton size="row" data-notes-dismiss="" label={t("composer.notes.offerDismiss")} onClick={dismissNotesOffer}><X size={14} /></IconButton>
       </div>
     );
   }
@@ -120,13 +114,8 @@ export function NotesWaitingLine({ botId }: { botId: string | undefined }) {
     <div data-notes-waiting="" className={cardClass}>
       <span aria-hidden="true" className="funnel-wait inline-block size-1.5 shrink-0 rounded-full bg-ink/60" />
       <span className="min-w-0 flex-1 text-pretty">{t("composer.notes.waiting")}</span>
-      <button type="button" data-notes-copy="" onClick={() => void copyNotesPrompt().then(setCopied)}
-        className="shrink-0 rounded-full px-2 py-1 text-ink transition-colors hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-        {copied ? t("composer.notes.copied") : t("composer.notes.copyAgain")}
-      </button>
-      <button type="button" data-notes-stop="" onClick={stopWaiting} aria-label={t("composer.notes.stopWaiting")} title={t("composer.notes.stopWaiting")} className={xClass}>
-        <X size={14} aria-hidden="true" />
-      </button>
+      <button type="button" data-notes-copy="" onClick={() => void copyNotesPrompt().then(setCopied)} className={wordsButton}>{t(copied ? "composer.notes.copied" : "composer.notes.copyAgain")}</button>
+      <IconButton size="row" data-notes-stop="" label={t("composer.notes.stopWaiting")} onClick={stopWaiting}><X size={14} /></IconButton>
     </div>
   );
 }

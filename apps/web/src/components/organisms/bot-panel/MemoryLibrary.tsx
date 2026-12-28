@@ -9,8 +9,6 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { Card, NoteRow, rowCls } from "@/components/molecules/ListRows";
 import { RowIconButton, rowButtonCls, rowPrimaryCls } from "@/components/molecules/GrokDialog";
 import { SearchField } from "@/components/molecules/SearchField";
-import { DELETE_UNDO_MS } from "@/components/molecules/Toast";
-import { UndoToast } from "@/components/molecules/UndoToast";
 import { MemoryReadError } from "@/components/molecules/rows";
 import { type MemoryLibraryState } from "./use-memory-library";
 
@@ -162,7 +160,7 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
   const [changing, setChanging] = useState<LibraryFactView | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const askConfirm = useAskOnBotDevice();
-  const { view, readFailed, askAgain, error, dismissError, working, forgotten, settleForgotten } = library;
+  const { view, readFailed, askAgain, error, dismissError, working } = library;
 
   const now = Date.now();
   const all = view ? memoriesOf(view, place) : [];
@@ -261,8 +259,6 @@ export function MemoryList({ bot, library, place }: { bot: Bot; library: MemoryL
         ))}
       </div>
       {error && !adding && changing === null && <Card className="mt-0"><NoteRow tone="warn">{error}</NoteRow></Card>}
-      {forgotten && <UndoToast key={forgotten.id} text={t("botPanel.memories.forgotten")} failedText={t("botPanel.memories.undoFailed")}
-        timeoutMs={DELETE_UNDO_MS} onUndo={forgotten.restore} onDone={settleForgotten} />}
     </section>
   );
 }

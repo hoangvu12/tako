@@ -666,7 +666,6 @@
   "composer.mention.aria": "Mentionner un bot",
   "composer.mention.agent": "Agent",
   "composer.goal.soloAria": "Travailler jusqu'au bout",
-  "composer.goal.soloTitle": "Travailler jusqu'au bout — le bot travaille jusqu'à ce que l'objectif soit atteint",
   "composer.goal.chip": "Objectif",
   "goalRun.coordinating": "{name} coordonne",
   "goalRun.aria": "Objectif : {status}",

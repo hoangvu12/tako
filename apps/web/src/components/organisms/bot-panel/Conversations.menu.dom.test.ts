@@ -25,8 +25,8 @@ function Panel() {
 }
 const see = (check: () => void) => vi.waitFor(async () => { await act(async () => {}); check(); });
 const titles = () => [...host.querySelectorAll("[data-conversation]")].map((row) => row.textContent);
-const press = (within: string, words: string) => act(async () => {
-  [...document.querySelectorAll<HTMLButtonElement>(`${within} button`)].find((button) => button.textContent === words)!.click();
+const press = (controls: string, words: string) => act(async () => {
+  [...document.querySelectorAll<HTMLElement>(controls)].find((control) => control.textContent === words)!.click();
 });
 const openMenu = (title: string) => act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="Actions for ${title}"]`)!.click());
 
@@ -74,7 +74,7 @@ afterEach(async () => {
 
 it("shows a conversation's new name after a rename from its menu", async () => {
   await openMenu("Translate the launch post");
-  await press("[data-thread-overlay]", "Rename thread");
+  await press("[role=menuitem]", "Rename thread");
   const field = host.querySelector<HTMLInputElement>('input[aria-label="Rename thread"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Launch post in French");
@@ -88,9 +88,9 @@ it("shows a conversation's new name after a rename from its menu", async () => {
 
 it("takes a conversation away only after the delete is confirmed", async () => {
   await openMenu("Translate the launch post");
-  await press("[data-thread-overlay]", "Delete thread");
+  await press("[role=menuitem]", "Delete thread");
   expect(host.textContent).toContain("Translate the launch post");
-  await press('[role="alertdialog"]', "Delete thread");
+  await press("[role=alertdialog] button", "Delete thread");
   await see(() => expect(host.textContent).not.toContain("Translate the launch post"));
   expect(titles()).toHaveLength(2);
 });

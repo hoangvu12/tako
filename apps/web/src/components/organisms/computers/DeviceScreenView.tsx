@@ -8,7 +8,7 @@ import { usePageVisible } from "@/lib/page-visible";
 import type { Bot } from "@/state/store";
 import { Keyboard, Play } from "@/icons";
 import { BotPointer } from "./BotPointer";
-import { SidebarPopoverMenu } from "@/components/molecules/SidebarPopoverMenu";
+import { Menu, MenuTrigger } from "@/components/molecules/Menu";
 import { mdPrimaryCls, rowButtonCls } from "@/components/molecules/GrokDialog";
 import { SegmentedTabs } from "@/components/atoms/SegmentedTabs";
 import { ALT, sendInput, TAB, WINDOWS } from "./remote-input";
@@ -112,13 +112,13 @@ export function DeviceScreenView({ device, bots, botAtWork }: { device: WatchedD
       <p className={cn(PICTURE_LINE, botAtWork ? "text-center" : "flex-1")}>{status}</p>
       {controlling && (
         <>
-          <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
-            onOpenChange={(open) => { if (!open) typing.current?.focus({ preventScroll: true }); }}
-            items={[
+          <Menu label={t("deviceScreen.sendKeys")} onOpenChange={(open) => { if (!open) typing.current?.focus({ preventScroll: true }); }}
+            rows={[
               { key: "alt-tab", label: t("deviceScreen.altTab"), onSelect: () => sendKeys(ALT, TAB) },
               { key: "windows", label: t("deviceScreen.windowsKey"), onSelect: () => sendKeys(WINDOWS) },
-            ]}
-            renderTrigger={() => <Keyboard size={16} aria-hidden="true" />} />
+            ]}>
+            <MenuTrigger aria-label={t("deviceScreen.sendKeys")} title={t("deviceScreen.sendKeys")} className={iconButtonCls}><Keyboard size={16} aria-hidden="true" /></MenuTrigger>
+          </Menu>
           <button type="button" onClick={() => screen.control(false)} className={rowButtonCls}>{t("deviceScreen.giveBack")}</button>
         </>
       )}

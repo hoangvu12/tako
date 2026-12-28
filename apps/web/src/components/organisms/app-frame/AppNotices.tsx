@@ -11,7 +11,8 @@ import { focusBringFind, knowsLine } from "@/lib/first-run-import";
 import { useWelcomeOnScreen, type WelcomeViewer } from "@/lib/onboarding";
 import { t } from "@/lib/i18n";
 import { RoutineSleepCard } from "@/components/organisms/routines/RoutineSleepCard";
-import { NoticeCard, NoticeToast, NotNowButton, PRIMARY_BUTTON } from "@/components/molecules/NoticeCard";
+import { NoticeCard, NotNowButton, PRIMARY_BUTTON } from "@/components/molecules/NoticeCard";
+import { Toast } from "@/components/molecules/Toasts";
 import { Download } from "@/icons";
 import { localDesktopPage } from "@/components/organisms/onboarding/WelcomeGate";
 import { FirewallCard, useFirewallBlock } from "./FirewallNotice";
@@ -54,12 +55,12 @@ export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; 
   };
   const close = () => setClosed(true);
   if (firewall.blocked) return <FirewallCard onFix={firewall.fix} onDismiss={firewall.dismiss} />;
-  if (!notice && digest && !waits) return <NoticeToast text={digest.line} onDone={digest.seen} />;
+  if (!notice && digest && !waits) return <Toast kind="update" text={digest.line} onGone={digest.seen} />;
   if (!notice && allowance && !waits) {
-    return <NoticeToast text={t(allowance.level === "over" ? "notices.allowance.over" : "notices.allowance.near")} tone={allowance.level === "over" ? "warning" : undefined}
-      onDone={allowance.seen} action={{ label: t("notices.allowance.see"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }) }} />;
+    return <Toast kind="allowance" text={t(allowance.level === "over" ? "notices.allowance.over" : "notices.allowance.near")} tone={allowance.level === "over" ? "error" : undefined}
+      onGone={allowance.seen} action={{ label: t("notices.allowance.see"), onPress: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }) }} />;
   }
-  if (!notice && behind && !waits) return <NoticeToast text={behind.text} onDone={behind.seen} action={behind.action} />;
+  if (!notice && behind && !waits) return <Toast kind="server-behind" text={behind.text} onGone={behind.seen} action={behind.action && { label: behind.action.label, onPress: behind.action.onClick }} />;
   if (!notice) return null;
 
   if (notice === ROUTINE_SLEEP_NOTICE && sleep) {
