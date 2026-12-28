@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useLogins } from "@/state/server-data/logins";
 import { useStore } from "@/state/store";
@@ -22,8 +22,6 @@ import { useTokenApps, type TokenApps } from "./use-token-apps";
 import { formatCount } from "./window-parts";
 
 export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
-
-const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
 
 const sessionRowOrder = new Map<string, number>();
 
@@ -71,15 +69,11 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   const logins = useLogins();
   const onePassword = logins.value?.onePassword ?? null;
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
-  const [waited, setWaited] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), MAX_WAIT_BEFORE_DRAWING_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const knewWhatIsConnected = useRef(false);
 
   const listings = useMemo(() => new Map((connections.listings ?? []).map((listing) => [listing.id, listing])), [connections.listings]);
-  const ready = (connections.ready && remote.settled && (onePassword !== null || logins.failed)) || waited;
+  if (connections.ready && remote.settled && (onePassword !== null || logins.failed) && (tokens.status !== null || tokens.failed) && (mailboxes.status !== null || mailboxes.failed)) knewWhatIsConnected.current = true;
+  const ready = knewWhatIsConnected.current;
   const ownServers = useMemo(() => (mcpServers ?? [])
     .filter((server) => !server.bot && !remote.appServerNames.has(server.name) && !HOSTED_MCP_APPS.some((app) => server.name === app.id || server.name.startsWith(`${app.id}-`)))
     .map((server) => server.name), [mcpServers, remote.appServerNames]);

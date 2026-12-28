@@ -75,5 +75,7 @@ export function botAppsFrom(
 }
 
 export function useBotApps(bot: Bot): BotApps {
-  return botAppsFrom(bot, useConnectedApps(), useAppCards(), useMailboxes().status);
+  const connected = useConnectedApps(), cards = useAppCards(), listings = useAppListings(), mailboxes = useMailboxes();
+  const isWaiting = (!listings.value && !listings.failed) || (!mailboxes.status && !mailboxes.failed);
+  return botAppsFrom(bot, isWaiting ? { ...connected, state: "unread" } : connected, cards, mailboxes.status);
 }

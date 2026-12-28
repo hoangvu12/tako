@@ -15,6 +15,7 @@ export interface DeviceFlow {
 
 export interface TokenApps {
   status: TokenAppsStatus | null;
+  failed: boolean;
   accounts: (app: string) => TokenAccountView[];
   /** `replaces`: the refused account this one takes over, keeping its server so every bot keeps its access. */
   connect: (app: TokenAppId, fields: Record<string, string>, replaces?: string) => Promise<string | null>;
@@ -28,7 +29,7 @@ const message = (cause: unknown) => (friendlyError(cause));
 
 /** Apps connected with the person's own token or a device code: what is connected, and connecting one. */
 export function useTokenApps(): TokenApps {
-  const { value: status, whyFailed, askAgain } = useTokenAppsStatus();
+  const { value: status, failed, whyFailed, askAgain } = useTokenAppsStatus();
   const sends = useTokenAppSends();
   const [device, setDevice] = useState<DeviceFlow | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -80,5 +81,5 @@ export function useTokenApps(): TokenApps {
     return null;
   };
 
-  return { status, accounts, connect, remove: sends.remove, device: device && notListed ? { ...device, message: notListed } : device, startDevice, stopDevice };
+  return { status, failed, accounts, connect, remove: sends.remove, device: device && notListed ? { ...device, message: notListed } : device, startDevice, stopDevice };
 }

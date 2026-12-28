@@ -94,7 +94,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const detail = page.kind === "detail" ? byId.get(page.id) ?? (REPLACED_BY_EMAIL.has(page.id) ? byId.get(EMAIL) : undefined) : undefined;
   const pageKey = page.kind === "detail" ? `app:${detail?.id ?? page.id}` : "lists";
   const offline = connections.state === "home-offline";
-  const unread = offline || connections.state === "failed" || connections.listFailed;
+  const unread = offline || connections.state === "failed" || connections.listFailed || (ready && !connections.ready);
 
   useEffect(() => {
     const at = scrollOf.current.get(page) ?? 0;
@@ -247,7 +247,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     </>
   );
   const lists = () => {
-    if (!layout.current || page.kind === "detail") return <p className="ca-loading">{t("connectors.loadingCatalog")}</p>;
+    if (!layout.current || page.kind === "detail") return null;
     const connected = drawn(layout.current.mine);
     const rest = drawn(layout.current.rest);
     const home = page.kind === "home";
@@ -290,7 +290,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         </div>
       );
     }
-    if (!detail) return ready ? null : <p className="ca-loading">{t("connectors.loadingCatalog")}</p>;
+    if (!detail) return null;
     return <AppPage entry={detail} apps={apps} compact={compact} unreadCard={unreadCard} ownBotsOnly={eachDeviceOwn} ownCard={ownCard} onOpen={open} />;
   };
 
@@ -315,7 +315,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             <Icon name="close" size={16} />
           </button>
           {!compact && (
-            <AppsRail at={searching ? null : listPage} connectedCount={unread ? null : mine.length} total={listed.length} categories={categories} onPick={pick} onTemplates={onTemplates} />
+            <AppsRail at={searching ? null : listPage} connectedCount={unread || !ready ? null : mine.length} total={ready ? listed.length : null} categories={ready ? categories : null} onPick={pick} onTemplates={onTemplates} />
           )}
           <div className="ca-panel">
             <header className="ca-title">
@@ -333,7 +333,8 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                   scrollOf.current.set(page, event.currentTarget.scrollTop);
                   setScrolled(event.currentTarget.scrollTop > 0);
                 }}>
-                  <div className="ca-content">{page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
+                  <div className="ca-content">{!ready && !isServersPage(page) ? <p className="ca-loading" aria-busy="true">{t("connectors.loadingCatalog")}</p>
+                    : page.kind === "detail" ? detailPage() : searching ? results() : lists()}</div>
                 </div>
                 <ScrollThumb scroller={scroller} watch={pageKey} className="ca-scrollbar" />
               </div>

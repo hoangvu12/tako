@@ -75,7 +75,7 @@ function AppLimitsPage({ bot, derived, apps }: { bot: Bot; derived: Derived; app
   const { patch } = derived;
   const scopes = bot.connectorScopes;
   const limited = scopes !== undefined;
-  const slugs = [...new Set([...apps.connectedSlugs, ...Object.keys(scopes?.apps ?? {})])].sort();
+  const slugs = apps.phase === "loading" ? [] : [...new Set([...apps.connectedSlugs, ...Object.keys(scopes?.apps ?? {})])].sort();
   const labels = Object.fromEntries(apps.apps.map((app) => [app.slug, app.label]));
   const grantSlugs = apps.connectedSlugs;
   const setScope = (slug: string, scope: ConnectorScope | null) => {
@@ -102,6 +102,7 @@ function AppLimitsPage({ bot, derived, apps }: { bot: Bot; derived: Derived; app
       </Card>
       {limited && (
         <Card label={t("botPanel.sheet.apps")} data-sheet-group="app-scopes">
+          {apps.phase === "loading" && <NoteRow>{t("common.checking")}</NoteRow>}
           {slugs.length === 0 && apps.phase === "ready" && <NoteRow>{t("botAccess.scopes.empty")}</NoteRow>}
           {slugs.map((slug) => (
             <SelectRow

@@ -3,7 +3,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import { activeLocale, t } from "@/lib/i18n";
 import { Icon, type IconName } from "../Icon";
 import { RowWords } from "./AppRow";
-import { CATEGORY_LABEL, type Category } from "./catalog";
+import { CATEGORIES, CATEGORY_LABEL, type Category } from "./catalog";
 import type { AppListPage } from "./open";
 
 export const formatCount = (count: number) => new Intl.NumberFormat(activeLocale()).format(count);
@@ -23,8 +23,8 @@ const samePage = (a: AppListPage, b: AppListPage | null) => b !== null && a.kind
 export function AppsRail({ at, connectedCount, total, categories, onPick, onTemplates }: {
   at: AppListPage | null;
   connectedCount: number | null;
-  total: number;
-  categories: ReadonlyArray<{ category: Category; count: number }>;
+  total: number | null;
+  categories: ReadonlyArray<{ category: Category; count: number }> | null;
   onPick: (page: AppListPage) => void;
   onTemplates: () => void;
 }) {
@@ -39,10 +39,10 @@ export function AppsRail({ at, connectedCount, total, categories, onPick, onTemp
     <nav className="settings-nav ca-rail" aria-label={t("connectApps.section.apps")}>
       {item({ kind: "home" }, t("connectApps.yourApps"), connectedCount ?? undefined, "plug")}
       {item({ kind: "popular" }, t("connectApps.popular"), undefined, "star")}
-      {item({ kind: "all" }, t("connectApps.allApps"), total, "layout-grid")}
+      {item({ kind: "all" }, t("connectApps.allApps"), total ?? undefined, "layout-grid")}
       <div role="group" aria-labelledby="ca-rail-categories" className="settings-nav-group">
         <p id="ca-rail-categories" className="settings-nav-label">{t("connectApps.categories")}</p>
-        {categories.map(({ category, count }) => item({ kind: "category", category }, t(CATEGORY_LABEL[category]), count))}
+        {(categories ?? CATEGORIES.map((category) => ({ category, count: undefined }))).map(({ category, count }) => item({ kind: "category", category }, t(CATEGORY_LABEL[category]), count))}
       </div>
       <button type="button" className="settings-nav-item ca-rail-last" data-bot-templates-link="" onClick={onTemplates}>
         <span>{t("connectApps.templates")}</span>

@@ -858,6 +858,68 @@ describe("what an app can do", () => {
   });
 });
 
+describe("connected apps whose answer takes long", () => {
+  const LONG_MS = 10_000;
+  const NOTHING_YET = "Nothing connected yet";
+  const hold = (held: string) => {
+    let release = () => {};
+    const released = new Promise<void>((done) => { release = done; });
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === held) await released;
+      return serve(path, init);
+    });
+    return release;
+  };
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each(["/api/connectors/accounts", "/api/connectors/apps", "/api/connectors/directory", "/api/mcp/servers", "/api/logins", "/api/app-tokens", "/api/email"])("says nothing about what is connected until %s has answered, and then lists it", async (held) => {
+    const release = hold(held);
+    await open({ kind: "home" });
+    await wait(LONG_MS);
+    expect(dialog().textContent).not.toContain(NOTHING_YET);
+    expect(sideItem("Your apps").textContent).toBe("Your apps");
+    expect(sideItem("All apps").textContent).toBe("All apps");
+    expect(listedApps()).toEqual([]);
+    release();
+    await flush();
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
+    expect(listedApps()[0]).toBe("slack");
+  });
+
+  it("offers no way to connect an app, on its page or in a search, before it is known whether it is connected", async () => {
+    const release = hold("/api/connectors/accounts");
+    await open({ kind: "detail", id: "slack" });
+    await wait(LONG_MS);
+    expect(dialog().querySelector("[data-app-page]")).toBeNull();
+    await open({ kind: "home" });
+    await type(searchField(), "slack");
+    await wait(LONG_MS);
+    expect(listedApps()).toEqual([]);
+    release();
+    await flush();
+    expect(listedApps()[0]).toBe("slack");
+    expect(button("Connect Slack")).toBeUndefined();
+  });
+
+  it.each(["/api/connectors/accounts", "/api/connectors/apps"])("does not say nothing is connected while Try again is on its way to %s", async (failing) => {
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === failing) throw new ApiError("no", 500, {});
+      return serve(path, init);
+    });
+    await open({ kind: "home" });
+    const release = hold(failing);
+    await press("Try again");
+    await wait(LONG_MS);
+    expect(dialog().textContent).not.toContain(NOTHING_YET);
+    expect(sideItem("Your apps").textContent).toBe("Your apps");
+    release();
+    await flush();
+    expect(sideItem("Your apps").textContent).toBe("Your apps1");
+  });
+});
+
 describe("connected apps that could not be read", () => {
   it("says Home is offline, never that nothing is connected, and reads them again on Try again", async () => {
     home.offline = true;

@@ -197,7 +197,7 @@
   scrollbar-width: none;
 }
 .ca-scroll::-webkit-scrollbar { display: none; }
-.ca-content { padding: 0 24px 24px; }
+.ca-content { display: flow-root; padding: 0 24px 24px; }
 .ca-scrollbar {
   position: absolute;
   top: 1px;

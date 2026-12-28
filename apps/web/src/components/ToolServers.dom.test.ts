@@ -9,6 +9,7 @@ import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Bot, type useStore } from "@/state/store";
 import type { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { ToolsSheet } from "./bot-panel/modals/ToolsSheet";
+import { SubPageContext } from "./ListRows";
 import { McpServersPanel } from "./McpServersPanel";
 import { botNamed, control, onScreen, press, says, settled, until } from "./skills/testing/skills-screen";
 
@@ -103,6 +104,19 @@ it("a bot's Tools page has the row for its apps in place before the answers are 
   const elsewhere = { ...nova, device: { id: "laptop-c", name: "laptop-c" } };
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(ToolsSheet, { bot: elsewhere, derived: TOOLS }) })));
   expect(document.querySelector("[data-sheet-row=app-limits]")).not.toBeNull();
+});
+
+it("a bot's list of apps it may use says it is checking until the connected apps are known, and then lists them all at once", async () => {
+  const release = hold();
+  const limited = { ...nova, connectorScopes: { apps: { slack: "read" } } } as Bot;
+  flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(SubPageContext.Provider, { value: { at: "apps", open: () => {}, back: () => {} } }, createElement(ToolsSheet, { bot: limited, derived: TOOLS })) })));
+  await settled();
+  const rows = () => [...document.querySelectorAll<HTMLElement>("[data-sheet-row]")].map((row) => row.dataset.sheetRow);
+  expect(onScreen()).toContain("Checking…");
+  expect(rows()).toEqual([]);
+  release();
+  await until(() => rows().includes("scope:slack"));
+  expect(onScreen()).not.toContain("Checking…");
 });
 
 it("keeps the servers and says so when they can't be asked again", async () => {
