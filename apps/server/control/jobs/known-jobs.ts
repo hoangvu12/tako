@@ -83,7 +83,7 @@ export function createKnownJobs(store: JobStore, nameNow: (computerId: string) =
       if ("notSaved" in result) return { said: `The job was not saved: ${result.notSaved}.` };
       const { blanks, steps, startedAt, startsAt } = result, now = Date.now(), { scene } = startsAt, site = window === undefined ? URL.parse(scene.address)?.host ?? "" : undefined;
       const first: SavedStep[] = steps[0]!.do === "open" ? [] : [{ do: "open", ...(window === undefined ? { url: startsAt.address } : {}), shown: [] }];
-      const generalTitle = clean(named(blankOut(title, blanks, changes), blanks), TITLE_CHARS), known = store.known(botId, { title: generalTitle, site, window }), before = known?.ways.find((way) => way.system === system);
+      const generalTitle = clean(fillIn(blankOut(title, blanks, changes), blanks, Object.fromEntries(blanks.map((name) => [name, name]))), TITLE_CHARS), known = store.known(botId, { title: generalTitle, site, window }), before = known?.ways.find((way) => way.system === system);
       const way: Way = {
         system, blanks, steps: onlyWhatShowedTwice([...first, ...steps], before && before.blanks.join() === blanks.join() ? before.steps : []),
         places: [{ ...place, wentThrough: 0, lastAt: now }],

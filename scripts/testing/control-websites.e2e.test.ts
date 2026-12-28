@@ -378,14 +378,15 @@ describe("the one tool on websites, on the real browser", () => {
   run("presses the nameless button of the person it was told, and of nobody else", async () => {
     change = ""; fresh("Remove Ada from the list");
     const { said } = await control(open("/people")), of = numberOf(said, /^\d+ button.*Ada/u);
-    const learned = await give({ steps: [{ do: "press", number: of }], learn: { title: "Remove someone from the list", lists: 2, changes: { person: "Ada" } } });
+    const learned = await give({ steps: [{ do: "press", number: of }], learn: { title: "Remove Ada from the list", lists: 2, changes: { person: "Ada" } } });
     expect(learned.said).toContain("Saved as the job");
-    expect(jobs.view("bot-e2e", "remove-someone-from-the-list")!.ways[0]!.steps.at(-1)!.nameless).toMatchObject({ inRow: [{ blank: "person" }] });
+    expect(jobs.view("bot-e2e", "remove-person-from-the-list")!.title).toBe("Remove person from the list");
+    expect(jobs.view("bot-e2e", "remove-person-from-the-list")!.ways[0]!.steps.at(-1)!.nameless).toMatchObject({ inRow: [{ blank: "person" }] });
     did = []; change = "Bob"; fresh();
-    expect((await give({ job: { name: "remove-someone-from-the-list", fill: { person: "Ada" } } })).said).toContain("The job stopped at step ");
+    expect((await give({ job: { name: "remove-person-from-the-list", fill: { person: "Ada" } } })).said).toContain("The job stopped at step ");
     expect(did).toEqual([]);
     change = ""; fresh();
-    await give({ job: { name: "remove-someone-from-the-list", fill: { person: "Bob" } } });
+    await give({ job: { name: "remove-person-from-the-list", fill: { person: "Bob" } } });
     await expect.poll(() => did).toEqual(["Bob"]);
   }, 60_000);
 
