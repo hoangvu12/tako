@@ -75,6 +75,7 @@ export interface ThreadRouteDeps {
     | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "messagesFor"
     | "onChange" | "sections" | "taskByThread" | "tasks" | "threadPreviews" | "withMediaSizes">;
   coordinator: Pick<Coordinator, "job">;
+  owesTurn(threadId: string): boolean;
   pullRequest(address: PullRequestAddress): Promise<Look>;
   userName(): string;
   sessions: ResolveOptions["sessions"];
@@ -110,7 +111,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     pageSize, messagePage, olderPage, messageWindow, publicBotQueuedMessages, wireBot, wireBots,
     botComputerControlSnapshot, messageFileRootsForThread,
   } = deps;
-  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, sessions });
+  const jobs = createJobRoutes({ store, coordinator: deps.coordinator, owesTurn: deps.owesTurn, sessions });
   const handle = async ({ req, res, url, path, method, auth, json, readBody }: RouteContext): Promise<unknown> => {
     let m: RegExpMatchArray | null = null;
     const desktopMutationToken = deps.desktopMutationToken();

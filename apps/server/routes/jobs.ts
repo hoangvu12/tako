@@ -14,6 +14,7 @@ const SETTLE_MS = 150;
 export interface JobRouteDeps {
   store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "onChange">;
   coordinator: Pick<Coordinator, "job">;
+  owesTurn(threadId: string): boolean;
   /** A held read outlives its start: the session is asked again before it answers. */
   sessions: Pick<SessionRegistry, "isLive">;
   now?: () => number;
@@ -29,7 +30,7 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
     if (!bot) return null;
     const task = store.taskByThread(bot.id, threadId);
     return {
-      busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer",
+      busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer" || deps.owesTurn(threadId),
       ...(task?.activity ? { activity: task.activity } : {}), queued: hasQueuedSteeredMessages(bot.id, threadId) ? 1 : 0,
     };
   };

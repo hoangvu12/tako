@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 interface Fixture {
-  store: Store; rows: Assignment[]; rowsOf?: (threadId: string) => Assignment[]; reads: number; subscribers: () => number; failing?: boolean;
+  store: Store; rows: Assignment[]; rowsOf?: (threadId: string) => Assignment[]; reads: number; subscribers: () => number; failing?: boolean; owesTurn?: boolean;
   session?: { live: boolean };
 }
 
@@ -44,6 +44,7 @@ async function serve(f: Fixture, recheckMs = 60_000): Promise<string> {
       const rows = f.rowsOf ? f.rowsOf(threadId) : f.rows;
       return { scopes: rows.filter((row) => !row.parentId).map((row) => row.id), rows };
     } },
+    owesTurn: () => f.owesTurn === true,
     sessions: { isLive: (id: string) => id === "phone" && f.session?.live === true },
     now: () => 5_000,
     recheckMs,
@@ -101,6 +102,16 @@ describe("GET /api/threads/:id/job", () => {
     expect((await get(base, `/api/threads/${f.threadId}/job?scope=all`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?wait=999999`)).status).toBe(400);
     expect((await get(base, `/api/threads/${f.threadId}/job?since=-1`)).status).toBe(400);
+  });
+
+  it("is not finished while the bot is about to go on by itself", async () => {
+    const f = fixture();
+    f.rows = [f.root({ status: "completed" })];
+    f.owesTurn = true;
+    const base = await serve(f);
+    expect((await get(base, `/api/threads/${f.threadId}/job?since=0`)).body.state).toBe("running");
+    f.owesTurn = false;
+    expect((await get(base, `/api/threads/${f.threadId}/job?since=0`)).body.state).toBe("completed");
   });
 
   it("holds a read until the job changes, waking on the store's change feed", async () => {

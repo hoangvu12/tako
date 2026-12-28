@@ -8593,7 +8593,7 @@ const { react } = createReactions({
 ROUTES.push(createReactionRoutes({ react }));
 // `let` slots are read per request.
 ROUTES.push(createThreadRoutes({
-  pullRequest,
+  pullRequest, owesTurn,
   store, userName: userNameFor, sessions,
   sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
   streamCursor: () => `${STREAM_ID}:${lastSeq}`,
