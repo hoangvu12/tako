@@ -14,7 +14,7 @@ import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThread
 import { chatSnapshotPath, MESSAGE_PAGE_SIZE } from "./boot-reads";
 import { bootPart, loadSnapshotBoundary, normalizeSnapshotFailure, readFirstChat, type SyncPart, type SyncState } from "./startup-reads";
 export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { createContext, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CardRuleField } from "../../../../packages/shared/permission-rules";
 import type { BotMovedTo, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
@@ -25,7 +25,7 @@ import type { SharedListGap } from "../../../../packages/shared/home";
 import { withOneChief } from "../../../../packages/shared/one-chief";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
-import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
+import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, savedSideWidth, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
 import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot, withSettingsHeld } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
@@ -54,7 +54,7 @@ import { sameModelSelection } from "../../../../packages/shared/thread-model";
 import type { StoredBodyId } from "../../../../packages/shared/bot-body"; import type { TakoBodyId, TakoLookId } from "../../../../packages/shared/tako-looks";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { publishBotPointer } from "@/lib/bot-pointer";
-import { StoreRefContext } from "./store-ref-context"; import { usePublishChatToCall } from "@/lib/call/chat";
+import { StoreRefContext, type LiveStore } from "./store-ref-context"; import { useLiveStore } from "./live-store"; import { usePublishChatToCall } from "@/lib/call/chat";
 import type { QuestionRequestCardData } from "../../../../packages/shared/ask-question";
 import type { ProfileRequestCardData } from "../../../../packages/shared/profile-request";
 import type { ModelRequestCardData } from "../../../../packages/shared/model-request";
@@ -437,6 +437,7 @@ export interface AppState {
   webhookIngress: WebhookIngressStatus | null;
   settingsOpen: boolean;
   rightSide: RightSide | null;
+  sideWidth: number | null;
   pluginsOpen: boolean;
   pluginsSurface: "apps" | "mcp";
   botCreationPending: boolean;
@@ -630,6 +631,7 @@ export type Action =
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
   | { type: "togglePlugins"; open?: boolean; surface?: "apps" | "mcp" }
   | SideAction
+  | { type: "resizeSide"; width: number | null }
   | DmAction
   | { type: "toggleComputer"; open?: boolean; botId?: string }
   | { type: "openSignIn"; botId: string; messageId: string; url: string; site: string; place: import("../../../../packages/shared/wire").Surface }
@@ -741,6 +743,8 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
   if (isSideAction(action)) return state.rightSide ? { ...state, rightSide: reduceRightSide(state.rightSide, action, state.selectedId) } : state;
   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
+    case "resizeSide":
+      return state.rightSide ? { ...state, sideWidth: action.width } : state;
     case "hydrate": {
       const known = (id: string) => action.bots.some((b) => b.id === id);
       const resume = action.resumeId;
@@ -1549,6 +1553,7 @@ export const initialState: AppState = {
   webhookIngress: null,
   settingsOpen: false,
   rightSide: emptyRightSide,
+  sideWidth: null,
   pluginsOpen: false,
   pluginsSurface: "apps",
   botCreationPending: false,
@@ -1627,13 +1632,15 @@ export function runtimeFrameAction(event: RuntimeEvent): Action | null {
     : null;
 }
 
-export const StoreContext = createContext<{
+export interface Store {
   state: AppState;
   dispatch: React.Dispatch<Action>;
   flushBotPatches: (botId: string) => Promise<BotAnnouncement | null>;
   refreshInstances: (options?: { reportErrors?: boolean } & EngineListRead) => Promise<void>;
   refreshModels: (instanceId: string) => Promise<void>;
-} | null>(null);
+}
+
+export const StoreContext = createContext<Store | null>(null);
 
 let retryHydrate: (() => void) | null = null;
 /** Asks for the chat snapshot again now, when the first one failed (`AppState.loadFailed`). */
@@ -1642,6 +1649,7 @@ export function retryLoad(): void {
 }
 
 const storeReducer = rereadsAfterLateAnswers(reducer);
+const asShown = (state: AppState): AppState => withStartedWorkWaits(withoutOfflineWork(state));
 
 let rereadSnapshot: ((alsoAfterThisOne?: boolean) => void) | null = null;
 /** Reads the whole snapshot again while the live stream cannot open, so what it would have brought (a reply, a turn
@@ -1658,7 +1666,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(undefined, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
-  const [state, rawDispatch] = useReducer(storeReducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
+  const [state, setState] = useState(() => withSavedStart(withLastBotSection({ ...initialState, rightSide: phoneApp() ? null : savedRightSide(), sideWidth: phoneApp() ? null : savedSideWidth() }), preread?.value, reducer));
+  const newest = useRef(state), changeListeners = useRef(new Set<(next: AppState) => void>()).current;
+  const tellReaders = useCallback((next: AppState) => { for (const listener of changeListeners) listener(asShown(next)); }, [changeListeners]);
+  const rawDispatch = useCallback((action: Action) => {
+    const next = storeReducer(newest.current, action);
+    if (next === newest.current) return;
+    newest.current = next;
+    setState(next);
+    tellReaders(next);
+  }, [tellReaders]);
+  useLayoutEffect(function tellReadersThatDrewWhileThisStateWaited() { tellReaders(state); }, [state, tellReaders]);
   const stateRef = useRef(state), selectionRevision = useRef(0);
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
@@ -1700,9 +1718,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!state.rightSide) return;
-    saveRightSide(state.rightSide);
-    forgetClosedTabs(state.rightSide);
-  }, [state.rightSide]);
+    saveRightSide({ rightSide: state.rightSide, sideWidth: state.sideWidth });
+  }, [state.rightSide, state.sideWidth]);
+  useEffect(() => { if (state.rightSide) forgetClosedTabs(state.rightSide); }, [state.rightSide]);
   useEffect(() => {
     if (state.settingsOpen && state.botSettingsExpandAccordion) rememberBotSection(state.botSettingsSection);
   }, [state.settingsOpen, state.botSettingsExpandAccordion, state.botSettingsSection]);
@@ -2754,18 +2772,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (botId: string) => botPatchQueue.flush(botId),
     [botPatchQueue],
   );
-  const value = useMemo(
-    () => ({ state: withStartedWorkWaits(withoutOfflineWork(state)), dispatch, flushBotPatches, refreshInstances, refreshModels }),
-    [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
-  );
-  const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]); usePublishChatToCall(ref, state);
-  return <StoreRefContext value={ref}><StoreContext.Provider value={value}><HeldChatsContext value={heldChats}>{children}</HeldChatsContext></StoreContext.Provider></StoreRefContext>;
+  const actions = useMemo(() => ({ dispatch, flushBotPatches, refreshInstances, refreshModels }), [dispatch, flushBotPatches, refreshInstances, refreshModels]);
+  const value = useMemo(() => ({ ...actions, state: asShown(state) }), [state, actions]);
+  const live = useMemo<LiveStore>(() => ({
+    ...actions, state: () => stateRef.current, shown: () => asShown(stateRef.current),
+    onChange(listener) { changeListeners.add(listener); return () => { changeListeners.delete(listener); }; },
+  }), [actions, changeListeners]);
+  usePublishChatToCall(live, state);
+  return <StoreRefContext value={live}><StoreContext.Provider value={value}><HeldChatsContext value={heldChats}>{children}</HeldChatsContext></StoreContext.Provider></StoreRefContext>;
 }
 
-export function useStore() {
-  const ctx = useContext(StoreContext);
-  if (!ctx) throw new Error("useStore outside provider");
-  return ctx;
+export function useOptionalStore(): Store | null {
+  return useLiveStore() ?? use(StoreContext);
+}
+
+export function useStore(): Store {
+  const store = useOptionalStore();
+  if (!store) throw new Error("useStore outside provider");
+  return store;
 }
 
 export function BotEditorStore({ value, children }: { value: ReturnType<typeof useStore>; children: ReactNode }) {

@@ -1,11 +1,12 @@
 import { KeyRound } from "../icons";
 import { MentionText } from "./MentionText";
 import type { MentionPeer } from "@/lib/mentions";
-import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
-import { botOpensTo, openBot, openThread, useStore, type Action, type AppState, type Bot, type ThreadTarget } from "@/state/store";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { botOpensTo, openBot, openThread, type Action, type AppState, type Bot, type ThreadTarget } from "@/state/store";
+import { useStorePart } from "@/state/store-part";
 import { useStoreRef } from "@/state/store-ref";
 import { activeLocale, t } from "@/lib/i18n";
-import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
+import { mayHoldThreadRef, parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
 import { splitVaultRefs } from "../../../../packages/shared/vault-ref";
 
 export interface ThreadRefsValue {
@@ -37,17 +38,15 @@ export function collectThreadRefs(
   return refs;
 }
 
-const signatureOf = (refs: ThreadRefCandidate[]) =>
-  refs.map((ref) => `${ref.botId}\u0000${ref.threadId}\u0000${ref.title}\u0000${ref.activeAt ?? ""}\u0000${ref.botName}`).join("\u0001");
+const threadsIn = (state: AppState) => ({ locale: activeLocale(), threads: collectThreadRefs(state.bots) });
+const isSameThread = (one: ThreadRefCandidate, other: ThreadRefCandidate | undefined) => one.threadId === other?.threadId && one.botId === other.botId
+  && one.title === other.title && one.activeAt === other.activeAt && one.botName === other.botName;
+const areSameThreads = (before: ReturnType<typeof threadsIn>, after: ReturnType<typeof threadsIn>) => before.locale === after.locale
+  && before.threads.length === after.threads.length && before.threads.every((one, index) => isSameThread(one, after.threads[index]));
 
 export function ThreadRefsProvider({ children }: { children: ReactNode }) {
-  const { state } = useStore();
-  const next = collectThreadRefs(state.bots);
-  const signature = `${activeLocale()}\u0001${signatureOf(next)}`;
-  const cache = useRef({ signature, threads: next });
-  if (cache.current.signature !== signature) cache.current = { signature, threads: next };
-  const threads = cache.current.threads;
-  const currentBotId = state.selectedId;
+  const { threads } = useStorePart(threadsIn, areSameThreads);
+  const currentBotId = useStorePart((state) => state.selectedId);
   const value = useMemo(() => ({ threads, currentBotId }), [threads, currentBotId]);
   return <ThreadRefsContext.Provider value={value}>{children}</ThreadRefsContext.Provider>;
 }
@@ -137,7 +136,8 @@ export function ThreadRefText({ text, peers }: {
   const spans = useMemo(() => splitVaultRefs(text), [text]);
   return <>{spans.map((span, index) => span.name
     ? <VaultRefChip key={index} name={span.name} />
-    : <ThreadRefRuns key={index} text={span.text} peers={peers} />)}</>;
+    : mayHoldThreadRef(span.text) ? <ThreadRefRuns key={index} text={span.text} peers={peers} />
+      : <MentionText key={index} text={span.text} peers={peers ?? []} links="open" />)}</>;
 }
 
 function ThreadRefRuns({ text, peers }: { text: string; peers?: readonly MentionPeer[] }) {

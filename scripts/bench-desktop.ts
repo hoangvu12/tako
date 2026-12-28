@@ -1,9 +1,9 @@
 #!/usr/bin/env -S node --experimental-strip-types
 // The desktop app's performance baseline, on isolated fixtures only: a temporary HOME and data folder per server, the
 // fake engine, and a headless Chrome with its own profile. Prints one JSON object, so a change can show before/after.
-//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines,interactions]
+//   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines,interactions,renders]
 //     [--chrome PATH] [--idle-seconds 30] [--bots 150] [--threads 300] [--messages 2000] [--out FILE] [--keep]
-//     [--screenshots DIR]
+//     [--screenshots DIR] [--runs 5] [--app NAME=CHECKOUT ...]
 // bundle: the production build's first-load JavaScript and which libraries it pulls in eagerly.
 // server: fixture server spawn to /api/health, from source and as the packaged bundle with its compile cache; timer
 //   callbacks and CPU with no page open; child processes each engine-list read (a window focus) starts.
@@ -30,12 +30,13 @@ import { becomesHealthy, buildApp, medianHigh, newDataDir, percentile, round, sp
 import { runControlTako, verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
-import { interactions } from "./testing/bench-interactions.ts";
+import { interactions, type Measured } from "./testing/bench-interactions.ts";
+import { moments, rendersTable } from "./testing/bench-renders.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PHASES = ["interactions", "bundle", "server", "start", "screens", "idle", "stream", "big", "routines"] as const;
+const PHASES = ["interactions", "bundle", "server", "start", "screens", "idle", "stream", "big", "routines", "renders"] as const;
 const { values } = parseArgs({
   options: {
     only: { type: "string" },
@@ -47,9 +48,11 @@ const { values } = parseArgs({
     out: { type: "string" },
     keep: { type: "boolean", default: false },
     screenshots: { type: "string" },
+    runs: { type: "string", default: "5" },
+    app: { type: "string", multiple: true, default: [`now=${ROOT}`] },
   },
 });
-const only = new Set((values.only ?? PHASES.join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
+const only = new Set((values.only ?? PHASES.filter((phase) => phase !== "renders").join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
 for (const phase of only) if (!(PHASES as readonly string[]).includes(phase)) throw new Error(`unknown phase ${phase}; phases: ${PHASES.join(", ")}`);
 const IDLE_MS = Number(values["idle-seconds"]) * 1000;
 const log = (line: string) => process.stderr.write(`bench-desktop: ${line}\n`);
@@ -65,6 +68,7 @@ const LONG_REPLY = Array.from({ length: 14 }, (_, i) => [
   i % 4 === 1 ? "| Name | Count | Share |\n|---|---:|---:|\n| Alpha | 12 | 40% |\n| Beta | 9 | 30% |\n| Gamma | 9 | 30% |" : "",
 ].filter(Boolean).join("\n\n")).join("\n\n");
 const TOOL_CALLS = ["Bash", "Read", "Grep", "WebFetch", "Edit", "Bash"].map((name, i) => ({ name, input: { command: `step ${i}` }, ok: true }));
+const NO_VOICES_IN_ANY_CHROME = "Object.defineProperty(window, 'speechSynthesis', { value: undefined })";
 const STREAM_ENV = {
   FAKE_CLAUDE_REPLIES: JSON.stringify([LONG_REPLY, LONG_REPLY, LONG_REPLY]),
   FAKE_CLAUDE_STREAM_CADENCE: "6:10",
@@ -213,11 +217,11 @@ const packageOf = (id: string) => {
   return shared >= 0 ? "shared" : "other";
 };
 
-async function buildUi(outDir: string, profiling: boolean) {
+async function buildUi(outDir: string, profiling: boolean, root = ROOT) {
   const chunks: ChunkInfo[] = [];
   const assets: Array<{ fileName: string; bytes: number }> = [];
   const started = performance.now();
-  await buildApp(join(ROOT, "apps", "web", "vite.config.ts"), outDir, {
+  await buildApp(join(root, "apps", "web", "vite.config.ts"), outDir, {
     ...(profiling ? { build: { rolldownOptions: { output: { keepNames: true } } }, resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] } } : {}),
     plugins: [{
       name: "bench-stats",
@@ -548,7 +552,7 @@ async function main() {
   }
 
   let chrome: Chrome | undefined;
-  if (needsUi) {
+  if (needsUi || only.has("renders")) {
     if (!chromePath) throw new Error("no Chrome: run `control-tako ui launch` once, or pass --chrome PATH");
     chrome = await launchChrome(chromePath);
     cleanups.push(() => chrome!.close());
@@ -632,7 +636,7 @@ async function main() {
     const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-desktop-seed.ts"), values.bots!, values.threads!, values.messages!], {
       cwd: ROOT, encoding: "utf8", env: { ...platformEnv(), PATH: dirname(process.execPath), HOME: dataDir, TAKO_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
     });
-    const seeded = JSON.parse(seedOut.trim().split("\n").at(-1)!) as { bigBotId: string; bigThreadId: string; bigLastMessageId: string; otherBotId: string; otherThreadId: string; otherSideThreadId: string; bots: number; threads: number; bigMessages: number };
+    const seeded = JSON.parse(seedOut.trim().split("\n").at(-1)!) as { bigBotId: string; bigThreadId: string; bigLastMessageId: string; otherBotId: string; otherThreadId: string; otherSideThreadId: string; quietBotIds: string[]; bots: number; threads: number; bigMessages: number };
     return { dataDir, seeded };
   }
   if (chrome && only.has("interactions")) {
@@ -646,6 +650,33 @@ async function main() {
     });
     await browser.close();
     await sample.close();
+  }
+  if (chrome && only.has("renders")) {
+    const runs: Record<string, Array<Record<string, Measured>>> = {};
+    for (const app of values.app!) {
+      const [name, checkout] = app.split("=") as [string, string];
+      log(`building ${name}`);
+      await buildUi(join(work, `renders-${name}`), true, checkout);
+      runs[name] = [];
+    }
+    for (let run = 0; run < Number(values.runs); run += 1) {
+      for (const name of run % 2 ? Object.keys(runs).reverse() : Object.keys(runs)) {
+        log(`run ${run + 1}, ${name}`);
+        const { dataDir, seeded } = seedWorkspace();
+        const fixture = await startFixture({ dataDir, staticDir: join(work, `renders-${name}`), fake: STREAM_ENV });
+        const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: NO_VOICES_IN_ANY_CHROME });
+        await pageLoad(page, fixture.url);
+        runs[name]!.push(await moments(page, seeded, async (botIds) => {
+          await Promise.all(botIds.map((botId) => runControlTako(["send", "--bot", botId, "--text", "Write the long report, please.", "--url", fixture.url])));
+          for (const botId of botIds) if ((await waitTurn(fixture, botId)).status !== "settled") throw new Error(`${botId} did not finish its turn`);
+        }));
+        await page.close();
+        await fixture.close();
+      }
+    }
+    result.renders = runs;
+    process.stderr.write(`${rendersTable(runs)}\n`);
   }
   if (chrome && only.has("big")) {
     const { dataDir, seeded } = seedWorkspace();

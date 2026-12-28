@@ -1,12 +1,12 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OnBotDevice } from "@/components/OnBotDevice";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { useKeptValuesAhead } from "@/state/server-data/kept-values";
 import { useOpenWaitsAhead } from "@/state/server-data/open-waits";
-import { openBot, StoreProvider, useStore } from "@/state/store";
+import { openBot, StoreProvider, useStore, type Bot } from "@/state/store";
 
 import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useWelcomeIncoming, useWelcomeViewer, WelcomeGate, welcomeSettledHere } from "@/components/onboarding/WelcomeGate";
@@ -63,7 +63,7 @@ import { usePresence } from "@/hooks/use-presence";
 import { startDesktopPresence } from "@/lib/desktop-presence";
 import { AppEmptyMain } from "@/components/AppEmptyMain";
 import { BootCover } from "@/components/BootCover";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { BOOT_COVER_GRACE_MS, loadingLine, useElapsed, useLoadGaveUp, useWakingLine } from "@/lib/app-loading";
 import { SESSION_ENDED_REASON, useSessionEnded } from "@/lib/session-ended";
 import { forgetMarkedPictures } from "@/lib/unsent-marks";
@@ -72,6 +72,40 @@ import { useDesktopOutbox } from "./state/desktop-outbox";
 import { lazyScreen } from "@/components/lazy-screen";
 
 const BotsElsewhere = lazyScreen("BotsElsewhere", async () => (await import("@/components/BotsElsewhere")).BotsElsewhere);
+
+type InLanguage = { locale: string };
+
+const Strips = memo(function Strips({ quiet, viewer }: InLanguage & { quiet: boolean; viewer: WelcomeViewer | null }) {
+  return <><ConfigFileStrip /><AppNotices quiet={quiet} viewer={viewer} /></>;
+});
+
+const SidebarColumn = memo(function SidebarColumn({ beside, open, onClose }: InLanguage & ComponentProps<typeof Sidebar>) {
+  return <Sidebar beside={beside} open={open} onClose={onClose} />;
+});
+
+const OpenChat = memo(function OpenChat({ bot }: InLanguage & { bot: Bot }) {
+  return <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>;
+});
+
+const SideTabs = memo(function SideTabs({ bot, loading, chatId }: InLanguage & ComponentProps<typeof RightSide>) {
+  return <RightSide bot={bot} loading={loading} chatId={chatId} />;
+});
+
+const Settings = memo<InLanguage>(function Settings() {
+  return <SettingsModal />;
+});
+
+const Hosts = memo<InLanguage>(function Hosts() {
+  return <><FailedAnswerToast /><ConnectAppsHost /><PlaceSetupHost /><ComputerLingerHost /></>;
+});
+
+const DialogsAboveModals = memo(function DialogsAboveModals({ onPaletteOpen }: InLanguage & { onPaletteOpen: (open: boolean) => void }) {
+  return <><CreateBotDialog /><NewDeviceThreadDialog /><CommandPalette onOpenChange={onPaletteOpen} /><TitleTooltips /></>;
+});
+
+const CaptionButtons = memo<InLanguage>(function CaptionButtons() {
+  return <WindowCaptionButtons />;
+});
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -86,19 +120,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const unreadCount = state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length;
   useEffect(() => {
     if (!window.takoDesktop?.environments) return;
-    const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
-    // connect a server (the switcher, the rail's ＋): the guided setup at its ways to connect, never Settings; sharing this computer
-    // with one still lands on its Settings page
-    const connect = (computerId?: string | null) => (computerId ? open() : openPlaceSetup("server"));
+    const openSharingSettings = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
+    const shareComputerOrConnectServer = (computerId?: string | null) => (computerId ? openSharingSettings() : openPlaceSetup("server"));
     const url = new URL(window.location.href);
     const requestedSettings = url.searchParams.get("desktop-settings");
     if (requestedSettings === "workspaces") {
       url.searchParams.delete("desktop-settings");
       window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-      if (url.searchParams.has("share-computer")) open();
+      if (url.searchParams.has("share-computer")) openSharingSettings();
       else openPlaceSetup();
     }
-    return window.takoDesktop.environments.onOpenSettings?.(connect);
+    return window.takoDesktop.environments.onOpenSettings?.(shareComputerOrConnectServer);
   }, [dispatch]);
   useEffect(() => {
     const rest = takePhonePairingRequest(window.location.href);
@@ -106,7 +138,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     window.history.replaceState(null, "", rest);
     if (phoneAppEnabled()) dispatch(phonePairingSettingsAction());
   }, [dispatch]);
-  useEffect(() => { // every way into the old Plugins screen opens Connect Apps
+  useEffect(() => {
     if (!state.pluginsOpen) return;
     openConnectApps(connectAppsPageFor(state.pluginsSurface));
     dispatch({ type: "togglePlugins", open: false });
@@ -148,8 +180,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     state.instances.length > 0 &&
     !state.instances.some((i) => i.snapshot.state === "available");
   const welcomeIncoming = useWelcomeIncoming(viewer);
-  // a device past its welcome sees its app after a moment, waking, rather than the cover until every bot answers
-  const [returning] = useState(welcomeSettledHere);
+  const [isPastWelcome] = useState(welcomeSettledHere);
   const coverGraceOver = useElapsed(BOOT_COVER_GRACE_MS);
   const behindWelcome = useBehindWelcome();
 
@@ -231,13 +262,14 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     for (const [name, room] of Object.entries(roomForWindowButtons(capabilities.windowChrome))) document.documentElement.style.setProperty(name, room);
   }, [capabilities.windowChrome]);
 
-  const strips = <>
-    <ConfigFileStrip />
-    <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-  </>;
+  const locale = activeLocale();
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    menuButtonRef.current?.focus();
+  }, []);
   return (
     <div className="flex h-full flex-col">
-      <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>
+      <div data-notices-behind-welcome className="contents" {...behindWelcome}><Strips locale={locale} quiet={paletteOpen || drawerOpen} viewer={viewer} /></div>
       <div className="relative flex min-h-0 flex-1">
       <button
         type="button"
@@ -251,36 +283,26 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>
       <div data-app-behind-welcome className="contents" {...behindWelcome}>
-      <Sidebar
-        beside={minWidthBesideSidebar(sideOpen)}
-        open={drawerOpen}
-        onClose={() => {
-          setDrawerOpen(false);
-          menuButtonRef.current?.focus();
-        }}
-      />
+      <SidebarColumn locale={locale} beside={minWidthBesideSidebar(sideOpen)} open={drawerOpen} onClose={closeDrawer} />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
         <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px", "--divider-room": "6px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (
-          <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
+          <OpenChat locale={locale} bot={bot} />
         ) : (
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
         </div>
-        <SideColumn glidesWithin={chatId} open={sideOpen} width={side.draggedWidth} coversChat={sideCovers}>
-          <RightSide bot={bot} loading={loadingBot} chatId={chatId} />
+        <SideColumn glidesWithin={chatId} open={sideOpen} width={state.sideWidth} coversChat={sideCovers}>
+          <SideTabs locale={locale} bot={bot} loading={loadingBot} chatId={chatId} />
         </SideColumn>
       </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
       </div>
-      <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
-      <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
-      <FailedAnswerToast />
-      <ConnectAppsHost />
-      <PlaceSetupHost />
-      <ComputerLingerHost />
+      <AnimatePresence>{state.appSettingsOpen && <Settings key="settings" locale={locale} />}</AnimatePresence>
+      <BootCover busy={loading.busy && !bot && !noEngines && !(isPastWelcome && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
+      <Hosts locale={locale} />
       <AnimatePresence>
         {state.shortcutsOpen && (
           <KeyboardShortcutsModal
@@ -290,11 +312,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           />
         )}
       </AnimatePresence>
-      {/* After the modals: same z-50 tier, so DOM order keeps the palette on top. */}
-      <CreateBotDialog />
-      <NewDeviceThreadDialog />
-      <CommandPalette onOpenChange={setPaletteOpen} />
-      <TitleTooltips />
+      <DialogsAboveModals locale={locale} onPaletteOpen={setPaletteOpen} />
       {/* Blink resolves -webkit-app-region in DOM order, so this no-drag twin after the headers cuts the drawer button back out. */}
       <span
         aria-hidden
@@ -304,13 +322,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       />
       </div>
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
-      <WindowCaptionButtons />
+      <CaptionButtons locale={locale} />
     </div>
   );
 }
 
-/** `children` sit inside the store beside the shell: a verification page's own probes (scripts/testing). */
-function Application({ children }: { children?: ReactNode }) {
+function Application({ probes }: { probes?: ReactNode }) {
   const viewer = useWelcomeViewer();
   return (
     <DesktopCapabilitiesProvider>
@@ -324,14 +341,14 @@ function Application({ children }: { children?: ReactNode }) {
         <IslandIntroHost />
         <LiveCallHost />
         <AmbientPublisher />
-        {children}
+        {probes}
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );
 }
 
-export default function App({ children }: { children?: ReactNode } = {}) {
+export default function App({ children: probes }: { children?: ReactNode } = {}) {
   const ended = useSessionEnded();
   if (ended) return <PairPage initialCode={null} reason={SESSION_ENDED_REASON} />;
-  return <WorkspaceBackupRecovery><Application>{children}</Application></WorkspaceBackupRecovery>;
+  return <WorkspaceBackupRecovery><Application probes={probes} /></WorkspaceBackupRecovery>;
 }

@@ -28,13 +28,13 @@ function probe(options: ProbeOptions): void {
   const bench = {
     marks: {} as Record<string, number>, commits: 0, commitMs: 0, probeMs: 0, renderedTotal: 0, maxRendered: 0,
     renders: {} as Record<string, number>, selfMs: {} as Record<string, number>, mounts: {} as Record<string, number>,
-    why: {} as Record<string, Record<string, number>>,
+    why: {} as Record<string, Record<string, number>>, forNothing: {} as Record<string, number>,
     timerFires: {} as Record<string, number>, liveIntervals: new Map<number, string>(),
     sse: { frames: 0, bytes: 0, kinds: {} as Record<string, { n: number; bytes: number }> },
     longTasks: [] as Array<[number, number]>,
     reset() {
       bench.commits = 0; bench.commitMs = 0; bench.probeMs = 0; bench.renderedTotal = 0; bench.maxRendered = 0;
-      bench.renders = {}; bench.selfMs = {}; bench.mounts = {}; bench.why = {}; bench.timerFires = {}; bench.longTasks = [];
+      bench.renders = {}; bench.selfMs = {}; bench.mounts = {}; bench.why = {}; bench.forNothing = {}; bench.timerFires = {}; bench.longTasks = [];
       bench.sse = { frames: 0, bytes: 0, kinds: {} };
     },
   };
@@ -89,8 +89,15 @@ function probe(options: ProbeOptions): void {
     } as typeof EventSource;
   }
 
-  interface Fiber { tag: number; type: { displayName?: string; name?: string; render?: { displayName?: string; name?: string } } | null; alternate: Fiber | null; child: Fiber | null; sibling: Fiber | null; flags: number; actualDuration?: number; memoizedProps?: Record<string, unknown> | null }
-  const COMPOSITE = new Set([0, 1, 11, 15]);
+  interface Fiber { tag: number; type: { displayName?: string; name?: string; render?: { displayName?: string; name?: string } } | null; alternate: Fiber | null; child: Fiber | null; sibling: Fiber | null; flags: number; index: number; deletions: Fiber[] | null; actualDuration?: number; memoizedProps?: Record<string, unknown> | string | null }
+  const COMPOSITE = new Set([0, 1, 11, 15]), HOST = new Set([5, 6, 26, 27]);
+  const drawsAnew = (before: unknown, after: unknown, depth = 0): boolean => {
+    if (before === after || typeof before === "function" && typeof after === "function") return false;
+    if (depth > 1 || !before || !after || typeof before !== "object" || typeof after !== "object") return true;
+    const old = before as Record<string, unknown>, now = after as Record<string, unknown>;
+    return [...new Set([...Object.keys(old), ...Object.keys(now)])].some((key) =>
+      !(depth === 0 && key === "children" && typeof old[key] !== "string" && typeof now[key] !== "string") && drawsAnew(old[key], now[key], depth + 1));
+  };
   const nameOf = (fiber: Fiber) => {
     const type = fiber.type;
     if (!type) return "?";
@@ -106,35 +113,33 @@ function probe(options: ProbeOptions): void {
       bench.commits += 1;
       bench.commitMs += root.current.actualDuration ?? 0;
       let rendered = 0;
-      const stack: Fiber[] = [root.current];
-      while (stack.length) {
-        const fiber = stack.pop()!;
+      const visit = (fiber: Fiber): boolean => {
         const previous = fiber.alternate;
-        if (COMPOSITE.has(fiber.tag)) {
-          const name = nameOf(fiber);
-          const mounted = !previous;
-          if (mounted || fiber.flags & 1) {
-            const counts = mounted ? bench.mounts : bench.renders;
-            counts[name] = (counts[name] ?? 0) + 1;
-            if (previous) {
-              // Why a component rendered again: the props that changed, a parent's new props object with equal values,
-              // or the same props (its own state, a context or a store it reads).
-              const before = previous.memoizedProps ?? {}, after = fiber.memoizedProps ?? {};
-              const changed = before === after ? ["self"] : Object.keys(after).filter((key) => after[key] !== before[key]).map((key) => `prop:${key}`);
-              const reasons = bench.why[name] ?? (bench.why[name] = {});
-              for (const reason of changed.length ? changed : ["parent"]) reasons[reason] = (reasons[reason] ?? 0) + 1;
-            }
-            rendered += 1;
-            if (typeof fiber.actualDuration === "number") {
-              let self = fiber.actualDuration;
-              for (let child = fiber.child; child; child = child.sibling) self -= child.actualDuration ?? 0;
-              bench.selfMs[name] = (bench.selfMs[name] ?? 0) + Math.max(0, self);
-            }
-          }
+        let drew = !previous || Boolean(fiber.deletions) || HOST.has(fiber.tag) && drawsAnew(previous.memoizedProps, fiber.memoizedProps);
+        if (!previous || fiber.child !== previous.child) {
+          for (let child = fiber.child; child; child = child.sibling) if (visit(child) || child.alternate && child.index !== child.alternate.index) drew = true;
         }
-        if (previous && fiber.child === previous.child) continue;
-        for (let child = fiber.child; child; child = child.sibling) stack.push(child);
-      }
+        if (!COMPOSITE.has(fiber.tag)) return drew;
+        const name = nameOf(fiber);
+        if (previous && !(fiber.flags & 1)) return drew;
+        const counts = previous ? bench.renders : bench.mounts;
+        counts[name] = (counts[name] ?? 0) + 1;
+        if (previous) {
+          const before = previous.memoizedProps as Record<string, unknown>, after = fiber.memoizedProps as Record<string, unknown>;
+          const changed = before === after ? ["self"] : Object.keys(after).filter((key) => after[key] !== before[key]).map((key) => `prop:${key}`);
+          const reasons = bench.why[name] ?? (bench.why[name] = {});
+          for (const reason of changed.length ? changed : ["parent"]) reasons[reason] = (reasons[reason] ?? 0) + 1;
+          if (!drew) bench.forNothing[name] = (bench.forNothing[name] ?? 0) + 1;
+        }
+        rendered += 1;
+        if (typeof fiber.actualDuration === "number") {
+          let self = fiber.actualDuration;
+          for (let child = fiber.child; child; child = child.sibling) self -= child.actualDuration ?? 0;
+          bench.selfMs[name] = (bench.selfMs[name] ?? 0) + Math.max(0, self);
+        }
+        return drew;
+      };
+      visit(root.current);
       bench.renderedTotal += rendered;
       bench.maxRendered = Math.max(bench.maxRendered, rendered);
       bench.probeMs += performance.now() - started;

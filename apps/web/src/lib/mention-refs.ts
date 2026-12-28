@@ -1,6 +1,6 @@
-import { useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useReferenceFiles } from "@/state/server-data/reference-files";
-import { StoreContext, type Message } from "@/state/store";
+import { useOptionalStore, type Message } from "@/state/store";
 import type { ThreadRefCandidate } from "./thread-refs";
 import { refPicksFor } from "./mention-picks";
 import { fileRefLabel, messageRefKey, type MessageRef, type ReferenceFile } from "../../../../packages/shared/references";
@@ -106,7 +106,7 @@ export function enterTakesRow(choice: { ref?: RefChoice } | undefined, gate: Ent
 /** What this server reads with @: nothing when drawn outside any store; files only for its owner
  * or an admin. */
 export function useRefsOffered(): { refs: boolean; files: boolean } {
-  const references = useContext(StoreContext)?.state.config?.references;
+  const references = useOptionalStore()?.state.config?.references;
   return { refs: Boolean(references), files: references?.files === true };
 }
 
