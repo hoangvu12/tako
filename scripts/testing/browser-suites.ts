@@ -21,6 +21,7 @@ const SECONDS: Record<string, number> = {
   "scripts/testing/design-picks.e2e.test.ts": 52,
   "scripts/testing/designs-tab.e2e.test.ts": 89,
   "scripts/testing/open-twice.e2e.test.ts": 60,
+  "scripts/testing/renders.e2e.test.ts": 75,
   "scripts/testing/right-side.e2e.test.ts": 140,
   "scripts/testing/storage-ui.e2e.test.ts": 78,
   "scripts/testing/surface-gallery.e2e.test.ts": 257,
