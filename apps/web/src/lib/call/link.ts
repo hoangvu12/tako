@@ -117,7 +117,10 @@ export function setCurrentLink(link: CallLink | null): void {
   notify();
 }
 
-const client = (): LiveClient => (window.takoDesktop ? "desktop" : "web");
+const client = (): LiveClient => {
+  const phone = document.documentElement.dataset.mobileApp;
+  return window.takoDesktop ? "desktop" : phone === "ios" || phone === "android" ? phone : "web";
+};
 
 const NOT_READY = new Set([502, 503, 504]);
 

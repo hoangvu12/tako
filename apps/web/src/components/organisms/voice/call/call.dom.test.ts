@@ -456,6 +456,17 @@ describe("a running call", () => {
     expect(text()).toContain("Ada is on a live call from Studio PC");
   });
 
+  it.each(["android", "ios"] as const)("tells the server that a call from the phone app runs on that phone: %s", async (phone) => {
+    document.documentElement.dataset.mobileApp = phone;
+    try {
+      chat(ada);
+      press("Call Ada");
+      await vi.waitFor(() => expect(sent("/api/voice/call/start")).toEqual([{ botId: "ada", threadId: "thread-ada", client: phone }]));
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
+  });
+
   it("names the device another call runs on and hangs it up from here", () => {
     chat(ada, { liveCall: { ...CALL, client: "desktop" } });
     expect(text()).toContain("Ada is on a live call from another window");
