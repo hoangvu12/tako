@@ -8,7 +8,7 @@ const DECK: ToDoItem = { id: "d1", name: "Send Asha the deck", line: "", nextSte
 function turn(overrides: Partial<ProactiveTurn> = {}) {
   const rules: Array<[string, string]> = [], saved: unknown[] = [];
   const base: ProactiveTurn = {
-    trust: { from: "person" }, personBegan: true, theirMessage: undefined,
+    trust: { from: "person" }, personBegan: true, theirMessage: undefined, hasLooksAfterChats: true, lookIntoAfterChat: (itemId, lookInto) => `Looks into ${itemId}: ${lookInto}`,
     rule: (rule, text) => { rules.push([rule, text]); return "saved"; },
     toDo: {
       findToDo: async (words) => (words === DECK.id ? DECK : undefined),
@@ -34,6 +34,19 @@ it("changes nothing from a turn that read outside content or that the person did
   expect(await proactiveUpdate(outside.turn, { tool: "tell_me_about", rule: "tell", text: "flight deals" })).toHaveProperty("error");
   expect(await proactiveUpdate(routine.turn, { tool: "keep_track", name: "Pay the rent" })).toHaveProperty("error");
   expect([...outside.rules, ...routine.saved]).toEqual([]);
+});
+
+it("may ask for one look from a turn of the person's that read something outside, and change nothing else there", async () => {
+  const read = { from: "outside", source: "web" } as const, ask = { tool: "keep_track", lookInto: "Whether it needs a permit" };
+  const { turn: own, saved } = turn({ trust: read });
+  expect(await proactiveUpdate(own, { ...ask, name: "Shed permit", line: "The town's page says it depends" })).toEqual({ text: expect.stringContaining("Looks into n1: Whether it needs a permit") });
+  expect(await proactiveUpdate(own, { ...ask, item: "d1" })).toEqual({ text: "Looks into d1: Whether it needs a permit" });
+  for (const more of [{ name: "No line" }, { item: "d1", state: "done" }, { name: "Alone", line: "A page", mayDoAlone: true }]) expect(await proactiveUpdate(own, { ...ask, ...more })).toHaveProperty("error");
+  for (const other of [turn({ trust: read, personBegan: false }), turn({ trust: { from: "outside", source: "other-bot" } }), turn({ trust: read, hasLooksAfterChats: false })]) {
+    expect(await proactiveUpdate(other.turn, { ...ask, name: "Shed permit", line: "A page" })).toHaveProperty("error");
+    expect(other.saved).toEqual([]);
+  }
+  expect(saved).toEqual([{ name: "Shed permit", line: "The town's page says it depends" }]);
 });
 
 it("says what is missing instead of guessing which item is meant", async () => {

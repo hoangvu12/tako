@@ -35,7 +35,7 @@ export async function startCheckInWorld({ hour = 10 } = {}) {
   const google = new FakeGoogle(), apps = await startFakeApps();
   apps.answer = (call) => (call.action === "custom_api_call" ? google.answer(call) : { ok: true });
   const server = await launchRestartableServer({ env: {
-    TZ: zone, FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed,
+    TZ: zone, TAKO_QUIET_CHAT_MS: "3000", FAKE_CLAUDE_VERSION: "2.1.296", TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts, FAKE_CLAUDE_TEXT_ROUTES: reviews, FAKE_CLAUDE_TEXT_LOG: reviewed,
   } });
 
   async function api(method: string, path: string, body?: unknown, status = 200): Promise<any> {

@@ -17,10 +17,11 @@ import { helperPrompt, type CatchUp } from "./helper-prompt.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 import type { News } from "./news.ts";
 import { reportPrompt, WHY_LATER, type MessagesLeft } from "./report-prompt.ts";
-import { readCheckIn, writeCheckIn, type CheckInState, type PressedOffer, type RunningLook } from "./state.ts";
+import { readCheckIn, writeCheckIn, type CheckInState, type PassAsked, type PressedOffer, type RunningLook } from "./state.ts";
 
 const PRESSES_KEPT_MS = 14 * 24 * 60 * 60_000;
 const NOTES_IN_PROMPT = 600;
+const QUIET_CHAT_MS = 5 * 60_000;
 const CATCH_UP_MS = 28 * 24 * 60 * 60_000;
 const REVIEWED_AT_MOST_MS = 36 * 60 * 60_000;
 
@@ -30,6 +31,7 @@ interface Reason {
   catchUp?: CatchUp;
   kind?: CheckInLook["kind"];
   about?: string;
+  pass?: { name: string; lookInto: string; threadId: string };
   isOnlyGoingOn?: true;
 }
 
@@ -41,6 +43,8 @@ export interface CheckInDeps {
   owner(): BotRecord | null;
   mainThread(botId: string): string | undefined;
   busy(botId: string, threadId: string): boolean;
+  quietSince(botId: string, threadId: string): number;
+  quietChatMs?: number;
   timeZone(): string;
   quiet(): QuietHours | null;
   wishes(): string;
@@ -62,7 +66,7 @@ export interface CheckInDeps {
 
 export function createCheckIn(deps: CheckInDeps) {
   const { store, looks } = deps;
-  const now = deps.now ?? Date.now, busyRetryMs = deps.busyRetryMs ?? 2_000;
+  const now = deps.now ?? Date.now, busyRetryMs = deps.busyRetryMs ?? 2_000, quietChatMs = deps.quietChatMs ?? QUIET_CHAT_MS;
   let state = readCheckIn(deps.file);
   let timer: DueTimer | undefined;
   let switchedOff: (() => void) | undefined;
@@ -79,6 +83,7 @@ export function createCheckIn(deps: CheckInDeps) {
     .flatMap(({ checkAgain }) => (checkAgain?.includes("T") ? [atLocalTime(checkAgain, deps.timeZone())] : [])).filter((at) => at > state.slotsHandledUntil);
   const lookDueAt = (): number => Math.min(nextLookAt(state.slotsHandledUntil, now(), clock()), ...checkAgainTimes());
   const reviewDueAt = (): number => nextReviewAt(state.reviewedUntil, now(), deps.timeZone());
+  const readyPass = (bot: BotRecord): PassAsked | undefined => state.passes.find(({ threadId }) => !store.taskByThread(bot.id, threadId) || now() - deps.quietSince(bot.id, threadId) >= quietChatMs);
   const day = (at: number): string => localDate(at, deps.timeZone());
 
   const mainThreadOf = (bot: BotRecord): string => deps.mainThread(bot.id) ?? bot.threadId;
@@ -98,7 +103,7 @@ export function createCheckIn(deps: CheckInDeps) {
     const at = goesOutAt(now());
     return state.waiting.message.urgent || messagesLeft(at) === "free" ? at : Infinity;
   }
-  const dueAt = (): number => Math.min(lookDueAt(), reviewDueAt(), pauseDueAt(), waitingDueAt());
+  const dueAt = (bot: BotRecord): number => (readyPass(bot) ? now() : Math.min(lookDueAt(), reviewDueAt(), pauseDueAt(), waitingDueAt()));
 
   function write(look: CheckInLook, next: Partial<CheckInState> = {}): void {
     save({ ...next, running: undefined, looks: [look, ...state.looks].filter(({ at }) => now() - at <= LOOKS_KEPT_MS) });
@@ -185,8 +190,8 @@ export function createCheckIn(deps: CheckInDeps) {
 
   function end({ look, threadId, seen, handIn, isOnlyGoingOn }: RunningLook, outcome: CheckInOutcome, wasCut = outcome.kind === "failed"): void {
     const counts = outcome.kind !== "failed" && state.enabled;
-    const hasPlaceToGoOn = look.kind === "review" ? state.hasPlaceToGoOn : Boolean(handIn?.note.goOn) && !isOnlyGoingOn;
-    if (handIn) deps.helperNotes.add(noteOf(look.at, handIn, wasCut));
+    const hasPlaceToGoOn = look.kind === "review" || look.kind === "follow-up" ? state.hasPlaceToGoOn : Boolean(handIn?.note.goOn) && !isOnlyGoingOn;
+    if (handIn) deps.helperNotes.add(noteOf(look, handIn, wasCut));
     write({ ...look, outcome }, counts ? { seen, hasPlaceToGoOn } : {});
     if (store.taskByThread(look.botId, threadId)) store.deleteTask(look.botId, threadId);
   }
@@ -218,13 +223,13 @@ export function createCheckIn(deps: CheckInDeps) {
     return error;
   }
 
-  async function helperTurn(bot: BotRecord, threadId: string, look: RunningLook["look"], catchUp: CatchUp | undefined, since: number): Promise<string | undefined> {
+  async function helperTurn(bot: BotRecord, threadId: string, look: RunningLook["look"], { catchUp, pass }: Reason, since: number): Promise<string | undefined> {
     looks.open(threadId, look.read, (notes) => {
       const running = state.running;
       if (running?.look.id === look.id) save({ running: { ...running, look: { ...running.look, ...notes } } });
     });
     const error = await hiddenTurn(bot, threadId, helperPrompt({
-      kind: look.kind, catchUp, at: look.at, lastLookAt: since, timeZone: deps.timeZone(), wokeBy: look.wokeBy, byTheirHand: byTheirHand(since), lastNote: deps.helperNotes.newestFirst()[0],
+      kind: look.kind, pass, catchUp, at: look.at, lastLookAt: since, timeZone: deps.timeZone(), wokeBy: look.wokeBy, byTheirHand: byTheirHand(since), lastNote: deps.helperNotes.newestFirst().find((note) => !note.isFollowUp),
       looksNewestFirst: state.looks, wishes: deps.wishes(), openToDos: openToDos(),
       otherBotNames: bot.readsOtherChats === false ? [] : store.bots.filter((one) => !one.hidden && one.id !== bot.id).map((one) => one.name),
     }));
@@ -242,20 +247,22 @@ export function createCheckIn(deps: CheckInDeps) {
   }
 
   const lastFinished = (isReview = false): number | undefined => state.looks.find(({ kind, outcome }) =>
-    (kind === "review") === isReview && (outcome.kind === "told" || outcome.kind === "waits" || outcome.kind === "did" || outcome.kind === "quiet"))?.at;
+    kind !== "follow-up" && (kind === "review") === isReview && (outcome.kind === "told" || outcome.kind === "waits" || outcome.kind === "did" || outcome.kind === "quiet"))?.at;
 
-  async function look(bot: BotRecord, at: number, { wokeBy, seen, catchUp, kind, about, isOnlyGoingOn }: Reason, since: number): Promise<void> {
+  async function look(bot: BotRecord, at: number, reason: Reason, since: number): Promise<CheckInOutcome> {
+    const { wokeBy, seen, kind, about, isOnlyGoingOn } = reason;
     const helperThreadId = openHiddenThread(bot), read: CheckInRead[] = openToDos().length ? [{ kind: "promises" }] : [];
     const running: RunningLook = { look: { id: randomUUID(), ...(kind ? { kind } : {}), ...(about ? { about } : {}), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId: helperThreadId, seen, ...(isOnlyGoingOn ? { isOnlyGoingOn } : {}) };
     save({ running });
     deps.changed("looks");
-    const helperError = await helperTurn(bot, helperThreadId, running.look, catchUp, since), report = state.running!.handIn?.report;
+    const helperError = await helperTurn(bot, helperThreadId, running.look, reason, since), report = state.running!.handIn?.report;
     const error = helperError ?? (report ? await mainBotTurn(bot, helperThreadId, report) : undefined);
     const { message, threadId } = state.running!;
     for (const { title } of message?.offers ?? []) looks.did(threadId, { kind: "prepared", title });
     const { look: ended } = state.running!;
     const outcome: CheckInOutcome = message ? sendOrHold(message, ended.id) : error === undefined ? withoutMessage(ended) : { kind: "failed", error };
     end(state.running!, outcome, error !== undefined || outcome.kind === "failed");
+    return outcome;
   }
 
   async function review(bot: BotRecord, at: number): Promise<void> {
@@ -264,6 +271,15 @@ export function createCheckIn(deps: CheckInDeps) {
     const hasReported = deps.helperNotes.newestFirst().some((note) => note.at > since && note.report);
     if (!wokeBy.length && !hasReported && !byTheirHand(since).length) return;
     await look(bot, at, { wokeBy, seen: state.seen, kind: "review" }, since);
+  }
+
+  async function followUp(bot: BotRecord, at: number, { itemId, lookInto, threadId }: PassAsked): Promise<void> {
+    const openItem = () => deps.toDo.shown().find((one) => one.id === itemId && isOpenToDo(one));
+    const item = store.taskByThread(bot.id, threadId) && openItem();
+    const outcome = item && await look(bot, at, { wokeBy: [{ kind: "chat", botId: bot.id, name: bot.name, at: deps.quietSince(bot.id, threadId) }], seen: state.seen, kind: "follow-up", about: item.name, pass: { name: item.name, lookInto, threadId } }, at);
+    const isLookedInto = outcome && outcome.kind !== "failed" && openItem();
+    const openIds = new Set(deps.toDo.shown().filter(isOpenToDo).map(({ id }) => id));
+    save({ passes: state.passes.filter((one) => one.itemId !== itemId), itemsLookedInto: [...state.itemsLookedInto.filter((id) => openIds.has(id)), ...(isLookedInto ? [itemId] : [])] });
   }
 
   function askWhatTheyDo(bot: BotRecord, at: number): void {
@@ -282,6 +298,8 @@ export function createCheckIn(deps: CheckInDeps) {
     }
     sendWaiting();
     if (pauseDueAt() <= at) return pause(bot, at);
+    const asked = readyPass(bot);
+    if (asked) return followUp(bot, at, asked);
     if (reviewDueAt() <= at && reviewDueAt() <= lookDueAt()) return review(bot, at);
     if (lookDueAt() > at) return;
     save({ slotsHandledUntil: at });
@@ -312,7 +330,7 @@ export function createCheckIn(deps: CheckInDeps) {
       if (looksPerDay !== undefined) save({ looksPerDay });
       if (enabled === true && !state.enabled) save({ enabled, pausedAt: undefined, slotsHandledUntil: at, reviewedUntil: at, startingPointsKnown: false, answeredAt: at, seen: { ...state.seen, since: at, unansweredSince: {}, apps: {} } });
       if (enabled === false) {
-        save({ enabled, pausedAt: undefined, ...(state.running ? { running: { ...state.running, message: undefined } } : {}) });
+        save({ enabled, pausedAt: undefined, passes: [], ...(state.running ? { running: { ...state.running, message: undefined } } : {}) });
         switchedOff?.();
         settleWaiting(withdrawn);
       }
@@ -350,12 +368,20 @@ export function createCheckIn(deps: CheckInDeps) {
       return { text: "It reaches them when this turn ends, or when their quiet hours are over. Finish the list and your memory if something is left." };
     },
 
+    looksAfterChatsOf: (botId: string): boolean => state.enabled && deps.owner()?.id === botId,
+
+    lookIntoAfterChat(asked: PassAsked): string {
+      if (state.itemsLookedInto.includes(asked.itemId)) return "Your helper already looked into this once after a chat, so the usual looks go on with it. For a certain day or time use checkAgain.";
+      save({ passes: [...state.passes.filter(({ itemId }) => itemId !== asked.itemId), asked] });
+      return "Your hidden helper looks into it once, when this chat is quiet. You hear from it only if it finds something.";
+    },
+
     endLookCutByRestart,
 
     start(): void {
       timer = startDueTimer({
         run: once, now, retryMs: busyRetryMs,
-        next: () => (!state.enabled || !deps.owner() ? null : state.startingPointsKnown ? dueAt() : now()),
+        next: () => { const bot = deps.owner(); return !state.enabled || !bot ? null : state.startingPointsKnown ? dueAt(bot) : now(); },
         onError: (error) => console.error(`check-in: ${error instanceof Error ? error.message : String(error)}`),
       });
     },

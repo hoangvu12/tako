@@ -12,7 +12,7 @@ afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
 it("keeps the notes of the last 14 days, newest first, each with its report or why it stayed quiet", () => {
   const notes = createHelperNotes(join(folder, "notes.json"));
-  const looked = (at: number, end: { report: string } | { quietBecause: string }) => notes.add(noteOf(at, { asked: ["What changed?"], found: [], note: { found: "f", checked: "c", goOn: "" }, ...end }, false));
+  const looked = (at: number, end: { report: string } | { quietBecause: string }) => notes.add(noteOf({ at }, { asked: ["What changed?"], found: [], note: { found: "f", checked: "c", goOn: "" }, ...end }, false));
   looked(NOW - 15 * DAY, { report: "Too old" });
   looked(NOW - 14 * DAY, { report: "Just in time" });
   looked(NOW, { quietBecause: "Nothing new" });

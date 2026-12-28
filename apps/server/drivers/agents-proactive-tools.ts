@@ -37,6 +37,7 @@ export const PROACTIVE_TOOL_DEFINITIONS = [
         state: { type: "string", enum: [...TO_DO_STATES] },
         due: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
         mayDoAlone: { type: "boolean", description: "Only if their message now allows it unasked; false undoes it." },
+        lookInto: { type: "string", minLength: 1, maxLength: TO_DO_CHARS.lookInto, description: "What your check-in should find out once this chat is over. For a set time use checkAgain." },
         checkAgain: { type: "string", description: "Look again then, local: 2027-01-05 or 2027-01-05T10:00." },
       },
     },

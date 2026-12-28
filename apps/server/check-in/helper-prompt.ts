@@ -6,6 +6,7 @@ export type CatchUp = { kind: "everything"; since: number } | { kind: "apps"; na
 
 export interface HelperPrompt {
   kind: CheckInLook["kind"];
+  pass: { name: string; lookInto: string; threadId: string } | undefined;
   catchUp: CatchUp | undefined;
   at: number;
   lastLookAt: number;
@@ -30,13 +31,16 @@ const REVIEW = `This time you don't look for news. You look back at the day, so 
 
 One skipped job or one short answer is a weak sign. Say how many signs there are and what they suggest. Only what they said themselves, or did again and again, is settled. Open an app only when one of these questions needs it.`;
 
+const passText = ({ name, lookInto, threadId }: { name: string; lookInto: string; threadId: string }): string =>
+  `This time there is one matter only, left open in the chat the main bot just had with them: ${name}. Look into this: ${lookInto}\n\nRead that chat first (session_search with thread_id ${threadId}), then your notes and the list. Look once, and no wider than this matter: no round through the apps and no other news. Report what is new and helps with it. When nothing does, say why and stay quiet.`;
+
 function catchUpText(catchUp: CatchUp, timeZone: string): string {
   const since = localTime(catchUp.since, timeZone);
   if (catchUp.kind === "apps") return `Connected since your last look: ${catchUp.names.join(", ")}. Besides the rest, go through what matters there since ${since}, this once.`;
   return `This is your first look at this person, so get the broad picture first: who they are, what they work on, which people and projects count for them, what is open. Go through their chats and every connected app since ${since}, take samples of what is older where it explains something, and read what the memory holds. A long list of small things helps less than the few that matter.`;
 }
 
-export function helperPrompt({ kind, catchUp, at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
+export function helperPrompt({ kind, pass, catchUp, at, lastLookAt, timeZone, wokeBy, byTheirHand, lastNote, looksNewestFirst, otherBotNames, wishes, openToDos }: HelperPrompt): string {
   const isReview = kind === "review";
   return [
     `[Tako app: ${isReview ? "the check-in's review at night" : "a check-in"}, the helper's part. Nobody wrote to you. It is ${localTime(at, timeZone)}, ${timeZone}.]`,
@@ -48,8 +52,8 @@ export function helperPrompt({ kind, catchUp, at, lastLookAt, timeZone, wokeBy, 
     ...block("Already told them:", toldLines(looksNewestFirst, timeZone)),
     openToDos.length ? `The to-do list the main bot keeps for them, open items:\n${openToDos.join("\n")}` : "The to-do list the main bot keeps for them has nothing open.",
     ...(wishes ? [wishes] : []),
-    ...(isReview ? [REVIEW] : []),
-    `${isReview ? "How a look by day works, for whatever you still have to look up:" : "How to look:"}
+    ...(isReview ? [REVIEW] : pass ? [passText(pass)] : []),
+    `${kind ? "How a look by day works, for whatever you still have to look up:" : "How to look:"}
 
 1. Read what was said in their chats since the last look: yours with them${otherBotNames.length ? ` and theirs with ${otherBotNames.join(", ")} (add bot)` : ""}. session_search shows only the newest hits, cut short, so list the chats first (scope chats, since) and read each one on from there (thread_id with after). Go to older chats where they fill a gap. See what they asked, corrected, agreed to and turned down. recall_memory tells what is known about the people and plans you meet; ${CHECK_IN_READ_TOOL} opens your older notes and what left the list.
 2. Write yourself a few questions this look has to answer. They depend on the person. To give an idea, not a limit:

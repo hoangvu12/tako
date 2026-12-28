@@ -1511,7 +1511,7 @@
   "checkIn.changeFailed": "Couldn't change the check-in",
   "checkIn.noMainBot": "There is no main bot to do the check-in.",
   "checkIn.looks": "Looks",
-  "checkIn.looks.around": "Around {times}",
+  "checkIn.looks.around": "Around {times}, and a review at night",
   "checkIn.looks.12": "Every 2 hours",
   "checkIn.looks.dayAndNight": "Day and night, and a review at night",
   "checkIn.looks.3": "3 times a day",

@@ -36,6 +36,12 @@ export interface PressedOffer {
   press: "start" | "skip";
 }
 
+export interface PassAsked {
+  itemId: string;
+  lookInto: string;
+  threadId: string;
+}
+
 export interface CheckInState {
   enabled: boolean;
   looksPerDay: LooksPerDay;
@@ -49,6 +55,8 @@ export interface CheckInState {
   sent: Array<{ at: number; threadId: string }>;
   answeredAt: number;
   pressed: PressedOffer[];
+  passes: PassAsked[];
+  itemsLookedInto: string[];
   running?: RunningLook;
   waiting?: WaitingMessage;
   looks: CheckInLook[];
@@ -69,6 +77,8 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
   sent: z.array(z.object({ at, threadId: z.string() })),
   answeredAt: at,
   pressed: z.array(z.object({ at, title: z.string(), press: z.enum(["start", "skip"]) })).default([]),
+  passes: z.array(z.object({ itemId: z.string(), lookInto: z.string(), threadId: z.string() })).default([]),
+  itemsLookedInto: z.array(z.string()).default([]),
   running: z.object({
     look: z.custom<RunningLook["look"]>((value) => Boolean(value)),
     threadId: z.string(),
@@ -81,7 +91,7 @@ const schema: z.ZodType<CheckInState, unknown> = z.object({
   looks: z.array(z.custom<CheckInLook>((value) => Boolean(value))),
 });
 
-const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, reviewedUntil: 0, hasPlaceToGoOn: false, hasAskedWhatTheyDo: false, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], looks: [] };
+const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, reviewedUntil: 0, hasPlaceToGoOn: false, hasAskedWhatTheyDo: false, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, pressed: [], passes: [], itemsLookedInto: [], looks: [] };
 
 export const readCheckIn = (file: string): CheckInState => readSavedStateOrEmpty(file, schema, EMPTY);
 export const writeCheckIn = (file: string, state: CheckInState): void => writeFileAtomic(file, JSON.stringify(state), { mode: 0o600 });

@@ -2039,6 +2039,10 @@
             "type": "boolean",
             "description": "Only if their message now allows it unasked; false undoes it."
           },
+          "lookInto": {
+            "type": "string",
+            "description": "What your check-in should find out once this chat is over. For a set time use checkAgain."
+          },
           "checkAgain": {
             "type": "string",
             "description": "Look again then, local: 2027-01-05 or 2027-01-05T10:00."

@@ -70,9 +70,9 @@ export type CheckInOutcome =
 /** One line under Recent looks, written when the look ends. */
 export interface CheckInLook {
   id: string;
-  /** The first look (four weeks back), the catch-up on newly connected apps (`about` names them), or the review
-   * at night. Missing on a usual look. */
-  kind?: "first" | "new-app" | "review";
+  /** The first look (four weeks back), the catch-up on newly connected apps (`about` names them), the one look into
+   * something a chat left open (`about` names the matter), or the review at night. Missing on a usual look. */
+  kind?: "first" | "new-app" | "follow-up" | "review";
   about?: string;
   at: number;
   /** The main bot at that time. */

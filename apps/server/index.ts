@@ -3267,7 +3267,7 @@ function messageBehind(turn: InternalCapability): { threadId: string; messageId:
 
 function proactiveCall(turn: InternalCapability, bot: BotRecord, body: Record<string, unknown>): ReturnType<typeof proactiveUpdate> {
   return proactiveUpdate({ trust: memoryWriteTrust(bot.id, turn.threadId), personBegan: turnOrigin(turn).kind === "user",
-    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo, theirMessage: messageBehind(turn) }, body);
+    rule: (rule, text) => proactive.prefs.rule(rule, text), toDo: personsToDo, theirMessage: messageBehind(turn), hasLooksAfterChats: checkIn.looksAfterChatsOf(bot.id), lookIntoAfterChat: (itemId, lookInto) => checkIn.lookIntoAfterChat({ itemId, lookInto, threadId: turn.threadId }) }, body);
 }
 
 function contactCall(bot: BotRecord, threadId: string, body: Record<string, unknown>): { text: string } | { error: string } {
@@ -3644,7 +3644,8 @@ const personsToDo = toDoOnHome(proactive.toDo, homeVaults.runOnHome);
 const helperNotes = createHelperNotes(join(DATA_DIR, "check-in-notes.json"));
 const checkIn = createCheckIn({
   file: join(DATA_DIR, "check-in.json"), store, looks: proactive.looks, owner: () => (homeElsewhere(home?.home() ?? null, deviceLink.id) ? null : proactiveOwner(store)), mainThread: botMainThread,
-  busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId),
+  busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId), quietChatMs: Number(process.env.TAKO_QUIET_CHAT_MS) || undefined,
+  quietSince: (botId, threadId) => (threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId) ? Infinity : store.messagesFor(threadId).at(-1)?.at ?? 0),
   timeZone: personZone.zone, quiet: () => proactive.prefs.get().quiet, language: threadLanguage,
   wishes: proactive.prefs.block, toDo: proactive.toDo, helperNotes,
   news: createNews({

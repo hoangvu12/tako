@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ProactiveRule } from "../../../packages/shared/check-in.ts";
+import { TO_DO_CHARS } from "../../../packages/shared/to-do.ts";
 import { HomeOffline } from "../home/vault.ts";
 import type { WriteTrust } from "../memory-trust.ts";
 import { TO_DO_CHANGE } from "../to-do/to-do-fields.ts";
@@ -14,6 +15,8 @@ export interface ProactiveTurn {
   personBegan: boolean;
   rule: (rule: ProactiveRule, text: string) => "saved" | "known" | null;
   toDo: ListForBot & Pick<ToDoOnHome, "allowToDo">;
+  hasLooksAfterChats: boolean;
+  lookIntoAfterChat(itemId: string, lookInto: string): string;
   theirMessage: { threadId: string; messageId: string; text: string } | undefined;
 }
 
@@ -26,25 +29,40 @@ export function changeRefusal(trust: WriteTrust, personBegan: boolean): string |
 }
 
 const WISH_CHARS = 600;
-const keepTrackSchema = z.strictObject({ tool: z.literal("keep_track"), item: z.string().optional(), mayDoAlone: z.boolean().optional(), ...TO_DO_CHANGE });
+const NO_LOOKS = "Nobody looks into it by themselves now: only the main bot has a check-in, and only while it is on.";
+const lookIntoText = z.string().trim().min(1).max(TO_DO_CHARS.lookInto);
+const keepTrackSchema = z.strictObject({ tool: z.literal("keep_track"), item: z.string().optional(), mayDoAlone: z.boolean().optional(), lookInto: lookIntoText.optional(), ...TO_DO_CHANGE });
+const onlyALookSchema = z.strictObject({ tool: z.literal("keep_track"), lookInto: lookIntoText, item: z.string().optional(), name: TO_DO_CHANGE.name, line: TO_DO_CHANGE.line });
 
-async function keepTrack({ toDo: list, theirMessage }: ProactiveTurn, body: Record<string, unknown>): Promise<{ text: string } | { error: string }> {
+async function askForALook({ toDo: list, hasLooksAfterChats, lookIntoAfterChat }: ProactiveTurn, body: Record<string, unknown>): Promise<{ text: string } | { error: string }> {
+  const asked = onlyALookSchema.safeParse(body);
+  if (!asked.success) return { error: `${OUTSIDE} It can only ask your check-in for a look: lookInto with item, or with name and a line that says where you found it.` };
+  if (!hasLooksAfterChats) return { error: NO_LOOKS };
+  const { item, name, line, lookInto } = asked.data, words = item ?? name, found = words ? await list.findToDo(words) : undefined;
+  if (found && (item || found.name === name)) return { text: lookIntoAfterChat(found.id, lookInto) };
+  if (!item && !line) return { error: "Say in line where you found it." };
+  const tracked = await trackByBot(list, { item, name, line }, "bot");
+  return "error" in tracked ? tracked : { text: `${tracked.text} ${lookIntoAfterChat(tracked.answer.item.id, lookInto)}` };
+}
+
+async function keepTrack({ toDo: list, theirMessage, hasLooksAfterChats, lookIntoAfterChat }: ProactiveTurn, body: Record<string, unknown>): Promise<{ text: string } | { error: string }> {
   const asked = keepTrackSchema.safeParse(body);
   if (!asked.success) return { error: z.prettifyError(asked.error) };
-  const { tool: _tool, mayDoAlone, ...change } = asked.data;
+  const { tool: _tool, mayDoAlone, lookInto, ...change } = asked.data;
   if (mayDoAlone && theirMessage && theirMessage.text.length > WISH_CHARS) return { error: "Their message is too long to keep whole, and a limit in it could get lost. Ask them to say in a line or two what you may do by yourself." };
   if (mayDoAlone && !theirMessage) return { error: "mayDoAlone needs the person's own message in this chat." };
   const tracked = await trackByBot(list, change, "bot-they-asked");
   if ("error" in tracked) return tracked;
   if (mayDoAlone !== undefined) await list.allowToDo(tracked.answer.item.id, mayDoAlone && theirMessage ? theirMessage : null);
-  return { text: `${tracked.text}${mayDoAlone ? " Their words are kept with it, so a check-in may do exactly this without asking." : ""}` };
+  return { text: `${tracked.text}${mayDoAlone ? " Their words are kept with it, so a check-in may do exactly this without asking." : ""}${lookInto ? ` ${hasLooksAfterChats ? lookIntoAfterChat(tracked.answer.item.id, lookInto) : NO_LOOKS}` : ""}` };
 }
 
 export async function proactiveUpdate(turn: ProactiveTurn, body: Record<string, unknown>): Promise<{ text: string } | { error: string }> {
   const refused = changeRefusal(turn.trust, turn.personBegan);
-  if (refused) return { error: refused };
+  const mayOnlyAskForALook = turn.trust.from === "outside" && turn.trust.source !== "other-bot" && turn.personBegan && body.tool === "keep_track" && body.lookInto !== undefined;
+  if (refused && !mayOnlyAskForALook) return { error: refused };
   if (body.tool === "keep_track") {
-    return keepTrack(turn, body).catch((error: unknown) => {
+    return (mayOnlyAskForALook ? askForALook : keepTrack)(turn, body).catch((error: unknown) => {
       if (error instanceof HomeOffline) return { error: "Their home device is offline, and the list is kept there. Try again later." };
       throw error;
     });

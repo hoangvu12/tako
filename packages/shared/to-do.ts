@@ -5,7 +5,7 @@ export type ToDoState = (typeof TO_DO_STATES)[number];
 export const TO_DO_WAITS_FOR = ["person", "bot", "other"] as const;
 export type ToDoWaitsFor = (typeof TO_DO_WAITS_FOR)[number];
 
-export const TO_DO_CHARS = { name: 120, line: 240, nextStep: 240, notes: 8_000, source: 200 } as const;
+export const TO_DO_CHARS = { name: 120, line: 240, nextStep: 240, notes: 8_000, source: 200, lookInto: 300 } as const;
 /** A done or dropped item leaves the list this long after its last change. */
 export const TO_DO_CLOSED_SHOWN_MS = 7 * 24 * 60 * 60_000;
 
