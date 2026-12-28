@@ -106,18 +106,37 @@ it("keeps a bot deleted when an answer from before the deletion arrives after it
   expect(store.state.bots.map((bot) => bot.id)).toEqual(["front", "bo"]);
 });
 
-it("shows a finished thread as finished after a pull to refresh that was answered from before its end", async () => {
-  let answerRefresh!: () => void;
+function pullToRefresh(): () => Promise<void> {
+  let answer!: () => void;
   const older = JSON.stringify({ bots });
   const usual = fetch;
-  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { answerRefresh = () => resolve(new Response(older)); }));
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { answer = () => resolve(new Response(older)); }));
   const refreshed = refreshSnapshot(store.state, store.dispatch);
   vi.stubGlobal("fetch", usual);
+  return async () => {
+    answer();
+    await act(async () => refreshed);
+    await settle();
+  };
+}
+
+it("shows a finished thread as finished after a pull to refresh that was answered from before its end", async () => {
+  const answerRefresh = pullToRefresh();
   await patch("ada", "report", { busy: false });
-  answerRefresh();
-  await act(async () => refreshed);
-  await settle();
+  await answerRefresh();
   expect(held("ada", "report")).toMatchObject({ busy: false });
+});
+
+it("stays in the thread started while a pull to refresh from before it was waiting for its answer", async () => {
+  const answerRefresh = pullToRefresh();
+  bots = bots.map((bot) => (bot.id === "ada" ? { ...bot, threadId: "fresh", tasks: [thread("fresh"), ...bot.tasks] } : bot));
+  const usual = fetch;
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => path === "/api/bots/ada/tasks" ? Promise.resolve(new Response(JSON.stringify({ bot: { ...ada(), messages: [] } }))) : usual(path, init));
+  await act(async () => store.dispatch({ type: "newTask", botId: "ada" }));
+  await settle();
+  await answerRefresh();
+  expect(store.state.bots.find((bot) => bot.id === "ada")!.threadId).toBe("fresh");
+  expect(held("ada", "fresh")).toBeDefined();
 });
 
 it("does not read the chats again for an answer no frame overtook, or one that changes nothing", async () => {
