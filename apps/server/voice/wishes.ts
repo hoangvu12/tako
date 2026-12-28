@@ -7,14 +7,14 @@ export interface Wishes {
 
 export const KEEP_WISHES = {
   name: "keep_wishes",
-  description: "Keep what the user wishes for the call itself, such as less talk, shorter answers or another language. It holds until the call ends or the user takes it back. Call it as soon as they say it, and again when it changes. Not for work.",
+  description: "Keep what the user wishes for the call itself, such as less talk, shorter answers or another language, and whether you may talk while you work. It holds until the call ends or the user takes it back. Call it as soon as they say it, and again when it changes. Not for work.",
   parameters: {
     type: "object",
     properties: {
       wishes: { type: "string", description: "Every wish that holds from now on, the earlier ones too, in a few words each. Empty when the user took them all back." },
-      while_working: { type: "string", enum: ["talk", "quiet"], description: "quiet: the user wants no talk while you work. Left out: talk." },
+      while_working: { type: "string", enum: ["talk", "quiet"], description: "quiet when the user wants no talk while you work, else talk." },
     },
-    required: ["wishes"],
+    required: ["wishes", "while_working"],
   },
 } as const;
 
