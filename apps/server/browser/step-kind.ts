@@ -7,7 +7,7 @@ import { stepAction } from "./agent-browser-batch.ts";
 import type { BatchStepOf } from "./batch.ts";
 import { asToolResult } from "../browser-runtime-results.ts";
 import { BROWSER_CONTROL_TOOL, controlAnswer, type ControlStep } from "./control-step.ts";
-import { controlIn, controlScript, controlsIn, targetOf, type Control, type ControlPlace } from "./page-control.ts";
+import { controlIn, controlScript, controlsIn, targetOf, UNREAD, type Control, type ControlPlace } from "./page-control.ts";
 import { onlyReads } from "./reading-script.ts";
 import { isEnter, isOneCharacter, keyCommits } from "../permissions/keys.ts";
 import { withoutTypedSecrets } from "../permissions/typed-passwords.ts";
@@ -26,7 +26,6 @@ export type CallBrowserTool = (tool: string, args: Args) => Promise<unknown>;
 const PAGE_LINE = /\b(?:https?:\/\/[^\s"'<>]+)/u;
 const TITLE_LINE = /^Page t\d+: "((?:[^"\\]|\\.)*)"/mu;
 const UNREAD_CHECKOUT = "/checkout";
-const UNREAD: Control = { use: "presses", name: "" };
 const WEB_ADDRESS = /^\s*(?:https?:\/\/|about:blank\s*$|(?:localhost|\[[\da-f:]+\]|[^\s:/?#]+\.[^\s:/?#]+)(?::\d+)?(?:[/?#]|\s*$))/iu;
 const PRESSES_IN_A_SCRIPT = /click|submit|dispatchEvent/iu;
 const GOES_TO_ANOTHER_PAGE: ReadonlySet<string> = new Set(["open", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close"].map((name) => `agent_browser_${name}`));
@@ -35,10 +34,11 @@ const mayChangeThePage = ({ name }: Call) => GOES_TO_ANOTHER_PAGE.has(name) || n
 
 const record = (value: unknown): Args => (value && typeof value === "object" && !Array.isArray(value) ? value as Args : {});
 
-function resultText(result: unknown): string {
+function resultTexts(result: unknown): string[] {
   const content = record(result).content;
-  return Array.isArray(content) ? content.map((part) => String(record(part).text ?? "")).join("\n") : "";
+  return Array.isArray(content) ? content.map((part) => String(record(part).text ?? "")) : [];
 }
+const resultText = (result: unknown) => resultTexts(result).join("\n");
 
 const pageAfter = (seen: string, address: string | undefined, title = "") => !address || seen.startsWith(`${address} `) && !title ? seen : `${address} ${title}`;
 
@@ -146,7 +146,7 @@ export class BrowserPages {
   observe(session: string, result: unknown): void {
     const text = resultText(result);
     const page = this.#page(session);
-    const controls = controlsIn(text);
+    const controls = new Map(resultTexts(result).flatMap((part) => [...controlsIn(part)]));
     this.#pages.set(session, {
       address: pageAfter(page.address, PAGE_LINE.exec(text)?.[0], TITLE_LINE.exec(text)?.[1]),
       controls: text.includes(NEW_CONTROLS) ? new Map([...page.controls, ...controls]) : controls.size ? controls : page.controls,

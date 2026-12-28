@@ -6,6 +6,7 @@ type Args = Record<string, unknown>;
 
 export type ControlUse = "types" | "ticks" | "opens" | "presses";
 export interface Control { use: ControlUse; name: string; pageLanguage?: string }
+export const UNREAD: Control = { use: "presses", name: "" };
 export type ControlPlace = { x: number; y: number } | { selector: string } | { find: string } | { focused: true };
 
 const TYPES: ReadonlySet<string> = new Set(["textbox", "searchbox", "combobox", "spinbutton", "slider", "textfield", "textarea", "text", "searchfield"]);
@@ -17,7 +18,13 @@ const USES = [["types", TYPES], ["ticks", TICKS], ["opens", OPENS]] as const;
 export const useOfRole = (role: string): ControlUse => USES.find(([, roles]) => roles.has(role.toLowerCase()))?.[0] ?? "presses";
 
 export function controlsIn(snapshot: string): Map<string, Control> {
-  return new Map(snapshotLines(snapshot).flatMap(({ role, name, ref }) => ref ? [[ref, { use: useOfRole(role), name: readableName(name) }] as const] : []));
+  const controls = new Map<string, Control>();
+  for (const { role, name, ref } of snapshotLines(snapshot)) {
+    if (!ref) continue;
+    const control = { use: useOfRole(role), name: readableName(name) }, same = controls.get(ref);
+    controls.set(ref, same && (same.use !== control.use || same.name !== control.name) ? UNREAD : control);
+  }
+  return controls;
 }
 
 const IN_PAGE = String.raw`((place) => {
