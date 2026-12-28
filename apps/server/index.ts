@@ -1224,10 +1224,8 @@ const connectionUpdateText = (labels: readonly string[]): string =>
 
 function resumableCards(threadId: string, since: number) { return cardsWaitedOn(store, threadId, since); }
 
-function turnRows(node: HandoffView): Message[] {
-  const since = node.startedAt ?? node.createdAt;
-  return store.activePath(node.threadId).filter((message) => message.at >= since);
-}
+const rowsSince = (threadId: string, since: number): Message[] => store.activePath(threadId).filter((message) => message.at >= since);
+const turnRows = (node: HandoffView): Message[] => rowsSince(node.threadId, node.startedAt ?? node.createdAt);
 
 const parkedNodesToReconcile = new Set<string>();
 
@@ -7097,6 +7095,7 @@ const runHealth = startRunHealth({ dataDir: DATA_DIR, turns: () => liveTurnByThr
   interruptGoal: interruptRoutineGoal,
   onRunChanged: (run) => { trail("routine.run", { routine: run.routineId, run: run.id, bot: run.botId, thread: run.threadId, status: run.status, trigger: run.triggerSource }); if (!routineHost.limitSkipped(run.id)) syncRoutineRunToSource(run); routineGuard.changed(run); },
   onRunCut: (run) => coordinator.cancelDirect(run.threadId!, ROUTINE_RESTARTED),
+  workDoneByCutTurn: (threadId, startedAt) => { const rows = rowsSince(threadId, startedAt); return { outward: outwardActions(rows), progress: cutTurnProgress(rows) }; },
   onRunFailed: (run, alert) => {
     routineGuard.failed(run); if (routineHost.limitSkipped(run.id)) { routines?.markSeen(run.id); routines?.adopt(({ routines: all }) => all.filter((one) => one.id === run.routineId)); return; }
     const bot = store.bot(run.botId);

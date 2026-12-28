@@ -567,6 +567,26 @@ describe("a run that Tako's shutdown cuts off", () => {
     expect(h.started[1]!.prompt).toContain(retryNote("restarted"));
     expect(h.runs()).toHaveLength(1);
   });
+
+  it("does not run again once it had sent something", async () => {
+    const h = harness({ workDoneByCutTurn: () => ({ outward: ["git push"], progress: ["Bash (git push): done"] }) });
+    const run = await h.start(h.routine().id);
+    h.manager.close();
+    h.restart();
+    expect(h.run(run.id)).toMatchObject({ status: "failed", failedFor: "restarted", error: expect.stringContaining("git push") });
+    expect(h.failed).toHaveLength(1);
+    await h.advance(16 * SECOND);
+    expect(h.started).toHaveLength(1);
+  });
+
+  it("goes on knowing the steps it had done", async () => {
+    const h = harness({ workDoneByCutTurn: () => ({ outward: [], progress: ["Read (notes.md): done"] }) });
+    await h.start(h.routine().id);
+    h.manager.close();
+    h.restart();
+    await h.advance(16 * SECOND);
+    expect(h.started[1]!.prompt).toContain("already done this: 1. Read (notes.md): done");
+  });
 });
 
 describe("weekRuns", () => {

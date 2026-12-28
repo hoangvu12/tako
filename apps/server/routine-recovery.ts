@@ -5,6 +5,7 @@ import { engineFailureKind, limitResetFromWords } from "./drivers/engine-errors.
 import { classifyError } from "./drivers/retry.ts";
 import { isRateLimitFailure, RATE_LIMIT_FIRST_WAIT_MS, rateLimitWait } from "./rate-limit-wait.ts";
 import type { RoutineRun } from "./routines.ts";
+import { cutTurnNote } from "./runtime/tree.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 import { classifyContinuable } from "./turn-continuation.ts";
 
@@ -149,7 +150,8 @@ export function silentEnd(run: Pick<RoutineRun, "target" | "output" | "retried">
   return worked || run.retried !== undefined ? "quiet" : "again";
 }
 
-export function retryNote(cause: RoutineRetryCause): string {
+export function retryNote(cause: RoutineRetryCause, progress: readonly string[] = []): string {
+  if (progress.length) return `[Tako app: ${cutTurnNote(progress)}]`;
   return `[Tako app: this run's first start ${FIRST_START[cause]} before it finished. If it already did part of the work, ` +
     "check what it did (files, messages sent, anything started) so nothing is done twice; then finish the routine.]";
 }

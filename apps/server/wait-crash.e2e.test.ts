@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -62,6 +62,47 @@ it.skipIf(process.platform === "win32").each([
     expect((await chat()).filter(({ wait }) => wait)).toHaveLength(1);
     expect((await chat()).find(({ card }) => card?.waitRequest).card.waitRequest.settled).toBe("fired");
     expect((await api("GET", "waits")).waits).toEqual([]);
+  } finally {
+    await server.close();
+    await removeTempDir(folder);
+  }
+}, 180_000);
+
+it("a follow-up cut off half-way goes on once, told what it had already done, and one that already sent something does not run again", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-wait-cut-"));
+  const server = await launchRestartableServer({ scripted: true });
+  const api = async (method: string, path: string, body?: unknown): Promise<any> => {
+    const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const answer = await response.json();
+    expect(response.ok, `${method} ${path}: ${JSON.stringify(answer)}`).toBe(true);
+    return answer;
+  };
+  const at = (name: string) => join(folder, name);
+  const look = { tool: "list_bots", arguments: {} };
+  const send = { tool: "send_report", internal: "/api/internal/tool-output", arguments: { text: "The report." } };
+  try {
+    const { bot: looker } = await api("POST", "bots", { name: "Dotterel" });
+    const { bot: sender } = await api("POST", "bots", { name: "Knot" });
+    const script = (name: string, step: unknown) => ({ script: [
+      { key: "wait", match: ["Tell me when"], steps: [{ tool: "wait_until", arguments: { label: "the report", kind: "file_exists", path: at("report.txt"), follow_up: FOLLOW_UP } }], reply: "Done." },
+      { key: "again", match: [FOLLOW_UP, "Tako restarted"], steps: [], reply: "Went on." },
+      { key: "first", match: [FOLLOW_UP], streamTools: true, steps: [step], readyFile: at(`${name}-ready`), gateFile: at("never"), reply: "Never said." },
+    ] });
+    writeFileSync(server.planPath, JSON.stringify({ [looker.id]: script("looker", look), [sender.id]: script("sender", send) }));
+    for (const bot of [looker, sender]) await api("POST", `bots/${bot.id}/messages`, { text: "Tell me when the report is there." });
+    await expect.poll(async () => (await api("GET", "waits")).waits.length, POLL).toBe(2);
+    writeFileSync(at("report.txt"), "done");
+    for (const name of ["looker", "sender"]) await expect.poll(() => existsSync(at(`${name}-ready`)), POLL).toBe(true);
+    await server.stop("SIGKILL");
+    await server.start();
+
+    const turns = (bot: any) => readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).filter((turn) => turn.botId === bot.id && turn.planKey !== "wait");
+    await expect.poll(() => turns(looker).map((turn) => turn.planKey), POLL).toContain("again");
+    expect(JSON.stringify(turns(looker).find((turn) => turn.planKey === "again").prompt)).toMatch(/had already done this: 1\. .*list_bots.*Never repeat a step that changed something/);
+    const runOf = async (bot: any) => (await api("GET", "routines")).runs.filter((run: any) => run.botId === bot.id);
+    await expect.poll(() => runOf(looker), POLL).toMatchObject([{ status: "completed" }]);
+    expect(await runOf(sender)).toMatchObject([{ status: "failed", failedFor: "restarted", error: expect.stringContaining("not resumed, so nothing is done twice") }]);
+    expect(turns(sender).filter((turn) => turn.planKey === "again")).toEqual([]);
   } finally {
     await server.close();
     await removeTempDir(folder);

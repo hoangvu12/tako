@@ -24,6 +24,7 @@ import {
 import {
   dispatchRefusal, engineFacts, joinedChatTaken, loadOwnerNotices, recoverRun, requeueOnce, silentEnd, waitForChat, wakeBusyWaits, weekRuns, type RoutineAlert, type RoutineFailureFacts, type RoutineOwnerNotice,
 } from "./routine-recovery.ts";
+import { outwardDetail } from "./runtime/tree.ts";
 import { answeredInChat, matchesAsk, openAsk, settleAsk, stopDue, waitingFor, type RoutineRunAsk } from "./routine-waits.ts";
 import { failsLikeLastOutcome, outcomesNewestFirst, type RunHold } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
@@ -104,6 +105,7 @@ export interface RoutineRun {
   /** A queued run starts no earlier than this. */
   retryAt?: number;
   retried?: RoutineRetryCause;
+  doneBeforeCut?: string[];
   /** Starts it waited for its AI's usage limit to reset, apart from its one retry. */
   limitWaits?: number;
   /** When its current wait began; read only while the run is waiting. */
@@ -215,6 +217,7 @@ export interface RoutineManagerOptions {
   onRunDeferred?: (run: RoutineRun, alert?: RoutineAlert) => void;
   /** A run a restart cut off, before it starts again or fails: its old turn's work must not resume as well. */
   onRunCut?: (run: RoutineRun) => void;
+  workDoneByCutTurn?: (threadId: string, startedAt: number) => { outward: string[]; progress: string[] };
   hasPendingDelegations?: (threadId: string) => boolean; /** Why a run that ended well in this thread must say a hand-off was refused, once; null when none was. */ refusedHandoff?: (threadId: string) => string | null;
   /** The turn in this thread is a routine's own, not one a person started there while its run waits on teammates. */
   routineTurn?: (threadId: string) => boolean;
@@ -307,10 +310,11 @@ export class RoutineManager {
         this.wait(run, "Waiting for work it handed on to finish");
         continue;
       }
-      if (!requeueOnce(run, "restarted", ROUTINE_RESTARTED, this.now())) {
-        Object.assign(run, { status: "failed", error: ROUTINE_RESTARTED, failedFor: "restarted", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>);
+      const { outward, progress } = (run.threadId && run.startedAt && this.options.workDoneByCutTurn?.(run.threadId, run.startedAt)) || { outward: [], progress: [] };
+      if (outward.length || !requeueOnce(run, "restarted", ROUTINE_RESTARTED, this.now())) {
+        Object.assign(run, { status: "failed", error: outward.length ? outwardDetail(outward) : ROUTINE_RESTARTED, failedFor: "restarted", attention: undefined, finishedAt: this.now() } satisfies Partial<RoutineRun>);
         if (run.target === "room-goal") run.goalStatus = "failed";
-      }
+      } else run.doneBeforeCut = progress;
       cut.push(cloneRun(run));
     }
     if (cut.length > 0 || retired.size > 0) this.saveLater();
@@ -1087,7 +1091,7 @@ export class RoutineManager {
             await this.options.startGoal(task.threadId, prompt, run.botId, run.id, (message) => this.failStarted(run.id, message, { cause: "refused" }));
           } else if (run.scriptOnly) { this.postRun(run, task.threadId); } else {
             const execution = composeExecutionPrompt({ id: run.routineId, name: run.routineName, trigger: triggerSource, runOn: run.runOn ?? "here", dryRun: run.dryRun }, prompt, run.attachments, continuityCarry(run, this.routines, this.runs), run.retried, routineMemory(run, this.routines, this.runs),
-              triggerSource === "webhook" ? [] : chainReads(this.routines.find((routine) => routine.id === run.routineId), this.routines, this.runs), routineRunContext(run, this.routines.find((routine) => routine.id === run.routineId), this.runs, this.options.routineChat));
+              triggerSource === "webhook" ? [] : chainReads(this.routines.find((routine) => routine.id === run.routineId), this.routines, this.runs), routineRunContext(run, this.routines.find((routine) => routine.id === run.routineId), this.runs, this.options.routineChat), run.doneBeforeCut);
             await this.options.startTurn(run.botId, task.threadId, execution, run.runOn ?? "here", triggerSource, (message) => this.failStarted(run.id, message, { cause: "dispatch" }));
           }
         } catch (error) {

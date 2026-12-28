@@ -120,8 +120,9 @@ export function composeExecutionPrompt(
   memory?: RoutineMemory | null,
   reads: readonly ChainRead[] = [],
   since = "",
+  progress: readonly string[] = [],
 ): string {
-  const parts = [`${routineHeader(routine.name, routine.trigger)}${routine.trigger === "webhook" ? "" : `Trigger id: ${routine.id}\n`}${prompt}`, retried ? retryNote(retried) : "",
+  const parts = [`${routineHeader(routine.name, routine.trigger)}${routine.trigger === "webhook" ? "" : `Trigger id: ${routine.id}\n`}${prompt}`, retried ? retryNote(retried, progress) : "",
     routine.dryRun ? DRY_RUN_NOTE : ""];
   const foreign = foreignPaths([prompt, ...(attachments ?? []).map((attachment) => attachment.path)], runHostPlatform(routine.runOn));
   if (foreign.length) {
