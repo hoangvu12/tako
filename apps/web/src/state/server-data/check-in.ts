@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
 import { useMainBot } from "@/lib/main-bot";
+import { friendlyError } from "@/lib/plain-error";
 import { CHECK_IN_OFF, type CheckInChange, type CheckInStatus, type CheckInView, type ProactivePrefs, type QuietHours, type TellMeLine, type TellMeRemoval } from "../../../../../packages/shared/check-in";
 import { snapshotArrays } from "../api";
 import { useStore, type Bot } from "../store";
@@ -24,10 +25,16 @@ export function useCheckIn(): Shown<CheckInView> & { status: CheckInStatus } {
   return { ...shown, status: shown.value?.status ?? state.config?.checkIn ?? CHECK_IN_OFF };
 }
 
+function notSaved(why: Error | null): string | undefined {
+  if (!why) return undefined;
+  const reason = friendlyError(why, "");
+  return reason ? t("settings.devices.saveError", { error: reason }) : t("permissionMode.error");
+}
+
 export function useCheckInChange(): { error: string | undefined; change(wanted: CheckInChange): void } {
-  const { failed, save } = useChanges(checkInOf(useMainBot()), CHANGED, t("checkIn.changeFailed"));
+  const { whyFailed, save } = useChanges(checkInOf(useMainBot()), CHANGED);
   return {
-    error: failed("status"),
+    error: notSaved(whyFailed("status")),
     change: (wanted) => void save({
       of: "status", path: PATH, method: "PATCH", body: wanted, undoable: true,
       applied: ({ status: { pausedAt, ...status }, ...kept }) => ({ ...kept, status: { ...status, ...(wanted.enabled === undefined && pausedAt !== undefined ? { pausedAt } : {}), ...wanted } }),
@@ -44,12 +51,12 @@ export interface TellMeSaves {
 }
 
 export function useTellMeSaves(): TellMeSaves {
-  const { busy, failed, save } = useChanges(checkInOf(useMainBot()), CHANGED, t("tellMe.changeFailed"));
+  const { busy, whyFailed, save } = useChanges(checkInOf(useMainBot()), CHANGED);
   const sent = (method: "POST" | "DELETE", body: TellMeLine | TellMeRemoval) => ({ of: "tell-me", path: `${PATH}/tell-me`, method, body }) as const;
   const leaves = (change: (tellMe: ProactivePrefs) => Partial<ProactivePrefs>): Pick<Change<CheckInView>, "applied"> => ({ applied: (kept) => ({ ...kept, tellMe: { ...kept.tellMe, ...change(kept.tellMe) } }) });
   return {
     busy: busy("tell-me"),
-    error: failed("tell-me"),
+    error: notSaved(whyFailed("tell-me")),
     addLine: (rule, text) => save(sent("POST", { rule, text })),
     removeLine: (rule, text) => save({ ...sent("DELETE", { rule, text }), ...leaves((tellMe) => ({ [rule]: tellMe[rule].filter((line) => line !== text) })) }),
     setQuiet: (hours) => save({

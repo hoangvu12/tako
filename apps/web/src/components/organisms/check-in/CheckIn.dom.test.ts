@@ -30,10 +30,6 @@ const OFF: CheckInStatus = { enabled: false, looksPerDay: 3 };
 const ON: CheckInStatus = { enabled: true, looksPerDay: 3 };
 const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: LOOKED_AT, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
 const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, tellMe: { tell: [], never: [], quiet: null }, running: null, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
-const daysAfterTheLook = (days: number) => {
-  const day = new Date(LOOKED_AT + days * 24 * HOUR);
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-};
 
 let root: Root;
 let state: AppState;
@@ -95,7 +91,6 @@ const press = async (name: string) => { await act(async () => named(name).click(
 const text = () => document.body.textContent ?? "";
 const alerts = () => [...document.querySelectorAll("[role=alert]")].map((one) => one.textContent);
 const isOn = () => document.querySelector("[role=switch]")!.getAttribute("aria-checked") === "true";
-const lines = () => [...document.querySelectorAll("li")].map((one) => one.querySelector("button")!.textContent);
 
 async function show(given: Partial<AppState> = {}) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -114,7 +109,7 @@ describe("the check-in's row on a bot's first tab", () => {
     expect(said(named("Check-in,"))).toBe("Check-in, Up to 3 looks a day when on");
     await press("Check-in,");
     expect(frontTab(state.rightSide!, "tako")?.kind).toBe("checkIn");
-    expect(text()).toContain("Tako looks at what's new for you and writes first when something matters.");
+    expect(text()).toContain("Tako watches things for you in the background and writes first when something matters.");
     act(() => root.unmount());
     await show({ selectedId: "planner" });
     expect(text()).not.toContain("Check-in");
@@ -159,7 +154,7 @@ describe("the check-in's page", () => {
     await openPage();
     refusal = "The check-in can't start without a main bot";
     await press("Turn on");
-    expect(alerts()).toEqual(["The check-in can't start without a main bot"]);
+    expect(alerts()).toEqual([`Couldn't save: ${refusal}`]);
     expect(isOn()).toBe(false);
     expect(text()).toContain("A look is skipped, at no cost, when nothing changed.");
   });
@@ -174,65 +169,85 @@ describe("the check-in's page", () => {
     expect(document.querySelector("[role=status]")).toBeNull();
   });
 
+  const opened = () => [...document.querySelectorAll("dt")].map((name) => [name.textContent, [...name.nextElementSibling!.children].map((line) => line.textContent)]);
+  const titles = () => [...document.querySelectorAll("li [data-row-title]")].map((one) => one.textContent);
+  const values = () => [...document.querySelectorAll("li [data-panel-value]")].map((one) => one.textContent);
+
+  const pressLook = async (title: string) => {
+    const row = [...document.querySelectorAll("li")].find((one) => one.querySelector("[data-row-title]")?.textContent === title);
+    await act(async () => row!.querySelector("button")!.click());
+    await settle();
+  };
+
   it("lists three looks with the week's cost, then all of them, each with what came out", async () => {
     kept = view(ON, [
       look("a", { kind: "told", about: "your flight to SF is delayed" }, { costUsd: 0.06 }),
       look("b", { kind: "skipped", why: "nothing-new" }),
       look("c", { kind: "quiet" }, { costUsd: 0.03 }),
-      look("d", { kind: "did" }, { costUsd: 0.04 }),
+      look("d", { kind: "did" }, { costUsd: 0.04, did: [{ kind: "listed", name: "Pay the invoice" }, { kind: "acted", app: "Gmail", action: "Send Email", to: "dana@example.com" }] }),
       look("e", { kind: "failed", error: "Gmail didn't answer" }, { costUsd: null }),
       look("f", { kind: "waits", about: "the deck is due" }),
     ]);
     await openPage();
-    expect(lines()).toHaveLength(3);
+    expect(titles()).toHaveLength(3);
     expect(text()).toContain("$0.13 in 7 days");
     await press("Show all 6");
-    expect(lines().map((line) => line!.replace(/^.*?(AM|PM|\d)(?=[A-Z])/, ""))).toEqual([
-      "Told you: your flight to SF is delayed$0.06",
-      "Nothing changed, skipped$0.00",
-      "Looked, nothing worth telling you$0.03",
-      "Looked and did something, without a message$0.04",
-      "Failed: Gmail didn't answer-",
-      "Tells you soon: the deck is due$0.00",
-    ]);
+    expect(titles()).toEqual(["Told you: your flight to SF is delayed", "Nothing changed, skipped", "Looked, nothing worth telling you", "Gmail: Send Email, to dana@example.com, and 1 more", "Failed: Gmail didn't answer", "Tells you soon: the deck is due"]);
+    expect(values()).toEqual(["$0.06", "$0.00", "$0.03", "$0.04", "-", "$0.00"]);
   });
 
-  it("opens a look on what woke it, what it read and what it was refused", async () => {
+  it("names the first look, the catch-up on an app, the look into one thing and the review by the day it looked back at, and says when a look runs", async () => {
+    const at = (daysAgo: number) => { const day = new Date(); day.setDate(day.getDate() - daysAgo); day.setHours(3, 0, 0, 0); return day.getTime(); };
+    kept = { ...view(ON, [
+      look("a", { kind: "quiet" }, { kind: "review", at: at(0) }), look("b", { kind: "did" }, { kind: "review", at: at(2), did: [{ kind: "remembered", text: "Dana leads the project" }] }),
+      look("c", { kind: "quiet" }, { kind: "new-app", about: "Gmail, Slack", at: at(2) }), look("d", { kind: "quiet" }, { kind: "first", at: at(3) }), look("e", { kind: "quiet" }, { kind: "follow-up", about: "Shed permit", at: at(3) }),
+    ]), running: { at: now } };
+    await openPage();
+    await press("Show all 5");
+    expect(titles()).toEqual(["Reviewed yesterday", `Reviewed ${new Date(at(3)).toLocaleDateString("en", { weekday: "long" })}`, "Caught up on Gmail, Slack", "First look, the last 4 weeks", "Looked into Shed permit"]);
+    expect(text()).toContain("Looking now");
+  });
+
+  it("makes one line of skipped looks that follow each other, with their times in it", async () => {
+    const skipped = (id: string, hoursAgo: number) => look(id, { kind: "skipped", why: "nothing-new" }, { at: LOOKED_AT - hoursAgo * HOUR });
+    kept = view(ON, [skipped("a", 0), skipped("b", 1), skipped("c", 2), look("d", { kind: "quiet" }), skipped("e", 4)]);
+    await openPage();
+    expect(titles()).toEqual(["Nothing changed, 3 looks skipped", "Looked, nothing worth telling you", "Nothing changed, skipped"]);
+    await pressLook("Nothing changed, 3 looks skipped");
+    const [[name, [times]]] = opened() as [[string, [string]]];
+    expect(name).toBe("Skipped");
+    expect(times.match(/\d+:\d\d/g)).toHaveLength(3);
+  });
+
+  it("opens a look on what it asked itself, read, found and did", async () => {
     kept = view(ON, [
       look("a", { kind: "told", about: "the deck is due" }, {
-        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air <trips@skyline.example>", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: daysAfterTheLook(2) }],
-        read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "memory" }],
-        refused: [{ app: "Gmail", action: "Send email" }],
+        asked: ["What changed since 8 AM?", "Can I save you time?"],
+        read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "app", app: "web", name: "shop.example" }],
+        found: ["Dana still waits for the deck."],
+        did: [
+          { kind: "listed", name: "Send Dana the deck" }, { kind: "updated", name: "Book the room" }, { kind: "finished", name: "Pay the invoice" }, { kind: "dropped", name: "Old errand" },
+          { kind: "remembered", text: "Dana leads the project" }, { kind: "prepared", title: "Write to Dana" },
+          { kind: "acted", app: "Calendar", action: "Create Event" }, { kind: "acted", app: "Gmail", action: "Send Email", to: "dana@example.com", isUnsure: true },
+        ],
       }),
       look("b", { kind: "skipped", why: "nothing-new" }),
+      look("c", { kind: "quiet" }),
     ]);
     await openPage();
-    await press(lines()[0]!);
-    const opened = [...document.querySelectorAll("dt")].map((name) => [name.textContent, [...name.nextElementSibling!.children].map((line) => line.textContent!.replace(/ at .*$/, ""))]);
-    expect(opened).toEqual([
-      ["Woke it", ["New in Gmail from Skyline Air", "You wrote to Planner", "A promise on your list is due in 2 days"]],
-      ["Read", ["Gmail, What I'm keeping track of, Your chat with Planner, What it remembers"]],
-      ["Refused", ["Send email in Gmail"]],
+    await pressLook("Told you: the deck is due");
+    expect(opened()).toEqual([
+      ["Asked", ["What changed since 8 AM?", "Can I save you time?"]],
+      ["Read", ["Gmail, What I'm keeping track of, your chat with Planner, shop.example"]],
+      ["Found", ["Dana still waits for the deck."]],
+      ["Did", ["Added to the list: Send Dana the deck", "Updated on the list: Book the room", "Finished: Pay the invoice", "Taken off the list: Old errand", "Remembered: Dana leads the project", "Prepared: Write to Dana", "Calendar: Create Event", "Gmail: Send Email, to dana@example.com (not confirmed)"]],
     ]);
-    await press(lines()[1]!);
-    expect([...document.querySelectorAll("dd")].map((one) => one.textContent)).toEqual(["Nothing, no AI turn ran"]);
-  });
-
-  it("says no AI turn ran only for a look where none did", async () => {
-    kept = view(ON, [look("a", { kind: "quiet" }, { costUsd: 0.03 }), look("b", { kind: "skipped", why: "nothing-new" })]);
-    await openPage();
-    const read = () => [...document.querySelectorAll("dd")].map((one) => one.textContent);
-    await press(lines()[0]!);
-    expect(read()).toEqual(["No apps, chats or memory"]);
-    await press(lines()[1]!);
-    expect(read()).toEqual(["Nothing, no AI turn ran"]);
-  });
-
-  it("names a sender by the address when the mail gives no name", async () => {
-    kept = view(ON, [look("a", { kind: "quiet" }, { wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "<ada@example.com>", at: now - HOUR }] })]);
-    await openPage();
-    await press(lines()[0]!);
-    expect(text()).toContain("New in Gmail from ada@example.com at");
+    await pressLook("Told you: the deck is due");
+    await pressLook("Nothing changed, skipped");
+    expect(opened()).toEqual([["Read", ["Nothing, no AI turn ran"]]]);
+    await pressLook("Nothing changed, skipped");
+    await pressLook("Looked, nothing worth telling you");
+    expect(opened()).toEqual([["Read", ["No apps, chats or memory"]]]);
   });
 
   it("names the connected apps it reads, or says there are none yet", async () => {
@@ -322,7 +337,7 @@ describe("What to tell me about", () => {
     const typed = await type("Never tell me about", " Crypto prices ");
     const send = async () => { await act(async () => typed.form!.requestSubmit()); await settle(); };
     await send();
-    expect(alerts()).toEqual([refusal]);
+    expect(alerts()).toEqual([`Couldn't save: ${refusal}`]);
     expect(typed.value).toBe(" Crypto prices ");
     refusal = null;
     answer = { ...NOTHING, never: ["Crypto prices"] };
@@ -426,13 +441,17 @@ describe("the check-in in the phone app", () => {
   const page = (title: string) => document.querySelector(`[role=dialog][aria-label="${title}"]:not([inert])`);
   const back = async () => { await act(async () => { closeTopLayer(); }); await settle(); };
 
-  it("opens from its row, opens What to tell me about on top, and Android's back leaves one page at a time", async () => {
+  it("opens from its row, opens What to tell me about and the permissions on top, and Android's back leaves one page at a time", async () => {
     await openPage();
     expect(page("Check-in")?.textContent).toContain("No looks yet.");
     await press("What to tell me about");
     expect(page("What to tell me about")).not.toBeNull();
     await back();
     expect(page("What to tell me about")).toBeNull();
+    await press("Sends, books or changes things");
+    expect(page("Permissions")?.textContent).toContain("Never ask");
+    await back();
+    expect(page("Permissions")).toBeNull();
     expect(page("Check-in")).not.toBeNull();
     await back();
     expect(page("Check-in")).toBeNull();

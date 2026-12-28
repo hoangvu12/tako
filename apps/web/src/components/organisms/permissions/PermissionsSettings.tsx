@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n";
-import { canCheckSteps, modeOptions } from "@/lib/permission-settings";
+import { canCheckSteps, modeOptions, rulesRest } from "@/lib/permission-settings";
 import { useStore } from "@/state/store";
 import { permissionModeOf } from "../../../../../../packages/shared/permissions";
 import { AdminOnly } from "@/components/organisms/settings/AdminOnly";
@@ -48,7 +48,7 @@ export function PermissionsPane() {
           />
         </ItemRow>
       </Card>
-      {mode !== "auto" && <p role="note" data-permission-rules-rest="" className="-mt-[18px] -mb-1 px-3 text-label tracking-[0.015em] text-warning">{t("permissionMode.rules.onlyAuto")}</p>}
+      {mode !== "auto" && <p role="note" data-permission-rules-rest="" className="-mt-[18px] -mb-1 px-3 text-label tracking-[0.015em] text-warning">{rulesRest(mode)}</p>}
       <RuleLists resting={mode !== "auto"} />
       <ComputersGroup />
     </AdminOnly>

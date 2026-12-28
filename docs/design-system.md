@@ -116,7 +116,7 @@ In `molecules/`. A row and a group take their size from where they stand: in Set
 | `SwitchRow`, `SelectRow`, `CheckRow`, `ChoiceRow` | On or off, one from a list, ticked, one of these. `SwitchRow` with `wholeRow` turns when it is pressed anywhere, as on the phone |
 | `CopyRow`, `NoteRow`, `ColRow` | Text to copy, a sentence, anything as high as it needs |
 | `FoldRow`, `FoldSection`, `FoldedWords`, `Fold` | A row that opens more rows, a whole section that does, a word in a card that opens the text under it, the moving part alone |
-| `HistoryRow` | Something that happened, in a `ul className="contents"`: when, what, and lines with a short name each once it is open; `quiet` when it needs no attention. On a narrow page the time stands under the words |
+| `HistoryRow` | Something that happened, in a `ul className="contents"`: when, what, and lines with a short name each once it is open; `quiet` when it needs no attention, `failed` for a warning sign, `value` for a short word before the arrow. On a narrow page the time stands under the words |
 | `PaneHeader`, `PageIntro`, `BackButton` | A page's title with the way back, and the sentence under it |
 | `Heading` | A small heading above a list of a page that is all one text, with a word at its `end`. In Settings and in a panel it is `CardLabel` |
 | `SheetPane`, `useSubPage` | A page that opens pages inside itself: `open(id, title)` and `back()`. `WipeStack` is the movement between them |

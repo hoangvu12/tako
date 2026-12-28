@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { ModelOrAutomatic, useModelOrAutomatic } from "@/components/organisms/model-picker/ModelOrAutomatic";
@@ -8,13 +8,14 @@ import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
-import { canCheckSteps, modeOptions } from "@/lib/permission-settings";
+import { canCheckSteps, modeOptions, rulesRest } from "@/lib/permission-settings";
 import { modelNameBesideLogo } from "@/lib/simple-model-menu";
 import { useStore } from "@/state/store";
 import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { permissionModeOf } from "../../../../../packages/shared/permissions";
 import { closesOnBack } from "../back-layers";
 import { Sheet } from "../Sheet";
+import { SheetPush } from "../SheetPush";
 import { PhoneRuleLists } from "./PermissionRuleLists";
 import { ItemRow, NavRow, rowArrowCls, rowCls, RowText, RowValue } from "@/components/molecules/Row";
 import { Card, PanelSections } from "@/components/molecules/RowGroup";
@@ -37,7 +38,7 @@ function ComputerChoices({ device }: { device: WireDevice }) {
   );
 }
 
-export function PermissionsPage({ onClose }: { onClose: () => void }) {
+function usePermissionPages(): { title: string; back: (() => void) | undefined; page: ReactNode } {
   const { state } = useStore();
   const [picking, setPicking] = useState<Picking | null>(null);
   const back = useCallback(() => setPicking(null), []);
@@ -50,8 +51,10 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
   const devices = useDevices().value?.devices ?? [];
   const computer = typeof picking === "object" ? devices.find(({ id }) => id === picking?.computer) : undefined;
   const title = picking === "mode" ? t("permissionMode.title") : computer?.name ?? t("settings.pane.permissions");
-  return (
-    <Sheet open onClose={onClose} back={picking ? back : undefined} title={title}>
+  return {
+    title,
+    back: picking ? back : undefined,
+    page: (
       <div data-phone-permissions={computer ? "computer" : typeof picking === "string" ? picking : "page"} className="px-4 pb-6">
         {picking === "mode" && (
           <PickList label={title} picked={mode} choices={modeOptions()} error={error} onPick={(next) => void save({ permissions: { mode: next } })} />
@@ -59,7 +62,7 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
         {computer && <ComputerChoices device={computer} />}
         {!picking && <PanelSections className="gap-7">
           <Card label={t("permissionMode.group")} error={error}
-            footnote={mode !== "auto" && <span role="note" data-permission-rules-rest="" className="block text-warning">{t("permissionMode.rules.onlyAuto")}</span>}>
+            footnote={mode !== "auto" && <span role="note" data-permission-rules-rest="" className="block text-warning">{rulesRest(mode)}</span>}>
             <NavRow title={t("permissionMode.title")} hint={t(`permissionMode.${mode}.hint`)} value={t(`permissionMode.${mode}`)} onClick={() => setPicking("mode")} />
             <ModelOrAutomatic
               picked={checkingModel}
@@ -89,6 +92,20 @@ export function PermissionsPage({ onClose }: { onClose: () => void }) {
           )}
         </PanelSections>}
       </div>
-    </Sheet>
+    ),
+  };
+}
+
+export function PermissionsPage({ onClose }: { onClose: () => void }) {
+  const { title, back, page } = usePermissionPages();
+  return <Sheet open onClose={onClose} back={back} title={title}>{page}</Sheet>;
+}
+
+export function PermissionsPush({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { title, back, page } = usePermissionPages();
+  return (
+    <SheetPush open={open} onClose={onClose} onBack={back} title={title} pageId="permissions" flush>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{page}</div>
+    </SheetPush>
   );
 }

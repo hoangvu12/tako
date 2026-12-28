@@ -84,12 +84,12 @@ it("offers the three modes, each with the line that says what the person will no
   ]);
 });
 
-it.each([["Full access", "full"], ["Supervised", "supervised"]] as const)("saves %s for every bot and says the rules rest", async (name, mode) => {
+it.each([["Full access", "full", "With Full access, rules only apply to the check-in"], ["Supervised", "supervised", "Rules only apply with Auto"]] as const)("saves %s for every bot and says where the rules still count", async (name, mode, says) => {
   await open();
   await pick("Mode", name);
   await act(() => vi.waitFor(() => expect(pill("Mode").textContent).toBe(name)));
   expect(sent).toEqual([{ permissions: { mode } }]);
-  expect(page()).toContain("Rules only apply with Auto");
+  expect(page()).toContain(says);
 });
 
 it("picks the checking model in the model picker, from the AIs that can check, and goes back to Automatic", async () => {

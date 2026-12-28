@@ -3,11 +3,11 @@ import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { localDay } from "@/lib/transcript-derivations";
 import { formatCost } from "@/lib/usage-trace";
-import { LOOK_HOURS, type CheckInLook, type CheckInRead, type CheckInWake, type LooksPerDay } from "../../../../../../packages/shared/check-in";
+import { LOOK_HOURS, type CheckInDid, type CheckInLook, type CheckInRead, type LooksPerDay } from "../../../../../../packages/shared/check-in";
 
 const DAYS_BY_WEEKDAY = 7;
 
-const listed = (parts: string[], type: "conjunction" | "unit") => new Intl.ListFormat(activeLocale(), { style: type === "unit" ? "short" : "long", type }).format(parts);
+const listed = (parts: string[]) => new Intl.ListFormat(activeLocale(), { style: "short", type: "unit" }).format(parts);
 
 function whenBefore(at: number, now: number): string {
   const days = localDay(now) - localDay(at);
@@ -24,37 +24,54 @@ export const lookCost = (usd: number | null): string => (usd === 0 ? "$0.00" : f
 
 export function lookHours(looksPerDay: LooksPerDay): string {
   if (looksPerDay === 12) return t("checkIn.looks.dayAndNight");
-  const hours = LOOK_HOURS[looksPerDay].map((hour) => clock(new Date(2000, 0, 1, hour).getTime(), true).replace(" ", "\u00a0"));
-  return t("checkIn.looks.around", { times: listed(hours, "conjunction") });
+  const [first = "", second = "", third = ""] = LOOK_HOURS[looksPerDay].map((hour) => clock(new Date(2000, 0, 1, hour).getTime(), true).replace(" ", "\u00a0"));
+  return looksPerDay === 3 ? t("checkIn.looks.hours.3", { first, second, third }) : t("checkIn.looks.hours.1", { first });
 }
 
-export function outcomeLine({ outcome }: Pick<CheckInLook, "outcome">): string {
+const ON_THE_LIST = { listed: "checkIn.did.listed", updated: "checkIn.did.updated", finished: "checkIn.did.finished", dropped: "checkIn.did.dropped" } as const;
+
+function didLine(did: CheckInDid): string {
+  switch (did.kind) {
+    case "remembered": return t("checkIn.did.remembered", { text: did.text });
+    case "prepared": return t("checkIn.did.prepared", { title: did.title });
+    case "acted": {
+      const { app, action, to } = did;
+      const line = to ? t("checkIn.did.actedTo", { app, action, to }) : t("checkIn.did.acted", { app, action });
+      return did.isUnsure ? t("checkIn.did.unsure", { line }) : line;
+    }
+    default: return t(ON_THE_LIST[did.kind], { name: did.name });
+  }
+}
+
+function reviewLine(at: number, now: number): string {
+  if (localDay(now) <= localDay(at)) return t("checkIn.outcome.reviewedYesterday");
+  const reviewed = new Date(at);
+  reviewed.setDate(reviewed.getDate() - 1);
+  const isThisWeek = localDay(now) - localDay(at) < DAYS_BY_WEEKDAY - 1;
+  return t("checkIn.outcome.reviewed", { day: reviewed.toLocaleDateString(activeLocale(), isThisWeek ? { weekday: "long" } : { month: "short", day: "numeric" }) });
+}
+
+function withoutMessageLine({ kind, about, at, did = [] }: CheckInLook, now: number): string {
+  if (kind === "review") return reviewLine(at, now);
+  if (kind === "first") return t("checkIn.outcome.first");
+  if (kind === "new-app" && about) return t("checkIn.outcome.newApp", { apps: about });
+  if (kind === "follow-up" && about) return t("checkIn.outcome.followUp", { about });
+  const most = did.find((one) => one.kind === "acted") ?? did[0];
+  if (!most) return t("checkIn.outcome.quiet");
+  return did.length > 1 ? t("checkIn.outcome.didMore", { line: didLine(most), count: did.length - 1 }) : didLine(most);
+}
+
+export function outcomeLine(look: CheckInLook, now = Date.now()): string {
+  const { outcome } = look;
   switch (outcome.kind) {
     case "told": return t("checkIn.outcome.told", { about: outcome.about });
     case "waits": return outcome.until === undefined ? t("checkIn.outcome.waitsForChat", { about: outcome.about }) : t("checkIn.outcome.waits", { time: clock(outcome.until), about: outcome.about });
-    case "did": return t("checkIn.outcome.did");
-    case "quiet": return t("checkIn.outcome.quiet");
+    case "did":
+    case "quiet": return withoutMessageLine(look, now);
     case "skipped": return t("checkIn.outcome.nothingNew");
     case "failed": return t("checkIn.outcome.failed", { error: outcome.error });
     case "paused": return t("checkIn.paused");
   }
-}
-
-function promiseLine(due: string, lookAt: number): string {
-  const [year, month, day] = due.split("-").map(Number);
-  const days = localDay(new Date(year!, month! - 1, day).getTime()) - localDay(lookAt);
-  if (days < 0) return t("checkIn.woke.promise.overdue");
-  if (days === 0) return t("checkIn.woke.promise.today");
-  return days === 1 ? t("checkIn.woke.promise.tomorrow") : t("checkIn.woke.promise.days", { count: days });
-}
-
-const senderName = (from: string): string => /^\s*"?(.*?)"?\s*<[^>]*>\s*$/.exec(from)?.[1] || from.replace(/[<>]/g, "");
-
-function wokeLine(wake: CheckInWake, lookAt: number): string {
-  if (wake.kind === "promise") return promiseLine(wake.due, lookAt);
-  const time = whenBefore(wake.at, lookAt);
-  if (wake.kind === "chat") return t("checkIn.woke.chat", { name: wake.name, time });
-  return wake.from ? t("checkIn.woke.appFrom", { app: wake.name, from: senderName(wake.from), time }) : t("checkIn.woke.app", { app: wake.name, time });
 }
 
 function readName(read: CheckInRead): string {
@@ -67,14 +84,29 @@ function readName(read: CheckInRead): string {
 }
 
 function readLine({ read, outcome }: CheckInLook): string {
-  if (read.length) return listed(read.map(readName), "unit");
+  if (read.length) return upperFirst(listed(read.map(readName)));
   return t(outcome.kind === "skipped" || outcome.kind === "paused" ? "checkIn.read.noTurn" : "checkIn.read.nothing");
 }
 
 export function lookDetail(look: CheckInLook): Array<{ name: string; lines: string[] }> {
   return [
-    { name: t("checkIn.detail.woke"), lines: look.wokeBy.map((wake) => wokeLine(wake, look.at)) },
+    { name: t("checkIn.detail.asked"), lines: look.asked ?? [] },
     { name: t("checkIn.detail.read"), lines: [readLine(look)] },
-    { name: t("checkIn.detail.refused"), lines: look.refused.map(({ app, action }) => t("checkIn.refused.call", { app, action })) },
+    { name: t("checkIn.detail.found"), lines: look.found ?? [] },
+    { name: t("checkIn.detail.did"), lines: (look.did ?? []).map(didLine) },
   ].filter(({ lines }) => lines.length > 0);
 }
+
+const nothingChanged = ({ outcome }: CheckInLook): boolean => outcome.kind === "skipped";
+
+export function skipsTogether(looks: CheckInLook[]): CheckInLook[][] {
+  const lines: CheckInLook[][] = [];
+  for (const look of looks) {
+    const line = lines.at(-1);
+    if (line && nothingChanged(look) && nothingChanged(line[0]!)) line.push(look);
+    else lines.push([look]);
+  }
+  return lines;
+}
+
+export const skippedTimes = (looks: CheckInLook[]): string => listed(looks.map(({ at }) => lookWhen(at)));

@@ -91,7 +91,7 @@
 @media (max-width: 639.98px) { .ca-embed { @apply rows-on-phone; } }
 .ca-embed.ca-embed { --row-x: 16px; --row-radius: 0px; --row-fill: transparent; }
 
-[data-rows] > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: var(--group-gap, 0px); }
+[data-rows] > :is(ol, ul, div):not(.contents, .hidden, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: var(--group-gap, 0px); }
 [data-rows] > :not(.contents, .list-row, :has(.list-row)) { background-color: var(--row-fill, transparent); }
 .settings-look .list-row { transition: none; }
 html[data-mobile-app] .list-row:is(button, a):enabled:active { background-color: var(--row-press); }

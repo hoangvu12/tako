@@ -36,7 +36,7 @@ function MainBotRow({ bot }: { bot: Bot }) {
         <Pressable
           onClick={() => (phoneApp() ? setOpenOnPhone(true) : dispatch({ type: "openTab", tab: { kind: "checkIn" } }))}
           aria-label={`${t("checkIn.title")}, ${hint}`} className="min-w-0 flex-1 text-start after:absolute after:inset-0 after:rounded-field">
-          <RowText title={phoneApp() ? <OpensMore>{t("checkIn.title")}</OpensMore> : t("checkIn.title")} hint={<span role={error ? "alert" : undefined} className={cn("block truncate in-[.tako-mobile]:text-balance in-[.tako-mobile]:whitespace-normal", error ? "text-danger" : hasPausedItself(status) && "text-warning")}>{hint}</span>} />
+          <RowText title={<OpensMore>{t("checkIn.title")}</OpensMore>} hint={<span role={error ? "alert" : undefined} className={cn("block truncate in-[.tako-mobile]:text-balance in-[.tako-mobile]:whitespace-normal", error ? "text-danger" : hasPausedItself(status) && "text-warning")}>{hint}</span>} />
         </Pressable>
         <OffWhileOffline>
           <BotSwitch color={bot.color} checked={status.enabled} aria-label={t("checkIn.title")} onClick={() => change({ enabled: !status.enabled })} className="relative z-[1]" />
