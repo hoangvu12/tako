@@ -205,6 +205,18 @@ describe("Codex generateMemoryText (fake CLI)", () => {
       "model_providers.cliproxy.requires_openai_auth=true", 'model_providers.cliproxy.wire_api="responses"',
     ]));
     expect(call!.argv.join(" ")).not.toContain("synthetic");
+    const given = (setting: string) => call!.argv.find((arg) => arg.startsWith(`model_providers.cliproxy.${setting}=`)) ?? "";
+    expect(call!.env[/env_key="(\w+)"/.exec(given("env_key"))![1]!]).toBe("synthetic-bearer");
+    expect(call!.env[/"X-Key" = "(\w+)"/.exec(given("env_http_headers"))![1]!]).toBe("synthetic-header");
+  });
+
+  it("gives a check on a local model that model's key, kept off argv", async () => {
+    const codex = await create({ UNSLOTH_STUDIO_AUTH_TOKEN: "synthetic-local" });
+    await codex.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "unsloth::local-model" });
+    const [call] = calls();
+    const setting = call!.argv.find((arg) => arg.startsWith("model_providers.unsloth.env_key=")) ?? "";
+    expect(call!.env[JSON.parse(setting.split("=")[1]!)]).toBe("synthetic-local");
+    expect(call!.argv.join(" ")).not.toContain("synthetic-local");
   });
 
   it("falls back to the account's default model when no small one is listed", async () => {

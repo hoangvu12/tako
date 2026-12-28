@@ -424,13 +424,26 @@ async function probeProviderModels(
 
 const PROVIDER_SETTINGS_KEPT_OFF_ARGV = new Set(["experimental_bearer_token", "http_headers"]);
 
-/** `--ignore-user-config` skips config.toml, so its `[model_providers]` table goes back in as `-c` overrides. */
+/** `--ignore-user-config` skips config.toml, so its `[model_providers]` table goes back in as `-c` overrides; the sign-in in it rides `env`. */
 export function codexProviderArgs(env: Record<string, string | undefined>, provider: string | null): string[] {
   const home = codexHome(env);
   if (!provider || provider === OFFICIAL_CODEX_PROVIDER || !home) return [];
   const table = parseCodexToml(readText(join(home, "config.toml")) ?? "").providers.find((one) => one.id === provider);
-  return (table?.tomlEntries ?? []).filter(([key]) => !PROVIDER_SETTINGS_KEPT_OFF_ARGV.has(key))
-    .flatMap(([key, value]) => ["-c", `model_providers.${provider}.${key}=${value}`]);
+  if (!table) return [];
+  const settings = new Map(table.tomlEntries.filter(([key]) => !PROVIDER_SETTINGS_KEPT_OFF_ARGV.has(key)));
+  if (table.bearerToken && !table.envKey) {
+    env.TAKO_CODEX_PROVIDER_TOKEN = table.bearerToken;
+    settings.set("env_key", '"TAKO_CODEX_PROVIDER_TOKEN"');
+  }
+  if (table.headers) {
+    const variables = new Map(Object.entries(table.headersFromEnv ?? {}).filter(([, variable]) => env[variable]?.trim()));
+    Object.entries(table.headers).filter(([header]) => !variables.has(header)).forEach(([header, value], at) => {
+      env[`TAKO_CODEX_PROVIDER_HEADER_${at}`] = value;
+      variables.set(header, `TAKO_CODEX_PROVIDER_HEADER_${at}`);
+    });
+    settings.set("env_http_headers", `{ ${[...variables].map((pair) => pair.map((text) => JSON.stringify(text)).join(" = ")).join(", ")} }`);
+  }
+  return [...settings].flatMap(([key, value]) => ["-c", `model_providers.${provider}.${key}=${value}`]);
 }
 
 export async function readCodexModelCatalog(
