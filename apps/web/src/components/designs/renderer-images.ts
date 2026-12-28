@@ -57,6 +57,7 @@ export const widthToHold = (pixelWidth: number): number => Math.max(LEAST_PIXEL_
 
 export interface HeldImages extends HeldFiles<Uint8Array | SizedImage> {
   image(file: string, pixelWidth: number): Image | undefined;
+  keepOnly(files: ReadonlySet<string>): void;
   close(): void;
 }
 
@@ -85,6 +86,12 @@ export function createHeldFiles(CK: CanvasKit, files: DrawingFiles, onFont: () =
       held.set(file, [...held.get(file) ?? [], { image, isWhole }].sort((a, b) => a.image.width() - b.image.width()));
     },
     image: (file, pixelWidth) => nearest(file, pixelWidth)?.image,
+    keepOnly(wanted) {
+      for (const [file, sizes] of held) if (!wanted.has(file)) {
+        for (const { image } of sizes) image.delete();
+        held.delete(file);
+      }
+    },
     close() {
       for (const { image } of [...held.values()].flat()) image.delete();
     },
