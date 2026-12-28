@@ -23,15 +23,12 @@
     "apps/web/src/lib/kept-values.ts",
     "apps/web/src/lib/limit-resets.ts",
     "apps/web/src/lib/owner-record.ts",
-    "apps/web/src/lib/release-notes.ts",
     "apps/web/src/lib/sealed-send.ts",
     "apps/web/src/lib/setup-import.ts",
     "apps/web/src/lib/spend.ts",
     "apps/web/src/lib/synced-prefs.ts",
-    "apps/web/src/lib/update-digest.ts",
     "apps/web/src/lib/voice-call/session.ts",
-    "apps/web/src/mobile/onboarding/Success.tsx",
-    "apps/web/src/mobile/sheets/UpdatesPage.tsx"
+    "apps/web/src/mobile/onboarding/Success.tsx"
   ],
   "writes": [
     "apps/web/src/App.tsx",

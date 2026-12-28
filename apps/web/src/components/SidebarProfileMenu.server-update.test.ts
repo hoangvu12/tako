@@ -7,11 +7,11 @@ import type { ServerUpdateCheck } from "@/lib/server-update";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
 
-const MINUTES = 60_000;
+const MINUTE_MS = 60_000;
 const npmServer: ServerUpdateCheck = {
   current: "0.1.116", install: "npm", latest: "0.1.127", available: true, command: "tako update", restart: true,
 };
-let answer: ServerUpdateCheck | "unreachable", asked: number, root: Root;
+let answer: ServerUpdateCheck | "unreachable", timesAsked: number, root: Root;
 let entry: ReturnType<typeof useServerUpdateItem>;
 
 function UpdateRow() {
@@ -41,10 +41,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   setLocale("en");
   forgetAnswers();
-  [answer, asked] = [npmServer, 0];
+  [answer, timesAsked] = [npmServer, 0];
   vi.stubGlobal("fetch", async (path: string) => {
     if (path !== "/api/updates/check") return Response.json({});
-    asked += 1;
+    timesAsked += 1;
     return answer === "unreachable" ? Response.json({ error: "Could not check for updates" }, { status: 502 }) : Response.json(answer);
   });
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("https://bots.example.test/");
@@ -88,7 +88,7 @@ it("in a mac app that installs its own updates, checks through that updater and 
   const appUpdate = { state: vi.fn(async () => ({ ready: null, available: null, manual: null, mode: "self" })), download: vi.fn(async () => null), onState: () => () => {}, restart: vi.fn() };
   const row = await checkedRow({ takoDesktop: { app: { version: "0.2.32", ownPage: true }, appUpdate } });
   expect(appUpdate.download).toHaveBeenCalledOnce();
-  expect(asked).toBe(0);
+  expect(timesAsked).toBe(0);
   expect(row.label).toBe("You're up to date");
   expect(row.subtitle ?? "").not.toMatch(/tako\.example/);
 });
@@ -122,12 +122,12 @@ it("says it is up to date for three seconds, then offers to check again", async 
 
 it("answers a check at once within the hour the server looks once in, and asks again after it", async () => {
   await checkedRow({});
-  await later(59 * MINUTES);
+  await later(59 * MINUTE_MS);
   expect((await checkedRow({})).label).toBe("Version 0.1.127 available (release notes)");
-  expect(asked).toBe(1);
-  await later(2 * MINUTES);
+  expect(timesAsked).toBe(1);
+  await later(2 * MINUTE_MS);
   await checkedRow({});
-  expect(asked).toBe(2);
+  expect(timesAsked).toBe(2);
 });
 
 it("says a check failed, and finds the update on the next try", async () => {
@@ -143,7 +143,7 @@ it("says a check failed, and finds the update on the next try", async () => {
 
 it("asks nothing before the person checks", async () => {
   await open();
-  await later(5 * MINUTES);
-  expect(asked).toBe(0);
+  await later(5 * MINUTE_MS);
+  expect(timesAsked).toBe(0);
   await close();
 });

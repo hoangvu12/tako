@@ -1,52 +1,17 @@
-import { useEffect, useState } from "react";
-
-import { api } from "@/state/store";
+import { useReleaseNotes } from "@/state/server-data/updates";
 import { compareVersions } from "../../../../packages/shared/update-guard";
-import { GITHUB_RELEASES_URL, LATEST_URL, RELEASE_KINDS, parseChangelog, parseGitHubReleases, parseLatestFeed, releasesBetween, releasesFor, type LatestFeed, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../../../packages/shared/release-notes";
+import { RELEASE_KINDS, releasesBetween, releasesFor, type Release, type ReleaseArea, type ReleaseItem, type ReleaseKind } from "../../../../packages/shared/release-notes";
 import { savedHereIfAllowed, type SavedStorage } from "@/lib/saved";
 
-export type { LatestFeed, Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../../../packages/shared/release-notes";
+export type { Release, ReleaseArea, ReleaseIcon, ReleaseItem, ReleaseKind } from "../../../../packages/shared/release-notes";
 
 export const DESKTOP_AREAS: readonly ReleaseArea[] = ["desktop", "server", "cli"];
 export const PHONE_AREAS: readonly ReleaseArea[] = ["phone", "server"];
 
-const readDirect = async (url: string) => {
-  const response = await fetch(url, { cache: "no-store", headers: { accept: "application/json" } });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  return response.json();
-};
-
-let releasesRead: Promise<Release[]> | null = null;
-
-export function loadReleases(options: { native?: boolean } = {}): Promise<Release[]> {
-  const viaServer = () => api<{ releases?: unknown }>("/api/updates/changelog", { background: true, timeoutMs: 15_000 }).then(parseChangelog);
-  const direct = () => readDirect(GITHUB_RELEASES_URL).then(parseGitHubReleases);
-  releasesRead ??= (options.native ? direct().catch(viaServer) : viaServer())
-    .catch(() => [] as Release[])
-    .then((list) => { if (!list.length) releasesRead = null; return list; });
-  return releasesRead;
-}
-
-export function resetReleasesForTests() { releasesRead = null; }
-
 export function useReleases(areas: readonly ReleaseArea[]): Release[] | null {
-  const [releases, setReleases] = useState<Release[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    void loadReleases().then((list) => { if (active) setReleases(list); });
-    return () => { active = false; };
-  }, []);
-  return releases ? releasesFor(releases, areas) : null;
-}
-
-export async function loadLatestFeed(): Promise<LatestFeed | null> {
-  try {
-    const body = await readDirect(LATEST_URL);
-    return body ? parseLatestFeed(body) : null;
-  } catch {
-    return null;
-  }
+  const { value: releases, failed } = useReleaseNotes(true);
+  if (!releases) return failed ? [] : null;
+  return releasesFor(releases, areas);
 }
 
 const seenKey = (surface: string) => `tako-whats-new:${surface}` as const;

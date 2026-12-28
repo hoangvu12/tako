@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { loadLatestFeed } from "@/lib/release-notes";
+import { useLatestFeed } from "@/state/server-data/updates";
 import { apkBehind } from "../../../../../packages/shared/release-notes";
 import { X } from "../../icons";
 import { haptic } from "../haptics";
@@ -14,18 +14,10 @@ const closedKey = (version: string) => `tako-apk-line:${version}` as const;
 
 export function useNewerApk(enabled: boolean): { version: string; url: string } | null {
   const platform = usePlatform();
-  const [newer, setNewer] = useState<{ version: string; url: string } | null>(null);
-  useEffect(() => {
-    if (!enabled || platform.kind !== "android") return;
-    let active = true;
-    void loadLatestFeed().then((feed) => {
-      if (!active || !feed?.android || !apkBehind(feed, { version: platform.appVersion })) return;
-      try { if (savedHere().getItem(closedKey(feed.android.version))) return; } catch {}
-      setNewer({ version: feed.android.version, url: feed.android.url });
-    });
-    return () => { active = false; };
-  }, [enabled, platform.kind, platform.appVersion]);
-  return newer;
+  const { value: feed } = useLatestFeed(enabled && platform.kind === "android");
+  if (!feed?.android || !apkBehind(feed, { version: platform.appVersion })) return null;
+  try { if (savedHere().getItem(closedKey(feed.android.version))) return null; } catch {}
+  return { version: feed.android.version, url: feed.android.url };
 }
 
 export function ApkUpdateLine({ hidden }: { hidden: boolean }) {

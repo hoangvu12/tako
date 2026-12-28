@@ -3,17 +3,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const changelog = vi.hoisted(() => ({ releases: [] as unknown[] }));
-vi.mock("@/state/store", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/state/store")>(),
-  api: vi.fn(async (path: string) => {
-    if (path === "/api/updates/changelog") return { v: 1, releases: changelog.releases };
-    throw new Error(`unexpected ${path}`);
-  }),
-}));
-
 import { ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE, launchNotice, markLaunchNotice } from "@/lib/notices";
-import { resetLaunchesForTests, resetReleasesForTests } from "@/lib/release-notes";
+import { resetLaunchesForTests } from "@/lib/release-notes";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { UpdatedDialog } from "./UpdatedDialog";
 import { WhatsNewRow } from "./SettingsPanes";
 
@@ -34,13 +26,14 @@ const RELEASE_32 = {
 };
 const RELEASE_31 = { version: "0.2.34", date: "2026-11-25", items: [item("Bots sound like a person.", "better", "all")] };
 
+const changelog = { releases: [] as unknown[] };
 let saved: Map<string, string>;
 let host: HTMLDivElement, root: Root;
 const seen = vi.fn();
 
 function launch(version: string) {
   resetLaunchesForTests();
-  resetReleasesForTests();
+  forgetAnswers();
   sessionStorage.clear();
   (window as unknown as { takoDesktop: unknown }).takoDesktop = { app: { version } };
 }
@@ -60,6 +53,8 @@ beforeEach(() => {
     removeItem: (key: string) => void saved.delete(key),
   });
   changelog.releases = [RELEASE_32, RELEASE_31];
+  vi.stubGlobal("fetch", async (path: string) => (path === "/api/updates/changelog"
+    ? Response.json({ v: 1, releases: changelog.releases }) : Response.json({ error: `unexpected ${path}` }, { status: 404 })));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

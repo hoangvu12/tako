@@ -1,21 +1,14 @@
 import { useEffect, useState } from "react";
-import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { sendUpdateSeen, useUnseenUpdate } from "@/state/server-data/updates";
 
-export interface UpdateDigest { kind: "updated" | "rolled_back"; version: string; at: number }
+const markSeen = () => void sendUpdateSeen().catch(() => {});
 
 export function useUpdateDigest(): { line: string; seen: () => void } | null {
-  const [digest, setDigest] = useState<UpdateDigest | null>(null);
-  useEffect(() => {
-    let active = true;
-    void api<{ digest: UpdateDigest | null }>("/api/updates/digest", { background: true })
-      .then(answer => {
-        if (!active || !answer.digest) return;
-        if (answer.digest.kind === "updated") void api("/api/updates/digest/seen", { method: "POST", body: "{}" }).catch(() => {});
-        else if (answer.digest.kind === "rolled_back") setDigest(answer.digest);
-      }, () => {});
-    return () => { active = false; };
-  }, []);
-  if (!digest) return null;
-  return { line: t("updates.rolledBack"), seen: () => { setDigest(null); void api("/api/updates/digest/seen", { method: "POST", body: "{}" }).catch(() => {}); } };
+  const update = useUnseenUpdate();
+  const [seenAt, setSeenAt] = useState<number | null>(null);
+  const updatedAt = update?.kind === "updated" ? update.at : null;
+  useEffect(() => { if (updatedAt !== null) markSeen(); }, [updatedAt]);
+  if (update?.kind !== "rolled_back" || update.at === seenAt) return null;
+  return { line: t("updates.rolledBack"), seen: () => { setSeenAt(update.at); markSeen(); } };
 }

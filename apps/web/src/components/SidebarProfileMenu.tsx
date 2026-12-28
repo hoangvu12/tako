@@ -125,32 +125,32 @@ async function ownAppUpdater(): Promise<AppUpdateBridge | null> {
 const UP_TO_DATE_SHOWN_MS = 3_000;
 
 export function useServerUpdateItem(): UpdateEntry {
-  const [ownApp, setOwnApp] = useState<{ phase: ServerUpdatePhase; error?: unknown }>({ phase: "idle" });
-  const [asksServer, setAsksServer] = useState(false);
+  const [ownCheck, setOwnCheck] = useState<{ phase: ServerUpdatePhase; error?: unknown }>({ phase: "idle" });
+  const [usesServerCheck, setUsesServerCheck] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
-  const [wasRead, setWasRead] = useState(false);
+  const [isUpToDateOld, setIsUpToDateOld] = useState(false);
   const otherServer = useOtherServerName();
-  const { value: check, failed, whyFailed, askAgain } = useUpdateCheck(asksServer);
+  const { value: check, failed, whyFailed, askAgain } = useUpdateCheck(usesServerCheck);
 
   const serverPhase = failed ? "error" : check ? serverCheckPhase(check) : "checking";
-  const found = isAsking ? "checking" : asksServer ? serverPhase : ownApp.phase;
-  const phase = found === "up-to-date" && wasRead ? "idle" : found;
+  const phaseNow = isAsking ? "checking" : usesServerCheck ? serverPhase : ownCheck.phase;
+  const phase = phaseNow === "up-to-date" && isUpToDateOld ? "idle" : phaseNow;
   useEffect(() => {
     if (phase !== "up-to-date") return;
-    const timer = setTimeout(() => setWasRead(true), UP_TO_DATE_SHOWN_MS);
+    const timer = setTimeout(() => setIsUpToDateOld(true), UP_TO_DATE_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [phase]);
 
   const lookForUpdate = async () => {
     const own = await ownAppUpdater();
-    if (!own) return asksServer ? askAgain() : setAsksServer(true);
-    setAsksServer(false);
+    if (!own) return usesServerCheck ? askAgain() : setUsesServerCheck(true);
+    setUsesServerCheck(false);
     await own.download?.();
     const state = await own.state();
-    setOwnApp({ phase: state.ready || state.available || state.manual ? "idle" : "up-to-date" });
+    setOwnCheck({ phase: state.ready || state.available || state.manual ? "idle" : "up-to-date" });
   };
   const row = serverUpdateRow(phase, check, appVersion(), otherServer);
-  const error = phase === "error" ? friendlyError(asksServer ? whyFailed : ownApp.error) : "";
+  const error = phase === "error" ? friendlyError(usesServerCheck ? whyFailed : ownCheck.error) : "";
   return {
     phase, check, label: row.label,
     item: {
@@ -165,9 +165,9 @@ export function useServerUpdateItem(): UpdateEntry {
         if (phase === "available" && check?.releaseUrl) return void openExternalLink(check.releaseUrl);
         if (phase === "reload") return window.location.reload();
         setIsAsking(true);
-        setWasRead(false);
+        setIsUpToDateOld(false);
         void lookForUpdate()
-          .catch((cause: unknown) => setOwnApp({ phase: "error", error: cause }))
+          .catch((cause: unknown) => setOwnCheck({ phase: "error", error: cause }))
           .finally(() => setIsAsking(false));
       },
     },
