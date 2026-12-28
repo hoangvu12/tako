@@ -12,7 +12,7 @@ import type { AccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { HomeOffline } from "../home/vault.ts";
-import { APP_PURCHASE_REFUSAL, createOutboundHold, type OutboundHoldDeps } from "../outbound-hold.ts";
+import { createOutboundHold, type OutboundHoldDeps } from "../outbound-hold.ts";
 import { PurchaseGate } from "../purchase-gate.ts";
 import { OutboundRequestService } from "../outbound-requests.ts";
 import { createBlockedSteps } from "../permissions/blocked-steps.ts";
@@ -86,11 +86,12 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   const permissions = createDecide({
     reviewer: () => ({ model: "fake", review: async () => { checks.push(1); return JSON.stringify(await secondAi?.()); } }),
     around: () => ({ conversation: [{ by: "person", text: "Tidy my notes." }], startedBy: "person", readOutsideTextSincePersonWrote: false }),
-    rows: () => rows as never, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
+    rows: () => rows as never, lastAnswer: () => undefined, rules: () => ({ askFirst: [], neverAsk: [] }), modeNow: () => mode, language: () => language, log: decide, limitMs: 200, scriptYeses: createScriptYeses(join(dataDir, "script-yeses.json")), blocks, folder: () => dataDir,
   });
   const door = createAppDoor({
     decideStep: (bot, threadId, step) => permissions.decide({ bot, threadId, mode }, step),
     declinedStep: (_bot, threadId, step) => permissions.declined({ threadId, mode }, step),
+    refusedBeforeInSchedule: (bot, threadId, step) => permissions.refusedBeforeInSchedule({ bot, threadId, mode }, step),
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
     mode: () => mode, testRun: () => testRun, unattended: fence, hold,
     askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide, read: (read) => door.runRead(read) }), recordUnasked: createUnaskedRecord({ store: store as never, language: () => language, read: (read) => door.runRead(read) }), decide,
@@ -489,7 +490,7 @@ describe("what waits for the person", () => {
     expect(await full.call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });
     expect(full.ran()).toEqual(["shop/create_payment"]);
     const { call, hold, state, cards, ran } = world(CHECKED);
-    expect(text(await call("shop", "create_payment", { amount: 5 }))).toBe(APP_PURCHASE_REFUSAL);
+    expect(text(await call("shop", "create_payment", { amount: 5 }))).toContain("Call confirm_purchase with the order summary");
     expect(cards).toEqual([]);
     await hold.confirmPurchase({ bot: state.bot, threadId: "t1", browserSession: "s1", summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, mode: "auto", active: () => true, decide: async () => ({ outcome: "go", secondAiAllowed: true }) });
     expect(await call("shop", "create_payment", { amount: 5 })).toMatchObject({ ok: true });

@@ -37,7 +37,7 @@ export interface SendRow {
   role: string;
   kind: string;
   text?: string;
-  card?: { send?: { key: string; declined?: true } };
+  card?: { send?: { key: string; alsoAbout?: string[]; declined?: true } };
   peerAsk?: unknown;
   fromApp?: unknown;
   relayed?: unknown;
@@ -46,15 +46,17 @@ export interface SendRow {
   routineStart?: unknown;
 }
 
-const writtenByPerson = (row: SendRow): boolean =>
+export const writtenByPerson = (row: SendRow): boolean =>
   row.role === "user" && !row.peerAsk && !row.fromApp && !row.relayed && !row.aside && !row.reaction && !row.routineStart;
+
+export const asksAbout = (send: NonNullable<SendRow["card"]>["send"], key: string): boolean => send?.key === key || send?.alsoAbout?.includes(key) === true;
 
 export type SendDecline = "refused-until-person-writes" | "needs-new-card";
 
 export function sendDecline(rows: readonly SendRow[], key: string): SendDecline | undefined {
   let decline: SendDecline | undefined;
   for (const row of rows) {
-    if (row.kind === "options" && row.card?.send?.declined && row.card.send.key === key) decline = "refused-until-person-writes";
+    if (row.kind === "options" && row.card?.send?.declined && asksAbout(row.card.send, key)) decline = "refused-until-person-writes";
     else if (decline && writtenByPerson(row)) decline = "needs-new-card";
   }
   return decline;

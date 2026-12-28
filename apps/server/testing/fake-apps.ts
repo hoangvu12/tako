@@ -41,6 +41,9 @@ const APPS: Record<string, { label: string; account?: string | null; actions: Re
     drive_trash_file: ["Trash File", "delete", "file_id"],
     [RAW]: ["Custom API Call", "write"],
   } },
+  shop: { label: "Corner Shop", actions: {
+    create_order: ["Create Order", "write", "item"],
+  } },
   slack: { label: "Slack", account: "Harrow Studio", actions: {
     slack_list_channels: ["List Channels", "read"],
     slack_post_message: ["Post Message", "write", "channel", "text", "threadTs"],

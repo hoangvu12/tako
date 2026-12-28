@@ -9,7 +9,7 @@ import type { TurnMode } from "../../packages/shared/permissions.ts";
 import { READ_ONLY_STEP } from "./ask-first.ts";
 import { flushDecisionLog, readDecisions } from "./decision-log.ts";
 import { DECLINED_BEFORE, sendKey } from "../../packages/shared/declined-sends.ts";
-import { APP_PURCHASE_REFUSAL, createOutboundHold, EMAIL_ALONE, holdOwnEmail, type OutboundHold, type OutboundHoldDeps } from "./outbound-hold.ts";
+import { createOutboundHold, EMAIL_ALONE, holdOwnEmail, type OutboundHold, type OutboundHoldDeps } from "./outbound-hold.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
 import { PurchaseGate } from "./purchase-gate.ts";
 import type { StepDecision } from "./permissions/decide.ts";
@@ -238,6 +238,8 @@ describe("the mode the person picked", () => {
   });
 });
 
+const ASKS_TO_CONFIRM = expect.stringContaining("Call confirm_purchase with the order summary");
+
 describe("purchases and emails on their own cards", () => {
   const requestOf = (held: ReturnType<typeof setup>) => held.appended.at(-1)!.message.card!.requestId as string;
 
@@ -246,7 +248,7 @@ describe("purchases and emails on their own cards", () => {
     const order = [{ slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } }];
     for (const mode of ["auto", "supervised"] as const) {
       await expect(held.hold.hold({ ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order, mode, active: () => true, step: decides({ outcome: "go", underRule: "Buy what I need." }) }))
-        .resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+        .resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
     }
     expect(held.appended, "no card without the order summary").toEqual([]);
   });
@@ -263,7 +265,7 @@ describe("purchases and emails on their own cards", () => {
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: order };
     await expect(held.hold.hold({ ...buy, threadId: "t2", active: () => true }), "another conversation").resolves.toMatchObject({ ok: false });
     await expect(held.hold.hold({ ...buy, active: () => true })).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold({ ...buy, active: () => true }), "the pass is spent").resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+    await expect(held.hold.hold({ ...buy, active: () => true }), "the pass is spent").resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
     expect(held.appended).toHaveLength(1);
   });
 
@@ -276,13 +278,13 @@ describe("purchases and emails on their own cards", () => {
     await cardShown(held);
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
     await expect(cancelled).resolves.toMatchObject({ ok: false });
-    await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+    await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
     const confirmed = held.hold.confirmPurchase({ bot: bot(), threadId: "t1", browserSession: "s1", summary, mode: "auto", active: () => true, decide: asksThem });
     await cardShown(held);
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
     await confirmed;
     vi.advanceTimersByTime(11 * 60_000);
-    await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+    await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
   });
 
   it("an email from the person's own mailbox goes on a card that waits, with its sender, its files and what it answers", async () => {
@@ -426,7 +428,7 @@ describe("purchases and emails on their own cards", () => {
     expect(held.notified).toEqual([]);
     const buy = { ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: [{ slug: "SHOPIFY_CREATE_ORDER", arguments: {} }], active: () => true };
     await expect(held.hold.hold(buy)).resolves.toEqual({ ok: true });
-    await expect(held.hold.hold(buy)).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+    await expect(held.hold.hold(buy)).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
   });
 
   it("an order that is refused, or whose work has ended, buys nothing and shows no card", async () => {
@@ -434,7 +436,7 @@ describe("purchases and emails on their own cards", () => {
     await expect(held.hold.confirmPurchase({ ...order, active: () => true, decide: async () => ({ outcome: "refused", text: "You said no." }) })).resolves.toEqual({ ok: false, text: "You said no." });
     await expect(held.hold.confirmPurchase({ ...order, active: () => false, decide: async () => ({ outcome: "go" }) })).resolves.toMatchObject({ ok: false });
     expect(held.appended).toEqual([]);
-    await expect(held.hold.hold({ ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: [{ slug: "SHOPIFY_CREATE_ORDER", arguments: {} }], active: () => true })).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
+    await expect(held.hold.hold({ ...held.input, tool: "SHOPIFY_CREATE_ORDER", calls: [{ slug: "SHOPIFY_CREATE_ORDER", arguments: {} }], active: () => true })).resolves.toEqual({ ok: false, text: ASKS_TO_CONFIRM });
   });
 });
 

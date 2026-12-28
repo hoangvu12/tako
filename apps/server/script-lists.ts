@@ -16,7 +16,8 @@ interface HeldAppCall extends ScriptListItem { call: ConnectorCall; files: Attac
 export interface HeldSend extends HeldAppCall { kind: "send"; mail?: Pick<CardEmail, "review" | "ownMailbox" | "inReplyToId"> }
 export interface HeldChange extends HeldAppCall { kind: "change" }
 export interface HeldMail extends ScriptListItem { kind: "mail"; frame: unknown }
-export type HeldCall = HeldAction | HeldSend | HeldChange | HeldMail;
+export type HeldStep = HeldAction | HeldSend | HeldChange | HeldMail;
+export type HeldCall = HeldStep & { stepKey: string };
 export type HeldOutcome = { state: "done"; error?: string } | { state: "failed"; error: string } | { state: "unknown" };
 
 interface ScriptList extends WaitingCard {
@@ -82,9 +83,9 @@ export function createScriptLists(deps: ScriptListsDeps) {
     show({ bot, threadId, calls, script }: { bot: Pick<BotRecord, "id" | "name" | "color" | "avatarUrl" | "notifications">; threadId: string; calls: HeldCall[]; script: ScriptWords }): string {
       const requestId = randomUUID(), items = calls.map(itemOf), language = conversationLanguage(threadId);
       const say = (key: ScriptListKey, params?: Record<string, string | number>) => serverLine(language, key, params);
-      const title = scriptListQuestion(items, say);
+      const title = scriptListQuestion(items, say), [key, ...alsoAbout] = new Set(calls.map(({ stepKey }) => stepKey));
       const subtitle = calls.length === 1 ? items[0]!.text : items.map((item, index) => `${index + 1}. ${item.title}\n${item.text}`).join("\n\n");
-      lists.show(threadId, { title, subtitle, options: scriptListButtons(items, say), waits: true, requestId, tool: SCRIPT_LIST_CARD, scriptList: { items }, script },
+      lists.show(threadId, { title, subtitle, options: scriptListButtons(items, say), waits: true, requestId, tool: SCRIPT_LIST_CARD, scriptList: { items }, script, send: { key: key!, alsoAbout } },
         (messageId) => ({ requestId, botId: bot.id, threadId, messageId, calls, items, state: "waiting" }));
       deps.notify(buildNotification("approval", bot, threadId, `${title}\n${subtitle}`, { avatarUrl: bot.avatarUrl }));
       return `${calls.length === 1 ? "1 queued call waits" : `${calls.length} queued calls wait`} for the person on one card in this chat, and nothing of ${calls.length === 1 ? "it" : "them"} is done yet. That can take hours. Do not make the calls again. Go on with other work, or end your turn: you hear in this chat, once, what the person decided and what became of each.`;
@@ -97,7 +98,7 @@ export function createScriptLists(deps: ScriptListsDeps) {
       if (!bot || list.state !== "waiting") return lists.alreadySettled(threadId, requestId);
       if (behavior === "answer") return { status: 400, body: { error: "Answer this list with yes or no." } };
       if (behavior === "deny") {
-        lists.settle({ ...list, state: "settled", news: { text: saidNo(list.items), wakes: false } }, { answered: "deny" });
+        lists.settle({ ...list, state: "settled", news: { text: saidNo(list.items), wakes: false } }, { answered: "deny", ...(card.send ? { send: { ...card.send, declined: true } } : {}) });
         return { status: 200, body: { ok: true, outcome: "rejected" } };
       }
       const running: ScriptList = { ...list, state: "running" };

@@ -18,7 +18,7 @@ export type ScriptOutcome =
   | { outcome: "returned"; output: string; onlySave?: string }
   | { outcome: "would-change"; step: string }
   | { outcome: "needs-yes" | "blocked"; step: string; said: string }
-  | { outcome: "refused-before"; step: string; earlierAnswer: EarlierAnswer }
+  | { outcome: "refused-before"; step: string; earlierAnswer: EarlierAnswer; said?: string }
   | { outcome: "computer-off"; said: string }
   | { outcome: "failed"; said: string };
 
@@ -40,9 +40,9 @@ export async function runSavedScript({ bot, code, title, scheduleInstructions, o
   const saved = { id: savedScriptId(bot.id, code), ...(scheduleInstructions === undefined ? {} : { scheduleInstructions }) };
   const run = new ScriptRun(bot.name, { title, code: redactSecretsInText(code) }, { saved, onlyLooks }), { turn, host, end } = connect(run);
   const refused = new Map<ScriptStep, EarlierAnswer>();
-  let stoppedAt = "";
+  let stoppedAt = "", refusedLast: ScriptStep | undefined;
   try {
-    const { ok, text, returned, failedOn } = await runScript({
+    const { ok, text, returned, failedOn, threw } = await runScript({
       script: code, commands: "tako", timeoutMs, signal: new AbortController().signal, clock: run.clockWithoutWaits,
       async runStep(step, signal) {
         if (!live()) return { ends: "The work that started this script ended, so it was stopped." };
@@ -50,6 +50,7 @@ export async function runSavedScript({ bot, code, title, scheduleInstructions, o
         if (run.stop) stoppedAt ||= inWords(step);
         const refusal = "error" in answer ? run.refusals.find(({ text: why }) => answer.error.includes(why)) : undefined;
         if (refusal) refused.set(step, refusal.earlierAnswer);
+        refusedLast = refusal && step;
         return answer;
       },
     });
@@ -58,7 +59,10 @@ export async function runSavedScript({ bot, code, title, scheduleInstructions, o
     if (run.stop) return { outcome: "needs-yes", step: stoppedAt, said: [run.stop.because, text].filter(Boolean).join("\n") };
     const earlierAnswer = run.alone && failedOn ? refused.get(failedOn) : undefined;
     if (failedOn && earlierAnswer) return { outcome: "refused-before", step: inWords(failedOn), earlierAnswer };
-    if (!ok) return run.computerOff ? { outcome: "computer-off", said: run.computerOff } : { outcome: "failed", said: text };
+    if (!ok && run.computerOff) return { outcome: "computer-off", said: run.computerOff };
+    const behindItsError = run.alone && threw && !failedOn && refusedLast ? refused.get(refusedLast) : undefined;
+    if (refusedLast && behindItsError) return { outcome: "refused-before", step: inWords(refusedLast), earlierAnswer: behindItsError, said: text };
+    if (!ok) return { outcome: "failed", said: text };
     const output = returned?.trim() ?? "", onlySave = onlySaveIn(output);
     if (output.length > SCRIPT_OUTPUT_MAX) return { outcome: "failed", said: `It returned more than ${SCRIPT_OUTPUT_MAX} characters.` };
     if (onlySave !== undefined) return { outcome: "returned", output: "", onlySave };

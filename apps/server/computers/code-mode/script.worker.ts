@@ -45,9 +45,9 @@ function say(line: string): void {
   if (left > 0) output += `${line.slice(0, left)}\n`;
 }
 
-function finish(ok: boolean, last?: string, { returned, failedStep }: Pick<ScriptEnd, "returned" | "failedStep"> = {}): void {
+function finish(ok: boolean, last?: string, ending: Pick<ScriptEnd, "returned" | "failedStep" | "threw"> = {}): void {
   if (last !== undefined) say(last);
-  send({ done: { ok, cut, returned, failedStep, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
+  send({ done: { ok, cut, ...ending, said: `${output}${cut ? `(cut off after ${SCRIPT_LIMITS.outputChars} characters)` : ""}`.trimEnd() } satisfies ScriptEnd });
 }
 
 function failure(thrown: unknown): string {
@@ -99,7 +99,7 @@ function goOn(): void {
   if (state.type === "pending") return finish(false, "The script waits for something that never comes, so it was stopped.");
   if (state.type === "rejected") {
     const failedStep = context.callFunction(failedStepOf, context.undefined, state.error);
-    return finish(false, failure(context.dump(state.error)), { failedStep: failedStep.error ? undefined : context.dump(failedStep.value) as number | undefined });
+    return finish(false, failure(context.dump(state.error)), { threw: true, failedStep: failedStep.error ? undefined : context.dump(failedStep.value) as number | undefined });
   }
   if (context.typeof(state.value) === "undefined") return finish(true);
   const returned = context.getString(context.unwrapResult(context.callFunction(shown, context.undefined, state.value)));

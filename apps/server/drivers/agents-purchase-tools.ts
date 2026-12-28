@@ -32,6 +32,7 @@ export const PURCHASE_TOOL_DEFINITIONS = [
           },
           required: ["merchant", "items", "total"],
         },
+        order_id: str,
       },
       required: ["summary"],
     },
@@ -41,7 +42,7 @@ export const PURCHASE_TOOL_DEFINITIONS = [
 export async function callPurchaseTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse(CONFIRM_PURCHASE_PATH, {
     method: "POST",
-    body: JSON.stringify({ summary: args.summary }),
+    body: JSON.stringify({ summary: args.summary, order_id: args.order_id }),
   });
   return ok ? { text: String(body.text ?? "Confirmed.") } : { text: String(body.error ?? "The purchase was not confirmed. Do not buy."), isError: true };
 }

@@ -218,6 +218,9 @@
               "items",
               "total"
             ]
+          },
+          "order_id": {
+            "type": "string"
           }
         },
         "required": [

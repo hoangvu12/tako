@@ -30,7 +30,7 @@ beforeAll(async () => {
   apps.answer = ({ action }) => action === "gmail_search_email" ? { mails } : { ok: true };
   bots = await launchScriptedBots(["desk", "laptop"], { env: { ...process.env, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: asked } });
   await alwaysAllowBotsOn(bots.servers);
-  for (const app of ["gmail", "googledrive"]) await api("POST", `connectors/apps/${app}/key`, { values: apps.key });
+  for (const app of ["gmail", "googledrive", "shop"]) await api("POST", `connectors/apps/${app}/key`, { values: apps.key });
 }, 120_000);
 afterAll(async () => {
   await bots?.close();
@@ -293,4 +293,88 @@ it("on Full access, a scheduled script confirms a purchase without waking anyone
   const watch = await schedule(`await tako("confirm_purchase", { summary: { merchant: "Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" } });`);
   expect(await runNow(watch)).toMatchObject(quiet);
   expect(wakes(watch)).toEqual([]);
+}, 180_000);
+
+async function inAnotherChat(bot: ScriptedBot, words: string, steps: object[]): Promise<void> {
+  const { task } = await api("POST", `bots/${bot.id}/tasks`, { title: "Another chat" }), key = `${words}-${bot.id}`;
+  bots.script(bot, { key, match: [words], timeoutMs: 60_000, steps, reply: "Fine." });
+  await api("POST", `bots/${bot.id}/messages`, { threadId: task.threadId, text: words });
+  if (steps.length) await answer(await openCard(bot), { behavior: "deny" });
+  await soon(() => bots.ran(key)).toEqual(1);
+  await bots.settled(bot);
+}
+
+it("keeps a no to a command it was once allowed, also after the person moved on to a new chat", async () => {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  const log = join(folder, "restarts.txt"), command = `echo again >> ${log}`;
+  const restarts = () => readFileSync(log, "utf8").split("\n").filter(Boolean).length;
+  const watch = await schedule(`${onLaptop(command)};`, [{ tool: "run_command", arguments: { device: "laptop", command }, anyOutcome: true }]);
+  expect(watch.routine, watch.told).toBeDefined();
+  expect(await runNow(watch)).toMatchObject(quiet);
+  const before = restarts();
+  secondAi("block");
+  await inAnotherChat(watch.bot, "RESTART-IT-NOW", blockedThenAsked({ tool: "run_command", arguments: { device: "laptop", command } }));
+  await api("POST", `bots/${watch.bot.id}/tasks`, { title: "A new chat" });
+  await runNow(watch);
+  expect(restarts()).toBe(before);
+  expect(wakes(watch)).toEqual([expect.stringContaining("the person already said no to")]);
+  expect(await runNow(watch)).toMatchObject({ ...quiet, stopped: "said-no" });
+
+  await inAnotherChat(watch.bot, "SOMETHING-ELSE", []);
+  secondAi("allow");
+  await api("POST", `routines/${watch.routine!.id}/run`);
+  expect((await openCard(watch.bot)).card.held).toContain("You said no to this before");
+  expect(restarts()).toBe(before);
+}, 240_000);
+
+it("leaves the bot asleep after a no to an order its script places through an app", async () => {
+  await modeIs("full");
+  await forgetRules();
+  const order = { server: "apps", tool: "run_app_action", arguments: { app: "shop", action: "create_order", input: { item: "Tea" } }, anyOutcome: true };
+  const watch = await schedule(`await tako("run_app_action", ${JSON.stringify(order.arguments)});`, [
+    { ...order, capture: { order: '(?:order id "|^(?![^]*order id "))([^"]*)' } },
+    { tool: "confirm_purchase", arguments: { summary: { merchant: "Corner Shop", items: [{ name: "Tea", quantity: 1 }], total: "$5" }, order_id: "{{order}}" }, anyOutcome: true },
+  ]);
+  expect(watch.routine, watch.told).toBeDefined();
+  const before = calls("create_order");
+  await modeIs("supervised");
+  await api("POST", `routines/${watch.routine!.id}/run`);
+  await answer(await openCard(watch.bot), { behavior: "deny" });
+  await bots.settled(watch.bot);
+  for (let times = 0; times < 2; times++) expect(await runNow(watch)).toMatchObject({ ...quiet, stopped: "said-no" });
+  expect(wakes(watch)).toHaveLength(1);
+  expect(calls("create_order")).toBe(before);
+}, 180_000);
+
+it("wakes the bot once for a refused step whose script ends with an error of its own", async () => {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  const inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true };
+  const watch = await schedule(`try { await tako("run_app_action", ${JSON.stringify(BIN)}); } catch { throw new Error("The old file is still there"); }`, [inChat]);
+  expect(watch.routine, watch.told).toBeDefined();
+  secondAi("block");
+  await inAnotherChat(watch.bot, "BIN-IT-NOW", blockedThenAsked(inChat));
+  await runNow(watch);
+  for (let times = 0; times < 2; times++) expect(await runNow(watch)).toMatchObject({ ...quiet, stopped: "said-no" });
+  expect(wakes(watch)).toEqual([expect.stringMatching(/already said no to.*The old file is still there/su)]);
+}, 180_000);
+
+it("wakes the bot every time for an error that has nothing to do with the step refused before it", async () => {
+  await modeIs("auto");
+  await forgetRules();
+  secondAi("allow");
+  mails = [];
+  const inChat = { server: "apps", tool: "run_app_action", arguments: BIN, anyOutcome: true };
+  const watch = await schedule(`try { await tako("run_app_action", ${JSON.stringify(BIN)}); } catch {}
+    const { mails } = await tako("run_app_action", { app: "gmail", action: "gmail_search_email", input: {} });
+    if (mails.length) throw new Error("That mail has no order number");`);
+  expect(watch.routine, watch.told).toBeDefined();
+  secondAi("block");
+  await inAnotherChat(watch.bot, "BIN-IT-NOW", blockedThenAsked(inChat));
+  mails = ["Odd one"];
+  for (let times = 0; times < 2; times++) await runNow(watch);
+  expect(wakes(watch)).toEqual(Array(2).fill(expect.stringContaining("That mail has no order number")));
 }, 180_000);

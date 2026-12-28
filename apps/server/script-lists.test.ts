@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const bot = { id: "b1", name: "Scout", color: "teal" as const, notifications: false };
-const call = (name: string): HeldCall => ({ kind: "action", what: "bots", name, action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "" });
+const call = (name: string): HeldCall => ({ kind: "action", what: "bots", name, action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "", stepKey: name });
 
 function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) {
   const rows: Array<{ id: string; card: OptionCardData }> = [];

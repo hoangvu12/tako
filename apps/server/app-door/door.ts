@@ -18,7 +18,7 @@ import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
 import { QUEUED, type EmailCardDetails, type OutboundHold, type OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import type { SendDecline } from "../../../packages/shared/declined-sends.ts";
-import { botAskedFor, type SavedScript, type Step, type StepDecision } from "../permissions/decide.ts";
+import { botAskedFor, stepKey, type EarlierRefusal, type SavedScript, type Step, type StepDecision } from "../permissions/decide.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange, RecordUnasked } from "./change-card.ts";
@@ -60,6 +60,7 @@ export interface AppDoorDeps {
   recordUnasked: RecordUnasked;
   decideStep(bot: DoorBot, threadId: string, step: Step, script?: SavedScript): Promise<StepDecision>;
   declinedStep(bot: DoorBot, threadId: string, step: Step): SendDecline | undefined;
+  refusedBeforeInSchedule(bot: DoorBot, threadId: string, step: Step): EarlierRefusal | undefined;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
     read(botId: string, threadId: string, paths: string[]): { files: AppFile[]; attachments: Attachment[] } | string;
@@ -220,9 +221,13 @@ export function createAppDoor(deps: AppDoorDeps) {
       const deciding = deps.decideStep(bot, turn.threadId, step, script?.saved);
       return script ? script.decided(deciding, onceForScript) : deciding;
     };
-    if (script?.alone && buysWithApp(call) && (mode === "auto" || mode === "supervised")) return { text: script.needsYes() };
+    if (script?.alone && buysWithApp(call) && (mode === "auto" || mode === "supervised")) {
+      const before = deps.refusedBeforeInSchedule(bot, turn.threadId, step);
+      if (before) script.refusals.push(before);
+      return { text: before?.text ?? script.needsYes() };
+    }
     if (sendsWithApp(call)) {
-      const holding = deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
+      const holding = deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], mode, active: turn.active, attachments, step: { key: stepKey(step), declined: deps.declinedStep(bot, turn.threadId, step), decide }, ...(holdForTheEnd ? { holdForScriptEnd: holdForTheEnd } : {}), appAction: async () => { const named = await thingNamed(turn.botId, call, runRead); return named.share ? appAction(call, app, named) : undefined; }, emailDetails: async () => sayingWhichAccount(await appMailDetails({ runRead }, turn.botId, call, attachments), (await accounts.list()).filter((one) => one.app === app.id).length > 1) });
       const answer = await (script ? script.whileCardIsOpen(holding) : holding);
       if (!answer.ok && answer.earlierAnswer) script?.refusals.push({ text: answer.text, earlierAnswer: answer.earlierAnswer });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
@@ -235,7 +240,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (checked.outcome === "refused") return { text: checked.text };
     const deletes = call.app.effect === "delete", botAsked = checked.outcome === "card" && botAskedFor(checked);
     if (holdForTheEnd && deletes && checked.outcome === "card" && !botAsked) {
-      holdForTheEnd({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
+      holdForTheEnd({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments, stepKey: checked.send.key });
       return { text: QUEUED, waits: true };
     }
     const alreadyAnswered = script?.hasAnswerFor(onceForScript) === true;

@@ -36,7 +36,7 @@ function ask(mode: TurnMode, body: unknown = { summary }, script?: ScriptRun, re
   };
   const outboundRequests = new OutboundRequestService();
   const hold = createOutboundHold({ purchases: purchaseGate, emailCards: { ask: () => "" }, store: store as never, dataDir, outboundRequests, holdMs: 1_000, notify: () => {} });
-  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem, refusedBefore: () => refused });
+  const route = createPurchaseRoutes({ hold, bot: () => ({ id: "b1", name: "Scout", color: "green" }) as never, mode: () => mode, decide: asksThem, refusedBeforeInSchedule: () => refused });
   const sent: Array<{ status: number; body: Record<string, unknown> }> = [];
   const json = ((_res: ServerResponse, status: number, payload: Record<string, unknown>) => { sent.push({ status, body: payload }); }) as never;
   const done = route({ method: "POST", path: CONFIRM_PURCHASE_PATH, res: {} as ServerResponse, json, botId: "b1", threadId: "t1", readBody: async () => body, browserSession: "route-s2", script });

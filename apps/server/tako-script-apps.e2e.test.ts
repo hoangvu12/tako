@@ -195,3 +195,20 @@ it.skipIf(process.platform === "win32")("works in the bot's browser", async () =
   expect(text).toContain("https://accounts.example.com/login");
   expect(browser.page.field("#email").value).toBe("ida");
 }, 90_000);
+
+it("does not ask again for what the person said no to on the list a script ended with", async () => {
+  const gus = await create("Gus"), deletes = (ts: string) => ({ app: "slack", action: "slack_delete_message", input: { ts } });
+  const code = `await tako("run_app_action", ${JSON.stringify(deletes("17"))});`;
+  const running = script(gus, code, [
+    { server: "agents", name: "run_tako_script", input: { title: "Tidy up", script: code } },
+    { server: "apps", name: "run_app_action", input: deletes("18") },
+  ]);
+  await expect.poll(async () => (await cards(gus)).length, { timeout: 40_000 }).toBe(2);
+  const [list, other] = await cards(gus);
+  expect(list!.scriptList!.items).toHaveLength(1);
+  await answer(gus, list!, "deny");
+  await answer(gus, other!, "deny");
+  expect((await running).text).toContain("already said no");
+  expect(await cards(gus)).toHaveLength(2);
+  expect(ran()).toEqual([]);
+}, 120_000);

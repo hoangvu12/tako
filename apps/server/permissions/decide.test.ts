@@ -23,7 +23,8 @@ type Answer = "allow" | "block" | { decision: "allow" | "block"; rule?: string; 
 const NOON = Date.UTC(2026, 11, 27, 12);
 
 function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person", script, file = yesesFile() }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine"; script?: SavedScript; file?: string } = {}) {
-  const rows: Row[] = [], asked: string[] = [], chosen = { mode };
+  const rows: Row[] = [], otherChat: Row[] = [], asked: string[] = [], chosen = { mode };
+  const now = () => rows.length + otherChat.length;
   const blocks = createBlockedSteps();
   const { decide, turnEnded, ruleTakenBack } = createDecide({
     reviewer: () => ({ model: "fake", review: async (question) => {
@@ -32,7 +33,7 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
       return JSON.stringify({ why: "Nobody asked for it.", ...(typeof answered === "string" ? { decision: answered } : answered) });
     } }),
     around: () => ({ conversation: [{ by: "person", text: "Clean up." }], startedBy, readOutsideTextSincePersonWrote: false }),
-    rows: () => rows, rules: () => rules, modeNow: () => chosen.mode, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
+    rows: (threadId) => (threadId === "t1" ? rows : otherChat), lastAnswer: () => otherChat.slice(-1).map(({ at, card }) => ({ threadId: "t2", at, saidNo: card?.send?.declined === true }))[0], rules: () => rules, modeNow: () => chosen.mode, now: () => NOON, language: () => undefined, log: () => {}, limitMs, scriptYeses: createScriptYeses(file), blocks, folder: () => tmpdir(),
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode, ...(script ? { script } : {}) };
   const step = (one: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, one);
@@ -41,9 +42,10 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
     asked, turnEnded, ruleTakenBack, step, botAsks,
     stepAskedAbout: async (...one: Parameters<typeof step>) => { expect(botAsks(await step(...one))).toBe(true); return step(...one); },
     personPicks: (picked: TurnMode) => { chosen.mode = picked; },
-    answered: (send: { key: string; declined?: true }, answer: "allow" | "deny") => { rows.push({ role: "bot", kind: "options", card: { send, answered: answer } }); },
-    notAnswered: (send: { key: string }) => { rows.push({ role: "bot", kind: "options", card: { send, answered: "unavailable", expired: true } }); },
-    wrote: () => { rows.push({ role: "user", kind: "text", text: "Again please." }); },
+    answered: (send: { key: string; declined?: true }, answer: "allow" | "deny") => { rows.push({ role: "bot", kind: "options", at: now(), card: { send, answered: answer } }); },
+    saidNoInAnotherChat: (key: string) => { otherChat.push({ role: "bot", kind: "options", at: now(), card: { send: { key, declined: true }, answered: "deny" } }); },
+    notAnswered: (send: { key: string }) => { rows.push({ role: "bot", kind: "options", at: now(), card: { send, answered: "unavailable", expired: true } }); },
+    wrote: () => { rows.push({ role: "user", kind: "text", at: now(), text: "Again please." }); },
   };
 }
 
@@ -231,6 +233,34 @@ describe("after the person said no", () => {
     const auto: ReturnType<typeof onAuto> = onAuto({ answer: async () => { if (auto.asked.length === 2) auto.answered({ key, declined: true }, "deny"); return auto.asked.length === 2 ? "allow" : "block"; } });
     const key = await keyOf(auto);
     expect(await auto.step()).toMatchObject({ outcome: "refused" });
+  });
+});
+
+describe("in a schedule, after the person said no in another chat", () => {
+  const inSchedule = async (given: Parameters<typeof onAuto>[0] = {}) => {
+    const auto = onAuto({ startedBy: "routine", script: { id: "s1" }, ...given });
+    auto.saidNoInAnotherChat(await keyOf(onAuto({ answer: async () => "block" })));
+    return auto;
+  };
+
+  it("refuses a command its script was allowed before, and asks again once they write here", async () => {
+    const file = yesesFile();
+    expect(await onAuto({ startedBy: "routine", script: { id: "s1" }, file }).step()).toMatchObject({ outcome: "go" });
+    const auto = await inSchedule({ file });
+    expect(await auto.step()).toMatchObject({ outcome: "refused", earlierAnswer: "said-no" });
+    auto.wrote();
+    expect(await auto.step()).toMatchObject({ outcome: "card", held: "You said no to this before, so it asks you again." });
+  });
+
+  it("still goes under a Never ask rule once they write, and at Full access at once", async () => {
+    const rule = "Deleting logs", ruled = await inSchedule({ rules: { askFirst: [], neverAsk: [rule] }, answer: async () => ({ decision: "allow", matchedRule: rule }) });
+    ruled.wrote();
+    expect(await ruled.step()).toEqual({ outcome: "go", underRule: rule });
+    expect(await (await inSchedule({ mode: "full" })).step()).toEqual({ outcome: "go" });
+  });
+
+  it("changes nothing for work the person starts", async () => {
+    expect(await (await inSchedule({ startedBy: "person", script: undefined })).step()).toMatchObject({ outcome: "go" });
   });
 });
 

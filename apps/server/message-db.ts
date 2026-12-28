@@ -672,6 +672,14 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
   return rows.map((row) => ({ threadId: row.thread_id, messageId: row.id }));
 }
 
+export function answeredCardsAbout(stepKey: string): Array<{ threadId: string; at: number; saidNo: boolean }> {
+  const rows = db().prepare(
+    `SELECT thread_id AS threadId, at, json_extract(json, '$.card.send.declined') AS declined FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' ` +
+    "AND instr(json, ?) > 0 AND (json_extract(json, '$.card.send.declined') = 1 OR json_extract(json, '$.card.answered') = 'allow') ORDER BY at DESC",
+  ).all(stepKey) as Array<{ threadId: string; at: number; declined: number | null }>;
+  return rows.map(({ declined, ...row }) => ({ ...row, saidNo: declined === 1 }));
+}
+
 export function threadsWithSuggestion(kind: string, text: string): string[] {
   const rows = db().prepare(
     `SELECT DISTINCT thread_id FROM messages INDEXED BY messages_start_sweep WHERE ${START_SWEEP} AND kind = 'text' AND text = ? AND json_extract(json, '$.setupSuggestion.kind') = ?`,

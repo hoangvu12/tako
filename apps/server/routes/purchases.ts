@@ -15,7 +15,7 @@ export interface PurchaseRouteDeps {
   bot(id: string): OutboundHoldBot | undefined;
   mode(botId: string, threadId: string): TurnMode;
   decide(bot: OutboundHoldBot, threadId: string, step: Step): Promise<StepDecision>;
-  refusedBefore(bot: OutboundHoldBot, threadId: string, step: Step): EarlierRefusal | undefined;
+  refusedBeforeInSchedule(bot: OutboundHoldBot, threadId: string, step: Step): EarlierRefusal | undefined;
 }
 
 export interface PurchaseRouteContext {
@@ -45,11 +45,11 @@ export function createPurchaseRoutes(deps: PurchaseRouteDeps) {
     const step: Step = { kind: "buy", tool: CONFIRM_PURCHASE_TOOL, target: summary.merchant, input: summary };
     const decide = async (): Promise<StepDecision> => {
       if (!script?.alone) return deps.decide(bot, threadId, step);
-      const before = deps.refusedBefore(bot, threadId, step);
+      const before = deps.refusedBeforeInSchedule(bot, threadId, step);
       if (before) script.refusals.push(before);
       return { outcome: "refused", text: before?.text ?? script.needsYes() };
     };
-    const answer = await deps.hold.confirmPurchase({ bot, threadId, browserSession: ctx.browserSession, summary, mode: deps.mode(bot.id, threadId), active: ctx.active ?? (() => true), decide });
+    const answer = await deps.hold.confirmPurchase({ bot, threadId, browserSession: ctx.browserSession, summary, mode: deps.mode(bot.id, threadId), active: ctx.active ?? (() => true), ...(typeof body.order_id === "string" ? { appOrder: body.order_id } : {}), decide });
     if (!answer.ok) return void ctx.json(ctx.res, 409, { error: answer.text });
     return void ctx.json(ctx.res, 200, {
       text: `${answer.approvedCardId ? "The person confirmed this purchase." : "This purchase is confirmed."} Take the final step now, once, then tell the person it is done with the order number if the page shows one.`,

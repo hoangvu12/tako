@@ -189,7 +189,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       `If you ask, make that call yourself. ${forLaterRuns}`,
     ];
     if (stopped.outcome === "refused-before") return [
-      `The routine's script runs without you. This time it stopped at a step ${stopped.earlierAnswer === "said-no" ? "the person already said no to" : "the person was asked about and has not answered"}; steps listed as done are done. The step:`, stopped.step,
+      `The routine's script runs without you. This time it stopped at a step ${stopped.earlierAnswer === "said-no" ? "the person already said no to" : "the person was asked about and has not answered"}; steps listed as done are done. The step:`, stopped.step, ...(stopped.said ? ["How the script ended after it:", stopped.said] : []),
       `Tell them what the routine leaves out because of it, or save a script without that step: ${save}. Later runs stop there without waking you, until the script or a rule changes or the person writes in this chat.`,
     ];
     return [
@@ -242,7 +242,7 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
         const code = probe.code!, ran = await deps.script(routine, code, context.dryRun === true);
         if (ran.outcome === "computer-off") return { trouble: ran.said };
         if (ran.outcome !== "returned") {
-          const step = "step" in ran ? sha(JSON.stringify([ran.step, deps.rules()])) : undefined;
+          const step = "step" in ran ? sha(JSON.stringify([ran.step, deps.rules(), ...(ran.outcome === "refused-before" && ran.said ? [ran.said] : [])])) : undefined;
           if (ran.outcome === "refused-before" && step && kept?.wokeForSteps?.includes(step)) return { stopped: ran.earlierAnswer };
           return wake(kept?.value ?? "", { prompt: stoppedPrompt(routine, code, ran) }, step);
         }

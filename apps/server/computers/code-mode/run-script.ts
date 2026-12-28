@@ -29,7 +29,7 @@ export type StepAnswer =
 
 export type ToWorker = { step: number; answer: { ok: true; value: unknown } | { ok: false; error: string; details?: unknown } };
 export type FromWorker = { ready: true } | { step: number; ask: ScriptStep } | { done: ScriptEnd };
-export interface ScriptEnd { ok: boolean; said: string; cut?: boolean; returned?: string; failedStep?: number }
+export interface ScriptEnd { ok: boolean; said: string; cut?: boolean; returned?: string; failedStep?: number; threw?: true }
 
 export interface ScriptResult extends ScriptEnd { text: string; pictures: Picture[]; steps: RunningStep[]; failedOn?: ScriptStep }
 

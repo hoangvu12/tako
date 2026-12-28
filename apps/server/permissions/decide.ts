@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { ACTION_KINDS, KINDS_A_READ_ONLY_BOT_MAY_DO, type ActionKind } from "../../../packages/shared/action-kinds.ts";
-import { sendDecline, sendKey, type SendDecline, type SendRow } from "../../../packages/shared/declined-sends.ts";
+import { asksAbout, sendDecline, sendKey, writtenByPerson, type SendDecline, type SendRow } from "../../../packages/shared/declined-sends.ts";
 import type { CardRuleField, PermissionRules } from "../../../packages/shared/permission-rules.ts";
 import { stricterMode, type TurnMode } from "../../../packages/shared/permissions.ts";
 import { READ_ONLY_STEP } from "../ask-first.ts";
@@ -64,12 +64,13 @@ export type StepDecision = { outcome: "go"; underRule?: string; secondAiAllowed?
 export type Decide = (turn: DecidingTurn, step: Step) => Promise<StepDecision>;
 export type AroundTheStep = Pick<PermissionCheck, "conversation" | "startedBy" | "readOutsideTextSincePersonWrote">;
 
-type AnsweredRow = SendRow & { card?: { answered?: string; expired?: boolean } };
+type AnsweredRow = SendRow & { at: number; card?: { answered?: string; expired?: boolean } };
 
 export interface DecideDeps {
   reviewer(botId: string): PermissionReviewer | null;
   around(turn: DecidingTurn): AroundTheStep;
   rows(threadId: string): readonly AnsweredRow[];
+  lastAnswer(botId: string, key: string): { threadId: string; at: number; saidNo: boolean } | undefined;
   rules(): PermissionRules;
   modeNow(turn: Pick<DecidingTurn, "bot" | "threadId">): TurnMode;
   now?(): number;
@@ -81,7 +82,7 @@ export interface DecideDeps {
   limitMs?: number;
 }
 
-const DECLINED_STEP = "Tako did not do this: the person already said no to this exact step in this chat. Do not try it again or do the same thing another way; tell them it was not done, unless they ask you for it again.";
+const DECLINED_STEP = "Tako did not do this: the person already said no to this exact step. Do not try it again or do the same thing another way; tell them it was not done, unless they ask you for it again.";
 
 const STOPPED_STEP = "Tako did not do this: the turn was stopped.";
 export const UNATTENDED_CARD_WAIT_MS = 30 * 60_000;
@@ -89,15 +90,17 @@ const CHECKED_EVERY_TIME: ReadonlySet<ActionKind> = new Set<ActionKind>(["browse
 
 const placeOf = ({ target, account, identity, click }: Step) => ({ target, account, identity, click });
 const inputOf = ({ sameAs, input }: Step) => sameAs ?? input;
-const keyOf = (step: Step) => sendKey([{ slug: step.tool, arguments: { input: inputOf(step), ...placeOf(step) } }]);
+export const stepKey = (step: Step): string => sendKey([{ slug: step.tool, arguments: { input: inputOf(step), ...placeOf(step) } }]);
 
 function declinedSince(rows: readonly AnsweredRow[], key: string) {
-  const lastYes = rows.findLastIndex(({ card }) => card?.send?.key === key && !card.send.declined && card.answered === "allow");
+  const lastYes = rows.findLastIndex(({ card }) => card?.answered === "allow" && !card.send?.declined && asksAbout(card.send, key));
   return sendDecline(rows.slice(lastYes + 1), key);
 }
 
 const unansweredSince = (rows: readonly AnsweredRow[], key: string): boolean =>
   sendDecline(rows.map((row) => (row.card?.expired && row.card.send ? { ...row, card: { send: { ...row.card.send, declined: true as const } } } : row)), key) === "refused-until-person-writes";
+
+const NO_YESES: ReadonlySet<string> = new Set();
 
 export function createDecide(deps: DecideDeps) {
   const allowedInTurn = new Map<string, Set<string>>();
@@ -109,9 +112,15 @@ export function createDecide(deps: DecideDeps) {
     return inTurn;
   }
 
-  function refusedBefore({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): EarlierRefusal | undefined {
-    const rows = deps.rows(threadId), key = keyOf(step);
-    if (declinedSince(rows, key) === "refused-until-person-writes") return { text: DECLINED_STEP, earlierAnswer: "said-no" };
+  function saidNoInAnotherChat({ bot, threadId }: Pick<DecidingTurn, "bot" | "threadId">, key: string): SendDecline | undefined {
+    const last = deps.lastAnswer(bot.id, key);
+    if (!last?.saidNo || last.threadId === threadId) return undefined;
+    return deps.rows(threadId).some((row) => row.at > last.at && writtenByPerson(row)) ? "needs-new-card" : declinedSince(deps.rows(last.threadId), key);
+  }
+
+  function earlierRefusal({ mode, ...turn }: Pick<DecidingTurn, "bot" | "mode" | "threadId">, step: Step, scheduled: boolean): EarlierRefusal | undefined {
+    const rows = deps.rows(turn.threadId), key = stepKey(step), refused = "refused-until-person-writes";
+    if (declinedSince(rows, key) === refused || (scheduled && saidNoInAnotherChat(turn, key) === refused)) return { text: DECLINED_STEP, earlierAnswer: "said-no" };
     return mode === "auto" && unansweredSince(rows, key) ? { text: NOT_ANSWERED_STEP, earlierAnswer: "not-answered" } : undefined;
   }
 
@@ -127,14 +136,13 @@ export function createDecide(deps: DecideDeps) {
       if (asks === "never" || mode === "read-only") return { outcome: "go" };
     }
 
-    const { input, target, account, click } = step, key = keyOf(step);
+    const { input, target, account, click } = step, key = stepKey(step);
     const sameStep = createHash("sha256").update(JSON.stringify([step.tool, inputOf(step), placeOf(step)])).digest("hex");
     const allowedBySecondAi = (underRule = "") => JSON.stringify(["second-ai", underRule, sameStep]);
     const rules = deps.rules(), allowed = yesesFor(turn, step.kind, rules.askFirst);
-    const allowedByAnEarlierYes = () => turn.script !== undefined && step.yesCovers !== undefined && allowed.has(step.yesCovers);
     const log = (decision: DecisionRow["decision"], rule: string, why?: string) =>
       deps.log({ threadId, botId: bot.id, botName: bot.name, tool: step.tool, decision, source: "second-ai", rule, ...step.asked, ...(why ? { why } : {}) });
-    const around = deps.around({ mode, ...turn });
+    const around = deps.around({ mode, ...turn }), scheduled = around.startedBy === "routine";
     const waits = around.startedBy === "person" || cardWaitMs === null ? {} : { waitsUntil: (deps.now ?? Date.now)() + Math.min(cardWaitMs, UNATTENDED_CARD_WAIT_MS) };
     const card = (held?: string, rule?: StoppedRule): StepCard => ({ outcome: "card", ...(held ? { held } : {}), ...(rule || waits.waitsUntil ? { rule: { ...rule, ...waits } } : {}), send: { key }, allowed: () => {
       if (CHECKED_EVERY_TIME.has(step.kind)) return;
@@ -150,16 +158,19 @@ export function createDecide(deps: DecideDeps) {
       ({ outcome: "refused", text: blockNote(deps.blocks.add(bot.id, { step: sameStep, held, rule }), why), blocked: { ...card(held, rule), logged: true } });
 
     const refusedByAnEarlierAnswer = (): StepDecision | undefined => {
-      const earlier = refusedBefore({ mode, threadId }, step);
+      const earlier = earlierRefusal({ bot, mode, threadId }, step, scheduled);
       return earlier && { ...refuse(earlier.earlierAnswer === "said-no" ? "declined-before" : "not-answered", earlier.text), earlierAnswer: earlier.earlierAnswer };
     };
     const before = refusedByAnEarlierAnswer();
     if (before) return before;
-    if (declinedSince(deps.rows(threadId), key) === "needs-new-card") return card(serverLine(deps.language(threadId), "server.approval.saidNo"));
-    if (turn.script && allowed.has(sameStep)) return { outcome: "go" };
+    const asksAgain = () => card(serverLine(deps.language(threadId), "server.approval.saidNo"));
+    if (declinedSince(deps.rows(threadId), key) === "needs-new-card") return asksAgain();
+    const asksAgainAfterNoElsewhere = scheduled && saidNoInAnotherChat(turn, key) === "needs-new-card", standing = asksAgainAfterNoElsewhere ? NO_YESES : allowed;
+    const allowedByAnEarlierYes = () => turn.script !== undefined && step.yesCovers !== undefined && standing.has(step.yesCovers);
+    if (turn.script && standing.has(sameStep)) return { outcome: "go" };
     const drafted = step.kind === "message", orderToConfirm = step.kind === "buy" && !step.click;
-    if ((asks !== "checked" && !drafted && !orderToConfirm) || mode !== "auto") return allowedByAnEarlierYes() ? { outcome: "go" } : card();
-    if (allowed.has(sameStep) || ["", ...rules.neverAsk].some((rule) => allowed.has(allowedBySecondAi(rule)))) return { outcome: "go" };
+    if ((asks !== "checked" && !drafted && !orderToConfirm) || mode !== "auto") return asksAgainAfterNoElsewhere ? asksAgain() : allowedByAnEarlierYes() ? { outcome: "go" } : card();
+    if (standing.has(sameStep) || standing.has(allowedBySecondAi()) || rules.neverAsk.some((rule) => allowed.has(allowedBySecondAi(rule)))) return { outcome: "go" };
 
     const spoken = deps.language(threadId), asked = deps.blocks.takeAsked({ botId: bot.id, threadId }, sameStep);
     if (asked) {
@@ -178,6 +189,10 @@ export function createDecide(deps: DecideDeps) {
     if (now !== mode && stricterMode(now, mode) === now) return decide({ ...turn, mode: now, live, cardWaitMs }, step);
     const meanwhile = refusedByAnEarlierAnswer();
     if (meanwhile) return meanwhile;
+    if (result.outcome === "allow" && asksAgainAfterNoElsewhere && !result.underRule) {
+      log("card-shown", "declined-before");
+      return { ...asksAgain(), logged: true };
+    }
     if (result.outcome === "allow") {
       if (!CHECKED_EVERY_TIME.has(step.kind)) allowed.add(allowedBySecondAi(result.underRule));
       log("auto-approved", result.underRule ? "never-ask-rule" : "allowed", result.underRule ?? result.why);
@@ -198,10 +213,11 @@ export function createDecide(deps: DecideDeps) {
   };
 
   const declined = ({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): SendDecline | undefined =>
-    mode === "auto" || mode === "supervised" ? declinedSince(deps.rows(threadId), keyOf(step)) : undefined;
+    mode === "auto" || mode === "supervised" ? declinedSince(deps.rows(threadId), stepKey(step)) : undefined;
 
   return {
-    decide, declined, refusedBefore,
+    decide, declined,
+    refusedBeforeInSchedule: (turn: Pick<DecidingTurn, "bot" | "mode" | "threadId">, step: Step): EarlierRefusal | undefined => earlierRefusal(turn, step, true),
     turnEnded: (threadId: string): void => { allowedInTurn.delete(threadId); },
     ruleTakenBack: (): void => { allowedInTurn.clear(); },
   };

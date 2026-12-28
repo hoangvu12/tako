@@ -37,6 +37,7 @@ export interface AppsHostDeps {
   mode: AppDoorDeps["mode"];
   decideStep: AppDoorDeps["decideStep"];
   declinedStep: AppDoorDeps["declinedStep"];
+  refusedBeforeInSchedule: AppDoorDeps["refusedBeforeInSchedule"];
   testRun(threadId: string): boolean;
   unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting">;
   attachableFolders(botId: string, threadId: string): string[];
@@ -61,7 +62,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   const namesThings: ReadsApp = (read) => door.runRead(read);
   const door = createAppDoor({
     actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), mode: deps.mode, testRun: deps.testRun, unattended: deps.unattended,
-    hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide, read: namesThings }), recordUnasked: createUnaskedRecord({ store, language: deps.language, read: namesThings }), decide,
+    hold: deps.hold, decideStep: deps.decideStep, declinedStep: deps.declinedStep, refusedBeforeInSchedule: deps.refusedBeforeInSchedule, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide, read: namesThings }), recordUnasked: createUnaskedRecord({ store, language: deps.language, read: namesThings }), decide,
     files: {
       read(botId, threadId, paths) {
         const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), savedFilesDir(dataDir, botId, threadId)]);
