@@ -142,6 +142,27 @@ describe("changelog reader", () => {
     expect(await read()).toHaveLength(1);
   });
 
+  it.each([
+    ["the time its limit starts again", 403, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(40 * 60) }, 40 * 60_000],
+    ["the seconds to wait", 429, { "retry-after": "90" }, 90_000],
+    ["no waiting time", 403, {}, 60_000],
+  ])("leaves GitHub alone after a refusal that names %s, and answers with what it read last", async (_case, status, headers, waitMs) => {
+    for (const before of [[], ["0.2.32"]]) {
+      let at = 0, asked = 0, refuses = before.length === 0;
+      const read = createChangelogReader({ now: () => at, fetch: (async () => { asked++; return refuses ? new Response("{}", { status, headers }) : answer(200, list); }) as unknown as typeof fetch });
+      const versions = async () => (await read()).map((release) => release.version);
+      if (before.length) { at = -61 * 60_000; await versions(); refuses = true; at = 0; }
+      asked = 0;
+      expect(await versions()).toEqual(before);
+      at = waitMs - 1;
+      expect(await versions()).toEqual(before);
+      expect(asked).toBe(1);
+      refuses = false; at = waitMs;
+      expect(await versions()).toEqual(["0.2.32"]);
+      expect(asked).toBe(2);
+    }
+  });
+
   it("keeps the last good list when a read fails, and never throws", async () => {
     let at = 0, fail = false;
     const fetchImpl = async () => { if (fail) throw new Error("offline"); return answer(200, list); };

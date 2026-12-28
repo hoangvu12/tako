@@ -88,16 +88,27 @@ export function createUpdateChecker(options: {
 
 export function resetDesktopUpdateCacheForTests() { desktopCache = null; }
 
+/** https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit */
+function refusedUntil({ status, headers }: Response, now: number): number | null {
+  if (status !== 403 && status !== 429) return null;
+  const waitSeconds = Number(headers.get("retry-after")), limitStartsAgain = Number(headers.get("x-ratelimit-reset")) * 1_000;
+  if (waitSeconds > 0) return now + waitSeconds * 1_000;
+  return headers.get("x-ratelimit-remaining") === "0" && limitStartsAgain > now ? limitStartsAgain : now + 60_000;
+}
+
 /** GitHub allows 60 unauthenticated REST reads an hour per IP. */
 export function createChangelogReader(options: { fetch?: typeof fetch; now?: () => number } = {}) {
   const now = options.now ?? Date.now;
   let cached: { at: number; releases: Release[] } | null = null;
   let reading: Promise<Release[]> | null = null;
+  let askAgainAt = -Infinity;
   return function releases(): Promise<Release[]> {
     if (cached && now() - cached.at < RELEASE_CHECK_TTL_MS) return Promise.resolve(cached.releases);
+    if (now() < askAgainAt) return Promise.resolve(cached?.releases ?? []);
     reading ??= (options.fetch ?? fetch)(GITHUB_RELEASES_URL, { redirect: "error", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } })
       .then(async (response) => {
         if (response.status === 404) return [];
+        askAgainAt = refusedUntil(response, now()) ?? askAgainAt;
         if (!response.ok) throw new Error(`the changelog answered ${response.status}`);
         const list: unknown = await response.json();
         if (!Array.isArray(list)) throw new Error("the changelog did not answer with a list");
