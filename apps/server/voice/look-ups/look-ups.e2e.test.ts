@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -28,16 +28,18 @@ const HANDLE = "@nova_test_bot";
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 type Service = Exclude<VoiceServiceId, "openai">;
 
-const engine = (reply: string, file: string, command: string) => ({
-  driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
-  environment: {
-    FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_REPLIES: JSON.stringify([reply, reply, reply]),
-    FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([
-      { name: "Edit", input: { file_path: `/work/${file}`, old_string: "const price = 10;", new_string: "const price = 12;" }, ok: true, output: "done" },
-      { name: "Bash", input: { command }, ok: false, output: "Exit code 1\n2 passed, 1 failed" },
-    ]),
-  },
-});
+const AFTER_CALL_TURN = "the voice call with the user has ended";
+
+function engine(toolCallsFile: string, reply: string, file: string, command: string) {
+  writeFileSync(toolCallsFile, JSON.stringify([
+    { name: "Edit", input: { file_path: `/work/${file}`, old_string: "const price = 10;", new_string: "const price = 12;" }, ok: true, output: "done", unless: AFTER_CALL_TURN },
+    { name: "Bash", input: { command }, ok: false, output: "Exit code 1\n2 passed, 1 failed", unless: AFTER_CALL_TURN },
+  ]));
+  return {
+    driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+    environment: { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_REPLIES: JSON.stringify([reply, reply, reply]), FAKE_CLAUDE_TOOL_CALLS_FILE: toolCallsFile },
+  };
+}
 
 describe.skipIf(process.platform === "win32")("what the voice looks up on a call", () => {
   let linked: LinkedServers, server: LinkedServer, telegram: FakeTelegram, web: Server, keys = "";
@@ -89,7 +91,7 @@ describe.skipIf(process.platform === "win32")("what the voice looks up on a call
     standIns = { deepgram: await startDeepgramStandIn(), gemini: await startGeminiStandIn(), elevenlabs: await startElevenLabsStandIn(), xai: await startXaiStandIn() };
     linked = await launchLinkedServers(["desktop-d"], {
       env: { ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_TREG_URL: `http://127.0.0.1:${(web.address() as AddressInfo).port}`, TAKO_TELEGRAM_POLL_SECONDS: "1", TAKO_SAVED_SECRETS_KEY_FILE: join(keys, "saved-secrets.key"), TAKO_TTS_KEY: STAND_IN_KEYS.good, TAKO_NO_TEST_BOTS: "1" },
-      instances: { own: engine("The zeppelin ticket costs 40 euros.", "shop/prices.ts", "pnpm test"), others: engine("The zeppelin hangar is rented.", "hangar/rent.ts", "make hangar") },
+      instances: { own: engine(join(keys, "own-tools.json"), "The zeppelin ticket costs 40 euros.", "shop/prices.ts", "pnpm test"), others: engine(join(keys, "others-tools.json"), "The zeppelin hangar is rented.", "hangar/rent.ts", "make hangar") },
     });
     [server] = linked.servers as [LinkedServer];
     expect((await api("PUT", "config", { tts: { deepgramKey: STAND_IN_KEYS.good, geminiKey: STAND_IN_KEYS.good }, xai: { key: STAND_IN_KEYS.good }, treg: { key: "stand-in-treg-key" } })).status).toBe(200);
