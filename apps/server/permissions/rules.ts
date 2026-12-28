@@ -23,7 +23,7 @@ export interface CardRules {
 
 const NO_CARD: RuleChange = { ok: false, status: 404, error: "No such card in this chat." };
 
-export function createCardRules({ saved, store }: { saved: SavedRules; store: Pick<Store, "messagesFor" | "patchMessage"> }): CardRules {
+export function createCardRules({ saved, store, ruleTakenBack }: { saved: SavedRules; store: Pick<Store, "messagesFor" | "patchMessage">; ruleTakenBack(): void }): CardRules {
   const cardOf = (threadId: string, requestId: string) => store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
   const change = (rules: PermissionRules): RuleChange => {
     saved.save(rules);
@@ -41,7 +41,9 @@ export function createCardRules({ saved, store }: { saved: SavedRules; store: Pi
     change(list, from, to) {
       const before = saved.read();
       if (!ruleIn(before[list], from)) return { ok: false, status: 409, error: "That rule is no longer in the list." };
-      return change(withRuleChanged(before, list, from, to));
+      const done = change(withRuleChanged(before, list, from, to));
+      ruleTakenBack();
+      return done;
     },
     offersRule(threadId, requestId) {
       const card = cardOf(threadId, requestId)?.card;
@@ -64,6 +66,7 @@ export function createCardRules({ saved, store }: { saved: SavedRules; store: Pi
       if (!message || !card?.ruleSaved) return NO_CARD;
       if (card.ruleSaved.undone || card.ruleSaved.wasThere) return { ok: false, status: 409, error: "This card added no rule that could be taken back." };
       const done = change(withoutRule(saved.read(), "neverAsk", card.ruleSaved.rule));
+      ruleTakenBack();
       patch(threadId, message.id, card, { rule: card.ruleSaved.rule, undone: true });
       return done;
     },

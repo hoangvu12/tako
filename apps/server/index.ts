@@ -3160,7 +3160,7 @@ const savedRules: SavedRules = {
   read: () => rulesOf(cfg.permissions?.rules),
   save: (rules) => { saveConfig({ permissions: { rules } }); cfg.permissions = { ...cfg.permissions, rules }; broadcast({ kind: "config", ...configStatus() }); },
 };
-const cardRules = createCardRules({ saved: savedRules, store });
+const cardRules = createCardRules({ saved: savedRules, store, ruleTakenBack: () => permissions.ruleTakenBack() });
 const aroundTheStep = createAroundTheStep({
   path: (threadId) => store.activePath(threadId), activeRun: activeRoutineRunForThread, outsideDriven: outsideDrivenThread,
   savedInstructions: (id) => routines?.listRoutines().find((routine) => routine.id === id)?.prompt ?? webhooks.instructions(id),

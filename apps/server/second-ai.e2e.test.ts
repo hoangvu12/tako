@@ -343,20 +343,32 @@ it("saves an order's rule on Always allow, gives it to the second AI with the ne
   expect(questions().at(-1)).not.toContain(RULE);
 }, 60_000);
 
-it("saves the rule of a security setting's card on Always allow, and Undo of the rule leaves the setting changed", async () => {
-  const RULE = "Turning connected apps off for a bot", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
+it("saves the rule of a security setting's card on Always allow, and Undo of the rule leaves the setting changed and asks about the same changes again", async () => {
+  const RULE = "Turning connected apps on or off for a bot", neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
   const turn = await turnOf("auto");
   await api("PATCH", `/api/bots/${turn.bot.id}`, { composio: true });
   secondAi("ask", "This changes what the bot may use.", RULE);
-  const changing = turn.calls("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio: false } }), card = await turn.waiting();
+  const change = (composio: boolean) => turn.calls("tako_action", { action: "bot.set-composio", input: { id: turn.bot.id, composio } });
+  const changing = change(false), card = await turn.waiting();
   expect(card).toMatchObject({ settingsChange: { rows: [{ setting: "bot.composio" }] }, stoppedBy: "second-ai", ruleOffer: RULE });
   await turn.respond(card.requestId, "allow", { saveRule: true });
   await changing;
   expect(await neverAsk()).toEqual([RULE]);
   expect((await turn.cards()).find(({ requestId }) => requestId === card.requestId)).toMatchObject({ answered: "allow", settingsChange: { applied: true }, ruleSaved: { rule: RULE } });
+  secondAi("allow", "Your rule covers it.", null, RULE);
+  await change(true);
+  expect((await turn.cards()).filter((one) => !one.answered)).toEqual([]);
   await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
   expect(await neverAsk()).toEqual([]);
-  expect(await turn.now()).toMatchObject({ composio: false });
+  expect(await turn.now()).toMatchObject({ composio: true });
+  secondAi("ask", "No rule covers this.");
+  for (const composio of [false, true]) {
+    const again = change(composio), asking = await turn.waiting();
+    expect(asking.held).toContain("No rule covers this.");
+    await turn.respond(asking.requestId, "allow");
+    await again;
+    expect(await turn.now()).toMatchObject({ composio });
+  }
 }, 60_000);
 
 it("asks before an order an Ask first rule covers, with no Always allow, whatever the second AI decides", async () => {

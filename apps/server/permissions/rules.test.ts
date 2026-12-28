@@ -26,7 +26,7 @@ function app(start: PermissionRules = { askFirst: [], neverAsk: [] }) {
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
   const bot = store.createBot({ name: "Scout" });
   const saved = { read: () => kept, save: (rules: PermissionRules) => { kept = rules; } };
-  const rules = createCardRules({ saved, store });
+  const rules = createCardRules({ saved, store, ruleTakenBack: () => {} });
   const card = (requestId: string) => store.messagesFor(bot.threadId).find((message) => message.card?.requestId === requestId)!.card!;
   const ask = (requestId: string, rule: { ruleOffer?: string; waitsUntil?: number } = { ruleOffer: OFFER }) => askFirst(
     { store }, bot, bot.threadId,

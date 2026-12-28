@@ -16,7 +16,7 @@ const NOON = Date.UTC(2026, 11, 27, 12);
 
 function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = { askFirst: [], neverAsk: [] }, startedBy = "person" }: { answer?: () => Promise<Answer>; mode?: TurnMode; limitMs?: number; rules?: PermissionRules; startedBy?: "person" | "routine" } = {}) {
   const rows: Row[] = [], asked: string[] = [], chosen = { mode };
-  const { decide, turnEnded } = createDecide({
+  const { decide, turnEnded, ruleTakenBack } = createDecide({
     reviewer: () => ({ model: "fake", review: async (question) => {
       asked.push(JSON.stringify(question));
       const answered = await answer();
@@ -27,7 +27,7 @@ function onAuto({ answer = async () => "allow", mode = "auto", limitMs, rules = 
   });
   const turn = { bot: { id: "b1", name: "Scout" }, threadId: "t1", mode };
   return {
-    asked, turnEnded,
+    asked, turnEnded, ruleTakenBack,
     personPicks: (picked: TurnMode) => { chosen.mode = picked; },
     step: (step: Step = COMMAND, live?: () => boolean, cardWaitMs?: number | null) => decide({ ...turn, live, cardWaitMs }, step),
     answered: (send: { key: string; declined?: true }, answer: "allow" | "deny") => { rows.push({ role: "bot", kind: "options", card: { send, answered: answer } }); },
@@ -104,6 +104,24 @@ describe("whether a step goes, asks or is refused", () => {
     const stopped = onAuto({ answer: async () => "ask" }), card = await stopped.step();
     if (card.outcome === "card") card.allowed();
     expect(await stopped.step()).toEqual({ outcome: "go" });
+  });
+
+  it("checks a step anew in the same turn once a rule is taken back, also one still being checked then", async () => {
+    const answers: Array<() => void> = [];
+    const auto = onAuto({ answer: () => new Promise((resolve) => { answers.push(() => resolve("allow")); }) });
+    const during = auto.step();
+    auto.ruleTakenBack();
+    answers[0]!();
+    await during;
+    const after = auto.step();
+    await expect.poll(() => answers.length).toBe(2);
+    answers[1]!();
+    await after;
+    await auto.step();
+    expect(auto.asked).toHaveLength(2);
+    auto.ruleTakenBack();
+    void auto.step();
+    await expect.poll(() => auto.asked.length).toBe(3);
   });
 
   it("takes the same command on another computer of the same name as another step", async () => {

@@ -149,5 +149,9 @@ export function createDecide(deps: DecideDeps) {
   const declined = ({ mode, threadId }: Pick<DecidingTurn, "mode" | "threadId">, step: Step): SendDecline | undefined =>
     mode === "auto" || mode === "supervised" ? declinedSince(deps.rows(threadId), keyOf(step)) : undefined;
 
-  return { decide, declined, turnEnded: (threadId: string): void => { allowedInTurn.delete(threadId); } };
+  return {
+    decide, declined,
+    turnEnded: (threadId: string): void => { allowedInTurn.delete(threadId); },
+    ruleTakenBack: (): void => { allowedInTurn.clear(); },
+  };
 }
