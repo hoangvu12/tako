@@ -4,9 +4,11 @@ import { TextField } from "@/components/atoms/TextField";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Pressable } from "@/components/atoms/Pressable";
 import { useRuleEditing, type RuleEditing } from "@/components/organisms/permissions/PermissionRuleLists";
+import { WishLimit } from "@/components/organisms/permissions/WishLimit";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { ruleToEdit } from "@/lib/permission-card";
+import { wishIn } from "@/lib/permission-settings";
 import { listIsFull, RULE_MAX_CHARS, type RuleList } from "../../../../../packages/shared/permission-rules";
 import { Check, Pause, Plus, Trash2, X } from "../../icons";
 import { haptic } from "../haptics";
@@ -52,9 +54,10 @@ function RuleListCard({ list, title, heading, mark, editing, startWith }: { list
       {rules.map((rule) => open && "rule" in open && open.rule === rule
         ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
         : (
-          <div key={rule} data-permission-rule="" className={cn(rowCls, "gap-1 py-1")}>
-            <Pressable aria-label={`${t("permCard.editRule")}: ${rule}`} onClick={() => { haptic("pick"); setOpen({ rule }); }} className={cn(rowTitleCls, "min-w-0 flex-1 py-2 text-left text-ink-secondary [--row-title-weight:var(--font-weight-normal)]")}>{rule}</Pressable>
-            <IconButton label={`${t("permRules.remove")}: ${rule}`} disabled={editing.saving} onClick={() => { haptic("pick"); void editing.remove(list, rule); }}><Trash2 aria-hidden size={18} /></IconButton>
+          <div key={rule} data-permission-rule="" className={cn(rowCls, "flex-wrap gap-x-1 gap-y-0 py-1")}>
+            <Pressable aria-label={`${t("permCard.editRule")}: ${wishIn(rule).short}`} onClick={() => { haptic("pick"); setOpen({ rule }); }} className={cn(rowTitleCls, "min-w-0 flex-1 py-2 text-left text-ink-secondary [--row-title-weight:var(--font-weight-normal)]")}>{wishIn(rule).short}</Pressable>
+            <IconButton label={`${t("permRules.remove")}: ${wishIn(rule).short}`} disabled={editing.saving} onClick={() => { haptic("pick"); void editing.remove(list, rule); }}><Trash2 aria-hidden size={18} /></IconButton>
+            <WishLimit limit={wishIn(rule).limit} />
           </div>
         ))}
       {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}

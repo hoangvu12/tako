@@ -3,11 +3,24 @@ import { activeLocale, t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { localDay } from "@/lib/transcript-derivations";
 import { formatCost } from "@/lib/usage-trace";
+import type { LocaleKey } from "@/locales";
 import { LOOK_HOURS, type CheckInDid, type CheckInLook, type CheckInRead, type LooksPerDay } from "../../../../../../packages/shared/check-in";
 
 const DAYS_BY_WEEKDAY = 7;
 
 const listed = (parts: string[]) => new Intl.ListFormat(activeLocale(), { style: "short", type: "unit" }).format(parts);
+
+type Run<T> = [T, ...T[]];
+
+function inRuns<T>(items: readonly T[], belongs: (run: Run<T>, next: T) => boolean): Run<T>[] {
+  const runs: Run<T>[] = [];
+  for (const item of items) {
+    const run = runs.at(-1);
+    if (run && belongs(run, item)) run.push(item);
+    else runs.push([item]);
+  }
+  return runs;
+}
 
 function whenBefore(at: number, now: number): string {
   const days = localDay(now) - localDay(at);
@@ -28,20 +41,36 @@ export function lookHours(looksPerDay: LooksPerDay): string {
   return looksPerDay === 3 ? t("checkIn.looks.hours.3", { first, second, third }) : t("checkIn.looks.hours.1", { first });
 }
 
-const ON_THE_LIST = { listed: "checkIn.did.listed", updated: "checkIn.did.updated", finished: "checkIn.did.finished", dropped: "checkIn.did.dropped" } as const;
+const ABOUT_IT = { listed: "checkIn.did.listed", updated: "checkIn.did.updated", finished: "checkIn.did.finished", dropped: "checkIn.did.dropped", prepared: "checkIn.did.prepared" } as const;
+const TWO_IN_ONE: Partial<Record<string, LocaleKey>> = {
+  "listed updated": "checkIn.did.listed",
+  "listed prepared": "checkIn.did.listedAndPrepared",
+  "updated prepared": "checkIn.did.updatedAndPrepared",
+};
+const SENDS_EMAIL = new Set(["send email", "send draft"]);
 
-function didLine(did: CheckInDid): string {
-  switch (did.kind) {
-    case "remembered": return t("checkIn.did.remembered", { text: did.text });
-    case "prepared": return t("checkIn.did.prepared", { title: did.title });
-    case "acted": {
-      const { app, action, to } = did;
-      const line = to ? t("checkIn.did.actedTo", { app, action, to }) : t("checkIn.did.acted", { app, action });
-      return did.isUnsure ? t("checkIn.did.unsure", { line }) : line;
-    }
-    default: return t(ON_THE_LIST[did.kind], { name: did.name });
+type Acted = Extract<CheckInDid, { kind: "acted" }>;
+type AboutIt = Extract<CheckInDid, { kind: keyof typeof ABOUT_IT }>;
+const isAboutIt = (did: CheckInDid): did is AboutIt => did.kind in ABOUT_IT;
+const nameOf = (did: AboutIt): string => (did.kind === "prepared" ? did.title : did.name);
+const inOne = (one: CheckInDid, next: CheckInDid | undefined): LocaleKey | undefined =>
+  next && isAboutIt(one) && isAboutIt(next) && nameOf(one) === nameOf(next) ? TWO_IN_ONE[`${one.kind} ${next.kind}`] : undefined;
+
+function actedLine({ app, action, to, isUnsure }: Acted): string {
+  if (SENDS_EMAIL.has(action.toLowerCase())) {
+    if (to) return t(isUnsure ? "checkIn.did.maybeEmailedTo" : "checkIn.did.emailedTo", { app, to });
+    return t(isUnsure ? "checkIn.did.maybeEmailed" : "checkIn.did.emailed", { app });
   }
+  const line = to ? t("checkIn.did.actedTo", { app, action, to }) : t("checkIn.did.acted", { app, action });
+  return isUnsure ? t("checkIn.did.unsure", { line }) : line;
 }
+
+function didLine([first, next]: Run<CheckInDid>): string {
+  if (isAboutIt(first)) return t(inOne(first, next) ?? ABOUT_IT[first.kind], { name: nameOf(first) });
+  return first.kind === "acted" ? actedLine(first) : t("checkIn.did.remembered", { text: first.text });
+}
+
+const didLines = (did: CheckInDid[]): string[] => inRuns(did, (run, next) => run.length === 1 && inOne(run[0], next) !== undefined).map(didLine);
 
 function reviewLine(at: number, now: number): string {
   if (localDay(now) <= localDay(at)) return t("checkIn.outcome.reviewedYesterday");
@@ -56,9 +85,10 @@ function withoutMessageLine({ kind, about, at, did = [] }: CheckInLook, now: num
   if (kind === "first") return t("checkIn.outcome.first");
   if (kind === "new-app" && about) return t("checkIn.outcome.newApp", { apps: about });
   if (kind === "follow-up" && about) return t("checkIn.outcome.followUp", { about });
-  const most = did.find((one) => one.kind === "acted") ?? did[0];
-  if (!most) return t("checkIn.outcome.quiet");
-  return did.length > 1 ? t("checkIn.outcome.didMore", { line: didLine(most), count: did.length - 1 }) : didLine(most);
+  const acted = did.find((one) => one.kind === "acted"), lines = didLines(did);
+  const line = acted ? actedLine(acted) : lines[0];
+  if (!line) return t("checkIn.outcome.quiet");
+  return lines.length > 1 ? t("checkIn.outcome.didMore", { line, count: lines.length - 1 }) : line;
 }
 
 export function outcomeLine(look: CheckInLook, now = Date.now()): string {
@@ -93,20 +123,12 @@ export function lookDetail(look: CheckInLook): Array<{ name: string; lines: stri
     { name: t("checkIn.detail.asked"), lines: look.asked ?? [] },
     { name: t("checkIn.detail.read"), lines: [readLine(look)] },
     { name: t("checkIn.detail.found"), lines: look.found ?? [] },
-    { name: t("checkIn.detail.did"), lines: (look.did ?? []).map(didLine) },
+    { name: t("checkIn.detail.did"), lines: didLines(look.did ?? []) },
   ].filter(({ lines }) => lines.length > 0);
 }
 
 const nothingChanged = ({ outcome }: CheckInLook): boolean => outcome.kind === "skipped";
 
-export function skipsTogether(looks: CheckInLook[]): CheckInLook[][] {
-  const lines: CheckInLook[][] = [];
-  for (const look of looks) {
-    const line = lines.at(-1);
-    if (line && nothingChanged(look) && nothingChanged(line[0]!)) line.push(look);
-    else lines.push([look]);
-  }
-  return lines;
-}
+export const skipsTogether = (looks: CheckInLook[]): CheckInLook[][] => inRuns(looks, ([first], next) => nothingChanged(first) && nothingChanged(next));
 
 export const skippedTimes = (looks: CheckInLook[]): string => listed(looks.map(({ at }) => lookWhen(at)));

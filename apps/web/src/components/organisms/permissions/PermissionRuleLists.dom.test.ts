@@ -80,3 +80,21 @@ it.each(lists)("opens the rule a card asked to edit (%s)", async (_, Lists) => {
   await show(Lists, { askFirst: [], neverAsk: ["Replying to Sam"] });
   expect(list("neverAsk").querySelector("input")?.value).toBe("Replying to Sam");
 });
+
+const SAID = "Yes, answer the airline about this refund yourself. ".repeat(8).trim();
+const wish = (words: string) => `Answer the airline about this refund. Only as far as I said it: "${words}"`;
+
+it.each(lists)("shows what was allowed first, and opens the person's own long message under it (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: [], neverAsk: [wish(SAID)] });
+  expect(list("neverAsk").textContent).toContain("Answer the airline about this refund");
+  expect(list("neverAsk").textContent).not.toContain(SAID);
+  await press(list("neverAsk"), "Only as far as I said it");
+  expect(list("neverAsk").textContent).toContain(SAID);
+  await press(list("neverAsk"), "Remove rule");
+  expect(saved).toEqual([{ method: "PATCH", list: "neverAsk", from: wish(SAID), to: "" }]);
+});
+
+it.each(lists)("shows a short message at once (%s)", async (_, Lists) => {
+  await show(Lists, { askFirst: [], neverAsk: [wish("Answer them yourself")] });
+  expect(list("neverAsk").textContent).toContain('Only as far as I said it: "Answer them yourself"');
+});

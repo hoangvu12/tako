@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { ruleToEdit } from "@/lib/permission-card";
+import { wishIn } from "@/lib/permission-settings";
 import { api, useStore } from "@/state/store";
 import { listIsFull, RULE_MAX_CHARS, rulesOf, type PermissionRules, type RuleList } from "../../../../../../packages/shared/permission-rules";
 import { TextField } from "@/components/atoms/TextField";
@@ -13,6 +14,7 @@ import { Icon } from "@/components/atoms/icons/Icon";
 import { RowSection, Rows } from "@/components/molecules/RowGroup";
 import { rowCls, rowTitleCls } from "@/components/molecules/Row";
 import { Problem } from "@/components/molecules/Problem";
+import { WishLimit } from "./WishLimit";
 
 const textCls = "text-label tracking-[0.015em]";
 const REVEALED = "opacity-0 transition-opacity duration-[120ms] group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100";
@@ -95,12 +97,13 @@ function RuleListCard({ list, title, mark, editing, startWith }: { list: RuleLis
       {rules.map((rule) => open && "rule" in open && open.rule === rule
         ? <RuleField key={rule} start={rule} saving={editing.saving} onCancel={close} onSave={(to) => void editing.change(list, rule, to).then(close)} />
         : (
-          <div key={rule} data-permission-rule="" className={cn(rowCls, "group/row gap-1")}>
-            <p className={cn(textCls, "min-w-0 flex-1 wrap-break-word text-ink-secondary")}>{rule}</p>
+          <div key={rule} data-permission-rule="" className={cn(rowCls, "group/row flex-wrap gap-x-1 gap-y-0.5")}>
+            <p className={cn(textCls, "min-w-0 flex-1 wrap-break-word text-ink-secondary")}>{wishIn(rule).short}</p>
             <span className={cn(REVEALED, "-me-[7px] flex shrink-0 gap-1")}>
               <IconButton square size="row" label={t("permCard.editRule")} onClick={() => setOpen({ rule })}><Icon name="pencil" size={14} /></IconButton>
               <IconButton square size="row" label={t("permRules.remove")} disabled={editing.saving} onClick={() => void editing.remove(list, rule)}><Icon name="trash" size={14} /></IconButton>
             </span>
+            <WishLimit limit={wishIn(rule).limit} />
           </div>
         ))}
       {open && "adding" in open && <RuleField start="" saving={editing.saving} onCancel={close} onSave={(rule) => void editing.add(list, rule).then(close)} />}

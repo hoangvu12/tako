@@ -8,8 +8,9 @@ import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";
 import { t } from "@/lib/i18n";
-import { canCheckSteps, modeOptions, rulesRest } from "@/lib/permission-settings";
+import { canCheckSteps, modeOptions, rulesAreOff, rulesRest } from "@/lib/permission-settings";
 import { modelNameBesideLogo } from "@/lib/simple-model-menu";
+import { useCheckIn } from "@/state/server-data/check-in";
 import { useStore } from "@/state/store";
 import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { permissionModeOf } from "../../../../../packages/shared/permissions";
@@ -46,6 +47,7 @@ function usePermissionPages(): { title: string; back: (() => void) | undefined; 
   const { save, error } = useConfigSave("permissionMode.error");
   const saved = state.config?.permissions;
   const mode = permissionModeOf(saved?.mode);
+  const { status: checkIn } = useCheckIn();
   const checkingModel = saved?.checkingModel ?? null;
   const { instance, name, account } = useModelOrAutomatic(checkingModel);
   const devices = useDevices().value?.devices ?? [];
@@ -84,7 +86,7 @@ function usePermissionPages(): { title: string; back: (() => void) | undefined; 
               )}
             />
           </Card>
-          <PhoneRuleLists resting={mode !== "auto"} />
+          <PhoneRuleLists resting={rulesAreOff(mode, checkIn.enabled)} />
           {devices.length > 0 && (
             <Card label={t("permissionComputers.title")} hint={t("permissionComputers.hint")}>
               {devices.map((device) => <ComputerRow key={device.id} device={device} onPick={() => setPicking({ computer: device.id })} />)}

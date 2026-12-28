@@ -192,7 +192,7 @@ describe("the check-in's page", () => {
     expect(titles()).toHaveLength(3);
     expect(text()).toContain("$0.13 in 7 days");
     await press("Show all 6");
-    expect(titles()).toEqual(["Told you: your flight to SF is delayed", "Nothing changed, skipped", "Looked, nothing worth telling you", "Gmail: Send Email, to dana@example.com, and 1 more", "Failed: Gmail didn't answer", "Tells you soon: the deck is due"]);
+    expect(titles()).toEqual(["Told you: your flight to SF is delayed", "Nothing changed, skipped", "Looked, nothing worth telling you", "Sent an email with Gmail to dana@example.com, and 1 more", "Failed: Gmail didn't answer", "Tells you soon: the deck is due"]);
     expect(values()).toEqual(["$0.06", "$0.00", "$0.03", "$0.04", "-", "$0.00"]);
   });
 
@@ -227,7 +227,7 @@ describe("the check-in's page", () => {
         found: ["Dana still waits for the deck."],
         did: [
           { kind: "listed", name: "Send Dana the deck" }, { kind: "updated", name: "Book the room" }, { kind: "finished", name: "Pay the invoice" }, { kind: "dropped", name: "Old errand" },
-          { kind: "remembered", text: "Dana leads the project" }, { kind: "prepared", title: "Write to Dana" },
+          { kind: "remembered", text: "Dana leads the project" }, { kind: "listed", name: "Write to Dana" }, { kind: "prepared", title: "Write to Dana" }, { kind: "prepared", title: "Plan the week" },
           { kind: "acted", app: "Calendar", action: "Create Event" }, { kind: "acted", app: "Gmail", action: "Send Email", to: "dana@example.com", isUnsure: true },
         ],
       }),
@@ -240,7 +240,7 @@ describe("the check-in's page", () => {
       ["Asked", ["What changed since 8 AM?", "Can I save you time?"]],
       ["Read", ["Gmail, What I'm keeping track of, your chat with Planner, shop.example"]],
       ["Found", ["Dana still waits for the deck."]],
-      ["Did", ["Added to the list: Send Dana the deck", "Updated on the list: Book the room", "Finished: Pay the invoice", "Taken off the list: Old errand", "Remembered: Dana leads the project", "Prepared: Write to Dana", "Calendar: Create Event", "Gmail: Send Email, to dana@example.com (not confirmed)"]],
+      ["Did", ["Added to the list: Send Dana the deck", "Updated on the list: Book the room", "Finished: Pay the invoice", "Taken off the list: Old errand", "Remembered: Dana leads the project", "Prepared and added to the list: Write to Dana", "Prepared: Plan the week", "Calendar: Create Event", "May have sent an email with Gmail to dana@example.com"]],
     ]);
     await pressLook("Told you: the deck is due");
     await pressLook("Nothing changed, skipped");

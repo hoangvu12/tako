@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
-import { canCheckSteps, modeOptions, rulesRest } from "@/lib/permission-settings";
+import { canCheckSteps, modeOptions, rulesAreOff, rulesRest } from "@/lib/permission-settings";
+import { useCheckIn } from "@/state/server-data/check-in";
 import { useStore } from "@/state/store";
 import { permissionModeOf } from "../../../../../../packages/shared/permissions";
 import { AdminOnly } from "@/components/organisms/settings/AdminOnly";
@@ -15,6 +16,7 @@ export function PermissionsPane() {
   const { state } = useStore();
   const saved = state.config?.permissions;
   const mode = permissionModeOf(saved?.mode);
+  const { status: checkIn } = useCheckIn();
   const modeSave = useConfigSave("permissionMode.error"), checkingSave = useConfigSave("permissionMode.error");
   const saving = modeSave.saving || checkingSave.saving;
   const checkingModel = saved?.checkingModel ?? null;
@@ -49,7 +51,7 @@ export function PermissionsPane() {
         </ItemRow>
       </Card>
       {mode !== "auto" && <p role="note" data-permission-rules-rest="" className="-mt-[18px] -mb-1 px-3 text-label tracking-[0.015em] text-warning">{rulesRest(mode)}</p>}
-      <RuleLists resting={mode !== "auto"} />
+      <RuleLists resting={rulesAreOff(mode, checkIn.enabled)} />
       <ComputersGroup />
     </AdminOnly>
   );
