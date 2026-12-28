@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { WelcomeFlow } from "../../apps/web/src/components/onboarding/WelcomeFlow";
-import { SettingsModal } from "../../apps/web/src/components/SettingsModal";
-import { ConnectAiDialog } from "../../apps/web/src/components/onboarding/ConnectAi";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { WelcomeFlow } from "../../apps/web/src/components/organisms/onboarding/WelcomeFlow";
+import { SettingsModal } from "../../apps/web/src/components/organisms/settings/SettingsModal";
+import { ConnectAiDialog } from "../../apps/web/src/components/organisms/onboarding/ConnectAi";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import { applySkin } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/styles.css";

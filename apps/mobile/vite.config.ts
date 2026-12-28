@@ -16,7 +16,7 @@ const allow = existsSync(modules) ? [repoRoot, realpathSync(modules)] : [repoRoo
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 const target = `http://127.0.0.1:${process.env.TAKO_PORT || 8799}`;
 
-const drawingRenderer = fileURLToPath(new URL("../web/src/components/designs/renderer.ts", import.meta.url));
+const drawingRenderer = fileURLToPath(new URL("../web/src/components/organisms/designs/renderer.ts", import.meta.url));
 const pictureOnlyRenderer = fileURLToPath(new URL("./src/picture-only-renderer.ts", import.meta.url));
 const designsAsPictures: Plugin = {
   name: "designs-as-pictures",

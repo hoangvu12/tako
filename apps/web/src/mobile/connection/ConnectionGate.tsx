@@ -1,6 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { MascotLoader } from "@/components/MascotLoader";
+import { MascotLoader } from "@/components/organisms/app-frame/MascotLoader";
 import { saveServerIdentityIfMissing, sealForPageServer, sealForPlace } from "@/lib/sealed-send";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";

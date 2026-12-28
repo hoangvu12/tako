@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { MarkState } from "../components/mascot-engine";
+import type { MarkState } from "../components/atoms/tako/mascot-engine";
 import { createAnimator } from "./animator";
 import { createDirector } from "./director";
 import { holdTako, stillTakoMarkup, takoSourceId } from "./engine";

@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { X } from "@/icons";
+import { useStore, visibleMessages, type Message } from "@/state/store";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
+import { isPersistentQuestionCard, parseChoices } from "../../../../../../packages/shared/ask-question";
+import { ASK_QUIET_BUTTON, AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
+import { ExpandableText } from "@/components/molecules/ExpandableText";
+
+const MAX_CHOICES = 6;
+
+export function typedPast(card: Message, transcript: Message[]): boolean {
+  const index = transcript.findIndex((entry) => entry.id === card.id);
+  return index >= 0 && transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
+}
+
+export function shouldHideOnboardingCard(message: Message, transcript: Message[]): boolean {
+  const { kind, card } = message;
+  if (kind !== "options" || !card || card.requestId) return false;
+  return Boolean(card.dismissed || card.answered) || typedPast(message, transcript);
+}
+
+function canDismissOptionCard(card: NonNullable<Message["card"]>): boolean {
+  if (card.requestId && isPersistentQuestionCard(card)) return card.answered === "answer" && !card.dismissed;
+  return true;
+}
+
+export function OptionCard({
+  botId,
+  threadId,
+  message,
+}: {
+  botId: string;
+  threadId?: string;
+  message: Message;
+}) {
+  const { state, dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
+  const [custom, setCustom] = useState("");
+  const card = message.card;
+  const bot = state.bots.find((candidate) => candidate.id === botId);
+  const transcript = bot ? visibleMessages(bot) : [];
+  if (!card || shouldHideOnboardingCard(message, transcript) || (card.requestId && card.dismissed && card.answered)) return null;
+
+  const options = parseChoices(card.options, MAX_CHOICES) ?? [];
+  const quiet = !card.answered && typedPast(message, transcript);
+
+  const answer = (text: string) => {
+    if (!text.trim()) return;
+    dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text.trim(),
+      onError: (_, showBanner) => answerFailed({ botId, threadId: threadId ?? bot?.threadId ?? null, messageId: message.id }, showBanner) });
+    if (card.requestId) returnFocusToComposer();
+  };
+
+  const dismiss = canDismissOptionCard(card)
+    ? () => dispatch({ type: "dismissCard", botId, threadId, messageId: message.id })
+    : undefined;
+
+  if (card.requestId && card.answered) {
+    const closed = !card.answeredText && (card.answered === "deny" || card.answered === "unavailable");
+    const picked = closed ? undefined : card.answeredText ?? (card.answered === "answer" || card.answered === "allow" ? "" : card.answered);
+    return (
+      <AskSettledLine
+        ariaLabel={card.title}
+        tone={picked === undefined ? "closed" : "done"}
+        action={dismiss && (
+          <button type="button" onClick={dismiss} aria-label={t("onboarding.card.dismiss")} title={t("onboarding.card.dismiss")} className={cn(ASK_QUIET_BUTTON, "w-7 px-0")}>
+            <X size={14} />
+          </button>
+        )}
+      >
+        {closed ? t("question.status.closed") : picked ? settledAnswer(picked, options) : <span>{card.title} · {t("question.status.answered")}</span>}
+      </AskSettledLine>
+    );
+  }
+
+  return (
+    <AskCard
+      ariaLabel={card.title}
+      title={card.title}
+      explanation={card.subtitle ? <ExpandableText text={card.subtitle} className="text-[14px] leading-5 text-ink-secondary" /> : undefined}
+      onDismiss={dismiss}
+      dismissLabel={t("onboarding.card.dismiss")}
+    >
+      {options.length > 0 && (
+        <AskChoices
+          choices={options.map((label) => ({ label }))}
+          label={card.title}
+          picked={card.answeredText ?? card.answered ? [card.answeredText ?? card.answered!] : []}
+          disabled={Boolean(card.answered)}
+          quiet={quiet}
+          onPick={answer}
+        />
+      )}
+      {!card.answered && !card.tool && !card.fixedOptions && (
+        <div className={options.length > 0 ? "mt-px" : undefined}>
+          <AskReply
+            letter={options.length ? choiceLetter(options.length) : undefined}
+            label={t("onboarding.card.custom")}
+            placeholder={t(options.length ? "question.somethingElse" : "onboarding.card.custom")}
+            value={custom}
+            onChange={setCustom}
+            onSend={answer}
+          />
+        </div>
+      )}
+    </AskCard>
+  );
+}

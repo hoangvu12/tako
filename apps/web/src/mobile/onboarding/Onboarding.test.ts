@@ -7,7 +7,7 @@ import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 import { Onboarding } from "./Onboarding";
 import { redeemPairing } from "../connection/pair";
 
-vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
+vi.mock("@/components/atoms/Avatar", () => ({ TakoAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
 vi.mock("motion/react", async (original) => {
   const actual = await original<typeof import("motion/react")>();
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, whileTap: _w, variants: _v, layout: _l, ...rest }: Record<string, unknown>) => rest;

@@ -1,4 +1,4 @@
-import type { MarkState } from "../components/mascot-engine.ts";
+import type { MarkState } from "../components/atoms/tako/mascot-engine.ts";
 import { LONGEST_STEP_SECONDS, createAnimator, type Animator, type Gaze, type LookWay } from "./animator.ts";
 import { createDirector, markMoves, markState, seedOf, type Director } from "./director.ts";
 import { takoMarkup, type TakoPaint } from "./draw.ts";

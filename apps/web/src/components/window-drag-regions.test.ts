@@ -10,8 +10,8 @@ type Chrome = "mac-inset" | "win-caption" | "native";
 const PLATFORM: Record<Chrome, string> = { "mac-inset": "darwin", "win-caption": "win32", native: "linux" };
 const fixture = { chrome: "native" as Chrome };
 
-const { ChatView } = await import("./ChatView");
-const { DesktopCapabilitiesProvider, WindowDragStrip, captionChrome } = await import("./DesktopCapabilities");
+const { ChatView } = await import("@/components/organisms/chat/ChatView");
+const { DesktopCapabilitiesProvider, WindowDragStrip, captionChrome } = await import("@/components/organisms/app-frame/DesktopCapabilities");
 
 const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const noDragRule = /\/\* Window drag regions\.[\s\S]*?\*\/\s*([^{]+)\{\s*-webkit-app-region: no-drag;/.exec(css);

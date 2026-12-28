@@ -1,5 +1,5 @@
-import { lastLine } from "@/components/sidebar-preview";
-import { threadRecency } from "@/components/SidebarThreadRow";
+import { lastLine } from "@/components/organisms/sidebar/sidebar-preview";
+import { threadRecency } from "@/components/organisms/sidebar/SidebarThreadRow";
 import { botEngine } from "@/lib/failed-turn";
 import { activeLocale } from "@/lib/i18n";
 import { snapshotArrays } from "../api";

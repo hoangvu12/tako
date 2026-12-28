@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { TakoAvatar } from "@/components/Avatar";
-import { NewBotDevice } from "@/components/DeviceMenu";
-import { BodyGrid, LookGrid } from "@/components/LookGrid";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { TakoAvatar } from "@/components/atoms/Avatar";
+import { NewBotDevice } from "@/components/organisms/computers/DeviceMenu";
+import { BodyGrid, LookGrid } from "@/components/organisms/bot-panel/LookGrid";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { PICKER_COLORS, colorSwatch, type TakoColor } from "@/lib/mascot";

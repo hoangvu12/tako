@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { withOpenSettings } from "@/components/OpenSystemSettings";
-import { withVoiceSettings } from "@/components/OpenVoiceSettings";
+import { withOpenSettings } from "@/components/organisms/permissions/OpenSystemSettings";
+import { withVoiceSettings } from "@/components/organisms/voice/OpenVoiceSettings";
 import { t } from "../i18n";
 import type { VoiceEnd } from "./bridge";
 import type { systemEngineWhere, ResolvedEngine } from "./engines";

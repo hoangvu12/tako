@@ -1,7 +1,7 @@
 // Security: Shiki's output is generator-escaped; nothing else reaches the DOM as HTML.
 import { useMemo, useState } from "react";
 import { Check, Copy, Share, WrapText } from "../../icons";
-import { codeLanguageLabel, useHighlightedCode } from "@/components/CodeBlock";
+import { codeLanguageLabel, useHighlightedCode } from "@/components/organisms/chat/CodeBlock";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";

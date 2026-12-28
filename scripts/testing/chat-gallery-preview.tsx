@@ -2,9 +2,9 @@
 // (?scenario=, ?skin=). Served only by scripts/testing/chat-gallery.e2e.test.ts; window.__galleryAudit runs the check.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../apps/web/src/components/ChatView";
-import { ConnectAppsHost, useConnectApps } from "../../apps/web/src/components/connect-apps";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { ChatView } from "../../apps/web/src/components/organisms/chat/ChatView";
+import { ConnectAppsHost, useConnectApps } from "../../apps/web/src/components/organisms/connect-apps";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
 import { StoreProvider, useStore, type Bot } from "../../apps/web/src/state/store";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";

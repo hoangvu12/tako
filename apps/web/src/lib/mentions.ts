@@ -1,5 +1,5 @@
 import { TAKO_COLORS, type TakoColor } from "./mascot";
-import type { BotAvatarProps } from "@/components/Avatar";
+import type { BotAvatarProps } from "@/components/atoms/Avatar";
 import { isMentionBoundary, isMentionNameContinuation } from "../../../../packages/shared/mention-boundary";
 import { personTagAt, personTagNames } from "../../../../packages/shared/person-mention";
 

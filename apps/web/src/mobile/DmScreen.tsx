@@ -1,4 +1,4 @@
-import { BotDm, DmFaces } from "@/components/BotDm";
+import { BotDm, DmFaces } from "@/components/organisms/chat/BotDm";
 import { t } from "@/lib/i18n";
 import { dmTab, type OpenedDm } from "@/state/bot-dm";
 import { useStore } from "@/state/store";

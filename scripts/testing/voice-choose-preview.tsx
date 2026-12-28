@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
-import { IntroChips, withVoiceChipShown } from "../../apps/web/src/components/HelperSetup";
-import { SettingsModal } from "../../apps/web/src/components/SettingsModal";
-import { CallGear } from "../../apps/web/src/components/voice/choose/CallGear";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
+import { IntroChips, withVoiceChipShown } from "../../apps/web/src/components/organisms/onboarding/HelperSetup";
+import { SettingsModal } from "../../apps/web/src/components/organisms/settings/SettingsModal";
+import { CallGear } from "../../apps/web/src/components/organisms/voice/choose/CallGear";
 import type { CallLink, CallView } from "../../apps/web/src/lib/call/link";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";

@@ -1,4 +1,4 @@
-import { keyEntry, savedState } from "@/components/keys/key-catalog";
+import { keyEntry, savedState } from "@/components/organisms/keys/key-catalog";
 import type { ConfigStatus } from "@/state/store";
 import { desktopCapabilitiesNow } from "./desktop";
 import { fishSpeech, type SpeechBridge } from "./fish-speech";

@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
-import type { ServiceId } from "../../apps/web/src/components/voice/choose/services";
+import type { ServiceId } from "../../apps/web/src/components/organisms/voice/choose/services";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { watchFocusNav } from "../../apps/web/src/lib/focus-nav";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { openSettings, openVoiceService } from "../../apps/web/src/lib/open-settings";
 import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
-import { rememberItWasRemoved } from "../../apps/web/src/components/voice/presets/part-list";
+import { rememberItWasRemoved } from "../../apps/web/src/components/organisms/voice/presets/part-list";
 import { saveWelcomeDraft } from "../../apps/web/src/lib/welcome-draft";
 import { useStore } from "../../apps/web/src/state/store";
 import "../../apps/web/src/font-faces.css";

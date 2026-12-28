@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
+import { TakoAvatar, type TakoAvatarHandle } from "@/components/atoms/Avatar";
 import type { TakoColor } from "@/lib/mascot";
 import { haptic } from "../haptics";
 import { spring } from "../motion";

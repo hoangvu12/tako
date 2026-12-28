@@ -1,0 +1,313 @@
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { RefreshCw } from "@/icons";
+import type RFB from "@novnc/novnc";
+import { cn } from "@/lib/cn";
+import { copyText } from "@/lib/copy-text";
+import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
+import { t } from "@/lib/i18n";
+import { isMacPlatform } from "@/lib/keyboard-shortcuts";
+import { PlatformContext } from "@/mobile/platform";
+import { phoneApp } from "@/lib/store-app";
+import { rememberScreen } from "./last-screen";
+import { ScreenTrackpad, type RemoteInput } from "@/mobile/ScreenTrackpad";
+import type { BotAvatarProps } from "@/components/atoms/Avatar";
+import { BotPointer } from "./BotPointer";
+import { ComputerFullscreen } from "./ComputerFullscreen";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { useLaunchFeedback } from "./launch-feedback";
+
+type Connection = "connecting" | "connected" | "disconnected";
+
+const COPY_WAIT_MS = 1_500;
+
+/** The computer the person took control of, live and drivable where they were watching it. */
+export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
+  target: string;
+  botId?: string;
+  bot?: BotAvatarProps["bot"];
+  viewOnly?: boolean;
+  wake?: boolean;
+  taking?: boolean;
+  asked?: boolean;
+  waking?: (expanded: boolean) => ReactNode;
+  onScreenSize?: (width: number, height: number) => void;
+  onReadyChange?: (ready: boolean) => void;
+  onTakeControl?: () => void;
+  onOpenPreview?: () => void;
+  threadId: string;
+  name: string;
+  poster: string | null;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  onHandBack: () => void;
+  handingBack: boolean;
+  onUnreachable: () => void;
+}) {
+  const screen = useRef<HTMLDivElement>(null);
+  const rfb = useRef<RFB | null>(null);
+  const [connection, setConnection] = useState<Connection>("connecting");
+  const [revival, setRevival] = useState(0);
+  const identity = `${target}:${threadId}`;
+  const [retryState, setRetry] = useState({ identity, attempt: 0 });
+  const attempt = retryState.identity === identity ? retryState.attempt : 0;
+  const reconnect = () => setRetry({ identity, attempt: attempt + 1 });
+  const live = useRef<string | null>(null);
+  const watching = useRef(viewOnly);
+  watching.current = viewOnly;
+  const wakeRequest = useRef(wake);
+  wakeRequest.current = wake;
+  const readyChanged = useRef(onReadyChange);
+  readyChanged.current = onReadyChange;
+  const unreachable = useRef(onUnreachable);
+  unreachable.current = onUnreachable;
+  const whose = useRef(botId);
+  whose.current = botId;
+  const sized = useRef(onScreenSize);
+  sized.current = onScreenSize;
+  const [aspect, setAspect] = useState<number | undefined>(undefined);
+  const platform = useContext(PlatformContext);
+  const phoneKeyboard = useRef<HTMLInputElement>(null);
+  const [trackpadMode, setTrackpadMode] = useState(true);
+  const [recenterNonce, setRecenterNonce] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  const showToast = useCallback((message: string) => {
+    clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = setTimeout(() => setToast(null), 1_800);
+  }, []);
+  const remoteInput = useMemo<RemoteInput>(() => ({
+    size: () => rfb.current && desktopSize(rfb.current),
+    pointer: (x, y, mask) => { if (rfb.current) pointerOnDesktop(rfb.current, x, y, mask); },
+    key: (keysym, code) => { rfb.current?.sendKey(keysym, code); },
+    text: (typed) => { if (rfb.current && !rfb.current.viewOnly) typeOnDesktop(rfb.current, typed); },
+  }), []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let client: RFB | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let ended = false;
+    let decoded = false;
+    const reportReady = readyChanged.current;
+    reportReady?.(false);
+    const lost = () => {
+      if (controller.signal.aborted || ended) return;
+      ended = true;
+      reportReady?.(false);
+      setConnection("disconnected");
+      if (live.current !== identity || attempt > 0) unreachable.current();
+      else retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
+    };
+    setConnection("connecting");
+    void connectDesktop(screen.current!, target, {
+      threadId,
+      signal: controller.signal,
+      viewOnly: watching.current,
+      wake: wakeRequest.current,
+      events: {
+        connected: () => {
+          if (controller.signal.aborted) return;
+          decoded = true;
+          live.current = identity;
+          const canvas = screen.current?.querySelector("canvas");
+          if (canvas?.width && canvas.height) {
+            setAspect(canvas.width / canvas.height);
+            sized.current?.(canvas.width, canvas.height);
+          }
+          reportReady?.(true);
+          setConnection("connected");
+        },
+        resize: (width, height) => {
+          if (controller.signal.aborted) return;
+          setAspect(width / height);
+          sized.current?.(width, height);
+        },
+        disconnected: lost,
+        clipboard: (copied) => {
+          if (controller.signal.aborted) return;
+          if (copyWait.current !== null) {
+            clearTimeout(copyWait.current);
+            copyWait.current = null;
+            if (copied) void writeClipboard.current(copied, true);
+            else showToast(t("desktopViewer.nothingSelected"));
+            return;
+          }
+          if (!watching.current && copied) void writeClipboard.current(copied, false);
+        },
+      },
+    }).then((connected) => {
+      if (controller.signal.aborted) return connected.disconnect();
+      client = connected;
+      rfb.current = connected;
+      connected.viewOnly = watching.current || !decoded;
+      connected.focusOnClick = !connected.viewOnly;
+    }, () => { if (!controller.signal.aborted) lost(); });
+    const disconnect = () => {
+      const owner = whose.current;
+      if (decoded && owner && phoneApp()) {
+        try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch { /* a canvas it cannot read */ }
+      }
+      reportReady?.(false);
+      controller.abort();
+      clearTimeout(retry);
+      client?.disconnect();
+    };
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) setRevival(value => value + 1); };
+    window.addEventListener("pagehide", disconnect);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      disconnect();
+      if (copyWait.current !== null) clearTimeout(copyWait.current);
+      copyWait.current = null;
+      window.removeEventListener("pagehide", disconnect);
+      window.removeEventListener("pageshow", restore);
+      if (rfb.current === client) rfb.current = null;
+    };
+  }, [target, threadId, identity, attempt, revival]);
+
+  useLayoutEffect(() => {
+    const client = rfb.current;
+    if (!client) return;
+    client.viewOnly = viewOnly || connection !== "connected";
+    client.focusOnClick = !client.viewOnly;
+    if (connection === "connected" && !viewOnly) client.focus({ preventScroll: true });
+  }, [expanded, connection, viewOnly]);
+
+  // the person's paste shortcut pastes their clipboard into the desktop instead of reaching the guest as Alt+V or Ctrl+V
+  useEffect(() => {
+    const element = screen.current;
+    if (!element || viewOnly || connection !== "connected") return;
+    const mac = isMacPlatform();
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    const send = (text: string) => { if (rfb.current) pasteOnDesktop(rfb.current, text); };
+    const keydown = (event: KeyboardEvent) => {
+      if (!isPasteShortcut(event, mac)) return;
+      // noVNC must not see it, so the browser's own paste follows with the text; no paste event means reading it directly
+      event.stopPropagation();
+      clearTimeout(fallback);
+      fallback = setTimeout(() => void navigator.clipboard?.readText().then(send, () => {}), 150);
+    };
+    const paste = (event: ClipboardEvent) => {
+      if (!element.contains(document.activeElement)) return;
+      clearTimeout(fallback);
+      event.preventDefault();
+      send(event.clipboardData?.getData("text/plain") ?? "");
+    };
+    element.addEventListener("keydown", keydown, true);
+    document.addEventListener("paste", paste, true);
+    return () => {
+      clearTimeout(fallback);
+      element.removeEventListener("keydown", keydown, true);
+      document.removeEventListener("paste", paste, true);
+    };
+  }, [viewOnly, connection]);
+
+  const label = t("computer.viewerTitle", { name });
+  const launching = useLaunchFeedback(screen, !viewOnly && connection === "connected");
+  const phoneTrackpad = Boolean(platform) && expanded && !viewOnly && connection === "connected";
+
+  const handlePhoneKeyboard = useCallback(() => {
+    const field = phoneKeyboard.current;
+    if (!field) return;
+    if (document.activeElement === field) {
+      field.blur();
+      platform?.hideKeyboard?.();
+    } else {
+      field.focus({ preventScroll: true });
+    }
+  }, [platform]);
+
+  const handlePasteFromPhone = useCallback(async () => {
+    const client = rfb.current;
+    if (!client || viewOnly) return;
+    const clip = await platform?.readClipboard?.().catch(() => null);
+    if (!clip) {
+      showToast(t("desktopViewer.clipboardEmpty"));
+      return;
+    }
+    pasteOnDesktop(client, clip);
+    showToast(t("desktopViewer.pasted"));
+  }, [platform, showToast, viewOnly]);
+
+  const copyWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+  const writeClipboard = useRef(async (_value: string, _announce: boolean) => {});
+  writeClipboard.current = async (value: string, announce: boolean) => {
+    const ok = platform?.writeClipboard
+      ? await platform.writeClipboard(value).catch(() => false)
+      : (await copyText(value)) === "copied";
+    if (announce) showToast(t(ok ? "desktopViewer.copiedToPhone" : "common.copyFailed"));
+  };
+
+  const handleCopyToPhone = useCallback(() => {
+    const client = rfb.current;
+    if (!client || viewOnly || copyWait.current !== null) return;
+    copyFromDesktop(client);
+    copyWait.current = setTimeout(() => {
+      copyWait.current = null;
+      showToast(t("desktopViewer.nothingSelected"));
+    }, COPY_WAIT_MS);
+  }, [showToast, viewOnly]);
+
+  const desktopFrame = (
+      <div className={cn("relative h-full w-full overflow-hidden", expanded ? "bg-black" : "bg-inset")}>
+        {poster && connection !== "connected" && (
+          <img src={poster} alt="" aria-hidden="true" className={cn("absolute inset-0 h-full w-full object-contain", !phoneApp() && "opacity-50")} />
+        )}
+        <div ref={screen} role="application" aria-label={label} data-live-desktop-screen="" data-watching={viewOnly ? "" : undefined} className="absolute inset-0" />
+        {botId && bot && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} color={bot.color} surface="desktop" />}
+        {phoneTrackpad && <ScreenTrackpad screen={screen} input={remoteInput} keyboard={phoneKeyboard} haptic={platform?.haptic} label={label} mode={trackpadMode ? "trackpad" : "direct"} recenterNonce={recenterNonce} />}
+        {launching && (
+          <span data-launch-spinner="" aria-hidden="true" className="pointer-events-none absolute z-[3] size-7 -translate-x-1/2 -translate-y-1/2" style={{ left: launching.x, top: launching.y }}>
+            <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-white/90 drop-shadow-[0_0_2px_rgb(0_0_0/0.6)] motion-safe:animate-spin" />
+          </span>
+        )}
+        {viewOnly && !expanded && onOpenPreview && (
+          <button type="button" data-panel-action="open-computer" aria-label={t("computer.open")} title={t("computer.open")} onClick={onOpenPreview}
+            className="group/screen absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-[2] inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-[13px] font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-[120ms] ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
+              <Icon name="arrows-expand-simple" size={12} />{t("computer.open")}
+            </span>
+          </button>
+        )}
+        {connection === "connecting" && waking?.(expanded)}
+        {connection === "disconnected" && (
+          <div role="alert" className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-card/95 p-3 text-center text-[12px] text-ink-secondary">
+            <span>{t("desktopViewer.disconnected")}</span>
+            <button type="button" onClick={reconnect} className="flex items-center gap-1.5 rounded-md bg-control px-3 py-1.5 text-ink hover:bg-raised-hover">
+              <RefreshCw size={13} aria-hidden="true" />
+              {t("desktopViewer.reconnect")}
+            </button>
+          </div>
+        )}
+      </div>
+  );
+  return (
+    <div data-live-desktop="" data-state={connection} data-view-only={viewOnly ? "true" : undefined}
+      data-expanded={expanded ? "true" : undefined} className="relative h-full w-full">
+      <ComputerFullscreen
+        expanded={expanded}
+        label={label}
+        bot={bot}
+        name={name}
+        aspect={aspect}
+        connecting={Boolean(platform) && connection === "connecting"}
+        toast={toast}
+        onExit={() => onExpandedChange(false)}
+        onKeyboard={phoneTrackpad ? handlePhoneKeyboard : undefined}
+        trackpadMode={trackpadMode}
+        onToggleTrackpad={phoneTrackpad ? () => setTrackpadMode((on) => !on) : undefined}
+        onRecenterPointer={phoneTrackpad ? () => setRecenterNonce((n) => n + 1) : undefined}
+        onPasteFromPhone={phoneTrackpad ? () => void handlePasteFromPhone() : undefined}
+        onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
+        frame={desktopFrame}
+        control={viewOnly
+          ? { held: false, onTake: onTakeControl, busy: connection !== "connected" || handingBack || taking, pending: taking }
+          : { held: true, onDone: onHandBack, asked, busy: handingBack }}
+      />
+    </div>
+  );
+}

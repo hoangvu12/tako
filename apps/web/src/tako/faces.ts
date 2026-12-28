@@ -1,4 +1,4 @@
-import type { MarkState } from "../components/mascot-engine.ts";
+import type { MarkState } from "../components/atoms/tako/mascot-engine.ts";
 import { busyState } from "./director.ts";
 
 export type TakoFace = "content" | "happy" | "excited" | "asleep" | "crying" | "sideEye" | "working" | "peek";

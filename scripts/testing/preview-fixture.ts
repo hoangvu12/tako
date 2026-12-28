@@ -8,7 +8,7 @@ import { createServer } from "vite";
 
 export const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const WORKER_THE_SCAN_MISSES = "apps/web/src/components/shiki-worker.ts";
+const WORKER_THE_SCAN_MISSES = "apps/web/src/components/organisms/chat/shiki-worker.ts";
 
 export interface PreviewRoute {
   path: string | RegExp;

@@ -2,8 +2,8 @@
 // clicks land, and a bot's mark.
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
-import { TakoAvatar, type TakoAvatarHandle } from "@/components/Avatar";
-import type { MarkReaction, MarkState } from "@/components/mascot-engine";
+import { TakoAvatar, type TakoAvatarHandle } from "@/components/atoms/Avatar";
+import type { MarkReaction, MarkState } from "@/components/atoms/tako/mascot-engine";
 import { isBusy } from "./mood";
 import type { AmbientBot, AmbientBridge, AmbientSnapshot, AmbientStatus, AmbientStep, DockLayout, IslandLayout } from "./types";
 

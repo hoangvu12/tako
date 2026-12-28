@@ -14,10 +14,10 @@ const MAX_LINES = {
   "scripts/mcp-server.ts": 1161,
   "apps/server/browser-runtime.ts": 1132,
   "apps/server/drivers/acp/core.ts": 1914,
-  "apps/web/src/components/Composer.tsx": 1151,
+  "apps/web/src/components/organisms/composer/Composer.tsx": 1151,
   "apps/server/browser-live.ts": 1100,
   "apps/server/store.ts": 1935,
-  "apps/web/src/components/Sidebar.tsx": 1089,
+  "apps/web/src/components/organisms/sidebar/Sidebar.tsx": 1089,
 };
 
 export const SOURCE_FOLDERS = ["apps/server", "packages/shared", "apps/web/src", "scripts", "apps/desktop", "apps/companion"];

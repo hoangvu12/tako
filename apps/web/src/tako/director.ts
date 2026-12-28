@@ -1,4 +1,4 @@
-import type { MarkState } from "../components/mascot-engine.ts";
+import type { MarkState } from "../components/atoms/tako/mascot-engine.ts";
 import type { Animator } from "./animator.ts";
 import { loadMove, loadedMove, type MoveName } from "./moves/index.ts";
 import { between, createNonRepeatingPick, type Choices } from "./pick.ts";

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/cn";
-import { TakoPicture, type TakoPictureProps } from "@/components/ui/TakoPicture";
-import { TakoAvatar } from "@/components/Avatar";
+import { TakoPicture, type TakoPictureProps } from "@/components/molecules/TakoPicture";
+import { TakoAvatar } from "@/components/atoms/Avatar";
 import type { TakoColor } from "@/lib/mascot";
 import { spring } from "./motion";
 

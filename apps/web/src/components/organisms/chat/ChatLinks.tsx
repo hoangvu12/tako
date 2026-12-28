@@ -1,0 +1,51 @@
+import { useState, type ReactNode, type Ref } from "react";
+import { LinkHoverCard } from "./LinkHoverCard";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { appLogo } from "@/components/organisms/connect-apps/logos";
+import { linkBrand, PLATED_LOGOS } from "@/lib/link-brand";
+import { siteIconUrl } from "@/lib/site-icon";
+
+export const GITHUB_REF_CLASS =
+  "inline-flex items-baseline gap-1 whitespace-nowrap rounded-full bg-inset px-1.5 align-baseline font-mono text-[0.88em] text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [unicode-bidi:isolate]";
+
+export function faviconHost(href: string): string | null {
+  let host: string;
+  try {
+    host = new URL(href).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":")) return null;
+  return /\.(local|localhost|internal|lan|home|corp|test|example|invalid)$/.test(host) ? null : host;
+}
+
+export function LinkWithFavicon({ href, mark, words, children }: { href: string; mark?: ReactNode; words?: Ref<HTMLSpanElement>; children?: ReactNode }) {
+  const icon = siteIconUrl(faviconHost(href));
+  const brand = linkBrand(href);
+  const logo = brand && !mark ? appLogo(brand) : undefined;
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="chat-link-lead">
+      <span aria-hidden="true" data-copy-skip="" className="chat-link-favicon" data-brand={logo ? brand! : undefined} data-plated={logo && PLATED_LOGOS.has(brand!) ? "" : undefined}>
+        {mark ?? (logo
+          ? <img src={logo.src} alt="" width={18} height={18} draggable={false} />
+          : icon && !failed
+          ? <img src={icon} alt="" width={14} height={14} loading="lazy" draggable={false} onError={() => setFailed(true)} />
+          : <Icon name="globe" size={16} />)}
+      </span>
+      <span ref={words} className="chat-link-text">{children}</span>
+    </span>
+  );
+}
+
+export function WebLink({ href, children }: { href: string; children?: ReactNode }) {
+  return (
+    <LinkHoverCard href={href}>
+      {(anchor) => (
+        <a {...anchor} href={href} target="_blank" rel="noreferrer" dir="ltr" className="link-pill">
+          <LinkWithFavicon href={href}>{children}</LinkWithFavicon>
+        </a>
+      )}
+    </LinkHoverCard>
+  );
+}

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
-import { EngineCard, engineReady } from "../../apps/web/src/components/EngineLibrary";
-import { EngineSetup } from "../../apps/web/src/components/EngineSetup";
+import { EngineCard, engineReady } from "../../apps/web/src/components/organisms/engines/EngineLibrary";
+import { EngineSetup } from "../../apps/web/src/components/organisms/engines/EngineSetup";
 import "../../apps/web/src/styles.css";
 
 function Preview() {

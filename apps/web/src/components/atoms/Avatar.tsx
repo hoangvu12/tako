@@ -1,0 +1,232 @@
+import {
+  forwardRef,
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { cn } from "@/lib/cn";
+import { MASCOT_INK, type TakoColor, type TakoMotion, type TakoState } from "@/lib/mascot";
+import { TakoMark, type TakoMarkHandle } from "@/components/atoms/tako/mascot-view";
+import { hoverGaze } from "@/components/atoms/tako/mascot-engine";
+import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotFaceInk, type BotAvatarCrop, type MascotFaceColor } from "../../../../../packages/shared/bot-avatar";
+
+const MOTION_BEAT: Partial<Record<Exclude<TakoMotion, "none">, "blink" | "spin" | "greet">> = {
+  arrive: "spin",
+  switch: "greet",
+  customize: "blink",
+  success: "blink",
+  blink: "blink",
+  surprise: "blink",
+};
+
+export type TakoAvatarHandle = Pick<TakoMarkHandle, "blink" | "spin"> & Partial<Pick<TakoMarkHandle, "greet" | "react">>;
+
+export type TakoAvatarProps = {
+  color: TakoColor;
+  state?: TakoState;
+  size?: number;
+  label?: string;
+  motion?: TakoMotion;
+  motionKey?: number;
+  gaze?: { x?: number; y?: number };
+  trackPointer?: boolean;
+  animated?: boolean;
+  look?: string | null;
+  body?: string | null;
+  ink?: string;
+  faceColor?: MascotFaceColor | null;
+  botId?: string;
+  hovered?: boolean;
+  idleBeats?: boolean;
+};
+
+function TakoAvatarComponent(
+  {
+    color,
+    state = "idle",
+    size = 44,
+    label,
+    motion = "none",
+    motionKey = 0,
+    gaze,
+    trackPointer = true,
+    animated = true,
+    look: lookId,
+    body,
+    ink,
+    faceColor,
+    botId,
+    hovered = false,
+    idleBeats,
+  }: TakoAvatarProps,
+  ref: React.Ref<TakoAvatarHandle>,
+) {
+  const faceInk = mascotFaceInk(faceColor);
+  const inner = useRef<TakoMarkHandle>(null);
+  useImperativeHandle(ref, () => ({
+    blink: () => inner.current?.blink(),
+    spin: () => inner.current?.spin(),
+    greet: () => inner.current?.greet(),
+    react: (kind) => inner.current?.react(kind),
+  }));
+
+  const alive = useRef(false);
+  alive.current = animated || idleBeats === true;
+  useEffect(() => {
+    if (motion === "none" || !alive.current) return;
+    const beat = MOTION_BEAT[motion];
+    if (beat) inner.current?.[beat]();
+  }, [motion, motionKey]);
+
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const tracking = trackPointer && animated;
+  if (!tracking && pointer !== null) setPointer(null);
+  const onPointerMove = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    const next = hoverGaze(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY);
+    setPointer((current) => (current && current.x === next.x && current.y === next.y ? current : next));
+  };
+  const forgetPointer = () => setPointer(null);
+  const look = pointer ?? (gaze ? { x: gaze.x ?? 0, y: gaze.y ?? 0 } : null);
+
+  return (
+    <span
+      className="inline-flex shrink-0 align-middle"
+      onPointerMove={tracking ? onPointerMove : undefined}
+      onPointerLeave={tracking ? forgetPointer : undefined}
+      onPointerCancel={tracking ? forgetPointer : undefined}
+    >
+      <TakoMark
+        ref={inner}
+        look={lookId}
+        body={body}
+        colour={ink ?? MASCOT_INK[color] ?? MASCOT_INK.green}
+        eyes={faceInk ?? undefined}
+        state={state}
+        size={size}
+        animated={animated}
+        gaze={look}
+        label={label ?? null}
+        botId={botId}
+        hovered={hovered || pointer !== null}
+        idleBeats={idleBeats}
+      />
+    </span>
+  );
+}
+
+export const TakoAvatar = memo(forwardRef(TakoAvatarComponent));
+
+export type BotAvatarProps = Omit<TakoAvatarProps, "color" | "gradient"> & {
+  apartFromBot?: boolean;
+  bot: {
+    id?: string;
+    name?: string;
+    color: TakoColor;
+    avatarUrl?: string | null;
+    avatarCrop?: BotAvatarCrop;
+    avatarZoom?: number;
+    avatarFocusX?: number;
+    avatarFocusY?: number;
+    look?: string | null;
+    takoBody?: string | null;
+    mascotFaceColor?: MascotFaceColor | null;
+  };
+};
+
+export type BotAvatarOutcome = "flatImage" | "gradientMascot";
+
+export function resolveBotAvatarOutcome(params: {
+  avatarCrop: BotAvatarCrop;
+  hasUrl: boolean;
+  imageFailed: boolean;
+}): BotAvatarOutcome {
+  const { avatarCrop, hasUrl, imageFailed } = params;
+  if (!hasUrl) return "gradientMascot";
+  if (avatarCrop === "mascot") return "gradientMascot";
+  if (imageFailed) return "gradientMascot";
+  return "flatImage";
+}
+
+export function BotAvatar({ bot, size = 44, label, apartFromBot = false, ...mascotProps }: BotAvatarProps) {
+  const profile = botAvatarProfile(bot);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => setImageFailed(false), [profile.avatarUrl]);
+
+  const outcome = resolveBotAvatarOutcome({
+    avatarCrop: profile.avatarCrop,
+    hasUrl: Boolean(profile.avatarUrl),
+    imageFailed,
+  });
+
+  if (outcome !== "flatImage") {
+    return (
+      <TakoAvatar
+        look={bot.look}
+        body={bot.takoBody}
+        {...mascotProps}
+        color={bot.color}
+        faceColor={bot.mascotFaceColor}
+        size={size}
+        label={label ?? bot.name}
+        botId={apartFromBot ? undefined : mascotProps.botId ?? bot.id}
+      />
+    );
+  }
+
+  const radius = avatarCropRadius(profile.avatarCrop);
+  const zoom = clampAvatarZoom(bot.avatarZoom ?? 1);
+  const focusX = clampAvatarFocus(bot.avatarFocusX ?? 0.5);
+  const focusY = clampAvatarFocus(bot.avatarFocusY ?? 0.5);
+  const origin = `${focusX * 100}% ${focusY * 100}%`;
+  return (
+    <span
+      className="relative block shrink-0 overflow-hidden bg-raised after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-ink)_14%,transparent)]"
+      style={{ width: size, height: size, borderRadius: radius }}
+    >
+      <img
+        src={profile.avatarUrl}
+        alt={label ?? bot.name ?? ""}
+        width={size}
+        height={size}
+        draggable={false}
+        onError={() => setImageFailed(true)}
+        className="block size-full max-w-none object-cover"
+        style={{
+          width: size,
+          height: size,
+          objectPosition: origin,
+          transform: zoom === 1 ? undefined : `scale(${zoom})`,
+          transformOrigin: origin,
+        }}
+      />
+    </span>
+  );
+}
+
+export function InitialsAvatar({
+  initials,
+  size = 32,
+  fallback,
+  fontSize,
+  className,
+}: {
+  initials: string;
+  size?: number;
+  className?: string;
+  fallback?: ReactNode;
+  fontSize?: number;
+}) {
+  return (
+    <div
+      className={cn("flex shrink-0 items-center justify-center rounded-full bg-raised text-ink-secondary font-medium", className)}
+      style={{ width: size, height: size, fontSize: fontSize ?? size * 0.38 }}
+    >
+      {fallback ?? initials}
+    </div>
+  );
+}

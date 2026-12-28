@@ -1,7 +1,7 @@
 import { act, createElement, type ComponentProps, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
-import { FailedReplyCard } from "@/components/FailedReplyCard";
+import { FailedReplyCard } from "@/components/organisms/chat/FailedReplyCard";
 import { trailingRows } from "@/lib/failed-reply";
 import { BotEditorStore, initialState, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 

@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { McpServersPanel } from "../../apps/web/src/components/McpServersPanel";
+import { McpServersPanel } from "../../apps/web/src/components/organisms/connect-apps/McpServersPanel";
 import { StoreProvider } from "../../apps/web/src/state/store";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/styles.css";

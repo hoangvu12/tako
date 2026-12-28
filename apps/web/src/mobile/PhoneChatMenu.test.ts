@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { SidebarMenuItem } from "@/components/SidebarPopoverMenu";
+import type { SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
 import { phoneChatItems } from "./PhoneChatMenu";
 
 const item = (key: string, label: string, rest: Partial<SidebarMenuItem> = {}): SidebarMenuItem => ({ key, label, onSelect() {}, ...rest });

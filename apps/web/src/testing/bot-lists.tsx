@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
-import { BotDmsCard } from "../components/BotDms";
-import { ConversationsCard } from "../components/bot-panel/ConversationsCard";
-import { StartedWorkCard, StartedWorkPill } from "../components/StartedWork";
+import { BotDmsCard } from "../components/organisms/bot-panel/BotDms";
+import { ConversationsCard } from "../components/organisms/bot-panel/ConversationsCard";
+import { StartedWorkCard, StartedWorkPill } from "../components/organisms/chat/StartedWork";
 import { loadLocale } from "../lib/i18n";
 import { applySkin, THEME_SKINS } from "../lib/skins";
 import { BotEditorStore, initialState, type Action } from "../state/store";

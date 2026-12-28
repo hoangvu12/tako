@@ -1,8 +1,8 @@
 import { useRef } from "react";
 
-import { OfflineLine } from "@/components/OfflineDevice";
-import { OnBotDevice } from "@/components/OnBotDevice";
-import { FollowUpBody } from "@/components/routines/FollowUpBody";
+import { OfflineLine } from "@/components/organisms/app-frame/OfflineDevice";
+import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
+import { FollowUpBody } from "@/components/organisms/routines/FollowUpBody";
 import { useWait, type WaitFollowUp } from "@/lib/bot-follow-ups";
 import { botAccentScope } from "@/lib/bot-accent";
 import { useStore, type Bot } from "@/state/store";

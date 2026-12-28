@@ -12,7 +12,7 @@ import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
 import { createConnectionStore } from "./connections";
 import { PairError } from "./pair";
 
-vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span") }));
+vi.mock("@/components/atoms/Avatar", () => ({ TakoAvatar: () => createElement("span") }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const record = (id: string, label: string): MobileConnectionRecord => ({

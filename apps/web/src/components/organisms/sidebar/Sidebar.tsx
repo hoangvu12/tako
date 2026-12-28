@@ -1,0 +1,992 @@
+import { StartFreshHost } from "@/components/organisms/settings/StartFresh";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
+import { motion, type MotionStyle } from "motion/react";
+import { createPortal } from "react-dom";
+import { Crown, Loader2, MoreHorizontal, Pin, Plus } from "@/icons";
+import { api, useStore, formatTime, visibleMessages, openBot, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
+import { awayFromMainThread } from "@/state/thread-navigation";
+import { listedMessages, openListedBot } from "./open-listed-bot";
+import { useMainThreadLine } from "./main-thread-line";
+import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
+
+import { BotAvatar } from "@/components/atoms/Avatar";
+import { hoverGaze } from "@/components/atoms/tako/mascot-engine";
+import { usePhoneDrawer } from "./SidebarDrawer";
+import { SidebarBotRole } from "./BotRole";
+import { useBotMarkState } from "./mascot-presence";
+import { markMoves } from "@/tako/director";
+import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
+import { cn } from "@/lib/cn";
+import { useHeldMenuMotion } from "@/components/molecules/MenuMotion";
+import { lastNonReceipt } from "@/lib/receipts";
+import { botMatches, botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
+import { activeLocale, t } from "@/lib/i18n";
+import { localizedRelativeTime } from "@/lib/relative-time";
+import type { LocaleKey } from "@/locales";
+import { ConfirmDialog } from "@/components/molecules/ConfirmDialog";
+import { useDesktopCapabilities } from "@/components/organisms/app-frame/DesktopCapabilities";
+import { MIN_QUERY, SearchResults } from "./SearchResults";
+import { TeamLibraryPanel } from "@/components/organisms/app-frame/lazy-screens";
+import { openCommandPalette } from "@/components/organisms/app-frame/CommandPalette";
+import { RenameTitle } from "@/components/molecules/RenameTitle";
+import { navigateThreadMenu } from "./BotProjects";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNeedsYou, usePinnedCircles, useUniversalPins, type SidebarDensity } from "@/lib/sidebar-preferences";
+import { busyOnRow } from "@/lib/bot-row";
+import { showsOwnPicture } from "../../../../../../packages/shared/bot-avatar";
+import { botShowsUnread } from "@/lib/bot-unread";
+import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
+import { stepKey } from "@/lib/sidebar-bot-drop";
+import { botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
+import { useSidebarSections } from "./SidebarSections";
+import { departmentNames } from "./bot-sections";
+import { sidebarSectionAttention } from "@/lib/sidebar-attention";
+import { botListItemPointerIntent } from "@/lib/sidebar-selection";
+import { SidebarFooter } from "./SidebarFooter";
+import { SidebarPhoneBar } from "./SidebarPhoneBar";
+import { PhoneHero } from "./SidebarPhoneHero";
+import { SidebarProfileMenu } from "./SidebarProfileMenu";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
+import { GlassBar, GlassScrollFrame, GlassScroller } from "@/components/molecules/GlassScrollFrame";
+import { SidebarSectionHeader } from "./SidebarSectionHeader";
+import { SectionRows } from "@/components/molecules/SidebarSectionRows";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "@/components/molecules/menu-recipe";
+import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
+import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
+import { onOpenTemplates } from "@/components/organisms/onboarding/SidebarTemplates";
+import { PHONE_TOP_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE } from "@/components/atoms/SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
+import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
+import { SidebarArchivedSection } from "./SidebarArchived";
+import { useBotUnread } from "./unread-notice";
+import { useRelativeNow } from "./SidebarThreadRow";
+import { shortAgo } from "@/ambient/mood";
+import { sidebarBotActivityTasks, sidebarBotStatus } from "./SidebarBotActivity";
+import { SidebarNoBots, SidebarTileGrid } from "./SidebarTiles";
+import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
+import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
+import { GROK_DANGER } from "@/components/molecules/menu-recipe";
+export { BotContextMenu };
+import { RowFaces, createFaceFill, useRowFaceDrawn } from "./sidebar-face-fill";
+import { UnseenLearningsDot } from "@/components/organisms/review-learnings/UnseenLearningsDot";
+import { AvatarMark, FadedWhenOffline, RowEndMark, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
+import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
+
+
+import { MASCOT_INK } from "@/lib/mascot";
+import { OnCallMark, useBotOnCall } from "@/components/organisms/voice/call/places";
+import { useMainBot } from "@/lib/main-bot";
+import { ReplaceMainBot } from "@/components/organisms/settings/ReplaceMainBot";
+import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
+import { archiveBotWithNotice } from "./bot-archive";
+import { SidebarEmpty } from "./SidebarEmpty";
+import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
+
+export { PinnedBotCircle, PinnedCircleThreadSection } from "./PinnedCircleThreads";
+export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
+import { friendlyError } from "@/lib/plain-error";
+import { useActivityReorder, useRailMorph } from "./sidebar-motion";
+import { useOpenRowReveal } from "@/lib/sidebar-reveal";
+
+export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
+
+const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {
+  [PINNED_SECTION_ID]: "sidebar.section.pinned",
+  [BOTS_SECTION_ID]: "sidebar.section.bots",
+};
+
+function sectionLabel(id: string, simple = false): string {
+  if (simple && id === BOTS_SECTION_ID) return t("sidebar.grok.unassigned");
+  const key = SECTION_LABEL_KEYS[id];
+  return key ? t(key) : sidebarSectionLabel(id);
+}
+
+export interface MenuState {
+  botId: string;
+  x: number;
+  y: number;
+}
+
+export function openBotContextMenu(onMenu: (menu: MenuState) => void, botId: string, event: React.MouseEvent) {
+  event.preventDefault();
+  // grok's context menus open 4px below the pointer
+  onMenu({ botId, x: event.clientX, y: event.clientY + 4 });
+}
+
+/** A confirmation may span live fleet updates; never authorize from its snapshot. */
+export function currentArchivableBot(bots: readonly Bot[], id: string): Bot | undefined {
+  const active = bots.filter((candidate) => !candidate.hidden);
+  if (active.length <= 1) return undefined;
+  return active.find((candidate) => candidate.id === id && !candidate.chiefOfStaff && !candidate.defaultBot);
+}
+
+export interface BotRowProps {
+  bot: Bot;
+  selected: boolean;
+  deleting: boolean;
+  mascotMotion: AppState["mascotMotion"];
+  reveal: AppState["revealThread"];
+  pendingQueued: AppState["pendingQueued"];
+  instances: InstanceInfo[];
+  liveCall: AppState["liveCall"];
+  locale: string;
+  generatedTitles: boolean;
+  density: SidebarDensity;
+  query: string;
+  dispatch: Dispatch<Action>;
+  onMenu: (menu: MenuState) => void;
+  renameRequest?: number;
+  botDrag?: BotRowDrag;
+  botDragging?: boolean;
+  /** grok's Main Bot: a star on the avatar's corner */
+  main?: boolean;
+  /** grok's list is one tab stop: false makes this row reachable by the arrow keys only */
+  tabStop?: boolean;
+  ago?: string;
+}
+
+export function botRowProps(
+  state: AppState,
+  dispatch: Dispatch<Action>,
+  bot: Bot,
+  layout: Pick<BotRowProps, "density" | "query" | "onMenu" | "renameRequest" | "botDrag" | "botDragging" | "main" | "tabStop" | "ago">,
+): BotRowProps {
+  const selected = state.activeView === "chat" && state.selectedId === bot.id;
+  const reveal = state.revealThread;
+  return {
+    ...layout,
+    bot,
+    selected,
+    deleting: state.deletingBots[bot.id] === true,
+    mascotMotion: selected && state.mascotMotion?.botId === bot.id ? state.mascotMotion : null,
+    reveal: reveal && (bot.threadId === reveal.threadId || bot.tasks?.some((task) => task.threadId === reveal.threadId)) ? reveal : null,
+    pendingQueued: state.pendingQueued,
+    instances: state.instances,
+    liveCall: state.liveCall,
+    locale: activeLocale(),
+    generatedTitles: llmThreadTitlesEnabled(state.config),
+    dispatch,
+  };
+}
+
+export function useVisibleMessages(bot: Bot): Message[] {
+  const { threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale } = bot;
+  return useMemo(() => listedMessages({ threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale }), [threadId, tasks, messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
+}
+
+/** grok's waiting row names what it waits on: "Waiting for you: send the reply?" */
+function grokWaiting(preview: string): string {
+  const text = preview.trim();
+  return text ? t("sidebar.grok.waiting", { text }) : t("sidebar.preview.waiting");
+}
+
+/** Grok's row glance: while the pointer is over the row, the mascot's eyes turn toward it. */
+function RowGazeAvatar(props: Omit<React.ComponentProps<typeof BotAvatar>, "gaze" | "trackPointer">) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const drawn = useRowFaceDrawn(anchor);
+  const [gaze, setGaze] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const row = anchor.current?.closest<HTMLElement>("[data-sidebar-bot-row]");
+    if (!row) return;
+    let frame = 0;
+    const look = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = anchor.current?.getBoundingClientRect();
+        if (!box) return;
+        const next = hoverGaze(box, event.clientX, event.clientY);
+        setGaze((current) => (current && current.x === next.x && current.y === next.y ? current : next));
+      });
+    };
+    const rest = () => { cancelAnimationFrame(frame); setGaze(null); };
+    row.addEventListener("pointermove", look, { passive: true });
+    row.addEventListener("pointerleave", rest);
+    return () => { rest(); row.removeEventListener("pointermove", look); row.removeEventListener("pointerleave", rest); };
+  }, []);
+  return (
+    <span ref={anchor} className="flex">
+      {drawn
+        ? <BotAvatar {...props} gaze={gaze ?? undefined} hovered={gaze !== null} trackPointer={false} animated={props.animated || gaze !== null} />
+        : <span className="rounded-full" style={{ width: props.size, height: props.size, background: MASCOT_INK[props.bot.color] }} />}
+    </span>
+  );
+}
+
+const RAIL_PINS_AS_TALL_AS_ONE_ROW_OF_TILES = "min-h-[116px]";
+
+function railSectionMark({ name, line, folded }: { name: string; line: boolean; folded?: number }) {
+  return (
+    <div data-sidebar-rail-mark="" title={name} className="flex h-[30px] shrink-0 items-center justify-center">
+      {folded !== undefined
+        ? <span className="text-[12px] tabular-nums leading-4 tracking-[0.015em] text-ink-secondary">{folded}</span>
+        : line && <span aria-hidden="true" data-sidebar-rail-separator="" className="h-px w-8 bg-hairline/70" />}
+    </div>
+  );
+}
+
+/** grok's row geometry moves on its 200ms curve; bencho's feel on top: the fill eases in over 150ms and a press sinks the
+ * row to .985, the barely-there press a list hit all day can take. Reduced motion keeps the fill, drops the sink. */
+// grok's rows stay still while pressed: no squeeze, the row just opens on release
+export const ROW_PRESS = "[--row-ease:cubic-bezier(.22,1,.36,1)] [transition:transform_200ms_var(--row-ease),width_200ms_var(--row-ease),padding_200ms_var(--row-ease)]";
+
+export const BotListItem = memo(function BotListItem(props: BotRowProps) {
+  const { bot, selected, deleting, mascotMotion, pendingQueued, instances, liveCall, density, dispatch, onMenu, renameRequest, botDrag: drag, botDragging: dragging, main = false, tabStop, ago } = props;
+  const [renaming, setRenaming] = useState(false);
+  // grok's row name is plain text: the field mounts only for a rename, from the menu or a double-click
+  const [nameField, setNameField] = useState(false);
+  const [nameEdit, setNameEdit] = useState(0);
+  const [seenRename] = useState(() => ({ current: props.renameRequest ?? 0 }));
+  useEffect(() => {
+    if (!renameRequest || renameRequest === seenRename.current) return;
+    seenRename.current = renameRequest;
+    setNameField(true);
+  }, [renameRequest]);
+  useEffect(() => { if (nameField) setNameEdit((count) => count + 1); }, [nameField]);
+  const iconOnly = density === "icons";
+  useEffect(() => { if (iconOnly) setRenaming(false); }, [iconOnly]);
+  const simpleRow = !iconOnly;
+  const visible = useVisibleMessages(bot);
+  const last = lastNonReceipt(visible);
+  const title = bot.title.trim();
+  const rowClass = cn(
+    "flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left leading-[normal] tracking-[0.24px]", SIMPLE_ROW_FOCUS, ROW_PRESS, rowSurface(selected),
+    iconOnly ? "h-[58px]" : "md:h-[58px] max-md:rounded-2xl max-md:py-2.5",
+  );
+  const { waiting, working, teammateWait, teammateWaitLabel, queued } = sidebarBotStatus(bot, pendingQueued);
+  const { unread } = useBotUnread(bot);
+  const rowMark: RowMark | null = waiting ? "waiting" : working && showsOwnPicture(bot) ? "working" : teammateWait && !working ? "teammate" : queued && !working ? "queued" : unread ? "unread" : null;
+  const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
+  const workingLabel = useWorkingLabel(bot, simpleRow && working);
+  const slot = useShortcutSlot(bot.id, simpleRow && !renaming && !deleting);
+  const bold = simpleRow && unread && !waiting;
+  const shown = useMemo(() => withNewerPreview(visible, bot.previewMessages), [visible, bot.previewMessages]);
+  const mainLine = useMainThreadLine(bot, simpleRow && awayFromMainThread(bot) && !lastLine(bot, shown, instances), instances);
+  const onLiveCall = useBotOnCall(bot.id, liveCall);
+  const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : onLiveCall ? t("call.onCall") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
+  // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
+  const grokName = [bot.name, main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
+  const avatarAnimated = working || waiting || markMoves(markState);
+  const body = (
+    <>
+      <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
+        <FadedWhenOffline bot={bot}>
+          <RowGazeAvatar
+            bot={bot}
+            state={markState}
+            size={40}
+            motion={mascotMotion?.kind ?? "none"}
+            motionKey={mascotMotion?.nonce ?? 0}
+            animated={avatarAnimated}
+            idleBeats={SIDEBAR_IDLE_BEATS}
+          />
+        </FadedWhenOffline>
+        {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
+        {simpleRow && rowMark && !main && <AvatarMark mark={rowMark} />}
+        <UnseenLearningsDot bot={bot} className="ring-[var(--row,var(--color-panel))]" />
+        {!simpleRow && working && (
+          <span
+            data-testid="working-dot"
+            className={cn(
+              "absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-success",
+              iconOnly ? "size-3" : "size-2.5",
+            )}
+          />
+        )}
+        {!simpleRow && waiting && <span data-testid="waiting-dot" role="status" aria-label={t("sidebar.preview.waiting")}
+          className={cn("absolute -right-0.5 -bottom-0.5 flex items-center justify-center overflow-hidden rounded-full border-2 border-panel bg-warning font-black text-panel", iconOnly ? "size-5 text-[14px]" : "size-4 text-[12px]")}><span aria-hidden="true">!</span></span>}
+        {!simpleRow && teammateWait && <span data-testid="teammate-wait-dot" role="status" aria-label={teammateWaitLabel}
+          className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
+        {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
+          className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
+        {main && (simpleRow || !(waiting || working || teammateWait || queued)) && (
+          <span data-testid="main-bot-star" className={cn("absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px]", simpleRow ? "ring-[var(--row)]" : "ring-panel")}>
+            <Icon name="star" variant="filled" size={4.8} aria-label={t("sidebar.grok.mainBot")} />
+          </span>
+        )}
+        {bot.chiefOfStaff && iconOnly && (
+          <span className="absolute -left-1 -top-1 flex rounded-full bg-raised p-[3px]">
+            <Crown size={11} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown" />
+          </span>
+        )}
+        {onLiveCall && iconOnly && (
+          <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
+            <OnCallMark size="icon" bot={bot} />
+          </span>
+        )}
+      </span>
+      <div data-row-words className={cn("min-w-0 flex-1", iconOnly && "hidden", simpleRow && "flex flex-col gap-px")}>
+        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-focus-seen:pr-7 touch:pr-7 max-md:pr-7"))}>
+          <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", simpleRow ? `text-[14px] ${bold ? "font-semibold" : "font-medium"} leading-5 tracking-[0.01em]` : "text-[15px] font-semibold leading-5")}>
+            {!simpleRow && bot.pinned && <Pin size={12} className="shrink-0 text-ink-secondary" />}
+            {simpleRow && !nameField ? <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span> : <RenameTitle
+              key={iconOnly ? "icons" : "expanded"}
+              value={bot.name}
+              editRequest={simpleRow ? nameEdit : renameRequest}
+              onCommit={(name) => dispatch({ type: "updateBot", botId: bot.id, patch: { name } })}
+              onEditingChange={(editing) => { setRenaming(editing); if (!editing && simpleRow) setNameField(false); }}
+              className="truncate"
+              inputClassName={simpleRow ? "h-5 w-full bg-transparent p-0 text-[14px] font-medium leading-5 tracking-[0.01em] text-ink outline-none" : "w-full rounded bg-inset px-1 py-0.5 text-[15px] font-semibold"}
+            />}
+            {!simpleRow && bot.chiefOfStaff && !renaming && (
+              <Crown size={13} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown">
+                <title>{t("sidebar.bot.chiefOfStaff")}</title>
+              </Crown>
+            )}
+            {!simpleRow && title && !renaming && <SidebarBotRole role={title} />}
+          </span>
+          {onLiveCall && !iconOnly && !renaming ? <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} /> : ago && !renaming ? (
+            <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>
+          ) : last && !renaming && (
+            <span className={cn(
+              "shrink-0 text-[12px] tabular-nums text-ink-secondary transition-opacity",
+              // Phones show the time on every row; elsewhere only the selected row, until its actions appear.
+              selected && !simpleRow ? "group-hover:opacity-0 group-focus-within:opacity-0 touch:opacity-0 max-md:touch:opacity-100" : "hidden max-md:inline",
+            )}>
+              {formatTime(last.at)}
+            </span>
+          )}
+          {simpleRow && slot && <ShortcutBadge n={slot} />}
+        </div>
+        <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
+          {deleting ? (
+            <span role="status" className="flex min-w-0 items-center gap-1.5 truncate text-[13px] leading-[18px] text-ink-secondary">
+              <Loader2 size={12} className="shrink-0 animate-spin" />
+              {t("sidebar.bot.deletingRow")}
+            </span>
+          ) : (
+            <span className={cn("flex min-w-0 items-center gap-1.5 truncate text-[13px] leading-[18px]", simpleRow && "tracking-[0.015em]", waiting ? simpleRow ? "text-[#aa6300]" : "font-semibold text-warning" : bold && !working && !teammateWait && !queued ? "text-ink" : "text-ink-secondary")}>
+              {working && !simpleRow ? (
+                <SidebarWorkingStep bot={bot} last={last} />
+              ) : working && !waiting && !teammateWait && !queued ? (
+                <SidebarWorkingWord bot={bot} last={last} />
+              ) : (
+                <span dir="auto" className="truncate">{bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : preview}</span>
+              )}
+            </span>
+          )}
+
+          {simpleRow && main && rowMark && <RowEndMark mark={rowMark} />}
+          {!simpleRow && unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={t("sidebar.unread")} />}
+        </div>
+        {simpleRow && <RowStatusText working={working} unread={unread} />}
+        {simpleRow && main && <span className="sr-only">{t("sidebar.grok.mainBot")}</span>}
+      </div>
+    </>
+  );
+  const onContextMenu = (event: React.MouseEvent) => {
+    openBotContextMenu(onMenu, bot.id, event);
+  };
+  const openRow = () => openListedBot(dispatch, bot, selected);
+  const onSelect = (event: React.MouseEvent) => {
+    if (renaming) return;
+    const insideRenameInput = event.target instanceof HTMLInputElement;
+    if (botListItemPointerIntent(event.type, insideRenameInput) === "select") openRow();
+  };
+
+  return (
+    <>
+    <div className={cn("group relative", drag && !renaming && "select-none", botRowDropClass(dragging))} data-bot-reorder-row={drag ? bot.id : undefined} data-bot-lifted={dragging || undefined}
+      {...(drag && !renaming ? drag.row(bot.id) : {})} title={iconOnly ? bot.name : undefined}>
+      {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
+      <div
+        role={renaming ? undefined : "button"}
+        tabIndex={renaming ? undefined : simpleRow && tabStop === false ? -1 : 0}
+        aria-description={simpleRow && !renaming && !deleting ? preview : undefined}
+        aria-label={
+          simpleRow && !renaming && !deleting ? grokName : !renaming && iconOnly
+            ? deleting
+              ? t("sidebar.bot.deletingAria", { name: bot.name })
+              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${main ? ` · ${t("sidebar.grok.mainBot")}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.onCall")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
+            : undefined
+        }
+        aria-busy={deleting || undefined} aria-keyshortcuts={drag?.steps() ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+        aria-current={selected && !renaming ? "page" : undefined}
+        data-sidebar-bot-row={bot.id}
+        data-row-unread={unread || undefined}
+        onClick={onSelect}
+        onKeyDown={(event) => {
+          if (renaming) return;
+          if (drag?.steps() && stepKey(event)) { event.preventDefault(); drag.step(bot.id, stepKey(event)!); return; }
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openRow();
+          }
+        }}
+        onContextMenu={onContextMenu}
+        onDoubleClick={simpleRow && !renaming && !deleting ? () => setNameField(true) : undefined}
+        className={rowClass}
+      >
+        {body}
+      </div>
+      {!renaming && iconOnly && unread && (
+        <span className="pointer-events-none absolute bottom-1 left-1 size-2 rounded-full border border-panel bg-accent" />
+      )}
+      {!renaming && !deleting && !iconOnly && <>
+        <button type="button" data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })} aria-haspopup="menu" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onMenu({ botId: bot.id, x: rect.left, y: rect.bottom }); }}
+          className={cn("absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded text-ink-secondary transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-raised hover:text-ink max-md:size-10 max-md:rounded-full", simpleRow && "right-2 top-1 translate-y-0 rounded-lg max-md:right-1 max-md:top-0",
+            simpleRow ? "pointer-events-none opacity-0 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"
+              : selected ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70")}><MoreHorizontal size={15} /></button>
+      </>}
+      {deleting && iconOnly && (
+        <span className="pointer-events-none absolute bottom-1 right-1 rounded-full bg-card p-1 text-ink-secondary">
+          <Loader2 size={12} className="animate-spin" />
+        </span>
+      )}
+    </div>
+    </>
+  );
+});
+
+export function Sidebar({ open, onClose, beside }: {
+  beside: number;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { state, dispatch } = useStore();
+  const { capabilities } = useDesktopCapabilities();
+  const phone = useMediaQuery(PHONE_LAYOUT, false);
+  const importReturnRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
+  const openRowId = state.activeView === "chat" ? state.selectedId : null;
+  const notePressedRow = useOpenRowReveal(sidebarRef, openRowId, state.bots.length);
+  // a plain aside on a wide screen; only the phone's drawer is a motion element, which follows a drag
+  // SAFETY: off a phone no motion prop is passed (drawer.props is null), so the plain aside sees only DOM props
+  const Aside = (phone ? motion.aside : "aside") as typeof motion.aside;
+  const [confirm, setConfirm] = useState<{ kind: BotConfirmKind; bot: Bot } | null>(null);
+  const cancelConfirm = useCallback(() => setConfirm(null), []);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const mainBot = useMainBot();
+  const [replacingMain, setReplacingMain] = useState(false);
+  const [renameRequest, setRenameRequest] = useState<{ botId: string; nonce: number } | null>(null);
+  const teamSettingsAllowed = useOwnerOrAdmin();
+  const teamMenuReturn = useRef<HTMLElement | null>(null);
+  const [sectionMenu, setSectionMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const sectionMotion = useHeldMenuMotion(sectionMenu);
+  const closeSectionMenu = () => {
+    (teamMenuReturn.current?.isConnected ? teamMenuReturn.current : sidebarRef.current)?.focus();
+    setSectionMenu(null);
+  };
+  const openSectionMenu = (id: string, x: number, y: number, returnTo: HTMLElement) => {
+    teamMenuReturn.current = returnTo;
+    setSectionMenu({ id, x: Math.max(8, Math.min(x, window.innerWidth - 188)), y: Math.max(8, Math.min(y, window.innerHeight - 170)) });
+  };
+  const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
+  const [teamDeletePending, setTeamDeletePending] = useState(false);
+  const teamDeleteRunning = useRef(false);
+  const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
+  const [teamInstallUrl, setTeamInstallUrl] = useState<string | null>(null);
+  const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
+  const [teamFeedback, setTeamFeedback] = useState<{
+    error: boolean;
+    text: string;
+    restoreBot?: { id: string; name: string };
+  } | null>(null);
+  const [query, setQuery] = useState("");
+  const [rowStop, setRowStop] = useState<string | null>(null);
+  const [faceFill] = useState(createFaceFill);
+  const density = useSidebarDensity();
+  const simple = density !== "icons";
+  const simpleDesk = simple && !phone;
+  const rail = density === "icons";
+  const sizing = useSidebarWidth({ sidePanelOpen: false, sidebarRef });
+  useEffect(() => { if (!phone) setQuery(""); }, [phone]);
+  const pinnedCircles = usePinnedCircles();
+  const universalPins = useUniversalPins();
+  const [pinnedCircleThreadsCollapsed, setPinnedCircleThreadsCollapsed] = useState(true);
+
+  const morph = useRailMorph(sidebarRef);
+  const { toggle: toggleCollapsed } = useSidebarToggle();
+  useEffect(() => {
+    if (phone) return;
+    const onKey = (event: KeyboardEvent) => { if (isSidebarToggle(event)) { event.preventDefault(); toggleCollapsed(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phone, density]);
+
+  useEffect(() => {
+    if (!open || confirm) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open, onClose, confirm]);
+
+  useEffect(() => {
+    return window.takoDesktop?.onPackageInstall?.((url) => {
+      setTeamInstallUrl(url);
+      setTeamLibraryOpen(true);
+    });
+  }, []);
+
+  useEffect(() => onOpenTemplates(() => setTeamLibraryOpen(true)), []);
+
+  useEffect(() => {
+    if (!teamFeedback) return;
+    const timer = window.setTimeout(() => setTeamFeedback(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [teamFeedback]);
+
+
+  const requestArchive = (bot: Bot) => {
+    const current = currentArchivableBot(state.bots, bot.id);
+    if (current) setConfirm({ kind: "archive", bot: current });
+  };
+
+  const archiveBot = async ({ id }: Pick<Bot, "id">) => {
+    const bot = currentArchivableBot(state.bots, id);
+    if (bot) await archiveBotWithNotice(bot, { bots: state.bots, selectedId: state.selectedId, dispatch, notify: setTeamFeedback });
+  };
+
+  const undoBotArchive = async (bot: { id: string; name: string }) => {
+    setTeamFeedback(null);
+    try {
+      const response = await api(`/api/bots/${bot.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ hidden: false }),
+      });
+      dispatch({ type: "botPatched", bot: response.bot });
+      openBot(dispatch, response.bot);
+      setTeamFeedback({ error: false, text: t("sidebar.archived.restored", { name: bot.name }) });
+    } catch (cause) {
+      setTeamFeedback({ error: true, text: friendlyError(cause) });
+    }
+  };
+
+  const lights = capabilities.windowChrome === "mac-inset";
+  // macOS draws the traffic lights from 16 to 76px: a rail holding them is wide enough to keep them inside it
+  const railWidth = 80;
+  const draggableChrome = capabilities.windowChrome !== "native";
+  // SAFETY: Electron's -webkit-app-region is not in React's CSSProperties type; the renderer accepts it as an inline
+  // style.
+  const windowDragStyle = draggableChrome
+    ? ({ WebkitAppRegion: "drag" } as React.CSSProperties)
+    : undefined;
+  // SAFETY: interactive buttons must opt out of the draggable title-bar region.
+  const windowNoDragStyle = draggableChrome
+    ? ({ WebkitAppRegion: "no-drag" } as React.CSSProperties)
+    : undefined;
+
+  const q = query.trim().toLowerCase();
+  const botOrder = useSidebarBotOrder();
+  const needsYouOn = useSidebarNeedsYou() && !q;
+  const now = useRelativeNow();
+  useActivityReorder(sidebarRef, !q);
+  const sections = useSidebarSections({ simple, rail, density, query: q, label: sectionLabel, sidebarRef });
+  const botDrag = useSidebarBotDrag({ dispatch, announce: sections.announce, onNamed: sections.focusHeader, onRenamed: sections.renamed,
+    onError: (text) => setTeamFeedback({ error: true, text }), onCancelled: () => sidebarRef.current?.focus() });
+
+  const matchingBots = state.bots
+    .filter((b) => !b.hidden)
+    .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
+  const parts = partitionSidebarBots(botDrag.preview(matchingBots));
+  const mainBotId = mainBot?.id;
+  const placed = simpleDesk || rail
+    ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
+    : { ...parts, primary: null };
+  // By recent activity, a bot with something new comes first in its list, pinned ones still above the rest. In the
+  // person's own order, the lists a bot is dragged in show it as Discord's channels do: a bot stays where it was put,
+  // busy or not, and pins, which are not dragged, still put working bots first.
+  const recentOrder = botOrder === "recent";
+  const recent = <T extends Bot>(bots: T[]) => byRecentActivity(bots, (bot) => botShowsUnread(bot) || sidebarBotStatus(bot, state.pendingQueued).waiting, botActivityAt);
+  const saved = recentOrder
+    ? { ...placed, pinnedBots: recent(placed.pinnedBots), sectionedBots: recent(placed.sectionedBots), unsectionedBots: recent(placed.unsectionedBots) }
+    : placed;
+  const { pinnedBots } = recentOrder ? saved : activeBotsFirst(saved, (bot) => {
+    const { waiting, working } = sidebarBotStatus(bot, state.pendingQueued);
+    return waiting || working;
+  });
+  const { primary, unsectionedChief, sectionChiefs, sectionedBots, unsectionedBots } = saved;
+  const needsYou = needsYouOn
+    ? [...sectionChiefs, ...sectionedBots, ...unsectionedBots]
+      .filter((bot) => bot.id !== mainBotId && (botShowsUnread(bot) || sidebarBotStatus(bot, state.pendingQueued).waiting))
+      .sort((a, b) => botActivityAt(b) - botActivityAt(a))
+    : [];
+  const away = new Set(needsYou.map((bot) => bot.id));
+  const inGroup = (bots: Bot[]) => bots.filter((bot) => !away.has(bot.id));
+
+  const sectionNames: string[] = [...(state.sections ?? []).filter((name) => !q || name.toLowerCase().includes(q.toLowerCase())), ...botDrag.pending];
+  for (const bot of sectionedBots) {
+    if (!sectionNames.includes(bot.section!)) sectionNames.push(bot.section!);
+  }
+  for (const bot of sectionChiefs) {
+    if (!sectionNames.includes(bot.section!)) sectionNames.push(bot.section!);
+  }
+  const ranks = recentOrder ? new Map(recent([...placed.unsectionedBots, ...placed.sectionedBots]).map((bot, index) => [bot.id, index])) : null;
+  const drops = botDrag.arrange({ enabled: sections.interactive && !phone, main: inGroup(saved.unsectionedBots), sectioned: inGroup(saved.sectionedBots), departments: sectionNames, bots: state.bots, taken: departmentNames(state), ranks });
+  const naturalSectionIds = [
+    ...(pinnedBots.length > 0 && !universalPins && !simpleDesk ? [PINNED_SECTION_ID] : []),
+    ...(unsectionedBots.length > 0 ? [BOTS_SECTION_ID] : []),
+    ...sectionNames.map(userSectionId),
+  ];
+  const layout = sections.arrange(naturalSectionIds);
+  const loneMain = unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
+  const sectionIds = loneMain ? mainBotLeads(layout.sectionIds, { belowPinned: rail }) : layout.sectionIds;
+  const showPinnedCircleThreads = !simpleDesk && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
+  const tiles = simpleDesk && pinnedBots.length > 0;
+  const primaryHeadless = primary !== null && simple && sectionIds[0] === BOTS_SECTION_ID;
+  const { interactive: layoutInteractive, collapsed: sectionCollapsed, toggle: toggleSection } = sections;
+  // grok's header menu: Rename, Move up, Move down and Delete for a section; Unassigned only moves
+  const sectionMenuFor = (id: string): boolean => layoutInteractive && (userSectionName(id) !== null || (id === BOTS_SECTION_ID && sectionIds.length > 1));
+  const nothingListed = state.hydrated === true && !q && !rail && !primary && !unsectionedChief
+    && pinnedBots.length + sectionChiefs.length + sectionedBots.length + unsectionedBots.length === 0;
+  const archivedBots = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
+  const archivedEntry = { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
+  const pendingBotUndo = teamFeedback?.restoreBot;
+  const tabStopId = [rowStop, state.activeView === "chat" ? state.selectedId : null].find((id) => id && matchingBots.some((bot) => bot.id === id)) ?? null;
+  const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, query: q, ago: shortAgo(botActivityAt(bot), now, activeLocale(), t("ambient.now")), onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, main: !phone && bot.id === mainBotId,
+    tabStop: simpleDesk && tabStopId ? bot.id === tabStopId : undefined, ...drops.row(bot.id) });
+  const firstListed = rail && sectionIds[0] === PINNED_SECTION_ID ? 1 : 0;
+  const firstGroup = sectionIds.findIndex((id, index) => id !== PINNED_SECTION_ID && !(id === BOTS_SECTION_ID && index === firstListed));
+  const needsYouAt = firstGroup < 0 ? sectionIds.length : firstGroup;
+  const needsYouList = needsYou.length > 0 && (
+    <div data-sidebar-needs-you="" className="flex flex-col gap-1">
+      {rail ? railSectionMark({ name: t("needsYou.title"), line: needsYouAt > 0 }) : <SidebarSectionHeader name={t("needsYou.title")} line collapsed={false} reorderable={false} dragging={false} />}
+      {needsYou.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
+    </div>
+  );
+  // grok's rows: one tab stop, then the arrow keys, Home and End walk the list
+  const walkRows = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!simpleDesk || event.altKey || event.metaKey || event.ctrlKey || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const from = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-sidebar-bot-row]") : null;
+    if (!from || from !== event.target) return;
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-sidebar-bot-row][role=button]")];
+    const at = rows.indexOf(from);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)));
+    event.preventDefault();
+    rows[next]?.focus();
+  };
+  const plusControl = teamSettingsAllowed !== false && (
+    <button
+      ref={importReturnRef}
+      type="button"
+      onClick={() => dispatch({ type: "newBot" })}
+      aria-label={t("sidebar.newBotSimple")}
+      className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
+      title={t("sidebar.newBotSimple")}
+    >
+      {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
+    </button>
+  );
+  const searchAndPlus = <>
+    {!phone && <button type="button" data-sidebar-search-toggle onClick={openCommandPalette}
+      aria-label={t("sidebar.grok.search")} title={t("sidebar.grok.search")} className={SIMPLE_TOP_BUTTON}>
+      <Icon name="search" size={16} />
+    </button>}
+    {plusControl}
+  </>;
+
+  return (
+    <Aside
+      {...drawer.props}
+      onClickCapture={drawer.guardClick}
+      ref={sidebarRef} data-sidebar-root={!phone || open ? "" : undefined}
+      tabIndex={-1}
+      aria-label={t("sidebar.aria")}
+      data-native-view-overlay
+      data-sidebar data-tip-side={rail ? "right" : undefined}
+      onClick={(event) => {
+        // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
+        if (phone && open && event.target instanceof Element && !(event.target instanceof HTMLInputElement) && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
+      }}
+      style={{ ...drawer.props?.style, ["--beside-sidebar" as string]: `${beside}px`, ["--sidebar-width" as string]: `${sizing.width}px` } as MotionStyle}
+      className={cn(
+        "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
+        sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--tako-spring-soft) motion-reduce:transition-none",
+        rail ? "w-[80px]" : "w-[288px] md:w-[var(--sidebar-width)]",
+        "md:max-w-[calc(100vw-var(--beside-sidebar))]",
+        // max-md: rather than an md: cancel: Tailwind v4 emits the native `translate`, and any value but `none` makes
+        // this a containing block for its `fixed` descendants.
+        "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-full max-md:border-r-0 max-md:bg-app",
+        // the phone's drawer is placed by usePhoneDrawer; until the layout is known a closed list stays off screen
+        !phone && !open && "max-md:-translate-x-full",
+      )}
+    >
+      <GlassScrollFrame className="flex-1" fade>
+      <GlassBar edge="top">
+      <div
+        data-sidebar-top-row
+        className={cn(
+          "flex",
+          rail && lights ? "flex-col gap-2.5 pb-2 pl-5 pt-3.5" : rail || simpleDesk ? "h-[60px] items-center pl-5 pr-4" : "items-center pl-4 pr-[var(--caption-room,0.5rem)]",
+          phone && !lights && "h-12 max-md:h-16",
+        )}
+        style={phone && lights ? { ...windowDragStyle, height: MAC_TRAFFIC_LIGHT_CENTER_Y * 2 } : windowDragStyle}
+      >
+        {phone ? (
+          <div className="shrink-0" style={windowNoDragStyle}><SidebarProfileMenu iconOnly circle /></div>
+        ) : lights ? (
+          // The traffic lights span 16-76px of the window; nothing clickable starts before 88px, with the window's rail
+          // beside the page or not.
+          <div aria-hidden="true" data-traffic-light-space className={rail ? "h-3.5" : "w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]"} />
+        ) : null}
+        {!phone && <SidebarToggle iconSize={16} className={SIMPLE_TOP_TOGGLE} style={windowNoDragStyle} />}
+        {density !== "icons" && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center justify-end pe-1.5">
+          <SidebarSyncing state={state} />
+        </div>}
+        {!rail && <div data-sidebar-top-buttons className="flex w-fit shrink-0 gap-2" style={windowNoDragStyle}>{searchAndPlus}</div>}
+      </div>
+
+      {universalPins && pinnedBots.length > 0 && !simpleDesk && (
+        <div
+          data-sidebar-universal-pins=""
+          // vh, not %: a percentage has no height to resolve against inside the glass head.
+          className="max-h-[min(40vh,280px)] shrink-0 overflow-y-auto border-b border-transparent px-2 pb-2"
+        >
+          {density !== "icons" && !pinnedCircles && (
+            <div className="px-2 pb-1 pt-1 text-[12px] font-medium leading-4 text-ink-secondary">
+              {t("sidebar.section.pinned")}
+            </div>
+          )}
+          <PinnedBotRoster
+            bots={pinnedBots}
+            density={density}
+            circles={pinnedCircles}
+            row={botRow}
+            listItem={BotListItem}
+          />
+        </div>
+      )}
+
+      {tiles && <SidebarTileGrid primary={null} pinned={pinnedBots} row={botRow} />}
+      {simpleDesk && !tiles && <SidebarNoBots />}
+      </GlassBar>
+
+      {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
+        onAvatars={(avatars) => morph(() => {
+          if (!avatars) dispatch({ type: "openSidebar" });
+          setSidebarDensity(avatars ? "icons" : "comfortable");
+        })} style={windowNoDragStyle} />}
+
+      <RowFaces value={faceFill}>
+      <GlassScroller scrollbar={!rail} className={cn("scroll-pt-6", rail || simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
+        <div className={cn("flex flex-col", rail || simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onClickCapture={notePressedRow} onKeyDownCapture={notePressedRow} onKeyDown={walkRows}
+          onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
+          {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
+            <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
+          )}
+          {simpleDesk && <SidebarMoreUnreads edge="top" />}
+          {!q && !rail && state.sharedList && <p data-sidebar-shared-list={state.sharedList} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
+          {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
+          {unsectionedChief && <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />}
+          {sectionIds.map((id, index) => {
+            const sectionName = userSectionName(id);
+            const listedChiefs = sectionName
+              ? sectionChiefs.filter((bot) => bot.section === sectionName)
+              : [];
+            const listedBots =
+              id === PINNED_SECTION_ID
+                ? pinnedBots
+                : id === BOTS_SECTION_ID
+                  ? unsectionedBots
+                  : sectionName
+                    ? sectionedBots.filter((bot) => bot.section === sectionName)
+                    : [];
+            const sectionChiefItems = inGroup(listedChiefs), sectionBotItems = inGroup(listedBots);
+            const headless = id === BOTS_SECTION_ID && index === firstListed;
+            const allAway = sectionChiefItems.length + sectionBotItems.length === 0 && listedChiefs.length + listedBots.length > 0;
+            const collapsed = !headless && sectionCollapsed(id);
+            const railPins = rail && id === PINNED_SECTION_ID;
+            const queued = collapsed ? [...sectionChiefItems, ...sectionBotItems].flatMap((bot) =>
+              sidebarBotActivityTasks(bot, state.pendingQueued).filter((task) => task.queued).map((task) => `${bot.name}: ${task.title}`)) : [];
+            const attention = collapsed
+              ? sidebarSectionAttention([...sectionChiefItems, ...sectionBotItems])
+              : undefined;
+            return (
+              <Fragment key={id}>
+              {index === needsYouAt && needsYouList}
+              {!allAway && <div
+                data-sidebar-section-id={id}
+                {...layout.zone(id)} data-bot-drop-list={drops.list(id)}
+                className={cn("flex flex-col gap-1", railPins && RAIL_PINS_AS_TALL_AS_ONE_ROW_OF_TILES)}
+              >
+                {layout.dropLine(id, "before")}
+                {rail && !headless && !railPins && railSectionMark({ name: sectionLabel(id, true), line: index > 0, folded: collapsed ? sectionChiefItems.length + sectionBotItems.length : undefined })}
+                {!rail && !headless && (
+                  <SidebarSectionHeader
+                    name={sectionLabel(id, true)}
+                    line
+                    count={sectionChiefItems.length + sectionBotItems.length}
+                    onMenu={sectionMenuFor(id) ? (button) => {
+                      const rect = button.getBoundingClientRect();
+                      openSectionMenu(id, rect.left, rect.bottom + 4, button);
+                    } : undefined}
+                    menuOpen={sectionMenu?.id === id}
+                    onContextMenu={sectionMenuFor(id) ? (event) => {
+                      event.preventDefault();
+                      openSectionMenu(id, event.clientX, event.clientY + 4, event.currentTarget.querySelector<HTMLElement>("button") ?? event.currentTarget);
+                    } : undefined}
+                    collapsed={collapsed}
+                    attention={attention}
+                    onToggle={layoutInteractive ? () => toggleSection(id) : undefined}
+                    {...layout.header(id)} naming={drops.naming(sectionName)} dropInto={drops.into(sectionName)}
+                  />
+                )}
+                {collapsed && queued.length > 0 && <button type="button" onClick={() => toggleSection(id)}
+                  title={`${t("task.queued")} · ${queued.join(", ")}`} aria-label={`${t("sidebar.section.expand", { name: sectionLabel(id) })} · ${t("task.queued")} · ${queued.join(", ")}`}
+                  className={cn("mb-1 inline-flex h-7 items-center rounded-full bg-raised/50 text-[13px] font-medium leading-4 text-ink-secondary hover:text-ink", rail ? "self-center px-2.5" : "mx-3 self-start px-3")}>{rail ? queued.length : `${t("task.queued")} · ${queued.length}`}</button>}
+                <SectionRows open={!collapsed} animate={simpleDesk} tight={railPins}>{!collapsed && <>
+                    {headless && primaryHeadless && <BotListItem {...botRow(primary)} />}
+                    {sectionChiefItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
+                    {id === PINNED_SECTION_ID ? (
+                      <PinnedBotRoster
+                        bots={sectionBotItems}
+                        density={density}
+                        circles={pinnedCircles}
+                        row={botRow}
+                        listItem={BotListItem}
+                      />
+                    ) : sectionBotItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
+                </>}</SectionRows>
+                {layout.dropLine(id, "after")}
+              </div>}
+              </Fragment>
+            );
+          })}
+          {needsYouAt === sectionIds.length && needsYouList}
+          {nothingListed && <SidebarEmpty canAdd={teamSettingsAllowed !== false} />}
+          {simpleDesk && !q && <SidebarArchivedSection bots={state.bots} />}
+          <SearchResults query={query} onLanded={() => setQuery("")} />
+          {showPinnedCircleThreads && (
+            <PinnedCircleThreadSection
+              bots={pinnedBots}
+              collapsed={pinnedCircleThreadsCollapsed}
+              onToggle={() => setPinnedCircleThreadsCollapsed((collapsed) => !collapsed)}
+              row={botRow}
+            />
+          )}
+          {simpleDesk && <SidebarMoreUnreads edge="bottom" />}
+        </div>
+      </GlassScroller>
+      </RowFaces>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {sections.announcement}
+      </p>
+
+      <GlassBar edge="bottom">
+      {rail && <div data-sidebar-rail-buttons className="flex flex-col items-start gap-2 pl-5 pt-2" style={windowNoDragStyle}>{searchAndPlus}</div>}
+      {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} archived={archivedEntry} />}
+      </GlassBar>
+      </GlassScrollFrame>
+
+      <BotContextMenu
+          menu={menu}
+          onClose={() => setMenu(null)}
+          onArchive={requestArchive}
+          onReplaceMain={() => setReplacingMain(true)}
+          onDelete={(bot) => setConfirm({ kind: "delete", bot })}
+          onRename={(botId) => setRenameRequest((current) => ({ botId, nonce: (current?.nonce ?? 0) + 1 }))}
+          onNewSection={density === "icons" ? undefined : (botId) => botDrag.startNew([botId])}
+        />
+      <ReplaceMainBot open={replacingMain} onClose={() => setReplacingMain(false)} />
+      <ConfirmDialog {...botConfirmProps(confirm, state.bots, { archive: (bot) => { setConfirm(null); void archiveBot(bot); }, remove: (bot) => { setConfirm(null); dispatch({ type: "deleteBot", botId: bot.id }); },
+        archiveInstead: (chief) => { setConfirm(null); void archiveBotWithNotice(chief, { bots: state.bots, selectedId: state.selectedId, dispatch, notify: setTeamFeedback }); } })}
+        onCancel={cancelConfirm} returnFocusRef={sidebarRef} />
+      {sectionMotion.shown && sectionMotion.value && createPortal(<div className={cn("fixed inset-0 z-40", sectionMotion.closing && "pointer-events-none")} onMouseDown={closeSectionMenu} onContextMenu={(event) => { event.preventDefault(); closeSectionMenu(); }}>
+        {(() => {
+          const { id, x, y } = sectionMotion.value!;
+          const name = userSectionName(id);
+          const at = sectionIds.indexOf(id);
+          const move = layout.header(id).onMove;
+          const row = (icon: Parameters<typeof GrokMenuIcon>[0]["name"], label: string, onClick: () => void, opts?: { disabled?: boolean; danger?: boolean; autoFocus?: boolean }) => (
+            <button type="button" role="menuitem" autoFocus={opts?.autoFocus} disabled={opts?.disabled} aria-disabled={opts?.disabled || undefined}
+              onClick={() => { closeSectionMenu(); onClick(); }}
+              className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink", opts?.disabled && "cursor-default opacity-40 hover:before:bg-transparent")}>
+              <GrokMenuIcon name={icon} danger={opts?.danger} /><span className={cn(GROK_LABEL, opts?.danger && GROK_DANGER)}>{label}</span>
+            </button>
+          );
+          return (
+            <div role="menu" aria-label={name ?? sectionLabel(id)} style={{ left: x, top: y }}
+              className={cn("absolute w-[180px] text-ink", MENU_SHEET, sectionMotion.className)} {...sectionMotion.exitProps}
+              onMouseDown={(event) => event.stopPropagation()} onKeyDown={(event) => {
+                if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); closeSectionMenu(); return; }
+                navigateThreadMenu(event);
+              }}>
+              {name !== null && row("pencil", t("sidebar.grok.rename"), () => botDrag.startRename(name), { autoFocus: true })}
+              {row("arrow-up", t("sidebar.grok.moveUp"), () => move(-1), { disabled: at <= 0, autoFocus: name === null && at > 0 })}
+              {row("arrow-down", t("sidebar.grok.moveDown"), () => move(1), { disabled: at < 0 || at >= sectionIds.length - 1, autoFocus: name === null && at <= 0 })}
+              {name !== null && <>
+                <div role="separator" className={MENU_ITEM_SEPARATOR} />
+                {row("trash", t("sidebar.grok.delete"), () => setDeletingTeam(name), { danger: true })}
+              </>}
+            </div>
+          );
+        })()}
+      </div>, document.body)}
+      <ConfirmDialog open={deletingTeam !== null} title={t("sidebar.grok.deleteSectionTitle", { name: deletingTeam ?? "" })}
+        body={t("sidebar.grok.deleteSectionBody")} confirmLabel={t("sidebar.grok.delete")} returnFocusRef={sidebarRef}
+        pending={teamDeletePending}
+        onCancel={() => { if (!teamDeleteRunning.current) setDeletingTeam(null); }} onConfirm={() => {
+          const name = deletingTeam;
+          if (!name || teamDeleteRunning.current) return;
+          teamDeleteRunning.current = true;
+          setTeamDeletePending(true);
+          void api(`/api/sidebar-sections?section=${encodeURIComponent(name)}`, { method: "DELETE" })
+            .then(({ sections }) => { dispatch({ type: "sectionDeleted", section: name, sections }); setDeletingTeam(null); })
+            .catch(cause => setTeamFeedback({ error: true, text: friendlyError(cause) }))
+            .finally(() => { teamDeleteRunning.current = false; setTeamDeletePending(false); });
+        }} />
+      {archivedBotsOpen && (
+        <ArchivedBotsPanel
+          bots={archivedBots}
+          onClose={() => setArchivedBotsOpen(false)}
+          onDone={(message) => setTeamFeedback({ error: false, text: message })}
+        />
+      )}
+      {teamLibraryOpen && (
+        <TeamLibraryPanel
+          returnFocusRef={importReturnRef}
+          initialUrl={teamInstallUrl ?? undefined}
+          onClose={() => {
+            setTeamLibraryOpen(false);
+            setTeamInstallUrl(null);
+          }}
+          onImported={(result) => {
+            setTeamLibraryOpen(false);
+            setTeamInstallUrl(null);
+            setTeamFeedback({
+              error: false,
+              text:
+                (result.members === 0 && result.presets
+                  ? t("sidebar.presetsImported", { count: result.presets })
+                  : result.members === 1
+                  ? t("sidebar.teamImportedOne")
+                  : t("sidebar.teamImportedMany", { count: result.members })) +
+                (result.connections ? ` · ${t("sidebar.connectionsToFinish", { count: result.connections })}` : ""),
+            });
+          }}
+        />
+      )}
+      {teamFeedback &&
+        createPortal(
+          <div
+            role="status"
+            className={cn(
+              "fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-[60] max-w-[300px] rounded-xl border px-3.5 py-2.5 text-[13px] shadow-xl",
+              teamFeedback.error
+                ? "border-transparent bg-card text-danger"
+                : "border-transparent bg-card text-ink",
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <span>{teamFeedback.text}</span>
+              {pendingBotUndo && (
+                <button
+                  onClick={() => void undoBotArchive(pendingBotUndo)}
+                  className="rounded-md px-1.5 py-0.5 font-medium text-accent hover:bg-raised"
+                >
+                  {t("common.undo")}
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {drawer.scrim && createPortal(drawer.scrim, document.body)}
+      <StartFreshHost />
+    </Aside>
+  );
+}

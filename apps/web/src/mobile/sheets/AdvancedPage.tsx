@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Bot, Bug, ChartColumn, Hourglass, Layers, ListChecks, SlidersHorizontal, SquareTerminal, Sparkles, Square, Timer } from "../../icons";
 import { t } from "@/lib/i18n";
-import { useAdvancedSwitches } from "@/components/AdvancedSettings";
+import { useAdvancedSwitches } from "@/components/organisms/settings/AdvancedSettings";
 import type { AdvancedFeatureKey } from "../../../../../packages/shared/advanced-features";
 import { Sheet } from "../Sheet";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";

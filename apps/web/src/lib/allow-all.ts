@@ -1,4 +1,4 @@
-import type { Pending } from "@/components/PendingApproval";
+import type { Pending } from "@/components/organisms/message-cards/PendingApproval";
 import type { Message } from "@/state/store";
 import { yesSettles } from "../../../../packages/shared/typed-yes";
 import { t } from "./i18n";

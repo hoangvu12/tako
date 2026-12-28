@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { Toast } from "@/components/ui/Toast";
+import { Toast } from "@/components/molecules/Toast";
 import { DESKTOP_MOTION } from "./desktop-motion";
 import { playGhostExit } from "./ghost-exit";
 

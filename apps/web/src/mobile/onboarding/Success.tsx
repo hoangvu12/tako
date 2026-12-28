@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { BotAvatar, TakoAvatar } from "@/components/Avatar";
+import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
 import { GREETING_LASTS_AT_MOST_MS, useLinkedBots } from "@/state/server-data/linked-bots";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";

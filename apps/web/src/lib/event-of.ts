@@ -1,5 +1,5 @@
-import type { IconName } from "@/components/Icon";
-import type { TileArt } from "@/components/ServiceIcon";
+import type { IconName } from "@/components/atoms/icons/Icon";
+import type { TileArt } from "@/components/atoms/icons/ServiceIcon";
 import type { Message, OptionCardData } from "@/state/store";
 import type { BotRef, WireBotJob, WireEvent, WireOpenedThread } from "../../../../packages/shared/bot-work";
 import { PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";

@@ -5,7 +5,7 @@ import { settleDockPad } from "@/lib/composer-dock";
 import { phoneApp } from "@/lib/store-app";
 import { contentTop, holdsLongReplies, readingInset, landingReply, replyHoldTop } from "@/lib/reply-hold";
 
-import { usePrefersReducedMotion } from "@/components/mascot-clock";
+import { usePrefersReducedMotion } from "@/components/atoms/tako/mascot-clock";
 
 const ARRIVAL = "[data-arrival]";
 const MESSAGE_ROW = "[data-message-row]";

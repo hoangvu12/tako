@@ -2,7 +2,7 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { Toast } from "@/components/ui/Toast";
+import { Toast } from "@/components/molecules/Toast";
 import type { GlassBridge, GlassEvent } from "./native-glass";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
 

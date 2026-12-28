@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import { publishLiveFrame, publishMissedFrames } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
-import { close, contactNamed, hold, leaveVault, loginNamed, openVault, reads, row, secretNamed, show, vault, writes } from "@/components/vault-testing/vault-screen";
-import { control, onScreen, press, says, settled, until } from "@/components/skills/testing/skills-screen";
+import { close, contactNamed, hold, leaveVault, loginNamed, openVault, reads, row, secretNamed, show, vault, writes } from "@/components/organisms/keys/vault-screen";
+import { control, onScreen, press, says, settled, until } from "@/components/organisms/skills/testing/skills-screen";
 import { VaultSheet } from "./VaultSheet";
 
 const ALL = ["/api/logins", "/api/saved-secrets", "/api/vault/contacts"];

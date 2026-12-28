@@ -1,0 +1,218 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
+import type { AppSettingsSection } from "@/state/store";
+import { ADVANCED_PAGES, SETTINGS_PANES, openSettings, settingsLocation } from "@/lib/open-settings";
+import { SettingsModal } from "./SettingsModal";
+import { ComputerPane, TextingPane } from "./SettingsPanes";
+import { SubPageContext } from "@/components/molecules/ListRows";
+
+const fixture = vi.hoisted(() => ({
+  section: "general" as AppSettingsSection,
+  config: {} as Record<string, unknown>,
+  dispatch: vi.fn(),
+  ownerOrAdmin: null as boolean | null,
+}));
+
+vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (original) => ({ ...await original<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }) }));
+vi.mock("@/state/store", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/state/store")>(),
+  api: vi.fn(async () => ({})),
+  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [], config: fixture.config }, dispatch: fixture.dispatch }),
+}));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
+const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
+vi.mock("@/components/organisms/engines/EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
+vi.mock("@/components/organisms/keys/KeysPage", () => ({ KeysPage: marker("apiKeys"), KeyCatalogRow: marker("keyRow") }));
+vi.mock("@/components/organisms/computers/ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
+vi.mock("@/components/organisms/usage/UsageSection", () => ({ UsageSection: marker("usage") }));
+vi.mock("@/components/organisms/connect-apps/McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
+vi.mock("@/components/organisms/keys/LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
+vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
+vi.mock("@/components/organisms/onboarding/ImportSettings", () => ({ ImportSettings: marker("import") }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fixture.section = "general";
+  fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
+  fixture.ownerOrAdmin = null;
+  vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
+  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), takoDesktop: { environments: {} } });
+  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
+  setLocale("en");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  setLocale("en");
+});
+
+const open = (section: AppSettingsSection) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
+const panes = (html: string) => [...html.matchAll(/data-settings-page="([^"]+)"/g)].map((match) => match[1]);
+const current = (html: string) => html.match(/data-settings-page="([^"]+)" aria-current="page"/)?.[1];
+const groups = (html: string) => [...html.matchAll(/<h3 id="[^"]*"[^>]*>([^<]+)<\/h3>/g)].map((match) => match[1]);
+const markers = (html: string) => [...html.matchAll(/MARKER:([^;]+);/g)].map((match) => match[1]);
+const title = (html: string) => html.match(/<h2 id="[^"]*" class="settings-pane-title[^"]*">([^<]+)<\/h2>/)?.[1];
+
+describe("Settings, drawn as Grok Bot's", () => {
+  it("rails Grok's panes with Models, then Advanced features last, and no Bots pane beside the bot panel", () => {
+    const html = open("general");
+    expect(panes(html)).toEqual(["general", "voice", "permissions", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
+    expect(current(html)).toBe("general");
+    expect(title(html)).toBe("General");
+  });
+
+  it("opens General with bring your stuff first for someone new, then you, how it looks, how your bots behave, typing and sending, and notifications", () => {
+    const html = open("general");
+    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "How your bots behave", "Typing and sending", "Notifications", "This computer"]);
+    expect(html).not.toContain("data-settings-fold");
+    expect(html).toContain("Bring in from other apps");
+    expect(markers(html)).toEqual([]);
+    expect(html).toContain('data-panel-page="import"');
+    expect(markers(open("import"))).toEqual(["import"]);
+    for (const label of ["Theme", "Language"]) expect(html).toContain(`role="combobox" aria-label="${label}`);
+    expect(html).toContain('role="radiogroup" aria-label="Your message color"');
+    expect(html).toContain('aria-label="Notification sound"');
+    expect(html).toContain("Chime B");
+    expect(html, "advanced mode lives on its own tab").not.toContain('aria-label="Advanced mode"');
+  });
+
+  it("opens Advanced on its switches, all off in normal mode but steps in threads, then one titled group of its rarer pages, with no shortcuts to places the sidebar already has", () => {
+    const html = open("advanced");
+    expect(title(html)).toBe("Advanced");
+    expect(groups(html), "the phone app's developer switch is only for a build that hides it").toEqual(["What you see", "Controls", "Everything else"]);
+    const switches = [...html.matchAll(/aria-checked="(true|false)"[^>]*data-advanced-switch="([^"]+)"|data-advanced-switch="([^"]+)"[^>]*aria-checked="(true|false)"/g)]
+      .map((match) => `${match[2] ?? match[3]}:${match[1] ?? match[4]}`);
+    expect(switches).toEqual(["advancedMode:false", "advancedSteps:false", "threadSteps:true",
+      "advancedModelName:false", "advancedTurnUsage:false", "advancedStopStep:false", "advancedStopInComposer:false", "advancedTrace:false", "advancedTurnTiming:false", "acpPlanLines:false"]);
+    expect([...html.matchAll(/data-settings-open="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
+    expect([...html.matchAll(/data-settings-advanced="([^"]+)"/g)].map((match) => match[1]))
+      .toEqual(["apps", "backups"]);
+    expect(markers(html)).toEqual([]);
+    expect(html).not.toContain("data-settings-back");
+  });
+
+  it("opens an Advanced page under it, with a way back", () => {
+    const html = open("apps");
+    expect(current(html)).toBe("advanced");
+    expect(title(html)).toBe("Apps and tools");
+    expect(html).toContain('aria-label="Back to advanced"');
+  });
+
+  it("gives providers and keys their own Models pane", () => {
+    const html = open("engines");
+    expect(current(html)).toBe("models");
+    expect(title(html)).toBe("Models");
+    expect(html).not.toContain("data-settings-back");
+    expect(markers(html)).toEqual(["engines"]);
+    const companies = open("companies");
+    expect(title(companies)).toBe("More AI companies");
+    expect(markers(companies)).toEqual([]);
+    const ownServer = open("ownServer");
+    expect(title(ownServer)).toBe("Add your own server");
+    expect(markers(ownServer)).toEqual(["keyRow"]);
+    expect(html).not.toContain('data-panel-page="decision"');
+    expect(html).not.toContain('data-panel-page="recovery"');
+    expect(markers(open("connections"))).toEqual(["apiKeys"]);
+  });
+
+  it("opens Usage as Grok's pane: the limits, an empty state when none report, then the breakdown", () => {
+    const html = open("usage");
+    expect(current(html)).toBe("usage");
+    expect(title(html)).toBe("Usage");
+    expect(html).toContain("No usage limits to show");
+    expect(html).toContain("Usage breakdown");
+  });
+
+  it("homes the features Grok has no place for inside Advanced, and help under Updates", () => {
+    expect(open("apps")).toContain('data-panel-page="mcp"');
+    expect(current(open("about"))).toBe("updates");
+    expect(open("about")).toContain('data-settings-open="shortcuts"');
+    expect(current(open("looks"))).toBe("general");
+    expect(open("looks")).toContain('data-settings-block="appearance"');
+    const backups = open("backups");
+    expect(title(backups)).toBe("Backups");
+    expect(markers(backups)).toEqual(["backups"]);
+    expect(current(backups)).toBe("advanced");
+  });
+
+  it("keeps how sending works on General, and who you are only on the account row", () => {
+    expect(open("general")).toContain("Sending while a bot works");
+    expect(open("general")).not.toContain('data-settings-block="profile"');
+  });
+
+  it("lands on General when it is asked for a bot's settings with no bot", () => {
+    expect(current(open("bots"))).toBe("general");
+  });
+
+  it("hides Phone only in a build that hides the phone app, and a link to the phone then lands on General", () => {
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "0");
+    expect(panes(open("companion"))).not.toContain("texting");
+    expect(current(open("companion"))).toBe("general");
+    expect(current(open("texting"))).toBe("general");
+    const groups = [...open("general").matchAll(/data-settings-rail-group="([^"]+)" class="settings-nav-group"><p aria-hidden="true" class="settings-nav-label">([^<]+)</g)].map((match) => `${match[1]}:${match[2]}`);
+    expect(groups).toEqual(["you:You", "bots:Your bots", "app:This app"]);
+  });
+
+  it("draws Computer's use in a browser as its one simple page, without the phones", () => {
+    const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
+    const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
+      createElement(ComputerPane, { remoteAccess })));
+    expect(elsewhere).toContain("ELSEWHERE");
+    expect(elsewhere).not.toContain("PHONES");
+  });
+
+  it("puts the phone on Phone, the bots' computer and servers on Computer, and logins in the Vault", () => {
+    vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
+    expect(current(open("companion"))).toBe("texting");
+    expect(open("computer")).toContain('data-panel-page="elsewhere"');
+    expect(markers(open("desktopWorkspaces"))).toEqual(["pairing"]);
+    expect(markers(open("logins"))).toEqual(["logins"]);
+    expect(current(open("logins"))).toBe("vault");
+  });
+
+  it("draws the phones on the pane itself", () => {
+    const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
+    const paired = renderToStaticMarkup(createElement(TextingPane, { remoteAccess }));
+    expect(paired).toContain("PHONES");
+    expect(paired).not.toContain("data-panel-page");
+  });
+
+  it("keeps the built-in browser's switch on Computer while it is off, where this server has one", () => {
+    expect(groups(open("computer"))).not.toContain("Browser");
+    fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", offered: true } };
+    expect(groups(open("computer"))).toContain("Browser");
+  });
+});
+
+describe("where every section lives now", () => {
+  const every: AppSettingsSection[] = [
+    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines", "companies", "ownServer",
+    "companion", "remote", "computer", "logins", "usage", "backups", "import", "updates",
+    "texting", "advanced", "apps", "looks", "bots", "storage", "builder", "about", "voice",
+  ];
+
+  it("lands every old and new deep link on a pane, and Advanced's on a page", () => {
+    for (const section of every) {
+      const at = settingsLocation(section);
+      expect(SETTINGS_PANES.some((pane) => pane.id === at.pane), section).toBe(true);
+      if (at.pane === "advanced" && section !== "advanced") expect(ADVANCED_PAGES.find((page) => page.id === at.page)?.sections, section).toContain(section);
+    }
+    expect(settingsLocation("engines")).toEqual({ pane: "models" });
+    expect(settingsLocation("usage")).toEqual({ pane: "usage" });
+    expect(settingsLocation("companion")).toEqual({ pane: "texting" });
+    expect(settingsLocation("logins")).toEqual({ pane: "vault" });
+    expect(settingsLocation("import")).toEqual({ pane: "general" });
+    expect(settingsLocation("appearance")).toEqual({ pane: "general" });
+  });
+
+  it("opens Settings at a pane, an Advanced page or a section", () => {
+    expect(openSettings("models")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
+    expect(openSettings("advanced")).toEqual({ type: "toggleAppSettings", open: true, section: "advanced" });
+    expect(openSettings("logins")).toEqual({ type: "toggleAppSettings", open: true, section: "logins" });
+    expect(openSettings("voice")).toEqual({ type: "toggleAppSettings", open: true, section: "voice" });
+    expect(settingsLocation("voice")).toEqual({ pane: "voice" });
+    expect(openSettings()).toEqual({ type: "toggleAppSettings", open: true, section: "general" });
+  });
+});

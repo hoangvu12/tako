@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { openChatLink } from "@/components/ThreadRefs";
-import { connectAppLinkId, openConnectApps } from "@/components/connect-apps/open";
+import { openChatLink } from "@/components/organisms/chat/ThreadRefs";
+import { connectAppLinkId, openConnectApps } from "@/components/organisms/connect-apps/open";
 import { openThread, type Action, type AppState, type ThreadTarget } from "@/state/store";
 
 export function useExternalChatLinks(state: AppState, dispatch: (action: Action) => void): void {

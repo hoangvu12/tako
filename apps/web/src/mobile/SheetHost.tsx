@@ -1,9 +1,9 @@
 import { botAccentScope } from "@/lib/bot-accent";
 import { Suspense, useEffect, useRef } from "react";
 import { useStore, type Action } from "@/state/store";
-import { BotSettingsDialog } from "@/components/lazy-screens";
+import { BotSettingsDialog } from "@/components/organisms/app-frame/lazy-screens";
 import { t } from "@/lib/i18n";
-import { ModelRowSlot } from "@/components/bot-panel/model-row-slot";
+import { ModelRowSlot } from "@/components/organisms/bot-panel/model-row-slot";
 import { PhoneModelRow } from "./PhoneModelRow";
 import { Sheet } from "./Sheet";
 import type { MobileSheet, OpenSheet } from "./sheets";

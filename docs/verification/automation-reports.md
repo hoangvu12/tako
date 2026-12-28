@@ -106,7 +106,7 @@ waits on a teammate, is never taken for the run's result or failure.
 ```sh
 pnpm exec vp test run apps/server/automation-reports.test.ts apps/server/automation-reports.e2e.test.ts \
   apps/server/routine-results.e2e.test.ts apps/server/triggers.e2e.test.ts apps/server/routines.test.ts \
-  apps/server/today.test.ts apps/server/recent-work.test.ts apps/web/src/components/ChatView.automation.test.ts apps/web/src/lib/automations.test.ts
+  apps/server/today.test.ts apps/server/recent-work.test.ts apps/web/src/components/organisms/chat/ChatView.automation.test.ts apps/web/src/lib/automations.test.ts
 pnpm exec vp test run apps/server/card-answerers.e2e.test.ts
 ```
 

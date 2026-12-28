@@ -8,7 +8,7 @@ const RUN_BY_THEMSELVES = [
 ];
 
 const SECONDS: Record<string, number> = {
-  "apps/web/src/components/designs/renderer.e2e.test.ts": 215,
+  "apps/web/src/components/organisms/designs/renderer.e2e.test.ts": 215,
   "apps/server/designs/export/pages.e2e.test.ts": 27,
   "scripts/testing/advanced-mode-live.e2e.test.ts": 30,
   "scripts/testing/advanced-mode-ui.e2e.test.ts": 146,

@@ -1,5 +1,5 @@
 import { appliedTextScale } from "./text-scale";
-import { forgetFlightPlan, planSendFlight } from "@/components/flight-plan";
+import { forgetFlightPlan, planSendFlight } from "@/components/organisms/chat/flight-plan";
 import { flightLanded, noteComposerWords, setSendFlyer, type ComposerWords, type FlightGlide, type FlightTarget } from "@/lib/composer-words";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { hasStrips, readAttachments, readReply, type ThumbCache } from "./native-glass-strips";

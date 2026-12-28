@@ -1,0 +1,177 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Check, Code2, Download, ExternalLink, Eye, LoaderCircle, RotateCcw } from "@/icons";
+import { fileGone, requestMessageFile, useLocalFileSave, type MessageAttachmentContext } from "./AttachmentPreview";
+import { TableDialog } from "@/components/molecules/RichTable";
+import { PdfFileContent } from "./PdfFilePreview";
+import { readTableResponse, TableFileContent } from "./TableFilePreview";
+import { tableDelimiter } from "@/lib/table-data";
+import { filePreviewKind } from "@/lib/file-preview-kind";
+import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
+import { useOptionalStoreRef } from "@/state/store-ref";
+
+export const HTML_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Security: the frame may draw what the file carries inline, and fetch nothing at all. */
+export const HTML_PREVIEW_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:";
+
+const ChatMarkdown = lazy(() => import("@/components/organisms/chat/ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
+
+/** Security: `<base target="_blank">` turns every link into a popup, which the empty sandbox blocks, so the frame never navigates. */
+export function htmlPreviewDocument(source: string): string {
+  return `<meta http-equiv="Content-Security-Policy" content="${HTML_PREVIEW_CSP}"><base target="_blank">${source}`;
+}
+
+export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {
+  return typeof window === "undefined" ? undefined : window.takoDesktop?.openHtmlInBrowser;
+}
+
+export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {
+  const store = useOptionalStoreRef();
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const kind = message === undefined ? null : previewKind(path, name);
+  return {
+    opens: kind !== null,
+    label: t(kind === "html" ? "html.preview" : kind === "table" ? "table.preview" : "filePreview.open", { name }),
+    show: (event: { currentTarget: HTMLElement }) => {
+      if (message && store?.state().rightSide) return store.dispatch({ type: "openTab", tab: { kind: "file", ...message, path, name } });
+      opener.current = event.currentTarget;
+      setOpen(true);
+    },
+    dialog: kind && open && message
+      ? <TableDialog title={name} closeLabel={t(kind === "table" ? "table.close" : "filePreview.close")} returnFocus={opener.current} onClose={() => setOpen(false)}>
+        <FilePreviewContent key={`${message.threadId}:${message.messageId}:${path}`} path={path} name={name} message={message} />
+      </TableDialog>
+      : null,
+  };
+}
+
+const previewKind = (path: string, name: string) => filePreviewKind(name) ?? filePreviewKind(path);
+
+export function FilePreviewContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
+  switch (previewKind(path, name)) {
+    case "html": return <HtmlFileContent path={path} name={name} message={message} />;
+    case "pdf": return <PdfFileContent path={path} message={message} />;
+    case "table": return <TableFileContent path={path} name={name} message={message} delimiter={tableDelimiter(name) ?? tableDelimiter(path) ?? ","} />;
+    case "markdown": return <TextFileContent path={path} name={name} message={message} markdown />;
+    default: return <TextFileContent path={path} name={name} message={message} markdown={false} />;
+  }
+}
+
+export function chipNameAction(preview: ReturnType<typeof useFilePreview>, save: ReturnType<typeof useLocalFileSave>, name: string, retryable: boolean) {
+  if (preview.opens) return { onClick: preview.show, disabled: false, "aria-label": preview.label };
+  return { onClick: () => void save.save(), disabled: save.state === "saving", "aria-label": retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name }) };
+}
+
+export function SaveIconButton({ name, save, retryable }: { name: string; save: ReturnType<typeof useLocalFileSave>; retryable: boolean }) {
+  const label = retryable ? t("attach.retrySaveAria", { name }) : t("attach.saveAria", { name });
+  return (
+    <button type="button" className="table-action" aria-label={label} title={label} disabled={save.state === "saving"} onClick={() => void save.save()}>
+      {save.state === "saving" ? (
+        <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+      ) : save.state === "saved" ? (
+        <Check size={14} className="text-success" aria-hidden="true" />
+      ) : retryable ? (
+        <RotateCcw size={14} className="text-danger" aria-hidden="true" />
+      ) : (
+        <Download size={14} aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
+export function OpenInBrowserButton({ source, name, onError }: { source: string; name: string; onError: (reason: string) => void }) {
+  const open = htmlBrowserBridge();
+  if (!open) return null;
+  const label = t("html.openInBrowser", { name });
+  return <button type="button" className="table-action" aria-label={label} title={label} onClick={() => {
+    onError("");
+    open(source, name).catch((reason: unknown) => onError(friendlyError(reason, t("html.openFailed"))));
+  }}><ExternalLink size={14} /></button>;
+}
+
+function useFileText(path: string, message: MessageAttachmentContext) {
+  const [attempt, setAttempt] = useState(0);
+  const [source, setSource] = useState<string | null>(null);
+  const [error, setError] = useState<PreviewError | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(null);
+    setSource(null);
+    void (async () => {
+      try {
+        const response = await requestMessageFile(path, message, controller.signal);
+        const text = await readTableResponse(response, controller.signal, HTML_PREVIEW_MAX_BYTES);
+        if (!controller.signal.aborted) setSource(text);
+      } catch (reason) {
+        if (!controller.signal.aborted) setError(fileGone(reason) ? "gone" : reason instanceof Error && reason.message === "size" ? "size" : "load");
+      }
+    })();
+    return () => controller.abort();
+  }, [path, message.threadId, message.messageId, attempt]);
+  return { source, error, reload: () => setAttempt(attempt + 1) };
+}
+
+type PreviewError = "size" | "load" | "gone";
+
+function PreviewTrouble({ error, page, reload }: { error: PreviewError; page: boolean; reload: () => void }) {
+  const line = error === "gone" ? "attach.gone" : page ? (error === "size" ? "html.tooLarge" : "html.loadFailed") : error === "size" ? "filePreview.tooLarge" : "filePreview.loadFailed";
+  return <div className="p-8 text-center text-sm"><p role="alert" className="mb-3 text-ink-secondary">{t(line)}</p>{error !== "gone" && <button type="button" className="rounded-lg border border-transparent px-3 py-2 hover:bg-raised" onClick={reload}>{t("chat.retry")}</button>}</div>;
+}
+
+function PreviewLoading({ page }: { page: boolean }) {
+  return <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t(page ? "html.loading" : "filePreview.loading")}</div>;
+}
+
+const SOURCE_CLASS = "max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg border border-transparent bg-inset p-3 text-[12px] leading-5 whitespace-pre-wrap break-words text-ink";
+
+function HtmlFileContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
+  const { source, error, reload } = useFileText(path, message);
+  const [showSource, setShowSource] = useState(false);
+  const [openFailed, setOpenFailed] = useState("");
+  const save = useLocalFileSave(path, name, message);
+  if (error) return <PreviewTrouble error={error} page reload={reload} />;
+  if (source === null) return <PreviewLoading page />;
+  return <div className="flex flex-col gap-2">
+    <div className="flex items-center justify-end gap-1">
+      <button type="button" className="table-action" aria-pressed={showSource} aria-label={t(showSource ? "html.rendered" : "html.source")} title={t(showSource ? "html.rendered" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</button>
+      <button type="button" className="table-action" aria-label={t("html.reload")} title={t("html.reload")} onClick={reload}><RotateCcw size={14} /></button>
+      <OpenInBrowserButton source={source} name={name} onError={setOpenFailed} />
+      <button type="button" className="table-action" aria-label={t("attach.saveAria", { name })} title={t("attach.saveAria", { name })} disabled={save.state === "saving"} onClick={() => void save.save()}><Download size={14} /></button>
+    </div>
+    {save.state === "failed" && <p role="alert" className="text-end text-[12px] text-danger">{save.reason}</p>}
+    {openFailed && <p role="alert" className="text-end text-[12px] text-danger">{openFailed}</p>}
+    {showSource
+      ? <pre data-selectable="" className={SOURCE_CLASS}>{source}</pre>
+      : <HtmlPreviewFrame source={source} name={name} />}
+  </div>;
+}
+
+export function TextFileContent({ path, name, message, markdown }: { path: string; name: string; message: MessageAttachmentContext; markdown: boolean }) {
+  const { source, error, reload } = useFileText(path, message);
+  const [showSource, setShowSource] = useState(false);
+  const save = useLocalFileSave(path, name, message);
+  if (error) return <div className="flex flex-col gap-2">
+    <PreviewTrouble error={error} page={false} reload={reload} />
+    {error === "size" && <div className="flex justify-center"><SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} /></div>}
+  </div>;
+  if (source === null) return <PreviewLoading page={false} />;
+  const formatted = markdown && !showSource;
+  return <div className="flex flex-col gap-2">
+    <div className="flex items-center justify-end gap-1">
+      {markdown && <button type="button" className="table-action" aria-pressed={showSource} aria-label={t(showSource ? "filePreview.formatted" : "html.source")} title={t(showSource ? "filePreview.formatted" : "html.source")} onClick={() => setShowSource(!showSource)}>{showSource ? <Eye size={14} /> : <Code2 size={14} />}</button>}
+      <SaveIconButton name={name} save={save} retryable={save.state === "failed" && !save.outsideWorkspace} />
+    </div>
+    {save.state === "failed" && <p role="alert" className="text-end text-[12px] text-danger">{save.reason}</p>}
+    {formatted
+      ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-[15px] leading-6 text-ink">
+        <Suspense fallback={<PreviewLoading page={false} />}><ChatMarkdown text={source} /></Suspense>
+      </div>
+      : <pre data-file-preview="text" data-selectable="" className={`${SOURCE_CLASS} font-mono`}>{source}</pre>}
+  </div>;
+}
+
+export function HtmlPreviewFrame({ source, name }: { source: string; name: string }) {
+  return <iframe sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(source)} title={t("html.frameTitle", { name })} className="h-[72dvh] in-data-[file-tab]:h-[calc(100dvh-7.5rem)] w-full rounded-lg border border-transparent bg-white" />;
+}

@@ -1,7 +1,7 @@
 import type { AppState } from "./store";
 import { configOf } from "@/lib/device-facts";
 import { hasOwnBrowser, hasOwnComputer } from "@/lib/place";
-import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
+import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/organisms/right-side/tab-kinds";
 import { savedHere } from "@/lib/saved";
 
 const isAppTab = (tab: SideTab): boolean => kindOf(tab).belongsTo === "app";

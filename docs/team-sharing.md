@@ -100,7 +100,7 @@ start.
 
 The mapping lives in `packages/shared/grok-import.ts`, the local look in
 `apps/server/grok-local.ts`, the move in `apps/web/src/lib/grok-move.ts` and `apps/web/src/lib/bot-move.ts`, the
-row in `apps/web/src/components/ImportSettings.tsx`.
+row in `apps/web/src/components/organisms/onboarding/ImportSettings.tsx`.
 
 ## The file format
 

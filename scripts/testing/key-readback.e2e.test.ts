@@ -17,8 +17,8 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, useStore: () => ({ state: { ...store.initialState, config: view.config, instances: [] }, dispatch: () => {} }) };
 });
-const { KEY_CATALOG, savedState } = await import("@/components/keys/key-catalog");
-const { KeyCatalogRow } = await import("@/components/keys/KeysPage");
+const { KEY_CATALOG, savedState } = await import("@/components/organisms/keys/key-catalog");
+const { KeyCatalogRow } = await import("@/components/organisms/keys/KeysPage");
 const { setLocale } = await import("@/lib/i18n");
 
 const ROOT = new URL("../..", import.meta.url);

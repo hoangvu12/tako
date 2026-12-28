@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CircleCheck } from "../../icons";
-import { Toast } from "@/components/ui/Toast";
+import { Toast } from "@/components/molecules/Toast";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";

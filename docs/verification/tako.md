@@ -43,7 +43,7 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   it adds specialists like a Chief but never changes who the Chief is.
 - `apps/web/src/lib/default-bot.test.ts`: a renamed Tako is found by its mark,
   visibility follows the saved switch, and the viewer gets their own helper.
-  Current first-run UI is covered by `apps/web/src/components/onboarding/WelcomeFlow.test.ts`,
+  Current first-run UI is covered by `apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts`,
   not the removed Meet Tako popup.
 - `apps/server/default-bot.test.ts` also: a place with no Chief gets Tako as its
   Chief; a place with a Chief keeps it.

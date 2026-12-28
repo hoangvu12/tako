@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Monitor } from "../icons";
 import { useStore, type Bot } from "@/state/store";
-import { ChatView } from "@/components/ChatView";
-import { BotAvatar } from "@/components/Avatar";
+import { ChatView } from "@/components/organisms/chat/ChatView";
+import { BotAvatar } from "@/components/atoms/Avatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
-import { ConversationSwitcher } from "@/components/ConversationSwitcher";
+import { ConversationSwitcher } from "@/components/organisms/chat/ConversationSwitcher";
 import { useComputerInUse } from "@/state/server-data/computer-in-use";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
-import { OnBotDevice } from "@/components/OnBotDevice";
+import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { ConnectionPill, useLiveConnection } from "./connection/ConnectionProblem";
 import { useSteadyNotice } from "./connection/connection-notice";
@@ -16,7 +16,7 @@ import { PhoneChatMenu } from "./PhoneChatMenu";
 import { installMessageTimes } from "./message-times";
 import { installSwipeReply } from "./swipe-reply";
 import { PhoneCallInChat } from "./call/PhoneCall";
-import { useShownCall } from "@/components/voice/call/shown-call";
+import { useShownCall } from "@/components/organisms/voice/call/shown-call";
 
 const PRESS_CLICK_MS = 1000;
 

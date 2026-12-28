@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence } from "motion/react";
 import { ClipboardPaste, QrCode } from "../../icons";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { upperFirst } from "@/lib/lower-first";
 import { THEME_SKINS } from "@/lib/skins";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { RELEASES_PAGE } from "../../../../../packages/shared/release-notes";
 import { haptic } from "../haptics";
-import { TakoPicture } from "@/components/ui/TakoPicture";
+import { TakoPicture } from "@/components/molecules/TakoPicture";
 import { useKeyboardSync } from "../keyboard";
 import { usePlatform, type CameraPermission } from "../platform";
 import { LINK_DEADLINE_MS, linkDeadline, PairError, pairingLinkIsNewer, readScanned, redeemPairing, type TypedPairing } from "../connection/pair";

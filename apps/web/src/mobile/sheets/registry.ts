@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { lazyScreen } from "@/components/lazy-screen";
+import { lazyScreen } from "@/components/organisms/app-frame/lazy-screen";
 import type { MobileSheet, OpenSheet } from "../sheets";
 
 /** What every sheet page receives. A page renders its own `Sheet` so it chooses its height and header. */

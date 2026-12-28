@@ -203,7 +203,7 @@ const HEAVY: Record<string, RegExp> = {
   markdown: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-)/,
   novnc: /node_modules\/@novnc\//,
   locales: /\/src\/locales\//,
-  mascot: /\/src\/(lib\/mascot|components\/(Avatar|mascot)|pixel\/)/i,
+  mascot: /\/src\/(lib\/mascot|components\/(atoms\/(Avatar|tako\/mascot)|organisms\/(app-frame\/Mascot|bot-panel\/avatar-editing|sidebar\/mascot))|pixel\/)/i,
 };
 const packageOf = (id: string) => {
   const at = id.lastIndexOf("/node_modules/");

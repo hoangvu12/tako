@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { X } from "../../icons";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { Sheet } from "../Sheet";

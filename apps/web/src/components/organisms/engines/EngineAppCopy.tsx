@@ -1,0 +1,52 @@
+// An engine whose CLI runs the copy Tako installed: the person's terminal does not reach it, so it is
+import { Check, KeyRound, X } from "@/icons";
+import { useStore, type InstanceInfo } from "@/state/store";
+import { noteAppCopySwitch, useAppCopySwitch } from "@/state/engine-install";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { RefreshEngines } from "./EngineLibrary";
+import { SetupFrame, SetupHead } from "./EngineSetupFrame";
+import { keyForInstance } from "@/components/organisms/keys/key-catalog";
+import { openKeySettings } from "@/components/organisms/keys/key-focus";
+
+export function AppCopyNotice({ instance, className }: { instance: InstanceInfo; className?: string }) {
+  if (!useAppCopySwitch(instance.instanceId)) return null;
+  return (
+    <div data-app-copy-notice className={cn("flex items-start gap-2", className)}>
+      <p role="status" className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-secondary">
+        {t("engineSetup.usingAppCopy", { name: instance.displayName })}
+      </p>
+      <button
+        type="button"
+        aria-label={t("engineSetup.usingAppCopyDismiss")}
+        onClick={() => noteAppCopySwitch(instance.instanceId, false)}
+        className="shrink-0 rounded-md p-1 text-ink-tertiary hover:bg-control hover:text-ink"
+      >
+        <X size={12} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** Only OpenCode ships such a build today, and its free models need no account. */
+export function AppCopySetup({ instance, className, rows }: { instance: InstanceInfo; className?: string; rows: boolean }) {
+  const { dispatch } = useStore();
+  return (
+    <SetupFrame data-engine-setup-app-copy="" rows={rows} className={className}>
+      <SetupHead rows={rows} icon={Check} title={t("engineSetup.appCopy.title", { name: instance.displayName })}
+        description={t("engineSetup.appCopy.description", { name: instance.displayName })} />
+      <AppCopyNotice instance={instance} className="mt-2" />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => dispatch(openKeySettings(keyForInstance(instance.instanceId)))}
+          className={rows ? "ui-button" : "flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
+        >
+          <KeyRound size={13} aria-hidden="true" />
+          {t("engineSetup.apiKey.open")}
+        </button>
+        <RefreshEngines key={instance.instanceId} />
+      </div>
+    </SetupFrame>
+  );
+}

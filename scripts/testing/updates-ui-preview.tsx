@@ -4,9 +4,9 @@
 // after an update: the sidebar spot's line), ?skin=. Served only by scripts/verify-updates-ui.ts.
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
-import { SettingsModal } from "../../apps/web/src/components/SettingsModal";
-import { SidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
+import { SettingsModal } from "../../apps/web/src/components/organisms/settings/SettingsModal";
+import { SidebarSpot } from "../../apps/web/src/components/organisms/sidebar/SidebarSpot";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { openSettings } from "../../apps/web/src/lib/open-settings";

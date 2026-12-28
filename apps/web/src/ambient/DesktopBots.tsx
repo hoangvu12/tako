@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore, type AppState, type Bot } from "@/state/store";
-import { workingThreadId } from "@/components/SidebarWorkingStep";
+import { workingThreadId } from "@/components/organisms/sidebar/SidebarWorkingStep";
 import { activeLocale, t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { waitsOnPerson } from "./summary";

@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { FixtureEventSource } from "@/testing/fixture-event-source";
-import { ChatNotice } from "@/components/ChatErrorBanner";
+import { ChatNotice } from "@/components/organisms/chat/ChatErrorBanner";
 import { setLocale } from "@/lib/i18n";
 import { SheetHost } from "@/mobile/SheetHost";
 import type { MobileSheet } from "@/mobile/sheets";

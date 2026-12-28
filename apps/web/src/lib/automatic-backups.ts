@@ -1,4 +1,4 @@
-import { engineReady } from "@/components/EngineLibrary";
+import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { backupOrder, freeFallback, SUBSCRIPTION_DRIVERS } from "../../../../packages/shared/ai-ranking";
 import { supportsWorkspaceFiles } from "../../../../packages/shared/workspace-files";

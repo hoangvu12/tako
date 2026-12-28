@@ -1,0 +1,769 @@
+import { TAKO_LOOK_GROUPS, type TakoLookId } from "../../../../../../packages/shared/tako-looks";
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import type { Routine } from "@/lib/routines";
+import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";
+import { LookGrid, lookName } from "./LookGrid";
+
+const fixture = vi.hoisted(() => {
+  vi.stubGlobal("window", { confirm: () => true });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  return {
+    ownerOrAdmin: false as boolean | null,
+    values: [] as unknown[],
+    index: 0,
+    own: 0,
+    dispatch: (() => {}) as (...args: unknown[]) => void,
+    api: (() => Promise.resolve({})) as (...args: unknown[]) => Promise<unknown>,
+    storeState: {} as Record<string, unknown>,
+    otherServer: null as string | null,
+    capabilities: undefined as unknown,
+    openExternal: (() => Promise.resolve()) as (url: string) => Promise<void>,
+    derived: {} as Record<string, unknown>,
+  };
+});
+// the server renderer has no DOM for motion's projection: render the panel's views as plain swaps
+vi.mock("motion/react", async (importOriginal) => ({ ...await importOriginal<typeof import("motion/react")>(), useReducedMotion: () => true }));
+vi.mock("react", async (original) => ({
+  ...await original<typeof import("react")>(),
+  useState: (initial: unknown) => {
+    const index = fixture.index++;
+    if (!(index in fixture.values)) fixture.values[index] = typeof initial === "function" ? initial() : initial;
+    return [fixture.values[index], (next: unknown) => {
+      fixture.values[index] = typeof next === "function" ? next(fixture.values[index]) : next;
+    }];
+  },
+  useEffect: () => {},
+}));
+vi.mock("@/lib/other-server", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/other-server")>(),
+  useOtherServerName: () => fixture.otherServer,
+  desktopShowsOtherServer: () => fixture.otherServer !== null,
+}));
+vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
+vi.mock("@/lib/app-links", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/app-links")>()),
+  openExternalLink: (url: string) => fixture.openExternal(url),
+}));
+// The server renderer cannot portal; the dialog's props are what these tests read.
+vi.mock("@/components/molecules/ConfirmDialog", () => ({ ConfirmDialog: () => null, askConfirm: async () => true }));
+vi.mock("./useBotSettingsDerived", () => ({ useBotSettingsDerived: () => fixture.derived }));
+vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>();
+  return {
+    ...original,
+    useCaptionChrome: () => ({ padClass: "" }),
+    useDesktopCapabilities: () => (fixture.capabilities === undefined ? original.useDesktopCapabilities() : { capabilities: fixture.capabilities, ready: true }),
+  };
+});
+vi.mock("@/components/atoms/Avatar", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/atoms/Avatar")>()),
+  BotAvatar: () => null,
+}));
+vi.mock("@/components/organisms/model-picker/ModelPicker", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/organisms/model-picker/ModelPicker")>()),
+  ModelPicker: (props: Record<string, unknown>) => createElement("div", { "data-stub-model-picker": true, "data-thread": props.threadId, "data-contained": props.contained }),
+  ModelVariantRow: () => createElement("div", { "data-stub-variants": true }),
+}));
+vi.mock("@/state/store", async (importOriginal) => {
+  const store = await importOriginal<typeof import("@/state/store")>();
+  return {
+    ...store,
+    api: (...args: unknown[]) => fixture.api(...args),
+    useStore: () => ({
+      state: { ...store.initialState, ...fixture.storeState },
+      dispatch: fixture.dispatch,
+      flushBotPatches: () => Promise.resolve(),
+    }),
+  };
+});
+
+const { BotSettingsDialog } = await import("./BotSettingsDialog");
+const { BotPanel, PanelPageBody, PanelDetailsTab, PanelAdvancedTab, PanelComputerTab, PanelAvatarEditor } = await import("./PanelShell");
+await Promise.all([PanelPageBody.preload(), PanelDetailsTab.preload(), PanelAdvancedTab.preload(), PanelComputerTab.preload(), PanelAvatarEditor.preload()]);
+const { PanelHero } = await import("./PanelHero");
+const { AvatarEditorCard } = await import("./AvatarEditorCard");
+const { DetailsTab } = await import("./DetailsTab");
+const { AdvancedTab } = await import("./AdvancedTab");
+const { SettingsPage } = await import("./SettingsPage");
+const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./LibraryTab");
+const { ComputerTab } = await import("@/components/organisms/computers/ComputerTab");
+const { OwnComputer } = await import("@/components/organisms/computers/OwnComputer");
+const { PageBody, RoutinesPage, MemoryPage, FolderPage } = await import("./pages");
+const { PAGES, sectionTarget } = await import("./page-registry");
+const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("@/components/organisms/bot-panel/modals/panel-modal");
+const { openBotSettings } = await import("./panel-link");
+const { SegmentedTabs } = await import("@/components/atoms/SegmentedTabs");
+const { BotRoutines } = await import("@/components/organisms/routines/BotRoutines");
+const { LocalBrowserSection } = await import("@/components/organisms/computers/LocalBrowser");
+
+afterAll(() => vi.unstubAllGlobals());
+
+type Node = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
+type Rendered = { html: string; nodes: Node[] };
+function nodes(value: ReactNode): Node[] {
+  return Children.toArray(value).flatMap((child) => {
+    if (!isValidElement(child)) return [];
+    const node = child as Node;
+    return [node, ...nodes(node.props.children), ...nodes(node.props.action as ReactNode), ...nodes(node.props.extra as ReactNode), ...nodes(node.props.label as ReactNode), ...nodes(node.props.hint as ReactNode), ...nodes(node.props.more as ReactNode)];
+  });
+}
+
+function makeBot(extra: Partial<Bot> = {}): Bot {
+  return {
+    id: "scout", threadId: "thread-scout", name: "Scout", title: "Researcher", description: "", soul: "Be brief.",
+    notifications: true, color: "green", unread: false, messages: [],
+    modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
+    ...extra,
+  };
+}
+
+function capture(component: () => ReactNode): Rendered {
+  fixture.values.length = Math.min(fixture.values.length, fixture.own);
+  let tree: ReactNode = null;
+  function Capture() {
+    fixture.index = 0;
+    tree = component();
+    fixture.own = fixture.index;
+    return tree;
+  }
+  const html = renderToStaticMarkup(createElement(Capture));
+  return { html, nodes: nodes(tree) };
+}
+
+const fresh = () => {
+  fixture.values = [];
+  fixture.own = 0;
+};
+const patch = vi.fn();
+const onOpen = vi.fn();
+const onClose = vi.fn();
+const derived = () => fixture.derived as never;
+const panel = (bot: Bot, linkedSection: BotSettingsSection | null = null) =>
+  capture(() => BotPanel({ bot, derived: derived(), linkedSection, onClose }));
+const dialog = (bot: Bot) => capture(() => {
+  const panel = BotSettingsDialog({ bot }).props.children as ReactElement<{ bot: Bot }>;
+  return (panel.type as (props: { bot: Bot }) => ReactNode)(panel.props);
+});
+const botTab = (bot: Bot) => capture(() => DetailsTab({ bot, derived: derived(), onOpen }));
+const connected = (instanceId: string, driverKind: string, model: string) =>
+  ({ instanceId, driverKind, displayName: instanceId, snapshot: { state: "available", authenticated: true }, models: { default: model, options: [{ id: model, label: model }] } });
+const settingsPage = (bot: Bot) =>
+  capture(() => SettingsPage({ bot, derived: derived(), onOpen }));
+const askedModal = () => {
+  const request = pendingPanelModal();
+  if (request) takePanelModalRequest(request);
+  return request?.page;
+};
+const library = (bot: Bot) => capture(() => LibraryPage({ bot }));
+const librarySection = (bot: Bot) => capture(() => LibrarySection({ bot, onOpen }));
+const computer = (bot: Bot) => capture(() => ComputerTab({ bot }));
+const find = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) => {
+  const found = rendered.nodes.find((node) => node.props[attr] === value);
+  if (!found) throw new Error(`no node with ${attr}=${String(value)}`);
+  return found;
+};
+const has = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) => rendered.nodes.some((node) => node.props[attr] === value);
+const panelWrappers = new Map<unknown, unknown>([[DetailsTab, PanelDetailsTab], [AdvancedTab, PanelAdvancedTab], [ComputerTab, PanelComputerTab], [AvatarEditorCard, PanelAvatarEditor]]);
+const ofType = (rendered: { nodes: Node[] }, type: unknown) => rendered.nodes.find((node) => node.type === type || node.type === panelWrappers.get(type));
+const click = (node: Node, detail = 1) => (node.props.onClick as (event: { detail: number }) => void)({ detail });
+const change = (node: Node, value: string) => (node.props.onChange as (event: unknown) => void)({ target: { value } });
+const submit = (node: Node) => (node.props.onSubmit as (event: unknown) => void)({ preventDefault: () => {} });
+const key = (node: Node, name: string) => {
+  const event = { key: name, defaultPrevented: false, target: null, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+  (node.props.onKeyDown as (event: unknown) => void)(event);
+  return event;
+};
+const shown = (rendered: Rendered) => ({
+  tab: rendered.nodes.find((node) => node.type === SegmentedTabs)?.props.value as string | undefined,
+  page: rendered.nodes.find((node) => node.type === PanelPageBody)?.props.page,
+});
+const selectTab = (rendered: Rendered, tab: string) => (ofType(rendered, SegmentedTabs)!.props.onChange as (tab: string) => void)(tab);
+const openSettings = (bot: Bot) => {
+  selectTab(panel(bot), "details");
+  (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("settings");
+};
+const header = (rendered: Rendered) => ({
+  back: find(rendered, "data-panel-back").props.title as string,
+  title: find(rendered, "data-panel-page-title").props.children as string,
+});
+const goBack = (rendered: Rendered) => click(find(rendered, "data-panel-back"));
+const routine = (extra: Partial<Routine> = {}): Routine => ({
+  id: "r1", name: "Morning brief", prompt: "Brief me", target: "bot", botId: "scout", runOn: "here", enabled: true,
+  schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15,
+  nextRunAt: Date.UTC(2099, 0, 5, 9), createdAt: 1, updatedAt: 1, ...extra,
+});
+const engine = (extra: Partial<InstanceInfo> & { capabilities?: Record<string, unknown> } = {}) => ({
+  instanceId: "claude", driverKind: "claudeAgent", snapshot: { state: "available", authenticated: true },
+  capabilities: { effortLevels: ["low", "medium", "high", "max"] }, ...extra,
+});
+const switches = (html: string) => html.match(/role="switch"/g)?.length ?? 0;
+
+beforeEach(() => {
+  fixture.ownerOrAdmin = false;
+  fresh();
+  fixture.index = 0;
+  fixture.dispatch = vi.fn();
+  fixture.api = vi.fn(() => Promise.resolve({}));
+  fixture.openExternal = vi.fn(() => Promise.resolve());
+  fixture.storeState = { settingsOpen: true, botSettingsSection: "overview", botSettingsExpandAccordion: false, routinesLoadState: "ready" };
+  fixture.otherServer = null;
+  patch.mockReset();
+  onOpen.mockReset();
+  onClose.mockReset();
+  fixture.derived = {
+    patch, engine: engine(), activeState: "idle",
+    botRoutines: [], canCoordinate: true, sectionName: "general", mascotMotion: null,
+    canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true, browserEnabled: true,
+  };
+  (window as unknown as { takoDesktop?: unknown }).takoDesktop = undefined;
+});
+
+describe("the bot panel in Simple mode", () => {
+  it("has the hero and three tabs: Details, Designs and Advanced", () => {
+    const bot = makeBot();
+    const rendered = panel(bot);
+    expect(has(rendered, "data-panel-gear")).toBe(false);
+    const hero = ofType(rendered, PanelHero)!;
+    expect(hero.props.bot).toBe(bot);
+    expect(hero.props.patch).toBe(patch);
+    const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((match) => [match[1], match[2]]);
+    expect(tabs).toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
+    expect(shown(rendered)).toEqual({ tab: "details", page: undefined });
+    expect(ofType(rendered, DetailsTab)!.props.bot).toBe(bot);
+    expect(rendered.html).toContain('id="bot-settings-title"');
+  });
+
+  it("switches tabs", () => {
+    const bot = makeBot();
+    for (const [tab, type] of [["advanced", AdvancedTab], ["details", DetailsTab]] as const) {
+      selectTab(panel(bot), tab);
+      const rendered = panel(bot);
+      expect(shown(rendered).tab).toBe(tab);
+      expect(ofType(rendered, type)).toBeDefined();
+    }
+  });
+
+  it("opens Bot settings on the Advanced tab, and its Library with Back to Advanced in Grok's sub-page header", () => {
+    const bot = makeBot();
+    openSettings(bot);
+    const settings = panel(bot);
+    expect(shown(settings)).toEqual({ tab: "advanced", page: undefined });
+    expect(ofType(settings, AdvancedTab)!.props.bot).toBe(bot);
+    (ofType(settings, AdvancedTab)!.props.onOpen as (page: string) => void)("library");
+    const library = panel(bot);
+    expect(header(library)).toEqual({ back: "Advanced", title: "Library" });
+    goBack(library);
+    expect(shown(panel(bot))).toEqual({ tab: "advanced", page: undefined });
+  });
+
+  it("draws the Advanced tab: Library, Voice chat, This bot, then every other section in the list, no Model and no app-wide link", () => {
+    const bot = makeBot();
+    const rendered = capture(() => AdvancedTab({ bot, derived: derived(), onOpen }));
+    const order = ['data-panel-card="library"', 'data-panel-card="call"', 'data-panel-card="uses"', 'data-panel-card="access"', 'data-panel-card="actions"'].map((marker) => rendered.html.indexOf(marker));
+    expect(order.every((at, index) => at > 0 && (index === 0 || at > order[index - 1]!))).toBe(true);
+    expect(rendered.html).not.toContain('data-panel-card="model"');
+    for (const label of ["Voice chat", "This bot", "Actions"]) expect(rendered.html).toContain(`>${label}<`);
+    expect(rendered.html).not.toContain(">Library<");
+  });
+
+  it("offers what the bot's coding threads use under Skills, its AI apps' skills unless chosen", () => {
+    expect(settingsPage(makeBot()).html).toMatch(/data-panel-page="skills".*data-panel-select="threads-use"[^>]*>.*?>AI apps(?:'|&#x27;) skills</);
+    const chosen = settingsPage(makeBot({ threadsUse: "bot" }));
+    expect(chosen.html).toMatch(/data-panel-select="threads-use"[^>]*>.*?>This bot(?:'|&#x27;)s skills</);
+    (find(chosen, "data-panel-select", "threads-use").props.onChange as (value: string) => void)("engine");
+    expect(patch).toHaveBeenLastCalledWith({ threadsUse: "engine" });
+  });
+
+  it("drills into a page and back, naming where Back goes", () => {
+    const bot = makeBot();
+    (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("routines");
+    const page = panel(bot);
+    expect(shown(page)).toEqual({ tab: undefined, page: "routines" });
+    expect(has(page, "role", "tablist")).toBe(false);
+    expect(header(page)).toEqual({ back: "Details", title: "Routines" });
+    expect(page.html).toContain('id="bot-settings-title"');
+    goBack(page);
+    expect(shown(panel(bot))).toEqual({ tab: "details", page: undefined });
+
+    selectTab(panel(bot), "advanced");
+    (ofType(panel(bot), AdvancedTab)!.props.onOpen as (page: string) => void)("memory");
+    expect(header(panel(bot))).toEqual({ back: "Advanced", title: "What it remembers" });
+    goBack(panel(bot));
+  });
+
+  it("goes back on Escape from a page, and leaves Escape to the dialog on a tab", () => {
+    const bot = makeBot();
+    (ofType(panel(bot), DetailsTab)!.props.onOpen as (page: string) => void)("routines");
+    const event = key(panel(bot).nodes[0]!, "Escape");
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(shown(panel(bot)).page).toBeUndefined();
+    const onTab = key(panel(bot).nodes[0]!, "Escape");
+    expect(onTab.stopPropagation).not.toHaveBeenCalled();
+  });
+
+  it("opens the avatar editor from the avatar and closes it with Escape", () => {
+    const bot = makeBot();
+    expect(ofType(panel(bot), AvatarEditorCard)).toBeUndefined();
+    (ofType(panel(bot), PanelHero)!.props.onToggleEditor as () => void)();
+    const open = panel(bot);
+    const editor = ofType(open, AvatarEditorCard)!;
+    expect(editor.props.onPatch).toBe(patch);
+    expect(editor.props.bot).toBe(bot);
+    key(open.nodes[0]!, "Escape");
+    expect(ofType(panel(bot), AvatarEditorCard)).toBeUndefined();
+  });
+
+  it.each([
+    ["overview", "details", undefined], ["identity", "advanced", undefined],
+    ["soul", "details", "instructions"], ["skills", "advanced", undefined], ["memory", "advanced", "memory"],
+    ["routines", "details", "routines"], ["access", "advanced", undefined], ["model", "details", undefined],
+    ["permissions", "advanced", undefined], ["voice", "advanced", undefined],
+    ["history", "details", undefined], ["usage", "details", undefined], ["library", "advanced", undefined],
+  ] as const)("lands a deep link to %s on %s › %s", (section, tab, page) => {
+    expect([sectionTarget(section).tab, sectionTarget(section).page]).toEqual([tab, page]);
+    askedModal();
+    const rendered = panel(makeBot(), section);
+    if (isModalPage(page)) {
+      expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
+      expect(askedModal()).toBe(page);
+    } else if (sectionTarget(section).sheet) {
+      expect(shown(rendered)).toEqual({ tab: "advanced", page: undefined });
+      expect(askedModal()).toBe(sectionTarget(section).sheet);
+    } else if (page) expect(shown(rendered).page).toBe(page);
+    else expect(shown(rendered)).toEqual({ tab, page: undefined });
+    if (page) expect(PAGES[page].home).toBe(tab);
+  });
+
+  it.each([["library", "library"], ["folder", "folder"], ["mcp", "tools"], ["tools", "tools"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
+    askedModal();
+    try {
+      openBotSettings(fixture.dispatch, "access", { page });
+      const rendered = shown(panel(makeBot(), "access"));
+      if (landing === "tools" || isModalPage(landing)) {
+        expect(rendered).toEqual({ tab: "advanced", page: undefined });
+        expect(askedModal()).toBe(landing);
+      } else expect(rendered).toEqual({ tab: undefined, page: landing });
+    } finally {
+      openBotSettings(vi.fn(), "access");
+    }
+    fresh();
+    expect(shown(panel(makeBot(), "access"))).toEqual({ tab: "advanced", page: undefined });
+    expect(askedModal()).toBeUndefined();
+  });
+
+  it("shows no switch on Details", () => {
+    const bot = makeBot();
+    expect(switches(panel(bot).html)).toBe(0);
+  });
+
+});
+
+describe("the hero", () => {
+  const hero = (bot: Bot, editorOpen = false) =>
+    capture(() => PanelHero({ bot, patch, editorOpen, onToggleEditor: vi.fn() }));
+
+  it("names the avatar Edit Bot avatar, tips it Edit Avatar, and shows whether the editor is open", () => {
+    const rendered = hero(makeBot(), true);
+    expect(find(rendered, "data-panel-avatar").props["aria-label"]).toBe("Edit bot avatar");
+    expect(find(rendered, "data-panel-avatar").props.title).toBe("Edit avatar");
+    expect(find(rendered, "data-panel-avatar").props["aria-expanded"]).toBe(true);
+  });
+
+  it("renames inline: Enter saves the trimmed name, a blank name saves nothing", () => {
+    const bot = makeBot();
+    click(find(hero(bot), "data-panel-rename"));
+    const editing = hero(bot);
+    const input = find(editing, "data-panel-rename-input");
+    expect(input.props.value).toBe("Scout");
+    change(input, "  Nova ");
+    key(find(hero(bot), "data-panel-rename-input"), "Enter");
+    expect(patch).toHaveBeenLastCalledWith({ name: "Nova" });
+    expect(has(hero(bot), "data-panel-rename-input")).toBe(false);
+
+    patch.mockReset();
+    click(find(hero(bot), "data-panel-rename"));
+    change(find(hero(bot), "data-panel-rename-input"), "   ");
+    (find(hero(bot), "data-panel-rename-input").props.onBlur as () => void)();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("saves a rename on blur and puts the old name back on Escape", () => {
+    const bot = makeBot();
+    click(find(hero(bot), "data-panel-rename"));
+    change(find(hero(bot), "data-panel-rename-input"), "Atlas");
+    (find(hero(bot), "data-panel-rename-input").props.onBlur as () => void)();
+    expect(patch).toHaveBeenLastCalledWith({ name: "Atlas" });
+
+    patch.mockReset();
+    click(find(hero(bot), "data-panel-rename"));
+    change(find(hero(bot), "data-panel-rename-input"), "Atlas");
+    const input = find(hero(bot), "data-panel-rename-input");
+    const event = key(input, "Escape");
+    expect(event.stopPropagation).toHaveBeenCalled();
+    (input.props.onBlur as () => void)();
+    expect(patch).not.toHaveBeenCalled();
+    expect(has(hero(bot), "data-panel-rename")).toBe(true);
+  });
+
+});
+
+describe("the avatar editor", () => {
+  const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
+  const pickLook = (rendered: Rendered, look: TakoLookId) => (ofType(rendered, LookGrid)!.props.onPick as (id: TakoLookId) => void)(look);
+
+  it("shows every look under its heading and the colours by name", () => {
+    const bot = makeBot();
+    const rendered = editor(bot);
+    const pressedLook = (html: string) => html.match(/aria-label="([^"]+) look" aria-pressed="true"/)?.[1];
+    expect([...rendered.html.matchAll(/aria-label="([^"]+) look" aria-pressed/g)].map((match) => match[1]))
+      .toEqual(TAKO_LOOK_GROUPS.flatMap(({ looks }) => looks.map(lookName)));
+    expect([...rendered.html.matchAll(/aria-label="([^"]+) character color"/g)].map((match) => match[1]))
+      .toEqual(["Blue", "Cyan", "Teal", "Green", "Yellow", "Orange", "Coral", "Red", "Pink", "Purple", "Plum", "Lavender", "Indigo", "Lime", "Tako grey"]);
+    expect(pressedLook(rendered.html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "no-such-look" })).html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "wizard" })).html)).toBe("Plain");
+    expect(pressedLook(editor(makeBot({ look: "star-eyes" })).html)).toBe("Star eyes");
+    pickLook(rendered, "laptop");
+    expect(patch).toHaveBeenLastCalledWith({ look: "laptop" });
+    click(find(rendered, "aria-label", "Blue character color"));
+    expect(patch).toHaveBeenLastCalledWith({ color: "blue" });
+    expect(rendered.html).not.toContain("Silver character color");
+  });
+
+  describe("on a bot with its own picture", () => {
+    const bot = makeBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "circle" });
+    const noPicture = { avatarUrl: null, avatarCrop: "mascot", avatarZoom: 1, avatarFocusX: 0.5, avatarFocusY: 0.5 };
+
+    it("keeps the picture until a picked look is set", () => {
+      expect(find(editor(bot), "data-avatar-set").props.disabled).toBe(true);
+      pickLook(editor(bot), "cape");
+      expect(patch).not.toHaveBeenCalled();
+      click(find(editor(bot), "data-avatar-set"));
+      expect(patch).toHaveBeenLastCalledWith({ look: "cape", ...noPicture });
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("keeps the picture when the color changes", () => {
+      click(find(editor(bot), "aria-label", "Blue character color"));
+      expect(patch).toHaveBeenLastCalledWith({ color: "blue" });
+    });
+
+    it("takes only the picture away with Remove picture", () => {
+      click(find(editor(bot), "data-avatar-remove"));
+      expect(patch).toHaveBeenLastCalledWith(noPicture);
+      expect(has(editor(makeBot()), "data-avatar-remove")).toBe(false);
+    });
+  });
+
+  it("closes on Escape without letting the dialog close settings", () => {
+    const event = key(editor(makeBot()).nodes[0]!, "Escape");
+    expect(onClose).toHaveBeenCalled();
+    expect(event.stopPropagation).toHaveBeenCalled();
+  });
+});
+
+describe("the Details tab", () => {
+  it("holds routines (or what they are), then the Model card, and no Voice chat", () => {
+    const rendered = botTab(makeBot());
+    const order = ['data-panel-card="routines"', 'data-panel-card="model"', 'data-panel-row="model"'].map((marker) => rendered.html.indexOf(marker));
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(rendered.html).toContain('data-panel-sections=""');
+    for (const gone of ['data-panel-card="call"', 'data-panel-row="voice"', 'data-panel-gear', 'data-conversations-new', 'data-panel-row="goal"', 'data-panel-row="approval"', 'data-panel-row="call-mode"']) {
+      expect(rendered.html, gone).not.toContain(gone);
+    }
+    expect(switches(rendered.html)).toBe(0);
+  });
+
+  it("says where a routine comes from while the bot has none, and lists them once it has some", () => {
+    const empty = botTab(makeBot());
+    expect(empty.html).toContain(">Routines<");
+    expect(empty.html).toContain(" in the chat to do something on a schedule, or when something happens in an app<");
+    expect(empty.html).not.toContain("Add a routine");
+    expect(empty.html).not.toContain("For example");
+    expect(empty.html).not.toContain("data-empty-picture");
+    fixture.storeState = { ...fixture.storeState, routines: [routine()] };
+    const some = botTab(makeBot());
+    expect(some.html).not.toContain("in the chat to do something on a schedule, or when something happens in an app");
+    expect(some.html).toContain(">Routines<");
+  });
+
+  it("lists each routine in the order it was made, with its switch and its schedule in plain words", () => {
+    fixture.storeState = { ...fixture.storeState, routines: [routine({ id: "r2", name: "Paused one", enabled: false, createdAt: 2 }), routine(), routine({ id: "r3", name: "Another", botId: "other", createdAt: 3 })] };
+    const rendered = botTab(makeBot());
+    expect([...rendered.html.matchAll(/data-panel-routine="([^"]+)"/g)].map((match) => match[1])).toEqual(["r1", "r2"]);
+    expect(switches(rendered.html)).toBe(2);
+    expect(rendered.html).toContain(">Paused<");
+    expect(rendered.html).toContain(">Every weekday at 9 AM<");
+  });
+
+  it("offers the languages of a call on the Advanced tab, kept per bot", () => {
+    const html = capture(() => AdvancedTab({ bot: makeBot(), derived: derived(), onOpen })).html;
+    expect(html).toMatch(/data-panel-select="language"[^>]*>.*?>Auto-detect</);
+  });
+
+});
+
+describe("the Bot settings page", () => {
+  it("leads with what the bot knows, then the rest, access and the actions in the list", () => {
+    const rendered = settingsPage(makeBot());
+    expect(rendered.html).not.toContain('data-panel-card="model"');
+    const order = ['data-panel-card="uses"', 'data-panel-card="access"', 'data-panel-card="actions"'].map((marker) => rendered.html.indexOf(marker));
+    expect(order.every((index) => index > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const pages = [...rendered.html.matchAll(/data-panel-page="(\w+)"/g)].map((match) => match[1]);
+    expect(pages).toEqual(["identity", "instructions", "memory", "skills", "tools", "permissions", "folder", "backups"]);
+    expect(rendered.html).not.toContain('data-panel-advanced="settings"');
+    for (const page of pages) {
+      click(find(rendered, "data-panel-page", page));
+      expect(onOpen).toHaveBeenLastCalledWith(page);
+    }
+  });
+
+  it("draws every row on one line with its value on the right, as Grok's Voice row, and no helper lines", () => {
+    fixture.storeState = { ...fixture.storeState, instances: [connected("claude", "claudeAgent", "claude-opus-5-5"), connected("codex", "codexAgent", "gpt-6")] };
+    const rendered = settingsPage(makeBot({ memoryEnabled: false }));
+    const row = (page: string) => find(rendered, "data-panel-page", page).props;
+    expect(row("memory").value).toBe("Off");
+    expect(row("backups").value).toBe("Automatic");
+    for (const page of ["instructions", "memory", "skills", "folder", "backups"]) expect(row(page).hint, page).toBeUndefined();
+    expect(row("instructions").value).toBeUndefined();
+    expect(find(settingsPage(makeBot({ soul: "" })), "data-panel-page", "instructions").props.value).toBe("None");
+  });
+
+  it("shows a backup saved as Automatic, Off or a list on Backup AIs, None with no other AI connected, and no backup row on the Details tab", () => {
+    const backups = (fallback?: Array<{ instanceId: string; model: string }>) => find(settingsPage(makeBot(fallback ? { fallback } : {})), "data-panel-page", "backups").props.value;
+    const claude = connected("claude", "claudeAgent", "claude-opus-5-5");
+    fixture.storeState = { ...fixture.storeState, instances: [claude] };
+    expect(backups()).toBe("None");
+    fixture.storeState = { ...fixture.storeState, instances: [claude, connected("codex", "codexAgent", "gpt-6")] };
+    expect(backups()).toBe("Automatic");
+    expect(backups([])).toBe("None");
+    expect(backups([{ instanceId: "codex", model: "gpt-6" }])).toBe("1 set up");
+  });
+
+  it("duplicates the bot and asks before deleting all its conversations", () => {
+    const rendered = settingsPage(makeBot());
+    click(find(rendered, "data-panel-row", "duplicate"));
+    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "duplicateBot", botId: "scout" });
+    expect(find(rendered, "data-panel-row", "delete-all").props.danger).toBe(true);
+  });
+});
+
+describe("the Library", () => {
+  it("says it holds this conversation's things while the bot has made nothing here, and how to find an earlier conversation's", () => {
+    const rendered = library(makeBot());
+    expect(rendered.html).toContain('data-panel-empty="library"');
+    expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
+    expect(rendered.html).not.toContain("data-empty-picture");
+    for (const gone of ["memory", "skills", "folder"]) expect(has(rendered, "data-panel-page", gone), gone).toBe(false);
+  });
+
+  it("leaves the keyboard shortcut out on a touch screen with no keyboard", () => {
+    expect(libraryEmptyLine(makeBot(), false)).toBe("Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search for it.");
+    expect(libraryEmptyLine(makeBot(), true)).toContain("search with Ctrl+K.");
+  });
+
+  it("sits on top of the Advanced tab as a Library section, Grok's centred empty line until the bot makes something, with no View all", () => {
+    const rendered = librarySection(makeBot());
+    expect(rendered.html).toContain('data-panel-card="library"');
+    expect(rendered.html).not.toContain("data-panel-card-surface");
+    expect(rendered.html).toContain(">Pages, files, and apps this bot makes in this conversation show up here. For one from an earlier conversation, ask Scout or search with Ctrl+K.<");
+    expect(has(rendered, "data-panel-page", "library")).toBe(false);
+  });
+});
+
+describe("the phone's Computer tab", () => {
+  beforeEach(() => { fixture.otherServer = "Studio VPS"; fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } }; });
+  const pinnedToCloud: Bot["tasks"] = [{ threadId: "thread-scout", title: "Chat", createdAt: 1, surface: "cloud" }];
+  const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ tasks: pinnedToCloud, ...extra });
+
+  it("opening the tab wakes the computer: the grey waking mascot shows before the live panel module or status resolves", () => {
+    const rendered = computer(cloudBot());
+    expect(rendered.html).toContain('data-computer-waking=""');
+    expect(rendered.html).toContain('data-waking-mascot=""');
+    expect(rendered.html).not.toContain(">Computer is asleep<");
+    expect(rendered.html).not.toContain('data-panel-action="open-computer"');
+    expect(rendered.html).toContain("Scout&#x27;s screen");
+    expect(rendered.html).not.toContain('animate-spin');
+    expect(has(rendered, "data-panel-page", "browser")).toBe(false);
+    expect(switches(rendered.html)).toBe(0);
+  });
+
+  it("leaves live pixels and control to the screen itself", () => {
+    const rendered = computer(cloudBot({ messages: [{ id: "m1", role: "assistant", kind: "screen", hasImage: true, mime: "image/png", text: "", at: 0 }] as unknown as Bot["messages"] }));
+    const live = rendered.nodes.find((node) => node.type === OwnComputer);
+    expect(live?.props.bot).toMatchObject({ id: "scout" });
+    expect(rendered.html).not.toContain("<img");
+  });
+
+  it("wakes an Auto bot's computer while Auto resolves", () => {
+    const auto = computer(makeBot());
+    expect(auto.html).toContain('data-computer-waking=""');
+  });
+
+  it.each([["picking by itself", undefined], ["pinned to the cloud", pinnedToCloud]] as const)("keeps the live browser of a remote bot %s above its machine screen", (_how, tasks) => {
+    fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
+    const rendered = computer(makeBot({ tasks }));
+    expect(rendered.nodes.find((node) => node.props.onlyWhileOpen === true)?.props.bot).toMatchObject({ id: "scout" });
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
+    expect(rendered.html).toContain("Scout&#x27;s screen");
+  });
+
+  it.each([["this computer", null], ["a server", "Studio VPS"]] as const)("on %s with the browser off shows no Start browser, only the screen", (_where, server) => {
+    fixture.otherServer = server;
+    fixture.storeState = { ...fixture.storeState, config: {} };
+    for (const bot of [makeBot(), cloudBot()]) {
+      const rendered = computer(bot);
+      expect(rendered.nodes.some((node) => node.type === LocalBrowserSection), bot.tasks ? "pinned" : "auto").toBe(false);
+      expect(rendered.nodes.some((node) => node.type === OwnComputer), bot.tasks ? "pinned" : "auto").toBe(true);
+    }
+  });
+
+  it.each([[false, true], [true, false]] as const)("keeps the additional browser hidden when disabled (feature: %s, bot: %s)", (enabled, browser) => {
+    fixture.storeState = { ...fixture.storeState, config: { features: { browser: enabled } } };
+    const rendered = computer(cloudBot({ browser }));
+    expect(rendered.nodes.some((node) => node.props.onlyWhileOpen === true)).toBe(false);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
+  });
+
+  it("on a server leads with the screen", () => {
+    const rendered = computer(cloudBot());
+    expect(rendered.html.indexOf('data-panel-screen=""')).toBeGreaterThan(-1);
+    expect(rendered.html).toContain(">Scout&#x27;s screen<");
+    expect(rendered.html, "no server name under the screen").not.toContain("Studio VPS");
+  });
+
+  it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to Tako cloud", () => {
+    const first = computer(makeBot());
+    const screen = first.nodes.find((node) => node.type === OwnComputer);
+    (screen!.props.onHasComputer as (has: boolean) => void)(false);
+    const rendered = computer(makeBot());
+    const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
+    expect(section?.props.bot).toMatchObject({ id: "scout" });
+    expect(rendered.nodes.some((node) => node.props.onlyWhileOpen === true)).toBe(false);
+    expect(rendered.nodes.find((node) => node.type === OwnComputer), "kept mounted for a computer it gets later").toBeDefined();
+  });
+
+  it("on this computer shows the screen of a cloud desktop the person already has, not the browser", () => {
+    fixture.otherServer = null;
+    fixture.storeState = { ...fixture.storeState, config: { ...(fixture.storeState.config as object), vps: { configured: true, sshAlias: "nas" } } };
+    const rendered = computer(cloudBot());
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
+    expect(rendered.html).toContain('data-panel-screen-of=""');
+    expect(rendered.nodes.some((node) => node.type === LocalBrowserSection && node.props.onlyWhileOpen !== true)).toBe(false);
+    const own = computer(cloudBot({ vpsAlias: "nas" }));
+    expect(own.nodes.some((node) => node.type === OwnComputer)).toBe(true);
+  });
+
+  it("on this computer drops the screen choice and preview, and offers no Tako cloud", () => {
+    fixture.otherServer = null;
+    const rendered = computer(cloudBot());
+    expect(rendered.html).not.toContain('data-asleep-mascot=""');
+    expect(rendered.html).not.toContain('data-panel-screen-of=""');
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(false);
+    expect(rendered.nodes.some((node) => node.type === LocalBrowserSection)).toBe(true);
+  });
+
+  it("in the store phone app shows this computer's bot its browser, never a blank tab or the Tako cloud offer", () => {
+    fixture.otherServer = null;
+    const before = globalThis.document;
+    vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "android" } } });
+    try {
+      const rendered = computer(cloudBot());
+      const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
+      expect(section?.props.bot).toMatchObject({ id: "scout" });
+    } finally {
+      vi.stubGlobal("document", before);
+    }
+  });
+
+  it("on this computer shows no screen of its own while a conversation is in the browser", () => {
+    fixture.otherServer = null;
+    const inBrowser = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "browser", surfaceAuto: true }] as Bot["tasks"] }));
+    expect(inBrowser.nodes.some((node) => node.type === OwnComputer)).toBe(false);
+  });
+});
+
+describe("the drill-in pages", () => {
+  const PAGE = {
+    settings: SettingsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage,
+  } as const;
+  const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
+
+  it("draws one component per Simple page", () => {
+    for (const page of Object.keys(PAGE) as Array<keyof typeof PAGE>) {
+      const picked = ofType(capture(() => PageBody({ page, bot: makeBot(), derived: derived() }) as ReactNode), PAGE[page])!;
+      expect(picked.props.bot, page).toMatchObject({ id: "scout" });
+    }
+  });
+
+  it("draws the same routines list as the Details tab, with no logs page and no schedules link", () => {
+    fixture.storeState = { ...fixture.storeState, routines: [routine()] };
+    const rendered = body("routines");
+    expect(ofType(rendered, BotRoutines)!.props).toMatchObject({ label: false });
+    expect(rendered.html).toMatch(/aria-label="Pause Morning brief, every weekday at 9 AM"[^>]*role="switch" aria-checked="true"/);
+  });
+
+  it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {
+    const pickFolder = vi.fn(() => Promise.resolve("/Users/omkar/Projects/site"));
+    (window as unknown as { takoDesktop: unknown }).takoDesktop = { pickFolder };
+    const rendered = body("folder");
+    expect(find(rendered, "data-panel-choice", "private").props.checked).toBe(true);
+    expect(find(rendered, "data-panel-choice", "pick").props.checked).toBe(false);
+    expect(has(rendered, "data-panel-action", "pick-folder")).toBe(false);
+    expect(rendered.html).not.toContain("Changed in this chat");
+    click(find(rendered, "data-panel-choice", "pick"));
+    await Promise.resolve();
+    expect(pickFolder).toHaveBeenCalledWith(undefined);
+    await Promise.resolve();
+    expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/Users/omkar/Projects/site" }) });
+
+    fresh();
+    const chosen = body("folder", makeBot({ cwd: "/Users/omkar/Projects/site" }));
+    expect(find(chosen, "data-panel-choice", "pick").props.checked).toBe(true);
+    expect(chosen.html).toContain("/Users/omkar/Projects/site");
+    click(find(chosen, "data-panel-action", "pick-folder"));
+    expect(pickFolder).toHaveBeenLastCalledWith("/Users/omkar/Projects/site");
+    click(find(chosen, "data-panel-choice", "private"));
+    expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: null }) });
+  });
+
+  it("takes a typed path where there is no native picker", () => {
+    const rendered = body("folder");
+    click(find(rendered, "data-panel-choice", "pick"));
+    const typed = body("folder");
+    expect(find(typed, "data-panel-choice", "pick").props.checked).toBe(true);
+    const form = find(typed, "data-panel-form", "folder-path");
+    change(nodes(form.props.children).find((node) => node.type === "input")!, "/tmp/work");
+    submit(find(body("folder"), "data-panel-form", "folder-path"));
+    expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/tmp/work" }) });
+  });
+});
+
+describe("the bot settings dialog", () => {
+  it("opens on the Simple panel without the accordion, and hands it the deep-linked section", () => {
+    const bot = makeBot();
+    const simple = dialog(bot);
+    expect(simple.html).toContain('id="bot-panel"');
+    const shell = ofType(simple, BotPanel)!;
+    expect(shell.props.bot).toBe(bot);
+    expect(shell.props.linkedSection).toBeNull();
+
+    fresh();
+    fixture.storeState = { settingsOpen: true, botSettingsSection: "model", botSettingsExpandAccordion: true };
+    expect(ofType(dialog(bot), BotPanel)!.props.linkedSection).toBe("model");
+  });
+
+  it("a stored section never moves the Simple panel", () => {
+    fixture.storeState = {
+      settingsOpen: true, botSettingsSection: "model", botSettingsExpandAccordion: true,
+      botSettingsSectionStored: true, botSettingsExpandRemembered: true,
+    };
+    expect(ofType(dialog(makeBot()), BotPanel)!.props.linkedSection).toBeNull();
+  });
+
+});

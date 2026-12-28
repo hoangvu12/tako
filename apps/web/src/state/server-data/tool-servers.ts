@@ -1,4 +1,4 @@
-import type { McpServerListing } from "@/components/mcp-draft";
+import type { McpServerListing } from "@/components/organisms/connect-apps/mcp-draft";
 import { apiOf } from "@/lib/device-api";
 import { completeMcpSignIn, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import type { OwnMcpServerRow } from "../../../../../packages/shared/own-mcp-servers";

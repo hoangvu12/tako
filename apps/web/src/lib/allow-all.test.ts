@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { pendingApprovals } from "@/components/PendingApproval";
+import { pendingApprovals } from "@/components/organisms/message-cards/PendingApproval";
 import type { Message, OptionCardData } from "@/state/store";
 import { allowAllCovers, allowAllNames } from "./allow-all";
 import { setLocale } from "./i18n";

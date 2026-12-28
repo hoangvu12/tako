@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { KeyRow } from "../../apps/web/src/components/keys/KeyRow";
-import { OtherOpenAiCompatServers } from "../../apps/web/src/components/OpenAiCompatServers";
+import { KeyRow } from "../../apps/web/src/components/organisms/keys/KeyRow";
+import { OtherOpenAiCompatServers } from "../../apps/web/src/components/organisms/engines/OpenAiCompatServers";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
 import { StoreProvider } from "../../apps/web/src/state/store";

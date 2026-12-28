@@ -11,9 +11,9 @@ import type { SavedSecretSummary } from "../../../../../packages/shared/saved-se
 import { Sheet } from "../Sheet";
 import { SheetPush } from "../SheetPush";
 import { EmptyState } from "../Illustration";
-import { AddLoginDialog } from "@/components/AddLoginDialog";
-import { KeptVersions } from "@/components/KeptRows";
-import { contactCounts, useContactDialog } from "@/components/VaultContacts";
+import { AddLoginDialog } from "@/components/organisms/keys/AddLoginDialog";
+import { KeptVersions } from "@/components/organisms/settings/KeptRows";
+import { contactCounts, useContactDialog } from "@/components/organisms/keys/VaultContacts";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 import { haptic } from "../haptics";
 import type { SheetPageProps } from "./registry";

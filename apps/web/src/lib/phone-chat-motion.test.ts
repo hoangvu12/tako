@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { PHONE_CHAT_MOTION, applyPhoneChatMotion, phoneChatMotionVars } from "./phone-chat-motion";
 import { cssBezier } from "./motion-speed";
-import { REPLY_GROW, REPLY_GROW_FROM, growFromMascot } from "@/components/bubble-entrance";
+import { REPLY_GROW, REPLY_GROW_FROM, growFromMascot } from "@/components/organisms/chat/bubble-entrance";
 
 const here = dirname(fileURLToPath(import.meta.url));
 afterEach(() => { delete document.documentElement.dataset.mobileApp; vi.restoreAllMocks(); });

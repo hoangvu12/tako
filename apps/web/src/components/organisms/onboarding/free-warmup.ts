@@ -1,0 +1,14 @@
+import { useEffect, useRef } from "react";
+import { engineReady } from "@/components/organisms/engines/EngineLibrary";
+import { api, type InstanceInfo } from "@/state/store";
+import { freeModel } from "./funnel";
+
+export function useFreeWarmup(instances: readonly InstanceInfo[], on: boolean): void {
+  const id = on ? freeModel(instances, engineReady)?.instanceId : undefined;
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (!id || warmed.current) return;
+    warmed.current = true;
+    void api(`/api/instances/${encodeURIComponent(id)}/check`, { method: "POST", body: "{}", timeoutMs: 60_000 }).catch(() => {});
+  }, [id]);
+}

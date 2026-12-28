@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
-import { ICONS } from "../components/Icon";
-import { WIDGET_ICONS } from "../components/widget/widget-icons";
+import { ICONS } from "../components/atoms/icons/Icon";
+import { WIDGET_ICONS } from "../components/organisms/widgets/widget-icons";
 import * as glyphs from "./index";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));

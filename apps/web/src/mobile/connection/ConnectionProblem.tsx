@@ -2,14 +2,14 @@ import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalSt
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RotateCcw } from "../../icons";
 import { useStore } from "@/state/store";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { retryLiveEventsNow } from "@/lib/live-events";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePlatform } from "../platform";
 import { useOffline } from "../network";
 import { refreshSnapshot } from "../refresh";
-import { TakoPicture } from "@/components/ui/TakoPicture";
+import { TakoPicture } from "@/components/molecules/TakoPicture";
 import { LoadingMascot } from "../Illustration";
 import { spring } from "../motion";
 import { ActiveConnection } from "./active";

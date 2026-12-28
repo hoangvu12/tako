@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { plainMarkdownElements } from "@/components/ChatMarkdown";
+import { plainMarkdownElements } from "@/components/organisms/chat/ChatMarkdown";
 import { copyRichText, type CopyResult } from "./copy-text";
 
 const BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "div", "section", "pre", "table", "ul", "ol"]);

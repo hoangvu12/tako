@@ -192,7 +192,7 @@ Grok's, and the Grok Bot logo in the import dialog. The skin ids are visible in 
 |---|---|---|
 | Phone bundle builds | `pnpm mobile:build` | pass |
 | Typecheck | `pnpm typecheck`, `pnpm --filter @tako/mobile typecheck` | pass |
-| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`apps/web/src/components/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
+| Lint | `pnpm lint` | 0 warnings in files this branch touched; the command still exits 1 on 6 warnings that are on `main` in files this branch did not touch (`apps/web/src/components/organisms/chat/chat-bubble.ts`, `apps/server/first-message-job.ts`) |
 | Tests for everything this branch changed | `pnpm exec vp test run apps/web/src/mobile packages/shared/mobile-link.test.ts apps/web/src/lib/chat-in-front.test.ts apps/web/src/lib/random-uuid.test.ts scripts/testing/mobile-release-gate.test.ts scripts/ci-workflow.test.ts apps/web/src/components/account-gate` | 22 files, 295 tests, all pass |
 | Renderer, shared, Electron, companion and link service tests | `pnpm exec vp test run src shared electron apps/companion apps/link-service` | 937 of 952 files pass (9676 tests pass, 24 fail). The same 24 tests in the same 15 files fail on the base commit `b40320d40` (run there from an export of it), so none is new; the `random-uuid` guard that was red on the base is green here |
 | Electron node tests | `pnpm test:electron`, `pnpm check:electron` | 1662 tests, 0 fail; 396 modules syntax-checked |

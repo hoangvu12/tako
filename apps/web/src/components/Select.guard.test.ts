@@ -43,11 +43,11 @@ const LAYOUT = /^(?:sm:)?(?:w-\S+|flex-1|shrink-0|hidden|font-mono|max-w-\S+|min
 
 describe("dropdowns", () => {
   it("use <Select> rather than a native <select>", () => {
-    const raw = tags.filter(({ native, file, text }) => native && file !== join("components", "Select.tsx")
+    const raw = tags.filter(({ native, file, text }) => native && file !== join("components", "atoms", "Select.tsx")
       // An invisible <select> laid over a custom button shows no arrow to align.
       && !/\bopacity-0\b/.test(text)
       // Bot-built widgets draw their own fields and chevron in the widget kit's style.
-      && !file.startsWith(join("components", "widget") + sep));
+      && !file.startsWith(join("components", "organisms", "widgets") + sep));
     expect(raw.map(({ at }) => at)).toEqual([]);
   });
 

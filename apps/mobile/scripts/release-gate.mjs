@@ -27,7 +27,7 @@ const FILE_MARKERS = [
 const CODE_MARKERS = [
   ["inscribedBalls", "Grok Bot's mark engine (src/components/mascot-motion-engine.js)"],
   ["M159.2 96.0 158.8 98.5 158.3 100.9", "body outlines captured from Grok Bot (shared/grok-bodies.ts)"],
-  ["M2.5 5C2.5 3.59987 2.5 2.8998 2.77248", "Grok Bot's file-kind glyphs (src/components/bot-panel/file-kind-glyphs.ts)"],
+  ["M2.5 5C2.5 3.59987 2.5 2.8998 2.77248", "Grok Bot's file-kind glyphs (src/components/atoms/icons/file-kind-glyphs.ts)"],
   ["tree-shaken out of", "a file generated from another product's bundle"],
   ["eager-common", "a file generated from another product's bundle"],
   ["not for redistribution", "a file marked not for redistribution"],

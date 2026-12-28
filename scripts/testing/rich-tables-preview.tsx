@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { ChatMarkdown } from "../../apps/web/src/components/ChatMarkdown";
+import { ChatMarkdown } from "../../apps/web/src/components/organisms/chat/ChatMarkdown";
 import { applySkin } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/styles.css";
 

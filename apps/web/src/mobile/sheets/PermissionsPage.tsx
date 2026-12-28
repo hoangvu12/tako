@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { useConfigSave } from "@/components/AppSettingsRows";
+import { useConfigSave } from "@/components/organisms/settings/AppSettingsRows";
 import { computerMayOptions, stateOfComputer } from "@/lib/computer-use";
 import { useComputerChoice } from "@/state/server-data/computer-use";
 import { useDevices } from "@/state/server-data/devices";

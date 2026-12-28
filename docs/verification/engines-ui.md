@@ -83,13 +83,13 @@ in to a real provider. Evidence and a 390px screenshot are written under
 
 ```sh
 node --experimental-strip-types scripts/verify-provider-setup.ts
-pnpm exec vp test run apps/web/src/state/engine-refresh.test.ts apps/web/src/components/EngineSetup.refresh.test.ts apps/server/drivers/acp/probe-errors.test.ts
+pnpm exec vp test run apps/web/src/state/engine-refresh.test.ts apps/web/src/components/organisms/engines/EngineSetup.refresh.test.ts apps/server/drivers/acp/probe-errors.test.ts
 ```
 
 ```sh
 pnpm exec vp test run scripts/verify-engines-ui.test.mjs
-pnpm exec vp test run apps/server/antigravity-account-api.test.ts apps/server/drivers/antigravity-account.test.ts apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts
-pnpm exec vp test run apps/web/src/components/EngineLibrary.test.ts apps/web/src/components/EnginesSettings.test.ts apps/web/src/components/EngineSetup.test.ts apps/web/src/components/ClaudeSignIn.test.ts apps/web/src/components/ClaudeSignIn.interaction.test.ts apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts apps/web/src/components/DeviceSignIn.test.ts apps/web/src/components/GrokSignIn.interaction.test.ts apps/web/src/components/EngineSetup.grok.test.ts apps/web/src/components/SettingsModal.appearance.test.ts apps/web/src/components/ModelPicker.test.ts
+pnpm exec vp test run apps/server/antigravity-account-api.test.ts apps/server/drivers/antigravity-account.test.ts apps/web/src/components/organisms/engines/ChatGptPlanSignIn.interaction.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/engines/EngineLibrary.test.ts apps/web/src/components/organisms/engines/EnginesSettings.test.ts apps/web/src/components/organisms/engines/EngineSetup.test.ts apps/web/src/components/organisms/engines/ClaudeSignIn.test.ts apps/web/src/components/organisms/engines/ClaudeSignIn.interaction.test.ts apps/web/src/components/organisms/engines/ChatGptPlanSignIn.interaction.test.ts apps/web/src/components/organisms/engines/DeviceSignIn.test.ts apps/web/src/components/organisms/engines/GrokSignIn.interaction.test.ts apps/web/src/components/organisms/engines/EngineSetup.grok.test.ts apps/web/src/components/organisms/settings/SettingsModal.appearance.test.ts apps/web/src/components/organisms/model-picker/ModelPicker.test.ts
 pnpm typecheck
 pnpm i18n:check
 pnpm build

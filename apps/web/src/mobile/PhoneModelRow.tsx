@@ -1,5 +1,5 @@
 import { botAccentScope } from "@/lib/bot-accent";
-import { ModelPicker } from "@/components/ModelPicker";
+import { ModelPicker } from "@/components/organisms/model-picker/ModelPicker";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { SheetPush } from "./SheetPush";

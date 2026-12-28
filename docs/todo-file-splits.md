@@ -10,7 +10,7 @@ Later on 2026-11-14 three more files grew past their numbers under active work a
 intents work), `electron/vps-link.mjs` to 1,350 (1,335 then; own-server first run, eb67d076d) and
 `apps/server/drivers/acp/core.ts` to 1,800 (1,779 then; free model fallback, 957120276). Their existing plans below still
 apply; acp/core.ts has a new row. By evening the three had grown again (cloud-account.mjs 1,214, vps-link.mjs 1,351,
-acp/core.ts 1,805) and were raised to 1,230, 1,365 and 1,820; `apps/web/src/components/Composer.tsx` (1,156) and
+acp/core.ts 1,805) and were raised to 1,230, 1,365 and 1,820; `apps/web/src/components/organisms/composer/Composer.tsx` (1,156) and
 `apps/server/memory-upkeep.ts` (1,107) joined at 1,170 and 1,120. Every one had edits from the last hour. `apps/server/store.ts` went back under its number with a pure move instead
 (`isProjectEmoji` to `apps/server/project-emoji.ts`).
 
@@ -43,4 +43,4 @@ Follow `apps/server/host/README.md`, which already governs `apps/server/index.ts
 | `apps/server/browser-runtime.ts` | 1,063 | Move `BrowserClient` (the transport, lines ~134-336) to `server/browser-client.ts`; keep `BrowserRuntime` and the small result helpers. |
 | `packages/shared/wire.ts` | 1,012 | Move the card data interfaces (`OptionCardData`, `SecretRequestCardData`, `SignInRequestCardData`, `QuotaSwitchCardData` and friends) to `shared/wire-cards.ts` and re-export them from `packages/shared/wire.ts`. |
 | `apps/server/drivers/acp/core.ts` | 1,779 | Joined the exception on 2026-11-14 when 957120276 (free model fallback) took it past 1,740 during active work. The free-model handoff lives inside `sendTurn`: lift the first-reply stall timer and the try-the-next-free-model branch of its catch into `apps/server/drivers/acp/free-fallback.ts` as functions taking the turn's state, session and emit explicitly. |
-| `apps/web/src/components/Composer.tsx` | 1,156 | Joined the exception on the evening of 2026-11-14 (limit 1,038) after voice input (92025211a) and the import-notes and stop-button changes, all under active edit. Move the voice-input wiring (the talk-to-type hooks and its button) into `src/components/composer/VoiceInput.tsx`. |
+| `apps/web/src/components/organisms/composer/Composer.tsx` | 1,156 | Joined the exception on the evening of 2026-11-14 (limit 1,038) after voice input (92025211a) and the import-notes and stop-button changes, all under active edit. Move the voice-input wiring (the talk-to-type hooks and its button) into `src/components/composer/VoiceInput.tsx`. |

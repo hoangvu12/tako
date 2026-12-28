@@ -1,6 +1,6 @@
 import { parseChatCommand } from "../../../../packages/shared/chat-commands";
 import { parseCompactCommand } from "../../../../packages/shared/compaction";
-import type { Ask } from "@/components/AskConfirm";
+import type { Ask } from "@/components/organisms/app-frame/AskConfirm";
 import type { ComposerSlashCommand } from "./composer-commands";
 import { t } from "./i18n";
 import { friendlyError } from "./plain-error";

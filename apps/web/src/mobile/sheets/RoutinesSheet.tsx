@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { BotAvatar } from "@/components/Avatar";
-import { MissingDevicesLine } from "@/components/MissingDevicesLine";
-import { OffWhen } from "@/components/OfflineDevice";
+import { BotAvatar } from "@/components/atoms/Avatar";
+import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
+import { OffWhen } from "@/components/organisms/app-frame/OfflineDevice";
 import { EVERY_BOT, followUpWhen, useBotFollowUps, useCancelFollowUp, type FollowUp } from "@/lib/bot-follow-ups";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";

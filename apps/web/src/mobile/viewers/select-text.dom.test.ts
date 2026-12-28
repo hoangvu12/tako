@@ -10,7 +10,7 @@ import { heldBubble } from "../MessageHold";
 import { PlatformContext, type MobilePlatform } from "../platform";
 import { CodeViewer } from "./CodeViewer";
 import { TableViewer } from "./TableViewer";
-import { TextFileContent } from "../../components/HtmlFilePreview";
+import { TextFileContent } from "../../components/organisms/attachments/HtmlFilePreview";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

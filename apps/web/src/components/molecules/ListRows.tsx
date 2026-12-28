@@ -1,0 +1,708 @@
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode, type Ref } from "react";
+import { Check, ChevronRight, Copy, type GlyphIcon } from "@/icons";
+
+import { cn } from "@/lib/cn";
+import { useCopyFeedback } from "@/lib/copy-text";
+import { t } from "@/lib/i18n";
+import { reducedMotion } from "@/lib/onboarding";
+import { plainDialogText, systemDialogs, type SystemFormOptions } from "@/lib/system-dialog";
+import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/chrome";
+import { useNativeTrail } from "@/mobile/native-push";
+import type { MobileChrome } from "@/mobile/platform";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { SteadyLabel } from "@/components/atoms/SteadyLabel";
+import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./GrokDialog";
+import { SelectPill, type SelectPillOption } from "@/components/atoms/SelectPill";
+import { Toggle } from "@/components/atoms/Toggle";
+import { EmptyNote, type TakoPictureProps } from "./TakoPicture";
+import { useOffReason } from "@/components/organisms/app-frame/OfflineDevice";
+import { useSpot } from "@/components/organisms/settings/settings-spot";
+
+export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
+const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] wrap-break-word text-ink";
+const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
+const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate has-[[role=img]]:overflow-visible text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
+
+export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+/** The quiet 30px pill, and the ink one for the single action that commits. */
+export const pillCls = rowButtonCls;
+export const pillPrimaryCls = rowPrimaryCls;
+
+export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
+
+export function CardLabel({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
+  const spot = useSpot(children);
+  return (
+    <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
+        <h3 id={id} {...spot} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
+        {action}
+      </div>
+    </div>
+  );
+}
+
+export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
+  return (
+    <button type="button" {...rest} onClick={onClick} className="relative -my-1 -me-1.5 shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
+      {children}
+    </button>
+  );
+}
+
+const InSections = createContext(false);
+
+export function PanelSections({ children, className, ...rest }: { children: ReactNode; className?: string; "data-panel-tabpanel"?: string }) {
+  return (
+    <InSections.Provider value={true}>
+      <div {...rest} data-panel-sections="" className={cn("flex flex-col gap-[22px]", className)}>{children}</div>
+    </InSections.Provider>
+  );
+}
+
+export function Card({ label, action, anchor, footnote, className, children, ...rest }: {
+  label?: ReactNode;
+  action?: ReactNode;
+  anchor?: string;
+  footnote?: ReactNode;
+  className?: string;
+  children: ReactNode;
+  "data-settings-block"?: string;
+  "data-sheet-group"?: string;
+}) {
+  const inSections = useContext(InSections);
+  const labelId = useId();
+  return (
+    <section
+      {...rest}
+      data-panel-card={anchor}
+      aria-labelledby={typeof label === "string" ? labelId : undefined}
+      className={cn("scroll-mt-4", !inSections && cn(sectionGapCls(Boolean(label)), "first:mt-0"), className)}
+    >
+      {label && <CardLabel id={labelId} action={action}>{label}</CardLabel>}
+      <div data-panel-card-surface="" className="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge bg-composer p-1">
+        {children}
+      </div>
+      {footnote && <p data-settings-footnote="" className="mt-2 px-3 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary">{footnote}</p>}
+    </section>
+  );
+}
+
+export function PanelEmpty({ children, tako, title, ...rest }: { children: ReactNode; tako?: TakoPictureProps; title?: ReactNode; "data-panel-empty"?: string }) {
+  if (tako && title) return <EmptyNote {...rest} tako={tako} title={title}>{children}</EmptyNote>;
+  return (
+    <div {...rest} className="flex flex-col gap-2.5 px-4 py-4">
+      <p className="text-pretty text-center text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{children}</p>
+    </div>
+  );
+}
+
+export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
+  const spot = useSpot(title);
+  return (
+    <div className="min-w-0 flex-1 max-sm:basis-36">
+      <div id={titleId} {...spot} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
+      {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate in-data-[settings-look=simple]:overflow-visible in-data-[settings-look=simple]:whitespace-normal")}>{hint}</div>}
+    </div>
+  );
+}
+
+export const rowEndCls = "ms-auto flex min-w-0 max-w-full items-center justify-end gap-x-[var(--row-gap,8px)] gap-y-2 empty:hidden max-sm:flex-wrap";
+
+export function RowMark({ narrow = false, children }: { narrow?: boolean; children: ReactNode }) {
+  return <span className={cn("flex shrink-0 items-center justify-center", narrow ? "size-4" : "size-6")} aria-hidden="true">{children}</span>;
+}
+
+export function RowIcon({ icon: Icon }: { icon: GlyphIcon }) {
+  return (
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-md text-ink-secondary" aria-hidden="true">
+      <Icon size={15} />
+    </span>
+  );
+}
+
+export function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
+  if (value === undefined || value === null || value === "" || value === false) return null;
+  return <span id={id} data-panel-value="" className={valueCls}>{value}</span>;
+}
+
+export function NavRow({ title, hint, value, icon, leading, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  icon?: GlyphIcon;
+  leading?: ReactNode;
+  onClick: () => void;
+  drill?: boolean;
+  external?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  tooltip?: string;
+  ref?: Ref<HTMLButtonElement>;
+  "aria-label"?: string;
+  "aria-expanded"?: boolean;
+  "data-panel-row"?: string;
+  "data-panel-page"?: string;
+  "data-settings-open"?: string;
+  "data-settings-advanced"?: string;
+  "data-sheet-row"?: string;
+}) {
+  const id = useId();
+  const named = value !== undefined && value !== null && value !== "" && value !== false;
+  return (
+    <button
+      type="button"
+      aria-labelledby={rest["aria-label"] ? undefined : named ? `${id}-title ${id}-value` : `${id}-title`}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      {...rest}
+      disabled={disabled}
+      title={tooltip}
+      onClick={onClick}
+      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+    >
+      {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} tone={danger ? "danger" : undefined} titleId={`${id}-title`} hintId={`${id}-hint`} />
+      <RowValue value={value} id={`${id}-value`} />
+      {external
+        ? <Icon name="link-external" size={12} className="shrink-0 text-ink-tertiary" />
+        : drill && <ChevronRight size={14} className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
+    </button>
+  );
+}
+
+export function ItemRow({ title, hint, value, icon, leading, tone, children, ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  icon?: GlyphIcon;
+  leading?: ReactNode;
+  tone?: "danger" | "warn";
+  children?: ReactNode;
+  onClick?: MouseEventHandler<HTMLDivElement>;
+  "data-panel-row"?: string;
+  "data-sheet-row"?: string;
+}) {
+  return (
+    <div {...rest} className={cn(rowCls, "max-sm:flex-wrap")}>
+      {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} tone={tone} />
+      <RowValue value={value} />
+      <div className={rowEndCls}>{children}</div>
+    </div>
+  );
+}
+
+export function OpenRow({ as: Row = "div", title, hint, value, leading, label, tooltip, onOpen, disabled, children, ...rest }: {
+  as?: "div" | "li";
+  title: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  leading?: ReactNode;
+  label?: string;
+  tooltip?: string;
+  onOpen?: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+  "data-panel-row"?: string;
+  "data-login-row"?: string;
+  "data-login-detail"?: string;
+  "data-saved-secret"?: string;
+}) {
+  const id = useId();
+  const words = (
+    <>
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} titleId={`${id}-title`} hintId={`${id}-hint`} />
+    </>
+  );
+  const wordsCls = "flex min-w-0 flex-1 items-center gap-[inherit] text-start";
+  return (
+    <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
+      {onOpen ? (
+        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : value ? `${id}-title ${id}-value` : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
+          disabled={disabled} onClick={onOpen}
+          className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
+          {words}
+        </button>
+      ) : <div title={tooltip} className={wordsCls}>{words}</div>}
+      <RowValue value={value} id={`${id}-value`} />
+      <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
+      {onOpen && <ChevronRight size={14} className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
+    </Row>
+  );
+}
+
+export function SwitchRow({ title, hint, icon, leading, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  icon?: GlyphIcon;
+  leading?: ReactNode;
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+  tone?: { on: string; hover: string };
+  label?: string;
+  tooltip?: string;
+  extra?: ReactNode;
+  "data-panel-row"?: string;
+  "data-sheet-row"?: string;
+}) {
+  return (
+    <div {...rest} className={rowCls}>
+      {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} />
+      {extra}
+      <Toggle
+        tone={tone}
+        checked={checked}
+        disabled={disabled}
+        title={tooltip}
+        aria-label={label ?? (typeof title === "string" ? title : undefined)}
+        onClick={onChange}
+        className="disabled:cursor-not-allowed"
+      />
+    </div>
+  );
+}
+
+export function SelectRow<V extends string>({ title, hint, leading, value, options, onChange, disabled, label, tooltip, ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  leading?: ReactNode;
+  value: V;
+  options: readonly SelectPillOption<V>[];
+  onChange: (value: V) => void;
+  disabled?: boolean;
+  label?: string;
+  tooltip?: string;
+  "data-panel-row"?: string;
+  "data-panel-select"?: string;
+  "data-sheet-row"?: string;
+}) {
+  return (
+    <div
+      data-panel-row={rest["data-panel-row"]}
+      data-sheet-row={rest["data-sheet-row"]}
+      data-select-row=""
+      className={cn(
+        rowCls,
+        "relative",
+        "has-[[role=combobox]:focus-visible]:outline-2 has-[[role=combobox]:focus-visible]:-outline-offset-2 has-[[role=combobox]:focus-visible]:outline-focus has-[[role=combobox]:disabled]:opacity-45",
+      )}
+    >
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} />
+      <SelectPill
+        data-panel-select={rest["data-panel-select"]}
+        aria-label={label ?? (typeof title === "string" ? title : "")}
+        title={tooltip}
+        value={value}
+        options={options}
+        disabled={disabled}
+        onChange={onChange}
+        className={cn(
+          "static my-0 mr-0 h-auto max-w-[50%] gap-1.5 rounded-none border-0 bg-transparent p-0 text-ink-secondary",
+          "hover:bg-transparent aria-expanded:bg-transparent focus-visible:ring-0 disabled:opacity-100",
+          "after:absolute after:inset-0 after:rounded-lg after:content-['']",
+        )}
+      />
+    </div>
+  );
+}
+
+export function CheckRow({ title, hint, leading, checked, onClick, disabled, role = "checkbox", ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  leading?: ReactNode;
+  checked: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  role?: "checkbox" | "radio" | "option";
+  tabIndex?: number;
+  "data-panel-choice"?: string;
+  "data-sheet-row"?: string;
+  "data-bot-id"?: string;
+  "aria-label"?: string;
+}) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      role={role}
+      aria-checked={role === "option" ? undefined : checked}
+      aria-selected={role === "option" ? checked : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(rowCls, focusCls, "w-full cursor-pointer text-start enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
+    >
+      {leading}
+      <RowText title={title} hint={hint} />
+      <span className="flex w-3 shrink-0 justify-end text-ink max-sm:w-5">{checked && <Icon name="check" size={12} className="max-sm:size-5" />}</span>
+    </button>
+  );
+}
+
+export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: { title: ReactNode; text: string; copyLabel?: string; multiline?: boolean; "data-sheet-row"?: string; "data-copy-row"?: string }) {
+  const { state, copy } = useCopyFeedback(text);
+  const label = state === "failed" ? t("common.copyFailed") : state === "copied" ? t("settings.s2.copied")
+    : copyLabel ?? t("settings.s2.copy", { what: text });
+  return (
+    <div {...rest} data-copy-row={rest["data-copy-row"] ?? ""} className={rowCls}>
+      <div className="min-w-0 flex-1">
+        <div data-row-title="" className={titleCls}>{title}</div>
+        <code data-copy-text="" className={cn("block font-mono text-[12px] leading-4 text-ink-secondary select-all", multiline ? "overflow-x-auto whitespace-pre" : "truncate")}>{text}</code>
+      </div>
+      <button type="button" onClick={copy} aria-label={label} title={label}
+        className={cn("-me-[7.5px] flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink", focusCls)}>
+        {state === "copied" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone?: "warn" | "danger"; "data-sheet-row"?: string; "data-selectable"?: "" }) {
+  return (
+    <div {...rest} role={tone ? "alert" : undefined} className={rowCls}>
+      <div data-row-note="" className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
+    </div>
+  );
+}
+
+export interface SubPage { id: string; title: string }
+interface SubPageNav { at: string | undefined; open: (id: string, title: string, inPlaceOfThisPage?: boolean) => void; back: () => void; stack?: readonly SubPage[] }
+
+export const SubPageContext = createContext<SubPageNav>({ at: undefined, open: () => {}, back: () => {} });
+
+export function useSubPage(): SubPageNav {
+  return useContext(SubPageContext);
+}
+
+export const WIPE_MS = 200;
+
+export function snapshotLayer(layer: HTMLElement | null): DocumentFragment | null {
+  if (!layer) return null;
+  const copy = document.createDocumentFragment();
+  for (const child of layer.childNodes) copy.append(child.cloneNode(true));
+  copy.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  return copy;
+}
+
+export function WipeStack({ at, depth, group, layer }: { at: string; depth: number; group: string; layer: (at: string) => ReactNode }) {
+  const [shown, setShown] = useState({ at, depth, group });
+  const [wipe, setWipe] = useState<{ direction: "push" | "pop" | "fade"; from: string; scrollTop: number; id: number } | null>(null);
+  const live = useRef<HTMLDivElement>(null);
+  const still = useRef<{ id: number; copy: DocumentFragment } | null>(null);
+  if (at !== shown.at) {
+    setShown({ at, depth, group });
+    const within = group === shown.group && depth !== shown.depth;
+    const scroller = live.current?.querySelector<HTMLElement>("[data-wipe-scroll]");
+    const copy = within ? snapshotLayer(live.current) : null;
+    still.current = copy ? { id: (wipe?.id ?? 0) + 1, copy } : null;
+    setWipe(within ? { direction: reducedMotion() ? "fade" : depth > shown.depth ? "push" : "pop", from: shown.at, scrollTop: scroller?.scrollTop ?? 0, id: (wipe?.id ?? 0) + 1 } : null);
+  }
+  useLayoutEffect(() => {
+    if (shown.group !== group) return;
+    live.current?.querySelector<HTMLElement>("[data-wipe-scroll]")?.scrollTo({ top: 0 });
+  }, [at, group, shown.group]);
+  useEffect(() => {
+    if (!wipe) return;
+    const active = document.activeElement;
+    const heading = live.current?.querySelector<HTMLElement>(".settings-pane-title");
+    if (heading && (!active || active === document.body || active.closest("[inert]"))) {
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+      heading.addEventListener("blur", () => heading.removeAttribute("tabindex"), { once: true });
+    }
+    const timer = window.setTimeout(() => setWipe((current) => (current?.id === wipe.id ? null : current)), WIPE_MS + 50);
+    return () => window.clearTimeout(timer);
+  }, [wipe]);
+  return (
+    <div className="settings-wipe">
+      <div ref={live} className="settings-wipe-layer" data-wipe={wipe?.direction}>{layer(at)}</div>
+      {wipe && (
+        <div
+          key={`out:${wipe.id}`}
+          aria-hidden="true"
+          inert
+          className="settings-wipe-layer"
+          data-wipe={wipe.direction}
+          data-wipe-out=""
+          ref={(element) => {
+            if (element && still.current?.id === wipe.id && !element.childNodes.length) element.append(still.current.copy);
+            const scroller = element?.querySelector<HTMLElement>("[data-wipe-scroll]");
+            if (scroller) scroller.scrollTop = wipe.scrollTop;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function BackButton({ onBack, label = t("common.back") }: { onBack: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      data-settings-back=""
+      onClick={onBack}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "-ms-[11px] me-px inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
+        "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
+      )}
+    >
+      <Icon name="chevron-left" size={14} className="rtl:-scale-x-100 max-sm:in-[.settings-pane-header]:hidden" />
+      <Icon name="arrow-left" size={22} className="hidden rtl:-scale-x-100 max-sm:in-[.settings-pane-header]:inline-flex" />
+    </button>
+  );
+}
+
+export function PaneHeader({ title, onBack, backLabel, headingId, children }: { title: ReactNode; onBack?: () => void; backLabel?: string; headingId?: string; children?: ReactNode }) {
+  return (
+    <header className="settings-pane-header">
+      <div className="flex min-w-0 items-center max-sm:gap-1.5">
+        {onBack && <BackButton onBack={onBack} label={backLabel} />}
+        <h2 id={headingId} className="settings-pane-title truncate outline-none">{title}</h2>
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export const SheetInSettings = createContext<number | null>(null);
+
+export function SheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
+  const base = useContext(SheetInSettings);
+  const outer = useContext(SubPageContext);
+  if (base !== null) {
+    const nav: SubPageNav = { at: (outer.stack?.length ?? 0) > base ? outer.stack!.at(-1)!.id : undefined, open: outer.open, back: outer.back, stack: outer.stack?.slice(base) };
+    return (
+      <section {...rest} className="contents">
+        <SubPageContext.Provider value={nav}>{children}</SubPageContext.Provider>
+        {footer && !nav.at && <div className="flex shrink-0 items-center justify-end gap-2">{footer}</div>}
+      </section>
+    );
+  }
+  return <OwnSheetPane title={title} footer={footer} {...rest}>{children}</OwnSheetPane>;
+}
+
+function OwnSheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
+  const chrome = useChrome();
+  if (chrome?.beginPush && chrome.commitPush && chrome.popPage) {
+    return <NativeOwnSheetPane chrome={chrome} title={title} footer={footer} {...rest}>{children}</NativeOwnSheetPane>;
+  }
+  return <WebOwnSheetPane title={title} footer={footer} {...rest}>{children}</WebOwnSheetPane>;
+}
+
+function NativeOwnSheetPane({ chrome, title, footer, children, ...rest }: {
+  chrome: MobileChrome;
+  title: string;
+  footer?: ReactNode;
+  children: ReactNode;
+  "data-panel-modal"?: string;
+}) {
+  const pushDepth = useSheetPushDepth();
+  const [committed, setCommitted] = useState<SubPage[]>([]);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const trail = useNativeTrail<SubPage>(chrome, (_removed, remaining) => setCommitted(remaining));
+
+  const open = useCallback((id: string, pageTitle: string) => {
+    trail.push(() => ({ id, title: pageTitle }), (page, pushedTrail) => {
+      setCommitted(pushedTrail ?? ((current) => [...current, page]));
+      scrollerRef.current?.scrollTo({ top: 0 });
+    });
+  }, [trail]);
+
+  const back = useCallback(() => {
+    if (!trail.back()) setCommitted((current) => current.slice(0, -1));
+  }, [trail]);
+
+  const top = committed.at(-1);
+  const rank = BAR_RANK.sheetPushed + (pushDepth + committed.length) * 0.01;
+  useNativeBar(rank, top ? {
+    title: top.title,
+    leading: [{ id: "back", symbol: "chevron.backward", label: t("mobile.sheet.back") }],
+    trailing: [],
+  } : null, { back });
+
+  const nav = useMemo<SubPageNav>(() => ({
+    at: top?.id,
+    open,
+    back,
+    stack: committed,
+  }), [top?.id, open, back, committed]);
+
+  return (
+    <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+      <PaneHeader title={top?.title ?? title} headingId={titleId} />
+      <div ref={scrollerRef} data-wipe-scroll="" className="settings-scroll">
+        <div className="settings-pane">
+          <SubPageContext.Provider value={nav}>
+            <PanelSections>{children}</PanelSections>
+          </SubPageContext.Provider>
+          {footer && !top && <div className="flex shrink-0 items-center justify-end gap-2">{footer}</div>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
+  const [stack, setStack] = useState<SubPage[]>([]);
+  const titleId = useId();
+  const at = JSON.stringify(stack);
+  const layer = (key: string) => {
+    const pages = JSON.parse(key) as SubPage[];
+    const top = pages.at(-1);
+    const nav: SubPageNav = {
+      at: top?.id,
+      open: (id, pageTitle) => setStack([...pages, { id, title: pageTitle }]),
+      back: () => setStack(pages.slice(0, -1)),
+    };
+    return (
+      <>
+        <PaneHeader title={top?.title ?? title} headingId={titleId} onBack={top ? nav.back : undefined} />
+        <div data-wipe-scroll="" className="settings-scroll">
+          <div className="settings-pane">
+            <SubPageContext.Provider value={nav}>
+              <PanelSections>{children}</PanelSections>
+            </SubPageContext.Provider>
+            {footer && !top && <div className="flex shrink-0 items-center justify-end gap-2">{footer}</div>}
+          </div>
+        </div>
+      </>
+    );
+  };
+  return (
+    <section {...rest} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+      <WipeStack at={at} depth={stack.length} group="" layer={layer} />
+    </section>
+  );
+}
+
+type NativeForm = Omit<SystemFormOptions, "title" | "description" | "saveLabel" | "cancelLabel"> & { onSaved?: (values: Record<string, string>) => void };
+
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+  title: ReactNode;
+  description?: ReactNode;
+  saveLabel?: string;
+  busyLabel?: string;
+  cancelLabel?: string;
+  canSave?: boolean;
+  busy?: boolean;
+  error?: ReactNode;
+  width?: number;
+  onSave?: () => void | Promise<unknown>;
+  onClose: () => void;
+  nativeForm?: NativeForm;
+  children: ReactNode;
+  "data-panel-modal"?: string;
+}) {
+  const formId = useId();
+  const dialogs = systemDialogs();
+  const nativeTitle = dialogs && nativeForm ? plainDialogText(title)?.trim() : null;
+  if (dialogs && nativeForm && nativeTitle) {
+    const nativeDesc = description ? plainDialogText(description)?.trim() || undefined : undefined;
+    return (
+      <NativeFormDialog
+        title={nativeTitle}
+        description={nativeDesc}
+        saveLabel={saveLabel}
+        cancelLabel={cancelLabel}
+        nativeForm={nativeForm}
+        onClose={onClose}
+      />
+    );
+  }
+  const runSave = () => {
+    if (!onSave) { onClose(); return; }
+    if (!canSave || busy) return;
+    void onSave();
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    runSave();
+  };
+  return (
+    <DialogPane.Provider value={false}>
+      <GrokDialog
+        {...rest}
+        title={title}
+        description={description}
+        width={width}
+        onClose={onClose}
+        nativeAction={{
+          label: onSave ? busy ? busyLabel : saveLabel : t("common.done"),
+          role: onSave ? "confirm" : "done",
+          disabled: Boolean(onSave) && (!canSave || busy),
+          onPress: runSave,
+        }}
+        alwaysOnFooter={onSave
+          ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
+          : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>
+          {busyLabel === saveLabel ? saveLabel : <SteadyLabel words={[saveLabel, busyLabel]}>{busy ? busyLabel : saveLabel}</SteadyLabel>}
+        </button>}
+      >
+        <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
+          {children}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
+        </form>
+      </GrokDialog>
+    </DialogPane.Provider>
+  );
+}
+
+function NativeFormDialog({ title, description, saveLabel, cancelLabel, nativeForm, onClose }: {
+  title: string;
+  description?: string;
+  saveLabel?: string;
+  cancelLabel?: string;
+  nativeForm: NativeForm;
+  onClose: () => void;
+}) {
+  const offReason = useOffReason();
+  const latest = useRef({ nativeForm, onClose, offReason });
+  latest.current = { nativeForm, onClose, offReason };
+
+  useEffect(() => {
+    const dialogs = systemDialogs();
+    if (!dialogs) return;
+    let alive = true;
+    const { fields, requireChange } = latest.current.nativeForm;
+    void dialogs.form({
+      title,
+      description,
+      saveLabel,
+      cancelLabel,
+      fields,
+      requireChange,
+      onSubmit: (values) => latest.current.offReason ?? latest.current.nativeForm.onSubmit?.(values),
+    }).then((result) => {
+      if (!alive) return;
+      if (result.saved) latest.current.nativeForm.onSaved?.(result.values);
+      latest.current.onClose();
+    });
+    return () => {
+      alive = false;
+      dialogs.dismissForm?.();
+    };
+  }, [title, description, saveLabel, cancelLabel]);
+
+  return null;
+}
+
+export function FormField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className={fieldLabelCls}>{label}</span>
+      {children}
+    </label>
+  );
+}

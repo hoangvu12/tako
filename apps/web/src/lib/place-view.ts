@@ -2,7 +2,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { engineSignedOut } from "@/lib/failed-turn";
 import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { openBotSettings } from "@/components/bot-panel/panel-link";
+import { openBotSettings } from "@/components/organisms/bot-panel/panel-link";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import {

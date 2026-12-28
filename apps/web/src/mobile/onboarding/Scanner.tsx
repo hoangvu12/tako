@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Flashlight, FlashlightOff, Link2, X } from "../../icons";
-import { TakoAvatar } from "@/components/Avatar";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { TakoAvatar } from "@/components/atoms/Avatar";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import { haptic } from "../haptics";
 import { dur, ease, spring } from "../motion";

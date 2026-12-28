@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ConnectAiDialog } from "../../apps/web/src/components/onboarding/ConnectAi";
-import { Toast } from "../../apps/web/src/components/ui/Toast";
+import { ConnectAiDialog } from "../../apps/web/src/components/organisms/onboarding/ConnectAi";
+import { Toast } from "../../apps/web/src/components/molecules/Toast";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
@@ -10,7 +10,7 @@ import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
 import { saveWelcomeDraft } from "../../apps/web/src/lib/welcome-draft";
 import { BEAT_ORDER, type BeatId } from "../../apps/web/src/lib/onboarding";
 import { useStore } from "../../apps/web/src/state/store";
-import { SidebarSpot } from "../../apps/web/src/components/SidebarSpot";
+import { SidebarSpot } from "../../apps/web/src/components/organisms/sidebar/SidebarSpot";
 import { useSidebarFooterSlot } from "../../apps/web/src/lib/sidebar-footer-slot";
 import { auditLayout } from "./chat-gallery/layout-audit";
 import { setLocalBrowserFixture } from "../../apps/web/src/lib/local-browser";

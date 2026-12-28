@@ -225,7 +225,7 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), ["WebSocket taken in apps/server/routes/desktop-viewer.ts"]],
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), each(`
     RTCPeerConnection opened in apps/desktop/screens/capture.js
-    RTCPeerConnection opened in apps/web/src/components/device-screen/screen-stream.ts`)],
+    RTCPeerConnection opened in apps/web/src/components/organisms/computers/screen-stream.ts`)],
   [person({ spot: "call-button" }, "a call and dictation need the person's microphone"), each(`
     RTCPeerConnection opened in apps/web/src/lib/call/direct.ts
     WebSocket opened in apps/web/src/lib/call/call-socket.ts

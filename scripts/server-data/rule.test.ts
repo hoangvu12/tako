@@ -57,12 +57,12 @@ it("refuses every way a page can ask by itself or reach inside the data layer, a
     "refused/client.ts": 'import { QueryClient } from "@tanstack/react-query"; void new QueryClient();',
     "refused/kept.ts": 'import { useKeptAnswers } from "@/state/server-data/kept-answers"; useKeptAnswers();',
     "refused/send.ts": 'import { sendTo } from "@/state/server-data/changes"; void sendTo;',
-    "components/ChatFindBar.tsx": 'import { sendTo } from "@/state/server-data/changes"; void sendTo;',
+    "components/organisms/chat/ChatFindBar.tsx": 'import { sendTo } from "@/state/server-data/changes"; void sendTo;',
     "allowed/error.ts": 'import { ApiError } from "@/state/api"; void ApiError;',
     "allowed/type.ts": 'import type { api } from "@/state/api"; export type Ask = typeof api;',
     "allowed/store.ts": 'import { useStore } from "@/state/store"; useStore();',
     "allowed/named-read.ts": 'import { useBotSkills } from "@/state/server-data/bot-skills"; void useBotSkills;',
-    "components/Sidebar.tsx": 'import { api } from "@/state/api"; void api("/api/x");',
+    "components/organisms/sidebar/Sidebar.tsx": 'import { api } from "@/state/api"; void api("/api/x");',
     "state/server-data/new-place.ts": 'import { useQuery } from "@tanstack/react-query"; import { sendTo } from "@/state/server-data/changes"; void [useQuery, sendTo];',
   };
   const pages = join(scratch, "apps/web/src");
@@ -70,6 +70,6 @@ it("refuses every way a page can ask by itself or reach inside the data layer, a
     mkdirSync(dirname(join(pages, file)), { recursive: true });
     writeFileSync(join(pages, file), text);
   }
-  const refused = Object.keys(screens).filter((file) => file.startsWith("refused/") || file === "components/ChatFindBar.tsx");
+  const refused = Object.keys(screens).filter((file) => file.startsWith("refused/") || file === "components/organisms/chat/ChatFindBar.tsx");
   expect([...refusedFiles(repoConfig, scratch, ["apps"])].sort()).toEqual(refused.map((file) => `apps/web/src/${file}`).sort());
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DesktopWorkspaceSwitcher } from "../components/DesktopWorkspaceSwitcher";
+import { DesktopWorkspaceSwitcher } from "../components/organisms/sidebar/DesktopWorkspaceSwitcher";
 import { productName } from "../lib/brand";
 
 import {

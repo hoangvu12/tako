@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { SettingsModal } from "../components/SettingsModal";
-import { BotSettingsDialog } from "../components/BotSettingsDialog";
+import { SettingsModal } from "../components/organisms/settings/SettingsModal";
+import { BotSettingsDialog } from "../components/organisms/bot-panel/BotSettingsDialog";
 import { StoreProvider, api, useStore, type Bot } from "../state/store";
 import { applySkin } from "../lib/skins";
 import { setLocale } from "../lib/i18n";

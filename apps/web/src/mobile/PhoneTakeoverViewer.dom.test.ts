@@ -2,7 +2,7 @@
 import { act, createElement, createRef, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ScreenControl } from "@/components/ComputerFullscreen";
+import type { ScreenControl } from "@/components/organisms/computers/ComputerFullscreen";
 import { PlatformContext, type MobilePlatform } from "./platform";
 import { PhoneTakeoverShell } from "./PhoneTakeoverViewer";
 import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";

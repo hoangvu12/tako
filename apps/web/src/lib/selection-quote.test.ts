@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { cleanSelectionText, selectionQuoteFor, setSelectionQuote, splitSelectionQuote, withSelectionQuote } from "./selection-quote";
-import { asksAboutSelection, pillPlace } from "@/components/SelectionAskPill";
+import { asksAboutSelection, pillPlace } from "@/components/organisms/chat/SelectionAskPill";
 
 describe("asking about part of a message", () => {
   it("sends the selected words as a block quote above what the person wrote", () => {

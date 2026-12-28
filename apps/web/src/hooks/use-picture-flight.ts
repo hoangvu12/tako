@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { RIGHT_SIDE_ID } from "@/components/bot-panel/side-panel";
+import { RIGHT_SIDE_ID } from "@/components/organisms/right-side/side-panel";
 import { motionReduced } from "@/lib/ghost-exit";
 
 const FLIGHT_MS = 300;

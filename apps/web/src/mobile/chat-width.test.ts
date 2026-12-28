@@ -7,19 +7,19 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
-import { SIMPLE_BUBBLE_MAX } from "@/components/chat-bubble";
+import { SIMPLE_BUBBLE_MAX } from "@/components/organisms/chat/chat-bubble";
 
-vi.mock("@/components/ChatMarkdown", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/ChatMarkdown")>(),
+vi.mock("@/components/organisms/chat/ChatMarkdown", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/components/organisms/chat/ChatMarkdown")>(),
   ChatMarkdown: ({ text }: { text: string }) => createElement("p", null, text),
 }));
-vi.mock("@/components/DesktopCapabilities", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/DesktopCapabilities")>(),
+vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
 }));
-vi.mock("@/components/ModelPicker", () => ({ ModelPicker: () => null }));
+vi.mock("@/components/organisms/model-picker/ModelPicker", () => ({ ModelPicker: () => null }));
 
-const { ChatView } = await import("@/components/ChatView");
+const { ChatView } = await import("@/components/organisms/chat/ChatView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 // happy-dom lays nothing out, so the phone's own rules are applied by hand: each rule in mobile.css that matches an element

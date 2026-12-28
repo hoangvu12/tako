@@ -14,11 +14,11 @@ const stylesPath = join(srcRoot, "styles.css");
 const styles = readFileSync(stylesPath, "utf8");
 
 const notActions: Array<{ file: string; snippet: string; why: string }> = [
-  { file: "components/SidebarArchived.tsx", snippet: "shrink-0 opacity-60 transition-opacity", why: "an archived bot's avatar, dimmed until hovered; the whole row is the tap target and already visible" },
-  { file: "components/SidebarArchived.tsx", snippet: "pr-7 opacity-60 transition-opacity", why: "an archived bot's name and preview, dimmed until hovered; the whole row is the tap target and already visible" },
-  { file: "components/ComposerResizeEdge.tsx", snippet: "group-hover/edge:opacity-100", why: "aria-hidden grip hint on the composer's resize strip; the strip is the drag target and the arrow keys work on it, and the hint shows while it is dragged or focused" },
-  { file: "components/cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-100", why: "a strip's arrow is a mouse aid; on touch the strip scrolls under the finger and the arrow is hidden" },
-  { file: "components/cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-40", why: "the same arrow at the end of its strip, dimmed while the pointer stays on it; hidden on touch" },
+  { file: "components/organisms/sidebar/SidebarArchived.tsx", snippet: "shrink-0 opacity-60 transition-opacity", why: "an archived bot's avatar, dimmed until hovered; the whole row is the tap target and already visible" },
+  { file: "components/organisms/sidebar/SidebarArchived.tsx", snippet: "pr-7 opacity-60 transition-opacity", why: "an archived bot's name and preview, dimmed until hovered; the whole row is the tap target and already visible" },
+  { file: "components/organisms/composer/ComposerResizeEdge.tsx", snippet: "group-hover/edge:opacity-100", why: "aria-hidden grip hint on the composer's resize strip; the strip is the drag target and the arrow keys work on it, and the hint shows while it is dragged or focused" },
+  { file: "components/organisms/found-cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-100", why: "a strip's arrow is a mouse aid; on touch the strip scrolls under the finger and the arrow is hidden" },
+  { file: "components/organisms/found-cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-40", why: "the same arrow at the end of its strip, dimmed while the pointer stays on it; hidden on touch" },
 ];
 
 type Literal = { file: string; line: number; text: string };

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { createRoot } from "react-dom/client";
-import { ChatView } from "../../apps/web/src/components/ChatView";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { ChatView } from "../../apps/web/src/components/organisms/chat/ChatView";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
 import { standInDictation } from "../../apps/web/src/lib/dictation/stand-in";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";

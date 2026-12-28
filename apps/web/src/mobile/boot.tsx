@@ -7,7 +7,7 @@ import { applySkinChoice, readSkinChoice, THEME_SKINS, type SkinChoice } from "@
 import { applyFont, readFont } from "@/lib/fonts";
 import { setMotionVars } from "@/lib/motion-speed";
 import { applyPhoneChatMotion } from "@/lib/phone-chat-motion";
-import { PageBoundary } from "@/components/PageBoundary";
+import { PageBoundary } from "@/components/organisms/app-frame/PageBoundary";
 import { watchStaleChunks } from "@/lib/stale-chunks";
 import "@/font-faces.css";
 import "./styles.css";

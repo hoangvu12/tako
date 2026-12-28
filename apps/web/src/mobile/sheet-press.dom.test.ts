@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 
-vi.mock("@/components/ChatView", () => ({ ChatView: () => null }));
+vi.mock("@/components/organisms/chat/ChatView", () => ({ ChatView: () => null }));
 vi.mock("./connection/ConnectionProblem", () => ({ ConnectionPill: () => null, useLiveConnection: () => ({ notice: null, trying: false, retry() {} }) }));
 vi.mock("./PhoneChatMenu", () => ({ PhoneChatMenu: () => null }));
 vi.mock("./platform", async (importOriginal) => ({ ...await importOriginal<typeof import("./platform")>(), usePlatform: () => ({}) }));

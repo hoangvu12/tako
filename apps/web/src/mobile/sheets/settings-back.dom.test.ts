@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { BoxTroubleLine } from "@/components/voice/box/BoxTroubleLine";
+import { BoxTroubleLine } from "@/components/organisms/composer/BoxTroubleLine";
 import { t } from "@/lib/i18n";
 import { PlatformContext, webPlatform } from "../platform";
 import { closeTopSheet } from "../Sheet";

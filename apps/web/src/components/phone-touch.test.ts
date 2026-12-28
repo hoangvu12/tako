@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const styles = readFileSync(join(here, "..", "styles.css"), "utf8");
-const chat = readFileSync(join(here, "chat.css"), "utf8");
+const chat = readFileSync(join(here, "organisms/chat/chat.css"), "utf8");
 
 describe("on a touch screen", () => {
   it("every small chat and composer control takes a 44px press around it without changing its look", () => {

@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
-import { KeysPage } from "../../apps/web/src/components/keys/KeysPage";
-import { openKeySettings } from "../../apps/web/src/components/keys/key-focus";
-import { VoiceInputSettings } from "../../apps/web/src/components/VoiceInputSettings";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
+import { KeysPage } from "../../apps/web/src/components/organisms/keys/KeysPage";
+import { openKeySettings } from "../../apps/web/src/components/organisms/keys/key-focus";
+import { VoiceInputSettings } from "../../apps/web/src/components/organisms/voice/VoiceInputSettings";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";

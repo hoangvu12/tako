@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { IslandIntro } from "@/components/onboarding/IslandIntro";
+import { IslandIntro } from "@/components/organisms/onboarding/IslandIntro";
 import { setLocale } from "@/lib/i18n";
 import { wearSkin } from "@/lib/skins";
 import type { AmbientAppBridge, AmbientPrefs } from "@/ambient/types";

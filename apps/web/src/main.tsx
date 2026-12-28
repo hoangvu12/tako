@@ -1,6 +1,6 @@
 import { installTrailCapture } from "./lib/trail";
 import { watchStaleChunks } from "./lib/stale-chunks";
-import { WindowDragStrip } from "./components/DesktopCapabilities";
+import { WindowDragStrip } from "./components/organisms/app-frame/DesktopCapabilities";
 import { StrictMode, useLayoutEffect } from "react";
 import { HOLD_ID } from "./lib/switch-hold-key";
 import { createRoot } from "react-dom/client";
@@ -20,8 +20,8 @@ import { watchComposerFocus } from "./lib/composer-focus";
 import { PairPage } from "./pair/PairPage";
 import { DesktopRefused } from "./pair/DesktopRefused";
 import { recoverDesktopOwner } from "./lib/desktop-owner";
-import { ReconnectScreen } from "./components/ReconnectScreen";
-import { PageBoundary } from "./components/PageBoundary";
+import { ReconnectScreen } from "./components/organisms/app-frame/ReconnectScreen";
+import { PageBoundary } from "./components/organisms/app-frame/PageBoundary";
 import { startBootReads } from "./state/boot-reads";
 import { endedBeforeReload, forgetEndedSession, SESSION_ENDED_REASON } from "./lib/session-ended";
 import "./font-faces.css";
@@ -64,7 +64,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
   forgetEndedSession();
   if (session.kind === "loopback" && session.trust === "service") return <PairPage initialCode={null} reason={SERVICE_TRUST_REASON} />;
   if (location.pathname === "/desktop-viewer") {
-    const { DesktopViewer } = await import("./components/DesktopViewer");
+    const { DesktopViewer } = await import("./components/organisms/computers/DesktopViewer");
     return <DesktopViewer />;
   }
   startSyncedPrefs();

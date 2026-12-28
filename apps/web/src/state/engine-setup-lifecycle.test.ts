@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { StoreProvider, useStore, type InstanceInfo } from "./store";
-import { EngineCard, engineReady } from "../components/EngineLibrary";
-import { EngineSetup } from "../components/EngineSetup";
+import { EngineCard, engineReady } from "../components/organisms/engines/EngineLibrary";
+import { EngineSetup } from "../components/organisms/engines/EngineSetup";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => vi.unstubAllGlobals());

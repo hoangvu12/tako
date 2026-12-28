@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { PreviewStreamControl, PreviewStreamInput } from "@/lib/browser-stream-client";
-import { START_PAGE } from "@/components/bot-panel/LocalBrowser";
+import { START_PAGE } from "@/components/organisms/computers/LocalBrowser";
 import { opensBrowserTakeoverDirectly, PhoneBrowserTakeover } from "./PhoneBrowserTakeover";
 import { PlatformContext, type MobilePlatform } from "./platform";
 
@@ -29,7 +29,7 @@ vi.mock("@/state/store", () => ({
   useStore: () => ({ state: { config: {}, computerControl: {} } }),
 }));
 
-vi.mock("@/components/browser/StreamSurface", () => ({
+vi.mock("@/components/organisms/computers/StreamSurface", () => ({
   StreamSurface: (props: typeof surfaceProps) => {
     surfaceProps = props;
     return createElement("div", { "data-testid": "stub-stream-surface" });

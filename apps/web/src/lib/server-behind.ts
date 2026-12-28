@@ -2,7 +2,7 @@
 // already hides what the server cannot answer, and this says why, once per server and app version.
 import { useState } from "react";
 
-import { localDesktopPage } from "@/components/onboarding/WelcomeGate";
+import { localDesktopPage } from "@/components/organisms/onboarding/WelcomeGate";
 import { useUpdateCheck } from "@/state/server-data/updates";
 import { appVersion } from "./app-links";
 import { copyText } from "./copy-text";

@@ -1,6 +1,6 @@
-import { engineReady } from "@/components/EngineLibrary";
+import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { offersSignIn } from "@/lib/engine-needs";
-import { aiTileOf } from "@/components/onboarding/funnel";
+import { aiTileOf } from "@/components/organisms/onboarding/funnel";
 import { t } from "@/lib/i18n";
 import { failurePreviewLine } from "@/lib/failed-reply";
 import type { Bot, InstanceInfo, Message } from "@/state/store";

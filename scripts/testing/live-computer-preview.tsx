@@ -1,9 +1,9 @@
 import { createRoot } from "react-dom/client";
-import { BotPanel } from "../../apps/web/src/components/bot-panel/PanelShell";
-import { useBotSettingsDerived } from "../../apps/web/src/components/bot-settings/useBotSettingsDerived";
+import { BotPanel } from "../../apps/web/src/components/organisms/bot-panel/PanelShell";
+import { useBotSettingsDerived } from "../../apps/web/src/components/organisms/bot-panel/useBotSettingsDerived";
 import type { Bot } from "../../apps/web/src/state/store";
-import { ComputerPanel } from "../../apps/web/src/components/ComputerPanel";
-import { ComputerLingerHost } from "../../apps/web/src/components/bot-panel/computer-linger";
+import { ComputerPanel } from "../../apps/web/src/components/organisms/computers/ComputerPanel";
+import { ComputerLingerHost } from "../../apps/web/src/components/organisms/computers/computer-linger";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/styles.css";

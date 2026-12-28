@@ -1,12 +1,12 @@
 import { useRef, type ReactNode } from "react";
 
-import { BotAvatar } from "@/components/Avatar";
-import { Icon } from "@/components/Icon";
-import { botColorOf, CallBar, CallFace, RoundButton } from "@/components/voice/call/CallBar";
-import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/voice/call/CallNotice";
-import { CallShape } from "@/components/voice/call/morph";
-import { useCallClock, useShownCall, type ShownCall } from "@/components/voice/call/shown-call";
-import { serviceName } from "@/components/voice/choose/services";
+import { BotAvatar } from "@/components/atoms/Avatar";
+import { Icon } from "@/components/atoms/icons/Icon";
+import { botColorOf, CallBar, CallFace, RoundButton } from "@/components/organisms/voice/call/CallBar";
+import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "@/components/organisms/voice/call/CallNotice";
+import { CallShape } from "@/components/organisms/voice/call/morph";
+import { useCallClock, useShownCall, type ShownCall } from "@/components/organisms/voice/call/shown-call";
+import { serviceName } from "@/components/organisms/voice/choose/services";
 import { currentLink, type CallTarget } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { t } from "@/lib/i18n";

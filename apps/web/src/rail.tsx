@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ChromeRail } from "./components/ChromeRail";
-import { PageBoundary } from "./components/PageBoundary";
+import { ChromeRail } from "./components/organisms/app-frame/ChromeRail";
+import { PageBoundary } from "./components/organisms/app-frame/PageBoundary";
 import { applyFont, readFont } from "./lib/fonts";
 import { watchFocusNav } from "./lib/focus-nav";
 import { loadPageLanguage } from "./lib/language-preference";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { tabId, type SideTab } from "@/components/right-side/tab-kinds";
+import { tabId, type SideTab } from "@/components/organisms/right-side/tab-kinds";
 import { noteDeviceFacts } from "@/lib/device-facts";
 import { emptyRightSide, frontTab, openTabs, savedRightSide, savedSideWidth, saveRightSide, sideExpanded, sideShown } from "./right-side";
 import { initialState, reducer, type Action, type AppState, type Bot } from "./store";

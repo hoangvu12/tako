@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-import { useRuleEditing, type RuleEditing } from "@/components/PermissionRuleLists";
+import { useRuleEditing, type RuleEditing } from "@/components/organisms/permissions/PermissionRuleLists";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { ruleToEdit } from "@/lib/permission-card";

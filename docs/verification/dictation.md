@@ -18,7 +18,7 @@ The message box's microphone writes what a dictation service hears straight into
 stand-in for the service (`apps/web/src/lib/dictation/stand-in.ts`): no microphone is opened and no service is called.
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/dictation apps/web/src/components/Composer.dictation-desktop.test.ts apps/web/src/components/Composer.dictation.test.ts --maxWorkers=1
+pnpm exec vp test run apps/web/src/lib/dictation apps/web/src/components/organisms/composer/Composer.dictation-desktop.test.ts apps/web/src/components/organisms/composer/Composer.dictation.test.ts --maxWorkers=1
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/dictation.e2e.test.ts scripts/testing/dictation-app.e2e.test.ts scripts/testing/smoothness.e2e.test.ts --maxWorkers=1
 ```
 
@@ -48,7 +48,7 @@ with the mouse and with Enter, in the whole app, and sees Settings open at Voice
 printed URL and bot ID to see what was sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
 
 The phone app dictates the same way, through the service or with the phone's own recognizer
-(`apps/web/src/lib/dictation/this-device.ts`); `apps/web/src/components/Composer.dictation.test.ts` covers it. The
+(`apps/web/src/lib/dictation/this-device.ts`); `apps/web/src/components/organisms/composer/Composer.dictation.test.ts` covers it. The
 rest of this page is about the Mac's speech helper, which calls still use.
 
 ## The Mac's speech helper

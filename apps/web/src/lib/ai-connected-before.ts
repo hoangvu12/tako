@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { engineReady } from "@/components/EngineLibrary";
+import { engineReady } from "@/components/organisms/engines/EngineLibrary";
 import { useOtherDevice } from "@/lib/other-device";
 import type { InstanceInfo } from "@/state/store";
 import { savedList } from "./starred-models";

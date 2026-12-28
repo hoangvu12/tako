@@ -7,8 +7,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-const screens = { ...await import("./lazy-screens"), ...await import("./desktop-screens") };
-const { kindOf } = await import("./right-side/tab-kinds");
+const screens = { ...await import("@/components/organisms/app-frame/lazy-screens"), ...await import("@/components/organisms/app-frame/desktop-screens") };
+const { kindOf } = await import("@/components/organisms/right-side/tab-kinds");
 const { lazyScreen, preloadScreens } = screens;
 const allScreens = () => [...Object.values(screens), kindOf({ kind: "inbox" }).Draw]
   .filter((value): value is ReturnType<typeof lazyScreen> => typeof value === "function" && "preload" in value);
@@ -170,7 +170,7 @@ describe("preloadScreens", () => {
   it("in dev mode, a local page still preloads screens one per idle moment after launch", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("requestIdleCallback", undefined);
-    const panel = await import("./bot-panel/PanelShell");
+    const panel = await import("@/components/organisms/bot-panel/PanelShell");
     const panelPreloads = [panel.PanelDetailsTab, panel.PanelAdvancedTab, panel.PanelPageBody, panel.PanelAvatarEditor]
       .map((screen) => vi.spyOn(screen, "preload").mockResolvedValue(() => null));
     const preloads = stubPreloads();
@@ -228,17 +228,17 @@ describe("preloadScreens", () => {
   it("a window opened onto Settings fetches Settings at once, not when idle", async () => {
     let settingsFetched = false;
     vi.resetModules();
-    vi.doMock("./SettingsModal", () => {
+    vi.doMock("@/components/organisms/settings/SettingsModal", () => {
       settingsFetched = true;
       return { SettingsModal: () => null };
     });
     window.history.replaceState(null, "", "/?desktop-settings=workspaces");
     try {
-      await import("./desktop-screens");
+      await import("@/components/organisms/app-frame/desktop-screens");
       await vi.dynamicImportSettled();
       expect(settingsFetched).toBe(true);
     } finally {
-      vi.doUnmock("./SettingsModal");
+      vi.doUnmock("@/components/organisms/settings/SettingsModal");
       window.history.replaceState(null, "", "/");
     }
   });
@@ -277,14 +277,14 @@ describe("launch bundle", () => {
   it("leaves the on-request screens out of it", () => {
     const reached = launchModules();
     expect(reached.has("App.tsx")).toBe(true);
-    expect(reached.has("components/Sidebar.tsx")).toBe(true);
-    expect(reached.has("components/BotSettingsDialog.tsx"), "the saved right panel renders with the app").toBe(true);
-    expect(reached.has("components/bot-panel/PanelShell.tsx")).toBe(true);
-    expect(reached.has("components/bot-panel/PanelHero.tsx")).toBe(true);
-    expect(reached.has("components/bot-panel/pages.tsx"), "rare panel pages stay deferred").toBe(false);
+    expect(reached.has("components/organisms/sidebar/Sidebar.tsx")).toBe(true);
+    expect(reached.has("components/organisms/bot-panel/BotSettingsDialog.tsx"), "the saved right panel renders with the app").toBe(true);
+    expect(reached.has("components/organisms/bot-panel/PanelShell.tsx")).toBe(true);
+    expect(reached.has("components/organisms/bot-panel/PanelHero.tsx")).toBe(true);
+    expect(reached.has("components/organisms/bot-panel/pages.tsx"), "rare panel pages stay deferred").toBe(false);
     const deferred = [
-      "ComputerPanel", "KeyboardShortcutsModal",
-      "PhoneAppDialog", "PhoneSetupFlow", "SettingsModal", "TeamLibraryPanel",
+      "organisms/computers/ComputerPanel", "organisms/app-frame/KeyboardShortcutsModal",
+      "organisms/phone-setup/PhoneAppDialog", "organisms/phone-setup/PhoneSetupFlow", "organisms/settings/SettingsModal", "organisms/onboarding/TeamLibraryPanel",
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/team-import.ts"), "the team library brings the YAML parser in").toBe(false);
@@ -293,8 +293,8 @@ describe("launch bundle", () => {
   it("the sign-in and reconnect pages leave the app out", () => {
     const page = launchModules("main.tsx");
     expect(page.has("pair/PairPage.tsx")).toBe(true);
-    expect(page.has("components/ReconnectScreen.tsx")).toBe(true);
-    expect(["App.tsx", "state/store.tsx", "components/Sidebar.tsx", "components/ChatView.tsx"].filter((file) => page.has(file))).toEqual([]);
+    expect(page.has("components/organisms/app-frame/ReconnectScreen.tsx")).toBe(true);
+    expect(["App.tsx", "state/store.tsx", "components/organisms/sidebar/Sidebar.tsx", "components/organisms/chat/ChatView.tsx"].filter((file) => page.has(file))).toEqual([]);
   });
 
   it("carries English and no other language: the one a person chose loads before the first render", () => {
@@ -303,8 +303,8 @@ describe("launch bundle", () => {
 
   it("keeps the window's rail page apart from the app", () => {
     const rail = launchModules("rail.tsx");
-    expect(rail.has("components/ChromeRail.tsx")).toBe(true);
-    expect(["App.tsx", "state/store.tsx", "components/Sidebar.tsx", "components/ChatView.tsx"].filter((file) => rail.has(file))).toEqual([]);
+    expect(rail.has("components/organisms/app-frame/ChromeRail.tsx")).toBe(true);
+    expect(["App.tsx", "state/store.tsx", "components/organisms/sidebar/Sidebar.tsx", "components/organisms/chat/ChatView.tsx"].filter((file) => rail.has(file))).toEqual([]);
     expect([...rail].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/en.json", "locales/index.ts"]);
   });
 });

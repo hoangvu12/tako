@@ -1,0 +1,144 @@
+import { useState, type ReactNode } from "react";
+import { cardKind } from "../../../../../../packages/shared/kinds-of";
+import { allowAllNames } from "@/lib/allow-all";
+import { cn } from "@/lib/cn";
+import { formatTime } from "@/lib/format-time";
+import { t, tFromServer } from "@/lib/i18n";
+import { allowTitle, pickAlways, useAlwaysPicked } from "@/lib/permission-card";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { useStore, type Bot } from "@/state/store";
+import { Check, ChevronDown, Clock, ShieldCheck, TriangleAlert } from "@/icons";
+import type { AllowAll } from "./AllowAllMenu";
+import { barFor } from "./AnsweredBar";
+import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardTertiary } from "./AskCard";
+import type { Pending } from "./PendingApproval";
+import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
+
+export function PausedByRule({ rule }: { rule: string }) {
+  const [before, after] = t("permCard.pausedBy", { rule: "\u0000" }).split("\u0000");
+  return (
+    <span data-paused-by-rule="">
+      {" "}{before}
+      <span tabIndex={0} title={rule} className="cursor-help rounded-[4px] text-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">{t("permCard.askFirstRule")}</span>
+      {after}
+    </span>
+  );
+}
+
+export function WaitsUntil({ at }: { at: number }) {
+  return (
+    <span data-waits-until="" className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
+      <Clock size={14} aria-hidden="true" className="shrink-0" />
+      {t("permCard.waitsUntil", { time: formatTime(at) })}
+    </span>
+  );
+}
+
+export function PermissionCardPanel({ pending, name, pager, actions }: { pending: Pending; name: string; pager?: ReactNode; actions?: ReactNode }) {
+  const card = pending.message.card!;
+  const [open, setOpen] = useState(false);
+  const always = useAlwaysPicked(pending.requestId) && Boolean(card.ruleOffer);
+  const bar = barFor(card, name, false), kind = cardKind(card);
+  const command = kind === "command" || kind === "remote-command" ? (card.exactCommand?.command ?? card.subtitle).trim() : "";
+  const ownRule = card.stoppedBy === "your-rule" ? card.askFirstRule : undefined;
+  const why = ownRule ? undefined : tFromServer(card.heldCode, card.held);
+  const detailsId = `permission-details-${pending.requestId}`;
+  const title = allowTitle(card, name);
+  return (
+    <div role="region" aria-label={title} data-ask-card="approval" data-permission-card={card.stoppedBy ?? ""}>
+      <CardTitlebar icon={bar.icon} label={bar.label} trailing={card.waitsUntil ? <WaitsUntil at={card.waitsUntil} /> : undefined} />
+      <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3" aria-live="polite">
+        <p dir="auto" className="break-words text-[15px] font-semibold leading-[22px] text-ink">{title}</p>
+        {(!command || ownRule) && (
+          <p dir="auto" className="break-words text-[14px] leading-5 text-ink-secondary">
+            {command ? null : ownRule && !/[.!?…。]$/u.test(bar.what) ? `${bar.what}.` : bar.what}{ownRule && <PausedByRule rule={ownRule} />}
+          </p>
+        )}
+        {command && <AskDetail text={command} mono label={t("approval.aria.reviewDetails")} />}
+        {why && (
+          <p data-permission-why="" className="mt-2.5 flex items-start gap-2 text-[14px] leading-5 text-ink">
+            <TriangleAlert size={14} fill="currentColor" aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />
+            <span dir="auto" className="max-h-[100px] min-w-0 overflow-y-auto break-words">{why}</span>
+          </p>
+        )}
+        {bar.detail && !command && (
+          <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((value) => !value)}
+            className="-ms-1.5 mt-2 inline-flex min-h-6 items-center gap-1 rounded-full px-1.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:min-h-9">
+            {t("approval.applied.details")}
+            <ChevronDown size={14} aria-hidden="true" className={cn(open && "rotate-180")} />
+          </button>
+        )}
+        {bar.detail && !command && <div id={detailsId} hidden={!open} className="break-words text-[14px] leading-5 text-ink-secondary">{bar.detail}</div>}
+        {always && (
+          <div data-rule-to-save="" className="mt-2.5">
+            <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-tertiary">
+              <ShieldCheck size={14} aria-hidden="true" className="shrink-0" />
+              {t("permCard.always.adding")}
+            </p>
+            <p dir="auto" className="break-words text-[14px] leading-5 text-ink">{card.ruleOffer}</p>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-4">{pager}{actions}</div>
+    </div>
+  );
+}
+
+const ARROW = "w-[26px] rounded-s-none active:[scale:none]! px-0 shadow-[inset_0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] rtl:shadow-[inset_-0.5px_0_0_color-mix(in_srgb,currentColor_12%,transparent)] pointer-coarse:w-11";
+
+export function PermissionCardActions({ pending, threadId, bot, tag, allowAll, arrowSpace }: {
+  pending: Pending;
+  threadId: string;
+  bot?: Bot;
+  tag?: string;
+  allowAll?: AllowAll;
+  arrowSpace?: "inside" | "beside";
+}) {
+  const { dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
+  const person = useOwnerOrAdmin() !== false;
+  const card = pending.message.card!;
+  const offer = person ? card.ruleOffer : undefined;
+  const always = useAlwaysPicked(pending.requestId) && Boolean(offer);
+  const ownRule = card.stoppedBy === "your-rule";
+  const decide = (behavior: "allow" | "deny", how: { saveRule?: true; always?: true } = {}) => {
+    pickAlways(pending.requestId, false);
+    dispatch({
+      type: "decideRequest", threadId, requestId: pending.requestId, behavior,
+      message: behavior === "deny" ? "Denied by the user." : undefined,
+      ...how,
+      onError: (_, showBanner) => answerFailed({ botId: bot?.id, threadId, messageId: pending.message.id }, showBanner),
+    });
+  };
+  const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
+  const tick = <Check size={16} aria-hidden="true" className="shrink-0" />;
+  const ways: SidebarMenuItem[] = [
+    ...(offer ? [
+      { key: "once", label: t("approval.action.allowOnce"), subtitle: t("permCard.once.hint"), checked: !always, trailing: always ? undefined : tick, onSelect: () => pickAlways(pending.requestId, false) },
+      { key: "always", label: t("approval.action.alwaysAllow"), subtitle: t("permCard.always.hint"), checked: always, trailing: always ? tick : undefined, onSelect: () => pickAlways(pending.requestId, true) },
+    ] : []),
+    ...(pending.allowTask && !card.stoppedBy ? [{ key: "task", label: t("approval.action.allowTask"), subtitle: t("approval.action.allowTaskHint"), onSelect: () => decide("allow", { always: true }) }] : []),
+    ...(pending.allowSession && !card.stoppedBy ? [{ key: "session", label: t("approval.action.alwaysAllowSession"), subtitle: t("approval.action.alwaysAllowSessionHint"), onSelect: () => decide("allow", { always: true }) }] : []),
+    ...(allowAll && !ownRule ? [{ key: "allow-all", label: t("approval.allowAll.action"), subtitle: allowAllNames(allowAll.covers), onSelect: () => allowAll.run(allowAll.covers) }] : []),
+  ];
+  const menu = ways.length > 0;
+  const allow = cardPrimary(CARD_BUTTON_MD);
+  return (
+    <span key={pending.requestId} className="flex flex-wrap items-center justify-end gap-2">
+      <button {...marked("deny")} data-approval-deny="" type="button" onClick={() => decide("deny")} className={cardTertiary(CARD_BUTTON_MD)}>
+        {ownRule ? t("notice.notNow") : t("approval.action.deny")}
+      </button>
+      <span className={cn("inline-flex shrink-0", !menu && arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
+        <button {...marked("allow")} data-approval-allow="" type="button" onClick={() => decide("allow", always ? { saveRule: true } : {})}
+          className={cn(allow, menu ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}>
+          {offer && !always ? t("approval.action.allowOnce") : t("permCard.allow")}
+        </button>
+        {menu && (
+          <SidebarPopoverMenu align="above-end" ariaLabel={t("approval.allowAll.more")} items={ways}
+            triggerClassName={cn(allow, ARROW)} renderTrigger={() => <ChevronDown size={12} aria-hidden="true" />} />
+        )}
+      </span>
+    </span>
+  );
+}

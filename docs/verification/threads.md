@@ -144,7 +144,7 @@ The list under a bot and the strip above its message box follow the same rules:
 - The strip and the list give the same number of finished subagents.
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/fold-tree.test.ts apps/web/src/lib/bot-conversations.test.ts apps/web/src/components/ChildThreads.dom.test.ts apps/web/src/components/ConversationSwitcher.dom.test.ts apps/web/src/components/StartedWork.dom.test.ts
+pnpm exec vp test run apps/web/src/lib/fold-tree.test.ts apps/web/src/lib/bot-conversations.test.ts apps/web/src/components/organisms/chat/ChildThreads.dom.test.ts apps/web/src/components/organisms/chat/ConversationSwitcher.dom.test.ts apps/web/src/components/organisms/chat/StartedWork.dom.test.ts
 ```
 
 ## A new direct thread with a working folder
@@ -165,7 +165,7 @@ renderer action or native folder picker.
 ## Permanent regression checks
 
 ```sh
-pnpm exec vp test run apps/server/independent-threads-api.test.ts apps/server/paired-thread-targets-api.test.ts apps/server/direct-screen-settlement-api.test.ts apps/server/bot-projects-api.test.ts apps/server/thread-capacity-api.test.ts apps/web/src/components/ComposerQueuedMessages.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run apps/server/independent-threads-api.test.ts apps/server/paired-thread-targets-api.test.ts apps/server/direct-screen-settlement-api.test.ts apps/server/bot-projects-api.test.ts apps/server/thread-capacity-api.test.ts apps/web/src/components/organisms/composer/ComposerQueuedMessages.test.ts apps/web/src/state/store.test.ts
 ```
 
 These cover thread-pinned tools and permissions, stale legacy phone requests,

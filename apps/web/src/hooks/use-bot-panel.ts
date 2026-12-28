@@ -1,4 +1,4 @@
-import { useSideFit } from "@/components/right-side/use-side-fit";
+import { useSideFit } from "@/components/organisms/right-side/use-side-fit";
 import { useStore } from "@/state/store";
 
 export function useBotPanel() {

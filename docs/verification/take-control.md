@@ -3,7 +3,7 @@
 Run the focused checks in disposable homes:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/ComputerPanel.takeover.test.ts apps/web/src/components/computer-takeover.dom.test.ts apps/web/src/components/LiveDesktop.test.ts apps/web/src/lib/desktop-connection.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/computers/ComputerPanel.takeover.test.ts apps/web/src/components/organisms/computers/computer-takeover.dom.test.ts apps/web/src/components/organisms/computers/LiveDesktop.test.ts apps/web/src/lib/desktop-connection.test.ts apps/web/src/components/organisms/computers/ComputerPanel.lazy.test.ts
 pnpm exec vp test run apps/server/computer-take-control.e2e.test.ts apps/server/vps-computer.test.ts apps/server/routes/desktop-viewer.test.ts
 pnpm exec vp test run apps/server/computer-control.test.ts -t "silent"
 ```

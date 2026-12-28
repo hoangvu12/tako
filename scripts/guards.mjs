@@ -18,6 +18,12 @@ function leftoverMarkers(base, commit) {
   return stdout.split("\n").filter((line) => line.endsWith(": leftover conflict marker"));
 }
 
+function oldNames(base, commit) {
+  const renames = git("diff", "--name-status", "-z", "-M", "-l0", "--diff-filter=R", base, commit).matchAll(/R\d+\0([^\0]+)\0([^\0]+)\0/g);
+  const oldNameOf = new Map([...renames].map(([, from, to]) => [to, from]));
+  return (file) => oldNameOf.get(file) ?? file;
+}
+
 function missingGerman(read) {
   const german = JSON.parse(read(`${LOCALES}/de.json`));
   return Object.keys(JSON.parse(read(`${LOCALES}/en.json`)))
@@ -41,11 +47,11 @@ function earlyHashes(readBase, read) {
   return early ? [`${HASHES}: hashes are recorded at a release only; take main's file back (git checkout <main> -- ${HASHES})`] : [];
 }
 
-function movedBack(readBase, read) {
+function movedBack(readBase, read, oldNameOf) {
   const [before, after] = [readBase, read].map((from) => JSON.parse(from(NOT_MOVED)).reads);
   const exempt = readBase(EXEMPT);
   return after
-    .filter((file) => !before.includes(file) && !exempt.includes(`"${file}"`))
+    .filter((file) => !before.includes(oldNameOf(file)) && !exempt.includes(`"${oldNameOf(file)}"`))
     .map((file) => `${NOT_MOVED}: ${file} was not on the list of reads; it reads and writes through apps/web/src/state/server-data/`);
 }
 
@@ -66,7 +72,7 @@ export function problemsOf(main, commit) {
   return [
     ...changed.filter(isCounted).map((file) => sizeProblem(file, read(file))).filter(Boolean),
     ...(changed.some((file) => file === `${LOCALES}/en.json` || file === `${LOCALES}/de.json`) ? missingGerman(read) : []),
-    ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read) : []),
+    ...(changed.includes(NOT_MOVED) ? movedBack(reader(base), read, oldNames(base, commit)) : []),
     ...(changed.includes(HASHES) ? earlyHashes(reader(base), read) : []),
   ];
 }

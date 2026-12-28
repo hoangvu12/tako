@@ -1,6 +1,6 @@
 import { plainPreviewText } from "@/lib/plain-preview";
 import { useMemo, useState } from "react";
-import { BotAvatar, TakoAvatar } from "@/components/Avatar";
+import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, openBotThread, useStore } from "@/state/store";

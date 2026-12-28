@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useProfileForm } from "@/components/ProfileSettings";
+import { useProfileForm } from "@/components/organisms/settings/ProfileSettings";
 import { t } from "@/lib/i18n";
 import { closesOnBack, Sheet } from "../Sheet";
 

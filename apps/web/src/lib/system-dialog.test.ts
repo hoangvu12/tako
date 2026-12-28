@@ -3,8 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { askConfirm, ConfirmDialog } from "@/components/ConfirmDialog";
-import { FormDialog } from "@/components/ListRows";
+import { askConfirm, ConfirmDialog } from "@/components/molecules/ConfirmDialog";
+import { FormDialog } from "@/components/molecules/ListRows";
 import { confirmWithSystem, installSystemDialogs, plainDialogText, type SystemDialogs } from "@/lib/system-dialog";
 import { PlatformContext, webPlatform, type BarConfig, type MobileChrome } from "@/mobile/platform";
 

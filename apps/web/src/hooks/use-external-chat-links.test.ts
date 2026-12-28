@@ -10,7 +10,7 @@ vi.mock("react", async (original) => ({
 }));
 
 import { useDesktopNotificationOpens, useExternalChatLinks } from "./use-external-chat-links";
-import { connectAppLinkId, connectAppsState } from "@/components/connect-apps/open";
+import { connectAppLinkId, connectAppsState } from "@/components/organisms/connect-apps/open";
 
 const scout: Bot = {
   id: "scout", threadId: "scout-main", name: "Scout", title: "", description: "", notifications: true,

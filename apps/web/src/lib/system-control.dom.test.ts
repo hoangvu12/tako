@@ -3,7 +3,7 @@ import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flushSystemControls, installSystemControls, useSystemControl, type ControlPlace, type SystemControl, type SystemControls } from "./system-control";
-import { SlidingPills } from "@/components/ui/SlidingPills";
+import { SlidingPills } from "@/components/atoms/SlidingPills";
 import { phoneControlCover } from "@/mobile/control-cover";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

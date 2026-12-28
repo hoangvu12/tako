@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { listedMessages } from "@/components/open-listed-bot";
-import { lastLine, sidebarPreviewMessages, withNewerPreview } from "@/components/sidebar-preview";
+import { listedMessages } from "@/components/organisms/sidebar/open-listed-bot";
+import { lastLine, sidebarPreviewMessages, withNewerPreview } from "@/components/organisms/sidebar/sidebar-preview";
 import { botConversations } from "@/lib/bot-conversations";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { botActivityAt } from "@/lib/sidebar-layout";

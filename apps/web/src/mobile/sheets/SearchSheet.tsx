@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "../../icons";
-import { BotAvatar, TakoAvatar } from "@/components/Avatar";
-import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
+import { BotAvatar, TakoAvatar } from "@/components/atoms/Avatar";
+import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/organisms/sidebar/sidebar-preview";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { dmOfThread } from "@/state/bot-dm";
-import { MissingDevicesLine } from "@/components/MissingDevicesLine";
+import { MissingDevicesLine } from "@/components/molecules/MissingDevicesLine";
 import { useMessageSearch } from "@/state/server-data/message-search";
 import { t } from "@/lib/i18n";
 import type { SearchHit } from "@/lib/search-hit";

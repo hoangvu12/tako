@@ -6,7 +6,7 @@ import { sourceFiles } from "@/testing/source-files";
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FRACTIONAL_SIZE = /text-\[\d+\.\d+px\]|font-size:\s*\d+\.\d+px|fontSize:\s*\d+\.\d+(?![\d.])/g;
-const CHOSEN_HALF_STEPS = new Set([`components/TurnPresence.tsx: text-[${13.5}px]`]);
+const CHOSEN_HALF_STEPS = new Set([`components/organisms/chat/TurnPresence.tsx: text-[${13.5}px]`]);
 
 describe("type scale", () => {
   it("sizes text in whole pixels, so neighbouring steps stay distinct", () => {

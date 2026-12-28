@@ -1,4 +1,4 @@
-import type { MarkState } from "@/components/mascot-engine";
+import type { MarkState } from "@/components/atoms/tako/mascot-engine";
 import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
 import type { TakoColor } from "../../../../packages/shared/wire";

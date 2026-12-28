@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
-import type { IconName } from "@/components/Icon";
-import { openBotSettings as openBotPanel } from "@/components/bot-panel/panel-link";
-import type { ServiceId } from "@/components/voice/choose/services";
+import type { IconName } from "@/components/atoms/icons/Icon";
+import { openBotSettings as openBotPanel } from "@/components/organisms/bot-panel/panel-link";
+import type { ServiceId } from "@/components/organisms/voice/choose/services";
 import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsPage } from "../../../../packages/shared/app-places";
 import type { MessengerPlatform } from "../../../../packages/shared/messengers";
 import { phoneApp } from "./store-app";

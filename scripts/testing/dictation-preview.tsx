@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { Composer } from "../../apps/web/src/components/Composer";
-import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
+import { Composer } from "../../apps/web/src/components/organisms/composer/Composer";
+import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/organisms/app-frame/DesktopCapabilities";
 import { standInDictation } from "../../apps/web/src/lib/dictation/stand-in";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";

@@ -1,0 +1,192 @@
+// @vitest-environment happy-dom
+// Counted through the leaf each row draws, which is not memoized here, so it renders exactly when its row does.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const renders = vi.hoisted(() => ({ botText: 0, userText: 0, toolChip: 0, speak: 0 }));
+vi.mock("./ChatMarkdown", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./ChatMarkdown")>(),
+  ChatMarkdown: ({ text }: { text: string }) => {
+    renders.botText++;
+    return createElement("p", null, text);
+  },
+}));
+vi.mock("./ThreadRefs", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./ThreadRefs")>(),
+  ThreadRefText: ({ text }: { text: string }) => {
+    renders.userText++;
+    return createElement("span", null, text);
+  },
+}));
+vi.mock("./ToolActivity", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./ToolActivity")>(),
+  ToolActivity: ({ tool }: { tool: { name: string } }) => {
+    renders.toolChip++;
+    return createElement("span", null, tool.name);
+  },
+}));
+vi.mock("./SpeakButton", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./SpeakButton")>();
+  return {
+    ...actual,
+    SpeakButton: (props: Parameters<typeof actual.SpeakButton>[0]) => {
+      renders.speak++;
+      return actual.SpeakButton(props);
+    },
+    useSpeakAction: (args: Parameters<typeof actual.useSpeakAction>[0]) => {
+      renders.speak++;
+      return actual.useSpeakAction(args);
+    },
+  };
+});
+vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(),
+  useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
+}));
+vi.mock("@/components/organisms/model-picker/ModelPicker", () => ({ ModelPicker: () => null }));
+
+const { ChatView } = await import("./ChatView");
+const { BotEditorStore, initialState, reducer } = await import("@/state/store");
+const { t } = await import("@/lib/i18n");
+
+const message = (id: string, parentId: string | undefined, fields: Partial<Message>): Message =>
+  ({ id, parentId, role: "bot", kind: "text", at: new Date(2026, 9, 3, 9, Number(id.slice(1))).getTime(), ...fields });
+const messages: Message[] = [];
+for (let turn = 0; turn < 3; turn++) {
+  const at = turn * 3;
+  messages.push(
+    message(`m${at}`, messages.at(-1)?.id, { role: "user", text: `Question ${turn}` }),
+    message(`m${at + 1}`, `m${at}`, { kind: "activity", tool: { name: `Read file ${turn}`, ok: turn < 2 ? true : undefined } }),
+  );
+  if (turn < 2) messages.push(message(`m${at + 2}`, `m${at + 1}`, { text: `Answer ${turn}` }));
+}
+const running = messages.at(-1)!;
+
+const profile = (id: string, extra: Partial<Bot> = {}): Bot => ({
+  id, threadId: `${id}-thread`, name: id, title: "", description: "", color: "green",
+  notifications: true, unread: false, busy: false, messages: [], modelSelection: { instanceId: "test", model: "m" },
+  tasks: [{ threadId: `${id}-thread`, title: "Thread", createdAt: 1, busy: false, activity: "idle", modelSelection: { instanceId: "test", model: "m" } }],
+  ...extra,
+});
+
+let state: AppState = {
+  ...initialState,
+  connected: true,
+  selectedId: "pepper",
+  bots: [profile("pepper", { messages, activeLeafId: running.id }), profile("scout")],
+  instances: [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo],
+  config: { features: { showToolCalls: true } } as AppState["config"],
+};
+const dispatch = vi.fn();
+let root: Root;
+async function draw() {
+  const value = { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  const children = createElement(ChatView, { bot: state.bots.find((bot) => bot.id === "pepper")! });
+  await act(async () => root.render(createElement(BotEditorStore, { value, children })));
+}
+async function menuOf(mid: string) {
+  const more = document.querySelector<HTMLButtonElement>(`[data-mid="${mid}"] button[aria-haspopup="menu"]`);
+  if (!more) return [];
+  await act(async () => more.click());
+  const items = [...document.querySelectorAll<HTMLButtonElement>(`[data-mid="${mid}"] [role=menuitem]`)].map((item) => {
+    const describedBy = item.getAttribute("aria-describedby");
+    const note = (describedBy && document.getElementById(describedBy)?.textContent) || "";
+    return { label: (item.textContent ?? "").replace(note, ""), title: item.title, disabled: item.disabled, note };
+  });
+  await act(async () => more.click());
+  return items;
+}
+async function menusWith(label: string) {
+  const found: { mid: string; title: string; disabled: boolean; note: string }[] = [];
+  for (const row of document.querySelectorAll("[data-mid]")) {
+    const mid = row.getAttribute("data-mid")!;
+    for (const item of await menuOf(mid)) if (item.label === label) found.push({ mid, title: item.title, disabled: item.disabled, note: item.note });
+  }
+  return found;
+}
+async function rowRendersAfter(change: (current: AppState) => AppState) {
+  renders.botText = renders.userText = renders.toolChip = renders.speak = 0;
+  state = change(state);
+  await draw();
+  return { ...renders };
+}
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 3, 23, 0));
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await draw();
+});
+afterAll(async () => {
+  await act(async () => root.unmount());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("chat transcript rows", () => {
+  it("draws every row once on mount", () => {
+    expect(document.querySelectorAll("[data-mid]")).toHaveLength(messages.length);
+    expect(document.body.textContent).toContain("Today");
+    expect(document.body.textContent).toContain("Answer 1");
+    expect(document.body.textContent).toContain("Read file 2");
+  });
+
+  it("renders no row when another bot changes", async () => {
+    const scout = state.bots.find((bot) => bot.id === "scout")!;
+    expect(await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, busy: true } })))
+      .toEqual({ botText: 0, userText: 0, toolChip: 0, speak: 0 });
+  });
+
+  it("renders no row when this bot changes in a way no row shows", async () => {
+    expect(await rowRendersAfter((current) => {
+      const { messages: _transcript, ...frame } = current.bots.find((bot) => bot.id === "pepper")!;
+      return reducer(current, { type: "botPatched", bot: { ...frame, turnStartedAt: 5, tasks: frame.tasks?.map((task) => ({ ...task, updatedAt: 99 })) } });
+    })).toEqual({ botText: 0, userText: 0, toolChip: 0, speak: 0 });
+  });
+
+  it("renders only the tool chip that changed", async () => {
+    expect(await rowRendersAfter((current) => reducer(current, {
+      type: "messagePatched", threadId: "pepper-thread", message: { ...running, tool: { name: "read file 2, page 2" } },
+    }))).toEqual({ botText: 0, userText: 0, toolChip: 1, speak: 0 });
+    expect(document.body.textContent).toContain("read file 2, page 2");
+  });
+
+  it("moves Today on to Yesterday after midnight, at the next store event", async () => {
+    vi.setSystemTime(new Date(2026, 9, 4, 0, 30));
+    const scout = state.bots.find((bot) => bot.id === "scout")!;
+    await rowRendersAfter((current) => reducer(current, { type: "botPatched", bot: { ...scout, unread: true } }));
+    expect(document.body.textContent).toContain("Yesterday");
+    expect(document.body.textContent).not.toContain("Today");
+  });
+
+  it("offers Regenerate on the last answer only, and not during a turn", async () => {
+    const regenerate = async () => (await menusWith(t("chat.regenerate"))).map((item) => item.mid);
+    expect(await regenerate()).toEqual(["m5"]);
+    const busy = (value: boolean) => (current: AppState) => {
+      const { messages: _transcript, ...frame } = current.bots.find((bot) => bot.id === "pepper")!;
+      const tasks = frame.tasks?.map((task) => ({ ...task, busy: value, activity: value ? "working" as const : "idle" as const }));
+      return reducer(current, { type: "botPatched", bot: { ...frame, busy: value, tasks } });
+    };
+    await rowRendersAfter(busy(true));
+    expect(await regenerate()).toEqual([]);
+    await rowRendersAfter(busy(false));
+    expect(await regenerate()).toEqual(["m5"]);
+  });
+
+  it("says why an off Read this aloud is off under its name, until the server has a voice", async () => {
+    const speak = async () => (await menusWith(t("chat.speak.read"))).map((item) => `${item.title}${item.disabled ? ` (off: ${item.note})` : item.note}`);
+    const withTts = (tts: NonNullable<AppState["config"]>["tts"]) => rowRendersAfter((current) => reducer(current, { type: "configStatus", config: { ...current.config!, tts } }));
+    await withTts({ configured: false, ready: false, provider: "elevenlabs", voice: "" });
+    const off = `${t("chat.speak.needsKey")} (off: ${t("chat.speak.needsKey")})`;
+    expect(await speak()).toEqual([off, off]);
+    await withTts({ configured: true, ready: true, provider: "elevenlabs", voice: "voice-1" });
+    expect(await speak()).toEqual([t("chat.speak.read"), t("chat.speak.read")]);
+  });
+});

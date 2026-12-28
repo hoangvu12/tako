@@ -17,7 +17,7 @@ it goes out.
 ## Run
 
 ```sh
-TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts packages/shared/commit-words.test.ts apps/server/purchase-gate.test.ts apps/server/browser/step-kind.test.ts apps/server/browser/reading-script.test.ts apps/server/computers/step-kind.test.ts apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
+TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts packages/shared/commit-words.test.ts apps/server/purchase-gate.test.ts apps/server/browser/step-kind.test.ts apps/server/browser/reading-script.test.ts apps/server/computers/step-kind.test.ts apps/server/host/browser-call.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/organisms/message-cards/ReviewCards.dom.test.ts
 ```
 
 `TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/browser-shop-ui.e2e.test.ts` runs the
@@ -66,7 +66,7 @@ shop in a real browser; `TAKO_UI_E2E=1` installs the pinned one when none is the
   cancelled one none; an email from the person's own mailbox waits on the same
   review card in Auto and Supervised, named by its address, and goes out as edited;
   at Full access an email and a 26th send in a row go out with no card.
-- `apps/web/src/components/ReviewCards.dom.test.ts`: the cards as the composer and the
+- `apps/web/src/components/organisms/message-cards/ReviewCards.dom.test.ts`: the cards as the composer and the
   transcript draw them, on desktop and phone alike (the phone renders the same
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once

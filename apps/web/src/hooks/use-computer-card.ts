@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
-import { openWait } from "@/components/sidebar-preview";
+import type { SurfaceOpener } from "@/components/organisms/right-side/use-surface-opener";
+import { openWait } from "@/components/organisms/sidebar/sidebar-preview";
 import { useLingering } from "@/hooks/use-lingering";
 import { useReached } from "@/hooks/use-reached";
 import { useComputerInUse } from "@/state/server-data/computer-in-use";

@@ -4,8 +4,8 @@ import {
   Check, ChevronLeft, ChevronsUpDown, ClipboardList, Copy, CornerUpLeft, Crosshair, Eye, Keyboard, Loader2,
   MoreHorizontal, MousePointer2, ZoomIn,
 } from "../icons";
-import { BotAvatar, type BotAvatarProps } from "@/components/Avatar";
-import type { ScreenControl } from "@/components/ComputerFullscreen";
+import { BotAvatar, type BotAvatarProps } from "@/components/atoms/Avatar";
+import type { ScreenControl } from "@/components/organisms/computers/ComputerFullscreen";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { keyboardInset } from "@/lib/phone-viewport";

@@ -1,7 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { DmPlace } from "@/lib/event-of";
 import { betweenBots } from "../../../../packages/shared/wire";
-import type { TabOf } from "@/components/right-side/tab-kinds";
+import type { TabOf } from "@/components/organisms/right-side/tab-kinds";
 import { reduceRightSide } from "./right-side";
 import type { AppState } from "./store";
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BotContextMenu } from "../../apps/web/src/components/SidebarBotMenu";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "../../apps/web/src/components/SidebarPopoverMenu";
+import { BotContextMenu } from "../../apps/web/src/components/organisms/sidebar/SidebarBotMenu";
+import { SidebarPopoverMenu, type SidebarMenuItem } from "../../apps/web/src/components/molecules/SidebarPopoverMenu";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import { BotEditorStore, initialState, type Bot } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";

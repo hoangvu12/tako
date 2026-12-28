@@ -1,4 +1,4 @@
-import { tabId } from "@/components/right-side/tab-kinds";
+import { tabId } from "@/components/organisms/right-side/tab-kinds";
 import type { RightSide } from "./right-side";
 
 const memories: Array<Map<string, unknown>> = [];

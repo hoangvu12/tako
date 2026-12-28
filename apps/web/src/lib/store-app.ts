@@ -1,4 +1,4 @@
-import { PANEL_TABS, type PanelTab } from "@/components/bot-panel/page-registry";
+import { PANEL_TABS, type PanelTab } from "@/components/organisms/bot-panel/page-registry";
 
 /** Inside the phone app's own shell (installed, or its web preview), not a narrow desktop window. */
 export function phoneApp(): boolean {

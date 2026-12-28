@@ -11,7 +11,7 @@ import { dropNativePage, popNativePage, pushNativePage, type PushedPage } from "
 import type { MobileChrome } from "./platform";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { closesOnBack, type SheetAction } from "./Sheet";
-import { StaysOff } from "@/components/OfflineDevice";
+import { StaysOff } from "@/components/organisms/app-frame/OfflineDevice";
 
 /** Matches UIKit UINavigationController's 30% horizontal parallax on the receding view controller. */
 const UNDER_SHIFT = 0.3;

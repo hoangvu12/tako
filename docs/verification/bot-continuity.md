@@ -48,7 +48,7 @@ only, and the picker keeps an **Engines and accounts** shortcut. A missing
 engine that a bot already runs on stays in that bot's picker with its install
 card, so the model never silently vanishes. `apps/web/src/lib/engine-rail.test.ts`
 covers these rules for each Claude account, empty catalogs and leaving the
-source catalog unchanged. `apps/web/src/components/ModelPicker.interaction.test.ts`
+source catalog unchanged. `apps/web/src/components/organisms/model-picker/ModelPicker.interaction.test.ts`
 opens the real picker component and checks the sign-in and install cards, that
 no cloud model can be picked on a signed-out account while its local models
 still can, and that opening local models re-probes local servers behind a

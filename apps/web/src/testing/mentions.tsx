@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { StoreProvider, useStore } from "../state/store";
-import { ChatView } from "../components/ChatView";
-import { DesktopCapabilitiesProvider } from "../components/DesktopCapabilities";
+import { ChatView } from "../components/organisms/chat/ChatView";
+import { DesktopCapabilitiesProvider } from "../components/organisms/app-frame/DesktopCapabilities";
 import { applySkin } from "../lib/skins";
 import "../styles.css";
 

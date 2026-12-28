@@ -1,7 +1,7 @@
 import { MoreHorizontal, Share } from "../icons";
 import { currentTaskBot, visibleMessages, type Bot } from "@/state/store";
-import { useChatMoreItems } from "@/components/ChatMoreMenu";
-import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/SidebarPopoverMenu";
+import { useChatMoreItems } from "@/components/organisms/chat/ChatMoreMenu";
+import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/molecules/SidebarPopoverMenu";
 import { formatTranscriptMarkdown } from "@/lib/export-transcript";
 import { t } from "@/lib/i18n";
 import { usePlatform } from "./platform";

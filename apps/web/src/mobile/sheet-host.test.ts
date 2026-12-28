@@ -9,7 +9,7 @@ const reduce = (state: State, action: Action): State => ({ ...state, settingsOpe
 let current: { state: State; dispatch: (action: Action) => void } | null = null;
 
 vi.mock("@/state/store", () => ({ useStore: () => current! }));
-vi.mock("@/components/lazy-screens", () => ({ BotSettingsDialog: () => null }));
+vi.mock("@/components/organisms/app-frame/lazy-screens", () => ({ BotSettingsDialog: () => null }));
 vi.mock("./sheets/registry", () => ({ SHEET_PAGES: {} }));
 vi.mock("./sheets/sheets.css", () => ({}));
 vi.mock("./Sheet", () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => createElement("div", { "data-open": String(open) }, children) }));

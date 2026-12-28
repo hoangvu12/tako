@@ -1,0 +1,113 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+const KEY = "sk-ant-api03-ZZtestSECRET0123456789";
+
+const fixture = vi.hoisted(() => ({
+  values: [] as unknown[], index: 0, refs: [] as Array<{ current: unknown }>, refIndex: 0,
+  api: vi.fn(), dispatch: vi.fn(), config: {} as Record<string, unknown>,
+  ask: vi.fn(async (_request: { title: string; body?: unknown }) => true),
+}));
+vi.mock("@/components/molecules/ConfirmDialog", () => ({ askConfirm: fixture.ask }));
+vi.mock("react", async (original) => ({
+  ...await original<typeof import("react")>(),
+  useContext: () => null,
+  useState: (initial: unknown) => {
+    const index = fixture.index++;
+    if (!(index in fixture.values)) fixture.values[index] = initial;
+    return [fixture.values[index], (next: unknown) => {
+      fixture.values[index] = typeof next === "function" ? (next as (value: unknown) => unknown)(fixture.values[index]) : next;
+    }];
+  },
+  useEffect: () => {},
+  useId: () => "row",
+  useRef: (current: unknown) => {
+    const index = fixture.refIndex++;
+    fixture.refs[index] ??= { current };
+    return fixture.refs[index];
+  },
+}));
+vi.mock("@/state/store", async (original) => {
+  const store = await original<typeof import("@/state/store")>();
+  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: fixture.config, instances: [] }, dispatch: fixture.dispatch }) };
+});
+vi.mock("@/lib/sealed-send", () => ({
+  putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
+  sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
+}));
+const { ApiError } = await import("@/state/store");
+const { KeyInput, KeyRow } = await import("./KeyRow");
+
+type Props = { children?: ReactNode; type?: string; onChange?: (event: { target: { value: string } }) => void; onKeyDown?: (event: { key: string; preventDefault: () => void }) => void; onClick?: () => void; "data-key-remove"?: boolean };
+function nodes(tree: ReactNode): Array<ReactElement<Props>> {
+  return Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
+}
+function render(props: Parameters<typeof KeyRow>[0]) {
+  fixture.index = 0;
+  fixture.refIndex = 0;
+  return nodes(KeyRow(props));
+}
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const input = (tree: Array<ReactElement<Props>>) => tree.find((node) => node.type === KeyInput)!;
+
+async function enterKey(props: Parameters<typeof KeyRow>[0]) {
+  input(render(props)).props.onChange!({ target: { value: KEY } });
+  input(render(props)).props.onKeyDown!({ key: "Enter", preventDefault: () => {} });
+  await flush();
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fixture.values = [];
+  fixture.refs = [];
+  fixture.config = { anthropic: { configured: false }, opencodeGo: { configured: false } };
+  fixture.ask.mockResolvedValue(true);
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("document", { activeElement: null });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("a key saved in Settings → API keys", () => {
+  it("tests a key before saving it", async () => {
+    fixture.api.mockResolvedValueOnce({ ok: true, check: "models", result: "works" }).mockResolvedValueOnce({ ...fixture.config, anthropic: { configured: true, last4: KEY.slice(-4) } });
+    await enterKey({ id: "anthropic" });
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
+  });
+
+  it.each([
+    ["wrong key", { ok: false, reason: "rejected", result: "wrong_key" }],
+    ["no credit", { ok: false, reason: "credits", result: "no_credit" }],
+    ["not checked", { ok: false, reason: "unreachable", result: "unreachable" }],
+  ])("saves nothing on its own after a %s verdict", async (_name, verdict) => {
+    fixture.api.mockResolvedValueOnce(verdict);
+    await enterKey({ id: "anthropic" });
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
+  });
+
+  it("saves a provider key the server checks itself without testing it first", async () => {
+    fixture.api.mockResolvedValueOnce({ opencodeGo: { configured: true } });
+    await enterKey({ id: "opencodeGo" });
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/config"]);
+  });
+
+  it("removes a key once, after a failed try", async () => {
+    fixture.config = { anthropic: { configured: true, last4: "6789" } };
+    fixture.api.mockRejectedValueOnce(new ApiError("busy", 409, { error: "busy" })).mockResolvedValueOnce({ anthropic: { configured: false } });
+    const remove = () => render({ id: "anthropic" }).find((node) => node.type === "button" && node.props["data-key-remove"])!;
+    remove().props.onClick!();
+    await flush();
+    remove().props.onClick!();
+    remove().props.onClick!();
+    await flush();
+    expect(fixture.api).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks before removing a saved key, and keeps it when the person says no", async () => {
+    fixture.config = { anthropic: { configured: true, last4: "6789" } };
+    fixture.ask.mockResolvedValue(false);
+    render({ id: "anthropic" }).find((node) => node.type === "button" && node.props["data-key-remove"])!.props.onClick!();
+    await flush();
+    expect(fixture.ask).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining("stops working until you paste it again") }));
+    expect(fixture.api).not.toHaveBeenCalled();
+  });
+});

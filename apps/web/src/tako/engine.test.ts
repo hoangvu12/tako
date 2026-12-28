@@ -2,8 +2,8 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import type { MarkState } from "../components/mascot-engine";
-import { TakoMark } from "../components/mascot-view";
+import type { MarkState } from "../components/atoms/tako/mascot-engine";
+import { TakoMark } from "../components/atoms/tako/mascot-view";
 import { createAnimator } from "./animator";
 import { createDirector } from "./director";
 import { takoMarkup } from "./draw";

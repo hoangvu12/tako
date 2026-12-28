@@ -49,6 +49,7 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
       [`${LOCALES}/en.json`]: '{"server.hi":"Hello","menu.old":"Hello"}',
       [`${LOCALES}/de.json`]: '{"server.hi":"Hallo"}',
       [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"menu.old":"${HASH_OF_HELLO}"}}}`,
+      "a.tsx": "export const a = 1;\n",
       "scripts/server-data/not-moved.json": '{"reads":["a.tsx","b.tsx"]}',
       "scripts/server-data/rule.ts": 'export const REVIEWED = { "a stream": ["stream.ts"] };',
     });
@@ -78,6 +79,15 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
 
   it("may take a page off the list, and put one on it that was exempt until now", () => {
     const pushed = push({ "scripts/server-data/not-moved.json": '{"reads":["b.tsx","stream.ts"]}' });
+    expect(pushed.status, pushed.stderr).toBe(0);
+  });
+
+  it("may put a page that is on the list in another folder", () => {
+    git("checkout", "-q", "--detach", "server/main");
+    mkdirSync(join(repo, "pages"));
+    git("mv", "a.tsx", "pages/a.tsx");
+    commit({ "scripts/server-data/not-moved.json": '{"reads":["pages/a.tsx","b.tsx"]}' });
+    const pushed = pushHead();
     expect(pushed.status, pushed.stderr).toBe(0);
   });
 

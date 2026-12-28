@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Sidebar } from "../../apps/web/src/components/Sidebar";
+import { Sidebar } from "../../apps/web/src/components/organisms/sidebar/Sidebar";
 import { StoreProvider } from "../../apps/web/src/state/store";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import "../../apps/web/src/styles.css";

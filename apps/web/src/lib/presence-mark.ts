@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { MarkState } from "@/components/mascot-engine";
+import type { MarkState } from "@/components/atoms/tako/mascot-engine";
 import type { LiveStatus } from "@/state/turn-status";
 
 export type PresenceKind = "typing" | "working" | "waiting";

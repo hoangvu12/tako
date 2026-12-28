@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, RotateCw } from "../../icons";
-import { WorkingDots } from "@/components/WorkingIndicator";
+import { WorkingDots } from "@/components/atoms/tako/WorkingIndicator";
 import { t } from "@/lib/i18n";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import { HEADLINE, LINE, PRIMARY, QUIET, Screen, TONAL } from "../onboarding/parts";
-import { TakoPicture } from "@/components/ui/TakoPicture";
+import { TakoPicture } from "@/components/molecules/TakoPicture";
 import { LoadingMascot } from "../Illustration";
 import { usePlatform } from "../platform";
 

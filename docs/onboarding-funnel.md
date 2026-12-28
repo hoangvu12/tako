@@ -1,7 +1,7 @@
 # The desktop first run as a funnel
 
 What a brand-new person meets in the desktop app, where they hesitate, and how the run was reshaped (November 2026). The
-code lives in `apps/web/src/components/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
+code lives in `apps/web/src/components/organisms/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
 check is `scripts/smoke/flows/onboarding.mjs`.
 
 ## The job
@@ -81,14 +81,14 @@ A first run saved on a screen that is gone (place, bring, phone, permissions) re
 **This Mac:** welcome → account (Skip for now) → where bots live → this Mac's sheet → connect an AI →
 bring what you already use → the chat, where Tako greets you and the first reply comes. The chat opens with its message
 box focused, and once Tako has an AI to think with its follow-up ends with two first jobs to tap ("Keep an eye on my
-day", "Set up a bot for my inbox", `INTRO_ASKS` in `apps/web/src/components/HelperSetup.tsx`), each sent as the person's first
+day", "Set up a bot for my inbox", `INTRO_ASKS` in `apps/web/src/components/organisms/onboarding/HelperSetup.tsx`), each sent as the person's first
 message, before the setup chips.
 
 **Tako cloud:** where bots live → **Continue in your browser** (account, plan and checkout happen there) → making your
 cloud → the cloud's own first run: connect your AI there (skipped when one came along already), then this computer's bots
 when it has some to move (the existing bring step), then the cloud's chat. This computer's AI grid never shows on this
 path. An account counts as having Tako cloud once it has a purchase, a cloud being made or ready, an active paid plan of
-its own (not a team's) or a trial in progress (`cloudOwned` in `apps/web/src/components/onboarding/funnel.ts`); the run switches
+its own (not a team's) or a trial in progress (`cloudOwned` in `apps/web/src/components/organisms/onboarding/funnel.ts`); the run switches
 to it from any step as soon as the account says so, and back to this computer's run if the plan goes before the cloud is
 there.
 

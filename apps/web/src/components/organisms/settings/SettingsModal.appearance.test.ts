@@ -1,0 +1,165 @@
+import { createElement, type ComponentProps } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { setLocale } from "@/lib/i18n";
+import type { SendKey } from "@/lib/send-key";
+import { locales } from "@/locales";
+import type { AppSettingsSection } from "@/state/store";
+import type { Switch } from "@/components/molecules/SettingsPrimitives";
+import { SettingsModal } from "./SettingsModal";
+import { themeOptions } from "./ThemeRow";
+
+const fixture = vi.hoisted(() => ({
+  section: "appearance" as AppSettingsSection,
+  sendKey: "enter" as SendKey,
+  setSendKey: vi.fn(),
+  colorUserBubbles: false,
+  setColorUserBubbles: vi.fn(),
+  api: vi.fn(),
+  dispatch: vi.fn(),
+  switches: [] as ComponentProps<typeof Switch>[],
+}));
+vi.mock("@/components/organisms/app-frame/DesktopCapabilities", async (original) => ({ ...await original<typeof import("@/components/organisms/app-frame/DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }) }));
+
+vi.mock("@/state/store", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/state/store")>(),
+  api: fixture.api,
+  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [] }, dispatch: fixture.dispatch }),
+}));
+vi.mock("@/lib/send-key", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/send-key")>(),
+  useSendKey: () => fixture.sendKey,
+  setSendKey: fixture.setSendKey,
+}));
+vi.mock("@/lib/user-bubble-preference", () => ({
+  useColorUserBubbles: () => fixture.colorUserBubbles,
+  setColorUserBubbles: fixture.setColorUserBubbles,
+}));
+vi.mock("@/components/molecules/SettingsPrimitives", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/components/molecules/SettingsPrimitives")>();
+  return {
+    ...original,
+    Switch: (props: ComponentProps<typeof Switch>) => {
+      fixture.switches.push(props);
+      return createElement(original.Switch, props);
+    },
+  };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fixture.section = "appearance";
+  fixture.sendKey = "enter";
+  fixture.colorUserBubbles = false;
+  fixture.switches = [];
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("document", { documentElement: { dataset: {} } });
+  setLocale("en");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setLocale("en");
+});
+
+const render = () => renderToStaticMarkup(createElement(SettingsModal));
+
+const trigger = (html: string, label: string) => html.match(new RegExp(`role="combobox" aria-label="${label}"[^>]*>(?:<[^>]+>)*([^<]+)<`))?.[1]
+  ?? html.match(new RegExp(`role="radiogroup" aria-label="${label}".*?role="radio" aria-checked="true"[^>]*>([^<]+)<`))?.[1];
+
+describe("Settings → General → Appearance", () => {
+  it("draws Grok's Appearance card: Theme, Accent and Language", () => {
+    fixture.section = "general";
+    const html = render();
+    expect(trigger(html, "Theme")).toBeTruthy();
+    expect(trigger(html, "Your message color")).toBe("Neutral");
+    expect(trigger(html, "Language")).toBeTruthy();
+  });
+
+  it("shows the bot's colour as the Accent once chosen", () => {
+    fixture.section = "general";
+    fixture.colorUserBubbles = true;
+    expect(trigger(render(), "Your message color")).toBe("Bot color");
+  });
+
+  it("folds the old Looks page into Appearance: the skins sit in the Theme select, with nothing about pins, fonts, widths or tool calls", () => {
+    expect(themeOptions().map((option) => option.label)).toEqual(expect.arrayContaining(["Follow system", "Light", "Dark", "Midnight", "Halloween"]));
+    expect(themeOptions().map((option) => option.label)).not.toContain("grok dark");
+    for (const section of ["general", "looks"] as const) {
+      fixture.section = section;
+      const html = render();
+      expect(trigger(html, "Theme")).toBeTruthy();
+      for (const gone of ['aria-label="Skin"', "Pinned bots as circles", "Universal pins", "Show tool calls in chat", "Chat width", 'aria-label="Font"', "Show threads", "Show the run card"]) {
+        expect(html, gone).not.toContain(gone);
+      }
+    }
+  });
+
+  it("names every switch by the words its row shows, so voice control can say them", () => {
+    fixture.section = "general";
+    const html = render();
+    const names = fixture.switches.map((props) => props["aria-label"]!);
+    expect(names).toContain("Quick updates while working");
+    expect(names.filter((name) => !html.includes(`>${name}<`))).toEqual([]);
+  });
+
+  it.each([
+    ["enter", "Enter"],
+    ["shift-enter", "Shift+Enter"],
+    ["mod-enter", "Ctrl+Enter"],
+  ] as const)("shows the saved send key (%s) in System, on this device only", (sendKey, label) => {
+    fixture.section = "general";
+    fixture.sendKey = sendKey;
+    const html = render();
+    expect(html).toContain("Send messages with");
+    expect(trigger(html, "Send messages with")).toBe(label);
+    expect(fixture.setSendKey).not.toHaveBeenCalled();
+    expect(fixture.api).not.toHaveBeenCalled();
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("asks Japanese speakers in Japanese", () => {
+    setLocale("ja");
+    fixture.section = "general";
+    fixture.sendKey = "shift-enter";
+    const html = render();
+    expect(html).toContain("メッセージの送信キー");
+    expect(html).toContain(">Shift+Enter<");
+  });
+
+  it("lands the old experiments link on apps and tools, with skill learning there", () => {
+    fixture.section = "builder";
+    const html = render();
+    expect(html).toContain("Apps and tools");
+    expect(html).toContain("What bots learn");
+  });
+
+  it("offers full backups in Privacy and Data", () => {
+    fixture.section = "backups";
+    const html = render();
+    expect(html).toContain("Export full backup");
+    expect(html).toContain('type="file" accept=".takobackup"');
+  });
+
+  it("uses English fallback for new keys in an incomplete language pack", () => {
+    locales.zz = {};
+    try {
+      setLocale("zz");
+      fixture.section = "looks";
+      const html = render();
+      expect(html).toContain("How it looks");
+      expect(html).toContain('aria-label="Theme"');
+      expect(html).not.toContain("settings.theme");
+      expect(html).not.toContain("settings.section");
+    } finally {
+      delete locales.zz;
+      setLocale("en");
+    }
+  });
+
+  it("offers desktop connections on Computer, open", () => {
+    fixture.section = "desktopWorkspaces";
+    vi.stubGlobal("window", { takoDesktop: { environments: {} } });
+    expect(render()).toContain('data-settings-block="remote"');
+  });
+});

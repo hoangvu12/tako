@@ -207,7 +207,7 @@ screenshot; it is not one of the required checks.
 
 ```sh
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/mobile-code-blocks-ui.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/chat/ChatMarkdown.test.ts apps/web/src/lib/copy-text.test.ts
 ```
 
 The browser recipe sends a synthetic reply through a disposable fake-engine
@@ -307,9 +307,9 @@ working line and the Now card.
 The checks are `apps/server/step-summary.test.ts` (the words and their redaction),
 `apps/server/harness/live-steps.test.ts` and `apps/server/harness/bus.test.ts` (one path
 for every engine, the sign of life, the output's last lines),
-`apps/web/src/components/TurnPresence.test.ts`,
-`apps/web/src/components/ChatView.live-status.test.ts` (the line and the card) and
-`apps/web/src/components/Sidebar.simple-mode.test.ts` (the sidebar row).
+`apps/web/src/components/organisms/chat/TurnPresence.test.ts`,
+`apps/web/src/components/organisms/chat/ChatView.live-status.test.ts` (the line and the card) and
+`apps/web/src/components/organisms/sidebar/Sidebar.simple-mode.test.ts` (the sidebar row).
 
 ## Small lines and the conversation of two bots
 
@@ -340,7 +340,7 @@ the lines around it must not move. `bot-lists.html` beside it shows the
 Conversations list and the strip above the message box.
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/event-of.test.ts apps/web/src/lib/dm-rows.test.ts apps/web/src/components/BotDm.dom.test.ts
+pnpm exec vp test run apps/web/src/lib/event-of.test.ts apps/web/src/lib/dm-rows.test.ts apps/web/src/components/organisms/chat/BotDm.dom.test.ts
 ```
 
 ## Bot setup and MCP access recipe

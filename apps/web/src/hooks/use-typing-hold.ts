@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { isBotTextRow } from "@/components/chat-bubble";
+import { isBotTextRow } from "@/components/organisms/chat/chat-bubble";
 import type { Message } from "@/state/store";
 
 /** Grok Bot shows "Typing…" at least this long before each bot bubble lands (ms). */

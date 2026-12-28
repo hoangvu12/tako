@@ -111,7 +111,7 @@ describe("default skin", () => {
   it("shows System as the theme in Appearance on a fresh install", async () => {
     os.dark = true;
     await boot();
-    const { ThemeRow } = await import("@/components/ThemeRow");
+    const { ThemeRow } = await import("@/components/organisms/settings/ThemeRow");
     const theme = renderToStaticMarkup(createElement(ThemeRow));
     expect(theme.match(/role="combobox" aria-label="Theme"[^>]*>(?:<[^>]+>)*([^<]+)</)?.[1]).toBe("Follow system");
   });

@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy, Download, Search } from "../../icons";
 import { cn } from "@/lib/cn";
-import type { TableCell, TableColumn } from "@/components/RichTable";
+import type { TableCell, TableColumn } from "@/components/molecules/RichTable";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { downloadTableCsv, numericColumns, SEARCHABLE_TABLE_ROWS, tableCsv, tableRowOrder, type TableSort } from "@/lib/table-data";
 import { CELL_PADDING_PX, columnMinimums, fitsColumns } from "@/lib/table-fit";

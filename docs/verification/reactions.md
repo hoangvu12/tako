@@ -110,7 +110,7 @@ entries.
 The components themselves:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/Reactions.test.ts apps/web/src/lib/activity-runs.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/chat/Reactions.test.ts apps/web/src/lib/activity-runs.test.ts
 ```
 
 These mount the real components: the **Add reaction** button opens a toolbar

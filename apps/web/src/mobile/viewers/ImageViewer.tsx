@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ViewerStrip } from "@/components/ViewerStrip";
+import { ViewerStrip } from "@/components/organisms/picture-viewer/ViewerStrip";
 import { placeInMessage } from "@/lib/place-in-message";
 import { animate, motion, useMotionValue, useTransform, type AnimationPlaybackControls, type MotionValue } from "motion/react";
 import { ImageOff, LoaderCircle, RotateCcw, Share, X } from "../../icons";

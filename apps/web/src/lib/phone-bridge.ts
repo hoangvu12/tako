@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TableCell, TableColumn } from "@/components/RichTable";
+import type { TableCell, TableColumn } from "@/components/molecules/RichTable";
 
 export type PhoneHaptic = "light" | "soft" | "medium" | "selection" | "error" | "success";
 

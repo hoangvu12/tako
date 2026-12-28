@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { UsageSection } from "../../apps/web/src/components/UsageSection";
+import { UsageSection } from "../../apps/web/src/components/organisms/usage/UsageSection";
 import { applySkin, readSkin } from "../../apps/web/src/lib/skins";
 import { StoreProvider } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";

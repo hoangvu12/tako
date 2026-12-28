@@ -22,9 +22,9 @@ const RAW: RegExp[] = [
 // where the raw words are fine, and why
 const ALLOWED: Array<{ file: string; line: RegExp; why: string }> = [
   { file: join("components", "connect-apps", "use-connectors.ts"), line: /plainConnectError\(|const message = cause instanceof Error/, why: "raw words only tell failures apart; plainConnectError gives the line a person reads" },
-  { file: join("components", "PageBoundary.tsx"), line: /new Error\(String\(error\)\)/, why: "wraps a thrown non-Error; the page shows plain words, never its message" },
-  { file: join("components", "bot-panel", "TabBoundary.tsx"), line: /new Error\(String\(error\)\)/, why: "wraps a thrown non-Error; the tab shows plain words, never its message" },
-  { file: join("components", "ComputerPanel.tsx"), line: /setError\(cause instanceof Error \? cause : String\(cause\)\)/, why: "keeps the failure itself; panelErrorText (apps/web/src/lib/computer-messages.ts) words it through friendlyError" },
+  { file: join("components", "organisms", "app-frame", "PageBoundary.tsx"), line: /new Error\(String\(error\)\)/, why: "wraps a thrown non-Error; the page shows plain words, never its message" },
+  { file: join("components", "molecules", "TabBoundary.tsx"), line: /new Error\(String\(error\)\)/, why: "wraps a thrown non-Error; the tab shows plain words, never its message" },
+  { file: join("components", "organisms", "computers", "ComputerPanel.tsx"), line: /setError\(cause instanceof Error \? cause : String\(cause\)\)/, why: "keeps the failure itself; panelErrorText (apps/web/src/lib/computer-messages.ts) words it through friendlyError" },
   { file: join("mobile", "transport") + sep, line: /./, why: "connection logs, never shown" },
 ];
 
@@ -44,7 +44,7 @@ describe("caught errors on screen", () => {
 
   it("scans the screens it means to", () => {
     expect(files.length).toBeGreaterThan(200);
-    expect(files).toContain(join("components", "ChatErrorBanner.tsx"));
+    expect(files).toContain(join("components", "organisms", "chat", "ChatErrorBanner.tsx"));
   });
 
   it("would catch a raw render", () => {

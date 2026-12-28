@@ -76,7 +76,7 @@ persistently invalid account or provider configuration.
 ## Regression checks
 
 ```sh
-pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/ChatView.controls.test.ts
+pnpm exec vp test run apps/server/drivers/acp/acp.test.ts apps/server/drivers/claude.test.ts apps/server/drivers/claude-auth.test.ts apps/server/drivers/codex.test.ts apps/server/drivers/retry.test.ts apps/server/store.test.ts apps/web/src/components/organisms/chat/ChatView.controls.test.ts
 pnpm typecheck
 pnpm lint
 ```

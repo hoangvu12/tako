@@ -25,7 +25,7 @@ const source = (file: string) => readFileSync(new URL(`../components/${file}`, i
 
 describe("every pairing code waits for the presence check", () => {
   it("gates every way into the desktop phone setup flow, and forgets the pass when the flow ends", () => {
-    const flow = source("PhoneSetupFlow.tsx");
+    const flow = source("organisms/phone-setup/PhoneSetupFlow.tsx");
     for (const [entry, route] of [["useLocal", "local"], ["useTailscale", "tailscale"]]) {
       expect(flow).toContain(`const ${entry} = useCallback(() => afterPresence(() => latestPairNow.current("${route}")), [afterPresence]);`);
     }
@@ -42,11 +42,11 @@ describe("every pairing code waits for the presence check", () => {
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes("<PairingQr "))
       .map((file) => file.replace(/^components[\\/]/, "").split("\\").join("/"))
       .sort();
-    expect(drawing).toEqual(["MobilePairingCard.tsx", "PhoneSetupFlow.tsx"]);
+    expect(drawing).toEqual(["organisms/phone-setup/MobilePairingCard.tsx", "organisms/phone-setup/PhoneSetupFlow.tsx"]);
     const library = (readdirSync(root, { recursive: true }) as string[])
       .filter((file) => file.endsWith(".tsx") && !file.startsWith("mobile"))
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes('"qrcode.react"'));
-    expect(library.map((file) => file.split("\\").join("/"))).toEqual(["components/PairingQr.tsx"]);
+    expect(library.map((file) => file.split("\\").join("/"))).toEqual(["components/organisms/phone-setup/PairingQr.tsx"]);
     for (const file of drawing) expect(source(file)).toContain("requireUserPresence");
   });
 });

@@ -15,7 +15,7 @@ should we start with?" card with three first jobs and Something else, and
 chips for what is still missing (Connect an AI, Connect email & calendar,
 Connect your phone, Try cloud), all gone once the person writes. Tako becomes
 Chief only when there is no existing Chief. Which steps, in which order, are
-in `apps/web/src/components/onboarding/funnel.ts`. The packaged app's account gate
+in `apps/web/src/components/organisms/onboarding/funnel.ts`. The packaged app's account gate
 (`apps/web/src/components/account-gate`) still comes before the app itself.
 
 On a Mac the desktop app asks for no system permission during the first run:
@@ -30,7 +30,7 @@ desktop bridge and staged AI list.
 The current offline checks are:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/onboarding/WelcomeFlow.test.ts apps/web/src/components/onboarding/WelcomeGate.test.ts apps/web/src/components/onboarding/ConnectAi.test.ts apps/web/src/components/onboarding/funnel.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/CardHint.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts apps/web/src/components/organisms/onboarding/ConnectAi.test.ts apps/web/src/components/organisms/onboarding/funnel.test.ts apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/lib/default-bot.test.ts apps/server/routes/helper-followup.test.ts apps/desktop/system-name.test.mjs apps/web/src/components/organisms/message-cards/CardHint.test.ts
 ```
 
 They cover navigation, AI readiness and sign-in errors, talking-style saves,
@@ -87,9 +87,9 @@ What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
-| Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/onboarding/WelcomeFlow.test.ts` |
-| A server opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/onboarding/WelcomeGate.test.ts` |
-| Browser, a device paired for chat only | Nothing: the flow does not open itself (it could not be saved) | `apps/web/src/components/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
+| Desktop app, own server (full bridge, `app.ownPage` true) | The current first run, decided without a new request | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts`, `apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts` |
+| A server opened inside the desktop app (reduced bridge, `app.ownPage` false) | Treated like a browser: the server is asked | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts` |
+| Browser, a device paired for chat only | Nothing: the flow does not open itself (it could not be saved) | `apps/web/src/components/organisms/onboarding/WelcomeGate.test.ts`, `apps/web/src/lib/onboarding.test.ts` |
 
 On a fresh `ui launch` fixture, the recipe above still passed end to end
 through the new session check. In the same fixture browser, a client-scope
@@ -109,7 +109,7 @@ import: a bot uses them where they are ([skills](../skills.md)). Its MCP servers
 bringing them in ([MCP servers](../custom-mcp-servers.md#the-mcp-servers-of-your-own-ai-apps)).
 
 ```sh
-pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/own-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
+pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/own-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/organisms/onboarding/ImportSettings.test.ts apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -123,14 +123,14 @@ planted home, as the desktop app runs it (`TAKO_TEST_DESKTOP_OWNER_TOKEN`), chec
 that a headless server (`tako serve`) refuses the step, and that an MCP server it
 finds is in every bot's list. The rows, working, failed
 and with their result, are covered in Settings by
-`apps/web/src/components/ImportSettings.test.ts`; the chip by
-`apps/web/src/components/HelperIntro.test.ts`. Not covered here: the packaged Electron
+`apps/web/src/components/organisms/onboarding/ImportSettings.test.ts`; the chip by
+`apps/web/src/components/organisms/onboarding/HelperIntro.test.ts`. Not covered here: the packaged Electron
 window itself.
 
 ## First-run state checks
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/onboarding apps/web/src/components/HelperIntro.test.ts apps/web/src/components/AppNotices.test.ts
+pnpm exec vp test run apps/web/src/lib/onboarding.test.ts apps/web/src/lib/welcome-draft.test.ts apps/web/src/lib/default-bot.test.ts apps/web/src/components/organisms/onboarding apps/web/src/components/organisms/onboarding/HelperIntro.test.ts apps/web/src/components/organisms/app-frame/AppNotices.test.ts
 ```
 
 The current flow components cover first-run state and replay. The
@@ -148,7 +148,7 @@ notch and dock tour (`IslandIntro`) is in no step and no Settings row: dev build
 `{ island: false, dock: true }`, and leaving with neither puts the island back as it was.
 
 ```sh
-pnpm exec vp test run apps/web/src/components/onboarding/IslandIntro.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vp test run apps/web/src/components/organisms/onboarding/IslandIntro.test.ts apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts
 ```
 
 For a look without the app, `pnpm dev` and open `/src/windows/previews/island-intro-preview.html` (fake bridge; `?reduced=1`,
@@ -174,7 +174,7 @@ section named after it. Logins, keys, sessions, transcripts and chat history (`.
 nothing in the app's folder is written, and a file that can't be read is skipped and counted.
 
 ```sh
-pnpm exec vp test run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/onboarding/WelcomeFlow.test.ts
+pnpm exec vp test run apps/server/bot-move-local.test.ts apps/server/bot-move.test.ts apps/server/routes/setup-import.test.ts apps/web/src/lib/bot-move.test.ts apps/web/src/lib/grok-move.test.ts packages/shared/grok-import.test.ts apps/web/src/components/organisms/onboarding/WelcomeFlow.test.ts
 ```
 
 The fixtures (`apps/server/testing/agent-app-fixtures.ts`) lay out each app's folder as it does on disk, with a sentinel in

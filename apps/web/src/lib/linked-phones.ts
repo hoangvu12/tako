@@ -1,4 +1,4 @@
-import type { PhoneDevice } from "@/components/PhoneSetupFlow";
+import type { PhoneDevice } from "@/components/organisms/phone-setup/PhoneSetupFlow";
 import type { MobileDevice } from "../../../../packages/shared/mobile-link";
 
 export interface LinkedPhone {

@@ -8,8 +8,8 @@ vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
   return { ...actual, useStore: () => ({ state: actual.initialState, dispatch: vi.fn() }), api: vi.fn(() => new Promise(() => {})) };
 });
-const { TraceWaterfall } = await import("../components/usage/TraceWaterfall");
-const { GroupBars, usageGroupLabel } = await import("../components/UsageSection");
+const { TraceWaterfall } = await import("../components/organisms/usage/TraceWaterfall");
+const { GroupBars, usageGroupLabel } = await import("../components/organisms/usage/UsageSection");
 
 const T0 = Date.UTC(2026, 9, 22, 9, 0, 0);
 const turn = (id: string, botName: string, start: number, end: number | undefined, children: TraceTurn["children"], extra: Partial<TraceTurn> = {}): TraceTurn => ({

@@ -1,7 +1,7 @@
 import type { Message } from "@/state/store";
 import { isCancelledTranscriptRow } from "../../../../packages/shared/client-cancel";
 import { isPureLeakedBotText } from "../../../../packages/shared/system-message-guard";
-import { routineStartName } from "@/components/RoutineStartLine";
+import { routineStartName } from "@/components/organisms/routines/RoutineStartLine";
 
 export const saidOnACall = ({ via }: Pick<Message, "via">): boolean => via === "call";
 
