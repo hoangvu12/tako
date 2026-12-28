@@ -48,6 +48,7 @@ export class CallResults {
   }
 
   cutByPause(turns: readonly VoiceTurn[]): void {
+    this.pageIsStillToCome = true;
     for (const result of this.all) if (!result.heardWhole && turns.some(({ id }) => id === result.toldIn)) result.toldIn = null;
   }
 

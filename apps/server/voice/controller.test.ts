@@ -345,6 +345,27 @@ describe("a call's start and end", () => {
     expect(t.recordCall).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a held call when the service cannot be reached on the way back, and goes on with that same call on the next try", async () => {
+    let isDown = false;
+    const lines: ScriptedLine[] = [];
+    const t = await onCall({}, { open: async (given, tell) => {
+      if (isDown) throw new CallRefused("network", "no answer");
+      lines.push(new ScriptedLine(given, tell));
+      return lines.at(-1)!;
+    } });
+    const callId = t.controller.current()!.callId;
+    lines[0]!.tell({ type: "closed", why: "network" });
+    isDown = true;
+    await expect(t.start({ callId })).rejects.toMatchObject({ trouble: "network" });
+    expect(t.controller.current()).toMatchObject({ callId, status: "live", paused: true });
+    expect(t.recordCall).not.toHaveBeenCalled();
+    isDown = false;
+    expect(await t.start({ callId })).toMatchObject({ call: { callId, status: "live" } });
+    expect(t.join().joined).toBe(true);
+    t.controller.end(callId);
+    expect(t.recordCall).toHaveBeenCalledTimes(1);
+  });
+
   it("lets the page that names its call go on with it while its old connection still looks open, and nobody else", async () => {
     const t = await onCall();
     const callId = t.controller.current()!.callId;

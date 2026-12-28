@@ -73,7 +73,6 @@ export class CallController {
       if (!resumed.state.paused) throw new CallBusyError({ ...resumed.state });
       this.leavePause(resumed);
       this.takeSettings(resumed);
-      resumed.results.pageIsStillToCome = true;
     }
     const call = resumed ?? newCall({ ...input, presetName }, service, this.deps, this.now());
     this.call = call;
@@ -95,7 +94,8 @@ export class CallController {
       const failed = { ...because, ...(error instanceof ModelRefused ? { refusedModel: error.model } : {}) };
       if (!(error instanceof CallRefused)) this.recordError(call, "open");
       this.deps.log(`[call] could not start bot=${input.botId} service=${service.id} client=${input.client} why=${why}`);
-      this.finish(call, END_OF[why].reason, END_OF[why].trouble, failed);
+      if (why === "network" && call.pageCame) this.pause(call);
+      else this.finish(call, END_OF[why].reason, END_OF[why].trouble, failed);
       throw new CallTroubleError(END_OF[why].trouble ?? "service", service.id, { ...failed, ...(error instanceof LanguageRefused ? { language: error.language } : {}) });
     }
     if (this.call !== call || call.opening !== opening) {
