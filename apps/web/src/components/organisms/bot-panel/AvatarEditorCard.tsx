@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { use, useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { cn } from "@/lib/cn";
 import { clipboardImageFiles } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
@@ -13,6 +13,8 @@ import { DRAWER_STUCK_ACTIONS } from "@/components/molecules/drawer-look";
 import { PhotoStep } from "@/components/molecules/PhotoStep";
 import { NO_PICTURE_PATCH, type AvatarPatch } from "./avatar-editing";
 import { openProfilePhoto, storeProfilePhoto, UNTOUCHED_FRAMING, type ProfilePhoto } from "@/components/molecules/profile-photo";
+import { InDrawer } from "@/components/molecules/Window";
+import { BotAvatar } from "@/components/atoms/Avatar";
 import { Button } from "@/components/atoms/Button";
 import { Pressable } from "@/components/atoms/Pressable";
 import { TabList, TabPanel, Tabs } from "@/components/atoms/Tabs";
@@ -28,6 +30,7 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
   onClose: () => void;
 }) {
   const ownPicture = showsOwnPicture(bot);
+  const coversTheBot = use(InDrawer);
   const [tab, setTab] = useState<AvatarTab>("bot");
   const [picked, setPicked] = useState<TakoPick>({});
   const [photo, setPhoto] = useState<ProfilePhoto | null>(null);
@@ -37,6 +40,8 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
   const opened = photo?.picture.src;
   useEffect(() => (opened ? () => URL.revokeObjectURL(opened) : undefined), [opened]);
 
+  const isPicked = Boolean(picked.takoBody || picked.look);
+  const asItWillLook = isPicked ? { ...bot, ...picked, ...NO_PICTURE_PATCH } : bot;
   const pick = (choice: TakoPick) => (ownPicture ? setPicked((current) => ({ ...current, ...choice })) : onPatch(choice));
   const openTab = (next: AvatarTab) => {
     setTab(next);
@@ -68,11 +73,13 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
       tabIndex={-1}
       data-takes-drops
       onPaste={onPaste}
-      className="min-h-0 overflow-y-auto overscroll-contain text-start outline-none drawer:overflow-visible"
+      className="min-h-0 overflow-y-auto overscroll-contain rounded-[inherit] border border-edge text-start outline-none drawer:overflow-visible drawer:rounded-none drawer:border-0"
     >
       <Tabs value={tab} onValueChange={openTab}>
         <div className="sticky top-0 z-1 flex items-center justify-between gap-2 border-b-[0.5px] border-ink/10 bg-(--popup-surface) p-2 drawer:-mx-4 drawer:border-0 drawer:bg-(--window-page) drawer:px-4 drawer:pb-3 drawer:pt-0">
+          {coversTheBot && <BotAvatar bot={asItWillLook} size={56} animated={false} />}
           <TabList
+            className="drawer:me-auto"
             label={t("botPanel.avatar.edit")}
             tabs={[{ value: "bot", label: t("botPanel.avatar.tabBot") }, { value: "upload", label: t("botPanel.avatar.tabUpload") }]}
           />
@@ -105,9 +112,9 @@ export function AvatarEditorCard({ bot, onPatch, onClose }: {
               <div className={PART_NAME}>{t("botPanel.avatar.item")}</div>
               <LookGrid color={bot.color} faceColor={bot.mascotFaceColor} selected={ownPicture ? picked.look ? takoLookId(picked.look) : null : takoLookId(bot.look)} onPick={(look) => pick({ look })} />
               {ownPicture && (
-                <div className={cn("grid grid-cols-2 gap-2", DRAWER_STUCK_ACTIONS)}>
+                <div className={cn("sticky bottom-0 z-1 -mx-3 -mb-3 grid grid-cols-2 gap-2 border-t-[0.5px] border-ink/10 bg-(--popup-surface) p-3 drawer:border-0", DRAWER_STUCK_ACTIONS)}>
                   <Button className="drawer:hidden" onClick={onClose}>{t("common.cancel")}</Button>
-                  <Button look="primary" data-avatar-set disabled={!picked.takoBody && !picked.look} onClick={() => { onPatch({ ...picked, ...NO_PICTURE_PATCH }); onClose(); }}>{t("botPanel.avatar.set")}</Button>
+                  <Button look="primary" data-avatar-set disabled={!isPicked} onClick={() => { onPatch({ ...picked, ...NO_PICTURE_PATCH }); onClose(); }}>{t("botPanel.avatar.set")}</Button>
                 </div>
               )}
           </TabPanel>

@@ -27,6 +27,7 @@
 @custom-variant section-focus-seen (:where(.group\/section):has(:focus-visible) &);
 @custom-variant job-focus-seen (:where(.group\/job):has(:focus-visible) &);
 @custom-variant icon-tab (:where([data-tabs-named="none"], [data-tabs-named="front"] [data-side-tab]:not([data-front])) &);
+@custom-variant crowded-tabs (:where([data-tabs-named="none"], [data-tabs-named="front"]) &);
 @custom-variant dock-pill-active (:where(.group\/dock):has(.composer-pill:is(:hover, :focus-within)) &);
 /* WCAG 2.5.5: 44px under a finger. */
 @layer base {

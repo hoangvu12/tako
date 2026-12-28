@@ -4,13 +4,10 @@ import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 import { Pressable } from "@/components/atoms/Pressable";
 import { OnBotDevice } from "@/components/organisms/app-frame/OnBotDevice";
-import type { InlineReport } from "./ComputerProblemLine";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./ComputerScreenMascot";
 import { queueComputerWake } from "./computer-wake-queue";
 import { computerLingering, LingeringScreen } from "./computer-linger";
 import { NoComputerHere } from "./NoComputerHere";
-import { Card } from "@/components/molecules/RowGroup";
-import { NoteRow } from "@/components/molecules/Row";
 import { TabBoundary } from "@/components/molecules/TabBoundary";
 import "./computer-tab.css";
 
@@ -55,8 +52,7 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
   const { state } = useStore();
   const [screenBox, setScreenBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(screenBox, phoneApp() ? PHONE_LEAVE_MS : 0);
-  const [report, setReport] = useState<InlineReport | null>(null);
-  const noComputer = report?.noComputer === true;
+  const [noComputer, setNoComputer] = useState(false);
   useEffect(() => { onHasComputer?.(!noComputer); }, [noComputer, onHasComputer]);
   const wakeAsked = useRef(false);
   if (wakeOnOpen && !wakeAsked.current) {
@@ -69,17 +65,16 @@ export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: {
         <LingeringScreen botId={bot.id} releaseNow={state.computerControl[bot.id]?.held === true}>
           <TabBoundary name={bot.name}>
             <Suspense fallback={<ComputerPanelLoading bot={bot} waking={wakeOnOpen} />}>
-              <OnBotDevice of={bot}><ComputerPanel bot={bot} visible={onScreen} onReport={setReport} /></OnBotDevice>
+              <OnBotDevice of={bot}><ComputerPanel bot={bot} visible={onScreen} onNoComputer={setNoComputer} /></OnBotDevice>
             </Suspense>
           </TabBoundary>
         </LingeringScreen>
       </div>
-      {!(quiet && noComputer) && <>
-        {noComputer ? <NoComputerHere bot={bot} /> : <div className="mt-[5px] flex min-h-6 items-center justify-center">
+      {!(quiet && noComputer) && (
+        noComputer ? <NoComputerHere bot={bot} /> : <div className="mt-[5px] flex min-h-6 items-center justify-center">
           <span data-panel-screen-of="" className="min-w-0 truncate text-small tracking-normal text-ink/[0.56]">{t("computer.screenOf", { name: bot.name })}</span>
-        </div>}
-        {report?.detail && <Card><NoteRow data-selectable="" data-sheet-row="problem-detail">{report.detail}</NoteRow></Card>}
-      </>}
+        </div>
+      )}
     </>
   );
 }

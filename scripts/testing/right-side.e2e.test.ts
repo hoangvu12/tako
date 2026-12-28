@@ -191,6 +191,11 @@ describe.skipIf(!enabled)("the right side", () => {
       const pill = await app.box(`[data-side-tab="${kind}"]`);
       const cut: string[] = await app.evaluate(`[...document.querySelectorAll("[data-side-tab]")].filter((one) => { const { left, right } = one.getBoundingClientRect(); return left < ${strip.x} || right > ${strip.x + strip.width}; }).map((one) => one.dataset.sideTab)`);
       expect(cut, `the ${kind} in front is whole`).not.toContain(kind);
+      const names: { shortened: string[]; roomBesideThePlus: number } = await app.evaluate(`({
+        shortened: [...document.querySelectorAll("[data-side-tab] [data-tip-clipped]")].filter((one) => getComputedStyle(one).opacity === "1" && one.scrollWidth > one.clientWidth).map((one) => one.textContent),
+        roomBesideThePlus: document.querySelector("[data-side-hide]").parentElement.getBoundingClientRect().left - document.querySelector("${PLUS}").getBoundingClientRect().right,
+      })`);
+      if (names.roomBesideThePlus > 8) expect(names.shortened, `names are whole while there is room, with the ${kind} in front`).toEqual([]);
       if (width === 1440) {
         expect(cut, `no tab is cut with the ${kind} in front`).toEqual([]);
         expect(await app.evaluate(`getComputedStyle(document.querySelector('${tab(kind)} span')).opacity`), `the ${kind} in front shows its name`).toBe("1");
@@ -343,11 +348,13 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("browser-line-1440-light");
     await press("[data-turn-opens]");
     expect(await tabs()).toEqual({ all: ["bot", "browser"], front: "browser" });
+    const plusBesideTheBrowser = await app.box(PLUS);
     await shot("wide-browser-1440-light");
     await finish();
     await press(tab("bot"));
     await using("mcp__browser__agent_browser_open", "look it up again");
     expect(await tabs()).toEqual({ all: ["bot", "browser"], front: "bot" });
+    expect(await app.box(PLUS), "the + stays when the bot comes to the front").toEqual(plusBesideTheBrowser);
     await finish();
     await send("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
     await send("PATCH", `/api/bots/${app.botId}/tasks/${app.threadId}`, { surface: "cloud" });

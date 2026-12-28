@@ -8,7 +8,7 @@ import { z } from "zod";
 import { currentTaskBot, useStore, type Bot } from "@/state/store";
 import { removeBotComputer, startsNow, useBotComputer, wakeBotComputer, type BotComputer } from "@/state/server-data/bot-computer";
 import { lookOf, type Look } from "./computer-look";
-import { ComputerProblemLine, InlineReporter, type InlineReport } from "./ComputerProblemLine";
+import { ComputerProblemLine } from "./ComputerProblemLine";
 import { usePolledPicture } from "./use-polled-picture";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./computer-wake-queue";
@@ -39,11 +39,11 @@ const computerControlSnapshotSchema = z.object({
 export function ComputerPanel({
   bot: profileBot,
   visible = true,
-  onReport,
+  onNoComputer,
 }: {
   bot: Bot;
   visible?: boolean;
-  onReport?: (report: InlineReport) => void;
+  onNoComputer?: (none: boolean) => void;
 }) {
   const { state, dispatch, flushBotPatches } = useStore();
   const liveTask = profileBot.tasks?.find((task) => task.threadId === profileBot.threadId);
@@ -310,9 +310,9 @@ export function ComputerPanel({
     else lookAgain();
   };
   const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || phase === "off";
-  if (noComputer && !remoteFrame) {
-    return onReport ? <InlineReporter stage="asleep" detail={null} noComputer onReport={onReport} /> : null;
-  }
+  const drawsNothing = noComputer && !remoteFrame;
+  useEffect(() => { onNoComputer?.(drawsNothing); }, [drawsNothing, onNoComputer]);
+  if (drawsNothing) return null;
   const needsAdmin = placeSeat.role !== "admin" && (phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "vps-incompatible");
   const wake = () => {
     if (checking) setQueuedWake(wakeKey);
@@ -324,6 +324,7 @@ export function ComputerPanel({
   const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud ? t("botPanel.screen.wake")
     : needsAdmin ? t("place.askAdmin")
     : phase === "vps-incompatible" && problem ? t(problem.line, { name: bot.name }) : screenLine;
+  const problemLine = problem && (problem.line === "computer.problem.failed" && errorText || t(problem.line, { name: bot.name }));
   const frame = remoteFrame ?? (!waking && picture ? phone
       ? <SteadyImage src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
       : <img src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" /> : null);
@@ -344,8 +345,7 @@ export function ComputerPanel({
         )}
         {wakingShown ? wakingView() : null}
       </div>
-      {problem && <ComputerProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix)} />}
-      {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
+      {problem && <ComputerProblemLine words={phase === "vps-incompatible" && !frame ? null : problemLine} fix={problem.fix} disabled={needsAdmin} onFix={() => fix(problem.fix)} />}
     </div>
   );
 }

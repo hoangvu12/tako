@@ -86,7 +86,7 @@ function WhatsNewSheet({ releases, version, updated, onClose }: { releases: read
       title={updated ? t("whatsNew.heading") : t("whatsNew.title")}
       onClose={onClose}
       alwaysOnFooter={<>
-        <Button onClick={() => void openExternalLink(RELEASES_URL)} className="me-auto">{t("whatsNew.allReleases")}</Button>
+        <Button onClick={() => void openExternalLink(RELEASES_URL)} className="me-auto ms-2.5">{t("whatsNew.allReleases")}</Button>
         <Button look="primary" data-autofocus="" data-whats-new-done="" onClick={onClose}>{t("whatsNew.gotIt")}</Button>
       </>}
     >

@@ -5,6 +5,7 @@
     background-color: var(--panel-phone-page);
   }
   .side-panel :is(.overflow-y-auto.bg-app, [data-panel-tabs]) { background-color: var(--panel-phone-page); }
+  .mobile-sheet .side-panel { background-color: transparent; }
   .side-panel [data-panel-tabs]::after { display: none; }
   .side-panel [data-rows] :is(.text-\[13px\], :where(.text-label:not([class*="touch:"]))) { font-size: 15px; line-height: 20px; }
 }

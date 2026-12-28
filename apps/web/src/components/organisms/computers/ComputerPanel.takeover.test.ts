@@ -15,7 +15,7 @@ const fixture = vi.hoisted(() => ({
   beacons: [] as Array<{ url: string; body: Record<string, unknown>; keepalive: boolean }>,
   ready: true,
   connections: 0,
-  onReport: undefined as undefined | ((report: unknown) => void),
+  onNoComputer: undefined as undefined | ((none: boolean) => void),
   cloudState: "running" as "running" | "stopped",
   statusReads: 0,
   statusGate: null as null | Promise<void>,
@@ -86,7 +86,7 @@ const draw = () => flushSync(() => root!.render(createElement(BotEditorStore, {
     refreshInstances: async () => {},
     refreshModels: async () => {},
   },
-  children: createElement(ComputerPanel, { bot: shown, onReport: fixture.onReport }),
+  children: createElement(ComputerPanel, { bot: shown, onNoComputer: fixture.onNoComputer }),
 })));
 const settle = async () => {
   for (let i = 0; i < 25; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -128,7 +128,7 @@ beforeEach(() => {
   fixture.live = null;
   fixture.ready = true;
   fixture.connections = 0;
-  fixture.onReport = undefined;
+  fixture.onNoComputer = undefined;
   fixture.cloudState = "running";
   fixture.statusReads = 0;
   fixture.statusGate = null;
@@ -334,12 +334,12 @@ describe("taking control of a bot's computer", () => {
   });
 
   it("with no computer here, it draws nothing and says so, for the tab to show the browser", async () => {
-    const reports: unknown[] = [];
+    const reports: boolean[] = [];
     fixture.surface = "browser";
-    fixture.onReport = (report) => reports.push(report);
+    fixture.onNoComputer = (none) => reports.push(none);
     await open(makeBot({ busy: false }));
     expect(document.querySelector("[data-inline-computer]")).toBeNull();
-    expect(reports.at(-1)).toEqual({ stage: "asleep", detail: null, noComputer: true });
+    expect(reports.at(-1)).toBe(true);
   });
 
   it("takes a wake clicked while the panel's code was still loading", async () => {

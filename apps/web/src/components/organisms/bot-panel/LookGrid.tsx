@@ -33,12 +33,12 @@ export function LookGrid({ color, faceColor, selected, onPick, onPointerEnter, o
       role="group"
       aria-label={t("botPanel.avatar.item")}
       data-look-grid=""
-      className="flex flex-col gap-1 self-stretch py-1.5"
+      className="flex flex-col gap-4 self-stretch py-1.5"
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
     >
       {TAKO_LOOK_GROUPS.map(({ kind, looks }) => (
-        <div key={kind} role="group" aria-labelledby={`${headingId}-${kind}`} data-look-group={kind}>
+        <div key={kind} role="group" className="flex flex-col gap-1" aria-labelledby={`${headingId}-${kind}`} data-look-group={kind}>
           <div id={`${headingId}-${kind}`} className="px-1 text-small text-ink-secondary drawer:px-[11px]">{t(`botPanel.avatar.lookGroup.${kind}`)}</div>
           <div className="grid grid-cols-7 justify-items-center gap-0.5">
             {looks.map((id) => (
@@ -67,7 +67,7 @@ export function BodyGrid({ color, faceColor, selected, onPick, onPointerEnter, o
       role="group"
       aria-label={t("botPanel.avatar.body")}
       data-body-grid=""
-      className="mx-auto grid w-full max-w-[322px] grid-cols-6 justify-items-center gap-0.5 py-1.5"
+      className="mx-auto grid w-full max-w-[322px] grid-cols-6 justify-items-center gap-0.5 py-1.5 drawer:max-w-none"
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
     >

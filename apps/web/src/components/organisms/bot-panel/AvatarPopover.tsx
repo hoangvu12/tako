@@ -23,7 +23,7 @@ function AvatarDrawer({ bot, open, onPatch, onClose }: AvatarPopoverProps) {
   return (
     <WindowPresence>
       {open && (
-        <Dialog key="avatar" title={t("botPanel.avatar.edit")} data-panel-avatar-editor="" onClose={() => onClose(true)}>
+        <Dialog key="avatar" size="page" title={t("botPanel.avatar.edit")} data-panel-avatar-editor="" onClose={() => onClose(true)}>
           <PanelAvatarEditor bot={bot} onPatch={onPatch} onClose={() => onClose(true)} />
         </Dialog>
       )}

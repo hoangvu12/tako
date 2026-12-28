@@ -42,7 +42,7 @@ export function SearchListRows({ label, lateRows, children }: { label: string; l
     list.current?.querySelector("[data-highlighted]")?.scrollIntoView({ block: "nearest" });
   }, [lateRows]);
   return (
-    <CommandList ref={list} aria-label={label} className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
+    <CommandList ref={list} aria-label={label} className="scroll-fade-list min-h-0 flex-1 scroll-py-2 overflow-y-auto">
       <div className="flex flex-col gap-0.5 p-2">{children}</div>
     </CommandList>
   );

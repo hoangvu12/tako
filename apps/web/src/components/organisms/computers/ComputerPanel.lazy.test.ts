@@ -77,13 +77,13 @@ const value = (): Parameters<typeof BotEditorStore>[0]["value"] => ({
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
-const open = async (bot: Bot, onReport?: (report: { detail: string | null }) => void) => {
+const open = async (bot: Bot, onNoComputer?: (none: boolean) => void) => {
   if (!root) {
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
   }
-  flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot, onReport }) })));
+  flushSync(() => root!.render(createElement(BotEditorStore, { value: value(), children: createElement(ComputerPanel, { bot, onNoComputer }) })));
   await settle();
 };
 const text = () => document.body.textContent ?? "";
@@ -127,11 +127,10 @@ describe("VPS computer preparation", () => {
 
   it("offers only Wake for a bot with no computer yet, and Wake creates it", async () => {
     fixture.daemonUp = true;
-    let report: { detail: string | null } | null = null;
-    await open(makeBot({ tasks: PINNED_TO_CLOUD }), (next) => { report = next; });
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
     expect(text()).not.toContain("Fixture desktop is not running");
     expect(text()).not.toMatch(/start VPS automatically/i);
-    expect(report!.detail).toBeNull();
+    expect(document.querySelector("[data-panel-problem]")).toBeNull();
     const wake = document.querySelector<HTMLButtonElement>("[data-panel-screen] button");
     expect(wake?.getAttribute("aria-label")).toBe("Wake computer");
     flushSync(() => wake!.click());
@@ -278,11 +277,9 @@ describe("VPS computer preparation", () => {
     fixture.outdated = true;
     let release!: () => void;
     fixture.provisionGate = new Promise<void>((resolve) => { release = resolve; });
-    const reports: Array<{ detail: string | null }> = [];
-    await open(makeBot({ tasks: PINNED_TO_CLOUD }), (report) => reports.push(report));
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
     expect(text()).not.toMatch(/Update ready|Fixture desktop|version|managed/);
     expect(document.querySelector("[data-panel-problem]")).toBeNull();
-    expect(reports.at(-1)?.detail ?? null).toBeNull();
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     await settle();
     expect(text()).not.toContain("Updating Scout's computer…");
@@ -305,10 +302,8 @@ describe("VPS computer preparation", () => {
   it("replaces an incompatible inline desktop on its home volume with one small update button, in plain words", async () => {
     fixture.container = "running";
     fixture.imageMatches = false;
-    const reports: Array<{ detail: string | null }> = [];
-    await open(makeBot({ tasks: PINNED_TO_CLOUD }), (report) => reports.push(report));
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
     expect(text()).not.toContain("Fixture desktop");
-    expect(reports.at(-1)?.detail ?? null).toBeNull();
     const frame = document.querySelector<HTMLButtonElement>("[data-panel-screen] button");
     expect(frame?.textContent).toContain("Update ready");
     expect(document.querySelector("[data-panel-problem]")?.textContent).toBe("Update");
@@ -422,15 +417,14 @@ describe("VPS computer preparation", () => {
     fixture.container = "stopped";
     let fail!: () => void;
     fixture.provisionGate = new Promise((_, reject) => { fail = () => reject(new Error("The computer did not start.")); });
-    let report: { detail: string | null } | null = null;
-    await open(makeBot({ tasks: PINNED_TO_CLOUD }), (next) => { report = next; });
+    await open(makeBot({ tasks: PINNED_TO_CLOUD }));
     flushSync(() => document.querySelector<HTMLButtonElement>("[data-panel-screen] button")!.click());
     fail();
     await settle();
-    expect(report!.detail).toBe("The computer did not start.");
+    expect(document.querySelector("[data-panel-problem]")?.textContent).toBe("The computer did not start.Try again");
     fixture.container = "running";
     publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "ready" });
-    await expect.poll(() => report!.detail).toBeNull();
+    await expect.poll(() => document.querySelector("[data-panel-problem]")).toBeNull();
   });
 
   it("asks again once an edit of the bot is saved, since the computer depends on it", async () => {

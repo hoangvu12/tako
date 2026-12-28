@@ -22,7 +22,7 @@ const LABEL_MAX = 60;
 const FACT_MAX_CHARS = 1_000;
 const WEEK_DAYS = 7;
 const textCls = "text-label tracking-[0.015em]";
-const rowEndCls = "flex h-9 w-14 shrink-0 items-center justify-end";
+const rowEndCls = "flex h-9 w-14 shrink-0 items-center justify-end touch:w-18 touch:gap-4";
 
 const clipped = (text: string) => text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1).trimEnd()}…` : text;
 
@@ -130,8 +130,8 @@ function MemoryRow({ fact, day, picked, busy, onPick, onChange, onForget }: {
       <div className={cn(rowEndCls, !picking && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100")}>
         {picking ? <Tick on={picked} label={clipped(fact.text)} onPick={onPick} /> : (
           <>
-            <IconButton square size="row" data-modal-action="change" label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onChange}><Icon name="pencil" size={14} /></IconButton>
-            <IconButton square size="row" data-modal-action="forget" label={t("botPanel.memories.forgetOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onForget}><Icon name="trash" size={14} /></IconButton>
+            <span className="flex"><IconButton square size="row" data-modal-action="change" label={t("botPanel.memories.changeOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onChange}><Icon name="pencil" size={14} /></IconButton></span>
+            <span className="flex"><IconButton square size="row" data-modal-action="forget" label={t("botPanel.memories.forgetOne", { memory: clipped(fact.text) })} disabled={busy} onClick={onForget}><Icon name="trash" size={14} /></IconButton></span>
           </>
         )}
       </div>

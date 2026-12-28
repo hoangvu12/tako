@@ -14,6 +14,7 @@
   opacity: 1;
   box-shadow: 0 0 0 3px var(--color-app);
 }
+.tako-mobile .mobile-panel-sheet [data-panel-avatar] > span[aria-hidden="true"]::before { content: ""; position: absolute; inset: -9px; pointer-events: auto; }
 .tako-mobile .mobile-panel-sheet [data-panel-avatar] > span:first-child { filter: none; }
 
 .tako-mobile .mobile-panel-sheet :is([data-panel-rename], [data-panel-rename-input]) { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
