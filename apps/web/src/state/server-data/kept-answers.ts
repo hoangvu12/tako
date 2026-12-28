@@ -75,6 +75,7 @@ function makeDue(answers: QueryClient, isChanged: (read: Read<unknown>) => boole
 }
 
 export const makeDueOn = (answers: QueryClient, change: string) => makeDue(answers, ({ due }) => due.on?.some((one) => one === change) === true, { letsSlowDevicesAnswer: true });
+export const makeOnlyDue = (answers: QueryClient, read: Pick<Read<never>, "path">) => makeDue(answers, (one) => one.path === read.path);
 const makeEverythingDue = () => makeDue(ofThisServer, () => true);
 
 listenLiveFrames({

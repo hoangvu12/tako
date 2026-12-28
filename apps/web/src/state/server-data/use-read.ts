@@ -76,7 +76,7 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
       if (!read.fromSeveralDevices) return ask(read.path);
       if (!isRefresh && read.fromSeveralDevices === "known first") {
         const known = await ask(readPath(read.path, "known"));
-        if (!isStillAsking(known.answer)) return known;
+        if (!isStillAsking(known.answer) && !read.whileRunning?.isRunning(known.answer)) return known;
         signal.throwIfAborted();
         answers.setQueryData(queryKey, known);
       }
@@ -102,7 +102,7 @@ export function useRead<Answer>(read: Read<Answer> | null): Shown<Answer> {
   const shownAtOnce = useSaves<Answer>(device, read ?? NOTHING_TO_READ).filter(({ status, change }) => status === "pending" && change.undoable);
   return {
     value: data ? shownAtOnce.reduce((answer, { change }) => change.applied?.(answer) ?? answer, data.answer) : null,
-    isNewest: data !== undefined && !isError && !isFetching && !isStale,
+    isNewest: data !== undefined && !isError && !isFetching && !(isStale && queryNow()?.state.isInvalidated),
     failed: isError,
     whyFailed: error,
     askAgain: async () => { await refetch({ cancelRefetch: false }); },

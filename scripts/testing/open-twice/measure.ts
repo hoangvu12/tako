@@ -13,6 +13,7 @@ export interface Route {
   leave: readonly Press[];
   area: string;
   alsoPushes?: string;
+  leaveOnceThereIs?: string;
 }
 
 export interface Asked { method: string; address: string }
@@ -144,6 +145,7 @@ export async function measureWith(tab: GalleryTab, { slowMs, shorten = (address)
       await delay(slowMs + 2 * QUIET_MS);
       const anyway = asked.map(({ method, address }) => ({ method, address }));
       const first = await openOnce(route, anyway, shots && `${shots}-first`);
+      if (route.leaveOnceThereIs) await until(`document.querySelector(${JSON.stringify(route.leaveOnceThereIs)}) !== null`, route.leaveOnceThereIs);
       for (const step of route.leave) { await press(step); await quiet(SETTLE_MS, SETTLE_MS); }
       await until(`!document.querySelector(${JSON.stringify(route.area)})`, `the end of ${route.area}`);
       await quiet(QUIET_MS);

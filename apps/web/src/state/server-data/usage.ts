@@ -1,4 +1,3 @@
-import { t } from "@/lib/i18n";
 import type { DeviceName, MissingDevices } from "../../../../../packages/shared/device-link";
 import type { BatteryReport, BatteryRow, DailyUsageReport, SpendCapInput } from "../../../../../packages/shared/spend";
 import type { TraceDetail, TraceList } from "../../../../../packages/shared/usage-trace";
@@ -68,7 +67,7 @@ export const useRun = (id: string, at?: number): Shown<TraceDetail> => useRead<T
 });
 
 export function useCap({ kind, id }: Pick<BatteryRow, "kind" | "id">): { busy: boolean; error: string | undefined; save(usd: number | null): Promise<boolean> } {
-  const { busy, failed, save } = useChanges(BATTERY, "usage", t("error.plain.generic"));
+  const { busy, failed, save } = useChanges(BATTERY, "usage");
   const of = `${kind}:${id}`;
   const cap = (usd: number | null): SpendCapInput => ({ kind, id, usd });
   return {

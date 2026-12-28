@@ -109,6 +109,7 @@ it("shows as many bots while it measures as the storage list had last time", asy
   answers["/api/storage/bot-files"] = { folder: "/here", measuring: false, bots: [files("a"), files("b"), files("c")] };
   await show(createElement(StoragePane));
   act(() => root.unmount());
+  forgetAnswers();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   await show(createElement(StoragePane));

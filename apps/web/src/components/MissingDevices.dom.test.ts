@@ -237,7 +237,7 @@ describe("while the other devices are still asked", () => {
 
   const nothingYet = { "/api/storage/bot-files": { folder: "/here", measuring: false, bots: [] }, "/api/usage/battery": { from: "", to: "", basis: "tokens", totalUsd: 0, totalTokens: 0, rows: [] } };
   it.each<[string, keyof typeof nothingYet, ReactElement, string]>([
-    ["the bots' files", "/api/storage/bot-files", createElement(StoragePane), "Couldn't measure"],
+    ["the bots' files", "/api/storage/bot-files", createElement(StoragePane), "Couldn't refresh"],
     ["the battery", "/api/usage/battery", createElement(BatteryCard), "Couldn't"],
   ])("%s stop checking when the question fails", async (_what, path, screen, failure) => {
     knownFirst(path, { ...nothingYet[path], missingDevices: [], notAskedYet: [LAPTOP] });
@@ -254,6 +254,7 @@ describe("while the other devices are still asked", () => {
     answers["GET /api/storage/bot-files"] = { ...nothingYet["/api/storage/bot-files"], bots: [files] };
     await show(createElement(StoragePane));
     act(() => root!.unmount());
+    forgetAnswers();
     knownFirst("/api/storage/bot-files", { ...nothingYet["/api/storage/bot-files"], missingDevices: [], notAskedYet: [LAPTOP] });
     const text = await show(createElement(StoragePane));
     expect(document.querySelectorAll("[data-held-place]")).toHaveLength(1);

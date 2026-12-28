@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
 import { formatCost } from "@/lib/usage-trace";
 import { api, type Bot } from "@/state/store";
@@ -20,21 +19,6 @@ export function resetWhen(at: number): string {
 
 export function sharePercent(share: number): string {
   return new Intl.NumberFormat(activeLocale(), { style: "percent", maximumFractionDigits: share > 0 && share < 0.01 ? 1 : 0 }).format(share);
-}
-
-export function useLoadedState<T>(load: () => Promise<T>, version: unknown): { value: T | null; failed: boolean; retry: () => void } {
-  const [value, setValue] = useState<T | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const loader = useRef(load);
-  useEffect(() => { loader.current = load; });
-  useEffect(() => {
-    let current = true;
-    setFailed(false);
-    void loader.current().then((next) => { if (current) setValue(next); }).catch(() => { if (current) { setValue(null); setFailed(true); } });
-    return () => { current = false; };
-  }, [version, attempt]);
-  return { value, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
 export function pauseLine(pause: RoutinePause): string {
