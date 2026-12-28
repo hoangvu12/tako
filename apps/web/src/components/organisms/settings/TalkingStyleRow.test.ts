@@ -69,7 +69,7 @@ describe("the Talking style row", () => {
 
   it("keeps the picked style in Spanish when a live config update lands after the save", async () => {
     setLocale("es");
-    const { configStatusFromFrame } = await import("@/state/config-status");
+    const { onlyKnownSettings } = await import("@/state/config-status");
     f.dispatch.mockImplementation((action: { config: object }) => { f.config = action.config; });
     await show();
     expect([...select().options].map((option) => option.textContent)).toEqual(["Informal", "Cercano", "Sencillo"]);
@@ -79,7 +79,7 @@ describe("the Talking style row", () => {
     });
     await show();
     expect(select().value).toBe("native");
-    f.config = configStatusFromFrame({ language: "es", talkingStyle: "native" } as Parameters<typeof configStatusFromFrame>[0]);
+    f.config = onlyKnownSettings({ language: "es", talkingStyle: "native" } as Parameters<typeof onlyKnownSettings>[0]);
     await show();
     expect(select().value).toBe("native");
   });

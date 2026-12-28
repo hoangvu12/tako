@@ -27,7 +27,7 @@ import { withOneChief } from "../../../../packages/shared/one-chief";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
 import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, savedSideWidth, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
-import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame } from "./config-status";
+import { forgetClosedTabs } from "./tab-memory"; import { onlyKnownSettings } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot, withSettingsHeld } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
@@ -377,12 +377,6 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 const RECONCILE_RETRY_MS = 5_000;
 const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 
-// A section left out here is wiped from state.config whenever a config frame lands.
-export type ConfigStatusFrame = Pick<
-  ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection" | "checkIn" | "mainBotId" | "permissions"
->;
-
 export type { EngineInstall } from "./engine-install";
 
 export type { InstanceInfo } from "./instance-info";
@@ -423,7 +417,7 @@ export interface AppState {
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
   instanceListsHeard: number;
-  settingsHeard: number;
+  configsHeard: number;
   liveCall: LiveCallState | null;
   liveCallVersion: number;
   liveCallLookupSeq: number;
@@ -931,7 +925,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "instances":
       return { ...state, instances: keepUnchangedParts(state.instances, action.instances), instanceListsHeard: state.instanceListsHeard + 1 };
     case "configStatus":
-      return { ...state, config: keepUnchangedParts(state.config, configStatusFromFrame(action.config)), settingsHeard: state.settingsHeard + 1 };
+      return { ...state, config: keepUnchangedParts(state.config, onlyKnownSettings(action.config)), configsHeard: state.configsHeard + 1 };
     case "liveCall":
       return { ...state, liveCall: action.call, liveCallVersion: state.liveCallVersion + 1 };
     case "liveCallLookup":
@@ -1543,7 +1537,7 @@ export const initialState: AppState = {
   instances: [],
   config: null,
   instanceListsHeard: 0,
-  settingsHeard: 0,
+  configsHeard: 0,
   liveCall: null,
   liveCallVersion: 0,
   liveCallLookupSeq: 0,
@@ -1683,7 +1677,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [tellReaders]);
   useLayoutEffect(function tellReadersThatDrewWhileThisStateWaited() { tellReaders(state); }, [state, tellReaders]);
   const stateRef = useRef(state), selectionRevision = useRef(0);
-  stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput, state.settingsHeard]);
+  stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(function sendMissedVoiceChoicesAgainOnEveryAnswer() { noteServerVoiceInput(sharedVoiceInput); }, [sharedVoiceInput, state.configsHeard]);
   const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
   const clearChatError = useCallback(() => {

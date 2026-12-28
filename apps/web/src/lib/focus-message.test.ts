@@ -2,7 +2,7 @@ import type { EffectCallback } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const fixture = vi.hoisted(() => ({ effect: null as EffectCallback | null, text: "", dispatch: vi.fn(), api: vi.fn(), bots: [] as unknown[] }));
-vi.mock("react", () => ({ useEffect: (effect: EffectCallback) => { fixture.effect = effect; } }));
+vi.mock("react", async (original) => ({ ...await original<typeof import("react")>(), useEffect: (effect: EffectCallback) => { fixture.effect = effect; } }));
 vi.mock("@/state/store", () => ({
   api: (...args: unknown[]) => fixture.api(...args),
   MESSAGE_PAGE_SIZE: 200,

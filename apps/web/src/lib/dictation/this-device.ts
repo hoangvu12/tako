@@ -30,9 +30,9 @@ function unchangedWords(before: string, now: string): number {
   return same === now.length || now[same] === " " ? same : now.lastIndexOf(" ", same) + 1;
 }
 
-function recogniserTake(recogniser: VoiceBridge, knownNow: () => { terms: readonly VocabTerm[]; locale: string | undefined }): OpenTake {
+function recogniserTake(recogniser: VoiceBridge, readTermsAndLocale: () => { terms: readonly VocabTerm[]; locale: string | undefined }): OpenTake {
   return (on) => {
-    const { terms, locale } = knownNow();
+    const { terms, locale } = readTermsAndLocale();
     let over = false;
     let heard = "";
     const close = () => {

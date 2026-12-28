@@ -16,7 +16,7 @@ const aiList = () => [{ instanceId: "nova", displayName: "Nova", models: { defau
 let root: Root;
 let dispatch: ReturnType<typeof useStore>["dispatch"];
 let drawn: Record<"voice" | "ais" | "language", number>;
-let heard: () => number;
+let instanceListsHeard: () => number;
 let voiceChoicesSent: number;
 let serverReachable: boolean;
 
@@ -26,7 +26,7 @@ function Language() {
   const store = useStore();
   dispatch = store.dispatch;
   const ref = useStoreRef();
-  heard = () => ref.state().instanceListsHeard;
+  instanceListsHeard = () => ref.state().instanceListsHeard;
   drawn.language++;
   return createElement("p", null, store.state.config?.language);
 }
@@ -70,9 +70,9 @@ it("an answer that changes nothing draws nothing again", async () => {
 });
 
 it("counts every list of AIs it hears, also one that changes nothing", async () => {
-  const before = heard();
+  const before = instanceListsHeard();
   await hear({ type: "instances", instances: aiList() });
-  expect(heard()).toBe(before + 1);
+  expect(instanceListsHeard()).toBe(before + 1);
 });
 
 it("voice choices the server missed go up again with its next answer, even one that changes nothing", async () => {

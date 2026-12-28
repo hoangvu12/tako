@@ -1,7 +1,7 @@
 // What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
-import type { ConfigStatusFrame, ModelSelection } from "./store";
+import type { ModelSelection } from "./store";
 
 /** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
 export interface SavedKey { configured: boolean; last4?: string }
@@ -128,37 +128,37 @@ export interface BrowserProfile {
   partitionId?: string;
 }
 
-export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
+export function onlyKnownSettings(answer: ConfigStatus): ConfigStatus {
   return {
-    xai: frame.xai,
-    mistral: frame.mistral,
-    cerebras: frame.cerebras,
-    groq: frame.groq, greenference: frame.greenference, deepseek: frame.deepseek,
-    meta: frame.meta, treg: frame.treg,
-    anthropic: frame.anthropic,
-    openai: frame.openai,
-    openrouter: frame.openrouter,
-    openaiCompat: frame.openaiCompat,
-    box: frame.box,
-    vps: frame.vps,
-    mcp: frame.mcp,
-    threads: frame.threads,
-    automaticRecovery: frame.automaticRecovery,
-    opencodeGo: frame.opencodeGo,
-    tts: frame.tts,
-    voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
-    profile: frame.profile,
-    language: frame.language,
-    checkIn: frame.checkIn,
-    mainBotId: frame.mainBotId,
-    talkingStyle: frame.talkingStyle, voiceInput: frame.voiceInput, newBots: frame.newBots,
-    permissions: frame.permissions,
-    features: frame.features,
-    onboarding: frame.onboarding,
-    browserEngine: frame.browserEngine,
-    browserProfiles: frame.browserProfiles,
-    references: frame.references,
-    defaultModelSelection: frame.defaultModelSelection,
-    ...(frame.configFile ? { configFile: frame.configFile } : {}),
-  };
+    xai: answer.xai,
+    mistral: answer.mistral,
+    cerebras: answer.cerebras,
+    groq: answer.groq, greenference: answer.greenference, deepseek: answer.deepseek,
+    meta: answer.meta, treg: answer.treg,
+    anthropic: answer.anthropic,
+    openai: answer.openai,
+    openrouter: answer.openrouter,
+    openaiCompat: answer.openaiCompat,
+    box: answer.box,
+    vps: answer.vps,
+    mcp: answer.mcp,
+    threads: answer.threads,
+    automaticRecovery: answer.automaticRecovery,
+    opencodeGo: answer.opencodeGo,
+    tts: answer.tts,
+    voice: answer.voice, savedKeys: answer.savedKeys, apiKeys: answer.apiKeys,
+    profile: answer.profile,
+    language: answer.language,
+    checkIn: answer.checkIn,
+    mainBotId: answer.mainBotId,
+    talkingStyle: answer.talkingStyle, voiceInput: answer.voiceInput, newBots: answer.newBots,
+    permissions: answer.permissions,
+    features: answer.features,
+    onboarding: answer.onboarding,
+    browserEngine: answer.browserEngine,
+    browserProfiles: answer.browserProfiles,
+    references: answer.references,
+    defaultModelSelection: answer.defaultModelSelection,
+    configFile: answer.configFile ?? undefined,
+  } satisfies Record<keyof ConfigStatus, unknown>;
 }

@@ -25,11 +25,11 @@ import {
   visibleNotificationThread,
   type AppState,
   type Bot,
-  type ConfigStatusFrame,
+  type ConfigStatus,
   type Message,
   type Action,
 } from "./store";
-import { configStatusFromFrame } from "./config-status";
+import { onlyKnownSettings } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
@@ -739,41 +739,41 @@ describe("notification routing", () => {
 
 describe("config status frames", () => {
   it("keeps each provider's own key flag through a live config update", () => {
-    const status = configStatusFromFrame({
+    const status = onlyKnownSettings({
       openai: { configured: true },
       openrouter: { configured: false },
       anthropic: { configured: true, everyClaudeBot: false },
-    } as ConfigStatusFrame);
+    } as ConfigStatus);
     expect(status.openai).toEqual({ configured: true });
     expect(status.openrouter).toEqual({ configured: false });
     expect(status.anthropic).toEqual({ configured: true, everyClaudeBot: false });
   });
 
   it("keeps every saved key's hint through a live config update, so a masked key never empties", () => {
-    const status = configStatusFromFrame({
+    const status = onlyKnownSettings({
       openai: { configured: true, last4: "a1b2" },
       box: { configured: true, last4: "c3d4" },
       savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } },
-    } as ConfigStatusFrame);
+    } as ConfigStatus);
     expect(status.openai).toEqual({ configured: true, last4: "a1b2" });
     expect(status.box).toEqual({ configured: true, last4: "c3d4" });
     expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } });
   });
 
   it("keeps the new-bot effort through a live config update", () => {
-    const status = configStatusFromFrame({ newBots: { effort: "high" } } as ConfigStatusFrame);
+    const status = onlyKnownSettings({ newBots: { effort: "high" } } as ConfigStatus);
     expect(status.newBots).toEqual({ effort: "high" });
   });
 
   it("keeps an unreadable config.json's notice through a live config update, and drops it once the file reads", () => {
     const problem = { file: "config.json", reason: "invalid JSON at line 8, column 15", lastGood: true };
-    expect(configStatusFromFrame({ configFile: problem } as ConfigStatusFrame).configFile).toEqual(problem);
-    expect(configStatusFromFrame({ configFile: null } as ConfigStatusFrame).configFile).toBeUndefined();
+    expect(onlyKnownSettings({ configFile: problem } as ConfigStatus).configFile).toEqual(problem);
+    expect(onlyKnownSettings({ configFile: null } as ConfigStatus).configFile).toBeUndefined();
   });
 
   it("keeps thread capacity with the existing config fields", () => {
     expect(
-      configStatusFromFrame({
+      onlyKnownSettings({
         xai: { configured: true },
         box: { configured: false },
         vps: { configured: true, sshAlias: "homelab" },
@@ -826,7 +826,7 @@ describe("task rename", () => {
 });
 
 describe("config status", () => {
-  const config = configStatusFromFrame({
+  const config = onlyKnownSettings({
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
@@ -1990,7 +1990,7 @@ describe("bot settings section", () => {
 });
 
 describe("live config frames", () => {
-  const baseFrame: ConfigStatusFrame = {
+  const baseFrame: ConfigStatus = {
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
@@ -1998,16 +1998,16 @@ describe("live config frames", () => {
 
   it("keeps automatic recovery and its backup through live config refreshes", () => {
     const automaticRecovery = { enabled: true, backup: { instanceId: "backup", model: "fixture-model" } };
-    expect(configStatusFromFrame({ ...baseFrame, automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
-    expect(configStatusFromFrame({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
+    expect(onlyKnownSettings({ ...baseFrame, automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
+    expect(onlyKnownSettings({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
   });
 
   it("keeps saved provider keys after a config SSE frame lands after a save's own response", () => {
     const saved = reducer(initialState, {
       type: "configStatus",
-      config: configStatusFromFrame({ ...baseFrame, openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" } }),
+      config: onlyKnownSettings({ ...baseFrame, openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" } }),
     });
-    const frame: ConfigStatusFrame = {
+    const frame: ConfigStatus = {
       ...baseFrame,
       anthropic: { configured: true },
       mistral: { configured: true },
@@ -2015,7 +2015,7 @@ describe("live config frames", () => {
       meta: { configured: true },
       openaiCompat: { configured: true, url: "http://127.0.0.1:1/v1" },
     };
-    const state = reducer(saved, { type: "configStatus", config: configStatusFromFrame(frame) });
+    const state = reducer(saved, { type: "configStatus", config: onlyKnownSettings(frame) });
     expect(state.config).toMatchObject({
       anthropic: { configured: true },
       mistral: { configured: true },
@@ -2027,7 +2027,7 @@ describe("live config frames", () => {
 
   it("keeps voice settings when a config frame arrives", () => {
     const voice = { callService: "deepgram", speaks: null, dictationHears: null, dictationThrough: null, language: "auto", readTypedReplies: false, idleMinutes: 7, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "", elevenLabsAgent: null } as const;
-    const config = configStatusFromFrame({ ...baseFrame, voice });
+    const config = onlyKnownSettings({ ...baseFrame, voice });
     expect(config.voice).toEqual(voice);
     const state = reducer(initialState, { type: "configStatus", config });
     expect(state.config?.voice).toEqual(voice);
