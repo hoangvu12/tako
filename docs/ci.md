@@ -10,11 +10,12 @@
   started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
   branch, without a build: `gh workflow run ready.yml --ref <branch>`.
 - `main.yml` runs the same checks and every test, in eight parts, on every push to `main`. Pushes that arrive during a
-  run wait, and only the newest of them is checked next.
+  run wait, and only the newest of them is checked next. When the app changed since the last green commit, it also runs
+  the mail check (`pnpm test:mail`), the linked-device suites on the installed server and the browser suites.
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check, builds every package and, when asked to, publishes the release.
-  It also runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names the file to
-  start), because every other test starts the server from its source and can't see a fault that only the built one has.
+  Like `main.yml`, it runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names
+  the file to start), because every other test starts the server from its source and can't see a fault that only the built one has.
 
 ## Checking main locally: `pnpm test:main`
 

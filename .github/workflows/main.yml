@@ -38,9 +38,76 @@ jobs:
       base: ${{ needs.since.outputs.base }}
       every-test: true
 
+  app-changed:
+    name: whether the app changed
+    needs: since
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - id: changed
+        working-directory: src
+        env:
+          BASE: ${{ needs.since.outputs.base }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- apps packages scripts package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
+            echo "Nothing the app is built from has changed."
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  mail:
+    needs: app-changed
+    if: needs.app-changed.outputs.app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - working-directory: src
+        run: pnpm test:mail
+
+  linked-devices:
+    name: linked devices on the installed server
+    needs: app-changed
+    if: needs.app-changed.outputs.app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: ./src/.github/actions/install
+      - name: install the package
+        working-directory: src
+        run: |
+          vp build --config vite.config.ts
+          node scripts/clean-server-build.mjs
+          node scripts/bundle-server.mjs
+          node scripts/build-npm-package.mjs
+          npm pack ./release/npm --pack-destination "$RUNNER_TEMP"
+          npm install --global --prefix "$RUNNER_TEMP/prefix" "$RUNNER_TEMP"/tako-*.tgz
+      - name: linked devices on the installed server
+        working-directory: src
+        env:
+          TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
+          TAKO_VITEST_WORKERS: "4"
+        run: |
+          test -f "$TAKO_TEST_SERVER_ENTRY"
+          vp test run apps/server/{home,home-index,shared-settings,keys-on-home,bot-move-elsewhere}.e2e.test.ts --reporter=default --reporter=github-actions
+
   browser:
     name: browser (${{ matrix.name }})
-    needs: [since, checks]
+    needs: [app-changed, checks]
+    if: needs.app-changed.outputs.app
     strategy:
       fail-fast: false
       matrix:
@@ -75,23 +142,10 @@ jobs:
           path: src
           fetch-depth: 0
           filter: blob:none
-      - id: changed
-        working-directory: src
-        env:
-          BASE: ${{ needs.since.outputs.base }}
-        run: |
-          if git diff --quiet "$BASE...HEAD" -- apps packages scripts package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
-            echo "Nothing the browser suites open has changed."
-          else
-            echo "app=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.changed.outputs.app
-        uses: ./src/.github/actions/install
+      - uses: ./src/.github/actions/install
       - name: let the Chrome the suites download use its sandbox
-        if: steps.changed.outputs.app
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: the app in a browser, one suite at a time
-        if: steps.changed.outputs.app
         id: suites
         working-directory: src
         env:
@@ -111,7 +165,7 @@ jobs:
           fi
           vp test run $(cat "$RUNNER_TEMP/suites") --reporter=default --reporter=github-actions
       - name: the built app in a browser
-        if: ${{ !cancelled() && steps.changed.outputs.app && matrix.press == 'gallery' && matrix.cards == '2/3' }}
+        if: ${{ !cancelled() && matrix.press == 'gallery' && matrix.cards == '2/3' }}
         working-directory: src
         env:
           TAKO_UI_E2E: "1"
