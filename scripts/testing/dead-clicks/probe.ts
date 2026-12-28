@@ -31,7 +31,7 @@ export function installDeadClickProbe(): void {
     "input[type=checkbox]", "input[type=radio]", "input[type=button]", "input[type=submit]", "label[for]",
   ].join(",");
 
-  const counters = { requests: 0, ipc: 0, opened: 0, copied: 0, played: 0, scrolled: 0, navigations: 0 };
+  const counters = { requests: 0, ipc: 0, opened: 0, copied: 0, played: 0, saved: 0, scrolled: 0, navigations: 0 };
   const wrap = <T extends object>(owner: T, key: keyof T, count: keyof typeof counters) => {
     const original = owner[key] as unknown as (...args: unknown[]) => unknown;
     if (typeof original !== "function") return;
@@ -46,6 +46,7 @@ export function installDeadClickProbe(): void {
   wrap(w, "open" as never, "opened");
   for (const dialog of ["confirm", "alert", "prompt"]) wrap(w, dialog as never, "opened");
   wrap(HTMLMediaElement.prototype, "play", "played");
+  wrap(Storage.prototype, "setItem", "saved");
   wrap(Element.prototype, "requestFullscreen", "opened");
   wrap(HTMLAnchorElement.prototype, "click", "opened");
   wrap(HTMLFormElement.prototype, "requestSubmit", "requests");
@@ -148,6 +149,7 @@ export function installDeadClickProbe(): void {
       if (counters.ipc > before.ipc) effects.push("ipc");
       if (counters.copied > before.copied) effects.push("copy");
       if (counters.played > before.played) effects.push("sound");
+      if (counters.saved > before.saved) effects.push("saved choice");
       if (counters.scrolled > before.scrolled + 1) effects.push("scroll");
       if (document.activeElement !== before.active && document.activeElement !== element && document.activeElement !== document.body) effects.push("focus");
       return effects;
