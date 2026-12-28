@@ -1806,7 +1806,6 @@
   "mcp.err.resultBudget": "Sonuç boyutu sınırı için 0 ile 2.000.000 arasında tam sayı bir karakter değeri girin.",
   "mcp.cancel": "İptal",
   "mcp.save": "Kaydet",
-  "mcp.loading": "MCP sunucuları yükleniyor…",
   "mcp.empty.title": "Henüz özel MCP sunucusu yok",
   "mcp.badge.on": "Açık",
   "mcp.secretsSaved": "Kayıtlı gizli anahtarlar: {keys}",

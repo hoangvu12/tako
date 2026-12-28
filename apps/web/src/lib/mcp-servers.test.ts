@@ -1,12 +1,6 @@
-// @vitest-environment happy-dom
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { OtherDeviceContext, type OtherDevice } from "./other-device";
-import { mcpServersForBot, mcpServersOfBot, updateMcpServers, useMcpServers } from "./mcp-servers";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { mcpServersForBot, mcpServersOfBot } from "./mcp-servers";
 
 describe("mcpServersForBot", () => {
   const all = [
@@ -30,81 +24,5 @@ describe("mcpServersForBot", () => {
     expect(mcpServersForBot(owned, undefined, "ingo").map((s) => s.name)).toEqual(["notes", "linear", "blender"]);
     expect(mcpServersForBot(owned, ["blender"], "pepe")).toEqual([]);
     expect(mcpServersOfBot(owned, "pepe").map((s) => s.name)).toEqual(["notes", "linear", "off"]);
-  });
-});
-
-describe("the tool servers a screen shows", () => {
-  const notes = { name: "notes", enabled: true };
-  const changed = { name: "notes", enabled: false };
-  let roots: Root[] = [];
-  let asks: Array<{ path: string; answer: (body: object, status?: number) => Promise<void> }> = [];
-
-  beforeEach(() => {
-    asks = [];
-    updateMcpServers([notes]);
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>((path) => new Promise((resolve) => {
-      asks.push({ path: String(path), answer: (body, status = 200) => act(async () => {
-        resolve(new Response(JSON.stringify(body), { status }));
-        for (let i = 0; i < 10; i++) await Promise.resolve();
-      }) });
-    })));
-  });
-  afterEach(() => { act(() => { for (const root of roots) root.unmount(); }); roots = []; vi.unstubAllGlobals(); });
-
-  async function open(device: OtherDevice | null = null) {
-    const shown = {} as { now: ReturnType<typeof useMcpServers> };
-    function Screen() { shown.now = useMcpServers(); return null; }
-    const root = createRoot(document.createElement("div"));
-    roots.push(root);
-    await act(async () => root.render(createElement(OtherDeviceContext, { value: device }, createElement(Screen))));
-    return shown;
-  }
-
-  it("are the last known ones at once, then the server's answer", async () => {
-    const screen = await open();
-    expect(screen.now.servers).toEqual([notes]);
-    await asks[0]!.answer({ servers: [changed] });
-    expect(screen.now.servers).toEqual([changed]);
-  });
-
-  it("never go back to an answer older than a later read", async () => {
-    const screen = await open();
-    act(() => { void screen.now.refresh(); });
-    await asks[1]!.answer({ servers: [changed] });
-    await asks[0]!.answer({ servers: [notes] });
-    expect(screen.now.servers).toEqual([changed]);
-  });
-
-  it("keep a change made while a read was on its way", async () => {
-    const screen = await open();
-    act(() => updateMcpServers([changed]));
-    await asks[0]!.answer({ servers: [notes] });
-    expect(screen.now).toMatchObject({ servers: [changed], error: false });
-  });
-
-  it("keep the ones from the person's AI apps when a save replaces the others", async () => {
-    const own = [{ name: "github", source: "claudeCode" }];
-    const screen = await open();
-    await asks[0]!.answer({ servers: [notes], own });
-    act(() => updateMcpServers([changed]));
-    expect(screen.now).toMatchObject({ servers: [changed], own });
-  });
-
-  it("stay on screen when a read fails, and a retry clears the error", async () => {
-    const screen = await open();
-    await asks[0]!.answer({ error: "no" }, 400);
-    expect(screen.now).toMatchObject({ servers: [notes], error: true });
-    act(() => { void screen.now.refresh(); });
-    await asks[1]!.answer({ servers: [changed] });
-    expect(screen.now).toMatchObject({ servers: [changed], error: false });
-  });
-
-  it("are the bot's own device's for a bot on another device, and leave this device's list alone", async () => {
-    const there = await open({ id: "laptop-c", name: "laptop-c", offline: false });
-    expect(there.now.servers).toBeNull();
-    expect(asks[0]!.path).toBe("/api/mcp/servers?onDevice=laptop-c");
-    await asks[0]!.answer({ servers: [{ name: "blender", enabled: true }] });
-    expect(there.now.servers).toEqual([{ name: "blender", enabled: true }]);
-    expect((await open()).now.servers).toEqual([notes]);
   });
 });

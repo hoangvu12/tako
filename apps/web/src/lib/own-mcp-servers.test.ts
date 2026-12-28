@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, type Bot, type useStore } from "@/state/store";
 import type { OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
 import { setLocale } from "./i18n";
@@ -20,6 +21,7 @@ const AIS = [["claude", "claudeAgent", "Claude"], ["cursor", "cursorAgent", "Cur
 let root: Root;
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ servers: [{ name: "notes", enabled: true }], own: OWN })));
 });
 afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); });

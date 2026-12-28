@@ -1175,7 +1175,6 @@
   "mcp.field.args": "आर्ग्युमेंट · हर पंक्ति में एक",
   "mcp.cancel": "रद्द करें",
   "mcp.save": "सहेजें",
-  "mcp.loading": "MCP सर्वर लोड हो रहे हैं…",
   "mcp.empty.title": "अभी कोई कस्टम MCP सर्वर नहीं",
   "mcp.badge.on": "चालू",
   "mcp.secretsSaved": "सहेजे गए सीक्रेट: {keys}",

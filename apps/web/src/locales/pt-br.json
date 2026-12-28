@@ -2013,7 +2013,6 @@
   "mcp.err.resultBudget": "Use um número inteiro de caracteres de 0 a 2.000.000 para o limite de tamanho do resultado.",
   "mcp.cancel": "Cancelar",
   "mcp.save": "Salvar",
-  "mcp.loading": "Carregando servidores MCP…",
   "mcp.empty.title": "Nenhum servidor MCP próprio ainda",
   "mcp.badge.on": "Ligado",
   "mcp.secretsSaved": "Segredos salvos: {keys}",

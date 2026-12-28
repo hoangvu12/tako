@@ -1894,7 +1894,6 @@
   "mcp.err.resultBudget": "結果大小上限請輸入 0 到 2,000,000 之間的整數字元數。",
   "mcp.cancel": "取消",
   "mcp.save": "儲存",
-  "mcp.loading": "正在載入 MCP 伺服器…",
   "mcp.empty.title": "尚未有自訂的 MCP 伺服器",
   "mcp.badge.on": "已啟用",
   "mcp.secretsSaved": "已儲存密鑰：{keys}",

@@ -20,7 +20,6 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
-vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
 vi.mock("../McpServersPanel", () => ({ McpServersPanel: () => null }));
 vi.mock("../XCard", () => ({ XCard: () => null }));
 vi.mock("../EmailCard", () => ({ EmailCard: () => null }));
@@ -28,6 +27,7 @@ vi.mock("../EmailCard", () => ({ EmailCard: () => null }));
 import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
+import { publishLiveFrame } from "@/lib/live-events";
 import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-apps";
@@ -113,7 +113,7 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   }
   if (path === "/api/app-tokens") return { accounts: [], native: { github: false, notion: false, linear: false, googledrive: false, dropbox: false } };
   if (path === "/api/connectors/directory") return { apps: [STRIPE_SERVER] };
-  if (path === "/api/mcp/servers") return { servers: fixture.mcpServers ?? [] };
+  if (path === "/api/mcp/servers") return fixture.mcpServers ? { servers: fixture.mcpServers, own: [] } : new Promise(() => {});
   return {};
 }
 
@@ -163,6 +163,7 @@ const unfold = async (name: string) => {
 const alerts = () => [...dialog().querySelectorAll('[role="alert"]')].map((line) => line.textContent).filter(Boolean);
 const open = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
   act(() => root.unmount());
+  forgetAnswers();
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await draw(page);
 };
@@ -416,8 +417,8 @@ describe("the Connect Apps window", () => {
     await open({ kind: "home" });
     expect(listedApps()).toEqual([]);
     fixture.mcpServers = [{ name: "notes", enabled: true }];
-    await draw({ kind: "home" });
-    expect(listedApps()[0]).toBe("slack");
+    publishLiveFrame({ kind: "mcp.changed" });
+    await act(async () => { await vi.waitFor(() => expect(listedApps()[0]).toBe("slack")); });
     expect(dialog().querySelector("[data-own-servers]")?.textContent).toBe("Your own MCP servers1");
   });
 

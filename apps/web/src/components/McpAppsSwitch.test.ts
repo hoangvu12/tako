@@ -24,10 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const draw = (server: { name: string; apps?: boolean; hasApps?: boolean }, onSaved = vi.fn()) => {
-  act(() => root.render(createElement(McpAppsSwitch<{ name: string; apps?: boolean; hasApps?: boolean }>, { server, disabled: false, onSaved })));
-  return onSaved;
-};
+const draw = (server: { name: string; apps?: boolean; hasApps?: boolean }) => act(() => root.render(createElement(McpAppsSwitch, { server, disabled: false })));
 
 describe("the apps switch", () => {
   it("is hidden for a server whose listing does not say", () => {
@@ -47,21 +44,19 @@ describe("the apps switch", () => {
   it("shows the server's value and saves the other one", async () => {
     const saved = [{ name: "excalidraw", apps: false }];
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ servers: saved }), { status: 200, headers: { "content-type": "application/json" } }));
-    const onSaved = draw({ name: "excalidraw", apps: true, hasApps: true });
+    draw({ name: "excalidraw", apps: true, hasApps: true });
     const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(host.textContent).toContain("Show its apps in chat");
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     expect(toggle.getAttribute("aria-label")).toBe("Show apps from excalidraw in chat");
     await act(async () => { toggle.click(); });
     expect(fetchMock).toHaveBeenCalledWith("/api/mcp/servers/excalidraw", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ apps: false }) }));
-    expect(onSaved).toHaveBeenCalledWith(saved);
   });
 
   it("says what went wrong in place", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "no such server" }), { status: 404, headers: { "content-type": "application/json" } }));
-    const onSaved = draw({ name: "gone", apps: false });
+    draw({ name: "gone", apps: false });
     await act(async () => { host.querySelector<HTMLButtonElement>('[role="switch"]')!.click(); });
     expect(host.querySelector('[role="alert"]')!.textContent).toBe("no such server");
-    expect(onSaved).not.toHaveBeenCalled();
   });
 });

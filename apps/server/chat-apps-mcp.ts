@@ -46,6 +46,7 @@ export interface ChatAppsMcpDeps {
   mode(botId: string): TurnMode;
   dataDir?: string;
   catalog?: McpAppCatalog;
+  hasAppsChanged?(): void;
   connections?: AppConnections;
   probe?: typeof probeMcpServer;
   startupProbes?: boolean;
@@ -102,7 +103,7 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   const { store, apps } = deps;
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.info(`chat apps: ${line}`));
-  const catalog = deps.catalog ?? new McpAppCatalog(deps.dataDir ? `${deps.dataDir}/mcp-app-catalog.json` : null);
+  const catalog = deps.catalog ?? new McpAppCatalog(deps.dataDir ? `${deps.dataDir}/mcp-app-catalog.json` : null, { hasAppsChanged: deps.hasAppsChanged });
   const connections = deps.connections ?? new AppConnections({
     onTools: (name, server, tools, extensions) => {
       if (storedServer(name, deps.storedServers()[name])?.apps === false) return;

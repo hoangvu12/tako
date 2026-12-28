@@ -773,10 +773,11 @@ const appSignIns = createAppSignIns();
 const NO_MCP_SERVERS = {};
 const providerAuthSessions = new ProviderAuthSessions({ signedIn: (instanceId) => limitTakeover.signedIn(instanceId) }); const mcpServersHost = createMcpServersHost({ dataDir: DATA_DIR, cfg: () => cfg, persist: persistMcpServers, bots: () => store.bots, tell: (text, about) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), startsServers: (botId) => { const bot = store.bot(botId); return Boolean(bot && registry.get(bot.modelSelection.instanceId)?.adapter.capabilities.customMcp === true); },
   checksUrl: (name, server) => mcpOAuth.authState(name, server.url) === "none",
-  own: () => ownMcpServers(cfg.mcpServers ?? NO_MCP_SERVERS), authState: (name, url) => mcpOAuth.authState(name, url), signInRefused: (name, url) => mcpOAuth.requireSignIn(name, url) });
+  own: () => ownMcpServers(cfg.mcpServers ?? NO_MCP_SERVERS), authState: (name, url) => mcpOAuth.authState(name, url), signInRefused: (name, url) => mcpOAuth.requireSignIn(name, url), offChanged: toolServersChanged });
 // made once MCP servers can be changed (createConnectorSync below); the private port asks for it through this
 let connectorSyncRef: ConnectorSync | null = null;
 const mcpOAuth = new McpOAuthManager({
+  stateChanged: toolServersChanged,
   file: join(DATA_DIR, "mcp-oauth.json"),
   isOwnerLive: (owner) => owner === "loopback" || sessions.isLive(owner) || isCardOwnerLive(store, owner),
   onSettled: (name, phase, owner) => { mcpSignInCards.settled(name, phase, owner); if (phase === "succeeded") { const signedInTo = cfg.mcpServers?.[name]; const signedInUrl = signedInTo === undefined ? null : parseStoredMcpServer(name, signedInTo); if (signedInUrl?.ok && isRemoteMcpServer(signedInUrl.server)) connectorSyncRef?.signedIn(signedInUrl.server.url); reconnectResume.reconnected(name); } },
@@ -2810,6 +2811,7 @@ const noteSentAndShorten = createThreadFrames((botId) => {
   return bot && shapeFrame({ kind: "bot", bot: wireBot(bot) });
 }, (payload) => Boolean(payload[RELAYED_FIELD]));
 
+function toolServersChanged(): void { broadcast({ kind: "mcp.changed" }); }
 /** `adminOnly` frames are withheld from client sessions, live and on replay. */
 function broadcast(sent: Record<string, unknown>, options: { adminOnly?: boolean } = {}) {
   const payload = shapeFrame(sent);
@@ -8464,7 +8466,7 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   goals: oneOnOneGoals, designPicks: designs.picks, referenceSources: references.forSend, typedCardAnswer: askCards.typed,
 }));
 const chatApps = createChatApps({ store, dataDir: DATA_DIR });
-const chatAppsMcp = createChatAppsMcp({ store, apps: chatApps, dataDir: DATA_DIR, storedServers: () => cfg.mcpServers ?? {}, mountedServers: engineMcpServers, oauth: mcpOAuth, mode: (botId) => { const bot = store.bot(botId); return bot ? turnMode(bot, bot.threadId) : "supervised"; } });
+const chatAppsMcp = createChatAppsMcp({ hasAppsChanged: toolServersChanged, store, apps: chatApps, dataDir: DATA_DIR, storedServers: () => cfg.mcpServers ?? {}, mountedServers: engineMcpServers, oauth: mcpOAuth, mode: (botId) => { const bot = store.bot(botId); return bot ? turnMode(bot, bot.threadId) : "supervised"; } });
 const mcpToolHints = new McpToolHints({ list: async (name, server, signal) => {
   const signed = (await signedInMcp({ [name]: server }, mcpOAuth))[name];
   return signed && "url" in signed ? chatAppsMcp.connections.tools(name, signed, signal) : [];
@@ -8620,7 +8622,7 @@ const mcpConfig = createMcpConfig({
   mcpConfigBusy: { get: () => mcpConfigBusy, set: (busy) => { mcpConfigBusy = busy; } },
   mcpServerResponse, persistMcpServers, appCatalog: chatAppsMcp, health: mcpServersHost.health,
   probeAs: mcpServersHost.probeAs,
-  changed: () => broadcast({ kind: "mcp.changed" }) });
+  changed: toolServersChanged });
 const tokenApps = createTokenApps({ dataDir: DATA_DIR, origin: () => `http://127.0.0.1:${PORT}`, reconnected: (server) => reconnectResume.reconnected(server), servers: {
   names: () => Object.keys(cfg.mcpServers ?? {}),
   add: (name, server) => { const result = mcpConfig.add(name, server); return "body" in result ? { ok: true } : { ok: false, status: result.status, error: result.error }; },

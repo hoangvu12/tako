@@ -19,6 +19,7 @@ vi.mock("@/state/store", () => ({
 }));
 vi.mock("@/lib/app-links", () => ({ openExternalLink: vi.fn(async () => {}) }));
 
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { McpServersPanel, SWITCH_SETTLE_MS } from "./McpServersPanel";
 
 const ID = "id-7f3a9c2e1b.access";
@@ -29,7 +30,8 @@ const GATEWAY = `claude mcp add --transport http my-mcp https://mcp.example.com/
 
 let host: HTMLDivElement;
 let root: Root;
-const settle = () => act(async () => { for (let turn = 0; turn < 8; turn += 1) await Promise.resolve(); });
+const LONGER_THAN_A_FEW_SAVES_IN_A_ROW_MS = 400;
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(LONGER_THAN_A_FEW_SAVES_IN_A_ROW_MS); });
 const button = (label: string) => [...host.querySelectorAll("button")].find((element) => element.textContent?.trim() === label);
 const click = async (label: string) => { await act(async () => button(label)!.click()); await settle(); };
 const type = async (selector: string, value: string) => {
@@ -47,6 +49,8 @@ const calls = (method: string, path?: string) => fixture.api.mock.calls
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  forgetAnswers();
   setLocale("en");
   fixture.bots = [];
   fixture.servers = [];
@@ -54,23 +58,23 @@ beforeEach(async () => {
   fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    if (method === "GET" && path === "/api/mcp/servers") return { servers: fixture.servers };
+    if (method === "GET" && path === "/api/mcp/servers") return { servers: fixture.servers, own: [] };
     if (method === "POST" && path === "/api/mcp/servers") {
       fixture.servers = [...fixture.servers, { name: body.name, type: body.type, url: body.url, headerKeys: Object.keys(body.headers ?? {}), enabled: false, ...(body.bot ? { bot: body.bot } : {}) }];
-      return { servers: fixture.servers };
+      return { servers: fixture.servers, own: [] };
     }
     if (method === "POST" && path.endsWith("/test")) return fixture.test;
     if (method === "PATCH") {
       const name = decodeURIComponent(path.split("/").at(-1)!);
       fixture.servers = fixture.servers.map((server) => server.name === name ? { ...server, enabled: body.enabled } : server);
-      return { servers: fixture.servers };
+      return { servers: fixture.servers, own: [] };
     }
     if (method === "PUT" && path.startsWith("/api/mcp/servers/")) {
       const name = decodeURIComponent(path.split("/").at(-1)!);
       fixture.servers = fixture.servers.map(({ bot, ...server }) => server.name === name
         ? { ...server, headerKeys: Object.keys(body.headers ?? {}), enabled: body.enabled, ...((body.bot === undefined ? bot : body.bot) ? { bot: body.bot ?? bot } : {}) }
         : { ...server, ...(bot ? { bot } : {}) });
-      return { servers: fixture.servers };
+      return { servers: fixture.servers, own: [] };
     }
     throw new Error(`unexpected ${method} ${path}`);
   });
@@ -83,6 +87,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  vi.useRealTimers();
 });
 
 describe("Adding an MCP server from one paste box", () => {
@@ -157,7 +162,7 @@ describe("Adding an MCP server from one paste box", () => {
 
     fixture.test = { ok: true, tools: [{ name: "a" }], total: 12 };
     const previous = fixture.api.getMockImplementation()!;
-    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => init?.method === "PUT" ? { servers: fixture.servers } : previous(path, init));
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => init?.method === "PUT" ? { servers: fixture.servers, own: [] } : previous(path, init));
     await type("input[aria-label='CF-Access-Client-Secret']", SECRET);
     await click("Save");
     expect(calls("PUT", "/api/mcp/servers/my-mcp")[0]?.body).toEqual({
@@ -195,11 +200,11 @@ describe("Adding an MCP server from one paste box", () => {
 
   it("opens a saved server with its header names and no values, and keeps the saved ones on Save", async () => {
     fixture.servers = [{ name: "gate", type: "http", url: "https://mcp.example.com/route", headerKeys: ["CF-Access-Client-Id", "CF-Access-Client-Secret"], enabled: false }];
-    fixture.api.mockImplementationOnce(async () => ({ servers: fixture.servers }));
+    fixture.api.mockImplementationOnce(async () => ({ servers: fixture.servers, own: [] }));
     await act(async () => button("Add MCP server")!.parentElement!.querySelector<HTMLButtonElement>("[aria-label='Refresh MCP servers']")!.click());
     await settle();
     const previous = fixture.api.getMockImplementation()!;
-    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => init?.method === "PUT" ? { servers: fixture.servers } : previous(path, init));
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => init?.method === "PUT" ? { servers: fixture.servers, own: [] } : previous(path, init));
     await act(async () => host.querySelector<HTMLButtonElement>("[aria-label='Edit gate']")!.click());
     await settle();
     const values = [...host.querySelectorAll<HTMLInputElement>("[data-mcp-editor] input[type=password]")];

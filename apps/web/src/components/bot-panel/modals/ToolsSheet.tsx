@@ -29,7 +29,7 @@ export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   }
   return (
     <>
-      <AppsCard bot={bot} derived={derived} apps={apps} />
+      <AppsCard bot={bot} derived={derived} />
       <ToolsCard bot={bot} derived={derived} selection={selection} />
     </>
   );
@@ -38,11 +38,10 @@ export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
 type Apps = ReturnType<typeof useBotApps>;
 type Selection = ReturnType<typeof useToolSelection>;
 
-function AppsCard({ bot, derived, apps }: { bot: Bot; derived: Derived; apps: Apps }) {
+function AppsCard({ bot, derived }: { bot: Bot; derived: Derived }) {
   const { dispatch } = useStore();
   const { open } = useSubPage();
   const { patch, canUseConnectedApps, connectedAppsEnabled, connectorGrantState } = derived;
-  const shown = connectedAppsEnabled && apps.phase === "ready";
   const chosen = Object.values(bot.connectorScopes?.apps ?? {}).length;
   const hint = !canUseConnectedApps ? t("botPanel.sheet.appsNoModel")
       : connectedAppsEnabled && connectorGrantState === "partial" ? t("botPanel.sheet.appsSome")
@@ -58,7 +57,7 @@ function AppsCard({ bot, derived, apps }: { bot: Bot; derived: Derived; apps: Ap
         disabled={!connectedAppsEnabled && !canUseConnectedApps}
         onChange={() => patch({ composio: !connectedAppsEnabled })}
       />
-      {shown && (
+      {connectedAppsEnabled && (
         <NavRow
           data-sheet-row="app-limits"
           title={t("botPanel.ui.sheetRowsWhichApps")}
@@ -103,13 +102,13 @@ function AppLimitsPage({ bot, derived, apps }: { bot: Bot; derived: Derived; app
       </Card>
       {limited && (
         <Card label={t("botPanel.sheet.apps")} data-sheet-group="app-scopes">
-          {slugs.length === 0 && <NoteRow>{t("botAccess.scopes.empty")}</NoteRow>}
+          {slugs.length === 0 && apps.phase === "ready" && <NoteRow>{t("botAccess.scopes.empty")}</NoteRow>}
           {slugs.map((slug) => (
             <SelectRow
               key={slug}
               data-sheet-row={`scope:${slug}`}
               title={labels[slug] ?? slug}
-              hint={apps.connectedSlugs.includes(slug) ? undefined : t("botPanel.ui.botAccessScopesNotConnected")}
+              hint={apps.phase !== "ready" || apps.connectedSlugs.includes(slug) ? undefined : t("botPanel.ui.botAccessScopesNotConnected")}
               label={t("botAccess.scopes.accessLabel", { app: labels[slug] ?? slug })}
               value={scopes?.apps[slug] ?? "off"}
               options={levels}
@@ -131,7 +130,7 @@ function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; se
   const { open } = useSubPage();
   const { servers, error } = useBotMcpServers(bot, derived.patch);
   const busy = Boolean(bot.busy);
-  const serversValue = error ? t("botPanel.sheet.serversError") : servers === null ? t("botPanel.ui.mcpLoading")
+  const serversValue = error && !servers ? t("botPanel.sheet.serversError") : servers === null ? undefined
     : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: servers.filter((server) => server.on).length, count: servers.length });
 
   return (
@@ -228,8 +227,7 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   return (
     <>
       <Card footnote={bot.busy ? t("botPanel.sheet.busy") : alsoStartedByItsAi} data-sheet-group="mcp">
-        {error && <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("botPanel.ui.connectorsActionRetry")} onClick={() => void refresh()} />}
-        {servers === null ? !error && <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>
+        {servers === null ? (error ? <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("botPanel.ui.connectorsActionRetry")} onClick={() => void refresh()} /> : <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>)
           : servers.length === 0 ? <NoteRow>{t("botPanel.sheet.noServers")}</NoteRow>
             : servers.map((server) => (
               <SwitchRow
@@ -242,6 +240,7 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
                 onChange={server.toggle}
               />
             ))}
+        {servers && error && <NavRow drill={false} title={t("common.notRefreshed")} onClick={() => void refresh()} />}
       </Card>
       <Card>
         <NavRow data-sheet-row="add-server" aria-label={t("botPanel.ui.botAccessMcpAdd")} title={t("botPanel.sheet.addServer")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "mcp" })} />

@@ -43,6 +43,23 @@ describe("checking that command servers start", () => {
     expect(starts).toEqual(["notes:paul", "blender:iris"]);
   });
 
+  it("tells when a server goes off and when it is back, not when a check finds what it was", async () => {
+    let starts = false, told = 0;
+    const { deps, tick } = fixture({ startsFor: () => starts });
+    const health = createMcpHealth({ ...deps, offChanged: () => { told += 1; } });
+    await health.prepare("paul", ["notes"]);
+    expect(told).toBe(1);
+    starts = true;
+    await health.prepare("paul", ["notes"]);
+    expect(told).toBe(1);
+    tick(RECHECK_FAILED_MS);
+    await health.prepare("paul", ["notes"]);
+    await health.settled();
+    expect(told).toBe(2);
+    await health.prepare("iris", ["notes"]);
+    expect(told).toBe(2);
+  });
+
   it("checks a corrected command while the check of the old one still runs", async () => {
     const { deps, servers } = fixture();
     const commands: string[] = [];

@@ -1,8 +1,9 @@
 import { useStore, type Bot } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import { ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE, ownServerForBot, type OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
+import { useToolServers } from "@/state/server-data/tool-servers";
 import { t } from "./i18n";
-import { mcpServersForBot, mcpServersOfBot, useMcpServers, type McpServerSummary } from "./mcp-servers";
+import { mcpServersForBot, mcpServersOfBot, type McpServerSummary } from "./mcp-servers";
 
 export function ownServerHint({ source, problem }: OwnMcpServerRow): string {
   const app = t(`onboarding.import.source.${source}` as LocaleKey);
@@ -25,9 +26,10 @@ export interface BotMcpServer {
 
 export function useBotMcpServers(bot: Bot, patch: (patch: { mcpServers?: string[] | null; mcpServersOff?: string[] }) => void) {
   const { state } = useStore();
-  const { servers: all, own, error, refresh } = useMcpServers();
+  const { value, failed: error, askAgain: refresh } = useToolServers();
+  const all = value?.servers ?? null, own = value?.own ?? [];
   const engine = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId);
-  const locked = Boolean(bot.busy) || error;
+  const locked = Boolean(bot.busy);
   const flipped = (names: readonly string[], name: string) => (names.includes(name) ? names.filter((item) => item !== name) : [...names, name]);
 
   const listed = all && mcpServersOfBot(all, bot.id);

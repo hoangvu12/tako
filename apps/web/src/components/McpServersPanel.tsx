@@ -1,22 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Trash2 } from "../icons";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { mcpServersRead, updateMcpServers } from "@/lib/mcp-servers";
 import { ownServerHint } from "@/lib/own-mcp-servers";
-import { completeMcpSignIn, mcpSignInLink, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
-import { listenLiveFrames } from "@/lib/live-events";
-import { THIS_DEVICE } from "@/lib/device-facts";
-import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { mcpSignInLink, type McpSignInStatus } from "@/lib/mcp-sign-in";
+import { useToolServers, useToolServerSaves, useToolServerSignIn, useToolServerTest } from "@/state/server-data/tool-servers";
 import { useStore } from "@/state/store";
 
 import { askConfirm } from "./ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
 import { Switch } from "./SettingsPrimitives";
-import { Card as RowsCard, ItemRow, NoteRow, RowText, rowCls } from "./ListRows";
+import { Card as RowsCard, ItemRow, LabelAction, NoteRow, pillCls, RowText, rowCls } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import type { McpMessage } from "./McpResultBudgetField";
@@ -49,26 +46,28 @@ export interface ProbeResult {
  * Off the person saw, so it keeps the server on instead of switching it straight back off. */
 export const SWITCH_SETTLE_MS = 1_500;
 
+type ToolServerTest = (name: string, signal: AbortSignal) => Promise<ProbeResult>;
+
 async function toolsCheck(
   name: string,
-  request: (path: string, init?: RequestInit) => Promise<ProbeResult>,
-  signal?: AbortSignal,
+  test: ToolServerTest,
+  signal: AbortSignal,
 ): Promise<ProbeResult> {
   try {
-    return await request(`/api/mcp/servers/${encodeURIComponent(name)}/test`, { method: "POST", signal });
+    return await test(name, signal);
   } catch (cause) {
-    if (signal?.aborted) throw cause;
+    if (signal.aborted) throw cause;
     return { ok: false, error: friendlyError(cause), reason: "unreachable" };
   }
 }
 
 export async function signedInToolsCheck(
   name: string,
-  request: (path: string, init?: RequestInit) => Promise<ProbeResult>,
+  test: ToolServerTest,
   signal: AbortSignal,
   service: string,
 ): Promise<ProbeResult> {
-  const tested = await toolsCheck(name, request, signal);
+  const tested = await toolsCheck(name, test, signal);
   if (tested.ok) return tested;
   const reason = (tested.error ?? "").trim();
   return { ...tested, error: t("hostedMcp.testFailed", { service, reason: reason && !/[.!?]$/.test(reason) ? `${reason}.` : reason }) };
@@ -91,6 +90,8 @@ export function connectedLabel(result: Pick<ProbeResult, "tools" | "total">): st
   return fit === "fits" ? connected : `${connected}. ${t(fit === "exceeds" ? "mcp.check.overLimit" : "mcp.check.crowdsLimit", { count, limit: CHAT_TOOL_LIMIT })}`;
 }
 
+const NOTHING_YET = "\u00a0";
+
 const ownAuth = (server: OwnMcpServerRow): LocaleKey | undefined =>
   server.signedIn ? "mcp.auth.signedIn" : server.problem === "sign-in" ? "mcp.auth.needsSignIn" : undefined;
 
@@ -108,10 +109,11 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   noNew?: boolean;
 } = {}) {
   const { state: store, dispatch } = useStore();
-  const request = useDeviceApi();
-  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const { value, failed: listFailed, whyFailed, askAgain } = useToolServers();
+  const servers = value?.servers ?? null, own = value?.own ?? [];
+  const saves = useToolServerSaves(), signIns = useToolServerSignIn(), testServer = useToolServerTest<ProbeResult>();
   const botName = (id: string) => store.bots?.find((bot) => bot.id === id)?.name ?? id;
-  const [servers, setServers] = useState<McpServerListing[] | null>(null);
+  const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | McpMessage | null>(null);
@@ -132,70 +134,29 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const [testing, setTesting] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   /** A failed card action belongs to that card alone: the cards share one instance, and `error` shows on every one. */
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
-  const [own, setOwn] = useState<OwnMcpServerRow[]>([]);
-  const loadGeneration = useRef(0);
-  const lastLoad = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing | OwnMcpServerRow) => !("source" in server) && isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
   const connections = useMemo(() => servers && hostedConnections(servers), [servers]);
   const onConnections = hostedCards?.onConnections;
   useEffect(() => { if (connections) onConnections?.(connections); }, [connections, onConnections]);
 
-  const listed = (next: McpServerListing[] | undefined) => {
-    setServers(next ?? []);
-    updateMcpServers(next ?? [], device);
-    return next ?? [];
-  };
-  const read = useCallback((answer: { servers?: McpServerListing[]; own?: OwnMcpServerRow[] }) => {
-    setServers(answer.servers ?? []);
-    setOwn(answer.own ?? []);
-    mcpServersRead(answer, device);
-  }, [device]);
+  const loading = asking || (servers === null && !listFailed);
   const forgetProbe = (name: string) => setProbe((current) => {
     const next = { ...current };
     delete next[name];
     return next;
   });
 
-  const load = useCallback(() => {
-    const generation = ++loadGeneration.current;
-    const mine = ++lastLoad.current;
-    setBusy("load");
-    setError(null);
-    return request("/api/mcp/servers")
-      .then((result) => {
-        if (generation === loadGeneration.current) read(result);
-      })
-      .catch((cause) => {
-        if (generation === loadGeneration.current) setError(friendlyError(cause));
-      })
-      .finally(() => {
-        if (mine === lastLoad.current) setBusy((step) => step === "load" ? null : step);
-      });
-  }, [request, read]);
+  const ask = async () => {
+    setAsking(true);
+    await askAgain();
+    setAsking(false);
+  };
 
   useEffect(() => {
     mounted.current = true;
-    void load();
-    return () => { mounted.current = false; loadGeneration.current += 1; };
-  }, [load]);
-
-  const busyNow = useRef<string | null>(null);
-  busyNow.current = busy;
-  useEffect(() => {
-    const refresh = () => {
-      if (busyNow.current !== null) return;
-      const generation = loadGeneration.current;
-      void request("/api/mcp/servers").then((result) => {
-        if (!mounted.current || busyNow.current !== null || generation !== loadGeneration.current) return;
-        read(result);
-      }).catch(() => {});
-    };
-    return listenLiveFrames({
-      onFrame: (frame) => { if (frame.kind === "mcp.changed") refresh(); },
-      onMissedFrames: refresh,
-    });
-  }, [request, read]);
+    return () => { mounted.current = false; };
+  }, []);
 
   const closeEditor = () => { setEditing(null); setFixingKeys(false); };
   const openEditor = (name: string | "new", keys = false) => {
@@ -212,7 +173,6 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     const controller = new AbortController();
     tests.current.set(name, { controller, switchesOn });
     syncTesting();
-    loadGeneration.current += 1;
     setError(null);
     forgetProbe(name);
     try {
@@ -234,10 +194,10 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   /** Tests a server and turns it on when it answers; what it said stays on its row. `saved`: it was just saved. */
   const connect = async (name: string, saved = false): Promise<ProbeResult | null> => {
     let result = await runTest(name, true, async (signal) => {
-      const tested = await toolsCheck(name, request, signal);
+      const tested = await toolsCheck(name, testServer, signal);
       if (!tested.ok) return tested;
       try {
-        listed((await request(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }), signal })).servers);
+        await saves.turn(name, true);
         switchedOn.current[name] = Date.now();
         return tested;
       } catch (cause) {
@@ -254,14 +214,13 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
 
   const addServers = async (items: McpServerSubmission[]) => {
     setBusy("save");
-    loadGeneration.current += 1;
     setError(null);
     setNotice(null);
     const added: string[] = [];
     let latest = servers ?? [];
     try {
       for (const item of items) {
-        latest = listed((await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: item.name, ...item.body }) })).servers);
+        latest = await saves.add({ name: item.name, ...item.body });
         added.push(item.name);
       }
     } catch (cause) {
@@ -280,11 +239,10 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     const existing = servers?.find((server) => server.name === editing);
     if (!item || !existing) return;
     setBusy("save");
-    loadGeneration.current += 1;
     setError(null);
     setNotice(null);
     try {
-      listed((await request(`/api/mcp/servers/${encodeURIComponent(item.name)}`, { method: "PUT", body: JSON.stringify({ ...item.body, enabled: existing.enabled }) })).servers);
+      await saves.replace(item.name, { ...item.body, enabled: existing.enabled });
       closeEditor();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -307,13 +265,9 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
       return;
     }
     setBusy(`toggle:${server.name}`);
-    loadGeneration.current += 1;
     setError(null);
     try {
-      listed((await request(`/api/mcp/servers/${server.name}`, {
-        method: "PATCH",
-        body: JSON.stringify({ enabled: !server.enabled }),
-      })).servers);
+      await saves.turn(server.name, !server.enabled);
       setNotice({
         key: "mcp.toggled",
         params: { name: server.name },
@@ -327,7 +281,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   };
 
   const test = async (server: McpServerListing) => {
-    const result = await runTest(server.name, false, (signal) => toolsCheck(server.name, request, signal));
+    const result = await runTest(server.name, false, (signal) => toolsCheck(server.name, testServer, signal));
     if (result) setProbe((current) => ({ ...current, [server.name]: result }));
   };
 
@@ -344,7 +298,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     forgetProbe(server.name);
     const hosted = hostedOf(server);
     try {
-      const result = await runMcpSignIn(server.name, { api: request, open: openExternalLink, signal: controller.signal, onStarted: (status, complete) => {
+      const result = await signIns.run(server.name, { open: openExternalLink, signal: controller.signal, onStarted: (status, complete) => {
         setSignInFlow(status);
         signInComplete.current = complete;
       } });
@@ -352,13 +306,11 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
       if (result.phase === "succeeded" && "source" in server) return;
       if (result.phase === "succeeded") {
         setSignInFlow({ ...result, flowId: null, authorizationUrl: null });
-        const tested = hosted ? await signedInToolsCheck(server.name, request, controller.signal, hosted.label) : await toolsCheck(server.name, request, controller.signal);
+        const tested = hosted ? await signedInToolsCheck(server.name, testServer, controller.signal, hosted.label) : await toolsCheck(server.name, testServer, controller.signal);
         if (controller.signal.aborted || !mounted.current) return;
         setProbe((current) => ({ ...current, [server.name]: tested }));
         if (!tested.ok) return;
-        const enabled = await request(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
-        if (!mounted.current) return;
-        listed(enabled.servers);
+        await saves.turn(server.name, true);
         if (hosted) setNotice({ key: "hostedMcp.connected", params: { service: hosted.label } });
       } else if (result.phase !== "cancelled") {
         setProbe((current) => ({ ...current, [server.name]: { ok: false, error: result.message || t("mcp.auth.failed") } }));
@@ -374,7 +326,6 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
         setSignInFlow(null);
         setCallbackUrl("");
         setCallbackError(null);
-        if (mounted.current) void load();
       }
     }
   }
@@ -384,16 +335,13 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     const existing = servers.find((server) => hostedOf(server) === app);
     if (existing) { await signIn(existing); return; }
     setBusy(`hosted:${app.id}`);
-    loadGeneration.current += 1;
     setError(null);
     setCardFailure(null);
     setNotice(null);
     let added: McpServerListing | undefined;
     try {
       const name = hostedServerName(app, servers);
-      const result = await request("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name, type: "http", url: app.url, enabled: false }) });
-      if (!mounted.current) return;
-      added = listed(result.servers).find((server: McpServerListing) => server.name === name && hostedOf(server) === app);
+      added = (await saves.add({ name, type: "http", url: app.url, enabled: false })).find((server) => server.name === name && hostedOf(server) === app);
       if (!added) throw new Error(t("hostedMcp.setupFailed", { service: app.label }));
     } catch (cause) {
       if (mounted.current) setCardFailure({ id: app.id, message: friendlyError(cause) });
@@ -407,7 +355,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     setCompletingSignIn(true);
     setCallbackError(null);
     try {
-      const result = await completeMcpSignIn(signingIn, signInFlow.flowId, callbackUrl, request);
+      const result = await signIns.finish(signingIn, signInFlow.flowId, callbackUrl);
       if (signInAbort.current === controller) signInComplete.current?.(result);
     } catch (cause) {
       if (signInAbort.current === controller) setCallbackError(friendlyError(cause));
@@ -418,16 +366,13 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
 
   const signOut = async (server: McpServerListing | OwnMcpServerRow, card?: HostedApp) => {
     setBusy(`signout:${server.name}`);
-    loadGeneration.current += 1;
     setError(null);
     setCardFailure(null);
     setNotice(null);
     forgetProbe(server.name);
     try {
-      if (hostedOf(server)) {
-        listed((await request(`/api/mcp/servers/${server.name}`, { method: "PATCH", body: JSON.stringify({ enabled: false }) })).servers);
-      }
-      read(await request(`/api/mcp/servers/${server.name}/sign-out`, { method: "POST" }));
+      if (hostedOf(server)) await saves.turn(server.name, false);
+      await saves.signOut(server.name);
     } catch (cause) {
       const message = friendlyError(cause);
       if (card) setCardFailure({ id: card.id, message }); else setError(message);
@@ -441,10 +386,9 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const remove = async (server: McpServerListing) => {
     if (!(await askConfirm({ title: t("confirm.mcpRemoveTitle", { name: server.name }), body: t("confirm.mcpRemoveBody"), confirmLabel: t("confirm.remove") }))) return;
     setBusy(`delete:${server.name}`);
-    loadGeneration.current += 1;
     setError(null);
     try {
-      listed((await request(`/api/mcp/servers/${server.name}`, { method: "DELETE" })).servers);
+      await saves.remove(server.name);
       forgetProbe(server.name);
       if (editing === server.name) closeEditor();
     } catch (cause) {
@@ -519,12 +463,12 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
     const server = servers?.find((listed) => hostedOf(listed) === app);
     const connected = Boolean(connections?.[app.id]);
     const result = server && probe[server.name];
-    const failed = error || (cardFailure?.id === app.id ? cardFailure.message : null) || (result && !result.ok ? result.error : null);
-    const pending = busy !== null || signingIn !== null;
+    const failed = error || (servers === null && whyFailed ? friendlyError(whyFailed) : null) || (cardFailure?.id === app.id ? cardFailure.message : null) || (result && !result.ok ? result.error : null);
+    const pending = loading || busy !== null || signingIn !== null;
     const mine = busy === `hosted:${app.id}` || (server !== undefined && (signingIn === server.name || busy === `signout:${server.name}`));
     const signing = server !== undefined && signingIn === server.name;
-    const working = pending && (mine || busy === "load");
-    const act = () => void (servers === null ? load() : connected && server ? signOut(server, app) : connectHosted(app));
+    const working = pending && (mine || loading);
+    const act = () => void (servers === null ? ask() : connected && server ? signOut(server, app) : connectHosted(app));
     return <div data-app-tile={app.id}>
       <Group title={connected ? t("connectApps.accounts") : undefined}>
         <ActionRow name={connected ? t("apps.connected") : t("connectors.card.signInTo", { label: app.label })} hint={t(app.notice)}>
@@ -553,10 +497,11 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
   const iconCls = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-45";
   return (
     <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
-      <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}>
-        <ItemRow title={t("settings.hint.mcp")} hint={servers === null ? t("mcp.loading") : visibleServers?.length === 0 && !own.length ? t("mcp.empty.title") : undefined}>
+      <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}
+        action={servers && listFailed && <LabelAction onClick={() => void ask()}>{t("common.notRefreshed")}</LabelAction>}>
+        <ItemRow title={t("settings.hint.mcp")}>
           <div className="flex shrink-0 items-center gap-2">
-            <button type="button" onClick={() => void load()} disabled={busy !== null} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
+            <button type="button" onClick={() => void ask()} disabled={busy !== null || loading} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
               <RefreshCw size={13} aria-hidden="true" />
             </button>
             <button type="button" className="ui-button"
@@ -566,6 +511,10 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
             </button>
           </div>
         </ItemRow>
+        {servers === null && (listFailed
+          ? <ItemRow title={friendlyError(whyFailed, t("botPanel.sheet.serversError"))}><button type="button" className={pillCls} onClick={() => void ask()}>{t("common.tryAgain")}</button></ItemRow>
+          : <div aria-busy="true" className="invisible"><ItemRow title={NOTHING_YET} hint={NOTHING_YET} /></div>)}
+        {visibleServers?.length === 0 && !own.length && <NoteRow>{t("mcp.empty.title")}</NoteRow>}
         {visibleServers?.map((server) => {
           const hosted = hostedOf(server);
           const result = probe[server.name];
@@ -626,7 +575,7 @@ export function McpServersPanel({ hostedCards, hideHosted = false, noNew = false
                   />
                 </div>
               </div>
-              <McpAppsSwitch<McpServerListing> server={server} disabled={locked} onSaved={(next) => { loadGeneration.current += 1; listed(next); }} />{renderSignIn(server)}
+              <McpAppsSwitch server={server} disabled={locked} />{renderSignIn(server)}
             </div>
           );
         })}

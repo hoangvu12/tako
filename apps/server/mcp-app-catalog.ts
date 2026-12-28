@@ -75,11 +75,13 @@ function isEntry(value: unknown): value is StoredEntry {
 export class McpAppCatalog {
   private readonly file: string | null;
   private readonly now: () => number;
+  private readonly hasAppsChanged: () => void;
   private entries: Map<string, StoredEntry> | null = null;
 
-  constructor(file: string | null, options: { now?: () => number } = {}) {
+  constructor(file: string | null, options: { now?: () => number; hasAppsChanged?: () => void } = {}) {
     this.file = file;
     this.now = options.now ?? Date.now;
+    this.hasAppsChanged = options.hasAppsChanged ?? (() => {});
   }
 
   private load(): Map<string, StoredEntry> {
@@ -127,6 +129,7 @@ export class McpAppCatalog {
     const { at: _a, ...was } = before ?? { at: 0 };
     const { at: _b, ...now } = stored;
     if (!before || JSON.stringify(was) !== JSON.stringify(now) || stored.at - before.at > 60 * 60_000) this.save();
+    if (before?.apps !== next.apps) this.hasAppsChanged();
     return next;
   }
 

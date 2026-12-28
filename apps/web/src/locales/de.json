@@ -3046,7 +3046,6 @@
   "mcp.err.resultBudget": "Verwende für das Limit der Ergebnisgröße eine ganze Zahl von 0 bis 2.000.000 Zeichen.",
   "mcp.cancel": "Abbrechen",
   "mcp.save": "Speichern",
-  "mcp.loading": "MCP-Server werden geladen…",
   "mcp.empty.title": "Noch keine eigenen MCP-Server",
   "mcp.badge.on": "An",
   "mcp.secretsSaved": "Gespeicherte Geheimnisse: {keys}",

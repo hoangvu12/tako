@@ -1806,7 +1806,6 @@
   "mcp.err.resultBudget": "Giới hạn kích thước kết quả phải là số nguyên ký tự từ 0 đến 2.000.000.",
   "mcp.cancel": "Hủy",
   "mcp.save": "Lưu",
-  "mcp.loading": "Đang tải các máy chủ MCP…",
   "mcp.empty.title": "Chưa có máy chủ MCP tùy chỉnh nào",
   "mcp.badge.on": "Bật",
   "mcp.secretsSaved": "Khóa bảo mật đã lưu: {keys}",

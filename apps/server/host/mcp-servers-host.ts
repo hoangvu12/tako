@@ -33,6 +33,7 @@ export interface McpServersHostDeps {
   authState(name: string, url: string): McpAuthState;
   signInRefused(name: string, url: string): void;
   start?: McpHealthDeps["start"];
+  offChanged?: McpHealthDeps["offChanged"];
 }
 
 /** A package runner fetches its program the first time it starts, and later starts are quick: its check waits for that. */
@@ -121,6 +122,7 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     users: (name) => deps.bots().filter((bot) => started(bot).includes(name)),
     start,
     tell: deps.tell,
+    offChanged: deps.offChanged,
   });
   const restarts = new Map<string, number>();
   const health = { ...checks, changed(name: string): void { restarts.set(name, (restarts.get(name) ?? 0) + 1); checks.changed(name); } };

@@ -48,9 +48,11 @@ export function parseMcpOAuthRecord(value: unknown): McpOAuthRecord | null {
 
 export class McpOAuthStore {
   private readonly file: string;
+  private readonly stateChanged: () => void;
 
-  constructor(file: string) {
+  constructor(file: string, stateChanged: () => void = () => {}) {
     this.file = file;
+    this.stateChanged = stateChanged;
   }
 
   get(name: string, url: string): McpOAuthRecord | undefined {
@@ -60,8 +62,10 @@ export class McpOAuthStore {
 
   put(name: string, record: McpOAuthRecord): void {
     const data = this.read();
+    const before = data.servers[name];
     data.servers[name] = recordSchema.parse(record);
     this.write(data);
+    if (before?.url !== record.url || before.state !== record.state) this.stateChanged();
   }
 
   delete(name: string): void {
@@ -69,6 +73,7 @@ export class McpOAuthStore {
     if (!Object.hasOwn(data.servers, name)) return;
     delete data.servers[name];
     this.write(data);
+    this.stateChanged();
   }
 
   private key(create: boolean): string | null {

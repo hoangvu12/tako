@@ -3602,7 +3602,6 @@
   "mcp.err.resultBudget": "Use a whole number of characters from 0 to 2,000,000 for the result size limit.",
   "mcp.cancel": "Cancel",
   "mcp.save": "Save",
-  "mcp.loading": "Loading MCP servers…",
   "mcp.empty.title": "No custom MCP servers yet",
   "mcp.badge.on": "On",
   "mcp.secretsSaved": "Secrets saved: {keys}",

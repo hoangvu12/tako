@@ -2377,7 +2377,6 @@
   "mcp.err.resultBudget": "结果大小上限请使用 0 到 2,000,000 之间的整数（字符数）。",
   "mcp.cancel": "取消",
   "mcp.save": "保存",
-  "mcp.loading": "正在加载 MCP 服务器…",
   "mcp.empty.title": "还没有自定义的 MCP 服务器",
   "mcp.badge.on": "已开启",
   "mcp.secretsSaved": "已保存的密钥：{keys}",

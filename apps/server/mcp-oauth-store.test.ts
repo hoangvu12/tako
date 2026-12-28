@@ -31,6 +31,18 @@ describe("McpOAuthStore", () => {
     expect(store.get("docs", "https://evil.example.com/mcp")).toBeUndefined();
   });
 
+  it("tells when a server's sign-in state changed, not when its token was renewed", () => {
+    let told = 0;
+    const store = new McpOAuthStore(file, () => { told += 1; });
+    store.put("docs", { url: URL_A, state: "signed-in", tokens: { access: "at" } });
+    expect(told).toBe(1);
+    store.put("docs", { url: URL_A, state: "signed-in", tokens: { access: "newer" } });
+    expect(told).toBe(1);
+    store.put("docs", { url: URL_A, state: "needs-sign-in" });
+    store.delete("docs");
+    expect(told).toBe(3);
+  });
+
   it("deletes a record", () => {
     const store = new McpOAuthStore(file);
     store.put("docs", { url: URL_A, state: "needs-sign-in" });

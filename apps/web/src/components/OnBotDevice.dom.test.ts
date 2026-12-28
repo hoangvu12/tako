@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { setLocale } from "@/lib/i18n";
 import { useEngineLimits } from "@/lib/limit-resets";
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type InstanceInfo } from "@/state/store";
 import { ConnectAppsHost } from "./connect-apps/ConnectAppsHost";
 import { closeConnectApps } from "./connect-apps/open";
@@ -28,6 +29,7 @@ let root: Root | undefined;
 let asked: string[];
 beforeEach(() => {
   setLocale("en");
+  forgetAnswers();
   asked = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);

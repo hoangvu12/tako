@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Loader2 } from "../icons";
 import { t } from "@/lib/i18n";
-import { api } from "@/state/store";
+import { useToolServerSaves } from "@/state/server-data/tool-servers";
 import { Switch } from "./SettingsPrimitives";
 import { friendlyError } from "@/lib/plain-error";
 
-export function McpAppsSwitch<T>({ server, disabled, onSaved }: {
+export function McpAppsSwitch({ server, disabled }: {
   server: { name: string; apps?: boolean; hasApps?: boolean };
   disabled: boolean;
-  onSaved(servers: T[]): void;
 }) {
+  const { showApps } = useToolServerSaves();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (typeof server.apps !== "boolean") return null;
@@ -19,8 +19,7 @@ export function McpAppsSwitch<T>({ server, disabled, onSaved }: {
     setBusy(true);
     setError(null);
     try {
-      const result = await api<{ servers?: T[] }>(`/api/mcp/servers/${encodeURIComponent(server.name)}`, { method: "PATCH", body: JSON.stringify({ apps: !on }) });
-      onSaved(result.servers ?? []);
+      await showApps(server.name, !on);
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {

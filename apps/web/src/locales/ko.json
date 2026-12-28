@@ -2200,7 +2200,6 @@
   "mcp.err.resultBudget": "결과 크기 제한은 0에서 2,000,000 사이의 정수 글자 수로 쓰세요.",
   "mcp.cancel": "취소",
   "mcp.save": "저장",
-  "mcp.loading": "MCP 서버 불러오는 중…",
   "mcp.empty.title": "아직 사용자 지정 MCP 서버가 없어요",
   "mcp.badge.on": "켜짐",
   "mcp.secretsSaved": "저장된 비밀 값: {keys}",

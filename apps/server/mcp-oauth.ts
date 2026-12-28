@@ -207,9 +207,9 @@ export class McpOAuthManager {
    * once, except when the server shuts down. */
   constructor(options: {
     file: string; lifetimeMs?: number; clients?: (name: string, url: string) => McpOAuthClientConfig | undefined; isOwnerLive?: (owner: string) => boolean;
-    onSettled?(name: string, phase: McpSignInPhase, owner: string): void;
+    onSettled?(name: string, phase: McpSignInPhase, owner: string): void; stateChanged?(): void;
   }) {
-    this.store = new McpOAuthStore(options.file);
+    this.store = new McpOAuthStore(options.file, options.stateChanged);
     this.isOwnerLive = options.isOwnerLive ?? (() => true);
     this.onSettled = options.onSettled ?? (() => {});
     this.lifetimeMs = options.lifetimeMs ?? DEFAULT_LIFETIME_MS;

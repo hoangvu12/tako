@@ -2089,7 +2089,6 @@
   "mcp.err.resultBudget": "結果サイズの上限には 0〜2,000,000 の整数（文字数）を入力してください。",
   "mcp.cancel": "キャンセル",
   "mcp.save": "保存",
-  "mcp.loading": "MCP サーバーを読み込んでいます…",
   "mcp.empty.title": "カスタムの MCP サーバーはまだありません",
   "mcp.badge.on": "オン",
   "mcp.secretsSaved": "保存済みのシークレット: {keys}",

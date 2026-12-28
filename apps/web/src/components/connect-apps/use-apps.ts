@@ -8,7 +8,7 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
-import { useMcpServers } from "@/lib/mcp-servers";
+import { useToolServers } from "@/state/server-data/tool-servers";
 import { useOtherDevice } from "@/lib/other-device";
 import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId } from "../../../../../packages/shared/app-tokens";
@@ -89,7 +89,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   const tokens = useTokenApps();
   const mailboxes = useMailboxes();
   const remote = useRemoteApps();
-  const mcpServers = useMcpServers().servers;
+  const mcpServers = useToolServers().value?.servers ?? null;
   const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownHosted.get(device) ?? null);
   const logins = useLogins();
   const onePassword = logins.value?.onePassword ?? null;

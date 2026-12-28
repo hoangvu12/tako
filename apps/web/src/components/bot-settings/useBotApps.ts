@@ -4,7 +4,7 @@ import { useRereadOn } from "@/lib/list-changes";
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
 import { THIS_DEVICE } from "@/lib/device-facts";
-import { apiOf } from "@/lib/device-api";
+import { useMailboxStatus } from "@/state/server-data/mailboxes";
 import type { Bot } from "@/state/store";
 import { appListingsById } from "@/lib/app-listings";
 import { preloadConnectedApps, useConnectedApps, connectedAppIds, type ConnectedApps } from "@/lib/connected-apps";
@@ -80,15 +80,14 @@ export function useBotApps(bot: Bot): BotApps {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
   const connected = useConnectedApps(deviceId);
   const [cards, setCards] = useState<ReadonlyMap<string, AppCard>>(new Map());
-  const [mailbox, setMailbox] = useState<{ deviceId: string; email: EmailStatus } | null>(null);
+  const mailboxes = useMailboxStatus();
   const [reads, setReads] = useState(0);
-  useRereadOn(["connected-apps", "mailboxes"], () => setReads((count) => count + 1));
+  useRereadOn(["connected-apps"], () => setReads((count) => count + 1));
   useEffect(() => {
     let alive = true;
     void preloadConnectedApps({ device: deviceId, force: reads > 0 });
     void loadAppCards().then((found) => { if (alive) setCards(found); });
-    apiOf(deviceId)<EmailStatus>("/api/email").then((email) => { if (alive) setMailbox({ deviceId, email }); }).catch(() => {});
     return () => { alive = false; };
   }, [deviceId, reads]);
-  return botAppsFrom(bot, connected, cards, mailbox?.deviceId === deviceId ? mailbox.email : null);
+  return botAppsFrom(bot, connected, cards, mailboxes.value);
 }

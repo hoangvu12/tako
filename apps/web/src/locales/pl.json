@@ -2060,7 +2060,6 @@
   "mcp.err.resultBudget": "Podaj liczbę całkowitą znaków od 0 do 2 000 000 dla limitu rozmiaru wyniku.",
   "mcp.cancel": "Anuluj",
   "mcp.save": "Zapisz",
-  "mcp.loading": "Wczytywanie serwerów MCP…",
   "mcp.empty.title": "Brak własnych serwerów MCP",
   "mcp.badge.on": "Wł.",
   "mcp.secretsSaved": "Zapisane sekrety: {keys}",

@@ -288,12 +288,13 @@ it("lists the connected apps on whichever device a bot moves to, and only that d
   const connected = (app: string) => ({ accounts: [{ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 }] });
   answers["GET /api/connectors/accounts?onDevice=laptop-c"] = connected("slack");
   answers["GET /api/connectors/accounts?onDevice=server-a"] = connected("notion");
-  answers["GET /api/email?onDevice=laptop-c"] = { state: "connected" };
+  answers["GET /api/email?onDevice=laptop-c"] = { state: "connected", accounts: [] };
   answers["GET /api/email?onDevice=server-a"] = "down";
   function Apps({ bot }: { bot: Bot }) { const { phase, apps } = useBotApps(bot); return createElement("p", null, `${phase}: ${apps.map((app) => app.label).join()}`); }
-  await show(createElement(Apps, { bot: juniper }));
+  await show(createElement(OnBotDevice, { of: juniper, children: createElement(Apps, { bot: juniper }) }));
   expect(text()).toBe("ready: Email,Slack");
-  await show(createElement(Apps, { bot: { ...juniper, device: SERVER } }));
+  const moved = { ...juniper, device: SERVER };
+  await show(createElement(OnBotDevice, { of: moved, children: createElement(Apps, { bot: moved }) }));
   expect(text()).toBe("ready: Notion");
 });
 

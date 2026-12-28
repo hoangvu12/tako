@@ -24,6 +24,7 @@ vi.mock("@/lib/mcp-sign-in", async (original) => ({
 vi.mock("@/lib/app-links", () => ({ openExternalLink: vi.fn(async () => {}) }));
 vi.mock("./bot-panel/panel-link", () => ({ openBotSettings: fixture.openBotSettings }));
 
+import { forgetAnswers } from "@/state/server-data/kept-answers";
 import { McpServersPanel } from "./McpServersPanel";
 
 interface Listing { name: string; type: "http"; url: string; headerKeys: string[]; enabled: boolean; auth: "signed-in" | "needs-sign-in" }
@@ -35,7 +36,8 @@ let servers: Listing[];
 let testRequest: { resolve: (value: unknown) => void; signal?: AbortSignal } | null;
 let shown: (id: string) => boolean;
 
-const settle = () => act(async () => { for (let turn = 0; turn < 5; turn += 1) await Promise.resolve(); });
+const LONGER_THAN_A_FEW_SAVES_IN_A_ROW_MS = 400;
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(LONGER_THAN_A_FEW_SAVES_IN_A_ROW_MS); });
 const card = (app: HostedApp) => host.querySelector<HTMLElement>(`[data-app-tile="${app.id}"]`)!;
 const button = (app: HostedApp, label: string) => [...card(app).querySelectorAll("button")].find((element) => element.textContent?.trim() === label)!;
 const calls = (method: string) => fixture.api.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method)
@@ -54,6 +56,8 @@ async function mount() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  forgetAnswers();
   setLocale("en");
   testRequest = null;
   servers = [];
@@ -62,10 +66,10 @@ beforeEach(() => {
   fixture.runMcpSignIn.mockResolvedValue({ phase: "succeeded", flowId: "00000000-0000-4000-8000-000000000000", authorizationUrl: null });
   fixture.api.mockImplementation((path: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
-    if (path === "/api/mcp/servers" && !init?.method) return Promise.resolve({ servers });
+    if (path === "/api/mcp/servers" && !init?.method) return Promise.resolve({ servers: servers.map((server) => ({ ...server })), own: [] });
     if (path === "/api/mcp/servers" && init?.method === "POST") {
       servers.push({ headerKeys: [], auth: "needs-sign-in", ...body });
-      return Promise.resolve({ servers });
+      return Promise.resolve({ servers: servers.map((server) => ({ ...server })), own: [] });
     }
     const named = /^\/api\/mcp\/servers\/([^/]+)(\/sign-out|\/test)?$/.exec(path);
     const server = named && servers.find((entry) => entry.name === named[1]);
@@ -75,14 +79,15 @@ beforeEach(() => {
         init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });
     }
-    if (server && named[2] === "/sign-out") { server.auth = "needs-sign-in"; return Promise.resolve({ servers }); }
-    if (server && init?.method === "PATCH") { server.enabled = body.enabled; return Promise.resolve({ servers }); }
+    if (server && named[2] === "/sign-out") { server.auth = "needs-sign-in"; return Promise.resolve({ servers: servers.map((server) => ({ ...server })), own: [] }); }
+    if (server && init?.method === "PATCH") { server.enabled = body.enabled; return Promise.resolve({ servers: servers.map((server) => ({ ...server })), own: [] }); }
     return Promise.reject(new Error(`unexpected ${init?.method ?? "GET"} ${path}`));
   });
 });
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  vi.useRealTimers();
 });
 
 describe.each(HOSTED_MCP_APPS)("The $label card", (app) => {
@@ -189,7 +194,7 @@ describe.each(HOSTED_MCP_APPS)("The $label card", (app) => {
     expect(card(app).textContent).toContain("Connected");
     await act(async () => button(app, "Disconnect").click());
     await settle();
-    expect(fixture.api.mock.calls.map(([path]) => path).slice(-2)).toEqual([`/api/mcp/servers/${app.id}`, `/api/mcp/servers/${app.id}/sign-out`]);
+    expect(fixture.api.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method).map(([path]) => path)).toEqual([`/api/mcp/servers/${app.id}`, `/api/mcp/servers/${app.id}/sign-out`]);
     expect(calls("PATCH")).toEqual([[`/api/mcp/servers/${app.id}`, { enabled: false }]]);
   });
 

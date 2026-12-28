@@ -1174,7 +1174,6 @@
   "mcp.field.args": "Arguments · un par ligne",
   "mcp.cancel": "Annuler",
   "mcp.save": "Enregistrer",
-  "mcp.loading": "Chargement des serveurs MCP…",
   "mcp.empty.title": "Aucun serveur MCP personnalisé pour l'instant",
   "mcp.badge.on": "Activé",
   "mcp.secretsSaved": "Secrets enregistrés : {keys}",

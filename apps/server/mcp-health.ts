@@ -21,6 +21,7 @@ export interface McpHealthDeps {
   users(name: string): Bot[];
   start(name: string, server: McpServerSpec, botId: string): Promise<{ ok: true } | { ok: false; error: string }>;
   tell(text: string, about: Bot): void;
+  offChanged?(): void;
   now?(): number;
 }
 
@@ -69,11 +70,13 @@ export function createMcpHealth(deps: McpHealthDeps) {
   const record = (name: string, server: CommandServer, botId: string, key: string, result: { ok: true } | { ok: false; error: string }) => {
     const current = deps.servers()[name];
     if (!current || startKey(current) !== key) return;
+    const wasOff = checkOf(name, server, botId)?.ok === false;
     const health = state[name]?.key === key && state[name]!.checks ? state[name]! : (state[name] = { key, checks: {} });
     health.checks[standsFor(server, botId)] = result.ok ? { ok: true, at: now() } : { ok: false, at: now(), error: result.error };
     const tell = !result.ok && !server.ownApp && health.told !== key;
     if (tell) health.told = key;
     save();
+    if (wasOff === result.ok) deps.offChanged?.();
     if (!tell) return;
     const about = deps.users(name).find((bot) => bot.id === botId) ?? deps.users(name)[0];
     if (about) deps.tell(offNotice(name, server.bot ? about : null), about);
