@@ -51,8 +51,8 @@ describe("a call that cannot start says why", () => {
 it("does not call a chat gone while a connected computer has not told Home which bots it has", async () => {
   const linked = await launchLinkedServers(["Studio PC", "Workshop PC"], { wires: true, env: { TAKO_NO_TEST_BOTS: "1" } });
   try {
-    const firstHome = (await (await fetch(`${linked.servers[0]!.url}/api/home`)).json() as { home: string }).home;
-    const at = linked.servers.findIndex(({ id }) => id !== firstHome);
+    const [homeUntilChosen] = linked.servers.map(({ id }) => id).sort();
+    const at = linked.servers.findIndex(({ id }) => id !== homeUntilChosen);
     const here = linked.servers[at]!;
     const call = async () => {
       const answer = await fetch(`${here.url}/api/voice/call/start`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ botId: "not-listed-yet", client: "desktop" }) });
