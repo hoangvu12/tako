@@ -51,11 +51,13 @@ async function create(name: string): Promise<Bot> {
   return { id: bot.id, threadId: bot.threadId };
 }
 
+const resultWritten = () => existsSync(results) && readFileSync(results, "utf8").endsWith("\n");
+
 async function script(bot: Bot, code: string, more: { timeout_ms?: number; title?: string; steps?: string[] } = {}): Promise<{ ok: boolean; text: string }> {
   writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { title: "Look around", script: code, ...more } }]));
   rmSync(results, { force: true });
   await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
-  await expect.poll(() => existsSync(results), { timeout: 30_000 }).toBe(true);
+  await expect.poll(resultWritten, { timeout: 30_000 }).toBe(true);
   const { ok, content } = JSON.parse(readFileSync(results, "utf8")) as { ok: boolean; content: Array<{ text: string }> | string };
   return { ok, text: typeof content === "string" ? content : content.map((part) => part.text).join("\n") };
 }
@@ -87,7 +89,7 @@ async function answerOnlyCard(bot: Bot, behavior: "allow" | "deny"): Promise<voi
   writeFileSync(calls, JSON.stringify(callInTheNewsTurn));
   rmSync(results, { force: true });
   expect((await api(`/api/threads/${bot.threadId}/respond`, { body: { requestId: card!.requestId, behavior } })).status).toBe(200);
-  if (behavior === "allow") await expect.poll(() => existsSync(results), { timeout: 30_000 }).toBe(true);
+  if (behavior === "allow") await expect.poll(resultWritten, { timeout: 30_000 }).toBe(true);
 }
 
 const outcomes = async (bot: Bot) => (await lists(bot))[0]!.scriptList.items.map(({ state, error }) => error ?? state);

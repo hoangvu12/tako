@@ -60,7 +60,7 @@ async function script(bot: Bot, code: string): Promise<{ ok: boolean; text: stri
   writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { title: "Look around", script: code } }]));
   rmSync(results, { force: true });
   await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
-  await expect.poll(() => existsSync(results), { timeout: 40_000 }).toBe(true);
+  await expect.poll(() => existsSync(results) && readFileSync(results, "utf8").endsWith("\n"), { timeout: 40_000 }).toBe(true);
   writeFileSync(calls, "[]");
   const { ok, content } = JSON.parse(readFileSync(results, "utf8")) as { ok: boolean; content: Array<{ text: string }> | string };
   return { ok, text: typeof content === "string" ? content : content.map((part) => part.text).join("\n") };
