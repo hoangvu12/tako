@@ -43,6 +43,10 @@ jobs:
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
         run: node scripts/guards.mjs "$BASE" HEAD
+      - name: the text of the release
+        if: ${{ !cancelled() }}
+        working-directory: src
+        run: node scripts/release-text.mjs
       - name: languages
         if: ${{ !cancelled() }}
         working-directory: src

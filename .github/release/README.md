@@ -31,8 +31,11 @@ noncommercial purposes.
 to rebuild unchanged code).
 
 1. The version is the one in `package.json`: raise it there before each
-   release. A version is released once. If the code is unchanged since the
-   last release, the run stops.
+   release, and write what is new for a person in
+   `.github/release/notes/<version>.md`: at most 20 lines, each starting with `- `,
+   without `**` or backticks, because the app shows them as typed. The run
+   stops without that file. A version is released once. If the code is
+   unchanged since the last release, the run stops.
 2. The repo's checks run: locale check, lint, typecheck, every vitest
    file on Linux in 14 shards, the broker and Electron tests, and the
    packaged-server test.
@@ -41,8 +44,8 @@ to rebuild unchanged code).
    The server package is installed and started, and each artifact is
    checked for `LICENSE`.
 4. Only when every job but the Mac build passed, the release `v<version>` is
-   published and marked latest, with the commits since the last release as
-   its notes.
+   published and marked latest, with `.github/release/notes/<version>.md` as its
+   notes.
 5. The release's `latest.json` is signed with the `DUSK_RELEASE_SIGNING_KEY`
    secret and copied into the `feed` release, which installed apps and
    servers update from.

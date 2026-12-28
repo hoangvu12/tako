@@ -39,8 +39,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: src
-          fetch-depth: 0
-          filter: blob:none
       - name: version
         id: version
         working-directory: src
@@ -65,7 +63,6 @@ jobs:
           if [ -n "$tag" ]; then
             last=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
               | sed -n 's/.*<!-- fingerprint: \([0-9a-f]*\) -->.*/\1/p')
-            echo "previous=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" >> "$GITHUB_OUTPUT"
           fi
           if [ "$FORCE" = "true" ] || [ "$last" != "$FINGERPRINT" ]; then
             echo build=true >> "$GITHUB_OUTPUT"
@@ -77,18 +74,17 @@ jobs:
         if: steps.changed.outputs.build == 'true'
         working-directory: src
         env:
-          PREVIOUS: ${{ steps.changed.outputs.previous }}
           FINGERPRINT: ${{ steps.version.outputs.fingerprint }}
         run: |
+          text=$(node scripts/release-text.mjs)
           {
-            echo "Forked from [dusk bot](https://github.com/DuskBotAI/duskbot) 0.2.48."
+            echo "### What's new"
             echo
-            echo "Personal, noncommercial build under the PolyForm Noncommercial License 1.0.0 (see LICENSE)."
+            echo "$text"
             echo
-            if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" HEAD 2>/dev/null; then
-              echo "### Changes since the last release"
-              git log --first-parent --reverse --format='- %s' "$PREVIOUS..HEAD" | head -300
-            fi
+            echo "---"
+            echo
+            echo "Forked from [dusk bot](https://github.com/DuskBotAI/duskbot) 0.2.48. Personal, noncommercial build under the PolyForm Noncommercial License 1.0.0 (see LICENSE)."
             echo
             echo "<!-- fingerprint: $FINGERPRINT -->"
           } > ../report.md

@@ -93,8 +93,8 @@ table with every file including the CLI and the APK's version, how each kind of 
 closed issue and uncurated commit folded away) and moves the curated lines into
 the changelog (`changelog.json`), which dusk.bot/changelog and the apps' What's new
 read. Draft lines from commits stay in the folded part until someone writes them in user words. `release-all.ts`
-refuses a version with no changelog entry; release.yml uses the generated body for the draft (falling back to GitHub's
-generated notes).
+refuses a version with no changelog entry. `release.yml` does not use this body: its text is
+`.github/release/notes/<version>.md` (see [How a release is made](../.github/release/README.md#how-a-release-is-made)).
 
 ## Putting a release on dusk.bot
 
