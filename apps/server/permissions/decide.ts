@@ -136,7 +136,7 @@ export function createDecide(deps: DecideDeps) {
     }
     if (drafted) {
       log("card-shown", result.outcome === "ask" ? "draft" : result.cause, result.outcome === "ask" ? result.why : result.detail);
-      return card();
+      return card(undefined, result.outcome === "ask" && result.ruleToAllow ? { ruleOffer: result.ruleToAllow } : undefined);
     }
     if (result.outcome === "ask") {
       log("card-shown", "stopped", result.why);

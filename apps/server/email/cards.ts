@@ -95,8 +95,8 @@ export function createEmailCards(deps: EmailCardsDeps) {
     waitingOf: (botId: string): string[] => emails.all().filter((email) => email.botId === botId && email.state === "waiting")
       .map(({ review, call }) => review?.subject || review?.to.join(", ") || (outboundCard([call]).app ?? call.slug)),
 
-    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string; askFirstRule?: string }): string {
-      const { bot, threadId, call, review, files, ownMailbox, inReplyToId, askFirstRule } = input;
+    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string; askFirstRule?: string; ruleOffer?: string }): string {
+      const { bot, threadId, call, review, files, ownMailbox, inReplyToId, askFirstRule, ruleOffer } = input;
       const key = sendKey([call]);
       const waiting = emails.all().filter((email) => email.botId === bot.id && email.state !== "settled");
       if (waiting.some((email) => email.threadId === threadId && store.messagesFor(threadId).find((message) => message.id === email.messageId)?.card?.send?.key === key)) return ALREADY_WAITS;
@@ -109,6 +109,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
         waits: true, revision: 1, requestId, tool: call.slug, actionKind: "message", outboundRequest: { tool: call.slug, app, calls }, send: { key },
         held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound",
         ...(askFirstRule ? { stoppedBy: "your-rule" as const, askFirstRule } : {}),
+        ...(ruleOffer ? { ruleOffer } : {}),
       }, (messageId) => ({ requestId, botId: bot.id, threadId, messageId, call: structuredClone(call), review, files, ...(ownMailbox ? { ownMailbox } : {}), ...(inReplyToId ? { inReplyToId } : {}), revision: 1, edited: false, state: "waiting" }));
       appendDecision(deps.dataDir, { threadId, requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle, decision: "card-shown", source: "outbound" });
       return EMAIL_WAITS;

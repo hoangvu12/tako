@@ -208,6 +208,11 @@ describe("a message that goes out as written", () => {
     expect(await onAuto({ answer: () => Promise.reject(new Error("overloaded")) }).step(EMAIL)).toMatchObject({ outcome: "card" });
   });
 
+  it("offers the rule the second AI names with the draft, as on any other card", async () => {
+    const rule = "Sending Petra the time needs no question.";
+    expect(await onAuto({ answer: async () => ({ decision: "ask", rule }) }).step(EMAIL)).toMatchObject({ outcome: "card", rule: { ruleOffer: rule } });
+  });
+
   it("checks every message anew, also the same one twice in a turn", async () => {
     const auto = onAuto();
     await auto.step(EMAIL); await auto.step(EMAIL);

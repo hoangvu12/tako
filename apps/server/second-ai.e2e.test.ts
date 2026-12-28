@@ -3,31 +3,39 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, type VerificationServer } from "../../scripts/control-tako.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 import { setMode } from "./testing/permission-mode.ts";
 import { signInAsPerson } from "./testing/your-computer.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "tako-second-ai-")), answers = join(folder, "answers.json"), checks = join(folder, "checks.jsonl");
-const secondAi = (decision: "allow" | "ask", why: string, rule: string | null = null) => writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why, rule }) }));
+const secondAi = (decision: "allow" | "ask", why: string, rule: string | null = null, matchedRule: string | null = null) => writeFileSync(answers, JSON.stringify({ personWords: JSON.stringify({ decision, why, rule, matchedRule }) }));
 const questions = () => existsSync(checks) ? readFileSync(checks, "utf8").trim().split("\n").filter((line) => line.includes("personWords")) : [];
 const owner = randomBytes(32).toString("base64url"), realFetch = globalThis.fetch;
-const sockets: Socket[] = [], mounts: McpConnection[] = [];
-let fixture: VerificationServer;
+const sockets: Socket[] = [], mounts: McpConnection[] = [], working = new Set<string>();
+let fixture: VerificationServer, apps: FakeApps;
 
 beforeAll(async () => {
   secondAi("ask", "Nobody asked for this.");
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
-  fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner });
+  apps = await startFakeApps();
+  fixture = await launchVerificationServer({ TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_VERSION: "2.1.296", FAKE_CLAUDE_TEXT_ROUTES: answers, FAKE_CLAUDE_TEXT_LOG: checks, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner });
+  for (const app of ["gmail", "slack", "twitter"]) await api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }, 201);
 }, 60_000);
+afterEach(async () => {
+  for (const botId of working) await api("POST", `/api/bots/${botId}/interrupt`);
+  working.clear();
+});
 afterAll(async () => {
   globalThis.fetch = realFetch;
   for (const socket of sockets) socket.destroy();
   await Promise.all(mounts.map((mount) => mount.close()));
   await fixture?.close();
+  await apps?.close();
   await removeTempDir(folder);
 });
 
@@ -46,6 +54,7 @@ async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string
   if (more) await api("PATCH", `/api/bots/${bot.id}`, more);
   rmSync(dumpPath, { force: true });
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Tidy up the old logs." }, 202);
+  working.add(bot.id);
   await expect.poll(() => existsSync(dumpPath), { timeout: 15_000 }).toBe(true);
   const dump = JSON.parse(readFileSync(dumpPath, "utf8"));
   const cards = async (): Promise<any[]> => (await api("GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages.flatMap((message: any) => message.card ?? []);
@@ -55,7 +64,7 @@ async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string
       await expect.poll(async () => (await cards()).some((card) => !card.answered), { timeout: 15_000 }).toBe(true);
       return (await cards()).find((card) => !card.answered);
     },
-    respond: (requestId: string, behavior: "allow" | "deny", more: { saveRule?: true } = {}) => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior, ...more }),
+    respond: (requestId: string, behavior: "allow" | "deny", more: { saveRule?: true; edits?: Record<string, unknown>; revision?: number } = {}) => api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior, ...more }),
     engineAsks: async (tool: string, input: Record<string, unknown>) => {
       const socket = connect(dump.askSocket);
       sockets.push(socket);
@@ -68,8 +77,8 @@ async function turnOf(mode: "auto" | "supervised" | "full", more?: Record<string
       socket.write(`${JSON.stringify({ t: "ask", id, tool, input })}\n`);
       return { answer };
     },
-    calls: async (name: string, args: Record<string, unknown>) => {
-      const mount = connectMcp(dump.mcpConfig.mcpServers.agents);
+    calls: async (name: string, args: Record<string, unknown>, server: "agents" | "apps" = "agents") => {
+      const mount = connectMcp(dump.mcpConfig.mcpServers[server]);
       mounts.push(mount);
       return (await mount.request("tools/call", { name, arguments: args })).result!;
     },
@@ -286,4 +295,42 @@ it("saves the rule the second AI offers on Always allow, shows it to the next ch
   expect((await turn.cards())[0].ruleSaved).toEqual({ rule: RULE, undone: true });
   await (await turn.engineAsks("Bash", { command: "rm -r logs/2023" })).answer;
   expect(questions().at(-1)).not.toContain(RULE);
+}, 60_000);
+
+it.each([
+  { what: "an email", app: "gmail", action: "gmail_send_email", written: (body: string) => ({ receiver: ["anna@example.com"], subject: "Weekly report", body, body_type: "plain_text" }), edits: { to: ["anna@example.com"], subject: "Weekly report", body: "As the person wrote it" } },
+  { what: "a message", app: "slack", action: "slack_post_message", written: (text: string) => ({ channel: "team", text }), edits: { text: "As the person wrote it" } },
+  { what: "a post", app: "twitter", action: "create-tweet", written: (text: string) => ({ text }), edits: { text: "As the person wrote it" } },
+])("sends $what as the person edited it on Always allow, lets the next one go under the rule, and asks again after Undo", async ({ app, action, written, edits }) => {
+  const RULE = `Sending the weekly report with ${app} needs no question.`;
+  const turn = await turnOf("auto", { composio: true }), before = apps.calls.length;
+  const send = (text: string) => turn.calls("run_app_action", { app, action, input: written(text) }, "apps");
+  const wentOut = () => apps.calls.slice(before).filter((call) => call.action === action).map((call) => JSON.stringify(call.input));
+  const neverAsk = async () => (await api("GET", "/api/config")).permissions.rules.neverAsk;
+
+  secondAi("ask", "You have not seen this text.", RULE);
+  const first = send("Report one"), card = await turn.waiting();
+  expect(card).toMatchObject({ ruleOffer: RULE });
+  await turn.respond(card.requestId, "allow", { saveRule: true, edits, ...(card.revision ? { revision: card.revision } : {}) });
+  const said = await first;
+  expect(said.isError, said.content![0]!.text).not.toBe(true);
+  await expect.poll(wentOut, { timeout: 10_000 }).toEqual([expect.stringContaining("As the person wrote it")]);
+  expect((await turn.cards())[0].ruleSaved).toEqual({ rule: RULE });
+  expect(await neverAsk()).toEqual([RULE]);
+
+  secondAi("allow", "Your rule covers it.", null, RULE);
+  await send("Report two");
+  expect(questions().at(-1)).toContain(RULE);
+  expect(wentOut()).toEqual([expect.anything(), expect.stringContaining("Report two")]);
+  expect((await turn.cards()).filter((one) => !one.answered)).toEqual([]);
+
+  await api("POST", `/api/threads/${turn.bot.threadId}/card-rule`, { requestId: card.requestId, save: false });
+  expect(await neverAsk()).toEqual([]);
+  secondAi("ask", "You have not seen this text.", RULE);
+  const third = send("Report three"), again = await turn.waiting();
+  expect(questions().at(-1)).not.toContain(RULE);
+  expect(wentOut()).toHaveLength(2);
+  await turn.respond(again.requestId, "deny");
+  await third;
+  expect(wentOut()).toHaveLength(2);
 }, 60_000);
