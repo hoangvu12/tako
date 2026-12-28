@@ -160,8 +160,8 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
             {wakingLine && shown && <p role="status" data-home-waking="" className="px-6 pb-3 pt-1 text-center text-label text-balance text-ink-secondary">{t(wakingLine)}</p>}
             {state.loadFailed && <EmptyState tone="error" tako={{ look: "plain", state: "sad" }} className={shown ? "pb-4 pt-2" : "pt-16"} title={t(failedCard.title)} body={t(failedCard.body)}
               action={failedCard.action === "update" ? { label: t("mobile.update.button"), onClick: () => void platform.openExternal(ANDROID_APP_URL) }
-                : { label: t("mobile.home.retry"), icon: <RotateCcw size={17} aria-hidden />, onClick: retryLoad }}
-              secondary={failedCard.action === "update" ? { label: t("mobile.home.retry"), onClick: retryLoad } : undefined} />}
+                : { label: t("common.tryAgain"), icon: <RotateCcw size={17} aria-hidden />, onClick: retryLoad }}
+              secondary={failedCard.action === "update" ? { label: t("common.tryAgain"), onClick: retryLoad } : undefined} />}
             {!shown || !listIn ? null : pinned.length + entries.length === 0 ? (
               <EmptyState mascot="blue" className="pt-20" title={t("mobile.home.emptyTitle")} body={t("mobile.home.emptyBody")}
                 action={{ label: t("mobile.home.emptyAction"), icon: <Plus size={18} aria-hidden />, onClick: () => onOpenSheet({ kind: "create" }) }} />

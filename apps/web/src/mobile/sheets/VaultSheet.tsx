@@ -96,7 +96,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
               <li><NavRow icon={Plus} title={t("mobile.vault.addLogin")} drill={false} onClick={() => setAdding(true)} /></li>
             </ul></Rows>
           : loginList.value && secretList.value ? <EmptyState tako={{ look: "shades" }} title={t("mobile.vault.empty")} body={t("mobile.vault.emptyHint")} action={{ label: t("mobile.vault.addLogin"), onClick: () => setAdding(true), icon: <Plus aria-hidden size={18} /> }} className="pt-16" />
-          : <EmptyState tone="error" tako={{ look: "shades", state: "sad" }} title={t("mobile.vault.loadErrorTitle")} body={t("mobile.vault.loadErrorBody")} action={{ label: t("mobile.vault.retry"), onClick: askAgain }} className="pt-16" />}
+          : <EmptyState tone="error" tako={{ look: "shades", state: "sad" }} title={t("mobile.vault.loadErrorTitle")} body={t("mobile.vault.loadErrorBody")} action={{ label: t("common.tryAgain"), onClick: askAgain }} className="pt-16" />}
         <div className="relative h-6">{notRefreshed.length > 0 && <Pressable onClick={() => { for (const list of notRefreshed) void list.askAgain(); }} className="absolute inset-x-0 top-0 truncate px-4 pt-1 text-left text-body text-ink-secondary before:absolute before:-inset-y-2 before:inset-x-0">{t("common.notRefreshed")}</Pressable>}</div>
       </div>
       <VaultContactsSection isListAboveWaiting={isWaiting} />

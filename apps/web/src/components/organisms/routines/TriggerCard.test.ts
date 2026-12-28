@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe("the chat card a bot-made automation leaves", () => {
-  const sentence = "Every weekday at 9 AM, Scout summarizes the inbox and posts the three priorities";
+  const sentence = "Every weekday at 9\u00a0AM, Scout summarizes the inbox and posts the three priorities";
 
   it("says what was set up in one sentence, what happens next, and offers Pause, Edit and Undo, never a confirmation", () => {
     const html = render(scheduleCard);

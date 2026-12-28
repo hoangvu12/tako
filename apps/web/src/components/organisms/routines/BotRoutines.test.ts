@@ -63,7 +63,7 @@ describe("a bot's routines in its panel", () => {
   it("lists its routines and webhooks by name and when they run, and opens the one that is pressed", () => {
     fixture.state.webhooks = [webhook];
     mount();
-    expect(row("routine-1").textContent).toBe("Morning summaryEvery day at 9 AM");
+    expect(row("routine-1").textContent).toBe("Morning summaryEvery day at 9\u00a0AM");
     expect(row("routine-1").querySelector("[role=switch]")!.getAttribute("aria-checked")).toBe("true");
     expect(row("hook-1").textContent).toContain("When another app sends something");
     flushSync(() => row("hook-1").querySelector<HTMLButtonElement>("button:not([role=switch])")!.click());
@@ -193,7 +193,7 @@ describe("what a bot set to happen later on its own", () => {
 
   it("lists the bot's routines with no row to add one", () => {
     mount();
-    expect([...container.querySelectorAll("button:not([role=switch])")].map((button) => button.textContent)).toEqual(["Morning summaryEvery day at 9 AM"]);
+    expect([...container.querySelectorAll("button:not([role=switch])")].map((button) => button.textContent)).toEqual(["Morning summaryEvery day at 9\u00a0AM"]);
     expect(container.textContent).not.toContain("Add a routine");
   });
 });

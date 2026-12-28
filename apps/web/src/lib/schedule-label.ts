@@ -18,12 +18,17 @@ export function intervalLabel(minutes: number): string {
   return t("automations.when.everyHoursMinutes", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
+export const isWorkWeek = (days: number[]) => days.join(",") === "1,2,3,4,5";
+
+export const shortDays = (days: number[]) => days.map((day) => dayName(day, "short")).join(", ");
+
+export const untilDate = (at: number) =>
+  t("automations.when.until", { date: new Date(at).toLocaleDateString(activeLocale(), { month: "short", day: "numeric", year: "numeric" }) });
+
 function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interval" }>): string[] {
   const details: string[] = [];
   if (schedule.weekdays && schedule.weekdays.length < 7) {
-    details.push(schedule.weekdays.join(",") === "1,2,3,4,5"
-      ? t("routines.repeat.weekdays")
-      : schedule.weekdays.map((day) => dayName(day, "short")).join(", "));
+    details.push(isWorkWeek(schedule.weekdays) ? t("routines.repeat.weekdays") : shortDays(schedule.weekdays));
   }
   if (schedule.window) {
     const wallTime = (time: string) => {
@@ -33,7 +38,7 @@ function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interv
     details.push(`${wallTime(schedule.window.start)}–${wallTime(schedule.window.end)}`);
   }
   if (schedule.endsAt != null) {
-    details.push(t("automations.when.until", { date: new Date(schedule.endsAt).toLocaleDateString(activeLocale(), { month: "short", day: "numeric", year: "numeric" }) }));
+    details.push(untilDate(schedule.endsAt));
   }
   return details;
 }
@@ -64,7 +69,7 @@ export function scheduleLabel(schedule: RoutineSchedule | { type: "once"; at: nu
 
 export function dailyWhen(time: string, days: number[]): string {
   if (days.length === 7) return t("automations.when.everyDay", { time });
-  if (days.join(",") === "1,2,3,4,5") return t("automations.when.everyWeekday", { time });
+  if (isWorkWeek(days)) return t("automations.when.everyWeekday", { time });
   const names = days.map((day) => dayName(day, days.length === 1 ? "long" : "short"));
   return t("automations.when.everyDays", { days: new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names), time });
 }

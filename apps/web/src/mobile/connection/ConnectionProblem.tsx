@@ -111,7 +111,7 @@ export function ConnectionProblemCard({ notice, place, trying, onRetry }: { noti
               <p className="text-[16px] font-semibold leading-[22px] text-ink">{copy.title}</p>
               <p className="mt-0.5 text-body text-ink-secondary">{copy.body}</p>
               <Button look="primary" icon={<RotateCcw />} busy={trying} busyLabel={t("mobile.connection.trying")} onClick={onRetry} className="mt-3">
-                {t("mobile.home.retry")}
+                {t("common.tryAgain")}
               </Button>
             </div>
           </div>

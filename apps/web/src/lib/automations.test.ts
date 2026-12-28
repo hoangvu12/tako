@@ -27,7 +27,7 @@ const automation = (runs: RoutineRun[], overrides: Partial<Routine> = {}): Autom
 
 describe("the plain sentence", () => {
   it("says when, who and what for a schedule, turning the instructions into a short phrase addressed to the person", () => {
-    expect(automationSentence(automation([]), "Scout")).toBe("Every weekday at 9 AM, Scout sends you a summary of your inbox");
+    expect(automationSentence(automation([]), "Scout")).toBe("Every weekday at 9\u00a0AM, Scout sends you a summary of your inbox");
   });
 
   it("says who sends and what the bot does for something another app sends", () => {
@@ -76,19 +76,20 @@ describe("the plain sentence", () => {
   });
 
   it("puts schedules in everyday words", () => {
-    expect(plainWhen({ type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] })).toBe("Every day at 9 AM");
-    expect(plainWhen({ type: "daily", time: "17:30", weekdays: [5] })).toBe("Every Friday at 5:30 PM");
+    expect(plainWhen({ type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6] })).toBe("Every day at 9\u00a0AM");
+    expect(plainWhen({ type: "daily", time: "17:30", weekdays: [5] })).toBe("Every Friday at 5:30\u00a0PM");
     expect(plainWhen({ type: "interval", everyMinutes: 30, anchorAt: 0 })).toBe("Every 30 minutes");
     expect(plainWhen({ type: "interval", everyMinutes: 120, anchorAt: 0, weekdays: [1, 2, 3, 4, 5] })).toBe("Every 2 hours on weekdays");
+    expect(plainWhen({ type: "interval", everyMinutes: 120, anchorAt: 0, weekdays: [0, 6], endsAt: new Date(2026, 8, 30, 12).getTime() })).toBe("Every 2 hours (Sun, Sat) · Until Sep 30, 2026");
   });
 
   it("says a daily cron in the same words and clock as a daily schedule, naming its zone only when it is not this device's", () => {
     const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(plainWhen({ type: "cron", expression: "0 9 * * 1-5", timeZone: here })).toBe("Every weekday at 9 AM");
-    expect(plainWhen({ type: "cron", expression: "30 17 * * 5", timeZone: here })).toBe("Every Friday at 5:30 PM");
-    expect(plainWhen({ type: "cron", expression: "0 8 * * *", timeZone: here })).toBe("Every day at 8 AM");
+    expect(plainWhen({ type: "cron", expression: "0 9 * * 1-5", timeZone: here })).toBe("Every weekday at 9\u00a0AM");
+    expect(plainWhen({ type: "cron", expression: "30 17 * * 5", timeZone: here })).toBe("Every Friday at 5:30\u00a0PM");
+    expect(plainWhen({ type: "cron", expression: "0 8 * * *", timeZone: here })).toBe("Every day at 8\u00a0AM");
     const away = sameZoneHere("Asia/Tokyo") ? "America/Los_Angeles" : "Asia/Tokyo";
-    expect(plainWhen({ type: "cron", expression: "30 18 * * 5", timeZone: away })).toMatch(/^Every Friday at 6:30 PM \S/);
+    expect(plainWhen({ type: "cron", expression: "30 18 * * 5", timeZone: away })).toMatch(/^Every Friday at 6:30\u00a0PM \S/);
     expect(plainWhen({ type: "cron", expression: "0 9 1 * *", timeZone: here })).toMatch(/^Monthly on day 1 at 9:00/);
   });
 

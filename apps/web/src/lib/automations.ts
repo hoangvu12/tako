@@ -5,12 +5,12 @@ import type { LocaleKey } from "@/locales";
 import { isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";
 import type { WebhookAttempt, WebhookTrigger } from "@/lib/webhooks";
 import { limitResetWhen } from "@/lib/limit-resets";
-import { cadenceWhen, dailyWhen } from "@/lib/schedule-label";
+import { cadenceWhen, dailyWhen, isWorkWeek, shortDays, untilDate } from "@/lib/schedule-label";
 import { isLimitSkip, partlyDone } from "@/lib/routine-display";
 import { plainFailureWords } from "@/lib/failed-reply";
 import { plainErrorLine } from "@/lib/plain-error";
 import type { OptionCardData } from "@/state/store";
-import { deviceHourCycle } from "@/lib/format-time";
+import { deviceHourCycle, onOneLine } from "@/lib/format-time";
 
 export type AutomationKind = "schedule" | "webhook";
 
@@ -112,7 +112,7 @@ const atClock = (time: string) => {
   const [hours, minutes] = time.split(":").map(Number);
   const day = new Date();
   day.setHours(hours ?? 0, minutes ?? 0, 0, 0);
-  return clock(day.getTime(), true);
+  return onOneLine(clock(day.getTime(), true));
 };
 export function cronAsDaily(expression: string): { time: string; weekdays: number[] } | null {
   const [minute, hour, day, month, weekday, ...rest] = expression.trim().split(/\s+/);
@@ -165,9 +165,11 @@ export function plainWhen(schedule: RoutineSchedule): string {
     let when = minutes === 60 ? t("automations.when.everyHour")
       : minutes % 60 === 0 ? t("automations.when.everyHours", { count: minutes / 60 })
         : t("automations.when.everyMinutes", { count: minutes });
-    if (schedule.weekdays?.join(",") === "1,2,3,4,5") when = t("automations.when.onWeekdays", { when });
+    const days = schedule.weekdays ?? [];
+    if (isWorkWeek(days)) when = t("automations.when.onWeekdays", { when });
+    else if (days.length > 0 && days.length < 7) when = `${when} (${shortDays(days)})`;
     if (schedule.window) when = t("automations.when.between", { when, start: atClock(schedule.window.start), end: atClock(schedule.window.end) });
-    return when;
+    return schedule.endsAt == null ? when : `${when} · ${untilDate(schedule.endsAt)}`;
   }
   return dailyWhen(atClock(schedule.time), schedule.weekdays);
 }

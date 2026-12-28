@@ -339,7 +339,7 @@ describe("the Details tab", () => {
     expect([...rendered.html.matchAll(/data-panel-routine="([^"]+)"/g)].map((match) => match[1])).toEqual(["r1", "r2"]);
     expect(switches(rendered.html)).toBe(2);
     expect(rendered.html).toContain(">Paused<");
-    expect(rendered.html).toContain(">Every weekday at 9 AM<");
+    expect(rendered.html).toContain(">Every weekday at 9\u00a0AM<");
   });
 
   it("offers the languages of a call on the Advanced tab, kept per bot", () => {

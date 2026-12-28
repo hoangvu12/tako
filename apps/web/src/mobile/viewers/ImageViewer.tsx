@@ -44,7 +44,7 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
           <span className="text-lead">{t("mobile.image.failed")}</span>
           <Pressable data-viewer-retry="" onClick={() => { setState("loading"); setAttempt((n) => n + 1); }}
             className="flex min-h-11 items-center gap-2 rounded-full bg-[rgb(245_245_245/0.14)] px-5 text-lead font-medium text-[rgb(245_245_245)]">
-            <RotateCcw size={16} aria-hidden="true" />{t("chat.retry")}
+            <RotateCcw size={16} aria-hidden="true" />{t("common.tryAgain")}
           </Pressable>
         </div>
       ) : (
