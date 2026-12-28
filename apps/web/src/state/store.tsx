@@ -87,6 +87,7 @@ import { readOnCurrentRoute } from "@/lib/route-change";
 import { unlessRefused } from "@/lib/admin-scope";
 import { olderRunsSince, ROUTINE_RUNS_WINDOW_MS, trimRoutineRuns, withOlderRoutineRuns } from "./routine-runs";
 import { reconcileSnapshotQueues, rememberConsumedQueueId, replaceBotQueues } from "./queue-receipts";
+import { HeldChatsContext } from "./held-chats";
 import { useSelectedTranscript } from "./use-selected-transcript";
 import { useTranscriptCache } from "./use-transcript-cache";
 import { useReadOnArrival } from "./use-read-on-arrival";
@@ -940,14 +941,14 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         unreadDivider: opened
           ? openedUnreadDivider(state, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened), action.quiet || undefined)
           : state.unreadDivider,
-        unreadDividerPending: botDividerPending(opened, reopensBot(state, action.id)),
+        unreadDividerPending: botDividerPending(opened),
         activeView: "chat" as const,
         selectedId: action.id,
       };
       return updateBot(
         action.quiet || !reopensBot(state, action.id) ? shown : withMascotMotion(shown, action.id, "switch"),
         action.id,
-        (b) => openedBot(b, reopensBot(state, action.id)),
+        openedBot,
       );
     }
     case "answerCard": {
@@ -1658,7 +1659,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, rawDispatch] = useReducer(storeReducer, initialState, (first) => withSavedStart(withLastBotSection({ ...first, rightSide: phoneApp() ? null : savedRightSide() }), preread?.value, reducer));
   const stateRef = useRef(state), selectionRevision = useRef(0);
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
-  const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
+  const { invalidate: invalidateTranscripts, heldChats } = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
   const clearChatError = useCallback(() => {
     rawDispatch({ type: "error", message: null });
@@ -2755,7 +2756,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
   const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]); usePublishChatToCall(ref, state);
-  return <StoreRefContext value={ref}><StoreContext.Provider value={value}>{children}</StoreContext.Provider></StoreRefContext>;
+  return <StoreRefContext value={ref}><StoreContext.Provider value={value}><HeldChatsContext value={heldChats}>{children}</HeldChatsContext></StoreContext.Provider></StoreRefContext>;
 }
 
 export function useStore() {

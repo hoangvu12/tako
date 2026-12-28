@@ -28,7 +28,6 @@
     "apps/web/src/components/inbox/use-ask-context.ts",
     "apps/web/src/components/onboarding/SignInPill.tsx",
     "apps/web/src/components/onboarding/WelcomeGate.tsx",
-    "apps/web/src/components/use-dm-rows.ts",
     "apps/web/src/components/voice/call/CallNotice.tsx",
     "apps/web/src/components/voice/choose/services.ts",
     "apps/web/src/lib/allowance-notice.ts",

@@ -314,3 +314,17 @@ it("holds only the newest chats a notification read ahead and nobody opened, nev
   expect(held("p-12")).toBe(false);
   expect(held("p-new") && held("p-newer")).toBe(true);
 });
+
+it("holds earlier pages above what it has, and the first message of a chat the server said was empty", () => {
+  const cache = createTranscriptCache(null);
+  cache.confirm("a", [line("a3")], true, "a3");
+  cache.older("a", { messages: [line("a1"), line("a2")], hasMore: false });
+  expect(cache.held("a")).toMatchObject({ hasMore: false, isCurrent: true, messages: [{ id: "a1" }, { id: "a2" }, { id: "a3" }] });
+  expect(cache.held("b")).toBeUndefined();
+  cache.confirm("b", [], false, null);
+  expect(cache.held("b")).toMatchObject({ isCurrent: true, messages: [] });
+  cache.follow({ kind: "message", threadId: "b", message: line("b1") });
+  expect(cache.held("b")).toMatchObject({ isCurrent: true, activeLeafId: "b1", messages: [{ id: "b1" }] });
+  cache.forgetConfirmed();
+  expect(cache.held("b")).toMatchObject({ isCurrent: false, messages: [{ id: "b1" }] });
+});

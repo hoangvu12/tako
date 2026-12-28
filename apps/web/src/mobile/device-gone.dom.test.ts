@@ -21,7 +21,7 @@ class FixtureEventSource {
   close() {}
 }
 
-let root: Root, frames: number, listed: { bots: object[] };
+let root: Root, frames: number, listed: { bots: object[]; loadedThreads: string[] };
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const send = async (frame: object) => { FixtureEventSource.last.onmessage!({ data: JSON.stringify(frame), lastEventId: `run:${frames++}` }); await settle(); };
 const text = () => document.body.textContent ?? "";
@@ -35,7 +35,7 @@ beforeEach(async () => {
   setLocale("en");
   localStorage.clear();
   frames = 0;
-  listed = { bots: [juniper, sage] };
+  listed = { bots: [juniper, sage], loadedThreads: [] };
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", async (path: string) => new Response(JSON.stringify(path.startsWith("/api/threads/") ? page
     : path.startsWith("/api/transcripts") ? { threads: [juniper, sage].map(({ threadId }) => ({ threadId, ...page })) }
@@ -58,7 +58,7 @@ it("says why a bot's open chat closed when its device is gone", async () => {
 
 it("says why when the phone finds the device gone after it was away", async () => {
   await open("Juniper");
-  listed = { bots: [sage] };
+  listed = { bots: [sage], loadedThreads: [] };
   await send({ kind: "hello", resumed: false, cursor: "run:0" });
   await backOnList();
   expect(text()).toContain(gone("Juniper"));

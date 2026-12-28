@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
-import { dmView, rowAt, threadToLoadFor, withFrame, withLoadedPage, type DmLoaded, type DmThread } from "./dm-rows";
+import { dmView, rowAt, threadToLoadFor, type DmLoaded, type DmThread } from "./dm-rows";
 
 const row = (id: string, at: number, more: Partial<Message> = {}): Message => ({ id, role: "bot", kind: "text", at, text: id, ...more }) as Message;
+const withLoadedPage = (loaded: DmLoaded, threadId: string, page: { messages: Message[]; hasMore: boolean }): DmLoaded =>
+  ({ ...loaded, [threadId]: { rows: [...page.messages, ...(loaded[threadId]?.rows ?? [])], hasMore: page.hasMore } });
 const NEW: DmThread = { botId: "juno", threadId: "new", updatedAt: 60 };
 const OTHER: DmThread = { botId: "otto", threadId: "other", updatedAt: 45 };
 const OLD: DmThread = { botId: "juno", threadId: "old", updatedAt: 12 };
@@ -45,19 +47,12 @@ describe("several threads shown as one conversation by time", () => {
     expect(rowAt(whole, { jobId: "job-1" })?.message.id).toBe("o30");
     expect(rowAt(whole, { time: 10 })?.message.id).toBe("d12");
     expect(rowAt(whole, { time: 13 })?.message.id).toBe("d12");
-    expect(rowAt(dmView([OLD], withFrame(all, "old", row("line", 13, { kind: "activity" }))), { time: 13 })?.message.id).toBe("d12");
+    expect(rowAt(dmView([OLD], { ...all, old: { rows: [...all.old!.rows, row("line", 13, { kind: "activity" })], hasMore: false } }), { time: 13 })?.message.id).toBe("d12");
     expect(rowAt(whole, { threadId: "new", messageId: "n60" })?.threadId).toBe("new");
   });
 
   it("loads a message's own thread first when a search hit names it", () => {
     const first = withLoadedPage({}, "new", { messages: [row("n60", 60)], hasMore: false });
     expect(threadToLoadFor(dmView(threads, first), { threadId: "old", messageId: "d5" }, threads, first)).toBe(OLD);
-  });
-
-  it("changes a row in place and adds a new one at the end, and leaves a thread that isn't loaded alone", () => {
-    const first = withLoadedPage({}, "new", { messages: [row("n50", 50), row("n60", 60)], hasMore: false });
-    const changed = withFrame(withFrame(first, "new", row("n50", 50, { text: "changed" })), "new", row("n70", 70));
-    expect(changed.new?.rows.map((one) => one.text)).toEqual(["changed", "n60", "n70"]);
-    expect(withFrame(first, "other", row("o1", 61))).toBe(first);
   });
 });

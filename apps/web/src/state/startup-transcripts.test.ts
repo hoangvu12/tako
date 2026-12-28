@@ -88,7 +88,7 @@ it("shares rapid sidebar loads, caches visited chats, and keeps messages and edi
   await app.select("two");
   await app.select("three");
   await app.select("four");
-  expect(app.request.mock.calls.filter(([path]) => path.startsWith("/api/threads/"))).toHaveLength(reads + 4);
+  expect(app.request.mock.calls.filter(([path]) => path.startsWith("/api/threads/"))).toHaveLength(reads);
 });
 
 it("reads an opened chat once when its page arrives before the app has drawn it", async () => {
@@ -108,6 +108,19 @@ it("discards a delayed preview load when a full thread replacement has already a
   expect(shown.threadId).toBe("replacement");
   expect(shown.messages.map((message) => message.id)).toEqual(["replacement-message"]);
   expect(shown.transcriptLoaded).toBe(true);
+});
+
+it("opens a visited chat again with what was said meanwhile, and asks nothing", async () => {
+  const app = await fixture();
+  await app.select("two");
+  await app.answer("two-thread", [line("two-history"), line("two-preview")]);
+  await app.select("one");
+  await app.send({ kind: "message", threadId: "two-thread", message: line("two-live") });
+  await app.select("two");
+  const shown = app.state().bots.find((owner) => owner.id === "two")!;
+  expect(shown.messages.map((message) => message.id)).toEqual(["two-history", "two-preview", "two-live"]);
+  expect(shown.transcriptStale).toBeUndefined();
+  expect(app.request.mock.calls.filter(([path]) => path === "/api/threads/two-thread/messages?limit=200")).toHaveLength(1);
 });
 
 it("invalidates visited transcripts when a replacement server snapshot is needed", async () => {
@@ -192,7 +205,7 @@ it("opens a chat from the device's cache at once and confirms it with the newest
   expect(confirmed.transcriptStale).toBeUndefined();
 });
 
-it("warms every chat in one bulk read and refreshes a bot when opened", async () => {
+it("warms every chat in one bulk read, and opening one then asks nothing", async () => {
   const page = (thread: string, ids: string[]) => ({ threadId: thread, messages: ids.map((id) => line(id)), hasMore: false, activeLeafId: ids.at(-1) });
   const app = await fixture(() => ({ threads: [page("two-thread", ["two-history", "two-preview"]), page("three-thread", ["three-history", "three-preview"]), page("four-thread", ["four-history", "four-preview"])] }));
   await vi.waitFor(() => expect(app.state().bots.find((owner) => owner.id === "three")!.transcriptLoaded).toBe(true));
@@ -203,11 +216,9 @@ it("warms every chat in one bulk read and refreshes a bot when opened", async ()
   expect(app.state().bots.find((owner) => owner.id === "four")!.messages.map((message) => message.id)).toEqual(["four-history", "four-preview"]);
   await app.select("two");
   expect(app.state().bots.find((owner) => owner.id === "two")!.messages.map((message) => message.id)).toEqual(["two-history", "two-preview"]);
-  await app.answer("two-thread", [line("two-history"), line("two-preview"), line("two-missed")]);
-  expect(app.state().bots.find((owner) => owner.id === "two")!.messages.map((message) => message.id)).toEqual(["two-history", "two-preview", "two-missed"]);
   await app.select("four");
   const threadReads = app.request.mock.calls.map(([path]) => String(path)).filter((path) => path.startsWith("/api/threads/"));
-  expect(threadReads, `the chats read after opening two and four: ${threadReads.join(", ")}`).toHaveLength(2);
+  expect(threadReads, `the chats read after opening two and four: ${threadReads.join(", ")}`).toHaveLength(0);
 });
 
 it("reports a failing bulk read once, then retries further apart instead of every three seconds", async () => {

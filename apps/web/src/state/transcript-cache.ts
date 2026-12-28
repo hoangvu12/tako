@@ -14,6 +14,10 @@ export interface CachedTranscript {
   savedAt: number;
 }
 
+export interface HeldChat extends Pick<CachedTranscript, "messages" | "hasMore" | "activeLeafId"> {
+  isCurrent: boolean;
+}
+
 export const CACHED_THREADS = 200;
 export const CACHED_BYTES = 32 * 1024 * 1024;
 export const CACHED_THREAD_BYTES = 512 * 1024;
@@ -321,6 +325,9 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
   const saved = new Map<string, CachedTranscript>();
   const sized = new WeakMap<CachedTranscript, CachedTranscript & { bytes: number }>();
   const dirty = new Set<string>();
+  const views = new Map<string, { entry: CachedTranscript | undefined; chat: HeldChat }>();
+  const listeners = new Set<() => void>();
+  const announce = () => { for (const listener of listeners) listener(); };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> = Promise.resolve();
   let saving: "unknown" | "on" | "off" = "unknown";
@@ -346,6 +353,7 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
         if (!saved.has(entry.threadId)) saved.set(entry.threadId, entry);
         if (!memory.has(entry.threadId)) memory.set(entry.threadId, entry);
       }
+      announce();
     }, () => undefined).finally(() => { shelfRead = true; })
     : Promise.resolve();
   const savingOn = () => saving === "on" || (saving === "unknown" && keptBefore);
@@ -404,12 +412,14 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
     memory.set(threadId, { threadId, messages, hasMore: Boolean(hasMore), activeLeafId: activeLeafId ?? null, savedAt: now() });
     dirty.add(threadId);
     schedule(wait);
+    announce();
   };
 
   const confirm = (threadId: string, messages: Message[], hasMore: boolean | undefined, activeLeafId: string | null | undefined, heldAtStart?: readonly Message[]) => {
     const before = memory.get(threadId);
     put(threadId, before ? reconcileTranscript(before.messages, new Set(heldAtStart ?? before.messages), messages, Boolean(hasMore), before.hasMore).messages : messages, hasMore, activeLeafId);
     fresh.add(threadId);
+    announce();
   };
 
   return {
@@ -419,6 +429,25 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
     loaded,
     get(threadId: string): CachedTranscript | undefined {
       return memory.get(threadId);
+    },
+    held(threadId: string): HeldChat | undefined {
+      const entry = memory.get(threadId), isCurrent = fresh.has(threadId);
+      if (!entry && !isCurrent) return undefined;
+      const seen = views.get(threadId);
+      if (seen && seen.entry === entry && seen.chat.isCurrent === isCurrent) return seen.chat;
+      const chat: HeldChat = { messages: entry?.messages ?? [], hasMore: entry?.hasMore ?? false, activeLeafId: entry?.activeLeafId ?? null, isCurrent };
+      views.set(threadId, { entry, chat });
+      return chat;
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    older(threadId: string, page: { messages: Message[]; hasMore?: boolean }) {
+      const entry = memory.get(threadId);
+      if (!entry) return;
+      const known = new Set(entry.messages.map((message) => message.id));
+      put(threadId, [...page.messages.filter((message) => !known.has(message.id)), ...entry.messages], Boolean(page.hasMore) && page.messages.length > 0, entry.activeLeafId);
     },
     /** A conversation as this device holds it, read from the shelf alone when the rest of it is not read yet. */
     async read(threadId: string): Promise<CachedTranscript | undefined> {
@@ -461,10 +490,14 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
     },
     /** A live frame: every conversation held here follows it, the one on screen or not. */
     follow(frame: { kind: string; threadId?: string; message?: unknown; activeLeafId?: string | null }) {
-      const entry = frame.threadId ? memory.get(frame.threadId) : undefined;
-      if (!entry) return;
-      if (frame.kind === "thread") return put(entry.threadId, entry.messages, entry.hasMore, frame.activeLeafId ?? null);
       const message = frame.message as Message | undefined;
+      const entry = frame.threadId ? memory.get(frame.threadId) : undefined;
+      if (!entry) {
+        const isKnownEmpty = frame.threadId !== undefined && fresh.has(frame.threadId);
+        if (isKnownEmpty && frame.kind === "message" && message?.id) put(frame.threadId!, [message], false, message.id, frameDelayMs);
+        return;
+      }
+      if (frame.kind === "thread") return put(entry.threadId, entry.messages, entry.hasMore, frame.activeLeafId ?? null);
       if (!message?.id || (frame.kind !== "message" && frame.kind !== "message.patch")) return;
       const index = entry.messages.findIndex((held) => held.id === message.id);
       if (index < 0 && frame.kind === "message") {
@@ -475,12 +508,15 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
     /** The live stream restarted without replaying what it missed: nothing here is known current until confirmed again. */
     forgetConfirmed() {
       fresh.clear();
+      announce();
     },
     /** A conversation's current messages. The same array again changes nothing. */
     remember(threadId: string, messages: Message[], hasMore: boolean | undefined, activeLeafId: string | null | undefined) {
       prefetchedOnly.delete(threadId);
+      const isNews = !fresh.has(threadId);
       fresh.add(threadId);
       put(threadId, messages, hasMore, activeLeafId);
+      if (isNews) announce();
     },
     /** Marks a conversation as just opened, so it is among the last to leave the shelf. */
     touch(threadId: string) {

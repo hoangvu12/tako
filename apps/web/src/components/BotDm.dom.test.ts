@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, useMemo, useReducer } from "react";
+import { createElement, useMemo, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -11,11 +11,18 @@ const { RightSide } = await import("./right-side/RightSide");
 const { DmScreen } = await import("@/mobile/DmScreen");
 const { BotEditorStore, initialState, reducer } = await import("@/state/store");
 const { emptyRightSide } = await import("@/state/right-side");
+const { HeldChatsContext } = await import("@/state/held-chats");
+const { createTranscriptCache } = await import("@/state/transcript-cache");
+const { useSelectedTranscript } = await import("@/state/use-selected-transcript");
+const { useTranscriptCache } = await import("@/state/use-transcript-cache");
+const { publishLiveFrame, publishMissedFrames } = await import("@/lib/live-events");
 
 const work = botWork(Date.UTC(2026, 11, 23, 12));
 const failing = new Set<string>();
 let transcripts: Record<string, Message[]>;
+let asked: string[];
 const page = (url: string) => {
+  asked.push(url);
   const threadId = decodeURIComponent(/\/api\/threads\/([^/]+)\/messages/.exec(url)?.[1] ?? "");
   if (failing.has(threadId)) return new Response(JSON.stringify({ error: "busy" }), { status: 500, headers: { "content-type": "application/json" } });
   return new Response(JSON.stringify({ messages: transcripts[threadId] ?? [], hasMore: false }), { headers: { "content-type": "application/json" } });
@@ -31,18 +38,22 @@ function App({ phone }: { phone: boolean }) {
   const [state, dispatch] = useReducer(reducer, first);
   const value = useMemo(() => ({ state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }), [state]);
   const bot = state.bots.find((one) => one.id === state.selectedId)!;
-  return createElement(BotEditorStore, { value, children: [
+  const [cache] = useState(() => createTranscriptCache(null));
+  const { heldChats } = useSelectedTranscript(state, dispatch, 200, cache);
+  useTranscriptCache(state, dispatch, cache);
+  return createElement(HeldChatsContext, { value: heldChats }, createElement(BotEditorStore, { value, children: [
     createElement("main", { key: "chat" }, createElement(ChatView, { bot })),
     phone
       ? state.dm && createElement(DmScreen, { key: "dm", dm: state.dm, onBack: () => dispatch({ type: "closeDm" }), onMessage: () => dispatch({ type: "closeDm" }) })
       : createElement("aside", { key: "side" }, createElement(RightSide, { bot, chatId: bot.id })),
-  ] });
+  ] }));
 }
 
 let root: Root;
 let screen: HTMLElement;
 beforeEach(() => {
   transcripts = { ...work.transcripts };
+  asked = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => page(String(input)));
   screen = document.createElement("div");
   document.body.append(screen);
@@ -154,6 +165,57 @@ describe("in the conversation of two bots", () => {
     failing.clear();
     flushSync(() => note.querySelector("button")!.click());
     await until(() => dm.textContent?.includes("Which shops around here sell the blue paint?"));
+    expect(dm.querySelector("[data-dm-load-failed]")).toBeNull();
+  });
+});
+
+describe("the conversation of two bots, opened again", () => {
+  const PAINT = "Which shops around here sell the blue paint?";
+  const askedChats = () => asked.filter((url) => url.startsWith("/api/threads/"));
+  const settled = () => new Promise((done) => setTimeout(done, 100));
+  const close = () => flushSync(() => screen.querySelector<HTMLElement>("[data-side-column] [role=tab] + button, [data-dm-back], [aria-label='Back']")!.click());
+  const opened = async () => {
+    const dm = await openFromLine(true);
+    await until(() => dm.textContent?.includes(PAINT));
+    await settled();
+    return dm;
+  };
+  const openAgain = () => {
+    flushSync(() => [...screen.querySelectorAll<HTMLButtonElement>("main button")].find((button) => button.textContent === "Juno replied")!.click());
+    return screen.querySelector<HTMLElement>("[data-bot-dm]")!;
+  };
+  const said = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", at: transcripts["juno-dm"]!.at(-1)!.at + 1000, text, parentId: transcripts["juno-dm"]!.at(-1)!.id }) as Message;
+
+  it("shows what it showed at once and asks nothing", async () => {
+    await opened();
+    close();
+    expect(screen.querySelector("[data-bot-dm]")).toBeNull();
+    const before = askedChats().length;
+    expect(openAgain().textContent).toContain(PAINT);
+    await settled();
+    expect(askedChats().slice(before)).toEqual([]);
+  });
+
+  it("has what a bot said while it was closed, without asking", async () => {
+    await opened();
+    close();
+    const before = askedChats().length;
+    publishLiveFrame({ kind: "message", threadId: "juno-dm", message: said("meanwhile", "The station shop has it.") } as never);
+    expect(openAgain().textContent).toContain("The station shop has it.");
+    await settled();
+    expect(askedChats().slice(before)).toEqual([]);
+  });
+
+  it("after missed events asks again with the old messages up, and keeps them when that fails", async () => {
+    const dm = await opened();
+    failing.add("juno-dm");
+    publishMissedFrames();
+    await until(() => dm.querySelector("[data-dm-load-failed]"));
+    expect(dm.textContent).toContain(PAINT);
+    failing.clear();
+    transcripts["juno-dm"] = [...transcripts["juno-dm"]!, said("missed", "Two of them are open on Sunday.")];
+    flushSync(() => dm.querySelector<HTMLElement>("[data-dm-load-failed] button")!.click());
+    await until(() => dm.textContent?.includes("Two of them are open on Sunday."));
     expect(dm.querySelector("[data-dm-load-failed]")).toBeNull();
   });
 });

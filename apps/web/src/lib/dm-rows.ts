@@ -6,7 +6,6 @@ export interface DmThread { botId: string; threadId: string; updatedAt: number }
 export interface LoadedThread {
   rows: readonly Message[];
   hasMore: boolean;
-  failed?: true;
 }
 
 export type DmLoaded = Readonly<Record<string, LoadedThread | undefined>>;
@@ -56,19 +55,4 @@ export function threadToLoadFor(view: DmView, place: DmPlace, threads: readonly 
     if (own && (!had || (had.hasMore && !had.rows.some((message) => message.id === place.messageId)))) return own;
   }
   return view.nextThreadToLoad;
-}
-
-export function withLoadedPage(loaded: DmLoaded, threadId: string, page: { messages: readonly Message[]; hasMore: boolean }): DmLoaded {
-  const had = loaded[threadId]?.rows ?? [];
-  const known = new Set(had.map((message) => message.id));
-  const rows = [...page.messages.filter((message) => !known.has(message.id)), ...had];
-  return { ...loaded, [threadId]: { rows, hasMore: page.hasMore && page.messages.length > 0 } };
-}
-
-export function withFrame(loaded: DmLoaded, threadId: string, message: Message): DmLoaded {
-  const thread = loaded[threadId];
-  if (!thread || thread.failed) return loaded;
-  const at = thread.rows.findIndex((row) => row.id === message.id);
-  const rows = at < 0 ? [...thread.rows, message] : thread.rows.map((row, index) => (index === at ? message : row));
-  return { ...loaded, [threadId]: { ...thread, rows } };
 }

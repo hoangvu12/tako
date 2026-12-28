@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
+import { listenLiveFrames, type PageFrame } from "@/lib/live-events";
+import type { HeldChats } from "./held-chats";
+import { pageHidden } from "@/lib/cloud-power";
 import { api } from "./api";
 import type { Action, AppState, Bot, Message } from "./store";
 import type { TranscriptCache } from "./transcript-cache";
@@ -70,7 +73,7 @@ function useReadUntilCurrent(threadId: string | undefined, generation: AppState[
   }, [threadId, generation, finishedReads, read, dispatch]);
 }
 
-export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache: TranscriptCache): () => void {
+export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action>, pageSize: number, cache: TranscriptCache): { invalidate: () => void; heldChats: HeldChats } {
   const current = useRef(state);
   current.current = state;
   const epoch = useRef(0);
@@ -113,6 +116,55 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     }
     return pending.result;
   }, [deliver, pageSize]);
+
+  const heldChats = useMemo<HeldChats>(() => {
+    const askedUntilCurrent = async (key: string, ask: (signal: AbortSignal) => Promise<void>): Promise<void> => {
+      for (;;) {
+        const startedEpoch = epoch.current, own = `${startedEpoch}:${key}`;
+        let pending = reads.current.get(own);
+        if (!pending) {
+          const controller = new AbortController();
+          const result = ask(controller.signal).finally(() => { if (reads.current.get(own)?.result === result) reads.current.delete(own); });
+          pending = { controller, result };
+          reads.current.set(own, pending);
+        }
+        const failure = await pending.result.then(() => null, (error: unknown) => ({ error }));
+        if (!mounted.current) return;
+        if (epoch.current !== startedEpoch) continue;
+        if (failure) throw failure.error;
+        return;
+      }
+    };
+    const page = (threadId: string, query: string, signal: AbortSignal, background: boolean) =>
+      api<Page>(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=${pageSize}${query}`, { signal, background, timeoutMs: 30_000 }).then((answer) => {
+        if (!Array.isArray(answer.messages)) throw new Error("Invalid conversation snapshot");
+        return answer;
+      });
+    const newest = async (threadId: string, signal: AbortSignal) => {
+      const startedEpoch = epoch.current, heldAtStart = cache.get(threadId)?.messages, cacheFollowsAlready = heldAtStart !== undefined;
+      const cameMeanwhile: PageFrame[] = [];
+      const stop = listenLiveFrames({ onFrame: (frame) => { if ("threadId" in frame && frame.threadId === threadId) cameMeanwhile.push(frame); } });
+      try {
+        const { messages, hasMore, activeLeafId } = await page(threadId, "", signal, cacheFollowsAlready || pageHidden());
+        if (epoch.current !== startedEpoch) return;
+        cache.confirm(threadId, messages, hasMore, activeLeafId, heldAtStart ?? []);
+        if (!cacheFollowsAlready) for (const frame of cameMeanwhile) cache.follow(frame);
+      } finally {
+        stop();
+      }
+    };
+    return {
+      cache,
+      read: (threadId) => askedUntilCurrent(`${threadId}:newest`, (signal) => read(threadId) ?? newest(threadId, signal)),
+      readOlder: (threadId, before) => askedUntilCurrent(`${threadId}:before:${before}`, async (signal) => {
+        const startedEpoch = epoch.current, generation = current.current.transcriptGeneration[threadId] ?? 0;
+        const { messages, hasMore } = await page(threadId, `&before=${encodeURIComponent(before)}`, signal, pageHidden());
+        if (epoch.current !== startedEpoch) return;
+        if (transcriptOwners(current.current).some((owner) => owner.threadId === threadId)) dispatch({ type: "olderMessages", threadId, generation, messages, hasMore: Boolean(hasMore) && messages.length > 0 });
+        else cache.older(threadId, { messages, hasMore });
+      }),
+    };
+  }, [cache, dispatch, pageSize, read]);
 
   const selected = state.bots.find((bot) => bot.id === state.selectedId);
   const threadId = selected?.threadId;
@@ -210,5 +262,5 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
       });
     reads.current.set(key, { controller, result });
   }), [read, cache, pageSize]);
-  return invalidate;
+  return useMemo(() => ({ invalidate, heldChats }), [invalidate, heldChats]);
 }
