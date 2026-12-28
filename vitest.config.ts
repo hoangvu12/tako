@@ -23,6 +23,7 @@ export default mergeConfig(
     root,
     plugins: [durationShards()],
     test: {
+      fsModuleCache: !process.env.TAKO_REACT_COMPILER,
       environment: "node",
       include,
       exclude: [...configDefaults.exclude, ...(process.env.TAKO_VITEST_SUBSET === "changed" ? RULE_TESTS.map((path) => path.endsWith("/") ? `${path}**` : path) : [])],
