@@ -107,7 +107,9 @@ function HintOrError({ hint, error }: { hint?: ReactNode; error: ReactNode }) {
   );
 }
 
-export function ItemRow({ title, hint, error, value, icon, leading, tone, message, children, ...rest }: {
+const underTheWordsWhereItIsNarrow = "@max-[480px]:max-w-full @max-[480px]:basis-full @max-[480px]:*:w-full";
+
+export function ItemRow({ title, hint, error, value, icon, leading, tone, message, wide = false, children, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
@@ -116,6 +118,7 @@ export function ItemRow({ title, hint, error, value, icon, leading, tone, messag
   leading?: ReactNode;
   tone?: "danger" | "warn";
   message?: ReactNode;
+  wide?: boolean;
   children?: ReactNode;
   onClick?: MouseEventHandler<HTMLDivElement>;
   "data-panel-row"?: string;
@@ -132,7 +135,7 @@ export function ItemRow({ title, hint, error, value, icon, leading, tone, messag
         {leading && <RowMark>{leading}</RowMark>}
         <RowText title={title} hint={error ? <HintOrError hint={hint} error={error} /> : hint} tone={tone} titleId={titleId} />
         <RowValue value={value} />
-        <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
+        <div className={cn(rowEndCls, "sm:max-w-[60%]", wide && underTheWordsWhereItIsNarrow)}>{children}</div>
         {message && <div className="basis-full text-(length:--row-hint-size,12px)/(--row-hint-line,16px)">{message}</div>}
       </div>
       {Under && typeof title === "string" && <Under title={title} underMark={Boolean(icon ?? leading)} />}

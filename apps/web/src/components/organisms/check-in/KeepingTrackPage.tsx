@@ -1,0 +1,48 @@
+import { t } from "@/lib/i18n";
+import { friendlyError } from "@/lib/plain-error";
+import { useToDoList, useToDoRemovals } from "@/state/server-data/to-do";
+import type { Bot } from "@/state/store";
+import { TO_DO_GROUPS, toDoGroup, type ToDoItem } from "../../../../../../packages/shared/to-do";
+import { Trash2 } from "@/icons";
+import { IconButton } from "@/components/atoms/IconButton";
+import { EmptyNote } from "@/components/molecules/EmptyNote";
+import { Heading } from "@/components/molecules/Heading";
+import { NotRefreshed, UntilLoaded } from "@/components/molecules/LoadFailed";
+import { SidePageHead } from "@/components/molecules/PageHead";
+import { ItemRow } from "@/components/molecules/Row";
+import { Rows } from "@/components/molecules/RowGroup";
+import { toDoWhen } from "./to-do-words";
+
+function Thing({ item, error, onRemove }: { item: ToDoItem; error: string | undefined; onRemove: () => void }) {
+  const when = toDoWhen(item);
+  const underTheName = (item.line || when) && <>{item.line}{when && <span className="hidden @max-[420px]:block">{when}</span>}</>;
+  return (
+    <ItemRow title={item.name} hint={underTheName} error={error}>
+      {when && <span className="tabular-nums @max-[420px]:hidden">{when}</span>}
+      <IconButton size="tight" label={t("toDo.remove", { name: item.name })} onClick={onRemove} className="-me-[5px] ms-1"><Trash2 size={14} /></IconButton>
+    </ItemRow>
+  );
+}
+
+export function KeepingTrackPage({ bot }: { bot: Bot }) {
+  const { value, failed, whyFailed, askAgain } = useToDoList();
+  const { whyNotRemoved, remove } = useToDoRemovals();
+  const items = value?.items ?? [];
+  const groups = TO_DO_GROUPS.map((group) => ({ group, things: items.filter((item) => toDoGroup(item) === group) })).filter(({ things }) => things.length > 0);
+  return (
+    <div data-keeping-track={items.length} className="@container">
+      <SidePageHead title={t("checkIn.reads.promises")} about={t("toDo.about", { name: bot.name })} error={null} />
+      {items.length === 0 && (value && !failed
+        ? <EmptyNote>{t("toDo.none")}</EmptyNote>
+        : <Rows look="page" className="mt-4"><UntilLoaded of={{ failed, askAgain }} failure={whyFailed && friendlyError(whyFailed, t("toDo.unread"))} lines={2} /></Rows>)}
+      {groups.map(({ group, things }, at) => (
+        <section key={group} aria-labelledby={`keeping-track-${group}`}>
+          <Heading id={`keeping-track-${group}`} end={at === 0 && <NotRefreshed of={{ value, failed, askAgain }} />}>{t(`toDo.group.${group}`)}</Heading>
+          <Rows look="page">
+            {things.map((item) => <Thing key={item.id} item={item} error={whyNotRemoved(item.id)} onRemove={() => remove(item.id)} />)}
+          </Rows>
+        </section>
+      ))}
+    </div>
+  );
+}

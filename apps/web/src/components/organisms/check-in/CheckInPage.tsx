@@ -1,18 +1,20 @@
 import { t } from "@/lib/i18n";
 import { useCheckIn, useCheckInChange } from "@/state/server-data/check-in";
+import { useToDoList } from "@/state/server-data/to-do";
 import { useStore, type Bot } from "@/state/store";
 import { LOOKS_PER_DAY, MAX_CHECK_IN_MESSAGES_A_DAY, type LooksPerDay } from "../../../../../../packages/shared/check-in";
 import { AlertTriangle, ChevronRight } from "@/icons";
 import { SegmentedControl } from "@/components/atoms/SegmentedControl";
 import { Pressable } from "@/components/atoms/Pressable";
 import { Button } from "@/components/atoms/Button";
-import { ItemRow, rowCls } from "@/components/molecules/Row";
+import { ItemRow, NavRow, rowCls } from "@/components/molecules/Row";
 import { Heading } from "@/components/molecules/Heading";
 import { SidePageHead } from "@/components/molecules/PageHead";
 import { lookHours } from "./look-lines";
 import { RecentLooks } from "./RecentLooks";
 import { BotsStack, ConnectedAppsStack } from "@/components/molecules/Stacks";
 import { tellMeSummary } from "./tell-me-summary";
+import { openToDos } from "./to-do-words";
 import { BotSwitch } from "@/components/molecules/BotSwitch";
 import { Rows } from "@/components/molecules/RowGroup";
 
@@ -20,6 +22,7 @@ export function CheckInPage({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const { status, value: view, failed, askAgain } = useCheckIn();
   const { error, change } = useCheckInChange();
+  const { value: toDo } = useToDoList();
   const paused = !status.enabled && status.pausedAt !== undefined;
   const turnOn = <Button look="primary" size="row" data-check-in-action="turn-on" onClick={() => change({ enabled: true })}>{t("checkIn.turnOn")}</Button>;
   return (
@@ -42,14 +45,14 @@ export function CheckInPage({ bot }: { bot: Bot }) {
         </Rows>
       )}
       <Rows look="page" className="mt-4">
-        <ItemRow data-routine-row="looks" title={t("checkIn.looks")} hint={lookHours(status.looksPerDay)}>
+        <ItemRow data-routine-row="looks" title={t("checkIn.looks")} hint={lookHours(status.looksPerDay)} wide>
           <SegmentedControl
               label={t("checkIn.looks")}
               value={String(status.looksPerDay)}
               options={LOOKS_PER_DAY.map((count) => ({ value: String(count), label: t(`checkIn.looks.${count}`) }))}
               onValueChange={(count) => { if (Number(count) !== status.looksPerDay) change({ looksPerDay: Number(count) as LooksPerDay }); }}
               width="equal"
-              className="w-[236px] max-w-full"
+              className="min-w-[236px] max-w-full"
           />
         </ItemRow>
         <Pressable look="row" data-check-in-action="what-to-tell" onClick={() => dispatch({ type: "openTab", tab: { kind: "tellMe" } })} className={rowCls}>
@@ -65,7 +68,7 @@ export function CheckInPage({ bot }: { bot: Bot }) {
         <Rows look="page">
           <ItemRow data-routine-row="apps" title={t("checkIn.reads.apps")}><ConnectedAppsStack /></ItemRow>
           <ItemRow data-routine-row="chats" title={t("checkIn.reads.chats")}><BotsStack /></ItemRow>
-          <ItemRow data-routine-row="promises" title={t("checkIn.reads.promises")}>{null}</ItemRow>
+          <NavRow data-panel-row="keeping-track" title={t("checkIn.reads.promises")} value={toDo && openToDos(toDo.items)} onClick={() => dispatch({ type: "openTab", tab: { kind: "keepingTrack" } })} />
           <ItemRow data-routine-row="memory" title={t("botPanel.memoryRow")}>{null}</ItemRow>
         </Rows>
       </section>

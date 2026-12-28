@@ -46,7 +46,7 @@ describe("toolStepLabel", () => {
     [{ name: "mcp__agents__vault_contact", input: '{"action":"lookup","name":"sister","field":"phone"}' }, "Looking up a contact"],
     [{ name: "agents_vault_contact", input: '{"action":"save","name":"Asha"}' }, "Saving a contact"],
     [{ name: "mcp__agents__tell_me_about" }, "Saving what to tell you about"],
-    [{ name: "mcp__agents__commitment" }, "Tracking a promise"],
+    [{ name: "mcp__agents__keep_track" }, "Keeping track of something for you"],
     [{ name: "mcp__agents__attach_file" }, "Attach a file"],
     [{ name: "mcp__agents__x_search" }, "Search X"],
     [{ name: "agents_read_file" }, "Read a file"],

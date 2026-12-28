@@ -70,6 +70,8 @@ export const PLACES: readonly Place[] = [
     reach: [PANEL, "[data-side-plus]"], open: "[data-side-offer=tasks]", leave: [BACK_TO_BOT, "[data-side-plus]"], area: beside("[data-tasks]") },
   { id: "check-in", name: "The main bot's check-in page", ownAddressesStartWith: ["/api/check-in"],
     reach: [botRow("Olive"), PANEL], open: '#bot-panel [data-panel-row="check-in"] button', leave: [BACK_TO_BOT], area: beside("[data-check-in-page]") },
+  { id: "keeping-track", name: "What the main bot keeps track of", ownAddressesStartWith: ["/api/to-do"],
+    reach: [botRow("Olive"), PANEL, '#bot-panel [data-panel-row="check-in"] button'], open: beside('[data-panel-row="keeping-track"]'), leave: ['[data-side-tab="checkIn"] [role=tab]'], area: beside("[data-keeping-track]") },
   { id: "chats-between-bots", name: "The conversation between two bots", ownAddressesStartWith: ["/api/threads/"],
     reach: [PANEL], open: "#bot-panel [data-bot-dm] button", leave: [BACK_TO_BOT], area: beside('[data-bot-dm=""]') },
   { id: "another-chat", name: "Another bot's chat", ownAddressesStartWith: ["/api/threads/"],

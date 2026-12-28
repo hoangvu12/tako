@@ -243,7 +243,7 @@ export const ACTION_LABELS = {
   "to-do.add": { noControl: "the person tells their bot; the list's page has no button for it" },
   "to-do.change": { noControl: "the person tells their bot; the list's page has no button for it" },
   "to-do.finish": { noControl: "the person tells their bot; the list's page has no button for it" },
-  "to-do.remove": { noControl: "the to-do list has no page yet" },
+  "to-do.remove": [["checkIn.reads.promises", "toDo.remove"]],
   "bot.create-on-device": { noControl: "the app does it when a bot is duplicated to another device" },
   "session.revoke": [["remote.serverPairing.signedInDevices", "remote.serverPairing.signOut"]],
   "updates.digest-seen": { noControl: "the app does it when the updated line has been shown" },
